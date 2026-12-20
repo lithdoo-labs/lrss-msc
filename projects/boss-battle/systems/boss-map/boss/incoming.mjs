@@ -19,10 +19,11 @@ export function enterIncoming(field, previous) {
   return setIncomingHitAdmission(resetIncomingHitContext(previous, {kind: 'scene', context}), 'ready');
 }
 
-export function playerContact(state, before, movement, attrs, visual) {
+export function playerContact(state, before, movement, attrs, visual, geometry) {
   const {action, facing, expression} = attrs;
   const mainRect = action === 'prone' ? ordinary.prone : ordinary.standing;
-  const frame = {facing, mainRect, contactRects: []};
+  const shape = geometry?.[action][Number(attrs['frame-index'])];
+  const frame = shape ? {facing, mainRect: shape.mainRect, contactRects: shape.contactRects} : {facing, mainRect, contactRects: []};
   const motion = {previous: point(before), current: point(movement), discontinuous: false};
   const numberAnchor = bodyNumberAnchor(visual, {action, expression, frameIndex: Number(attrs['frame-index']), ...motion.current});
   return {targetId: state.targetId, frame, motion, numberAnchor};

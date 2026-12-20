@@ -53,7 +53,7 @@ export async function adoptContent(fields, {payload: baseline, gameRoot, resourc
     .map(e => [e.namespace + '/' + e.key, e]));
   for (const entry of resources) byKey.set(entry.namespace + '/' + entry.key, entry);
   const content = fields.map((field, i) => record('struct.BossBattleField', i ? 'map' + field.mapId : 'bootstrap', field));
-  content.push(record('struct.BossBattleLoadouts', 'preview', loadouts));
+  for (const [key, data] of Object.entries(loadouts)) content.push(record('struct.BossBattleLoadouts', key, data));
   const included = new Set();
   for (const field of [...fields, loadouts]) {
     for (const {resource: r, width, height} of collectRenderResources(field)) {

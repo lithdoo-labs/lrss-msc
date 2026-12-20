@@ -1,8 +1,8 @@
 # Boss Battle 游戏配置面板
 
-2026-12-20 · 基于 `main` 的 `ca93d272e`。BB5.1 已实现面板、暂停和会话内配置，BB5.2 已接入两项 Boss 战斗参数，BB5.3 已接入两套角色预览。第 3 节描述角色配置，第 7 节列出交付顺序。
+2026-12-20 · 基于 `main` 的 `ca93d272e`。BB5.1 至 BB5.4 已完成面板、会话配置、Boss 参数、角色预览与拳手战斗。第 3 节描述角色配置，第 7 节列出交付顺序。
 
-**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。扎昆血量与蝙蝠魔数量均可用于下一场战斗。角色一栏标注“仅预览”，切换时同步更新待机动画、技能图标与按键。选中拳手后会保留该选择，场上仍使用龙骑士，BB5.4 再接入实际换装与战斗。
+**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。两套职业都可以挑战蝙蝠魔和扎昆。切换角色时同步更新待机动画、技能图标与按键，关闭面板后按所在地图决定何时换装。
 
 ## 1. 玩家操作
 
@@ -81,9 +81,19 @@
 
 **面板生命周期。** 打开时单独读取 `struct.BossBattleLoadouts/preview`，读取失败时保留文字说明。展开角色行后，[预览组件](../../projects/boss-battle/presentation/loadout-preview.mjs)复用场景已加载的 `ms-avatar` 和 `ms-action`，单独创建实例，按待机动作帧时长推进。技能图标绘制完就释放资源引用，悬停可查看等级。切换、折叠或关闭时停止计时、卸载角色并释放未完成的图标请求。预览不推进地图模拟，也不需要加载拳手攻击特效或音效。
 
-**拳手接入的关键是多段命中。** [现有龙骑士执行器](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs) 按首个攻击节点释放请求。[拳手技能](world-travel-form-skills.md)包含形态切换、原键解除和多个独立的命中时刻。例如光速拳需要在六个时刻重验锁定目标，不能一次结算六段后只延迟播放数字。
+**BB5.4 职业切换。** [构建器](../../projects/boss-battle/scripts/brawler.mjs)从 World Travel 已验证的安装包和技能定义生成独立的 `struct.BossBattleLoadouts/brawler`。这份记录含普通角色和受击表情、两种变身的动作和接触框、技能配置、特效及音效引用。[切图和市场换装](../../projects/boss-battle/systems/boss-map/travel.mjs)先替换角色与技能节点，再准备资源并发布场景。市场内换装沿用当前位置与朝向，准备失败时保留原场景和待生效选择。职业不变时跨图保留变身剩余时间，清除施法、旧目标与连发。换职业时从普通形态开始。
 
-建议将形态判定和攻击时序中可复用的部分提取到共享层，由 Boss Battle 处理目标、伤害、击退、异常和数字显示。遵守[产品依赖边界](../../projects/boss-battle/README.md#构建与运行边界)，Boss Battle 运行时不直接导入 World Travel 的产品代码。检查伤害数字池容量、连续攻击和同一步内的多个攻击请求。
+**攻击结算。** [技能执行器](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)起手锁定目标，逐节点重验目标身份、存活、免疫和黑暗命中率。目标死亡后不补选。枪连击仍一次结算三段。光速拳和金手指逐段扣血、显示伤害并播放命中音效，同一目标的旧数字按字形高度向上避让。碎石乱击与 World Travel 共用[地面传播判定](../../src/simulation/skills/wave-reach.mjs)。运行时不导入另一个产品的代码。
+
+下表为当前构建采用的节点时间，实际结算落在首次到达该时间的 20 ms 模拟步。按键、变身解除及限制见[操作表](../../projects/boss-battle/README.md#拳手)。
+
+| 形态 | 技能 | 判定时间（ms） |
+|---|---|---|
+| 普通 | 半月踢、百裂拳 | 分别为 360、240 |
+| 超人变形 | 碎石乱击 | 按目标顺序为 1380、1450、1520、1590、1660、1660 |
+| 超人变形 | 光速拳 | 450、720、990、1260、1620、2070 |
+| 超级变身 | 索命 | 270 |
+| 超级变身 | 金手指 | 0、300、690、1080、1380、1590、1800、2010 |
 
 ## 4. 扎昆血量
 
@@ -134,11 +144,13 @@ BB5.2 已按 11 份原始模板逐档核对面板、血量、自然回血、治�
 
 BB5.3 已核对两套装备来源、12 个技能的图标与按键顺序。Chromium 在 960×640 视口下切换职业时，箭头位置保持不变。连续切换 10 次后，在 360×640 视口下仍能看到两套待机动画和各形态的技能。切回龙骑士或折叠角色行后，拳手图集的活动引用数归零。整个操作期间，场上角色的位置、动作和帧进度保持不变。
 
-BB5.1 至 BB5.3 的专项回归可在仓库根目录执行。初始化与浏览器测试依赖已构建的 Boss Battle PWA，覆盖各档参数、角色预览、模拟标准手柄、键鼠混用、短屏滚动、两种弹窗互斥、甲板暂停、按住方向键关闭和实际跨图返回。
+BB5.4 验证了六种攻击的双向判定、变身到期、封印与眩晕、解除异常、换装失败和跨图。单只蝙蝠魔测试在金手指第二段插入物理免疫，八次结算中七次扣血。浏览器使用模拟标准手柄和键鼠验证三形态、市场外保存、回城换装和光速拳命中扎昆手臂。
+
+BB5.1 至 BB5.4 的专项回归可在仓库根目录执行，依赖已构建的 Boss Battle PWA。
 
 ```sh
 node --test projects/boss-battle/test/settings.test.mjs projects/boss-battle/test/initialization.test.mjs
-node --test projects/boss-battle/test/settings.browser.test.mjs
+node --test projects/boss-battle/test/settings.browser.test.mjs projects/boss-battle/test/brawler.browser.test.mjs
 ```
 
 ## 8. 端到端验收场景

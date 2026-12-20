@@ -11,7 +11,7 @@ function hpDescription(divisor) {
 }
 
 export const fields = [
-  {key: 'loadout', label: '角色配置', hint: '仅预览', options: [
+  {key: 'loadout', label: '角色配置', options: [
     {value: 'dragon-knight', label: '龙骑士', description: '使用长枪作战，可施放枪连击、龙咆哮和突进等技能。'},
     {value: 'brawler', label: '拳手', description: '擅长近身连击，可在普通、超人变形和超级变身三种形态下使用不同技能。'},
   ]},
@@ -43,12 +43,17 @@ export function createSettings({zakum, zakumHpDivisor, balrogCount}) {
   let active = Object.freeze({loadout: 'dragon-knight', zakumHpDivisor, balrogCount});
   if (!validSettings(active)) throw new TypeError('Invalid default Boss Battle settings');
   let saved = active;
+  function remember(values) {
+    if (!validSettings(values)) throw new TypeError('Invalid Boss Battle settings');
+    saved = Object.freeze({...values});
+  }
   return {
     get active() { return active; },
+    get saved() { return saved; },
+    remember,
     panel(mapId) { return {market: mapId === MARKET, values: {...saved}, active: {...active}, zakum}; },
     save(mapId, values) {
-      if (!validSettings(values)) throw new TypeError('Invalid Boss Battle settings');
-      saved = Object.freeze({...values});
+      remember(values);
       if (mapId === MARKET) active = saved;
     },
     arrived(mapId) {

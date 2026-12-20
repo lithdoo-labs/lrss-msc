@@ -20,15 +20,20 @@ import {readProductInput} from './product-input.mjs';
 // two clips that can coexist during an action change. The shared decoded pool still applies.
 export function skillBudget(content) {
   let {maxBytes,maxResources} = SKILL_PRELOAD_LIMITS;
+  const brawler = content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
+  const alternative = brawler && JSON.parse(Buffer.from(brawler.body, 'base64')).set;
   for (const e of content.filter(e => e.namespace === 'struct.BossBattleField')) {
     const f = JSON.parse(Buffer.from(e.body, 'base64'));
-    const resident = collectRenderResources([f.root.children.filter(n => n.tag === 'ms-effect'),
-      f.boss?.glyphs, f.boss?.incomingGlyphs]);
+    const effects = f.root.children.filter(n => n.tag === 'ms-effect');
     const deferred = Object.values(f.boss?.onDemand ?? {}).flatMap(actions => Object.values(actions)
       .map(a => collectRenderResources(a.effect ?? a.body)));
     const bytes = frames => frames.reduce((n,v) => n + 4*v.width*v.height, 0);
-    maxResources = Math.max(maxResources,resident.length + 2*Math.max(0,...deferred.map(fs => fs.length)));
-    maxBytes = Math.max(maxBytes,bytes(resident) + 2*Math.max(0,...deferred.map(bytes)));
+    const shared = effects.filter(n => !n.key.startsWith('use:'));
+    for (const player of [effects, [shared, alternative]]) {
+      const resident = collectRenderResources([player, f.boss?.glyphs, f.boss?.incomingGlyphs]);
+      maxResources = Math.max(maxResources,resident.length + 2*Math.max(0,...deferred.map(fs => fs.length)));
+      maxBytes = Math.max(maxBytes,bytes(resident) + 2*Math.max(0,...deferred.map(bytes)));
+    }
   }
   return {maxBytes,maxResources};
 }

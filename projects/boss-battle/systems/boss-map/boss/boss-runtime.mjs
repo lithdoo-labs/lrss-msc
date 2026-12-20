@@ -2,6 +2,7 @@ import {seekClipPresentation} from '../../../../../src/presentation/components/m
 import {coreAction} from './core-action.mjs';
 import {encounterFor} from './encounter.mjs';
 import {bodyElapsed, createMonster, stepMonster} from './combat.mjs';
+import {damageNumberMotion} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-contract.mjs';
 
 export function createBoss(field) {
   if (!field.boss) return null;
@@ -97,10 +98,20 @@ export function projectBoss(state, field, nodes, add, previous) {
         'frame-index': String(frame), 'elapsed-ms': String(age)});
     }
   });
+  // Older strikes float above newer ones on the same receiver, including different glyph heights.
+  const tops = new Map(), positions = new Map();
+  for (const row of state.numbers.filter(n => n?.target && n.at <= state.time).sort((a,b) => b.at - a.at)) {
+    const {top, height} = row.data.bounds;
+    const rise = damageNumberMotion(state.time - row.at).offsetY;
+    const below = tops.get(row.target) ?? Infinity;
+    const y = Math.min(row.y, Math.floor(below - 3 - top - height - rise));
+    tops.set(row.target, y + top + rise);
+    positions.set(row, y);
+  }
   numbers.forEach((key, i) => {
     const row = state.numbers[i];
     if (!row || state.time >= row.at + 1000 || state.time < row.at) { attrs(key, {visible: 'false'}); return; }
-    attrs(key, {...position(row.x, row.y), visible: 'true', 'elapsed-ms': String(state.time - row.at)});
+    attrs(key, {...position(row.x, positions.get(row) ?? row.y), visible: 'true', 'elapsed-ms': String(state.time - row.at)});
     if (row !== previous.numbers[i] || previous.time < row.at) add({key, data: {set: row.data}});
   });
 }

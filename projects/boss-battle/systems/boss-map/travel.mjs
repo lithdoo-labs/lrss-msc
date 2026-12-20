@@ -2,6 +2,8 @@ import {buildArrivalMovementState, playerInPortalTriggerBox} from '../../../../s
 import {collectRenderResources} from '../../../../src/presentation/rendering/render-preparation.mjs';
 import {createMapHost} from './runtime.mjs';
 import {configureEncounter} from '../game-settings/encounters.mjs';
+import {equipBrawler} from './skill/loadout.mjs';
+import {MARKET} from '../game-settings/settings.mjs';
 
 export function entrance(field, movement, event) {
   if (event.action !== 'down' || event.button !== 'up' || event.repeat ||
@@ -10,11 +12,11 @@ export function entrance(field, movement, event) {
 }
 
 // RenderDomain keys cannot be consumed a second time after leaving a scene.
-// The avatar stays mounted. NPC bindings and the static rank table follow the new scene.
+// Keep the player host. A morph may already have retired its original avatar.
 export function bindScene(field, epoch) {
   const keys = new Map();
   const rekey = key => {
-    if (key === field.player.nodeKey || key === field.player.nodeKey + ':avatar') return key;
+    if (key === field.player.nodeKey) return key;
     return key.startsWith('npc:e1:') ? key.replace('npc:e1:', 'npc:e' + epoch + ':') : key + ':e' + epoch;
   };
   function visit(node) {
@@ -44,13 +46,27 @@ export function bindScene(field, epoch) {
         effects: Object.fromEntries(Object.entries(slot.effects).map(([id, key]) => [id, keys.get(key)]))}))}})};
 }
 
-export async function prepareTravel(content, source, portal, facing, signal, priorIncoming, settings) {
-  const key = portal.targetMap === '910000000' ? 'bootstrap' : 'map' + portal.targetMap;
+export async function prepareTravel(content, source, portal, facing, signal, priorIncoming, settings, priorSkills) {
+  const key = portal.targetMap === MARKET ? 'bootstrap' : 'map' + portal.targetMap;
   const {value} = await content.record('adventure', 'struct.BossBattleField', key, {signal});
-  const target = configureEncounter(value, settings);
-  const exits = target.portals.filter(p => p.name === portal.targetName &&
+  const exits = value.portals.filter(p => p.name === portal.targetName &&
     p.targetMap === source.mapId && p.targetName === portal.name);
-  if (target.mapId !== portal.targetMap || exits.length !== 1) throw new Error('Missing reciprocal portal');
+  if (value.mapId !== portal.targetMap || exits.length !== 1) throw new Error('Missing reciprocal portal');
+  const movement = buildArrivalMovementState(exits[0], value.footholdCollisionPlan, {mapEnvironment: value.mapEnvironment, facing});
+  return prepareScene(content, source, configureEncounter(value, settings), movement, signal, priorIncoming, settings, priorSkills);
+}
+
+export async function prepareMarketChange(content, source, state, signal, settings) {
+  if (source.mapId !== MARKET) throw new Error('Loadout changes require the Free Market');
+  const {value} = await content.record('adventure', 'struct.BossBattleField', 'bootstrap', {signal});
+  return prepareScene(content, source, value, state.movement, signal, state.incoming, settings);
+}
+
+async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills) {
+  if (settings?.loadout === 'brawler') {
+    const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler', {signal});
+    target = equipBrawler(target, value);
+  }
   // Deferred clips are bundled offline but read and decoded only before their own cast.
   const resources = collectRenderResources(target.boss?.onDemand
     ? {...target, boss: {...target.boss, onDemand: null}} : target);
@@ -63,6 +79,5 @@ export async function prepareTravel(content, source, portal, facing, signal, pri
   }
   signal.throwIfAborted();
   const field = bindScene(target, source.sceneEpoch + 1);
-  const movement = buildArrivalMovementState(exits[0], field.footholdCollisionPlan, {mapEnvironment: field.mapEnvironment, facing});
-  return {field, host: createMapHost(field, movement, priorIncoming)};
+  return {field, host: createMapHost(field, movement, priorIncoming, priorSkills)};
 }

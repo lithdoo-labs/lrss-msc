@@ -29,12 +29,13 @@ function altar(field, divisor) {
   return {...field, boss: {...boss, templates, event: {...boss.event, hpDivisor: divisor}}};
 }
 
-function ship(field, count) {
+function ship(field, count, loadout) {
   const {boss, root} = field;
   if (!BALROG_COUNTS.includes(count) || count > boss.slots.length) throw new RangeError('Invalid Balrog count');
   // Prune before resource preparation, epoch binding, depth allocation and audio registration.
   const slots = boss.slots.slice(0, count);
-  const numbers = boss.numbers.slice(0, count * boss.linesPerSlot);
+  // Five gold-finger strikes can overlap during one second, even against a lone Balrog.
+  const numbers = boss.numbers.slice(0, Math.max(count * boss.linesPerSlot, loadout === 'brawler' ? 5 : 0));
   const unused = new Set(boss.numbers.slice(numbers.length));
   for (const slot of boss.slots.slice(count)) {
     unused.add(slot.key);
@@ -48,6 +49,6 @@ function ship(field, count) {
 export function configureEncounter(field, settings) {
   const event = field.boss?.event;
   if (event?.kind === 'altar') return altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
-  if (event?.kind === 'ship-invasion') return ship(field, settings?.balrogCount ?? event.count);
+  if (event?.kind === 'ship-invasion') return ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
   return field;
 }

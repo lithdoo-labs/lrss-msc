@@ -23,8 +23,11 @@ class SettingsLauncher extends HTMLElement {
         :host{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:8}
         button{background:#111928cf;border:1px solid #fff3;box-shadow:0 2px 8px #0003}
         button:hover{background:#181e29}
+        output:not(:empty){position:absolute;right:0;top:44px;width:max-content;max-width:80vw;
+          background:#181e29;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px #0005}
       </style>
-      <button type="button" tabindex="-1" aria-label="游戏配置" title="游戏配置 · Start / Enter">${sliders}</button>`;
+      <button type="button" tabindex="-1" aria-label="游戏配置" title="游戏配置 · Start / Enter">${sliders}</button>
+      <output role="status"></output>`;
     const button = this.shadowRoot.querySelector('button');
     button.onmousedown = event => event.preventDefault();
     button.onclick = () => {
@@ -33,6 +36,14 @@ class SettingsLauncher extends HTMLElement {
     };
   }
   receiveRenderContext(context) { this.context = context; }
+  disconnectedCallback() { clearTimeout(this.timer); }
+  receiveRenderEvent({name, data}) {
+    if (name !== 'settings.retry') return;
+    const output = this.shadowRoot.querySelector('output');
+    output.textContent = data.market ? '换装失败，已保留选择。请重新打开配置并关闭以重试。' : '返回自由市场失败，请重新进入传送门。';
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { output.textContent = ''; }, 5000);
+  }
 }
 
 const template = document.createElement('template');

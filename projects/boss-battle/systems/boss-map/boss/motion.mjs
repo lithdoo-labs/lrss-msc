@@ -34,8 +34,8 @@ export function fly(m, state, field, player, info) {
 
 // Rush is bounded by the remaining reach, not by the HP damage threshold.
 export function advanceSummonPush(m,field,idle) {
-  const {remaining,age} = m.push;
-  const dx = Math.sign(remaining)*Math.min(Math.abs(remaining),Math.ceil(Math.abs(remaining)*20/(270-age)));
+  const {remaining,age,duration = 270} = m.push;
+  const dx = Math.sign(remaining)*Math.min(Math.abs(remaining),Math.ceil(Math.abs(remaining)*20/(duration-age)));
   if (idle === 'fly') {
     const {left,right} = field.root.data.bounds.sourceBounds;
     m.worldX = bound(m.worldX+dx,left,right);
@@ -47,5 +47,5 @@ export function advanceSummonPush(m,field,idle) {
     m.worldY = next.worldY;
     m.layer = next.layer;
   }
-  m.push = dx === remaining || age+20 >= 270 ? null : {remaining:remaining-dx,age:age+20};
+  m.push = dx === remaining || age+20 >= duration ? null : {...m.push,remaining:remaining-dx,age:age+20};
 }

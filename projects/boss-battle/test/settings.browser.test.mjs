@@ -17,7 +17,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
   const page = await browser.newPage({viewport: {width: 960, height: 640}});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('console', msg => { if (msg.type() === 'error' || /Settings failed|Cannot open settings/.test(msg.text())) errors.push(msg.text()); });
+  page.on('console', msg => { if (msg.type() === 'error' || /Settings failed|Cannot open settings|Boss Battle portal failed/.test(msg.text())) errors.push(msg.text()); });
   await page.addInitScript(() => {
     const pad = {connected: true, id: 'Settings controller', mapping: 'standard', index: 0, axes: [0, 0, 0, 0],
       buttons: Array.from({length: 17}, () => ({pressed: false, value: 0, touched: false}))};
@@ -33,6 +33,8 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
   const panel = page.locator('bb-settings'), dialog = panel.locator('dialog[open]');
   const waitOpen = () => dialog.waitFor({timeout: 5000});
   const waitClose = () => panel.waitFor({state: 'detached', timeout: 5000});
+  const pose = (action, tag = 'ms-avatar') => page.locator('ms-world-item > ' + tag +
+    '[data-render-state=ready][action=' + action + ']').waitFor({state: 'attached', timeout: 8000});
   const ready = id => page.waitForFunction(id => {
     const frame = document.querySelector('ms-viewport-frame')?.diagnostics();
     return document.querySelector('ms-scene-view')?._data?.mapId === id &&
@@ -127,6 +129,35 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.keyboard.press('Enter');
     await waitClose();
     await page.setViewportSize({width: 960, height: 640});
+    await pose('stand1');
+    await ready('910000000');
+    assert.deepEqual((await snapshot()).slice(0,2), before.slice(0,2));
+    await pad(4);
+    await pose('somersault');
+    await pose('stand1');
+    await page.keyboard.press('KeyE');
+    await pose('straight');
+    await pose('stand1');
+    await pad(1);
+    await pose('stand', 'ms-morph');
+    await pad(3);
+    await pad(4);
+    await pose('shockwave', 'ms-morph');
+    await page.waitForTimeout(1450);
+    await page.screenshot({path: resolve(output, 'shockwave.png')});
+    await pose('stand', 'ms-morph');
+    await pad(1);
+    await pose('stand1');
+    await page.keyboard.press('KeyV');
+    await pose('stand', 'ms-morph');
+    await pad(5);
+    await pose('demolition', 'ms-morph');
+    await page.waitForTimeout(800);
+    await page.screenshot({path: resolve(output, 'demolition.png')});
+    await pose('stand', 'ms-morph');
+    await page.keyboard.press('KeyV');
+    await pose('stand1');
+    assert.equal(await page.locator('[data-resource-state=error],[data-render-state=invalid]').count(), 0);
     await page.locator('bb-settings-launcher button').click();
     await waitOpen();
     await selected('拳手');
@@ -160,16 +191,24 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pad(9);
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => [el.data.active.balrogCount, el.data.values.balrogCount]), [1, 2]);
+    await pad(14);
+    await selected('龙骑士');
     await pad(12);
     await pad(14);
     await pad(14);
     await selected('12 只');
     await page.keyboard.press('Escape');
     await waitClose();
+    await pose('stand1');
+    await pad(3);
+    await pose('stand', 'ms-morph');
+    await pad(4);
+    await pose('snatch', 'ms-morph');
     await mobs.first().waitFor({state: 'attached', timeout: 9000});
     assert.equal(await mobs.count(), 1);
     await page.keyboard.press('ArrowUp');
     await ready('910000000');
+    await pose('stand2');
     await pad(9);
     await waitOpen();
     assert.equal(await panel.evaluate(el => el.data.active.balrogCount), 12);
@@ -189,7 +228,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
-    await selected('拳手');
+    await selected('龙骑士');
     await pad(12);
     await selected('12 只');
     await pad(9);

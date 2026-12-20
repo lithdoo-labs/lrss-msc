@@ -8,12 +8,13 @@ import {createMapTransition} from '../../../../src/presentation/components/ms-vi
 import {SCENE_PRESENTATION_CHANNEL} from '../../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs';
 import {wrapSceneWithViewportFrame, logicalViewportFromScreen, logicalViewportFromResolutionEvent, VIEWPORT_RESOLUTION_CHANNEL} from '../../../../src/presentation/components/ms-viewport/src/viewport-frame.mjs';
 import {DEFAULT_VIEWPORT_RANGE, resolveViewportFrame} from '../../../../src/presentation/components/ms-viewport/src/layout.mjs';
-import {entrance, prepareTravel} from './travel.mjs';
+import {entrance, prepareTravel, prepareMarketChange} from './travel.mjs';
 import {sceneAudio} from './audio.mjs';
 import {preloadRoot, preloadPatch, matchesPreload, PRELOAD_CHANNEL} from '../../presentation/core-preload.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../../presentation/boss-hud.mjs';
 import {createMapHost} from './runtime.mjs';
-import {CHANNEL, createSettings} from '../game-settings/settings.mjs';
+import {CHANNEL, MARKET, createSettings} from '../game-settings/settings.mjs';
+import {collectRenderResources} from '../../../../src/presentation/rendering/render-preparation.mjs';
 
 // Keep short arenas inside their source VR even on large displays.
 function sceneLayout(field, screen) {
@@ -28,6 +29,10 @@ function sceneLayout(field, screen) {
 function sceneRoots(field, viewport, boss) {
   const roots = [sceneAudio(field)];
   const suffix = ':e' + field.sceneEpoch;
+  if (field.skillSet?.forms) {
+    const resources = collectRenderResources(field.skillSet.forms);
+    roots.push({key: 'forms' + suffix, tag: 'ms-skill-resources', attrs: {}, data: {resources}, children: []});
+  }
   if (field.boss?.glyphs) {
     const resources = [...field.boss.glyphs, ...field.boss.incomingGlyphs].map(({width, height, resource}) => ({width, height, resource}));
     roots.push({key: 'numbers' + suffix, tag: 'ms-skill-resources', attrs: {}, data: {resources}, children: []});
@@ -80,7 +85,12 @@ export default defineSubsystem(scope => ({
       try {
         const result = await frame.call('game-settings', settings.panel(field.mapId));
         if (stopped || frame.signal.aborted) return;
-        if (result.type === 'completed') settings.save(field.mapId, result.value);
+        if (result.type === 'completed') {
+          if (field.mapId === MARKET && settings.active.loadout !== result.value.loadout) {
+            settings.remember(result.value);
+            await travel(null);
+          } else settings.save(field.mapId, result.value);
+        }
         if (result.type === 'failed') console.warn('Settings failed', result.error);
       } catch (error) {
         if (!frame.signal.aborted) console.warn('Cannot open settings', error);
@@ -102,8 +112,10 @@ export default defineSubsystem(scope => ({
       let next;
       try {
         if (!await operation.delay || stopped || frame.signal.aborted) return;
-        next = await prepareTravel(scope.content, field, portal, host.state.movement.facing, frame.signal,
-          host.state.incoming, settings.active);
+        const choices = !portal || portal.targetMap === MARKET ? settings.saved : settings.active;
+        next = portal ? await prepareTravel(scope.content, field, portal, host.state.movement.facing, frame.signal,
+          host.state.incoming, choices, host.state.skills)
+          : await prepareMarketChange(scope.content, field, host.state, frame.signal, choices);
         if (stopped || frame.signal.aborted || !gate.ready) return;
         const binding = gate.prepare(next.field.root.key, next.field.sceneEpoch);
         const layout = sceneLayout(next.field, scope.viewport.current);
@@ -122,7 +134,11 @@ export default defineSubsystem(scope => ({
         previous.close();
       } catch (error) {
         // Keep the published scene playable. A fresh Up press retries preparation.
-        if (!stopped && !frame.signal.aborted) console.warn('Boss Battle portal failed', error);
+        if (!stopped && !frame.signal.aborted) {
+          console.warn('Boss Battle portal failed', error);
+          if (!portal || portal.targetMap === MARKET) launcher.emit({targetKey: 'settings-launcher',
+            name: 'settings.retry', data: {market: !portal}});
+        }
       } finally {
         if (next && next.host !== host) next.host.close();
         guarded(() => operation.finish());

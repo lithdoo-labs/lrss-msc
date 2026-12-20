@@ -13,5 +13,5 @@ export function deckDropLimit(field, movement) {
 
 export function skillLimit(field, id) {
   const limit = field.mapEnvironment.fieldLimit ?? 0;
-  return field.mapId === '200090010' && id === '1321003' ? limit & ~2 : limit;
+  return field.mapId === '200090010' && (id === '1321003' || id === '5121005') ? limit & ~2 : limit;
 }

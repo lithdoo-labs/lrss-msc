@@ -71,7 +71,7 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
       field.music = songs.get(key);
       addSkills(field, compiled);
     }
-    const loadouts = await buildLoadouts(gameRoot, payload, assets, compiled);
+    const loadouts = await buildLoadouts(gameRoot, payload, assets, compiled, hub.player);
     const content = await adoptContent(fields, {payload, gameRoot, resources, loadouts});
     const maps = fields.map(f => ({mapId: f.mapId, portals: f.portals, sourceSha256: f.sourceSha256,
       npcs: f.npcOrderKeys.length, bosses: f.boss ? f.boss.slots.map(slot => slot.templateId) : [], footholds: f.footholdCollisionPlan.segments.length,

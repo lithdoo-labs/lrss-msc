@@ -27,7 +27,7 @@ import {createIncomingHitState} from '../../../src/simulation/contact/incoming-h
 import {createContactRandomSequence} from '../../../src/simulation/contact/contact-random.mjs';
 import {startRush, stepRush} from '../systems/boss-map/skill/rush-motion.mjs';
 import {addEncounter} from '../scripts/boss-plan.mjs';
-import {bindScene, entrance, prepareTravel} from '../systems/boss-map/travel.mjs';
+import {bindScene, entrance, prepareTravel, prepareMarketChange} from '../systems/boss-map/travel.mjs';
 import {configureEncounter} from '../systems/game-settings/encounters.mjs';
 import {createSettings, panelFields} from '../systems/game-settings/settings.mjs';
 import {encounterFor} from '../systems/boss-map/boss/encounter.mjs';
@@ -56,7 +56,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  assert.equal(payload.content.filter(e => e.kind === 'record').length, 6);
+  assert.equal(payload.content.filter(e => e.kind === 'record').length, 7);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -87,14 +87,17 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.ok(report.runtimeInputs.some(n => n.startsWith('src/simulation/')));
   assert.ok(report.runtimeInputs.every(n => !n.startsWith('projects/world-travel/')));
   const songs = payload.content.filter(r => r.namespace === 'resource.Sound');
-  assert.equal(songs.length, 56 + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
+  const brawler = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
+  const cues = Object.values(JSON.parse(Buffer.from(brawler.body, 'base64')).set.sounds);
+  assert.equal(cues.length, 14);
+  assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],
       ['Bgm07/WhereverYouAre', 1875592], ['Bgm12/AquaCave', 1199543]]);
   const refs = new Set();
   for (const entry of payload.content.filter(e => e.namespace === 'struct.BossBattleField')) {
     const scene = JSON.parse(Buffer.from(entry.body, 'base64'));
-    for (const ref of [scene.music, ...[scene.boss?.event.music].filter(Boolean), ...Object.values(scene.skillSet.sounds), ...Object.values(scene.boss?.templates ?? {}).flatMap(t => Object.values(t.sounds))]) {
+    for (const ref of [scene.music, ...[scene.boss?.event.music].filter(Boolean), ...cues, ...Object.values(scene.skillSet.sounds), ...Object.values(scene.boss?.templates ?? {}).flatMap(t => Object.values(t.sounds))]) {
       const audio = songs.find(r => r.key === ref.key);
       assert.equal(audio.mime, 'audio/mpeg');
       assert.equal(ref.contentVersion, 'sha256:' + sha256(Buffer.from(audio.body, 'base64')));
@@ -212,6 +215,10 @@ const resources = new Map(payload.content.filter(e => e.kind === 'resource').map
   e.namespace + '/' + e.key, {contentVersion: 'sha256:' + sha256(Buffer.from(e.body, 'base64'))}]));
 const content = {
   async record(db, namespace, key) {
+    if (namespace === 'struct.BossBattleLoadouts') {
+      const entry = payload.content.find(e => e.namespace === namespace && e.key === key);
+      return {value: JSON.parse(Buffer.from(entry.body, 'base64'))};
+    }
     assert.equal(namespace, 'struct.BossBattleField');
     return {value: records.get(key)};
   },
@@ -219,6 +226,129 @@ const content = {
 };
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
+
+test('brawler switches in place, keeps a live form across portals and resets it on a loadout change', async t => {
+  const settings = {...createSettings(field.settings).active, loadout: 'brawler'};
+  const original = createMapHost(field);
+  t.after(() => original.close());
+  const start = original.publish({viewport, ticks: 8, held: ['left']}, () => {});
+  const broken = {...content, resource: async () => ({contentVersion:'changed'})};
+  await assert.rejects(prepareMarketChange(broken, field, start, signal, settings), /Changed scene resource/);
+  assert.equal(original.state, start);
+  const market = await prepareMarketChange(content, field, start, signal, settings);
+  t.after(() => market.host.close());
+  assert.deepEqual(market.host.state.movement, start.movement);
+  const enter = publish => market.host.publish({viewport, ticks: 1, presses: ['north']}, publish);
+  assert.throws(() => enter(() => { throw new Error('abort'); }), /abort/);
+  assert.equal(market.host.state.skills.form, 'normal');
+  const morphed = enter(() => {});
+  assert.equal(morphed.skills.form, 'super');
+  for (const portal of market.field.portals) {
+    const next = await prepareTravel(content, market.field, portal, 'right', signal, null, settings, morphed.skills);
+    t.after(() => next.host.close());
+    const state = next.host.publish({viewport, ticks: 1}, () => {});
+    assert.equal(state.skills.remainingMs, morphed.skills.remainingMs - 20);
+    assert.equal(state.root.children.find(n => n.key === field.player.nodeKey).children[0].tag, 'ms-morph');
+    const valid = validateFieldTree(state.root);
+    assert.ok(valid.ok, valid.detail);
+    const back = await prepareTravel(content, next.field, next.field.portals[0], 'left', signal, state.incoming,
+      {...settings, loadout: 'dragon-knight'}, state.skills);
+    t.after(() => back.host.close());
+    assert.equal(back.field.locomotionActions.stand, 'stand2');
+    assert.equal(back.host.state.skills.form, undefined);
+  }
+});
+
+test('brawler attacks use authored deadlines, one damage line per strike and no replacement targets', async () => {
+  const {value: {set}} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler');
+  const cases = {'5001001':[240], '5001002':[360], '5111006':[1380,1450,1520,1590,1660],
+    '5121007':[450,720,990,1260,1620,2070], '5121005':[270], '5121004':[0,300,690,1080,1380,1590,1800,2010]};
+  for (const facing of ['right', 'left']) for (const [id, times] of Object.entries(cases)) {
+    const skill = set.definitions[id], direction = facing === 'right' ? 1 : -1;
+    const movement = {simulationTimeMs: 0, worldX: 0, worldY: 0, facing, grounded: true};
+    const pool = Array.from({length: 7}, (_, i) => {
+      const worldX = direction * (55 + i);
+      return {key: String(i), worldX, alive: true, active: true, spawnedAt: 1,
+        body: {left:worldX-3, right:worldX+3, top:-40, bottom:0}};
+    });
+    const initial = {...initialSkills(set.forms), form:skill.form, remainingMs:120000};
+    const cast = () => admitSkill(initial, skill, movement, 0, pool, [{x1:-400, x2:400, y1:0, y2:0}]);
+    const requests = [];
+    let state = cast();
+    assert.equal(state.activeCast.skill.id, id);
+    while (state.activeCast) {
+      state = stepSkills(state, movement, 1, 20, requests, {receivers:pool, evaluate:()=>3000});
+      movement.simulationTimeMs += 20;
+    }
+    assert.deepEqual(requests.map(r => r.atMs), times);
+    const targets = requests.flatMap(r => r.targets);
+    assert.equal(targets.length, skill.level.mobCount === 6 ? 6 : times.length);
+    assert.ok(targets.every(t => t.damage.length === 1));
+    if (skill.targetsAt) assert.deepEqual(targets.map(t => t.targetIndex), [0,1,2,3,4,5]);
+    if (times.length < 2 || skill.targetsAt) continue;
+    const again = cast(), retry = [];
+    const combat = {receivers:pool, evaluate:()=>3000};
+    const first = stepSkills(again, movement, 1, times[0] + 20, retry, combat);
+    pool[0].spawnedAt++;
+    stepSkills(first, movement, 1, skill.body.durationMs, retry, combat);
+    assert.equal(retry.flatMap(r => r.targets).length, 1);
+    assert.equal(stepSkills({...again, remainingMs: 20}, movement, 1, 20, [], combat).form, 'normal');
+  }
+});
+
+test('Demolition damages one Balrog eight times, stacks digits and respects physical immunity mid-cast', async t => {
+  const target = await prepareTravel(content, field, field.portals[0], 'right', signal, null,
+    {loadout:'brawler', balrogCount:1});
+  t.after(() => target.host.close());
+  const ship = structuredClone(target.field);
+  const plan = ship.boss;
+  assert.equal(plan.numbers.length, 5);
+  plan.event.spawnMs = 20;
+  plan.event.attackIntervalMs = 60000;
+  Object.assign(plan.slots[0], {x:180, y:166});
+  plan.damage = {min:3000, max:3000};
+  const host = createMapHost(ship, target.host.state.movement);
+  t.after(() => host.close());
+  const sounds = [], attacks = [], seen = new Set();
+  const tick = (...presses) => host.publish({viewport, ticks:1, presses}, () => {}, sound => sounds.push(sound.data.clip));
+  for (let i = 0; i < 10; i++) tick();
+  tick('north');
+  const before = host.state.boss.mobs[0].hp;
+  for (let i = 0; i < 110; i++) {
+    if (i === 12) host.state.boss.mobs[0].immunity = {id:140, until:host.state.boss.time + 200};
+    const state = i ? tick() : tick('rightBumper');
+    for (const request of state.requests) {
+      attacks.push(request.targets[0].damage[0]);
+      for (const row of state.boss.numbers) if (row) seen.add(row.data.presentation.eventId);
+      const rows = state.root.children.filter(n => plan.numbers.includes(n.key) && n.attrs.visible === 'true');
+      const ys = rows.map(n => Number(n.attrs['world-y'])).sort((a,b) => a-b);
+      assert.ok(ys.every((y,j) => !j || y-ys[j-1] >= 20));
+    }
+  }
+  assert.deepEqual(attacks, [3000,0,3000,3000,3000,3000,3000,3000]);
+  assert.equal(host.state.boss.mobs[0].hp, before - 21000);
+  assert.equal(sounds.filter(s => s === 'hit5121004').length, 7);
+  assert.equal(seen.size, 7);
+});
+
+test('seal, stun and cleanse use the same combat policy for the brawler', async t => {
+  const {host} = await prepareTravel(content, field, field.portals[1], 'right', signal, null, {loadout:'brawler'});
+  t.after(() => host.close());
+  const tick = (...presses) => host.publish({viewport, ticks:1, presses}, () => {});
+  for (let i = 0; i < 10; i++) tick();
+  for (const kind of ['stun','seal']) {
+    const apply = () => applyAilment([], kind, host.state.boss.time, 4000, 60)
+      .map(row => ({...row, binding: kind === 'stun' ? '123/3' : '120/3'}));
+    host.state.boss.ailments = apply();
+    assert.equal(tick('east').skills.form, 'normal');
+    assert.equal(tick('leftBumper').skills.activeCast, null);
+    assert.equal(tick('west','east').skills.form, 'transform');
+    assert.equal(tick('north').skills.form, 'transform');
+    host.state.boss.ailments = apply();
+    assert.equal(tick('leftBumper').skills.activeCast, null);
+    assert.equal(tick('east').skills.form, 'normal');
+  }
+});
 
 test('every Zakum preset agrees with the 11 source templates, heal spells, phase unlocks and HUD', async () => {
   const original = records.get('map280030000').boss;

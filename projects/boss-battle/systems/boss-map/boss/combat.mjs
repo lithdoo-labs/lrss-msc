@@ -59,6 +59,7 @@ function selectAreas(state, attack) {
 }
 
 function readyFor(attack, m, player) {
+  if (!player) return false;
   if (attack.type === 3) {
     const {lt, rb, start, areaCount} = attack.range;
     const width = rb[0] - lt[0];
@@ -89,6 +90,7 @@ function readyFor(attack, m, player) {
 }
 
 function release(m, attack, player) {
+  if (!player) return;
   if (attack.type === 3) {
     // Even when the player straddles two columns, the cast produces only one candidate.
     if (intersectsGroundAreas(m.zone.areas, attack.range, m.facing, player)) {
@@ -169,7 +171,7 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
     const age = state.time - m.zone.at;
     const area = attacks[m.zone.name];
     const step = groundAreaStep(age, 20, area.attackAfter, area.warningMs);
-    if (step.release) release(m, area, player);
+    if (step.release && player) release(m, area, player);
     if (step.finished) delete m.zone;
   }
   const attack = attacks[m.action];
@@ -183,7 +185,7 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
   }
   const pushing = m.push && m.part === 'summon';
   if (pushing) advanceSummonPush(m,field,idle);
-  if (!pushing && (m.action === idle || m.action === 'move')) {
+  if (!pushing && !(m.stunnedUntil > state.time) && (m.action === idle || m.action === 'move')) {
     if (idle === 'fly') fly(m, state, field, movement, info);
     if (m.part === 'summon' && idle === 'stand') {
       const old = m.worldX;
@@ -292,13 +294,27 @@ export function settle(state, request, field) {
     result.damage.forEach((amount, line) => {
       const jitter = amount ? Array.from(String(amount), () => roll(state, 2)) : [];
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
-        eventId: m.key + ':' + request.serial + ':' + line}, plan.glyphs);
+        eventId: m.key + ':' + request.serial + ':' + (request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
       const delay = request.id === '1311001' ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
-      stack.push({x, y: y - 40 * line, at: state.time + delay, data});
+      stack.push({x, y: y - 40 * line, at: state.time + delay, data,
+        ...(field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
       m.hp = Math.max(0, m.hp - amount);
     });
     stacks.push(stack);
+    // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
+    if (m.hp && result.hit && m.part === 'summon') {
+      if (request.punch) m.push = {remaining: request.punch, age: 0, duration: 20};
+      if (['5121004', '5121005'].includes(request.id) && m.stunSerial !== request.serial) {
+        m.stunSerial = request.serial;
+        m.stunnedUntil = state.time + 1000;
+        if (request.id === '5121005') {
+          const dx = request.originX - m.worldX;
+          const stop = 45 + Math.round((m.body.right - m.body.left) / 2);
+          m.push = {remaining: Math.sign(dx) * Math.max(0, Math.abs(dx) - stop), age: 0};
+        }
+      }
+    }
     if (m.hp && result.pushX && m.part === 'summon') m.push = {remaining:result.pushX,age:0};
     if (!m.hp) {
       setAction(m, 'die1');

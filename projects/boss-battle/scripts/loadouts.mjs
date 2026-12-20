@@ -5,6 +5,7 @@ import {buildPlayerAvatarSubtree} from '../../../src/presentation/components/ms-
 import {validateAvatarRenderData} from '../../../src/presentation/components/ms-avatar/src/avatar-render-data.mjs';
 import {sha256, sourceRoot} from './content.mjs';
 import {resourceEntry} from './skill-content.mjs';
+import {compileBrawler} from './brawler.mjs';
 
 // Keep only the standing pose and default face. There are no scene bindings in the menu.
 function idleActor(avatar) {
@@ -30,13 +31,14 @@ function travelRecord(payload, namespace, key) {
   return JSON.parse(Buffer.from(entry.body, 'base64'));
 }
 
-function travelActor(payload, resources) {
+function travelActor(payload, resources, player) {
   // The source free-market fixture predates Travel's final outfit overlay. Use its released plan.
   const plan = travelRecord(payload, 'struct.AdventureAvatarPlan', 'bootstrap');
   const pages = new Map(payload.content.filter(e => e.namespace === 'resource.Avatar').map(e => [e.key, e]));
-  const actor = idleActor(buildPlayerAvatarSubtree({nodeKey: 'preview'}, plan));
+  const hit = travelRecord(payload, 'struct.AdventureAvatarPlan', 'feedback.hit');
+  const actor = buildPlayerAvatarSubtree(player, plan, {hit});
   // Two products can pack the same item ID into different atlases. Give Travel its own keys.
-  const atlas = actor.data.sprites.pages;
+  const atlas = {...actor.data.sprites.pages};
   for (const [id, spritePage] of Object.entries(atlas)) {
     const {resource} = spritePage;
     const page = pages.get(resource.key);
@@ -45,7 +47,8 @@ function travelActor(payload, resources) {
     atlas[id] = {...spritePage, resource: {...resource, key}};
     resources.push({...page, key});
   }
-  return actor;
+  return {avatar: {...actor, data: {...actor.data, sprites: {...actor.data.sprites, pages: atlas}}},
+    locomotion: plan.locomotionActions};
 }
 
 function skill(id, level, name, entry) {
@@ -57,7 +60,7 @@ function skill(id, level, name, entry) {
   }}};
 }
 
-export async function buildLoadouts(root, payload, assets, compiled) {
+export async function buildLoadouts(root, payload, assets, compiled, player) {
   const {resources, evidence} = assets;
   const dragonSkills = {};
   for (const [id, {rank}] of Object.entries(compiled.set.definitions)) {
@@ -79,10 +82,13 @@ export async function buildLoadouts(root, payload, assets, compiled) {
     resources.push(entry);
     brawlerSkills[id] = skill(id, level, names[id], entry);
   }
-  return {
+  const {avatar, locomotion} = travelActor(payload, resources, player);
+  const brawler = await compileBrawler(payload, resources, avatar, locomotion, (ns, key) => travelRecord(payload, ns, key));
+  const preview = {
     'dragon-knight': {parts: assets.parts, actor: idleActor(compiled.avatar),
       forms: {normal: {bindings: compiled.set.buttons}}, skills: dragonSkills},
-    brawler: {parts, transparent, actor: travelActor(payload, resources),
+    brawler: {parts, transparent, actor: idleActor(avatar),
       forms: config.forms, skills: brawlerSkills},
   };
+  return {preview, brawler};
 }
