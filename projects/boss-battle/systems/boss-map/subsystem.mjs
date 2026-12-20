@@ -8,7 +8,7 @@ import {createMapTransition} from '../../../../src/presentation/components/ms-vi
 import {SCENE_PRESENTATION_CHANNEL} from '../../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs';
 import {wrapSceneWithViewportFrame, logicalViewportFromScreen, logicalViewportFromResolutionEvent, VIEWPORT_RESOLUTION_CHANNEL} from '../../../../src/presentation/components/ms-viewport/src/viewport-frame.mjs';
 import {DEFAULT_VIEWPORT_RANGE, resolveViewportFrame} from '../../../../src/presentation/components/ms-viewport/src/layout.mjs';
-import {entrance, prepareTravel, prepareMarketChange} from './travel.mjs';
+import {entrance, prepareTravel, prepareMarketChange, restoreMarket} from './travel.mjs';
 import {sceneAudio} from './audio.mjs';
 import {preloadRoot, preloadPatch, matchesPreload, PRELOAD_CHANNEL} from '../../presentation/core-preload.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../../presentation/boss-hud.mjs';
@@ -86,10 +86,13 @@ export default defineSubsystem(scope => ({
         const result = await frame.call('game-settings', settings.panel(field.mapId));
         if (stopped || frame.signal.aborted) return;
         if (result.type === 'completed') {
-          if (field.mapId === MARKET && settings.active.loadout !== result.value.loadout) {
-            settings.remember(result.value);
-            await travel(null);
-          } else settings.save(field.mapId, result.value);
+          const previous = settings.saved;
+          settings.remember(result.value);
+          if (Object.keys(previous).some(key => previous[key] !== settings.saved[key])) {
+            launcher.emit({targetKey: 'settings-launcher', name: 'settings.persist', data: {values: settings.saved}});
+          }
+          if (field.mapId === MARKET && settings.active.loadout !== settings.saved.loadout) await travel(null);
+          else settings.arrived(field.mapId);
         }
         if (result.type === 'failed') console.warn('Settings failed', result.error);
       } catch (error) {
@@ -146,7 +149,31 @@ export default defineSubsystem(scope => ({
     }
     try {
       field = (await scope.content.record('adventure', 'struct.BossBattleField', 'bootstrap', {signal: frame.signal})).value;
-      settings = createSettings(field.settings);
+      // Read preferences before publishing the first player. Never apply a late reply to a live fight.
+      const restored = Promise.withResolvers();
+      menuEvents = scope.presentationEvents.createListener({frame, channels: [CHANNEL]});
+      menuEvents.on(CHANNEL, ({name, source, data}) => {
+        if (source.subsystemKey !== 'boss-map' || source.targetKey !== 'settings-launcher') return;
+        if (name === 'settings.loaded') restored.resolve(data.values);
+        if (name === 'settings.open') void openSettings();
+      });
+      launcher = scope.createRenderDomain({zIndex: 5, roots: [
+        {key: 'settings-launcher', tag: 'bb-settings-launcher', attrs: {}, data: {}, children: []},
+      ]});
+      const fallback = () => restored.resolve({});
+      const timeout = setTimeout(fallback, 5000);
+      frame.signal.addEventListener('abort', fallback, {once: true});
+      settings = createSettings(field.settings, await restored.promise);
+      clearTimeout(timeout);
+      frame.signal.removeEventListener('abort', fallback);
+      if (frame.signal.aborted) return cancelled();
+      try {
+        field = await restoreMarket(scope.content, field, settings, frame.signal);
+      } catch (error) {
+        if (frame.signal.aborted) return cancelled();
+        console.warn('Saved loadout unavailable', error);
+        launcher.emit({targetKey: 'settings-launcher', name: 'settings.retry', data: {market: true}});
+      }
       host = createMapHost(field);
       gate.commit(gate.prepare(field.root.key, field.sceneEpoch));
       subscription = await scope.events.subscribe([SCENE_PRESENTATION_CHANNEL, VIEWPORT_RESOLUTION_CHANNEL, PRELOAD_CHANNEL], event => guarded(() => {
@@ -165,13 +192,6 @@ export default defineSubsystem(scope => ({
         }
       }));
       host.publish({viewport}, (_, root) => { domain = scope.createRenderDomain({zIndex: 0, roots: sceneRoots(field, wrapSceneWithViewportFrame(root, gate.binding, transition.data))}); });
-      menuEvents = scope.presentationEvents.createListener({frame, channels: [CHANNEL]});
-      menuEvents.on(CHANNEL, ({name, source}) => {
-        if (source.subsystemKey === 'boss-map' && source.targetKey === 'settings-launcher' && name === 'settings.open') void openSettings();
-      });
-      launcher = scope.createRenderDomain({zIndex: 5, roots: [
-        {key: 'settings-launcher', tag: 'bb-settings-launcher', attrs: {}, data: {}, children: []},
-      ]});
       function updateHeld(next) {
         if (transition.playable && movementIntentFromHeldForState(next).jump && !movementIntentFromHeldForState(held).jump) jump = true;
         held = next;

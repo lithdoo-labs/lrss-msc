@@ -8,7 +8,7 @@ import {createGameServer, prefix} from '../scripts/serve.mjs';
 
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
 
-test('Start pauses the map, shares controls with the mouse and applies saved choices on return', {timeout: 120000}, async t => {
+test('Start pauses the map, shares controls with the mouse and applies saved choices on return', {timeout: 200000}, async t => {
   const server = createGameServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
@@ -176,7 +176,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.match(await panel.locator('footer').textContent(), /返回自由市场后生效/);
     await panel.locator('.title').last().click();
     // Spend more than the invasion delay in the menu. No simulation time should elapse.
-    await page.waitForTimeout(5100);
+    await page.waitForTimeout(process.env.BB_RELEASE === '1' ? 60000 : 5100);
     const mobs = page.locator('ms-world-item[visible=true] > ms-mob');
     assert.equal(await mobs.count(), 0);
     await page.keyboard.down('ArrowRight');
@@ -206,6 +206,17 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pose('snatch', 'ms-morph');
     await mobs.first().waitFor({state: 'attached', timeout: 9000});
     assert.equal(await mobs.count(), 1);
+    // After spawn the same rule applies, even across multiple saves.
+    for (const [direction, label] of [[14, '8 只'], [15, '12 只']]) {
+      await pad(9);
+      await waitOpen();
+      await pad(12);
+      await pad(direction);
+      await selected(label);
+      await pad(9);
+      await waitClose();
+      assert.equal(await mobs.count(), 1);
+    }
     await page.keyboard.press('ArrowUp');
     await ready('910000000');
     await pose('stand2');

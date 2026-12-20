@@ -62,14 +62,8 @@ export async function prepareMarketChange(content, source, state, signal, settin
   return prepareScene(content, source, value, state.movement, signal, state.incoming, settings);
 }
 
-async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills) {
-  if (settings?.loadout === 'brawler') {
-    const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler', {signal});
-    target = equipBrawler(target, value);
-  }
-  // Deferred clips are bundled offline but read and decoded only before their own cast.
-  const resources = collectRenderResources(target.boss?.onDemand
-    ? {...target, boss: {...target.boss, onDemand: null}} : target);
+async function verifyResources(content, data, signal) {
+  const resources = collectRenderResources(data);
   for (let i = 0; i < resources.length; i += 8) {
     signal.throwIfAborted();
     await Promise.all(resources.slice(i, i + 8).map(async ({resource: r}) => {
@@ -78,6 +72,26 @@ async function prepareScene(content, source, target, movement, signal, priorInco
     }));
   }
   signal.throwIfAborted();
+}
+
+export async function restoreMarket(content, field, settings, signal) {
+  if (settings.saved.loadout === 'brawler') {
+    const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler', {signal});
+    await verifyResources(content, value, signal);
+    field = equipBrawler(field, value);
+  }
+  settings.arrived(field.mapId);
+  return field;
+}
+
+async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills) {
+  if (settings?.loadout === 'brawler') {
+    const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler', {signal});
+    target = equipBrawler(target, value);
+  }
+  // Deferred clips are bundled offline but read and decoded only before their own cast.
+  await verifyResources(content, target.boss?.onDemand
+    ? {...target, boss: {...target.boss, onDemand: null}} : target, signal);
   const field = bindScene(target, source.sceneEpoch + 1);
   return {field, host: createMapHost(field, movement, priorIncoming, priorSkills)};
 }

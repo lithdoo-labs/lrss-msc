@@ -1,4 +1,4 @@
-import {CHANNEL} from '../systems/game-settings/settings.mjs';
+import {CHANNEL, SETTINGS_KEY, knownSettings, validSettings} from '../systems/game-settings/settings.mjs';
 import {previewStyle, showLoadout} from './loadout-preview.mjs';
 
 const controlsDialog = 'dialog[data-game-controls-fullscreen-overlay]';
@@ -35,12 +35,28 @@ class SettingsLauncher extends HTMLElement {
       this.context?.emitCustomEvent('settings.open', {}, routing);
     };
   }
-  receiveRenderContext(context) { this.context = context; }
+  receiveRenderContext(context) { this.context = context; this.restore(); }
+  connectedCallback() { this.restore(); }
+  restore() {
+    if (!this.isConnected || !this.context || this.restored) return;
+    this.restored = true;
+    let values = {};
+    try { values = knownSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY))); }
+    catch { /* Missing permission or invalid JSON leaves defaults in effect. */ }
+    this.context.emitCustomEvent('settings.loaded', {values}, routing);
+  }
   disconnectedCallback() { clearTimeout(this.timer); }
   receiveRenderEvent({name, data}) {
-    if (name !== 'settings.retry') return;
+    if (name === 'settings.persist' && validSettings(data.values)) {
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(data.values)); }
+      catch { this.notify('无法写入本地存储，配置仅在本次游戏中保留。'); }
+    }
+    if (name === 'settings.retry') this.notify(data.market
+      ? '换装失败，已保留选择。请重新打开配置并关闭以重试。' : '返回自由市场失败，请重新进入传送门。');
+  }
+  notify(message) {
     const output = this.shadowRoot.querySelector('output');
-    output.textContent = data.market ? '换装失败，已保留选择。请重新打开配置并关闭以重试。' : '返回自由市场失败，请重新进入传送门。';
+    output.textContent = message;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { output.textContent = ''; }, 5000);
   }

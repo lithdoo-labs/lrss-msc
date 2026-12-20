@@ -27,7 +27,7 @@ import {createIncomingHitState} from '../../../src/simulation/contact/incoming-h
 import {createContactRandomSequence} from '../../../src/simulation/contact/contact-random.mjs';
 import {startRush, stepRush} from '../systems/boss-map/skill/rush-motion.mjs';
 import {addEncounter} from '../scripts/boss-plan.mjs';
-import {bindScene, entrance, prepareTravel, prepareMarketChange} from '../systems/boss-map/travel.mjs';
+import {bindScene, entrance, prepareTravel, prepareMarketChange, restoreMarket} from '../systems/boss-map/travel.mjs';
 import {configureEncounter} from '../systems/game-settings/encounters.mjs';
 import {createSettings, panelFields} from '../systems/game-settings/settings.mjs';
 import {encounterFor} from '../systems/boss-map/boss/encounter.mjs';
@@ -257,6 +257,32 @@ test('brawler switches in place, keeps a live form across portals and resets it 
     assert.equal(back.field.locomotionActions.stand, 'stand2');
     assert.equal(back.host.state.skills.form, undefined);
   }
+});
+
+test('a failed restore or return keeps the previous loadout playable until the market is ready', async t => {
+  const choices = {loadout: 'brawler', zakumHpDivisor: 12, balrogCount: 8};
+  const settings = createSettings(field.settings, choices);
+  const original = settings.active;
+  const broken = {...content, resource: async () => ({contentVersion: 'changed'})};
+  await assert.rejects(restoreMarket(broken, field, settings, signal), /Changed scene resource/);
+  assert.equal(settings.active, original);
+  const {field: ship, host} = await prepareTravel(content, field, field.portals[0], 'right', signal, null, settings.active);
+  t.after(() => host.close());
+  const back = source => prepareTravel(source, ship, ship.portals[0], 'left', signal, host.state.incoming, settings.saved);
+  await assert.rejects(back(broken), /Changed scene resource/);
+  assert.deepEqual(settings.saved, choices);
+  assert.equal(settings.active, original);
+  const tick = host.publish({ticks: 1, viewport, presses: ['rightBumper']}, () => {});
+  assert.equal(tick.skills.activeCast.skill.id, ship.skillSet.buttons.rightBumper);
+  const market = await back(content);
+  t.after(() => market.host.close());
+  assert.equal(settings.active, original);
+  settings.arrived(market.field.mapId);
+  assert.deepEqual(settings.active, choices);
+  assert.equal(market.field.locomotionActions.stand, 'stand1');
+  const fresh = createSettings(field.settings, choices);
+  assert.equal((await restoreMarket(content, field, fresh, signal)).locomotionActions.stand, 'stand1');
+  assert.deepEqual(fresh.active, choices);
 });
 
 test('brawler attacks use authored deadlines, one damage line per strike and no replacement targets', async () => {
@@ -1585,6 +1611,41 @@ test('the first core heals on its own five-second clock and the bar reflects the
     tick();
     assert.equal(altarStatus(plan, state).hp, stats[8].hp - 9998 + stats[8].heal);
   } finally { host.close(); }
+});
+
+test('100% final core sustained damage against natural regeneration for one simulated minute', async t => {
+  for (const loadout of ['dragon-knight', 'brawler']) {
+    const trip = await prepareTravel(content, field, field.portals[1], 'right', signal, null, {loadout, zakumHpDivisor: 1});
+    trip.host.close();
+    // Isolate regeneration. Keep the real hit box, skill timing, damage rolls and repeat rules.
+    const altar = ordinaryAltar(trip.field), plan = altar.boss;
+    plan.event.attackIntervalMs = 120000;
+    for (const template of Object.values(plan.templates)) template.info.bodyAttack = 0;
+    const host = createMapHost(altar, buildArrivalMovementState({x: -220, y: -211}, altar.footholdCollisionPlan,
+      {mapEnvironment: altar.mapEnvironment, facing: 'right'}));
+    t.after(() => host.close());
+    const {boss} = host.publish({viewport, ticks: 1, presses: loadout === 'brawler' ? ['north'] : []}, () => {});
+    boss.seed = 55;
+    const controller = encounterFor(plan.event);
+    for (const mob of boss.mobs.slice(0, 10)) Object.assign(mob, {hp: 0, retired: true});
+    boss.phase = 'core-dying';
+    boss.stage = 2;
+    controller.afterStep(plan, boss);
+    const start = altarStatus(plan, boss);
+    assert.equal(start.stage, 3);
+    let damage = 0;
+    const held = ['rightBumper'];
+    for (let ticks = 0; ticks < 3000; ticks += 8) {
+      const state = host.publish({viewport, ticks: 8, held, presses: ticks ? [] : held}, () => {});
+      for (const request of state.requests) for (const target of request.targets) {
+        damage += target.damage.reduce((sum, n) => sum + n, 0);
+      }
+    }
+    const net = start.hp - altarStatus(plan, host.state.boss).hp;
+    t.diagnostic(JSON.stringify({loadout, hp: start.hp, damage, recovered: damage - net, net}));
+    assert.ok(net > 0);
+    assert.equal(damage - net, plan.templates[plan.event.cores[2]].info.hpRecovery * 12);
+  }
 });
 
 test('three health bars switch only after retirement and victory commits once, including retries', async () => {
