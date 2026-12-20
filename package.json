@@ -51,7 +51,7 @@
     "test:host": "node tools/verification/verify-original-runtime.mjs --test-name-pattern=\"independent logical\" systems/adventure-map/test/map-combat-runtime.test.mjs systems/adventure-map/test/portal-logical-host.test.mjs",
     "test:delivery": "node tools/verification/verify-delivery.mjs",
     "test:source": "node --max-old-space-size=4096 tools/testing/test-source.mjs",
-    "test:products": "node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/browser.test.mjs tests/delivery/pages-coexistence.test.mjs",
+    "test:products": "node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs projects/boss-battle/test/browser.test.mjs tests/delivery/pages-coexistence.test.mjs && node --test projects/boss-battle/test/settings.browser.test.mjs",
     "pages:assemble": "node tools/pages/assemble.mjs",
     "test:entrypoints": "node --test tests/architecture/entrypoints.test.mjs",
     "test:entrypoints:types": "node node_modules/typescript/bin/tsc --noEmit --strict --skipLibCheck false --target ES2022 --module NodeNext --moduleResolution NodeNext tests/delivery/delivery-types.mts",

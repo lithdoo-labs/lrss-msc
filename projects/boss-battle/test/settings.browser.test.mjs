@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {mkdir} from 'node:fs/promises';
+import {projectRoot} from '../scripts/content.mjs';
+import {createGameServer, prefix} from '../scripts/serve.mjs';
+
+const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
+
+test('Start pauses the map, shares controls with the mouse and applies saved choices on return', {timeout: 120000}, async t => {
+  const server = createGameServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport: {width: 960, height: 640}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => { if (msg.type() === 'error' || /Settings failed|Cannot open settings/.test(msg.text())) errors.push(msg.text()); });
+  await page.addInitScript(() => {
+    const pad = {connected: true, id: 'Settings controller', mapping: 'standard', index: 0, axes: [0, 0, 0, 0],
+      buttons: Array.from({length: 17}, () => ({pressed: false, value: 0, touched: false}))};
+    Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
+  });
+  const pad = i => page.evaluate(async i => {
+    const button = navigator.getGamepads()[0].buttons[i];
+    for (const pressed of [true, false]) {
+      Object.assign(button, {pressed, value: Number(pressed), touched: pressed});
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }
+  }, i);
+  const panel = page.locator('bb-settings'), dialog = panel.locator('dialog[open]');
+  const waitOpen = () => dialog.waitFor({timeout: 5000});
+  const waitClose = () => panel.waitFor({state: 'detached', timeout: 5000});
+  const ready = id => page.waitForFunction(id => {
+    const frame = document.querySelector('ms-viewport-frame')?.diagnostics();
+    return document.querySelector('ms-scene-view')?._data?.mapId === id &&
+      frame?.presentation?.state === 'ready' && frame.transition.phase === 'idle';
+  }, id, {timeout: 45000});
+  const selected = async label => {
+    await panel.locator('section.selected .value').filter({hasText: label}).waitFor({timeout: 3000});
+    assert.equal(await panel.locator('section.selected .value').textContent(), label);
+    assert.equal(await panel.locator('[aria-expanded=true]').count(), 1);
+  };
+  const output = resolve(projectRoot, '.work/settings');
+  await mkdir(output, {recursive: true});
+  const snapshot = () => page.locator('ms-avatar').evaluate(el => [
+    el.parentElement.getAttribute('world-x'), el.parentElement.getAttribute('world-y'),
+    el.getAttribute('action'), el.getAttribute('frame-index'), el.getAttribute('elapsed-ms'),
+  ]);
+  try {
+    await page.goto('http://127.0.0.1:' + server.address().port + prefix);
+    await ready('910000000');
+    await pad(9);
+    await waitOpen();
+    await selected('龙骑士');
+    const before = await snapshot();
+    await pad(15);
+    await selected('拳手');
+    await pad(13);
+    await selected('1/500');
+    await panel.locator('.selected .next').click();
+    await selected('1/250');
+    await page.waitForTimeout(250);
+    await page.screenshot({path: resolve(output, 'market.png')});
+    await page.keyboard.down('Tab');
+    await page.waitForTimeout(1000);
+    await page.keyboard.up('Tab');
+    assert.equal(await page.locator('dialog[data-game-controls-fullscreen-overlay][open]').count(), 0);
+    assert.deepEqual(await snapshot(), before);
+    await page.keyboard.press('ArrowDown');
+    await selected('2 只');
+    await page.setViewportSize({width: 360, height: 240});
+    await page.keyboard.press('ArrowLeft');
+    await selected('1 只');
+    await page.waitForTimeout(300);
+    await page.screenshot({path: resolve(output, 'short.png')});
+    assert.ok(await panel.locator('.selected .line').evaluate(line => {
+      const box = line.closest('form').getBoundingClientRect(), rect = line.getBoundingClientRect();
+      return rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+    }));
+    await page.keyboard.press('Enter');
+    await waitClose();
+    await page.setViewportSize({width: 960, height: 640});
+    await page.locator('bb-settings-launcher button').click();
+    await waitOpen();
+    await selected('拳手');
+    assert.deepEqual(await panel.evaluate(el => el.data.active), {loadout: 'brawler', zakumHpDivisor: 250, balrogCount: 1});
+    await panel.locator('header button').click();
+    await waitClose();
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')) >= 507, null, {timeout: 5000});
+    await page.keyboard.up('ArrowRight');
+    await page.waitForTimeout(350);
+    await page.keyboard.press('ArrowUp');
+    await ready('200090010');
+    await page.keyboard.press('Enter');
+    await waitOpen();
+    assert.match(await panel.locator('footer').textContent(), /返回自由市场后生效/);
+    await panel.locator('.title').last().click();
+    // Spend more than the invasion delay in the menu. No simulation time should elapse.
+    await page.waitForTimeout(5100);
+    const mobs = page.locator('ms-world-item[visible=true] > ms-mob');
+    assert.equal(await mobs.count(), 0);
+    await page.keyboard.down('ArrowRight');
+    await selected('2 只');
+    await pad(9);
+    await waitClose();
+    const x = (await snapshot())[0];
+    await page.waitForTimeout(1200);
+    assert.equal((await snapshot())[0], x);
+    assert.equal(await mobs.count(), 0);
+    await page.keyboard.up('ArrowRight');
+    await pad(9);
+    await waitOpen();
+    assert.deepEqual(await panel.evaluate(el => [el.data.active.balrogCount, el.data.values.balrogCount]), [1, 2]);
+    await page.keyboard.press('Escape');
+    await waitClose();
+    await page.keyboard.press('ArrowUp');
+    await ready('910000000');
+    await pad(9);
+    await waitOpen();
+    assert.equal(await panel.evaluate(el => el.data.active.balrogCount), 2);
+    await page.mouse.click(8, 8);
+    await waitClose();
+    await page.keyboard.down('Tab');
+    const controls = page.locator('dialog[data-game-controls-fullscreen-overlay][open]');
+    await controls.waitFor({timeout: 2500});
+    await page.keyboard.up('Tab');
+    await pad(9);
+    await page.waitForTimeout(500);
+    assert.equal(await panel.count(), 0);
+    assert.equal(await controls.count(), 1);
+    await page.keyboard.press('Escape');
+    await controls.waitFor({state: 'detached'});
+    await page.keyboard.down('Enter');
+    await waitOpen();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await selected('拳手');
+    await pad(12);
+    await selected('2 只');
+    await pad(9);
+    await waitClose();
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    console.log(errors, await page.evaluate(() => [window.__loomrealmPwa?.failure, document.body.innerText.slice(0,500)]));
+    await page.screenshot({path: resolve(output, 'failure.png')});
+    throw error;
+  }
+});

@@ -13,6 +13,7 @@ import {sceneAudio} from './audio.mjs';
 import {preloadRoot, preloadPatch, matchesPreload, PRELOAD_CHANNEL} from '../../presentation/core-preload.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../../presentation/boss-hud.mjs';
 import {createMapHost} from './runtime.mjs';
+import {CHANNEL, createSettings} from '../game-settings/settings.mjs';
 
 // Keep short arenas inside their source VR even on large displays.
 function sceneLayout(field, screen) {
@@ -43,6 +44,8 @@ export default defineSubsystem(scope => ({
   async frame(frame) {
     let host, domain, controls, subscription, unsubscribe, timer, stopped = false, abort;
     const gate = createScenePresentationGate();
+    const settings = createSettings();
+    let launcher, menuEvents, paused = false, masked = new Set();
     let held = [], jump = false, accumulator = 0, last = performance.now();
     let viewport = logicalViewportFromScreen(scope.viewport.current) ?? {width: 1000, height: 700};
     let rejectFatal;
@@ -63,17 +66,37 @@ export default defineSubsystem(scope => ({
       publishSceneChanges(domain, {nodes, edits});
     }, sound => domain.emit(sound));
     let field;
+    function resetClock() {
+      last = performance.now();
+      accumulator = 0;
+      presses.length = 0;
+      jump = false;
+    }
+    async function openSettings() {
+      if (paused || stopped || !transition.playable || frame.signal.aborted) return;
+      paused = true;
+      held = [];
+      resetClock();
+      try {
+        const result = await frame.call('game-settings', settings.panel(field.mapId));
+        if (stopped || frame.signal.aborted) return;
+        if (result.type === 'completed') settings.save(field.mapId, result.value);
+        if (result.type === 'failed') console.warn('Settings failed', result.error);
+      } catch (error) {
+        if (!frame.signal.aborted) console.warn('Cannot open settings', error);
+      } finally {
+        // State precedes edges. Ignore inherited holds until a release or a fresh press.
+        masked = null;
+        resetClock();
+        paused = false;
+      }
+    }
     const transition = createMapTransition(gate, patch => {
       // The HUD is a sibling of the viewport. Cover it in the same publication
       // and restore it on reveal, including a failed portal preparation.
       const hud = bossHudTransition(field, patch.nodes[0].data.set.transition !== null);
       domain.update(hud ? {...patch, nodes: [...patch.nodes, hud]} : patch);
-    }, () => {
-      last = performance.now();
-      accumulator = 0;
-      presses.length = 0;
-      jump = false;
-    });
+    }, resetClock);
     async function travel(portal) {
       const operation = transition.begin();
       let next;
@@ -94,6 +117,7 @@ export default defineSubsystem(scope => ({
         readyAction = null;
         field = next.field;
         host = next.host;
+        settings.arrived(field.mapId);
         previous.close();
       } catch (error) {
         // Keep the published scene playable. A fresh Up press retries preparation.
@@ -123,14 +147,32 @@ export default defineSubsystem(scope => ({
         }
       }));
       host.publish({viewport}, (_, root) => { domain = scope.createRenderDomain({zIndex: 0, roots: sceneRoots(field, wrapSceneWithViewportFrame(root, gate.binding, transition.data))}); });
+      menuEvents = scope.presentationEvents.createListener({frame, channels: [CHANNEL]});
+      menuEvents.on(CHANNEL, ({name, source}) => {
+        if (source.subsystemKey === 'boss-map' && source.targetKey === 'settings-launcher' && name === 'settings.open') void openSettings();
+      });
+      launcher = scope.createRenderDomain({zIndex: 5, roots: [
+        {key: 'settings-launcher', tag: 'bb-settings-launcher', attrs: {}, data: {}, children: []},
+      ]});
+      function updateHeld(next) {
+        if (transition.playable && movementIntentFromHeldForState(next).jump && !movementIntentFromHeldForState(held).jump) jump = true;
+        held = next;
+      }
       controls = createControlsConsumer(scope.presentationEvents, frame, {
         onState(state) {
-          const next = Array.isArray(state?.down) ? state.down : [];
-          if (transition.playable && movementIntentFromHeldForState(next).jump && !movementIntentFromHeldForState(held).jump) jump = true;
-          held = [...next];
+          if (paused) return;
+          masked ??= new Set(state.down);
+          for (const key of masked) if (!state.down.includes(key)) masked.delete(key);
+          updateHeld(state.down.filter(key => !masked.has(key)));
         },
         onEvent(event) {
-          if (stopped || !transition.playable) return;
+          if (paused || stopped) return;
+          if (event.action === 'down' && !event.repeat && masked?.delete(event.button)) updateHeld([...held, event.button]);
+          if (!transition.playable) return;
+          if (event.button === 'start' && event.action === 'down' && !event.repeat) {
+            void openSettings();
+            return;
+          }
           if (event.action === 'down' && !event.repeat && (field.skillSet?.buttons[event.button] ||
               (field.boss?.event.kind === 'altar' && event.button === 'west'))) {
             presses.push(event.button);
@@ -146,7 +188,7 @@ export default defineSubsystem(scope => ({
       last = performance.now();
       timer = setInterval(() => guarded(() => {
         const now = performance.now(), elapsed = Math.max(0, now - last); last = now;
-        if (!transition.running) { accumulator = 0; jump = false; presses.length = 0; return; }
+        if (paused || !transition.running) { accumulator = 0; jump = false; presses.length = 0; return; }
         const drain = planSchedulerDrain(elapsed, accumulator);
         if (drain.ticksToRun) { project(drain.ticksToRun); jump = false; presses.length = 0; }
         accumulator = drain.nextAccumulatorMs;
@@ -158,6 +200,7 @@ export default defineSubsystem(scope => ({
       return frame.signal.aborted ? cancelled() : failed({code: 'BOSS_BATTLE_MAP_FAILED', message: String(error?.stack ?? error)});
     } finally {
       stopped = true; clearInterval(timer); frame.signal.removeEventListener('abort', abort);
+      menuEvents?.close(); launcher?.close();
       controls?.close(); unsubscribe?.(); subscription?.close(); transition.close(); gate.close(); domain?.close(); host?.close();
     }
   },

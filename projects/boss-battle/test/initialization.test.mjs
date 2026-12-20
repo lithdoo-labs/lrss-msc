@@ -63,7 +63,7 @@ test('original hub physics and four level 30 skills on five maps with a dual shi
   assert.ok(altar.every(e => altarIds.includes(e.key.split('/')[1]) &&
     ['stand', 'hit1', 'die1', 'attack1', 'attack2', 'attack3'].includes(e.key.split('/')[2])));
   assert.ok(payload.content.some(e => e.namespace === 'resource.Skill'));
-  assert.deepEqual(payload.presentation.scripts.map(r => r.key.split('/')[0]), ['controls', 'ms-viewport', 'ms-avatar', 'ms-mob', 'ms-npc', 'ms-skill-visual', 'ms-field', 'ms-audio', 'boss-hud', 'core-preload']);
+  assert.deepEqual(payload.presentation.scripts.map(r => r.key.split('/')[0]), ['controls', 'ms-viewport', 'ms-avatar', 'ms-mob', 'ms-npc', 'ms-skill-visual', 'ms-field', 'ms-audio', 'boss-hud', 'core-preload', 'game-settings']);
   const report = JSON.parse(await readFile(resolve(projectRoot, 'dist/build-report.json')));
   assert.equal(report.mapMonsters, 48);
   assert.deepEqual(report.maps.map(m => m.bosses.slice(0, 11)), [[], ['8150000','8150000'], altarIds, [], []]);

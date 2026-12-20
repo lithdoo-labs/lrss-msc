@@ -1,6 +1,8 @@
 # Boss Battle 游戏配置面板
 
-2026-12-20 · 设计提案，尚未实现。基于 `main` 的 `ca93d272e`。第 1 节记录需求，第 2～5 节给出实现建议，第 6 节列出待确认的产品取舍。
+2026-12-20 · 基于 `main` 的 `ca93d272e`。BB5.1 已实现面板、暂停和会话内配置。第 3～5 节描述后续实战接入，第 7 节列出交付顺序。
+
+**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。三项均使用文字预览。在[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)中区分已保存值和生效值。实战仍沿用原配置，尚未接入动态血量、怪物数量、Actor 预览或拳手技能。
 
 ## 1. 玩家操作
 
@@ -18,7 +20,7 @@
 | 配置项 | 可选值 | 展开时的内容 |
 |---|---|---|
 | 角色配置 | 龙骑士、拳手 | 左侧播放整套装备的 Actor 待机动画，右侧按形态列出技能图标和逻辑按键 |
-| 扎昆血量 | 1/250、1/100、1/40、1/12、1/3、100% | 当前比例、八臂合计和本体三个阶段的最大 HP |
+| 扎昆血量 | 1/500（现有默认）、1/250、1/100、1/40、1/12、1/3、100% | 当前比例、八臂合计和本体三个阶段的最大 HP |
 | 蝙蝠魔数量 | 1、2、4、8、12 只 | 固定说明“设置开往天空之城的飞船遭遇袭击时，同时出现的蝙蝠魔数量。” |
 
 外框沿用[长按 Select 的控制设置](../../frameworks/loom-realm/game-libs/game-common-controls/browser/controls-settings.ts)的深色圆角面板、遮罩和青绿色强调色。表单参考 [Ant Design Vue 幽灵折叠面板](https://www.antdv.com/components/collapse-cn#components-collapse-demo-ghost)，用现有 Web Components 实现透明行和细分隔线。以下为在自由市场选中扎昆血量时的布局。
@@ -46,14 +48,14 @@
 
 ## 2. 暂停、输入与提交
 
-建议由 [boss-map](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 调用独立的 `game-settings` 子系统。保留 [base](../../projects/boss-battle/systems/base/subsystem.mjs) 已挂载的唯一输入组件。新增子系统需同时登记到 [game.json](../../projects/boss-battle/game.json) 和[构建入口](../../projects/boss-battle/scripts/build.mjs)，面板脚本登记到 [presentation.json](../../projects/boss-battle/presentation.json)。
+[boss-map](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 调用独立的 [game-settings 子系统](../../projects/boss-battle/systems/game-settings/subsystem.mjs)。保留 [base](../../projects/boss-battle/systems/base/subsystem.mjs) 已挂载的唯一输入组件。[构建入口](../../projects/boss-battle/scripts/build.mjs) 根据 [game.json](../../projects/boss-battle/game.json) 打包子系统，[启动清单](../../projects/boss-battle/launch.pwa.json) 声明模块路径，[表现清单](../../projects/boss-battle/presentation.json) 登记面板脚本。
 
 | 环节 | 处理方式 |
 |---|---|
 | 输入采集 | [game-controls-input](../../frameworks/loom-realm/game-libs/game-common-controls/browser/device-input.browser.ts) 继续通过 Custom Event 向顶层 Frame 发布 `controls.state` 和 `controls.event`。Start 沿用键盘 Enter 和标准手柄按钮 9 |
 | 打开 | 地图可操作时，`createControlsConsumer` 收到 Start 的非重复按下事件，先暂停，再执行 `frame.call('game-settings', …)`。场景切换期间不打开 |
 | 操作 | 配置子系统通过同一消费者接收方向和 Start 事件，通过 Render Event 驱动面板。鼠标点击和手柄操作走相同的选择、调整和关闭逻辑 |
-| 回传 | 面板通过 `emitCustomEvent` 向所属子系统回传操作。配置子系统维护草稿，关闭时返回完整值。组件不轮询手柄，不注册全局键盘监听 |
+| 回传 | 面板维护本次编辑草稿，关闭时通过 `emitCustomEvent` 回传完整值。配置子系统校验事件来源与枚举值，再返回地图。组件不轮询手柄，不注册全局键盘监听 |
 | 保存与恢复 | 地图校验枚举值，按第 1 节的位置规则处理。自由市场以外只保存选择，直接恢复原模拟。无变化时无需重建角色或场景 |
 
 **配置如何跨图传递。** 建议由 `boss-map` 保存最近一次选择，各地图在创建时取得一份独立的生效配置。面板从最近保存的选择复制草稿，返回市场前多次编辑以最后一次保存为准。改回原值即可撤销待生效的修改。
@@ -85,7 +87,7 @@
 
 当前 [project.json](../../projects/boss-battle/content/project.json) 使用除数 500，[祭台构建](../../projects/boss-battle/scripts/altar.mjs)已缩放最大 HP 和自然回血。建议构建时保留原始数据，进入祭台时按自由市场已生效的除数一次性生成八臂和三个本体的战斗参数。整场固定，包含尚未出场的部位。面板与战斗共用计算函数，避免在已取整的数值上反复缩放。
 
-按[原始模板](../../projects/boss-battle/research/bosses/zakum/)逐个计算 `ceil(原始 HP / 除数)`，再把八只手臂相加。百分比只用于展示。第一行用于对照现有难度，是否加入选项待确认。
+按[原始模板](../../projects/boss-battle/research/bosses/zakum/)逐个计算 `ceil(原始 HP / 除数)`，再把八只手臂相加。百分比只用于展示。BB5.1 暂时保留 1/500 档。
 
 | 档位 | 原始血量占比 | 八臂合计 | 本体Ⅰ | 本体Ⅱ | 本体Ⅲ |
 |---|---:|---:|---:|---:|---:|
@@ -105,11 +107,11 @@
 
 进入甲板时按自由市场已生效的配置确定本场数量，第 5 秒按该数量出怪。即使在入场前 5 秒内保存新值，本场也保持原数量。出怪后同样不增减怪物。回到自由市场再进甲板，新数量才用于下一场入侵。
 
-## 6. 待确认的产品取舍
+## 6. 当前选择与待确认事项
 
 | 问题 | 建议 |
 |---|---|
-| 初始值 | 龙骑士、2 只蝙蝠魔。额外保留 1/500 为扎昆默认档，以延续当前难度。若只提供第 1 节的六档，建议默认 1/250 |
+| 初始值 | BB5.1 沿用龙骑士、2 只蝙蝠魔和 1/500 扎昆血量。BB5.2 接入时再决定是否移除 1/500 档 |
 | 关闭方式 | 再按 Start、点击 ×、Esc 或点遮罩均保存，统一遵循第 1 节的生效时机 |
 | 刷新后是否保留 | 建议按产品隔离保存最近一次选择，刷新后进入自由市场时应用有效值，未知值回退默认值 |
 | 纯鼠标入口 | 在游戏画面右上角增加设置按钮，与 Start 共用打开逻辑 |
@@ -127,6 +129,13 @@
 | BB5.5 集成与发布验收 | 确定跨刷新持久化策略，检查异常值、横竖屏、弹窗互斥、资源释放、性能、离线安装及使用说明 | 通过下列端到端场景，记录高血量可玩性、包体和内存测量结果 |
 
 BB5.2 完成后可独立验收 Boss 参数功能。BB5.4 完成后再验收职业切换。两个节点都遵守同一自由市场生效规则。
+
+BB5.1 的专项回归可在仓库根目录执行。浏览器测试依赖已构建的 Boss Battle PWA，覆盖模拟标准手柄、键鼠混用、短屏滚动、两种弹窗互斥、甲板暂停、按住方向键关闭和实际跨图返回。
+
+```sh
+node --test projects/boss-battle/test/settings.test.mjs
+node --test projects/boss-battle/test/settings.browser.test.mjs
+```
 
 ## 8. 端到端验收场景
 

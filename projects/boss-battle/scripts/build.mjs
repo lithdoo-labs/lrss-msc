@@ -48,8 +48,8 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
     if (ref.key.startsWith('controls/')) script = await readFile(resolve(framework, 'game-libs/game-common-controls/dist/browser/device-input.browser.js'));
     else if (ref.key.startsWith('ms-skill-visual/')) script = Buffer.from(skillBrowser(skillCache));
     else if (ref.key === 'boss-hud/boss-hud.browser.js') script = await readFile(resolve(projectRoot, 'presentation/boss-hud.browser.js'));
-    else if (ref.key === 'core-preload/core-preload.browser.js') {
-      const result = await build({absWorkingDir: projectRoot, entryPoints: ['presentation/core-preload.browser.mjs'],
+    else if (['core-preload/core-preload.browser.js', 'game-settings/game-settings.browser.js'].includes(ref.key)) {
+      const result = await build({absWorkingDir: projectRoot, entryPoints: ['presentation/' + ref.key.split('/')[0] + '.browser.mjs'],
         bundle: true, format: 'iife', platform: 'browser', target: 'chrome140', write: false});
       script = Buffer.from(result.outputFiles[0].contents);
     } else script = await readFile(resolve(root, 'src/presentation/components', ref.key.split('/')[0], 'browser', ref.key.split('/')[1]));
@@ -57,7 +57,8 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
       mime: 'text/javascript; charset=utf-8', encoding: 'base64', body: script.toString('base64')});
   }
   const executables = [], inputs = new Set();
-  for (const key of ['base', 'boss-map']) {
+  const gameEntryText = await readFile(resolve(projectRoot, 'game.json'), 'utf8');
+  for (const {key} of JSON.parse(gameEntryText).subsystems) {
     const result = await build({absWorkingDir: projectRoot, entryPoints: [`systems/${key}/subsystem.mjs`], bundle: true,
       format: 'esm', platform: 'browser', target: 'chrome140', write: false, metafile: true});
     for (const file of Object.keys(result.metafile.inputs)) {
@@ -69,7 +70,7 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
     const source = result.outputFiles[0].text;
     executables.push({logicalModule: `subsystems/${key}.mjs`, mime: 'text/javascript', source, contentVersion: 'sha256:' + sha256(source)});
   }
-  const payload = {formatVersion: 1, gameEntryText: await readFile(resolve(projectRoot, 'game.json'), 'utf8'),
+  const payload = {formatVersion: 1, gameEntryText,
     launchManifestText: await readFile(resolve(projectRoot, 'launch.pwa.json'), 'utf8'), presentation, executables,
     content: content.sort((a, b) => (a.namespace + '/' + a.key).localeCompare(b.namespace + '/' + b.key, 'en'))};
   const budget = assertInstallationBudget(payload);
