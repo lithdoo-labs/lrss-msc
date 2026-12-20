@@ -28,8 +28,8 @@ function play(targetKey, clip, serial, volume = 1) {
   return playCue({targetKey, clip, volume, eventId: targetKey + ':' + clip + ':' + serial});
 }
 
-export function skillSound(field, skills) {
-  return play(skillKey(field), skills.activeCast.skill.id, skills.serial);
+export function skillSound(field, skills, id = skills.activeCast.skill.id) {
+  return play(skillKey(field), id, skills.activeCast ? skills.serial : skills.bodySerial);
 }
 
 export function attackSounds(events, before, boss, listener, plan) {
@@ -44,7 +44,10 @@ export function attackSounds(events, before, boss, listener, plan) {
   }
 }
 
-export function damageSounds(events, boss, request, listener, plan) {
+export function damageSounds(events, boss, request, listener, plan, field) {
+  const serial = request.serial + ':' + (request.nodeIndex ?? 0);
+  const hit = 'hit' + request.id;
+  if (field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit)) events.push(play(skillKey(field), hit, serial));
   // One cue per target, independent of the number of displayed lines or the knockback threshold.
   for (const target of request.targets) {
     if (!target.hit || !target.damage.some(n => n > 0)) continue;
@@ -52,7 +55,7 @@ export function damageSounds(events, boss, request, listener, plan) {
     if (!mob) continue;
     const clip = mob.hp ? 'Damage' : 'Die';
     if (plan.templates[mob.templateId].sounds[clip]) {
-      events.push(play(mobKey(mob), clip, request.serial, combatGain(mob, listener)));
+      events.push(play(mobKey(mob), clip, serial, combatGain(mob, listener)));
     }
   }
 }

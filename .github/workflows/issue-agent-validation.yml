@@ -36,7 +36,7 @@ jobs:
           expected="$(git rev-parse HEAD:frameworks/loom-realm)"
           actual="$(git -C ../../frameworks/loom-realm rev-parse HEAD)"
           test "$expected" = "$actual"
-          test "$actual" = "13f357b397504b9b321d83d52211defcb4aab0b2"
+          test "$actual" = "e9e7c5ebb6c812c844547d878de078d424bab9f0"
           test -f ../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs
           test -f ../../frameworks/loom-realm/packages/game-package/package.json
           test -f ../../frameworks/loom-realm/packages/game-launcher-hostra/package.json

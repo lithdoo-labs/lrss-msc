@@ -186,7 +186,7 @@ jobs:
         run: |
           npm run check:components
           node --test tests/delivery/travel-cache.test.mjs tests/delivery/delivery-contracts.test.mjs
-          node --test projects/boss-battle/test/initialization.test.mjs tests/delivery/pages-assembly.test.mjs tests/delivery/source-test-proof.test.mjs
+          node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs tests/delivery/pages-assembly.test.mjs tests/delivery/source-test-proof.test.mjs
       - name: Shared structure, build inputs and public contracts
         if: env.FAST_DELIVERY != 'true'
         id: contracts
@@ -299,6 +299,7 @@ jobs:
         if: matrix.suite == 'routes'
         run: |
           node --test projects/boss-battle/test/browser.test.mjs
+          node --test projects/boss-battle/test/settings.browser.test.mjs
           node tools/testing/test-pwa.mjs
       - name: Dual-product isolation and installation retry
         if: matrix.suite == 'coexistence'

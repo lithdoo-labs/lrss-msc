@@ -596,7 +596,7 @@ test("T1: Base forwards params verbatim through exactly one Controls Producer an
       roots: [{
         key: "game-controls-input",
         tag: "game-controls-input",
-        attrs: {},
+        attrs: { "initial-gamepad-press": "emit" },
         data: {},
         children: [],
       }],

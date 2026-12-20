@@ -1,18 +1,20 @@
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection} from '../../../../src/presentation/projection/scene-projection.mjs';
 import {repeatAttack} from '../../../../src/simulation/skills/skill-timing.mjs';
+import {advanceOnGround} from '../../../../src/simulation/skills/ground-motion.mjs';
 import {finishSpells, inflict, projectSpells} from './boss/spells.mjs';
 import {ailmentIntent, ailmentPolicy, stepAilments} from '../../../../src/simulation/actor/ailments.mjs';
 import {skillSound, attackSounds, damageSounds, incomingSound} from './audio.mjs';
 import {enterIncoming, playerContact, receive, projectIncoming} from './boss/incoming.mjs';
-import {prepareAvatarVisual} from '../../../../src/presentation/projection/contact/body-visual-plan.mjs';
+import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
+import {playerBodies, projectBody} from './skill/loadout.mjs';
 import {projectContactFeedbackAttrs} from '../../../../src/presentation/projection/contact/contact-feedback-projection.mjs';
-import {deckDropLimit, skillLimit} from './deck.mjs';
+import {deckDropLimit} from './deck.mjs';
 import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
-import {skillRegistry, initialSkills, admitSkill, stepSkills} from './skill/skill-runtime.mjs';
-import {placeTracks, projectTracks} from './skill/skill-presentation.mjs';
+import {skillRegistry, initialSkills, admitCommand, stepSkills} from './skill/skill-runtime.mjs';
+import {placeTracks, projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
 import {movementIntentDuringSkillBody, movementIntentFromHeldForState} from '../../../../src/simulation/movement/movement-intent.mjs';
 import {cameraForViewport, stepCameraFollow} from '../../../../src/presentation/components/ms-field/src/camera.mjs';
@@ -96,7 +98,7 @@ export function worldRanks(field, movement) {
 }
 
 /** A publication failure leaves logical movement, animation and camera at the last commit. */
-export function createMapHost(field, arrival, priorIncoming) {
+export function createMapHost(field, arrival, priorIncoming, priorSkills) {
   const scene = createSceneProjection(field.root);
   const viewUpdates = createFieldView(scene);
   const set = field.skillSet;
@@ -105,15 +107,16 @@ export function createMapHost(field, arrival, priorIncoming) {
   const handler = new Handler({avatarId: 'boss-battle-player'});
   handler.movement = arrival ?? handler.createMovement({...field.player, platform: field.player.zM,
     mapEnvironment: field.mapEnvironment, segments: field.footholdCollisionPlan.segments});
-  const avatar = field.root.children.find(n => n.key === field.player.nodeKey).children[0];
-  const clips = new Map(avatar.children.map(n => [n.attrs.name, n.data.clip]));
   const contact = enterIncoming(field, priorIncoming);
-  const visual = contact && prepareAvatarVisual(avatar);
-  function appearance(incoming, movement, cast, action, elapsedMs) {
-    const bodyAttrs = {action, facing: cast?.facing ?? movement.facing, ...presentationTimingAttrs(clips.get(action), elapsedMs)};
+  const bodyFor = playerBodies(field, contact);
+  function appearance(incoming, movement, skills, action, elapsedMs) {
+    const {actions, geometry} = bodyFor(skills);
+    const cast = skills?.activeCast;
+    const bodyAttrs = {action, facing: cast?.facing ?? movement.facing, ...presentationTimingAttrs(actions[action], elapsedMs)};
+    if (skills?.form) bodyAttrs.opacity = String(Math.round(255 * (1 - skills.fadeMs / 500)));
     if (!incoming) return {bodyAttrs};
-    return projectContactFeedbackAttrs(incoming, {bodyKind: 'avatar', locomotion: movement.locomotion,
-      skillActive: !!cast, bodyAttrs, actionClips: {alert: clips.get('alert')}});
+    return projectContactFeedbackAttrs(incoming, {bodyKind: geometry ? 'morph' : 'avatar', locomotion: movement.locomotion,
+      skillActive: !!cast, bodyAttrs, actionClips: actions});
   }
   const fighting = Boolean(field.boss?.damage);
   const bossNodes = new Map();
@@ -121,7 +124,9 @@ export function createMapHost(field, arrival, priorIncoming) {
     bossNodes.set(node.key, node);
     if (node.children[0]?.tag === 'ms-mob') bossNodes.set(node.children[0].key, node.children[0]);
   }
-  let current = {incoming: contact, boss: createBoss(field), skills: set && initialSkills(), movement: handler.movement, action: actionFor(handler.movement, field.locomotionActions), elapsedMs: 0,
+  const initial = set && initialSkills(set.forms, priorSkills);
+  let current = {incoming: contact, boss: createBoss(field), skills: initial, movement: handler.movement,
+    action: actionFor(handler.movement, bodyFor(initial).locomotion), elapsedMs: 0,
     repeatButton: null, follow: null, root: field.root, viewport: null};
   let closed = false;
   function stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction) {
@@ -132,7 +137,7 @@ export function createMapHost(field, arrival, priorIncoming) {
     const rawIntent = movementIntentFromHeldForState(held);
     // Only a fresh skill press in this map can start repeating. Never inherit a held key on entry.
     if (set && ticks) {
-      repeatButton = repeatAttack(repeatButton, presses, held, key => Boolean(set.buttons[key]));
+      repeatButton = repeatAttack(repeatButton, presses, held, key => registry.has(set.buttons[key]));
     }
     for (let i = 0; i < ticks; i++) {
       const previous = movement;
@@ -142,32 +147,42 @@ export function createMapHost(field, arrival, priorIncoming) {
       const policy = skills?.selfStunMs > 0
         ? {...external, stunned: true, canCast: false, canJump: false} : external;
       const intent = ailmentIntent(policy, rawIntent);
-      if (set && policy.canCast && !skills.activeCast) {
+      if (set && !skills.activeCast) {
         const buttons = i === 0 ? presses : [];
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
-          const id = set.buttons[button];
-          if (!registry.has(id)) continue;
-          const next = admitSkill(skills, registry.get(id), movement, skillLimit(field, id),
-            fighting ? receivers(boss, field.boss).receivers : combat?.receivers);
+          const id = (set.forms?.[skills.form].bindings ?? set.buttons)[button];
+          if (!id) continue;
+          const next = admitCommand(skills, id, movement, {field, registry, canCast: policy.canCast,
+            receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
           if (next === skills) continue;
-          if (set.sounds) sounds.push(skillSound(field, next));
+          if (set.sounds?.[id]) sounds.push(skillSound(field, next, id));
+          if (skills.form !== next.form) {
+            repeatButton = null;
+            elapsedMs = 0;
+            if (incoming) incoming = resetIncomingHitContext(incoming, {kind: 'body'});
+          }
           skills = next;
           break;
         }
       }
       const casting = skills?.activeCast;
+      const body = bodyFor(skills);
       const stepIntent = casting ? movementIntentDuringSkillBody(intent, casting.facing) : intent;
       const dropPressed = policy.canJump && !casting && i === 0 && jumpPressed && intent.down;
       movement = handler.stepMovement(movement, stepIntent, field.footholdCollisionPlan, field.ropeCollisionPlan,
-        field.movementConfig, field.mapEnvironment, {jumpPressed: policy.canJump && !casting && i === 0 && jumpPressed && !intent.down,
+        body.config, field.mapEnvironment, {jumpPressed: policy.canJump && !casting && i === 0 && jumpPressed && !intent.down,
           jumpHeld: stepIntent.jump, dropPressed, fieldLimit: dropPressed ? deckDropLimit(field, movement) : field.mapEnvironment.fieldLimit ?? 0});
+      if (casting?.skill.id === '5121007' && casting.elapsedMs < 750 && casting.elapsedMs + 20 >= 750) {
+        const stride = casting.facing === 'left' ? -14 : 14;
+        movement = advanceOnGround(movement, field.footholdCollisionPlan.segments, stride, 14) ?? movement;
+      }
       const before = boss;
       let player;
       if (incoming) {
-        const pose = casting?.skill.action ?? actionFor(movement, field.locomotionActions);
+        const pose = casting?.skill.action ?? actionFor(movement, body.locomotion);
         const age = casting?.elapsedMs ?? (pose === action ? elapsedMs : 0);
-        const {bodyAttrs} = appearance(incoming, movement, casting, pose, age);
-        player = playerContact(incoming, previous, movement, bodyAttrs, visual);
+        const {bodyAttrs} = appearance(incoming, movement, skills, pose, age);
+        player = playerContact(incoming, previous, movement, bodyAttrs, body.visual, body.geometry);
       }
       if (boss) {
         boss = stepBoss(boss, field, bossNodes, movement, player, readyAction);
@@ -176,9 +191,10 @@ export function createMapHost(field, arrival, priorIncoming) {
       const pending = requests.length;
       if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, 20, requests,
         fighting ? receivers(boss, field.boss) : combat);
-      if (fighting && requests.length > pending) {
-        settle(boss, requests[pending], field);
-        damageSounds(sounds, boss, requests[pending], movement, field.boss);
+      for (let j = pending; fighting && j < requests.length; j++) {
+        settle(boss, requests[j], field);
+        damageSounds(sounds, boss, requests[j], movement, field.boss, field);
+        skills = hitEffects(skills, set, requests[j], boss);
       }
       // Match World Travel's simultaneous-hit order. A defeated mob cannot
       // deal contact or ordinary damage on its killing tick.
@@ -204,12 +220,19 @@ export function createMapHost(field, arrival, priorIncoming) {
         movement = next.movement;
         skills = {...skills, rush: next.rush};
       }
+      if (body !== bodyFor(skills)) {
+        if (incoming) incoming = resetIncomingHitContext(incoming, {kind: 'body'});
+        action = actionFor(movement, bodyFor(skills).locomotion);
+        elapsedMs = 0;
+        repeatButton = null;
+        continue;
+      }
       if (casting) {
-        action = skills.activeCast?.skill.action ?? actionFor(movement, field.locomotionActions);
+        action = skills.activeCast?.skill.action ?? actionFor(movement, body.locomotion);
         elapsedMs = skills.activeCast?.elapsedMs ?? skills.remainder;
         continue;
       }
-      const nextAction = actionFor(movement, field.locomotionActions);
+      const nextAction = actionFor(movement, body.locomotion);
       if (nextAction !== action) elapsedMs = 0;
       action = nextAction;
       if (movement.mode !== 'climb' || previous.mode === 'climb' && previous.worldY !== movement.worldY) elapsedMs += 20;
@@ -226,10 +249,10 @@ export function createMapHost(field, arrival, priorIncoming) {
     add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
     if (boss) projectSpells(boss, field.boss, bossNodes, add, movement);
     if (boss) projectBoss(boss, field, bossNodes, add, current.boss);
-    if (skills) projectTracks(set.tracks, tracks, skills, movement, add);
-    const appearanceAttrs = appearance(incoming, movement, skills?.activeCast, action, elapsedMs);
+    if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss);
+    const appearanceAttrs = appearance(incoming, movement, skills, action, elapsedMs);
     if (appearanceAttrs.hostAttrs) add({key: field.player.nodeKey, attrs: {set: appearanceAttrs.hostAttrs}});
-    add({key: avatar.key, attrs: {set: appearanceAttrs.bodyAttrs}});
+    const children = projectBody(scene, field, skills, bodyFor(skills), appearanceAttrs.bodyAttrs, add);
     if (fighting) projectIncoming(incoming, current.incoming, field.boss, add);
     for (const host of root.children) {
       if (host.tag === 'ms-reactor' && host.data.frames.length > 1) {
@@ -244,7 +267,7 @@ export function createMapHost(field, arrival, priorIncoming) {
     }
     const resized = current.viewport?.width !== viewport.width || current.viewport?.height !== viewport.height;
     updates.push(...viewUpdates(camera, viewport, resized));
-    const batch = scene.prepare({updates});
+    const batch = scene.prepare({updates, children});
     return {next: {movement, action, elapsedMs, follow, root: batch.root, viewport, skills, repeatButton, boss, incoming, requests}, batch, sounds};
   }
   return {

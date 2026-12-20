@@ -35,7 +35,7 @@
     "test:combat": "node ../../tools/verification/verify-original-runtime.mjs systems/adventure-map/test/map-combat-runtime.test.mjs"
   },
   "dependencies": {
-    "@loomrealm-game/common-controls": "0.1.0-beta.6",
+    "@loomrealm-game/common-controls": "0.1.0-beta.7",
     "@loomrealm/subsystem": "file:../../frameworks/loom-realm/packages/subsystem"
   },
   "devDependencies": {

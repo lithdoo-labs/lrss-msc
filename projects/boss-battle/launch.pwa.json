@@ -8,6 +8,10 @@
     {
       "key": "boss-map",
       "module": "subsystems/boss-map.mjs"
+    },
+    {
+      "key": "game-settings",
+      "module": "subsystems/game-settings.mjs"
     }
   ]
 }

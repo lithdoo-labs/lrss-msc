@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {createGameServer, prefix} from '../scripts/serve.mjs';
+import {SETTINGS_KEY, MARKET} from '../systems/game-settings/settings.mjs';
+
+const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
+const pauseMs = process.env.BB_RELEASE === '1' ? 60000 : 1000;
+
+test('pending settings survive offline restart, invalid values and storage failure', {timeout: 150000 + 2 * pauseMs}, async t => {
+  const server = createGameServer();
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport: {width: 960, height: 640}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const ready = (id = MARKET) => page.waitForFunction(({id, installation}) =>
+    document.documentElement.dataset.loomrealmOffline === installation &&
+    document.querySelector('ms-scene-view')?._data?.mapId === id &&
+    document.querySelector('ms-viewport-frame')?.diagnostics().transition.phase === 'idle' &&
+    document.querySelector('ms-avatar')?.dataset.renderState === 'ready',
+    {id, installation: offline ? 'local' : 'confirmed'}, {timeout: 45000});
+  let offline = false;
+  const panel = page.locator('bb-settings');
+  const press = key => page.keyboard.press(key);
+  const open = async () => {
+    await press('Enter');
+    await panel.locator('dialog[open]').waitFor({timeout: 5000});
+    return panel.evaluate(el => el.data);
+  };
+  const close = async () => {
+    await press('Enter');
+    await panel.waitFor({state: 'detached', timeout: 5000});
+  };
+  const snapshot = () => page.evaluate(() => [...document.querySelectorAll('ms-mob,ms-avatar')].map(el =>
+    [el.parentElement.getAttribute('world-x'), el.parentElement.getAttribute('world-y'),
+      el.getAttribute('action'), el.getAttribute('frame-index'), el.getAttribute('elapsed-ms')]));
+  const memory = () => page.locator('bb-settings-launcher').evaluate(el => {
+    const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(el.context.resources);
+    const {refs, bytes} = pool.diagnostics();
+    return {refs, bytes};
+  });
+  const read = () => page.evaluate(key => localStorage.getItem(key), SETTINGS_KEY);
+  const seed = raw => page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [SETTINGS_KEY, raw]);
+  const defaults = {loadout: 'dragon-knight', zakumHpDivisor: 500, balrogCount: 2};
+  const saved = {loadout: 'brawler', zakumHpDivisor: 250, balrogCount: 4};
+  await page.goto('http://127.0.0.1:' + server.address().port + prefix);
+  await ready();
+  await page.keyboard.down('ArrowRight');
+  try {
+    await page.waitForFunction(() => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')) >= 661);
+  } finally { await page.keyboard.up('ArrowRight'); }
+  await page.waitForTimeout(400);
+  const market = await memory();
+  assert.deepEqual((await open()).active, defaults);
+  const portal = await snapshot();
+  await press('ArrowRight');
+  await panel.locator('ms-avatar[data-render-state=ready][data-action=stand1]').waitFor({state: 'attached'});
+  await page.waitForTimeout(pauseMs);
+  assert.deepEqual(await snapshot(), portal);
+  const preview = await memory();
+  await press('ArrowLeft');
+  await close();
+  assert.equal(await read(), null);
+  const closed = await memory();
+  assert.equal(closed.refs, market.refs);
+  t.diagnostic(JSON.stringify({market, preview, closed}));
+  await press('ArrowUp');
+  await ready('280030000');
+  await page.locator('ms-mob[action^=attack],ms-mob[action^=skill]').first().waitFor({state: 'attached', timeout: 20000});
+  await open();
+  const casting = await snapshot();
+  assert.ok(casting.some(([, , action]) => /^(attack|skill)/.test(action)));
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight']) await press(key);
+  await page.waitForTimeout(pauseMs);
+  assert.deepEqual(await snapshot(), casting);
+  await close();
+  await page.waitForFunction(key => !!localStorage.getItem(key), SETTINGS_KEY);
+  assert.deepEqual(JSON.parse(await read()), saved);
+  const pending = await open();
+  assert.deepEqual(pending.active, defaults);
+  assert.deepEqual(pending.values, saved);
+  await close();
+  await page.context().setOffline(true);
+  offline = true;
+  await page.reload();
+  await ready();
+  assert.equal(await page.locator('ms-avatar').getAttribute('action'), 'stand1');
+  t.diagnostic(JSON.stringify({offlineBrawler: await memory()}));
+  assert.deepEqual((await open()).active, saved);
+  await close();
+  const mixed = JSON.stringify({...saved, loadout: 'unknown', balrogCount: '12', mapId: '280030000'});
+  await seed(mixed);
+  await page.reload();
+  await ready();
+  assert.deepEqual((await open()).active, {...defaults, zakumHpDivisor: 250});
+  await close();
+  assert.equal(await read(), mixed);
+  await seed('{');
+  await page.reload();
+  await ready();
+  assert.deepEqual((await open()).active, defaults);
+  await page.evaluate(key => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, name, value);
+    };
+  }, SETTINGS_KEY);
+  await press('ArrowUp');
+  await press('ArrowRight');
+  await close();
+  await page.locator('bb-settings-launcher output').filter({hasText: '仅在本次游戏中保留'}).waitFor();
+  assert.equal((await open()).active.balrogCount, 4);
+  assert.equal(await read(), '{');
+  assert.deepEqual(errors, []);
+});

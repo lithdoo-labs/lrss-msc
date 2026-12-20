@@ -3,7 +3,8 @@
  * All original rules stay in World Travel, separate from execution scheduling.
  */
 import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
-import { footholdYAtX } from '../../../../../../src/simulation/movement/foothold-collision-plan.mjs';
+import { waveReach } from '../../../../../../src/simulation/skills/wave-reach.mjs';
+export { waveReach };
 import { hasOrdinaryCombat } from '../mob/mob-skill-content.mjs';
 import { freezeDeep, list, number, oneOf, record, requireMob } from '../mob/mob-contract.mjs';
 import { contactWorldRect, contactRectsIntersect, validateContactPoint } from '../contact/contact-geometry.mjs';
@@ -29,23 +30,6 @@ function targetViews(context, map, rows) {
   }
   requireMob(map.mobs.every(m => m.life !== "alive" || views.has(m.instanceId)), "missing alive target view; no viewport filtering");
   return views;
-}
-
-// A level probe checks support at both ends of each propagation step.
-export function waveReach(segments, x, y, direction) {
-  const supported = (at,sign) => segments.some(segment => {
-    if (segment.x1 >= segment.x2) return false;
-    const height = footholdYAtX(segment,at);
-    const distance = (height-y)*sign;
-    return height !== null && distance >= 0 && distance < 30;
-  });
-  let steps = 0;
-  for (;steps < 5;steps++) {
-    const next = x + direction*55;
-    if (!supported(next,1) && !supported(x,-1)) break;
-    x = next;
-  }
-  return steps ? steps*55+30 : 0;
 }
 
 export function selectAttack(context,map,skillId,facing,player,targets) {

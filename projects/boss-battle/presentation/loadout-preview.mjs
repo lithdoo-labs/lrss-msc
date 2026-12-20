@@ -1,0 +1,113 @@
+import {getRenderResourceService} from '../../../src/presentation/resources/render-resource-service.mjs';
+import {seekClipPresentation, nextClipBoundaryMs} from '../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
+
+const buttons = {leftBumper: 'LB', rightBumper: 'RB', north: 'N', east: 'E'};
+const labels = {normal: '普通形态', transform: '超人变形', super: '超级变身'};
+
+export const previewStyle = `
+  .preview{display:grid;grid-template-columns:1fr min(65%,260px);align-items:center;min-height:170px;margin:0 0 18px}
+  .preview+p{display:none}
+  .stage{position:relative;height:120px;background:radial-gradient(ellipse,#74e6c91c,transparent 70%)}
+  .stage:has([action=stand2]){--origin:max(50%,84px)}
+  .stage:before{content:"";position:absolute;top:93px;left:var(--origin,50%);transform:translateX(-50%);
+    width:70px;height:9px;border-radius:50%;background:#070b1380}
+  .stage ms-avatar{left:var(--origin,50%);top:97px}
+  .skills{display:grid;grid-template-columns:1fr 1fr;row-gap:12px;font-size:12px;text-align:center}
+  .group{display:grid;grid-template-columns:repeat(2,1fr);row-gap:6px}
+  .group:first-child{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+  .group:last-child:not(:first-child){border-left:1px solid #364256}
+  .group strong{grid-column:1/-1;color:#acb9cb;font-weight:500}
+  .skill{position:relative;display:grid;justify-items:center;gap:5px;white-space:nowrap}
+  .skill canvas{image-rendering:pixelated;border-radius:5px}
+  .skill kbd{position:absolute;top:21px;left:50%;font-size:10px;line-height:13px;padding:0 4px;
+    color:#9aecda;background:#192932;border:1px solid #47625f}
+  @media(max-width:445px){
+    .stage:has([action=stand2]){--origin:max(50%,71px)}
+    .stage ms-avatar{transform:scale(.85)}
+  }
+  @media(max-width:395px){
+    .skills{font-size:11px}
+  }
+  @media(max-width:330px){
+    .preview{grid-template-columns:1fr}
+    .stage{margin-top:-10px}
+  }
+`;
+
+function idleAvatar(context, actor) {
+  const avatar = document.createElement('ms-avatar');
+  const action = document.createElement('ms-action');
+  action.setAttribute('name', actor.action);
+  action.receiveRenderData({clip: actor.clip});
+  avatar.append(action);
+  avatar.setAttribute('action', actor.action);
+  avatar.setAttribute('expression', 'default');
+  avatar.setAttribute('facing', 'right');
+  avatar.receiveRenderContext(context);
+  avatar.receiveRenderData(actor.data);
+  return avatar;
+}
+
+export function showLoadout(container, context, {actor, forms, skills}) {
+  const view = document.createElement('div');
+  view.className = 'preview';
+  view.innerHTML = '<div class="stage"></div><div class="skills"></div>';
+  const avatar = idleAvatar(context, actor);
+  view.querySelector('.stage').append(avatar);
+  const service = getRenderResourceService(context.resources);
+  const pending = new Set();
+  async function drawIcon(canvas, {resource, width, height}) {
+    canvas.width = width;
+    canvas.height = height;
+    let lease;
+    try {
+      lease = service.acquire(resource, {width, height, exactSize: true, mime: 'image/png'});
+      pending.add(lease);
+      const bitmap = await lease.ready;
+      if (pending.has(lease)) canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    } catch {
+      if (pending.has(lease) || !lease) canvas.style.visibility = 'hidden';
+    } finally {
+      if (pending.delete(lease)) lease.release();
+    }
+  }
+  for (const [form, label] of Object.entries(labels)) {
+    if (!forms[form]) continue;
+    const group = document.createElement('div');
+    group.className = 'group';
+    group.innerHTML = '<strong>' + label + '</strong>';
+    for (const [button, key] of Object.entries(buttons)) {
+      const id = forms[form].bindings[button];
+      if (!id || id === 'cancel') continue;
+      const {name, level, icon} = skills[id];
+      const item = document.createElement('div');
+      item.className = 'skill';
+      item.title = key + ' · ' + name + ' Lv.' + level;
+      item.innerHTML = '<canvas aria-hidden="true"></canvas><kbd>' + key + '</kbd><span></span>';
+      item.querySelector('span').textContent = name;
+      group.append(item);
+      drawIcon(item.querySelector('canvas'), icon);
+    }
+    view.querySelector('.skills').append(group);
+  }
+  container.prepend(view);
+
+  // Advance only at idle frame boundaries, independently of the paused map.
+  const start = performance.now();
+  let timer;
+  function tick() {
+    const elapsed = Math.floor(performance.now() - start);
+    const {frameIndex, elapsedWithinFrame} = seekClipPresentation(actor.clip, elapsed);
+    avatar.setAttribute('frame-index', frameIndex);
+    avatar.setAttribute('elapsed-ms', elapsedWithinFrame);
+    const delay = nextClipBoundaryMs(actor.clip, elapsed);
+    if (delay !== null) timer = setTimeout(tick, delay);
+  }
+  tick();
+  return () => {
+    clearTimeout(timer);
+    view.remove();
+    for (const lease of pending) lease.release();
+    pending.clear();
+  };
+}

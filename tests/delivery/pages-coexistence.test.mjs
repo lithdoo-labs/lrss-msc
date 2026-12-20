@@ -7,6 +7,7 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {createGameServer as worldServer} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 import {createGameServer as bossServer} from '../../projects/boss-battle/scripts/serve.mjs';
+import {SETTINGS_KEY} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
 import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
 import {INSTALLATION_DATABASE} from '../../frameworks/loom-realm/apps/pwa/dist/types/installation-store.js';
 import {maintenance} from '../../frameworks/loom-realm/apps/pwa/dist/types/offline-store.js';
@@ -19,6 +20,12 @@ const ready = page => page.waitForFunction(() => document.documentElement.datase
   && document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready'
   && document.querySelectorAll('ms-npc[data-render-state="ready"]').length === 6, null, {timeout: 180000});
 const id = page => page.evaluate(() => window.__loomrealmPwa.installationId);
+async function openBossSettings(page) {
+  await page.bringToFront();
+  await page.waitForFunction(() => document.querySelector('ms-viewport-frame')?.diagnostics().transition.phase === 'idle');
+  await page.locator('bb-settings-launcher button').click();
+  await page.locator('bb-settings dialog[open]').waitFor();
+}
 const records = page => page.evaluate(async name => {
   const db = await new Promise((resolve, reject) => {
     const open = indexedDB.open(name);
@@ -110,6 +117,11 @@ test('same-origin products retain active installations across refresh, update, i
     await Promise.all([ready(a), ready(b)]);
     const worldId = await id(a), bossId = await id(b);
     assert.notEqual(worldId, bossId);
+    await openBossSettings(b);
+    await b.locator('bb-settings .title').last().click();
+    await b.locator('bb-settings .selected .next').click();
+    await b.keyboard.press('Enter');
+    await b.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.balrogCount === 4, SETTINGS_KEY);
     evidence.push({step: 'concurrent cold installation and refresh during install', worldId, bossId, records: await activeRecords(a, worldId, bossId)});
     await b.close();
     update = true;
@@ -122,6 +134,8 @@ test('same-origin products retain active installations across refresh, update, i
     await interrupted.close();
     await ready(a);
     assert.equal(await id(a), worldId);
+    assert.equal(await a.locator('bb-settings-launcher').count(), 0);
+    assert.equal(await a.evaluate(key => JSON.parse(localStorage.getItem(key)).balrogCount, SETTINGS_KEY), 4);
     assert.ok(!(await records(a)).some(row => row.installationId === orphan.installationId));
     const c = await context.newPage(); await c.goto(origin + '/pwa/boss-battle/', {waitUntil: 'domcontentloaded'}); await ready(c);
     const updatedId = await id(c); assert.notEqual(updatedId, bossId);
@@ -133,6 +147,10 @@ test('same-origin products retain active installations across refresh, update, i
     rejectBundle = false;
     await c.reload({waitUntil: 'domcontentloaded'}); await ready(c);
     assert.equal(await id(c), updatedId);
+    await openBossSettings(c);
+    assert.equal(await c.locator('bb-settings').evaluate(el => el.data.active.balrogCount), 4);
+    await c.keyboard.press('Enter');
+    await c.locator('bb-settings').waitFor({state: 'detached'});
     assert.equal(await a.evaluate(() => localStorage.getItem('coexistence-sentinel')), 'retained');
     assert.ok((await a.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => new URL(r.scope).pathname))).includes('/'));
     for (const page of [a, c]) {

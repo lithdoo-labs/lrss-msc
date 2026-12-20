@@ -7,6 +7,7 @@ import {sourceRoot, sha256} from './content.mjs';
 import {validateMobData} from '../../../src/presentation/components/ms-mob/src/validate.mjs';
 import {validateEffectData} from '../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 import {resourceEntry} from './skill-content.mjs';
+import {BALROG_COUNTS} from '../systems/game-settings/encounters.mjs';
 import {layoutDamageGlyphs} from '../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
 import {buildDamageGlyphPlan} from '../../world-travel/systems/adventure-map/presentation/combat/damage-glyph-plan.mjs';
 
@@ -26,7 +27,7 @@ export async function addShipBoss(field, placement, source, ship, root, damage) 
   assert.equal(mapId, '200090010');
   assert.equal(field.mapId, mapId);
   assert.equal(templateId, source.templateId);
-  assert.equal(count, 2);
+  assert.ok(BALROG_COUNTS.includes(count), 'unsupported default Balrog count');
   assert.ok(spawnMs > ship.tMove * 1000);
   // Boats.js uses spawnMonsterOnGroundBelow. Resolve the authored point on the actual 079 deck.
   const [floor] = field.footholdCollisionPlan.segments.filter(s => s.x1 < s.x2)
@@ -41,12 +42,13 @@ export async function addShipBoss(field, placement, source, ship, root, damage) 
     durationMs: ship.tMove * 1000, resource: sprite}]);
   enemy.attrs.opacity = '0';
   field.root.children.push(enemy);
-  const spawns = Array.from({length: count}, () => ({
+  const capacity = Math.max(...BALROG_COUNTS);
+  const spawns = Array.from({length: capacity}, () => ({
     templateId, x, y: Math.round(floor.y), depthAnchor: floor.segment,
   }));
-  await addEncounter(field, {kind: 'ship-invasion', spawnMs, ship, backdropKey},
+  await addEncounter(field, {kind: 'ship-invasion', count, spawnMs, ship, backdropKey},
     [{source, root, idle: 'fly'}], spawns, damage, resources);
-  field.sourceSha256 = sha256(JSON.stringify([field.sourceSha256, placement, source.archives, ship, sprite, damage]));
+  field.sourceSha256 = sha256(JSON.stringify([field.sourceSha256, placement, capacity, source.archives, ship, sprite, damage]));
   return {resources};
 }
 

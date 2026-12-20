@@ -46,15 +46,16 @@ export async function adoptField({original, fieldSha256, npc}) {
   };
 }
 
-export async function adoptContent(fields, {payload: baseline, gameRoot, resources} = {}) {
+export async function adoptContent(fields, {payload: baseline, gameRoot, resources, loadouts} = {}) {
   assert.ok(Array.isArray(baseline?.content), "Boss Battle production requires the admitted WZ source payload");
   // A part shared with the source avatar may have a different atlas for this action set.
   const byKey = new Map(baseline.content.filter(e => !['resource.Avatar', 'resource.Skill', 'resource.Mob', 'resource.Effect'].includes(e.namespace))
     .map(e => [e.namespace + '/' + e.key, e]));
   for (const entry of resources) byKey.set(entry.namespace + '/' + entry.key, entry);
   const content = fields.map((field, i) => record('struct.BossBattleField', i ? 'map' + field.mapId : 'bootstrap', field));
+  for (const [key, data] of Object.entries(loadouts)) content.push(record('struct.BossBattleLoadouts', key, data));
   const included = new Set();
-  for (const field of fields) {
+  for (const field of [...fields, loadouts]) {
     for (const {resource: r, width, height} of collectRenderResources(field)) {
       assert.ok(['resource.Avatar', 'resource.Skill', 'resource.Map', 'resource.Mob', 'resource.Effect', 'resource.Npc', 'resource.NpcUi'].includes(r.namespace), r.namespace);
       const id = r.namespace + '/' + r.key;

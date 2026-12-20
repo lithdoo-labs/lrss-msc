@@ -51,6 +51,11 @@
       "databasePath": "adventure",
       "namespace": "Presentation",
       "key": "core-preload/core-preload.browser.js"
+    },
+    {
+      "databasePath": "adventure",
+      "namespace": "Presentation",
+      "key": "game-settings/game-settings.browser.js"
     }
   ]
 }

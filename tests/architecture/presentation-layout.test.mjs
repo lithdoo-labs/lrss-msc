@@ -18,10 +18,11 @@ test('isolated product view preserves classic bytes and a single ESM implementat
   const files = new Map();
   await collectSharedSources(join(root, 'projects/world-travel'), files);
   const scripts = new Set();
-  // These two entries are read or bundled from Boss Battle's own presentation directory.
+  // These entries are read or bundled from Boss Battle's own presentation directory.
   const battleEntries = new Map([
     ['boss-hud/boss-hud.browser.js', 'boss-hud.browser.js'],
     ['core-preload/core-preload.browser.js', 'core-preload.browser.mjs'],
+    ['game-settings/game-settings.browser.js', 'game-settings.browser.mjs'],
   ]);
   const localScripts = new Set();
   for (const product of ['world-travel', 'boss-battle']) {
