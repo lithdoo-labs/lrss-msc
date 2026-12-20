@@ -1,6 +1,52 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSettings, MARKET, fields, validSettings} from '../systems/game-settings/settings.mjs';
+import {createMapInput} from '../systems/boss-map/map-input.mjs';
+
+test('a state-only Start and a normal state plus edge each open once', () => {
+  const input = createMapInput();
+  input.state(['start'], true);
+  assert.equal(input.start, true);
+  input.clear();
+  input.state(['start'], true);
+  assert.equal(input.start, false);
+  input.state([], true);
+  input.state(['start'], true);
+  input.press({button: 'start'}, true);
+  assert.equal(input.start, true);
+  input.pause();
+  input.state(['start', 'right'], true);
+  assert.equal(input.start, false);
+  assert.deepEqual(input.held, []);
+  input.state([], true);
+  input.pause();
+  input.state(['start'], true);
+  input.press({button: 'start'}, true);
+  assert.equal(input.start, true);
+});
+
+test('pending actions survive release until a tick, but cannot leak across transitions or pauses', () => {
+  const input = createMapInput();
+  const up = {button: 'up', action: 'down', repeat: false};
+  const attack = {button: 'rightBumper'};
+  for (const active of [false, true]) {
+    input.state(['south', 'up', 'rightBumper', 'start'], active);
+    input.press(up, active);
+    input.press(attack, active, true);
+    input.press(attack, active, true);
+    input.state([], active);
+    assert.deepEqual(input.held, []);
+    assert.equal(input.portal, active ? up : null);
+    assert.equal(input.jump, active);
+    assert.equal(input.start, active);
+    assert.deepEqual(input.presses, active ? ['rightBumper'] : []);
+  }
+  input.pause();
+  assert.deepEqual(input.presses, []);
+  assert.equal(input.jump, false);
+  assert.equal(input.portal, null);
+  assert.equal(input.start, false);
+});
 
 const ship = '200090010', altar = '280030000';
 const defaults = {zakum: [], zakumHpDivisor: 500, balrogCount: 2};

@@ -2,7 +2,7 @@ import {publishSceneChanges} from '../../../../src/presentation/projection/scene
 import {defineSubsystem, cancelled, failed} from '@loomrealm/subsystem';
 import {createControlsConsumer} from '@loomrealm-game/common-controls/subsystem';
 import {planSchedulerDrain} from '../../../../src/simulation/movement/simulation-scheduler.mjs';
-import {movementIntentFromHeldForState} from '../../../../src/simulation/movement/movement-intent.mjs';
+import {createMapInput} from './map-input.mjs';
 import {createScenePresentationGate, sceneEventFromOwnerPublication} from '../../../../src/presentation/components/ms-viewport/src/scene-presentation-gate.mjs';
 import {createMapTransition} from '../../../../src/presentation/components/ms-viewport/src/map-transition.mjs';
 import {SCENE_PRESENTATION_CHANNEL} from '../../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs';
@@ -50,17 +50,17 @@ export default defineSubsystem(scope => ({
     let host, domain, controls, subscription, unsubscribe, timer, stopped = false, abort;
     const gate = createScenePresentationGate();
     let settings;
-    let launcher, menuEvents, paused = false, masked = new Set();
-    let held = [], jump = false, accumulator = 0, last = performance.now();
+    let launcher, menuEvents, paused = false;
+    let accumulator = 0, last = performance.now();
     let viewport = logicalViewportFromScreen(scope.viewport.current) ?? {width: 1000, height: 700};
     let rejectFatal;
     const fatal = new Promise((_, reject) => { rejectFatal = reject; });
     // Install the rejection handler before asynchronous content/preparation work.
     fatal.catch(() => {});
     const guarded = work => { if (!stopped) try { work(); } catch (error) { stopped = true; rejectFatal(error); } };
-    const presses = [];
+    const input = createMapInput();
     let readyAction = null;
-    const project = ticks => host.publish({ticks, held, presses, jumpPressed: jump, viewport, readyAction}, (nodes, root, boss, edits) => {
+    const project = ticks => host.publish({ticks, held: input.held, presses: input.presses, jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
       const hud = bossHudPatch(field, host.state.boss, boss);
       if (hud) nodes.push(hud);
       if (host.state.boss?.phase === 'waiting' && boss.phase !== 'waiting') {
@@ -74,13 +74,12 @@ export default defineSubsystem(scope => ({
     function resetClock() {
       last = performance.now();
       accumulator = 0;
-      presses.length = 0;
-      jump = false;
+      input.clear();
     }
     async function openSettings() {
       if (paused || stopped || !transition.playable || frame.signal.aborted) return;
       paused = true;
-      held = [];
+      input.pause();
       resetClock();
       try {
         const result = await frame.call('game-settings', settings.panel(field.mapId));
@@ -99,7 +98,6 @@ export default defineSubsystem(scope => ({
         if (!frame.signal.aborted) console.warn('Cannot open settings', error);
       } finally {
         // State precedes edges. Ignore inherited holds until a release or a fresh press.
-        masked = null;
         resetClock();
         paused = false;
       }
@@ -110,6 +108,11 @@ export default defineSubsystem(scope => ({
       const hud = bossHudTransition(field, patch.nodes[0].data.set.transition !== null);
       domain.update(hud ? {...patch, nodes: [...patch.nodes, hud]} : patch);
     }, resetClock);
+    // Startup and portal transitions have an explicit cover. Resource updates
+    // inside the current scene only suspend simulation, not input collection.
+    function acceptsInput() {
+      return !paused && !stopped && transition.data === null && (gate.ready || gate.diagnostics().state === 'loading');
+    }
     async function travel(portal) {
       const operation = transition.begin();
       let next;
@@ -155,7 +158,7 @@ export default defineSubsystem(scope => ({
       menuEvents.on(CHANNEL, ({name, source, data}) => {
         if (source.subsystemKey !== 'boss-map' || source.targetKey !== 'settings-launcher') return;
         if (name === 'settings.loaded') restored.resolve(data.values);
-        if (name === 'settings.open') void openSettings();
+        if (name === 'settings.open' && acceptsInput()) input.open();
       });
       launcher = scope.createRenderDomain({zIndex: 5, roots: [
         {key: 'settings-launcher', tag: 'bb-settings-launcher', attrs: {}, data: {}, children: []},
@@ -186,37 +189,21 @@ export default defineSubsystem(scope => ({
         } else if (event.channel === SCENE_PRESENTATION_CHANNEL) {
           gate.receive(sceneEventFromOwnerPublication(event, 'boss-map'), binding => domain.update({nodes: [{key: 'viewport:frame', data: {set: {presentation: binding}}}]}));
           transition.sync();
+          if (!gate.ready && !acceptsInput()) input.clear();
         } else {
           const next = logicalViewportFromResolutionEvent(event);
           if (next) { viewport = next; if (domain) project(0); }
         }
       }));
       host.publish({viewport}, (_, root) => { domain = scope.createRenderDomain({zIndex: 0, roots: sceneRoots(field, wrapSceneWithViewportFrame(root, gate.binding, transition.data))}); });
-      function updateHeld(next) {
-        if (transition.playable && movementIntentFromHeldForState(next).jump && !movementIntentFromHeldForState(held).jump) jump = true;
-        held = next;
-      }
       controls = createControlsConsumer(scope.presentationEvents, frame, {
         onState(state) {
-          if (paused) return;
-          masked ??= new Set(state.down);
-          for (const key of masked) if (!state.down.includes(key)) masked.delete(key);
-          updateHeld(state.down.filter(key => !masked.has(key)));
+          if (!paused) input.state(state.down, acceptsInput());
         },
         onEvent(event) {
-          if (paused || stopped) return;
-          if (event.action === 'down' && !event.repeat && masked?.delete(event.button)) updateHeld([...held, event.button]);
-          if (!transition.playable) return;
-          if (event.button === 'start' && event.action === 'down' && !event.repeat) {
-            void openSettings();
-            return;
-          }
-          if (event.action === 'down' && !event.repeat && (field.skillSet?.buttons[event.button] ||
-              (field.boss?.event.kind === 'altar' && event.button === 'west'))) {
-            presses.push(event.button);
-          }
-          const portal = entrance(field, host.state.movement, event);
-          if (portal) void travel(portal).catch(rejectFatal);
+          if (paused || stopped || event.action !== 'down' || event.repeat) return;
+          input.press(event, acceptsInput(), field.skillSet?.buttons[event.button] ||
+            (field.boss?.event.kind === 'altar' && event.button === 'west'));
         },
       });
       unsubscribe = scope.viewport.subscribe(() => guarded(() => {
@@ -226,9 +213,18 @@ export default defineSubsystem(scope => ({
       last = performance.now();
       timer = setInterval(() => guarded(() => {
         const now = performance.now(), elapsed = Math.max(0, now - last); last = now;
-        if (paused || !transition.running) { accumulator = 0; jump = false; presses.length = 0; return; }
+        if (paused || !transition.running) { accumulator = 0; return; }
+        if (transition.playable && input.start) { void openSettings(); return; }
+        if (transition.playable && input.portal) {
+          const portal = entrance(field, host.state.movement, input.portal);
+          if (portal) {
+            input.clear();
+            void travel(portal).catch(rejectFatal);
+            return;
+          }
+        }
         const drain = planSchedulerDrain(elapsed, accumulator);
-        if (drain.ticksToRun) { project(drain.ticksToRun); jump = false; presses.length = 0; }
+        if (drain.ticksToRun) { project(drain.ticksToRun); input.clear(); }
         accumulator = drain.nextAccumulatorMs;
       }), 4);
       const aborted = new Promise(resolve => { abort = resolve; frame.signal.addEventListener('abort', abort, {once: true}); if (frame.signal.aborted) resolve(); });

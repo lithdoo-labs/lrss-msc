@@ -21,10 +21,13 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
   await page.addInitScript(() => {
     const pad = {connected: true, id: 'Settings controller', mapping: 'standard', index: 0, axes: [0, 0, 0, 0],
       buttons: Array.from({length: 17}, () => ({pressed: false, value: 0, touched: false}))};
-    Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
+    // Android does not expose the pad to the page until its first gesture.
+    window.testPad = pad;
+    Object.defineProperty(navigator, 'getGamepads', {value: () => pad.exposed ? [pad] : []});
   });
   const pad = i => page.evaluate(async i => {
-    const button = navigator.getGamepads()[0].buttons[i];
+    window.testPad.exposed = true;
+    const button = window.testPad.buttons[i];
     for (const pressed of [true, false]) {
       Object.assign(button, {pressed, value: Number(pressed), touched: pressed});
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -51,6 +54,12 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     el.parentElement.getAttribute('world-x'), el.parentElement.getAttribute('world-y'),
     el.getAttribute('action'), el.getAttribute('frame-index'), el.getAttribute('elapsed-ms'),
   ]);
+  // Emit real viewport status messages, lengthening the brief loading window
+  // that occurs when combat effects enter a scene that is already playable.
+  const presentation = async state => {
+    await page.locator('ms-viewport-frame').evaluate((el, state) => el._session.setState(state), state);
+    await page.waitForTimeout(120);
+  };
   const preview = async (action, names, file) => {
     const actor = panel.locator('ms-avatar[data-render-state=ready][data-action=' + action + ']');
     await actor.waitFor({state: 'attached', timeout: 5000});
@@ -74,6 +83,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
   try {
     await page.goto('http://127.0.0.1:' + server.address().port + prefix);
     await ready('910000000');
+    assert.equal(await page.evaluate(() => navigator.getGamepads().length), 0);
     await pad(9);
     await waitOpen();
     await selected('龙骑士');
@@ -171,7 +181,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.keyboard.press('ArrowUp');
     await ready('200090010');
     assert.equal(await page.locator('ms-mob').count(), 1);
-    await page.keyboard.press('Enter');
+    await presentation('loading');
+    await pad(9);
+    await page.waitForTimeout(100);
+    assert.equal(await panel.count(), 0);
+    await presentation('ready');
     await waitOpen();
     assert.match(await panel.locator('footer').textContent(), /返回自由市场后生效/);
     await panel.locator('.title').last().click();
@@ -269,6 +283,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }));
     t.diagnostic('12 Balrogs, animation frame intervals (ms): ' + JSON.stringify(sample));
     assert.equal(sample.attacked, 12);
+    await presentation('loading');
+    await pad(5);
+    await presentation('ready');
+    await pose('burster2');
+    await page.waitForFunction(() => document.querySelector('ms-avatar').getAttribute('action') !== 'burster2');
     // Roar is grounded only. Holding it retries after knockback.
     await page.keyboard.down('KeyV');
     try {
