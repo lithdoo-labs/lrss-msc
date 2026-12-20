@@ -56,7 +56,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  assert.equal(payload.content.filter(e => e.kind === 'record').length, 5);
+  assert.equal(payload.content.filter(e => e.kind === 'record').length, 6);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -206,7 +206,7 @@ test('held skills repeat only after admission, once per body even across batched
   }
 });
 
-const records = new Map(payload.content.filter(e => e.kind === 'record').map(e =>
+const records = new Map(payload.content.filter(e => e.namespace === 'struct.BossBattleField').map(e =>
   [e.key, JSON.parse(Buffer.from(e.body, 'base64'))]));
 const resources = new Map(payload.content.filter(e => e.kind === 'resource').map(e => [
   e.namespace + '/' + e.key, {contentVersion: 'sha256:' + sha256(Buffer.from(e.body, 'base64'))}]));
@@ -309,6 +309,31 @@ test('ship presets allocate only active bodies, effects and voices and spawn exa
   assert.throws(() => configureEncounter(records.get('map280030000'), {zakumHpDivisor: 0}), /Zakum/);
 });
 
+test('menu loadouts match both products and reference isolated idle poses and offline skill icons', async () => {
+  const record = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'preview');
+  const {'dragon-knight': dragon, brawler} = JSON.parse(Buffer.from(record.body, 'base64'));
+  const config = JSON.parse(await readFile(resolve(sourceRoot, 'content/skills.json')));
+  assert.deepEqual(dragon.forms.normal.bindings, field.skillSet.buttons);
+  assert.deepEqual(brawler.forms, config.forms);
+  assert.deepEqual(Object.fromEntries(Object.entries(brawler.skills).map(([id, s]) => [id, s.level])), config.levels);
+  for (const [loadout, root, action, count] of [[dragon, projectRoot, 'stand2', 4], [brawler, sourceRoot, 'stand1', 8]]) {
+    assert.deepEqual(loadout.parts, JSON.parse(await readFile(resolve(root, 'content/initial-avatar.json'))));
+    assert.equal(loadout.actor.action, action);
+    assert.equal(loadout.actor.clip.playback.mode, 'loop');
+    assert.ok(loadout.actor.clip.frames.length > 1);
+    assert.equal(Object.keys(loadout.skills).length, count);
+    for (const {resource} of Object.values(loadout.actor.data.sprites.pages)) {
+      assert.equal(resource.key.startsWith('brawler/'), loadout === brawler);
+      assert.equal(resource.contentVersion, resources.get('resource.Avatar/' + resource.key).contentVersion);
+    }
+    for (const [id, {icon, name}] of Object.entries(loadout.skills)) {
+      assert.ok(name);
+      assert.equal(icon.resource.key, 'skill/' + id + '/icon');
+      assert.equal(icon.resource.contentVersion, resources.get('resource.Skill/' + icon.resource.key).contentVersion);
+    }
+  }
+});
+
 test('all five scenes use the selected CMS079 parts, equipment and locomotion', async () => {
   const parts = {head: 12000, body: 2000, hair: 38330, face: 21001, weapon: 1432010, cap: 1002502, cape: 1102073,
     coat: 1042001, glove: 1082002, pants: 1061129, shoes: 1072234, eyeAcc: 1022044, earAcc: 1032001};
@@ -316,7 +341,8 @@ test('all five scenes use the selected CMS079 parts, equipment and locomotion', 
   assert.deepEqual(report.initialAvatar.parts, parts);
   const pages = Object.entries(parts).map(([slot, id]) =>
     [id < 1000000 ? 'part' : 'equip', slot, String(id).padStart(8, '0'), 0].join('/'));
-  assert.deepEqual(payload.content.filter(e => e.namespace === 'resource.Avatar').map(e => e.key).sort(), pages.sort());
+  assert.deepEqual(payload.content.filter(e => e.namespace === 'resource.Avatar' && !e.key.startsWith('brawler/'))
+    .map(e => e.key).sort(), pages.sort());
   const avatarOf = f => f.root.children.find(n => n.key === f.player.nodeKey).children[0];
   const avatar = avatarOf(field);
   assert.equal(avatar.attrs.action, 'stand2');

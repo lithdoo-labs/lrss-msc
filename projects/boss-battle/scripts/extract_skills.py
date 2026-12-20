@@ -1,4 +1,4 @@
-"""Read only the four BB2 skills. Preserve WZ values, signed delays and explicit nulls."""
+"""Read four combat skills and, for builds, the Travel loadout's menu icons."""
 import argparse
 import hashlib
 import json
@@ -75,6 +75,23 @@ def body_frames(body, actions):
     return result
 
 
+def travel_icons(books, names, out):
+    config = load(PRODUCT.parent / "world-travel/content/skills.json")
+    icons = {}
+    for key in config["levels"]:
+        require(key.isdecimal() and len(key) == 7, "invalid Travel skill id")
+        node = books[key[:3] + ".img"].parse().get("skill").get(key).get("icon")
+        canvas, status = cms.resolve_uol(node)
+        require(status == "ok" and isinstance(canvas, cms.WzCanvasProperty), key)
+        image = cms.decode_scaled_canvas(canvas, cms.decode_canvas).convert("RGBA")
+        require(image.size == (32, 32), key)
+        dest = out / key / "icon.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        image.save(dest)
+        icons[key] = properties(names.get(key))["name"]
+    (out / "travel-icons.json").write_text(json.dumps(icons, ensure_ascii=False), encoding="utf8")
+
+
 def extract(parser, out=None):
     cms.load_dependencies(parser)
     bindings = load(PRODUCT / "content/skills.json")
@@ -86,6 +103,8 @@ def extract(parser, out=None):
         names = fixed_source(stack, "String", hashes)["Skill.img"].parse()
         sounds = fixed_source(stack, "Sound", hashes)["Skill.img"].parse()
         looks = fixed_source(stack, "Character", hashes)
+        if out:
+            travel_icons(books, names, out)
         codec = cms.Codec(None, ["Sound"])
         for button, key in bindings.items():
             book = key[:3] + ".img"

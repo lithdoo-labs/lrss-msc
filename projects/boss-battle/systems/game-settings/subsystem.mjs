@@ -19,8 +19,17 @@ export default defineSubsystem(scope => ({
         if (name === 'settings.save' && validSettings(data.values)) finish(completed(data.values));
       });
       const {zakum, ...panel} = frame.params;
+      let loadouts = null;
+      try {
+        const record = await scope.content.record('adventure', 'struct.BossBattleLoadouts', 'preview',
+          {signal: frame.signal});
+        loadouts = record.value;
+      } catch (error) {
+        if (!frame.signal.aborted) console.warn('Loadout preview unavailable', error);
+      }
+      if (frame.signal.aborted) return cancelled();
       domain = scope.createRenderDomain({zIndex: 10, roots: [
-        {key: targetKey, tag: 'bb-settings', attrs: {}, data: {...panel, fields: panelFields(zakum)}, children: []},
+        {key: targetKey, tag: 'bb-settings', attrs: {}, data: {...panel, fields: panelFields(zakum), loadouts}, children: []},
       ]});
       controls = createControlsConsumer(scope.presentationEvents, frame, {
         onEvent({button, action, repeat}) {

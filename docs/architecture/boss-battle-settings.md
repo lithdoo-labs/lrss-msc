@@ -1,8 +1,8 @@
 # Boss Battle 游戏配置面板
 
-2026-12-20 · 基于 `main` 的 `ca93d272e`。BB5.1 已实现面板、暂停和会话内配置，BB5.2 已接入两项 Boss 战斗参数。第 3 节描述后续职业接入，第 7 节列出交付顺序。
+2026-12-20 · 基于 `main` 的 `ca93d272e`。BB5.1 已实现面板、暂停和会话内配置，BB5.2 已接入两项 Boss 战斗参数，BB5.3 已接入两套角色预览。第 3 节描述角色配置，第 7 节列出交付顺序。
 
-**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。扎昆血量与蝙蝠魔数量均可用于下一场战斗。角色一栏标注“仅预览”，尚未接入 Actor 动画或拳手技能。
+**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。扎昆血量与蝙蝠魔数量均可用于下一场战斗。角色一栏标注“仅预览”，切换时同步更新待机动画、技能图标与按键。选中拳手后会保留该选择，场上仍使用龙骑士，BB5.4 再接入实际换装与战斗。
 
 ## 1. 玩家操作
 
@@ -77,7 +77,9 @@
 | 龙骑士 | Boss Battle [装备](../../projects/boss-battle/content/initial-avatar.json)与[技能](../../projects/boss-battle/content/skills.json) | 一行显示 LB、RB、N、E 对应的四个技能 |
 | 拳手 | World Travel [装备](../../projects/world-travel/content/initial-avatar.json)与[技能](../../projects/world-travel/content/skills.json) | 普通形态四个技能，超人变形和超级变身各两个攻击技能。取消和空绑定不占图标 |
 
-优先验证 [cms-actor](../../src/presentation/components/cms-actor/src/cms-actor.mjs) 能否直接消费两套预览动作。预览实例与场上角色分离，快速切换时丢弃旧请求的迟到结果。构建时为两套技能建立图标引用，确保离线可用，预览无需加载全部攻击特效。
+**BB5.3 构建。** [两套角色配置](../../projects/boss-battle/scripts/loadouts.mjs)共用装备、待机动作、形态按键和技能表结构。龙骑士复用当前角色的 `stand2`。拳手使用 World Travel 构建产物里已应用装备的角色方案和 `stand1`，保留透明武器 1702190。构建时核对 World Travel 的装备及技能配置，给拳手图集加上 `brawler/` 前缀，避免同编号部件的不同图集互相覆盖。12 个技能图标和两套待机所需的图集随安装包分发。
+
+**面板生命周期。** 打开时单独读取 `struct.BossBattleLoadouts/preview`，读取失败时保留文字说明。展开角色行后，[预览组件](../../projects/boss-battle/presentation/loadout-preview.mjs)复用场景已加载的 `ms-avatar` 和 `ms-action`，单独创建实例，按待机动作帧时长推进。技能图标绘制完就释放资源引用，悬停可查看等级。切换、折叠或关闭时停止计时、卸载角色并释放未完成的图标请求。预览不推进地图模拟，也不需要加载拳手攻击特效或音效。
 
 **拳手接入的关键是多段命中。** [现有龙骑士执行器](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs) 按首个攻击节点释放请求。[拳手技能](world-travel-form-skills.md)包含形态切换、原键解除和多个独立的命中时刻。例如光速拳需要在六个时刻重验锁定目标，不能一次结算六段后只延迟播放数字。
 
@@ -130,7 +132,9 @@
 
 BB5.2 已按 11 份原始模板逐档核对面板、血量、自然回血、治疗技能及阶段血条。浏览器在甲板上把 1 只改为 12 只，验证本场只出现 1 只，回城重新进入后出现 12 只。一次本机 Chromium 测试在 960×640 视口下，从出怪起采样 5.5 秒，观察到 12 只同时攻击，330 个动画帧间隔的第 95 百分位约为 16.8 ms。该数字仅描述本机浏览器的帧回调间隔，移动端性能仍待验证。
 
-BB5.1 和 BB5.2 的专项回归可在仓库根目录执行。初始化与浏览器测试依赖已构建的 Boss Battle PWA，覆盖各档参数、模拟标准手柄、键鼠混用、短屏滚动、两种弹窗互斥、甲板暂停、按住方向键关闭和实际跨图返回。
+BB5.3 已核对两套装备来源、12 个技能的图标与按键顺序。Chromium 在 960×640 视口下切换职业时，箭头位置保持不变。连续切换 10 次后，在 360×640 视口下仍能看到两套待机动画和各形态的技能。切回龙骑士或折叠角色行后，拳手图集的活动引用数归零。整个操作期间，场上角色的位置、动作和帧进度保持不变。
+
+BB5.1 至 BB5.3 的专项回归可在仓库根目录执行。初始化与浏览器测试依赖已构建的 Boss Battle PWA，覆盖各档参数、角色预览、模拟标准手柄、键鼠混用、短屏滚动、两种弹窗互斥、甲板暂停、按住方向键关闭和实际跨图返回。
 
 ```sh
 node --test projects/boss-battle/test/settings.test.mjs projects/boss-battle/test/initialization.test.mjs

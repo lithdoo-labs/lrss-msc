@@ -45,10 +45,30 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
   };
   const output = resolve(projectRoot, '.work/settings');
   await mkdir(output, {recursive: true});
-  const snapshot = () => page.locator('ms-avatar').evaluate(el => [
+  const snapshot = () => page.locator('ms-world-item > ms-avatar').evaluate(el => [
     el.parentElement.getAttribute('world-x'), el.parentElement.getAttribute('world-y'),
     el.getAttribute('action'), el.getAttribute('frame-index'), el.getAttribute('elapsed-ms'),
   ]);
+  const preview = async (action, names, file) => {
+    const actor = panel.locator('ms-avatar[data-render-state=ready][data-action=' + action + ']');
+    await actor.waitFor({state: 'attached', timeout: 5000});
+    const frame = await actor.getAttribute('data-frame');
+    await page.waitForFunction(frame => {
+      const root = document.querySelector('bb-settings').shadowRoot;
+      return root.querySelector('ms-avatar').dataset.frame !== frame &&
+        [...root.querySelectorAll('.skill canvas')].every(canvas =>
+          canvas.getContext('2d').getImageData(0, 0, 32, 32).data.some(value => value));
+    }, frame, {timeout: 4000});
+    assert.deepEqual(await panel.locator('.skill span').allTextContents(), names);
+    assert.deepEqual(await panel.locator('.skill kbd').allTextContents(),
+      ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
+    await page.screenshot({path: resolve(output, file)});
+  };
+  const brawlerRefs = () => panel.evaluate(el => {
+    const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(el.context.resources);
+    return [...pool.records.values()].filter(entry => entry.resource.key.startsWith('brawler/'))
+      .reduce((sum, entry) => sum + entry.refs, 0);
+  });
   try {
     await page.goto('http://127.0.0.1:' + server.address().port + prefix);
     await ready('910000000');
@@ -56,10 +76,31 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     await selected('龙骑士');
     const before = await snapshot();
+    await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon.png');
+    const arrow = panel.locator('.selected .next');
+    const position = await arrow.boundingBox();
     await pad(15);
     await selected('拳手');
+    const brawler = ['半月踢', '百裂拳', '超级变身', '超人变形', '碎石乱击', '光速拳', '索命', '金手指'];
+    await preview('stand1', brawler, 'brawler.png');
+    assert.deepEqual(await arrow.boundingBox(), position);
+    assert.ok(await brawlerRefs() > 0);
+    await arrow.evaluate(button => {
+      for (let i = 0; i < 10; i++) button.click();
+    });
+    await page.setViewportSize({width: 360, height: 640});
+    await preview('stand1', brawler, 'brawler-mobile.png');
+    assert.ok(await panel.locator('form').evaluate(el => el.scrollWidth === el.clientWidth));
+    await arrow.click();
+    await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
+    assert.equal(await brawlerRefs(), 0);
+    await arrow.click();
+    await selected('拳手');
+    await page.setViewportSize({width: 960, height: 640});
     await pad(13);
     await selected('1/500');
+    assert.equal(await panel.locator('ms-avatar,.skill').count(), 0);
+    assert.equal(await brawlerRefs(), 0);
     const hp = () => panel.locator('.selected dd').allTextContents();
     assert.deepEqual(await hp(), ['436,200', '132,000', '176,000', '220,000']);
     await panel.locator('.selected .next').click();

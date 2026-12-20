@@ -1,4 +1,5 @@
 import {CHANNEL} from '../systems/game-settings/settings.mjs';
+import {previewStyle, showLoadout} from './loadout-preview.mjs';
 
 const controlsDialog = 'dialog[data-game-controls-fullscreen-overlay]';
 const routing = {broadcast: 'top-frame', channel: CHANNEL};
@@ -37,7 +38,8 @@ class SettingsLauncher extends HTMLElement {
 const template = document.createElement('template');
 template.innerHTML = `
   <style>${base}
-    dialog{width:min(440px,100% - 24px);max-width:none;max-height:calc(100dvh - 24px);padding:0;
+    ${previewStyle}
+    dialog{width:min(472px,100% - 24px);max-width:none;max-height:calc(100dvh - 24px);padding:0;
       background:#181e29;color:inherit;font:inherit;border:1px solid #343e50;border-radius:20px;
       box-shadow:0 18px 60px #0006;color-scheme:dark;overflow:hidden}
     dialog[open]{display:flex;flex-direction:column}
@@ -124,6 +126,7 @@ class SettingsDialog extends HTMLElement {
   receiveRenderContext(context) { this.context = context; this.open(); }
   receiveRenderData(data) { this.data = data; this.open(); }
   disconnectedCallback() {
+    this.releasePreview?.();
     document.removeEventListener('beforetoggle', this.preventOverlay, true);
     this.keepVisible.disconnect();
     this.dialog.close();
@@ -186,6 +189,16 @@ class SettingsDialog extends HTMLElement {
       title.tabIndex = i === this.index ? 0 : -1;
       row.querySelector('.details').setAttribute('aria-hidden', String(i !== index));
     });
+    this.preview(index);
+  }
+
+  preview(index) {
+    this.releasePreview?.();
+    this.releasePreview = null;
+    const target = this.rows[index];
+    if (target?.field.key !== 'loadout') return;
+    const loadout = this.data.loadouts?.[this.values.loadout];
+    if (loadout) this.releasePreview = showLoadout(target.row.querySelector('.clip'), this.context, loadout);
   }
 
   reveal() {
@@ -220,6 +233,7 @@ class SettingsDialog extends HTMLElement {
     const i = options.findIndex(item => item.value === this.values[key]);
     this.values[key] = options[(i + step + options.length) % options.length].value;
     this.renderValue(this.index);
+    if (key === 'loadout') this.preview(this.index);
   }
 
   receiveRenderEvent({name, data}) {

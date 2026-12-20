@@ -13,6 +13,7 @@ import {buildMaps} from './maps.mjs';
 import {extractSkills, verifySkills} from './skill-input.mjs';
 import {buildSkillContent, resourceEntry} from './skill-content.mjs';
 import {compileSkills, addSkills} from './skill-plan.mjs';
+import {buildLoadouts} from './loadouts.mjs';
 
 // Reuse the parser view created by the complete source build. Only load pinned files.
 export async function buildMapContent(hub, original, payload, writeCatalog = false) {
@@ -70,7 +71,8 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
       field.music = songs.get(key);
       addSkills(field, compiled);
     }
-    const content = await adoptContent(fields, {payload, gameRoot, resources});
+    const loadouts = await buildLoadouts(gameRoot, payload, assets, compiled);
+    const content = await adoptContent(fields, {payload, gameRoot, resources, loadouts});
     const maps = fields.map(f => ({mapId: f.mapId, portals: f.portals, sourceSha256: f.sourceSha256,
       npcs: f.npcOrderKeys.length, bosses: f.boss ? f.boss.slots.map(slot => slot.templateId) : [], footholds: f.footholdCollisionPlan.segments.length,
       rawExit: source.maps[f.mapId]?.exit, reactor: source.maps[f.mapId]?.reactor?.templateId}));
