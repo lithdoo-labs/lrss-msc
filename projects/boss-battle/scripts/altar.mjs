@@ -9,6 +9,7 @@ import {readFile} from 'node:fs/promises';
 import {resourceEntry} from './skill-content.mjs';
 import {addEncounter, effect} from './boss-plan.mjs';
 import {projectRoot, sha256} from './content.mjs';
+import {HP_DIVISORS, scaledStats} from '../systems/game-settings/encounters.mjs';
 
 // Same order for static batch splitting and live ranking. See BB4.0 GEOMETRY.md.
 const anchor = {layer: 5, platform: 0};
@@ -108,6 +109,7 @@ export async function addAltar(field, placement, parser, root, damage, resources
   const music = {namespace: 'resource.Sound', key: 'Bgm06/FinalFight', contentVersion: 'sha256:' + sha256(song)};
   resources.push(resourceEntry(music.namespace, music.key, 'audio/mpeg', song));
   const {hpDivisor, pushed} = altarBalance(placement, damage);
+  assert.ok(HP_DIVISORS.includes(hpDivisor), 'unsupported default HP divisor');
   const {spawnMs, cleanseDelayMs, attackIntervalMs} = placement;
   for (const ms of [spawnMs, cleanseDelayMs, attackIntervalMs]) assert.ok(Number.isSafeInteger(ms) && ms >= 0);
   assert.ok(attackIntervalMs > 0);
@@ -115,8 +117,7 @@ export async function addAltar(field, placement, parser, root, damage, resources
   for (const [i, core] of cores.entries()) assert.equal(core.info.revive, cores[i + 1]?.templateId);
   configureAltarAttacks(templates, placement.experimental, field.footholdCollisionPlan.segments, x, y);
   const inputs = templates.map(source => {
-    const info = {...source.info, pushed};
-    for (const key of ['maxHP', 'hpRecovery']) info[key] = Math.ceil(info[key] / hpDivisor);
+    const info = {...source.info, pushed, ...scaledStats(source.info, hpDivisor)};
     return {source: {...source, info}, root: resolve(root, 'altar', source.templateId), idle: 'stand'};
   });
   for (const source of minions) inputs.push({source, root: resolve(root, 'altar', source.templateId),
@@ -124,6 +125,8 @@ export async function addAltar(field, placement, parser, root, damage, resources
   await addEncounter(field, {kind: placement.kind, music, hpDivisor, spawnMs, cleanseDelayMs, attackIntervalMs, cores: cores.map(c => c.templateId)},
     inputs, [...altarParts, ...summonParts].map(part => ({...part, x, y})), damage, resources);
   Object.assign(field.boss, compileSpells(field, levels));
+  field.boss.originalStats = templates.map(({templateId, info: {maxHP, hpRecovery}}, i) =>
+    ({templateId, part: altarParts[i].part, maxHP, hpRecovery}));
   field.sourceSha256 = sha256(JSON.stringify([field.sourceSha256, placement, damage, archives, altarParts, templates, minions, levels]));
   return archives;
 }

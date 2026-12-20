@@ -60,8 +60,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await selected('拳手');
     await pad(13);
     await selected('1/500');
+    const hp = () => panel.locator('.selected dd').allTextContents();
+    assert.deepEqual(await hp(), ['436,200', '132,000', '176,000', '220,000']);
     await panel.locator('.selected .next').click();
     await selected('1/250');
+    assert.deepEqual(await hp(), ['872,400', '264,000', '352,000', '440,000']);
     await page.waitForTimeout(250);
     await page.screenshot({path: resolve(output, 'market.png')});
     await page.keyboard.down('Tab');
@@ -95,6 +98,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.waitForTimeout(350);
     await page.keyboard.press('ArrowUp');
     await ready('200090010');
+    assert.equal(await page.locator('ms-mob').count(), 1);
     await page.keyboard.press('Enter');
     await waitOpen();
     assert.match(await panel.locator('footer').textContent(), /返回自由市场后生效/);
@@ -115,13 +119,19 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pad(9);
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => [el.data.active.balrogCount, el.data.values.balrogCount]), [1, 2]);
+    await pad(12);
+    await pad(14);
+    await pad(14);
+    await selected('12 只');
     await page.keyboard.press('Escape');
     await waitClose();
+    await mobs.first().waitFor({state: 'attached', timeout: 9000});
+    assert.equal(await mobs.count(), 1);
     await page.keyboard.press('ArrowUp');
     await ready('910000000');
     await pad(9);
     await waitOpen();
-    assert.equal(await panel.evaluate(el => el.data.active.balrogCount), 2);
+    assert.equal(await panel.evaluate(el => el.data.active.balrogCount), 12);
     await page.mouse.click(8, 8);
     await waitClose();
     await page.keyboard.down('Tab');
@@ -140,9 +150,41 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.keyboard.up('Enter');
     await selected('拳手');
     await pad(12);
-    await selected('2 只');
+    await selected('12 只');
     await pad(9);
     await waitClose();
+    await page.keyboard.press('ArrowUp');
+    await ready('200090010');
+    assert.equal(await page.locator('ms-audio[group=mob]').count(), 12);
+    await page.waitForFunction(() =>
+      document.querySelectorAll('ms-world-item[visible=true] > ms-mob[data-render-state=ready]').length === 12,
+      null, {timeout: 12000});
+    // Observe the first attack cycle in real frames. Timing is diagnostic, independent of the CI GPU.
+    const sample = await page.evaluate(() => new Promise(resolve => {
+      const seen = new Set(), intervals = [];
+      let previous, peak = 0;
+      const start = performance.now();
+      function sample(now) {
+        if (previous) intervals.push(now - previous);
+        previous = now;
+        const attackers = document.querySelectorAll('ms-mob[action^=attack]');
+        attackers.forEach(m => seen.add(m));
+        peak = Math.max(peak, attackers.length);
+        if (now - start < 5500) return requestAnimationFrame(sample);
+        intervals.sort((a, b) => a - b);
+        resolve({attacked: seen.size, peak, frames: intervals.length, p95: intervals[Math.floor(intervals.length * .95)]});
+      }
+      requestAnimationFrame(sample);
+    }));
+    t.diagnostic('12 Balrogs, animation frame intervals (ms): ' + JSON.stringify(sample));
+    assert.equal(sample.attacked, 12);
+    // Roar is grounded only. Holding it retries after knockback.
+    await page.keyboard.down('KeyV');
+    try {
+      await page.waitForFunction(() => [...document.querySelectorAll('ms-damage-number[visible=true]')]
+        .some(n => n._data.glyphs[0].resource.key.startsWith('basic/NoRed')), null, {timeout: 8000});
+    } finally { await page.keyboard.up('KeyV'); }
+    await page.screenshot({path: resolve(output, 'invasion-12.png')});
     assert.deepEqual(errors, []);
   } catch (error) {
     console.log(errors, await page.evaluate(() => [window.__loomrealmPwa?.failure, document.body.innerText.slice(0,500)]));

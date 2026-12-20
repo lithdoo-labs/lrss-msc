@@ -44,7 +44,7 @@ export default defineSubsystem(scope => ({
   async frame(frame) {
     let host, domain, controls, subscription, unsubscribe, timer, stopped = false, abort;
     const gate = createScenePresentationGate();
-    const settings = createSettings();
+    let settings;
     let launcher, menuEvents, paused = false, masked = new Set();
     let held = [], jump = false, accumulator = 0, last = performance.now();
     let viewport = logicalViewportFromScreen(scope.viewport.current) ?? {width: 1000, height: 700};
@@ -102,7 +102,8 @@ export default defineSubsystem(scope => ({
       let next;
       try {
         if (!await operation.delay || stopped || frame.signal.aborted) return;
-        next = await prepareTravel(scope.content, field, portal, host.state.movement.facing, frame.signal, host.state.incoming);
+        next = await prepareTravel(scope.content, field, portal, host.state.movement.facing, frame.signal,
+          host.state.incoming, settings.active);
         if (stopped || frame.signal.aborted || !gate.ready) return;
         const binding = gate.prepare(next.field.root.key, next.field.sceneEpoch);
         const layout = sceneLayout(next.field, scope.viewport.current);
@@ -129,6 +130,7 @@ export default defineSubsystem(scope => ({
     }
     try {
       field = (await scope.content.record('adventure', 'struct.BossBattleField', 'bootstrap', {signal: frame.signal})).value;
+      settings = createSettings(field.settings);
       host = createMapHost(field);
       gate.commit(gate.prepare(field.root.key, field.sceneEpoch));
       subscription = await scope.events.subscribe([SCENE_PRESENTATION_CHANNEL, VIEWPORT_RESOLUTION_CHANNEL, PRELOAD_CHANNEL], event => guarded(() => {

@@ -1,6 +1,6 @@
 import {cancelled, completed, defineSubsystem} from '@loomrealm/subsystem';
 import {createControlsConsumer} from '@loomrealm-game/common-controls/subsystem';
-import {CHANNEL, fields, validSettings} from './settings.mjs';
+import {CHANNEL, panelFields, validSettings} from './settings.mjs';
 
 const targetKey = 'settings-panel';
 
@@ -18,8 +18,9 @@ export default defineSubsystem(scope => ({
         if (name === 'settings.cancel') abort();
         if (name === 'settings.save' && validSettings(data.values)) finish(completed(data.values));
       });
+      const {zakum, ...panel} = frame.params;
       domain = scope.createRenderDomain({zIndex: 10, roots: [
-        {key: targetKey, tag: 'bb-settings', attrs: {}, data: {...frame.params, fields}, children: []},
+        {key: targetKey, tag: 'bb-settings', attrs: {}, data: {...panel, fields: panelFields(zakum)}, children: []},
       ]});
       controls = createControlsConsumer(scope.presentationEvents, frame, {
         onEvent({button, action, repeat}) {

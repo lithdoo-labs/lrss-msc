@@ -1,3 +1,5 @@
+import {BALROG_COUNTS, HP_DIVISORS, zakumHealth} from './encounters.mjs';
+
 export const MARKET = '910000000';
 export const CHANNEL = 'boss.settings';
 
@@ -9,18 +11,27 @@ function hpDescription(divisor) {
 }
 
 export const fields = [
-  {key: 'loadout', label: '角色配置', options: [
+  {key: 'loadout', label: '角色配置', hint: '仅预览', options: [
     {value: 'dragon-knight', label: '龙骑士', description: '使用长枪作战，可施放枪连击、龙咆哮和突进等技能。'},
     {value: 'brawler', label: '拳手', description: '擅长近身连击，可在普通、超人变形和超级变身三种形态下使用不同技能。'},
   ]},
-  {key: 'zakumHpDivisor', label: '扎昆血量', options: [500, 250, 100, 40, 12, 3, 1].map(value => ({
+  {key: 'zakumHpDivisor', label: '扎昆血量', options: HP_DIVISORS.map(value => ({
     value, label: value === 1 ? '100%' : '1/' + value,
     description: hpDescription(value),
   }))},
   {key: 'balrogCount', label: '蝙蝠魔数量',
     description: '设置开往天空之城的飞船遭遇袭击时，同时出现的蝙蝠魔数量。',
-    options: [1, 2, 4, 8, 12].map(value => ({value, label: value + ' 只'}))},
+    options: BALROG_COUNTS.map(value => ({value, label: value + ' 只'}))},
 ];
+
+export function panelFields(zakum) {
+  const labels = ['八臂合计', '本体第一阶段', '本体第二阶段', '本体第三阶段'];
+  return fields.map(field => field.key !== 'zakumHpDivisor' ? field : {...field,
+    options: field.options.map(option => ({...option,
+      stats: zakumHealth(zakum, option.value).map((value, i) => ({label: labels[i], value})),
+    })),
+  });
+}
 
 export function validSettings(values) {
   return values != null && Object.keys(values).length === fields.length &&
@@ -28,12 +39,13 @@ export function validSettings(values) {
 }
 
 // The map frame outlives each arena and dialog. Only committed arrivals change the active set.
-export function createSettings() {
-  let active = Object.freeze({loadout: 'dragon-knight', zakumHpDivisor: 500, balrogCount: 2});
+export function createSettings({zakum, zakumHpDivisor, balrogCount}) {
+  let active = Object.freeze({loadout: 'dragon-knight', zakumHpDivisor, balrogCount});
+  if (!validSettings(active)) throw new TypeError('Invalid default Boss Battle settings');
   let saved = active;
   return {
     get active() { return active; },
-    panel(mapId) { return {market: mapId === MARKET, values: {...saved}, active: {...active}}; },
+    panel(mapId) { return {market: mapId === MARKET, values: {...saved}, active: {...active}, zakum}; },
     save(mapId, values) {
       if (!validSettings(values)) throw new TypeError('Invalid Boss Battle settings');
       saved = Object.freeze({...values});

@@ -54,6 +54,11 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
       resources.push(...compiledArena.resources);
       Object.assign(archives, boss.archives);
     }
+    // Supply the menu with the same source values without loading the altar to open it.
+    const altar = fields.find(f => f.boss?.event.kind === 'altar').boss;
+    const invasion = fields.find(f => f.boss?.event.kind === 'ship-invasion').boss;
+    fields[0].settings = {zakum: altar.originalStats, zakumHpDivisor: altar.event.hpDivisor,
+      balrogCount: invasion.event.count};
     const songs = new Map();
     for (const field of fields) {
       const key = source.music[field.mapId];

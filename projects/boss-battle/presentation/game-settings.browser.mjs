@@ -47,7 +47,7 @@ template.innerHTML = `
     header{padding:17px 17px 8px 24px}
     h2{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:650;margin:0}
     h2 svg,.selected .line{color:#74e6c9}
-    small{font-size:12px;font-weight:400;color:#acb9cb}
+    small{font-size:12px;font-weight:400;color:#acb9cb;margin-left:6px}
     header button{color:#b3bdd1}
     form{padding:0 22px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#435169 transparent}
     section+section,footer{border-top:1px solid #303946}
@@ -63,6 +63,10 @@ template.innerHTML = `
     .selected .details{grid-template-rows:1fr}
     .clip{overflow:hidden}
     p{margin:0 10px 16px 25px;color:#b5c1d4;line-height:1.7;font-size:14px}
+    dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:-4px 10px 16px 25px;font-size:14px}
+    dl:empty,small:empty{display:none}
+    dt{color:#b5c1d4}
+    dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
     footer{margin:0 22px;padding:14px 0 17px;color:#acb9cb;font-size:13px;flex-wrap:wrap;gap:6px 12px}
     .keys{gap:5px}
     kbd{font:600 12px/1.5 system-ui;color:#e5edf7;padding:1px 6px;background:#293243;border-radius:5px}
@@ -73,13 +77,14 @@ template.innerHTML = `
       form{padding:0 12px} footer{margin:0 12px;padding:7px 0;font-size:12px;gap:3px 6px}
       .line{min-height:46px;font-size:15px} p{margin:0 0 10px 22px;font-size:13px}
       .value{min-width:3.6em} .title{gap:3px}
+      dl{gap:2px 8px;margin:0 5px 10px 22px;font-size:13px}
     }
     @media(max-height:240px){footer .keys:first-child{display:none} header{padding-block:0} footer{padding-block:2px}}
     @media(prefers-reduced-motion:reduce){.title svg,.details{transition:none}}
   </style>
   <dialog aria-labelledby="heading" aria-modal="true">
     <header>
-      <h2 id="heading">${sliders}游戏配置<small>仅预览 · 暂未接入战斗</small></h2>
+      <h2 id="heading">${sliders}游戏配置</h2>
       <button type="button" tabindex="-1" aria-label="关闭并保存"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
     </header>
     <form></form>
@@ -138,19 +143,20 @@ class SettingsDialog extends HTMLElement {
       const row = document.createElement('section');
       row.innerHTML = `
         <div class="line">
-          <div class="title" role="button" tabindex="-1" aria-controls="details-${index}">${chevron}<span></span></div>
+          <div class="title" role="button" tabindex="-1" aria-controls="details-${index}">${chevron}<span></span><small></small></div>
           <div class="selector">
             <button class="prev" type="button" tabindex="-1">${chevron}</button>
             <span class="value" aria-live="polite"></span>
             <button class="next" type="button" tabindex="-1">${chevron}</button>
           </div>
         </div>
-        <div class="details" id="details-${index}"><div class="clip"><p></p></div></div>`;
+        <div class="details" id="details-${index}"><div class="clip"><p></p><dl></dl></div></div>`;
       const title = row.querySelector('.title');
       // Focusing the close button first would disable Enter and Tab for the entire shadow tree.
       if (index === 0) title.autofocus = true;
       title.onfocus = () => this.expand(index);
       title.querySelector('span').textContent = field.label;
+      title.querySelector('small').textContent = field.hint ?? '';
       title.onclick = () => this.select(index);
       for (const [selector, step] of [['.prev', -1], ['.next', 1]]) {
         const button = row.querySelector(selector);
@@ -195,6 +201,14 @@ class SettingsDialog extends HTMLElement {
     const option = field.options.find(item => item.value === this.values[field.key]);
     row.querySelector('.value').textContent = option.label;
     row.querySelector('p').textContent = field.description ?? option.description;
+    const list = row.querySelector('dl');
+    list.replaceChildren();
+    for (const {label, value} of option.stats ?? []) {
+      const name = document.createElement('dt'), amount = document.createElement('dd');
+      name.textContent = label;
+      amount.textContent = value.toLocaleString('en-US');
+      list.append(name, amount);
+    }
     const pending = this.data.fields.some(({key}) => this.values[key] !== this.data.active[key]);
     this.dialog.querySelector('.notice').textContent = this.data.market ? '' :
       (pending ? '已调整 · 返回自由市场后生效' : '返回自由市场后生效');

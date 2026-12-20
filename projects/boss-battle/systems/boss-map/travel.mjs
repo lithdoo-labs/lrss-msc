@@ -1,6 +1,7 @@
 import {buildArrivalMovementState, playerInPortalTriggerBox} from '../../../../src/simulation/map/portal.mjs';
 import {collectRenderResources} from '../../../../src/presentation/rendering/render-preparation.mjs';
 import {createMapHost} from './runtime.mjs';
+import {configureEncounter} from '../game-settings/encounters.mjs';
 
 export function entrance(field, movement, event) {
   if (event.action !== 'down' || event.button !== 'up' || event.repeat ||
@@ -43,9 +44,10 @@ export function bindScene(field, epoch) {
         effects: Object.fromEntries(Object.entries(slot.effects).map(([id, key]) => [id, keys.get(key)]))}))}})};
 }
 
-export async function prepareTravel(content, source, portal, facing, signal, priorIncoming) {
+export async function prepareTravel(content, source, portal, facing, signal, priorIncoming, settings) {
   const key = portal.targetMap === '910000000' ? 'bootstrap' : 'map' + portal.targetMap;
-  const {value: target} = await content.record('adventure', 'struct.BossBattleField', key, {signal});
+  const {value} = await content.record('adventure', 'struct.BossBattleField', key, {signal});
+  const target = configureEncounter(value, settings);
   const exits = target.portals.filter(p => p.name === portal.targetName &&
     p.targetMap === source.mapId && p.targetName === portal.name);
   if (target.mapId !== portal.targetMap || exits.length !== 1) throw new Error('Missing reciprocal portal');

@@ -28,6 +28,9 @@ import {createContactRandomSequence} from '../../../src/simulation/contact/conta
 import {startRush, stepRush} from '../systems/boss-map/skill/rush-motion.mjs';
 import {addEncounter} from '../scripts/boss-plan.mjs';
 import {bindScene, entrance, prepareTravel} from '../systems/boss-map/travel.mjs';
+import {configureEncounter} from '../systems/game-settings/encounters.mjs';
+import {createSettings, panelFields} from '../systems/game-settings/settings.mjs';
+import {encounterFor} from '../systems/boss-map/boss/encounter.mjs';
 import {validateFieldTree} from '../../../src/presentation/components/ms-field/src/validate.mjs';
 import {createFieldView} from '../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection} from '../../../src/presentation/projection/scene-projection.mjs';
@@ -48,7 +51,7 @@ const field = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
 const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub/free-market-field.json')));
 const viewport = {width: 1000, height: 700};
 
-test('original hub physics and four level 30 skills on five maps with a dual ship invasion', async () => {
+test('original hub physics and four level 30 skills on five maps with configurable encounters', async () => {
   for (const key of ['footholdCollisionPlan', 'ropeCollisionPlan', 'movementConfig', 'mapEnvironment']) assert.deepEqual(field[key], original[key]);
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
@@ -65,8 +68,9 @@ test('original hub physics and four level 30 skills on five maps with a dual shi
   assert.ok(payload.content.some(e => e.namespace === 'resource.Skill'));
   assert.deepEqual(payload.presentation.scripts.map(r => r.key.split('/')[0]), ['controls', 'ms-viewport', 'ms-avatar', 'ms-mob', 'ms-npc', 'ms-skill-visual', 'ms-field', 'ms-audio', 'boss-hud', 'core-preload', 'game-settings']);
   const report = JSON.parse(await readFile(resolve(projectRoot, 'dist/build-report.json')));
-  assert.equal(report.mapMonsters, 48);
-  assert.deepEqual(report.maps.map(m => m.bosses.slice(0, 11)), [[], ['8150000','8150000'], altarIds, [], []]);
+  assert.equal(report.mapMonsters, 58);
+  assert.deepEqual(report.maps.map(m => m.mapId === '280030000' ? m.bosses.slice(0, 11) : m.bosses),
+    [[], Array(12).fill('8150000'), altarIds, [], []]);
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 256});
@@ -215,6 +219,95 @@ const content = {
 };
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
+
+test('every Zakum preset agrees with the 11 source templates, heal spells, phase unlocks and HUD', async () => {
+  const original = records.get('map280030000').boss;
+  const source = await Promise.all(altarIds.map(async id =>
+    JSON.parse(await readFile(resolve(projectRoot, 'research/bosses/zakum', id + '.json'))).mob.info));
+  const settings = createSettings(field.settings);
+  assert.equal(settings.active.zakumHpDivisor, altarConfig.hpDivisor);
+  assert.equal(settings.active.balrogCount, project.mapMonsters.find(m => m.kind === 'ship-invasion').count);
+  const menu = panelFields(settings.panel(field.mapId).zakum).find(f => f.key === 'zakumHpDivisor');
+  assert.deepEqual(menu.options.map(o => o.value), [500, 250, 100, 40, 12, 3, 1]);
+  for (const {value, stats} of menu.options) {
+    settings.save(field.mapId, {...settings.active, zakumHpDivisor: value});
+    const {host, field: arena} = await prepareTravel(content, field, field.portals[1], 'right', signal, null, settings.active);
+    try {
+      const plan = arena.boss;
+      assert.equal(plan.event.hpDivisor, value);
+      const hp = source.map(info => Math.ceil(info.maxHP / value));
+      assert.deepEqual(stats.map(s => s.value), [hp.slice(0, 8).reduce((a, b) => a + b), ...hp.slice(8)]);
+      for (const [i, id] of altarIds.entries()) {
+        const info = plan.templates[id].info;
+        assert.equal(info.maxHP, hp[i]);
+        assert.equal(info.hpRecovery, Math.ceil(source[i].hpRecovery / value));
+        assert.equal(info.pushed, threshold);
+      }
+      for (const {templateId} of plan.slots.filter(slot => slot.part === 'summon')) {
+        assert.deepEqual(plan.templates[templateId].info, original.templates[templateId].info);
+      }
+      for (let i = 0; i < 20; i++) host.publish({ticks: 8, viewport}, () => {});
+      const state = host.state.boss;
+      assert.deepEqual(state.mobs.slice(0, 8).map(m => m.hp), hp.slice(0, 8));
+      const arm = state.mobs[4], healer = state.mobs[5];
+      arm.hp = 1;
+      queueSpell(state, plan, healer, {key: '114/1', after: 0});
+      finishSpells(state, arena, host.state.movement);
+      assert.ok(arm.hp >= 1 + Math.ceil(50000 / value) && arm.hp <= 1 + Math.ceil(55000 / value));
+      // A later selection must not change any future stage of this fight.
+      settings.save(arena.mapId, {...settings.active, zakumHpDivisor: value === 1 ? 500 : 1});
+      const controller = encounterFor(plan.event);
+      for (const m of state.mobs.slice(0, 8)) m.hp = 0;
+      for (let i = 0; i < 3; i++) {
+        controller.afterDamage(state);
+        controller.afterStep(plan, state);
+        const status = altarStatus(plan, state);
+        assert.deepEqual([status.stage, status.hp, status.maxHP], [i + 1, hp[8 + i], hp[8 + i]]);
+        Object.assign(state.mobs[8 + i], {hp: 0, retired: true});
+      }
+    } finally { host.close(); }
+  }
+  assert.equal(original.event.hpDivisor, altarConfig.hpDivisor);
+  assert.deepEqual(altarIds.map(id => original.templates[id].info.maxHP), stats.map(s => s.hp));
+});
+
+test('ship presets allocate only active bodies, effects and voices and spawn exactly at five seconds', async () => {
+  for (const count of [1, 2, 4, 8, 12]) {
+    const {host, field: ship} = await prepareTravel(content, field, field.portals[0], 'right', signal, null, {balrogCount: count});
+    try {
+      assert.equal(ship.boss.slots.length, count);
+      assert.equal(ship.boss.event.count, count);
+      assert.equal(ship.root.children.filter(n => n.children[0]?.tag === 'ms-mob').length, count);
+      assert.equal(ship.root.children.filter(n => n.tag === 'ms-effect' && n.key.startsWith('boss:')).length,
+        count * Object.keys(ship.boss.slots[0].effects).length);
+      assert.equal(sceneAudio(ship).children.filter(n => n.attrs.group === 'mob').length, count);
+      const step = ticks => host.publish({ticks, viewport}, () => {});
+      host.state.boss.seed = 42;
+      for (let i = 0; i < 31; i++) step(8);
+      assert.equal(step(1).boss.mobs.length, 0);
+      const start = step(1);
+      assert.equal(start.boss.time, 5000);
+      assert.equal(start.boss.mobs.length, count);
+      assert.equal(new Set(start.boss.mobs.map(m => m.key)).size, count);
+      assert.ok(start.boss.mobs.every(m => m.hp === 100000));
+      assert.ok(validateFieldTree(start.root).ok);
+      for (let i = 0; i < 40; i++) step(8);
+      assert.ok(host.state.boss.mobs.every(m => m.castSerial > 0));
+      assert.ok(validateFieldTree(host.state.root).ok);
+      const targets = host.state.boss.mobs.map(m => ({key: m.key, hit: true, damage: [2500]}));
+      settle(host.state.boss, {serial: 1, targets}, ship);
+      assert.ok(host.state.boss.mobs.every(m => m.hp === 97500));
+      assert.ok(host.state.boss.numbers.length <= 7);
+      let displayed = 0;
+      for (let row of host.state.boss.numbers) {
+        while (row) { displayed++; row = row.next; }
+      }
+      assert.equal(displayed, count);
+    } finally { host.close(); }
+  }
+  assert.throws(() => configureEncounter(records.get('map200090010'), {balrogCount: 3}), /Balrog/);
+  assert.throws(() => configureEncounter(records.get('map280030000'), {zakumHpDivisor: 0}), /Zakum/);
+});
 
 test('all five scenes use the selected CMS079 parts, equipment and locomotion', async () => {
   const parts = {head: 12000, body: 2000, hair: 38330, face: 21001, weapon: 1432010, cap: 1002502, cape: 1102073,
@@ -367,7 +460,7 @@ test('only the four reviewed pairs travel, repeated visits keep the correct floo
 });
 
 test('deck drops reach lower platforms but never enter the enclosed hold', () => {
-  const ship = records.get('map200090010');
+  const ship = configureEncounter(records.get('map200090010'));
   const {footholdCollisionPlan, mapEnvironment} = ship;
   assert.equal(mapEnvironment.fieldLimit, 0x6207a);
   for (const [x, y, floor, landing] of [[-2, 46, 16, 18], [162, 114, 12, 9],
@@ -411,7 +504,7 @@ test('ship admits grounded Rush, moving only after a real hit and never pushing 
 });
 
 test('incoming feedback uses the shared protection, impulse, frozen violet anchor and MISS rules', async () => {
-  const ship = records.get('map200090010');
+  const ship = configureEncounter(records.get('map200090010'));
   const arrival = buildArrivalMovementState(ship.portals[0], ship.footholdCollisionPlan,
     {mapEnvironment: ship.mapEnvironment, facing: 'right'});
   for (const amount of [123, 0]) {
@@ -475,7 +568,7 @@ test('incoming feedback uses the shared protection, impulse, frozen violet ancho
 });
 
 test('ordinary hits win over simultaneous contact and only positive outcomes attach an effect', () => {
-  const ship = records.get('map200090010');
+  const ship = configureEncounter(records.get('map200090010'));
   const movement = buildArrivalMovementState(ship.portals[0], ship.footholdCollisionPlan,
     {mapEnvironment: ship.mapEnvironment, facing: 'right'});
   const {worldX, worldY} = movement, current = {worldX, worldY};
