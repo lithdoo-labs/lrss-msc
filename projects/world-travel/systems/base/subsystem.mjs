@@ -38,7 +38,7 @@ export default defineSubsystem((scope) => ({
       roots: [{
         key: BASE_CONTROLS_INPUT_KEY,
         tag: BASE_CONTROLS_INPUT_KEY,
-        attrs: {},
+        attrs: { "initial-gamepad-press": "emit" },
         data: {},
         children: [],
       }],

@@ -3,11 +3,8 @@ import assert from 'node:assert/strict';
 import {createSettings, MARKET, fields, validSettings} from '../systems/game-settings/settings.mjs';
 import {createMapInput} from '../systems/boss-map/map-input.mjs';
 
-test('a state-only Start and a normal state plus edge each open once', () => {
+test('Start requires a down event, including the first press after closing the menu', () => {
   const input = createMapInput();
-  input.state(['start'], true);
-  assert.equal(input.start, true);
-  input.clear();
   input.state(['start'], true);
   assert.equal(input.start, false);
   input.state([], true);
@@ -31,6 +28,7 @@ test('pending actions survive release until a tick, but cannot leak across trans
   const attack = {button: 'rightBumper'};
   for (const active of [false, true]) {
     input.state(['south', 'up', 'rightBumper', 'start'], active);
+    input.press({button: 'start'}, active);
     input.press(up, active);
     input.press(attack, active, true);
     input.press(attack, active, true);

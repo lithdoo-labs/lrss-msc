@@ -31,9 +31,6 @@ export function createMapInput() {
       masked ??= new Set(down);
       for (const key of masked) if (!down.includes(key)) masked.delete(key);
       const next = down.filter(key => !masked.has(key));
-      // Android may expose a pad only after its first gesture. Common Controls
-      // publishes this baseline as state only. A held Start must open just once.
-      if (active && next.includes('start') && !held.includes('start')) start = true;
       updateHeld(next, active);
     },
     press(event, active, skill) {
@@ -43,11 +40,9 @@ export function createMapInput() {
       const fresh = masked?.delete(button);
       if (fresh) updateHeld([...held, button], active);
       if (!active) return;
-      if (button === 'start') {
-        if (fresh || !held.includes(button)) start = true;
-      } else if (button === 'up') {
-        portal = event;
-      } else if (skill && !presses.includes(button)) presses.push(button);
+      if (button === 'start') start = true;
+      else if (button === 'up') portal = event;
+      else if (skill && !presses.includes(button)) presses.push(button);
     },
     open() { start = true; },
   };
