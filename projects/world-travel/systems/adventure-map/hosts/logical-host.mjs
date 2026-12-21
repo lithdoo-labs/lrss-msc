@@ -16,7 +16,8 @@ import {Handler} from '../../../../../src/simulation/orchestration/handler.mjs';
 import {createMapCombatRuntime,nextCombatContext} from '../combat/map-combat-runtime.mjs';
 import {mapRuntimeFor} from '../map/lrss-map-runtime.mjs';
 import {validateMapRuntime} from '../map/map-runtime-state.mjs';
-import {createBodyActionState,admitSkill,applyAdmission,advanceBodyAction,tickMorph,endMorph,scaledMovementConfig} from '../avatar/avatar-body-action.mjs';
+import {createBodyActionState,admitSkill,applyAdmission,advanceBodyAction,tickMorph,endMorph} from '../avatar/avatar-body-action.mjs';
+import {requireContract} from '../../../../../src/simulation/contracts/definitions.mjs';
 import {projectAvatarLocomotionAttrs} from '../avatar/avatar-locomotion.mjs';
 import {applyMovementToFieldState} from '../avatar/movement-field-projection.mjs';
 import {portalExecutionWrites} from '../portal/logic/portal-execution-writes.mjs';
@@ -28,13 +29,19 @@ import {resolvePortalDestination} from '../portal/logic/portal-target-resolve.mj
 // body, action or geometry; source visual bounds are still used for number anchors.
 const contactView=body=>({...body,effects:[],transformEffect:null,bodyFade:null,bodyOpacity:255});
 const bodyContext=field=>({locomotion:field.player.locomotion,facing:projectAvatarLocomotionAttrs(field).facing});
-export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPlan,avatar,visuals,contentPlan,
+// Equipment and skill references need content binding before this product can accept them.
+function requireMovementOnly(configuration) {
+  requireContract(configuration.equipment === null && configuration.skills === null, 'UNSUPPORTED_CAPABILITY');
+}
+
+export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPlan,avatar,visuals,contentPlan,configuration,
   resultRandom,jitterRandom,eventSequence=0,instances,cache,controls,bodyState=createBodyActionState(runtime.combatContext.sceneEpoch)}) {
   validateMapRuntime(runtime);
   if(runtime.plan!==fieldPlan.mobPlan)throw new TypeError('foreign logical host field');
   if(bodyState.sceneEpoch!==runtime.combatContext.sceneEpoch||bodyState.activeCast)throw new TypeError('logical host requires an idle body in the current scene');
   if(instances&&instances.nextGeneration<=runtime.instanceGeneration)throw new TypeError('instance allocator predates initial runtime');
-  const handler=new Handler({avatarId:runtime.combatContext.playerId});
+  const handler=new Handler({avatarId:runtime.combatContext.playerId,configuration});
+  requireMovementOnly(handler.avatar.configuration);
   let map=mapRuntimeFor(runtime),body=structuredClone(bodyState),field=applyMovementToFieldState(fieldPlan.fieldState,movement);
   handler.actor.install(body);
   const session=createLogicalMapSession(runtime,instances,cache,body.sceneEpoch);
@@ -59,6 +66,12 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
   },work);
   const host=Object.freeze({
     get avatar(){return handler.avatar;},
+    get movementConfiguration(){return handler.movementConfiguration(fieldPlan.movementConfig);},
+    prepareAvatarConfiguration(patch,options){
+      const change=handler.prepareAvatarConfiguration(patch,options);
+      requireMovementOnly(change.result);
+      return change;
+    },
     inspectPortalTravel(){open();return structuredClone(field.portalTravel);},
     inspect(){open();return JSON.parse(JSON.stringify({body,movement:handler.movement,runtime,attack:combat.attack,
       incoming:combat.state,ordinary:combat.ordinary,eventSequence:combat.eventSequence,
@@ -81,7 +94,12 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       revision++;return true;
     },
     prepareTicks(count,{intent={},jumpPressed=false,ready=true,travelPending=field.portalTravel?.phase==='preparing',portals=false}={}) {
-      open();const stamp=revision;let portalDecision=null,published=false;const business=[];
+      open();const stamp=revision,config=handler.avatar.configuration;
+      const assertTickCurrent=()=>{
+        current(stamp);
+        requireContract(handler.avatar.configuration===config,'STALE_AVATAR_CONFIGURATION');
+      };
+      let portalDecision=null,published=false;const business=[];
       const gate=portalGate.fork();
       let clock=transportMs;
       const {ticket,body:next,field:nextField,movement:nextMovement}=prepareActorTicks({
@@ -93,8 +111,8 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
           morph:field=>tickMorph(state,20,{...bodyContext(field),plan:skillPlan}),
           dispel:field=>endMorph(state,{...bodyContext(field),plan:skillPlan}),
         }),
-        stepMovement:(movement,input,state,pressed,activeMotionScale)=>handler.stepMovement(movement,input,
-          fieldPlan.footholdCollisionPlan,fieldPlan.ropeCollisionPlan,scaledMovementConfig(fieldPlan.movementConfig,state),fieldPlan.mapEnvironment,
+        stepMovement:(movement,input,pressed,activeMotionScale)=>handler.stepMovement(movement,input,
+          fieldPlan.footholdCollisionPlan,fieldPlan.ropeCollisionPlan,fieldPlan.movementConfig,fieldPlan.mapEnvironment,
           {jumpPressed:pressed&&!input.down,jumpHeld:input.jump===true,dropPressed:pressed&&input.down===true,
             activeMotionScale,portalEntries:fieldPlan.portalLogicalIndex?.entries,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0}),
         afterTick(result,{body:next,field:nextField,movement:nextMovement,stunned}){
@@ -114,20 +132,20 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         },
       });
       const publish=callback=>{
-        current(stamp);
-        const result=ticket.publish(callback);
+        assertTickCurrent();
+        const result=ticket.publish(()=>{callback();assertTickCurrent();});
         field=nextField;handler.movement=nextMovement;body=next;handler.actor.install(body);
         transportMs=clock;
         revision++;if(portals)portalGate=gate;published=true;remember(portalDecision);
         return result;
       };
-      return Object.freeze({preparedBusiness:Object.freeze(business),executed:ticket.executed,assertCurrent(){current(stamp);ticket.assertCurrent();},
+      return Object.freeze({preparedBusiness:Object.freeze(business),executed:ticket.executed,assertCurrent(){assertTickCurrent();ticket.assertCurrent();},
         get portalDecision(){if(!published)throw new TypeError('portal decision is not committed');return portalDecision;},
         publish,commit:()=>publish(()=>{})});
     },
     preparePortalTicks(count,options={}){return host.prepareTicks(count,{...options,portals:true});},
     portalOnUp(upEdge=true){
-      open();if(!upEdge||combat.stun||body.activeCast)return Object.freeze({type:'none'});
+      open();if(!upEdge||combat.stun||body.activeCast||body.stunnedUntil>body.elapsedMs)return Object.freeze({type:'none'});
       return remember(evaluatePortalOnUpEdge({activePlan:fieldPlan,portalIndex:fieldPlan.portalLogicalIndex,
         fieldState:field,movementState:handler.movement,transportMs}));
     },

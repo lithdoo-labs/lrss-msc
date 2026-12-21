@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {FORM_ATTACKS,validateFormConfig,resolveSkillCommand,canUseFormCommand} from '../avatar/form-skills.mjs';
+import {FORM_ATTACKS,validateFormConfig,bindTravelSkills,resolveSkillCommand,canUseFormCommand} from '../avatar/form-skills.mjs';
 import {createBodyActionState,prepareBodyArrival,advanceBodyAction,admitSkill,applyAdmission,tickMorph,endMorph} from '../avatar/avatar-body-action.mjs';
 import {freezeDeep} from '../combat/mob/mob-contract.mjs';
 import {createSceneProjection} from '../../../../../src/presentation/projection/scene-projection.mjs';
@@ -44,6 +44,19 @@ test('Travel validates four configurable slots, rejects invalid bodies and reser
   const swapped=structuredClone(config);
   Object.assign(swapped.forms.normal.bindings,{leftBumper:'5001001',rightBumper:'5001002'});
   assert.equal(resolveSkillCommand(validateFormConfig(swapped),{kind:'avatar'},'leftBumper').skillId,'5001001');
+});
+
+test('Travel binds the packaged revision and requires real actions on each body',()=>{
+  const {plan}=fixture();
+  plan.stamp='packaged-v2';
+  plan.attacks=Object.fromEntries(Object.entries(config.levels).map(([id,level])=>[id,{level}]));
+  const skill=bindTravelSkills(plan).command('super','leftBumper').definition;
+  assert.equal(skill.revision,plan.stamp);
+  assert.equal(skill.rank,config.levels['5121005']);
+  delete plan.forms.super.actions.snatch;
+  assert.throws(()=>bindTravelSkills(plan), {code:'MISSING_SKILL_ACTION'});
+  delete plan.forms.super.actions;
+  assert.throws(()=>bindTravelSkills(plan), {code:'MISSING_SKILL_ACTION'});
 });
 
 test('all three forms resolve bumpers, consume forbidden swaps and only cancel on the original button',()=>{

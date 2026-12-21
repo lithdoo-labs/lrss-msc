@@ -50,11 +50,11 @@ export function advanceAttackFeedback(state, runtime, atMs) {
 /** Pure node candidate: preflight before its owner's final synchronous commit. No partial feedback on error. */
 export function commitAttackFeedback(state, runtime, { outcomes, reactions, settlements = [] }) {
   check(state); assertMap(state, runtime);
-  requireMob(Array.isArray(outcomes) && outcomes.length <= 6 && Array.isArray(reactions), "invalid feedback node");
+  requireMob(Array.isArray(outcomes) && outcomes.length <= 15 && Array.isArray(reactions), "invalid feedback node");
   const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m])), requests = new Map(reactions.filter(r => !r.terminal).map(r => [r.eventId, r]));
   requireMob(requests.size === reactions.filter(r => !r.terminal).length, "duplicate reaction");
   let sequence = state.lastEventSequence, hits = [...state.hits], markers = [...state.markers];
-  const numbers = [...state.numbers], targets = new Set();
+  const numbers = [...state.numbers], targets = new Map();
   for (const outcome of outcomes) {
     requireMob(outcome.sceneEpoch === state.sceneEpoch && outcome.mapGeneration === state.mapGeneration
       && outcome.committedAtMs === state.atMs, "stale feedback outcome");
@@ -63,7 +63,12 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     number(Number(parts[1]), sequence + 1, Number.MAX_SAFE_INTEGER, true); sequence = Number(parts[1]);
     number(outcome.castSerial, 1, Number.MAX_SAFE_INTEGER, true);
     const mob = mobs.get(outcome.targetInstanceId), skill = state.contentPlan.skills[outcome.skillId];
-    requireMob(mob && skill && !targets.has(mob.instanceId), "foreign/duplicate feedback target"); targets.add(mob.instanceId);
+    const count = targets.get(outcome.targetInstanceId) ?? 0;
+    const first = outcomes[0];
+    requireMob(mob && skill && first.skillId === outcome.skillId && first.castSerial === outcome.castSerial &&
+      first.nodeIndex === outcome.nodeIndex && count < (skill.lines ?? 1), "foreign/duplicate feedback target");
+    targets.set(mob.instanceId, count + 1);
+    requireMob(targets.size <= skill.maxTargets, 'feedback target limit exceeded');
     layoutDamageNumber(outcome, state.contentPlan.glyphs); // Validate frozen layout/identity before any record is installed.
     validateContactPoint(outcome.numberAnchor);
     numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs: 0 });
@@ -77,6 +82,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
       continue;
     }
     requireMob(mob.combat.life === "alive" && attackFeedbackReactionActive(state.contentPlan, mob), "nonlethal feedback requires active reaction");
+    if (!skill.effects.hit) continue;
     const facing = request.direction === -1 ? "left" : "right", targetInstanceId = mob.instanceId;
     const base = { castSerial: outcome.castSerial, skillId: outcome.skillId, targetInstanceId, facing, ageMs: 0 };
     const key = `attack:e${state.sceneEpoch}:c${outcome.castSerial}:${targetInstanceId}:hit`;
@@ -111,11 +117,13 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
   requireMob(reactions.filter(r => r.terminal).every(r => settlements.some(s => s.lethal && s.targetInstanceId === r.targetInstanceId)),
     "unmatched terminal reaction");
   requireMob(requests.size === 0, "unmatched reaction");
+  const limit = state.contentPlan.numberLimit ?? 8;
   if (state.contentPlan.basePolicy) {
-    // Keep the newest eight visuals without dropping any committed business events.
-    for (const queue of [numbers,hits,markers]) if (queue.length > 8) queue.splice(0,queue.length-8);
+    // A single cast can fill the number queue. Never discard its first lines.
+    if (numbers.length > limit) numbers.splice(0,numbers.length-limit);
+    for (const queue of [hits,markers]) if (queue.length > 8) queue.splice(0,queue.length-8);
   }
-  requireMob(numbers.length <= 8 && hits.length <= 8 && markers.length <= 8, "attack feedback capacity exceeded");
+  requireMob(numbers.length <= limit && hits.length <= 8 && markers.length <= 8, "attack feedback capacity exceeded");
   return own({ ...state, lastEventSequence: sequence, lastSettledCastSerial: settledSerial, numbers, hits, markers });
 }
 
@@ -125,4 +133,4 @@ export function clearAttackFeedback(state, { numbers = false } = {}) {
   return own({ ...state, hits: [], markers: [], numbers: numbers ? [] : state.numbers });
 }
 
-export function attackFeedbackSlots(state) { check(state); return 8 - state.numbers.length; }
+export function attackFeedbackSlots(state) { check(state); return Math.max(0, 8 - state.numbers.length); }

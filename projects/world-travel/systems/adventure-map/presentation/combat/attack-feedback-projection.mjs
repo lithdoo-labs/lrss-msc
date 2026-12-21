@@ -31,7 +31,7 @@ export function withAttackResources(manifest, inputContent, skillResources=[]) {
 // and 10+ to area effects. Keep the target tracks together in 5..8.
 const targetComponentBase = 5;
 export function createAttackFeedbackProjection(inputContent) {
-  const content = validatePlayerAttackContentPlan(inputContent), numberProjection = createDamageNumberProjection(content.glyphs,{stackTargets:Boolean(content.basePolicy)});
+  const content = validatePlayerAttackContentPlan(inputContent), numberProjection = createDamageNumberProjection(content.glyphs,{stackTargets:Boolean(content.basePolicy), limit:content.numberLimit});
   let effectData = new Map();
   function prepare(state, runtime) {
     requireMob(state.contentPlan.compatibilityStamp === content.compatibilityStamp && state.mapId === runtime.plan.mapId

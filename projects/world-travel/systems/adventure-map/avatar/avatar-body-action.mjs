@@ -32,25 +32,6 @@ export const MORPH_BODY_KEY = "player:adventure:morph";
 export const MORPH_BODY_FADE_MS = 500;
 export const TRANSFORM_EFFECT_NAMES = Object.freeze(["Transform", "TransformOnLadder"]);
 
-const MORPH_STAT_MIN = 80;
-const MORPH_STAT_BASE = 100;
-const MORPH_JUMP_CAP = 123;
-
-/** OpenMS movementScale: missing form speed uses 100, then the skill bonus, then the cap. */
-export function movementCoefficient(bonus, cap) {
-  return Math.min(cap, Math.max(MORPH_STAT_MIN, MORPH_STAT_BASE + bonus)) * 0.01;
-}
-
-export function scaledMovementConfig(config, state) {
-  if (!config || state?.activeBody?.kind !== "morph" || !(state.morphRemainingMs > 0)) return config;
-  return {
-    ...config,
-    // PRODUCT-DECISION: keep base walking speed during and after transformation.
-    // Imported speed metadata is retained without applying it to movement.
-    jumpSpeed: config.jumpSpeed * movementCoefficient(state.morphJumpBonus, MORPH_JUMP_CAP),
-  };
-}
-
 export function clipDuration(clip) {
   return (clip?.frames ?? []).reduce((total, frame) => total + (frame.durationMs > 0 ? frame.durationMs : 0), 0);
 }
@@ -175,6 +156,7 @@ export function admitSkill(state, request) {
   if (!skillId) return reject("unbound");
   if (!request.plan) return reject("missing-plan");
   const climbing = request.locomotion === "climb";
+  if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
   if (state.activeCast) return reject("busy");
   if (command && command.kind !== 'attack') {
     if (climbing) return reject('climb');
@@ -186,10 +168,10 @@ export function admitSkill(state, request) {
   }
   if (!command && (state.activeBody.kind !== "morph" || state.activeBody.morphId !== "1001")) return reject("requires-super-transform");
   if (climbing) return reject("climb");
-  const airborne = command && FORM_ATTACKS[skillId].form === 'normal' && ['jump','fall'].includes(request.locomotion);
+  const spec = (command ? request.plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[skillId];
+  const airborne = command && !spec.groundOnly && spec.form === 'normal' && ['jump','fall'].includes(request.locomotion);
   if (!airborne && !["stand", "walk", "prone"].includes(request.locomotion)) return reject("ground-only");
-  if (skillId === "5121005" && (request.fieldLimit & 2)) return reject("field-limit");
-  const spec = (command ? FORM_ATTACKS : ATTACK_PRESENTATIONS)[skillId];
+  if ((skillId === "5121005" || skillId === "1321003") && (request.fieldLimit & 2)) return reject("field-limit");
   const clip = activeForm(request.plan,state.activeBody)?.actions?.[spec.action];
   if ((!command && request.plan.morph?.id !== "1001") || !(clipDuration(clip) > 0)
     || !(request.plan.effects?.[skillId]?.durationMs > 0)) return reject("missing-plan");
@@ -214,7 +196,7 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
     return state;
   }
   if (admission.skillId !== "5121003") {
-    const spec = (plan.forms ? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
+    const spec = (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
     if (!spec) throw new TypeError("unknown admitted attack");
     const source = activeForm(plan,state.activeBody).actions[spec.action];
     const clip = plan.forms ? source : attackClipAtSpeed(source, admission.attackSpeed);
@@ -227,6 +209,7 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
       body: { action: spec.action, clip, durationMs },
     };
     state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
+    if (spec.selfStunMs) state.stunnedUntil = state.elapsedMs + spec.selfStunMs;
     started?.(state, admission, plan);
     state.revision += 1;
     return state;

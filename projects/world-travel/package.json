@@ -5,6 +5,9 @@
   "type": "module",
   "description": "World Travel game workspace.",
   "scripts": {
+    "test:settings:browser": "node --test test/settings.browser.test.mjs",
+    "test:avatar-presets": "npm run build:avatar-presets && node --test test/avatar-presets.test.mjs",
+    "build:avatar-presets": "node scripts/build-avatar-presets.mjs",
     "test:background": "node --test ../../msc/components/ms-map-adapter/test/*.test.mjs ../../src/presentation/components/ms-field/test/back-slide-canvas.test.mjs ../../src/presentation/components/ms-field/test/batch-canvas-tiles.test.mjs ../../src/presentation/components/ms-field/test/validate.test.mjs test/back-tiling-browser.e2e.test.mjs",
     "test:background-pwa": "node --test test/back-tiling-pwa.e2e.test.mjs",
     "test": "node scripts/test-suites.mjs",

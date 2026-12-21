@@ -1,5 +1,7 @@
 # Boss Battle 游戏配置面板
 
+公共化工作见[玩家配置 API 与分阶段计划](avatar-configuration.md#msc6-boss-battle-正式接入)。MSC6 已将启动恢复、市场换装和跨图切换接入公共配置 API。[MSC7](avatar-configuration.md#msc7-共享配置面板与角色内容) 提取了共用面板与两套角色预设。扎昆、蝙蝠魔参数继续由本项目管理。
+
 2026-12-21 · 移动属性扩展基于 `main` 的 `ef98db90d`。BB5.1 至 BB5.5 已接入配置面板、Boss 参数、角色预览、拳手战斗和离线恢复。BB5.6 增加移动属性预览与保存，BB5.7 已接入角色运动。第 6 节说明保存与恢复规则，第 7 节记录计划和实测结果。
 
 **当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。两套职业都可以挑战蝙蝠魔和扎昆。切换角色时同步更新待机动画、技能图标与按键，关闭面板后按所在地图决定何时换装。
@@ -64,7 +66,7 @@
 | 回传 | 面板维护本次编辑草稿，关闭时通过 `emitCustomEvent` 回传完整值。配置子系统校验事件来源与枚举值，再返回地图。组件不轮询手柄，不注册全局键盘监听 |
 | 保存与恢复 | 地图校验枚举值，按第 1 节的位置规则处理。自由市场以外只保存选择，直接恢复原模拟。无变化时无需重建角色或场景 |
 
-**配置如何跨图传递。** `boss-map` 保存最近一次选择，各地图在创建时取得一份独立的生效配置。面板从最近保存的选择复制草稿，返回市场前多次编辑以最后一次保存为准。改回原值即可撤销待生效的修改。
+**配置如何跨图传递。** `boss-map` 保存最近一次选择。[玩家适配器](../../projects/boss-battle/systems/boss-map/skill/player.mjs)在整局游戏中复用同一 Handler，Avatar 提供已生效的装备、技能集和移动属性。面板从最近保存的选择复制草稿，返回市场前多次编辑以最后一次保存为准。改回原值即可撤销待生效的修改。
 
 - 已在自由市场时，关闭面板后准备变更所需的资源，成功后一起更新角色和出发配置，保留位置与朝向。只改 Boss 参数时无需重建角色。
 - [准备目标地图](../../projects/boss-battle/systems/boss-map/travel.mjs)时，若目的地为自由市场，用最近保存的选择准备角色。切场成功时整套配置生效。离开市场时，将市场内已生效的配置传给目标地图，用于初始化角色和遭遇。
@@ -76,7 +78,7 @@
 
 **首次按下与战斗资源加载。** Android 浏览器可能在第一次按键时才把手柄交给网页。Boss Battle 和 World Travel 都在 LoomRealm beta.7 的 `game-controls-input` 上启用 `initial-gamepad-press="emit"`。如果此前没检测到手柄，首次前台轮询发现手柄时，组件先发布 `controls.state`，再为新按下的键发布非重复的 `controls.event`。初始化扫描、恢复焦点、重连和长按刷新都不会补发按下事件。地图只用 Start 的非重复按下事件打开配置。
 
-地图已显示后，战斗特效加载可能使场景短暂回到 `loading`。[地图输入](../../projects/boss-battle/systems/boss-map/map-input.mjs)保留这段时间的开窗、跳跃、进门和技能请求，同一个按键只暂存一次。场景就绪后优先处理配置，再判断传送门和模拟输入。技能仍遵守落地、冷却、异常状态及目标限制。初始加载、换图遮罩、加载失败和暂停期间不积攒操作。
+[MSC8](avatar-configuration.md#msc8-同地图角色与技能渲染) 接入后，已显示的地图在角色交接或技能特效加载时保持可操作。其他需要整张地图等待的资源仍可能使场景短暂回到 `loading`。[地图输入](../../projects/boss-battle/systems/boss-map/map-input.mjs)保留这段时间的开窗、跳跃、进门和技能请求，同一个按键只暂存一次。场景就绪后优先处理配置，再判断传送门和模拟输入。技能仍遵守落地、冷却、异常状态及目标限制。初始加载、换图遮罩、加载失败和暂停期间不积攒操作。
 
 ## 3. 角色配置
 
@@ -84,14 +86,14 @@
 
 | 配置 | 数据来源 | 预览 |
 |---|---|---|
-| 龙骑士 | Boss Battle [装备](../../projects/boss-battle/content/initial-avatar.json)与[技能](../../projects/boss-battle/content/skills.json) | 一行显示 LB、RB、N、E 对应的四个技能 |
+| 龙骑士 | 共享预设的[装备](../../projects/shared/avatar-presets/dragon-knight/initial-avatar.json)与[技能](../../projects/shared/avatar-presets/dragon-knight/skills.json) | 一行显示 LB、RB、N、E 对应的四个技能 |
 | 拳手 | World Travel [装备](../../projects/world-travel/content/initial-avatar.json)与[技能](../../projects/world-travel/content/skills.json) | 普通形态四个技能，超人变形和超级变身各两个攻击技能。取消和空绑定不占图标 |
 
-**BB5.3 构建。** [两套角色配置](../../projects/boss-battle/scripts/loadouts.mjs)共用装备、待机动作、形态按键和技能表结构。龙骑士复用当前角色的 `stand2`。拳手使用 World Travel 构建产物里已应用装备的角色方案和 `stand1`，保留透明武器 1702190。构建时核对 World Travel 的装备及技能配置，给拳手图集加上 `brawler/` 前缀，避免同编号部件的不同图集互相覆盖。12 个技能图标和两套待机所需的图集随安装包分发。
+**BB5.3 构建。** [两套角色配置](../../projects/shared/avatar-presets/loadouts.mjs)共用装备、待机动作、形态按键和技能表结构。龙骑士复用当前角色的 `stand2`。拳手使用 World Travel 构建产物里已应用装备的角色方案和 `stand1`，保留透明武器 1702190。构建时核对 World Travel 的装备及技能配置，给拳手图集加上 `brawler/` 前缀，避免同编号部件的不同图集互相覆盖。12 个技能图标和两套待机所需的图集随安装包分发。
 
-**面板生命周期。** 打开时单独读取 `struct.BossBattleLoadouts/preview`，读取失败时保留文字说明。展开角色行后，[预览组件](../../projects/boss-battle/presentation/loadout-preview.mjs)复用场景已加载的 `ms-avatar` 和 `ms-action`，单独创建实例，按待机动作帧时长推进。技能图标绘制完就释放资源引用，悬停可查看等级。切换、折叠或关闭时停止计时、卸载角色并释放未完成的图标请求。预览不推进地图模拟，也不需要加载拳手攻击特效或音效。
+**面板生命周期。** 打开时单独读取 `struct.BossBattleLoadouts/preview`，读取失败时保留文字说明。展开角色行后，[预览组件](../../src/presentation/settings/loadout-preview.mjs)复用场景已加载的 `ms-avatar` 和 `ms-action`，单独创建实例，按待机动作帧时长推进。技能图标绘制完就释放资源引用，悬停可查看等级。切换、折叠或关闭时停止计时、卸载角色并释放未完成的图标请求。预览不推进地图模拟，也不需要加载拳手攻击特效或音效。
 
-**BB5.4 职业切换。** [构建器](../../projects/boss-battle/scripts/brawler.mjs)从 World Travel 已验证的安装包和技能定义生成独立的 `struct.BossBattleLoadouts/brawler`。这份记录含普通角色和受击表情、两种变身的动作和接触框、技能配置、特效及音效引用。[切图和市场换装](../../projects/boss-battle/systems/boss-map/travel.mjs)先替换角色与技能节点，再准备资源并发布场景。市场内换装沿用当前位置与朝向，准备失败时保留原场景和待生效选择。职业不变时跨图保留变身剩余时间，清除施法、旧目标与连发。换职业时从普通形态开始。
+**BB5.4 职业切换。** [构建器](../../projects/shared/avatar-presets/brawler.mjs)从 World Travel 已验证的安装包和技能定义生成独立的 `struct.BossBattleLoadouts/brawler`。这份记录含普通角色和受击表情、两种变身的动作和接触框、技能配置、特效及音效引用。[切图和市场换装](../../projects/boss-battle/systems/boss-map/travel.mjs)先准备角色与技能资源。过门时发布新场景，市场内换装则在当前场景更新玩家、特效和变身资源清单，沿用当前位置与朝向，准备失败时保留原场景和待生效选择。职业不变时跨图保留变身剩余时间，清除施法、旧目标与连发。换职业时从普通形态开始。
 
 **攻击结算。** [技能执行器](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)起手锁定目标，逐节点重验目标身份、存活、免疫和黑暗命中率。目标死亡后不补选。枪连击仍一次结算三段。光速拳和金手指逐段扣血、显示伤害并播放命中音效，同一目标的旧数字按字形高度向上避让。碎石乱击与 World Travel 共用[地面传播判定](../../src/simulation/skills/wave-reach.mjs)。运行时不导入另一个产品的代码。
 
@@ -111,7 +113,7 @@
 
 **资料与取舍。** [CMS079 物理参数校正](../../projects/world-travel/research/result/map/MAP-PHYSICS-CORRECTION.md)区分了全局步速、起跳初速和角色系数，尚未闭合完整的属性换算。当前[物理记录](../../projects/world-travel/content/%5BFSDB%5Dadventure/%5Bstruct%5Dphysics.Default/physics.default.json)的步速为 125，起跳初速绝对值为 555，重力加速度为 2000。[GMS062 的相邻限幅分支](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_00178.c#L4564-L4603)出现 140 和 123，所属函数 `005e2a21` 仍为 RAW-draft，仅作旁证。Boss Battle 参考 [OpenMS 的属性换算](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/physics/skill-movement.js#L42-L66)，采用下列产品规则。
 
-**BB5.7 运动接入。** [地图运行时](../../projects/boss-battle/systems/boss-map/runtime.mjs)为玩家保存一份各形态共用的[运动参数](../../projects/boss-battle/systems/boss-map/skill/player-movement.mjs)，始终从原始 `field.movementConfig` 计算。只替换玩家的两个系数，保持地图记录、怪物、共享模拟和 World Travel 不变。
+**BB5.7 运动接入，MSC2 统一计算。** [地图运行时](../../projects/boss-battle/systems/boss-map/runtime.mjs)将已生效的两项属性提交给 Handler。[公共运动参数计算](../../src/simulation/movement/player-movement-config.mjs)始终使用原始 `field.movementConfig`，仅替换玩家的行走速度和起跳速度。地图记录和怪物参数保持不变。
 
 | 属性 | 计算方式 | 影响范围 |
 |---|---|---|
@@ -120,7 +122,7 @@
 
 Boss Battle 的普通拳手、超人变形、超级变身均沿用当前生效的移动速度和跳跃力。变身技能中的速度和跳跃加成不参与运动计算。变身期间在市场修改档位，解除变身后继续使用新档位。五图均遵循此规则，包括设有移动技能限制的飞船甲板。保留地图对技能和下跳的限制、重力、下落限速、攀爬速度、受击冲量和技能固定位移。
 
-只调整移动属性时，市场内在恢复模拟前更新玩家运动参数，保留场景、位置、现有速度、动作、施法和变身时间。已经发生的起跳不重新施加冲量。若同时换装，随新场景一起提交。启动恢复、回城及离开市场时均按第 2 节选择配置，准备失败不提前替换当前参数。
+只调整移动属性时，市场内在恢复模拟前更新玩家运动参数，保留场景、位置、现有速度、动作、施法和变身时间。已经发生的起跳不重新施加冲量。若同时换装，随新角色一起提交。启动恢复、回城及离开市场时均按第 2 节选择配置，准备失败不提前替换当前参数。
 
 **运动回归基准。** 用基线构建的物理记录在平地上按 20 ms 推进，比较起跳点到最高点的高度。跳跃力缩放初速，实际跳高随之非线性变化。
 
@@ -229,7 +231,7 @@ BB5.4 验证了六种攻击的双向判定、变身到期、封印与眩晕、�
 
 本轮桌面回归共 91 项通过，包括初始化、设置、拳手、PWA 往返和同源安装。另用 `BB_RELEASE=1` 在市场门前、甲板出怪前、扎昆施法时分别暂停 60 秒，角色与施法进度保持冻结，关窗后恢复。离线用例首次在关窗后立即重开时超时，改为等待场上角色的动画时间恢复推进后再发下一次输入，常规和长暂停模式均复测通过。未验证关窗和恢复模拟之间的极短间隔内连按 Start。
 
-**Android 真机待验收。** 本轮 ADB 未列出设备。使用当前分支构建的独立调试版本，在 Android 上分别用触屏和手柄切换档位，检查横竖屏、短屏滚动、战斗保存与回城应用、离线重开和两职业的五图通行。记录设备型号、浏览器版本、输入来源和首键结果。桌面模拟和 BB5.5 旧版本的设备记录不计入本轮真机结果。
+**Android 真机验收（2026-12-21，WT3）。** GT78-VN、Android 12、Chrome 158，在当前分支的本地 PWA 上验证。Android uinput 标准手柄首次 Start 打开设置，触屏修改、横竖屏切换、短屏滚动、战斗保存和回市场生效均通过。龙骑士与拳手分别走完四条路线，断开本地资源服务后可离线重开。Chrome 气泡覆盖设置按钮期间曾有一次触屏未打开面板，后续连续五轮均通过。详见[双游戏验收记录](avatar-configuration.md#wt3-双游戏回归)。
 
 **BB5.5 桌面回归与构建记录**
 

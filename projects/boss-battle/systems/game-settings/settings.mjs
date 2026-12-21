@@ -1,24 +1,9 @@
 import {BALROG_COUNTS, HP_DIVISORS, zakumHealth} from './encounters.mjs';
+import {defineAvatarSettings} from '../../../../src/presentation/settings/avatar-settings.mjs';
+export {MARKET, SPEED_OPTIONS, JUMP_OPTIONS} from '../../../../src/presentation/settings/avatar-settings.mjs';
 
-export const MARKET = '910000000';
 export const CHANNEL = 'boss.settings';
 export const SETTINGS_KEY = 'adventure-island:boss-battle:settings:v1';
-export const SPEED_OPTIONS = [100, 110, 120, 130, 140];
-export const JUMP_OPTIONS = [100, 105, 110, 115, 120, 123];
-
-function movementField(key, label, values, description) {
-  return {
-    key, label, description,
-    options: values.map(value => ({
-      value, label: value + '%',
-      stats: [
-        {label: '默认值', value: values[0] + '%'},
-        {label: '所选' + label, value: value + '%'},
-        {label: '上限', value: values.at(-1) + '%'},
-      ],
-    })),
-  };
-}
 
 function hpDescription(divisor) {
   const percent = 100 / divisor;
@@ -27,13 +12,7 @@ function hpDescription(divisor) {
     rounded + '%。召唤物的生命值保持不变。';
 }
 
-export const fields = [
-  {key: 'loadout', label: '角色配置', options: [
-    {value: 'dragon-knight', label: '龙骑士', description: '使用长枪作战，可施放枪连击、龙咆哮和突进等技能。'},
-    {value: 'brawler', label: '拳手', description: '擅长近身连击，可在普通、超人变形和超级变身三种形态下使用不同技能。'},
-  ]},
-  movementField('speed', '移动速度', SPEED_OPTIONS, '影响角色在地面行走和跳跃时的水平速度。拳手变身后沿用所选移速。'),
-  movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，跳得越高。拳手变身后沿用所选跳跃力。'),
+const extraFields = [
   {key: 'zakumHpDivisor', label: '扎昆血量', options: HP_DIVISORS.map(value => ({
     value, label: value === 1 ? '100%' : '1/' + value,
     description: hpDescription(value),
@@ -43,6 +22,16 @@ export const fields = [
     options: BALROG_COUNTS.map(value => ({value, label: value + ' 只'}))},
 ];
 
+export const settings = defineAvatarSettings({
+  tag: 'bb-settings', channel: CHANNEL, namespace: 'struct.BossBattleLoadouts',
+  storageKey: SETTINGS_KEY, loadout: 'dragon-knight', extraFields,
+});
+export const {fields, knownSettings, validSettings} = settings;
+
+export function createSettings({zakum, zakumHpDivisor, balrogCount}, restored) {
+  return settings.createSettings({zakumHpDivisor, balrogCount}, restored, {zakum});
+}
+
 export function panelFields(zakum) {
   const labels = ['八臂合计', '本体第一阶段', '本体第二阶段', '本体第三阶段'];
   return fields.map(field => field.key !== 'zakumHpDivisor' ? field : {...field,
@@ -50,42 +39,4 @@ export function panelFields(zakum) {
       stats: zakumHealth(zakum, option.value).map((value, i) => ({label: labels[i], value})),
     })),
   });
-}
-
-// Persist only known primitive values. Older builds may have saved a different set of presets.
-export function knownSettings(values) {
-  const choices = {};
-  if (!values || typeof values !== 'object' || Array.isArray(values)) return choices;
-  for (const {key, options} of fields) {
-    if (Object.hasOwn(values, key) && options.some(option => option.value === values[key])) choices[key] = values[key];
-  }
-  return choices;
-}
-
-export function validSettings(values) {
-  return Object.keys(knownSettings(values)).length === fields.length && Object.keys(values).length === fields.length;
-}
-
-// The map frame outlives each arena and dialog. Only committed arrivals change the active set.
-export function createSettings({zakum, zakumHpDivisor, balrogCount}, restored) {
-  let active = Object.freeze({loadout: 'dragon-knight', speed: 100, jump: 100, zakumHpDivisor, balrogCount});
-  if (!validSettings(active)) throw new TypeError('Invalid default Boss Battle settings');
-  let saved = Object.freeze({...active, ...knownSettings(restored)});
-  function remember(values) {
-    if (!validSettings(values)) throw new TypeError('Invalid Boss Battle settings');
-    saved = Object.freeze({...values});
-  }
-  return {
-    get active() { return active; },
-    get saved() { return saved; },
-    remember,
-    panel(mapId) { return {market: mapId === MARKET, values: {...saved}, active: {...active}, zakum}; },
-    save(mapId, values) {
-      remember(values);
-      if (mapId === MARKET) active = saved;
-    },
-    arrived(mapId) {
-      if (mapId === MARKET) active = saved;
-    },
-  };
 }

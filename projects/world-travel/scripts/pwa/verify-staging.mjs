@@ -46,6 +46,7 @@ export async function verifyStaging({
   assert.deepEqual(bundle.executables.map((entry) => entry.logicalModule).sort(), [
     "subsystems/adventure-map.mjs",
     "subsystems/base.mjs",
+    "subsystems/game-settings.mjs",
   ]);
   for (const entry of bundle.executables) {
     assert.equal(entry.mime, "text/javascript");

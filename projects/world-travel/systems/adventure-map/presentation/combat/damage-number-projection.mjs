@@ -10,10 +10,10 @@ export function layoutDamageNumber(outcome, glyphPlan) {
   return freezeDeep(layoutDamageGlyphs(outcome, glyphPlan));
 }
 /** Projection cache preserves each event's frozen layout; no lifetime clock here. */
-export function createDamageNumberProjection(glyphPlan, {stackTargets=false}={}) {
+export function createDamageNumberProjection(glyphPlan, {stackTargets=false, limit=8}={}) {
   let cache = new Map();
   function prepare(records) {
-    if (!Array.isArray(records) || records.length > 8) throw new TypeError('damage number capacity exceeded');
+    if (!Array.isArray(records) || records.length > limit) throw new TypeError('damage number capacity exceeded');
     const next = new Map(), nodes = [], dynamics = [];
     // Place the newest line against the target. Older lines clear the actual glyph
     // rectangle including its rise, without changing the immutable hit anchors.

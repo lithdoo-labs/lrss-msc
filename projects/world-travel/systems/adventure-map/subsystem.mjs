@@ -1,8 +1,9 @@
+import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
 import {bindAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection, publishSceneChanges} from '../../../../src/presentation/projection/scene-projection.mjs';
-import {loadFormPlan} from './presentation/combat/form-plan.mjs';
+import {loadFormPlan, loadTravelLoadouts} from './presentation/combat/form-plan.mjs';
 import {withFormAttacks} from './combat/player/player-attack-content-plan.mjs';
 import {repeatAttack} from '../../../../src/simulation/skills/skill-timing.mjs';
 import {activeForm,resolveSkillCommand} from './avatar/form-skills.mjs';
@@ -80,8 +81,7 @@ import {
   markTransformEffectReady,
   morphRenderNode,
   presentationPhase,
-  rekeyAvatarNode,
-  scaledMovementConfig,
+  rekeyAvatarNode, allocateBodyKey,
 } from "./presentation/combat/skill-presentation.mjs";
 import { BODY_READY_CHANNEL, BODY_READY_EVENT, EFFECT_READY_CHANNEL, EFFECT_READY_EVENT, EFFECT_FAILED_EVENT } from "../../../../src/presentation/components/ms-avatar/src/body-presentation.mjs";
 import { assertViewportRelayoutEnvelope } from "../../../../src/presentation/projection/map-adapter/viewport-envelope.mjs";
@@ -213,7 +213,7 @@ export default defineSubsystem((scope) => ({
     const lrss = new Handler({avatarId:PLAYER_WORLD_ITEM_KEY});
     let skillResourceDomain = null;
     let unsubscribeViewport = null;
-    let consumer = null;
+    let consumer = null, menu = null;
     let activePlan = null;
     let portalIndex = null;
     let transportMs = 0;
@@ -235,7 +235,7 @@ export default defineSubsystem((scope) => ({
     let jumpLatch = false;
       let avatarAction = null;
       let presentation = installBodyCarrier(lrss,createPresentationState(0));
-      let skillPlan = null;
+      let skillPlan = null, loadouts;
       let avatarTemplate = null;
     let avatarNode = null;
     let simAccumulatorMs = 0;
@@ -257,6 +257,23 @@ export default defineSubsystem((scope) => ({
     const abortWait = createAbortWait(frame.signal);
 
     try {
+      if (frame.params?.settings === true) {
+        menu = mountTravelSettings(scope, frame, lrss, {
+          mapId: () => activePlan.mapId,
+          loadoutFor: id => loadouts[id], install: role => installLoadout(role),
+          canOpen: () => !closed && !fatalCode && transition.playable,
+          resetInput() {
+            heldButtons = [];
+            repeatButton = repeatBody = null;
+            movementIntent = movementIntentFromHeld([]);
+            jumpLatch = false;
+            simAccumulatorMs = 0;
+            wallClockLast = performance.now();
+          },
+        });
+        await menu.restore();
+        if (frame.signal.aborted) return cancelled();
+      }
       const audioPlan = bootstrap.value?.audio ? await readAudioPlan(scope.content, frame.signal) : null;
       if (frame.signal.aborted) return cancelled();
       const portalBootstrap = bootstrapPortalState(await prepareAdventureField(await unpackField(bootstrap.value, frame.signal),scope.content,frame.signal));
@@ -328,6 +345,10 @@ export default defineSubsystem((scope) => ({
       }
       if (bootstrap.value?.skillStamp) {
         skillPlan = await loadFormPlan(scope.content ?? scope,frame.signal,bootstrap.value.skillStamp,avatarTemplate,skillPlan);
+        if (menu) {
+          loadouts = await loadTravelLoadouts(scope.content ?? scope, frame.signal, avatarTemplate, skillPlan);
+          skillPlan = loadouts.brawler.plan;
+        }
       }
       const avatarAttrs = projectAvatarLocomotionAttrs(fieldState);
       avatarAction = avatarAttrs.action;
@@ -365,14 +386,18 @@ export default defineSubsystem((scope) => ({
 
       // Hold preparation outside the moving scene. A v5 target can add caster-only frames.
       const skillImages = plan => plan.mobPlan?.preparedImages?.filter(r=>r.namespace==='resource.MobSkill') ?? [];
+      const skillManifest = (plan, role) => {
+        const manifest = skillResourcesRenderNode(role);
+        return attackContent ? withAttackResources(manifest,attackContent,skillImages(plan)) : manifest;
+      };
       const prepareResourceDomain = (plan, epoch, fromMapId, token) => {
-        const manifest = skillResourcesRenderNode(skillPlan);
+        const manifest = {...skillManifest(plan,skillPlan)};
         if (skillHandoff && plan.mobPlan?.formatVersion === 5) {
           manifest.attrs = {'handoff-map':plan.mapId, 'handoff-epoch':String(epoch),
             ...(fromMapId ? {'handoff-from':fromMapId,'handoff-token':token} : {})};
         }
         return scope.createRenderDomain({ zIndex: 0, roots: [
-          attackContent ? withAttackResources(manifest,attackContent,skillImages(plan)) : manifest,
+          manifest,
         ] });
       };
       if (skillPlan) skillResourceDomain = prepareResourceDomain(activePlan, sceneEpoch);
@@ -421,7 +446,9 @@ export default defineSubsystem((scope) => ({
         const bound = worldItem.data.avatarCatalog && sourceBody !== currentBody && sourceBody.tag === 'ms-avatar'
           ? avatarReference(sourceBody) : sourceBody;
         const body = {...bound,attrs:{...bound.attrs,...bodyAttrs}};
-        const placed = withLiveWorldPlacement(worldItem,nextField.player);
+        const host = worldItem.data.avatarCatalog && sourceBody !== currentBody && sourceBody.tag === 'ms-avatar'
+          ? bindAvatarCatalog({children:[worldItem]}, PLAYER_WORLD_ITEM_KEY, avatarTemplate).children[0] : worldItem;
+        const placed = withLiveWorldPlacement(host,nextField.player);
         const player = {...placed,attrs:{...placed.attrs,...hostAttrs},
           data:placed.data.presentation?.bodyKey === body.key ? placed.data :
             {...placed.data,presentation:{sceneEpoch,bodyKey:body.key}},children:[body]};
@@ -498,8 +525,36 @@ export default defineSubsystem((scope) => ({
         if (relayout) { projectedViewportWidth = logicalViewport.width; projectedViewportHeight = logicalViewport.height; }
       };
 
-      const stepAvatarMovement=(state,intent,body,jumpPressed,activeMotionScale)=>lrss.stepMovement(
-        state,intent,footholdCollisionPlan,ropeCollisionPlan,scaledMovementConfig(movementConfig,body),activePlan.mapEnvironment,
+      function installLoadout({plan, avatar}) {
+        if (plan === skillPlan) return;
+        const previous = {skillPlan, avatarTemplate, contactVisuals, presentation};
+        const {elapsedMs, bodySerial, castSerial, effectSerial} = presentation;
+        const next = {...createPresentationState(sceneEpoch), elapsedMs, bodySerial, castSerial, effectSerial};
+        next.activeBody.key = allocateBodyKey(next, 'avatar');
+        const refresh = role => {
+          const {key, data} = skillManifest(activePlan, role);
+          skillResourceDomain.update({nodes:[{key, data:{set:data}}]});
+        };
+        contactVisuals = prepareContactVisuals(avatar, plan);
+        skillPlan = plan;
+        avatarTemplate = avatar;
+        presentation = next;
+        try {
+          refresh(plan);
+          publishPresentation();
+        } catch (error) {
+          ({skillPlan, avatarTemplate, contactVisuals, presentation} = previous);
+          refresh(skillPlan);
+          throw error;
+        }
+        installBodyCarrier(lrss, next);
+        contactRuntime.bodyChanged();
+        attackOwner = lrss.combat.attack;
+        repeatButton = repeatBody = null;
+      }
+
+      const stepAvatarMovement=(state,intent,jumpPressed,activeMotionScale)=>lrss.stepMovement(
+        state,intent,footholdCollisionPlan,ropeCollisionPlan,movementConfig,activePlan.mapEnvironment,
         {jumpPressed:jumpPressed&&!intent.down,jumpHeld:intent.jump===true,dropPressed:jumpPressed&&intent.down===true,
           ...(activeMotionScale===undefined?{}:{activeMotionScale}),portalEntries:portalIndex?.entries,fieldLimit:activePlan.mapEnvironment?.fieldLimit??0});
 
@@ -601,7 +656,7 @@ export default defineSubsystem((scope) => ({
           const previousPlayer = lrss.movement;
           const previousMobs = contactMobPositions(lrss.maps?.active.runtime);
           const previousBodyKey = presentation.activeBody.key;
-          lrss.movement=stepAvatarMovement(lrss.movement,intent,presentation,jumpPressed);
+          lrss.movement=stepAvatarMovement(lrss.movement,intent,jumpPressed);
           fieldState = applyMovementToFieldState(fieldState, lrss.movement);
           lrss.maps?.tick();
           let locomotionName = locomotionBodyAction();
@@ -747,6 +802,7 @@ export default defineSubsystem((scope) => ({
           },
         }, commit, skillSeed, banish, preparedResources);
         handoff.commit();
+        menu?.arrived();
       };
 
       const startCrossMapPortalPrepare = decision => {
@@ -765,7 +821,7 @@ export default defineSubsystem((scope) => ({
       }, ADVENTURE_FAILURE_CODES.portalSceneReplaceFailed);
 
       const tryPortalTravel = (upEdge) => {
-        if (!upEdge || lrss.combat?.stun) return false;
+        if (!upEdge || lrss.combat?.stun || presentation.stunnedUntil > presentation.elapsedMs) return false;
         const decision = evaluatePortalOnUpEdge({
           transportMs, activePlan,
           portalIndex,
@@ -799,7 +855,7 @@ export default defineSubsystem((scope) => ({
       };
 
       const onWallClock = () => {
-        if (closed || fatalCode !== null) return;
+        if (closed || menu?.paused || fatalCode !== null) return;
         const now = performance.now();
         const elapsed = wallClockLast === null ? WALL_CLOCK_POLL_MS : Math.max(0, now - wallClockLast);
         wallClockLast = now;
@@ -860,6 +916,7 @@ export default defineSubsystem((scope) => ({
 
       consumer = createControlsConsumer(scope.presentationEvents, frame, {
         onState(state) {
+          if (menu?.paused) return;
           applySafely(() => {
             const down = Array.isArray(state?.down) ? state.down : [];
             heldButtons = [...down];
@@ -870,8 +927,13 @@ export default defineSubsystem((scope) => ({
           });
         },
         onEvent(event) {
+          if (menu?.paused) return;
+          if (menu && event.button === 'start' && event.action === 'down' && !event.repeat) {
+            void menu.open();
+            return;
+          }
           applySafely(() => {
-            if (skillPlan?.forms && (event.button === 'east' || event.button === 'north')
+            if (skillPlan?.forms?.super && (event.button === 'east' || event.button === 'north')
               && heldButtons.includes('east') && heldButtons.includes('north')) return;
             if (!transition.playable) return;
             if (admitAvatarSkill(event)) {
@@ -904,6 +966,7 @@ export default defineSubsystem((scope) => ({
         },
       });
 
+      menu?.arrived();
       publishPresentation();
 
       await Promise.race([abortWait.promise, fatalPromise]);
@@ -926,6 +989,7 @@ export default defineSubsystem((scope) => ({
       if (wallClockHandle !== null) globalThis.clearInterval(wallClockHandle);
       wallClockHandle = null;
       consumer?.close();
+      menu?.close();
       unsubscribeViewport?.();
       closeResolutionEvents();
       transition.close();

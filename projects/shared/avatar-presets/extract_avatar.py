@@ -7,7 +7,7 @@ import build_adventure_fsdb as avatar
 import convert_cms as cms
 from audit_helios import require
 
-CONFIG = Path(__file__).resolve().parents[1] / "content/initial-avatar.json"
+CONFIG = Path(__file__).resolve().parent / "dragon-knight/initial-avatar.json"
 FOLDERS = {
     "head": "", "body": "", "hair": "Hair/", "face": "Face/",
     "weapon": "Weapon/", "cap": "Cap/", "cape": "Cape/", "coat": "Coat/", "glove": "Glove/",

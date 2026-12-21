@@ -1095,6 +1095,26 @@ class ScenePreparation {
     return wanted;
   }
 
+  // A live player can replace its body or effects without replacing the map.
+  // Only declarations owned exclusively by these views may finish locally.
+  localWait(participants, snapshots) {
+    const blocking = new Map();
+    for (let i = 0; i < snapshots.length; i++) {
+      const node = participants[i];
+      const kind = node?.localName;
+      if (kind === 'ms-effect' || kind === 'ms-skill-resources' ||
+          ((kind === 'ms-avatar' || kind === 'ms-morph') && node.parentElement?.localName === 'ms-world-item') ||
+          (kind === 'ms-world-item' && snapshots[i].avatarCatalog === true)) continue;
+      if (snapshots[i].state !== 'ready') return false;
+      if (this.pending) addContracts(blocking, snapshots[i].resources);
+    }
+    for (const key of blocking.keys()) {
+      const record = this.leases.get(key) ?? this.leases.get(key + 'image/png');
+      if (!record?.ready) return false;
+    }
+    return true;
+  }
+
   check() {
     const root = this.host.firstElementChild;
     if (root !== this.root) this.reset(root);
@@ -1161,6 +1181,18 @@ class ScenePreparation {
       this.state = "ready";
       this.show("ready");
     } else if (this.state === "ready") {
+      if (this.localWait(participants, snapshots)) {
+        // Retain the normal deadline even when the rest of the scene is playable.
+        if (!this.timer) {
+          const serial = ++this.waitSerial;
+          this.timer = setTimeout(() => {
+            if (this.generation === generation && serial === this.waitSerial &&
+                this.host.firstElementChild === root) this.fail('Local rendering timed out');
+          }, service.config.prepareTimeoutMs);
+        }
+        return;
+      }
+      clearTimeout(this.timer);
       this.state = "loading"; this.show("loading");
       const attempt = this.generation, waitSerial = ++this.waitSerial;
       this.timer = setTimeout(() => { if (attempt === this.generation && waitSerial === this.waitSerial && this.host.firstElementChild === root && this.state === "loading") this.fail("Scene preparation timed out"); }, service.config.prepareTimeoutMs);

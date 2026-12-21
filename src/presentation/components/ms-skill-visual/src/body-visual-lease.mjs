@@ -40,7 +40,8 @@ export class BodyVisualLease {
   }
 
   committed(token) {
-    if (!this.active || this.active.token !== token || this.error) return false;
+    // A late paint or a successful retry can recover the current body only.
+    if (!this.active || this.active.token !== token) return false;
     this.active.committed = true;
     this.snapshot = null;
     this.waitStarted = null;

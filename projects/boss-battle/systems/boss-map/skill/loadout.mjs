@@ -1,7 +1,9 @@
-import {buildBodyVisualPlan, prepareAvatarVisual} from '../../../../../src/presentation/projection/contact/body-visual-plan.mjs';
+import {avatarReference} from '../../../../../src/presentation/projection/avatar-catalog.mjs';
+import {buildBodyVisualPlan} from '../../../../../src/presentation/projection/contact/body-visual-plan.mjs';
+import {prepareEquippedAvatar, projectAvatarBody} from '../../../../../src/presentation/appearance/avatar-equipment.mjs';
 
 // Replace the player slice before binding the scene epoch. Boss, map and NPC nodes stay intact.
-export function equipBrawler(field, {avatar, locomotionActions, set}) {
+export function equipBrawler(field, {avatar, locomotionActions, set, equipment}) {
   const children = field.root.children.filter(n => !n.key.startsWith('use:'))
     .map(n => n.key === field.player.nodeKey ? {...n, children: [avatar]} : n);
   const tracks = [];
@@ -13,36 +15,37 @@ export function equipBrawler(field, {avatar, locomotionActions, set}) {
       tracks.push(slots ? {...track, lane} : track);
     }
   }
-  return {...field, root: {...field.root, children}, skillSet: {...set, tracks}, locomotionActions};
+  return {...field, root: {...field.root, children}, skillSet: {...set, tracks}, equipment, locomotionActions};
 }
 
 const morphActions = {stand: 'stand', walk: 'walk', jump: 'jump', swim: 'fly', climb: 'rope', prone: 'prone', sit: 'sit'};
 
-export function playerBodies(field, contact) {
-  const avatar = field.root.children.find(n => n.key === field.player.nodeKey).children[0];
-  const actions = Object.fromEntries(avatar.children.map(n => [n.attrs.name, n.data.clip]));
-  const normal = {node: avatar, actions, locomotion: field.locomotionActions,
-    visual: contact && prepareAvatarVisual(avatar)};
+export function playerBodies(field, prepared) {
+  const normal = prepared ?? prepareEquippedAvatar(
+    field.root.children.find(n => n.key === field.player.nodeKey).children[0], field.locomotionActions);
   const bodies = {normal};
   for (const [name, form] of Object.entries(field.skillSet?.forms ?? {})) {
     if (!form.morphId) continue;
     const node = {tag: 'ms-morph', data: {actions: form.actions}, attrs: {}, children: []};
     bodies[name] = {node, actions: form.actions, locomotion: morphActions,
-      visual: contact && buildBodyVisualPlan(node), geometry: form.contact.morph};
+      visual: buildBodyVisualPlan(node), geometry: form.contact.morph};
   }
   return skills => bodies[skills?.form ?? 'normal'];
 }
 
 // A retired body and all its action keys are consumed for the rest of this RenderDomain.
-export function projectBody(scene, field, skills, body, attrs, add) {
+export function projectBody(scene, field, skills, body, attrs, add, normalKey = body.node.key) {
   const world = scene.get(field.player.nodeKey);
-  const key = skills?.bodySerial || body.geometry
-    ? 'player:body:e' + field.sceneEpoch + ':b' + skills.bodySerial : body.node.key;
+  const key = skills?.bodySerial || body.node.tag === 'ms-morph'
+    ? 'player:body:e' + field.sceneEpoch + (field.outfitKey ?? '') + ':b' + skills.bodySerial : normalKey;
   if (world.children[0].key === key) {
     add({key, attrs: {set: attrs}});
     return;
   }
-  const node = {...body.node, key, attrs: {...body.node.attrs, ...attrs},
-    children: body.node.children.map((child, i) => ({...child, key: key + ':a' + i}))};
-  return scene.root.children.map(n => n === world ? {...world, children: [node]} : n);
+  const node = projectAvatarBody(body, key, attrs, field.sceneEpoch);
+  const presentation = {bodyKey:key, sceneEpoch:field.sceneEpoch};
+  const bound = {...node, data:{...node.data, presentation}};
+  const child = world.data.avatarCatalog && node.tag === 'ms-avatar' ? avatarReference(bound) : bound;
+  return scene.root.children.map(n => n === world
+    ? {...world, data:{...world.data, presentation}, children:[child]} : n);
 }

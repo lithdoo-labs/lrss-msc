@@ -1002,6 +1002,61 @@ test('independent logical transfer v5 preserves adopted control carry, banish ar
 });
 
 
+test('public host uses configured movement for both bodies, queries and subsequent ticks',async t=>{
+  const {defineWorldTravel,createWorldTravelHost}=await import('../public-host.mjs');
+  const fieldPlan=plans[0],base=fieldPlan.movementConfig;
+  const definition=defineWorldTravel({fieldPlan,contentPlan:content,skillPlan,avatar,visuals});
+  const start=fieldPlan.fieldState.player;
+  const movement=createMovementState({worldX:start.worldX,worldY:start.worldY,facing:'right',
+    segments:fieldPlan.footholdCollisionPlan.segments});
+  assert.ok(movement.grounded);
+  const host=createWorldTravelHost({definition,
+    initial:{movement,configuration:{attributes:{speed:120}},attackRandom:createAttackRandomSequence(Array(20).fill(1))},
+    async loadMap({targetMapId:mapId}){
+      const {plan:mobPlan}=await buildCanonicalAdventureMapSimulationPlanContent({mapId,formatVersion:4,ordinaryContent:ordinary});
+      const {plan}=await buildCanonicalAdventureFieldPlanContent({mapId,mobPlan});
+      return {definition:defineWorldTravel({fieldPlan:plan,contentPlan:content,skillPlan,avatar,visuals})};
+    },
+    resultRandom:createContactRandomSequence({id:'result',words:Array(20).fill(200)}),
+    jitterRandom:createContactRandom({id:'jitter',seed:7})});
+  t.after(()=>host.close());
+  const check=(speed,jump)=>{
+    assert.deepEqual(host.avatar.configuration.attributes,{speed,jump});
+    const config=host.query().movementConfiguration;
+    assert.equal(config.walkSpeed,base.walkSpeed*speed/100);
+    assert.equal(config.jumpSpeed,base.jumpSpeed*jump/100);
+    assert.equal(config.activeMotionScale,1);
+  };
+  check(120,100);
+  assert.equal(host.input({button:'west'}),true);
+  assert.equal(host.avatar.body.activeBody.kind,'morph');
+  assert.equal(host.avatar.body.morphJumpBonus,20);
+  check(120,100);
+  const oldTick=host.prepareTicks(1,{jumpPressed:true});
+  const pending=await host.prepareAvatarConfiguration({attributes:{jump:110}});
+  check(120,100);
+  pending.publish();
+  assert.throws(()=>oldTick.commit(),{code:'STALE_AVATAR_CONFIGURATION'});
+  check(120,110);
+  assert.throws(()=>host.prepareAvatarConfiguration({equipment:{id:'unbound',revision:'1'},attributes:{jump:123}}),
+    {code:'UNSUPPORTED_CAPABILITY'});
+  assert.equal(host.input({button:'west'}),true);
+  assert.equal(host.avatar.body.activeBody.kind,'avatar');
+  check(120,110);
+  assert.equal(host.input({button:'west'}),true);
+  host.prepareTicks(1,{jumpPressed:true}).commit();
+  assert.equal(host.avatar.movement.velocityY,-base.jumpSpeed*110/100+base.gravityAcc*0.02);
+  check(120,110);
+  const beforeTravel=await host.prepareAvatarConfiguration({attributes:{speed:140}});
+  for(const [travelToken,targetMapId] of [[1,'200000000'],[2,fieldPlan.mapId]]){
+    const arrival=await host.prepareTransfer({kind:'linked',targetMapId,travelToken},{now:travelToken*20});
+    arrival.publish(()=>{});
+    assert.equal(host.query().map.id,targetMapId);
+    check(120,110);
+  }
+  assert.throws(()=>beforeTravel.commit(),{code:'STALE_AVATAR_CONFIGURATION'});
+});
+
 test('delivery public host: original input acquires targets and executes adopted controls and banishment without AI writes',async()=>{
   const {defineWorldTravel,createWorldTravelHost}=await import('../public-host.mjs');
   const {readFile,writeFile,mkdir}=await import('node:fs/promises'),{gunzipSync}=await import('node:zlib');

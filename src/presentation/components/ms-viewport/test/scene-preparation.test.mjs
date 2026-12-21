@@ -155,3 +155,75 @@ test('transient PNG upgrades never modify the shared static contracts', t => {
   assert.equal(collect([]), baseline);
   assert.deepEqual([...baseline.values()], [...stable]);
 });
+
+test('same-scene body and effect waits stay local, while first frames and a replacement root block', async t => {
+  const f=setup();
+  t.after(()=>f.prep.disconnect());
+  let state = 'loading';
+  const player = {localName:'ms-world-item'};
+  const body = {localName:'ms-avatar',parentElement:player,getRenderPreparation:()=>({state,resources:[]})};
+  f.root.querySelectorAll = ()=>[body];
+  f.prep.check();
+  f.reads[0].resolve();
+  await Promise.resolve();
+  f.prep.check();
+  assert.equal(f.prep.state,'loading');
+  state = 'ready';
+  f.prep.check();
+  for (const kind of ['ms-morph','ms-avatar','ms-effect','ms-skill-resources']) {
+    body.localName = kind;
+    state = kind === 'ms-avatar' ? null : 'loading';
+    f.prep.check();
+    assert.equal(f.prep.state,'ready');
+    assert.ok(f.prep.timer);
+    state = 'ready';
+    f.prep.check();
+    assert.equal(f.prep.timer,null);
+  }
+  assert.ok(!f.states.slice(2).includes('loading'));
+  state='loading';
+  f.host.firstElementChild = {...f.root};
+  f.prep.check();
+  assert.equal(f.prep.state,'loading');
+});
+
+test('new local resources keep budget and failure semantics, shared scenery still blocks', async t => {
+  const f=setup();
+  t.after(()=>f.prep.disconnect());
+  f.prep.check();
+  f.reads[0].resolve();
+  await Promise.resolve();
+  f.prep.check();
+  const next = {...frame,resource:{...frame.resource,key:'next'}};
+  const effect = {localName:'ms-effect', getRenderPreparation:()=>({state:'loading',resources:[next]})};
+  f.root.querySelectorAll=()=>[effect];
+  f.prep.check();
+  assert.equal(f.prep.pending,1);
+  assert.equal(f.prep.state,'ready');
+  assert.equal(f.reads.length,2);
+  f.setFrames([frame,next]);
+  f.prep.check();
+  assert.equal(f.prep.state,'loading');
+  f.reads[1].reject(Error('bad effect'));
+  await Promise.resolve();
+  f.prep.check();
+  assert.equal(f.prep.state,'error');
+  f.prep.retry();
+  assert.equal(f.prep.state,'loading');
+});
+
+test('failed and stuck local paints still surface errors', async t => {
+  for (const status of ['error','loading']) {
+    const f=setup();
+    t.after(()=>f.prep.disconnect());
+    f.prep.check();
+    f.reads[0].resolve();
+    await Promise.resolve();
+    f.prep.check();
+    f.host.getRenderResourceService().config.prepareTimeoutMs = 1;
+    f.root.querySelectorAll=()=>[{localName:'ms-effect',getRenderPreparation:()=>({state:status,resources:[]})}];
+    f.prep.check();
+    if (status==='loading') await new Promise(done=>setTimeout(done,20));
+    assert.equal(f.prep.state,'error');
+  }
+});

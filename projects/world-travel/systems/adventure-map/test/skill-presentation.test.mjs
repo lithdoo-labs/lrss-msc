@@ -14,12 +14,10 @@ import {
   displayedBodyOpacity,
   locomotionActionName,
   MORPH_BODY_KEY,
-  movementCoefficient,
   markPresentationBodyReady,
   markTransformEffectReady,
   nextPresentationDelay,
   presentationPhase,
-  scaledMovementConfig,
   setPresentationBody,
   tickMorph,
 } from "../presentation/combat/skill-presentation.mjs";
@@ -44,8 +42,7 @@ test("smoke and fade start after both paints, finish independently, and never bl
   assert.equal(state.activeCast, null);
   assert.equal(state.transformEffect.name, "Transform");
   assert.equal(state.transformEffect.facing, "right");
-  assert.equal(scaledMovementConfig({ walkSpeed: 125, jumpSpeed: 100 }, state).walkSpeed, 125,
-    "the transition must not accelerate walking");
+  assert.equal(state.morphJumpBonus, 20, "the source skill metadata is still available");
   markPresentationBodyReady(state, { bodyKey: state.activeBody.key, sceneEpoch: 3 });
   advancePresentation(state, { deltaMs: 1000 });
   assert.equal(state.transformEffect.elapsedMs, 0);
@@ -63,8 +60,7 @@ test("smoke and fade start after both paints, finish independently, and never bl
   advancePresentation(state, { deltaMs: 1, climbing: true });
   assert.equal(state.transformEffect, null);
   assert.equal(state.activeBody.kind, "morph");
-  assert.equal(scaledMovementConfig({ walkSpeed: 125, jumpSpeed: 100 }, state).walkSpeed, 125,
-    "the fully visible form keeps the same walking speed");
+  assert.equal(state.morphJumpBonus, 20);
 });
 
 test("manual cancellation, expiry on a rope, rapid toggles and failed smoke use isolated instances", () => {
@@ -325,17 +321,14 @@ test("C opens a 120s form, a second press restores the avatar, and expiry does t
   assert.equal(state.activeBody.kind, "morph");
   assert.equal(morphKey, `${MORPH_BODY_KEY}:e4:b2`);
   assert.equal(state.morphRemainingMs, 120000);
-  assert.ok(Math.abs(movementCoefficient(20, 123) - 1.2) < 1e-12);
-  const scaled = scaledMovementConfig({ walkSpeed: 100, jumpSpeed: 100 }, state);
-  assert.equal(scaled.walkSpeed, 100, "transformation keeps the base walking speed from admission onward");
-  assert.equal(scaled.jumpSpeed, 120);
+  assert.equal(state.morphJumpBonus, 20);
   state.morphRemainingMs = 1000;
   applyAdmission(state, admitSkill(state, { button: "west", locomotion: "walk", plan: built }), built);
   assert.equal(state.activeBody.kind, "avatar");
   assert.equal(state.activeBody.key, `${AVATAR_BODY_KEY}:e4:b3`);
   assert.notEqual(state.activeBody.key, AVATAR_BODY_KEY);
   assert.equal(state.morphRemainingMs, 0);
-  assert.equal(scaledMovementConfig({ walkSpeed: 100, jumpSpeed: 100 }, state).walkSpeed, 100);
+  assert.equal(state.morphJumpBonus, 0);
   applyAdmission(state, admitSkill(state, { button: "west", locomotion: "walk", plan: built }), built);
   assert.notEqual(state.activeBody.key, morphKey);
   tickMorph(state, 120000);

@@ -21,7 +21,7 @@ export function withFormAttacks(base,plan) {
   const skills = {}, policies = {};
   for (const [id,attack] of Object.entries(plan.attacks)) {
     const {range,maxTargets} = attack;
-    policies[id] = {range,maxTargets,nodeTimesMs:id === "5111006" ? [...new Set(waveDeadlines)] : FORM_ATTACKS[id].nodes};
+    policies[id] = {range,maxTargets,nodeTimesMs:id === "5111006" ? [...new Set(waveDeadlines)] : attack.nodeTimesMs ?? FORM_ATTACKS[id].nodes};
     // The historical replay policy still owns the range and target limit.
     if (base.skills[id]) {
       const original = base.policy.skills[id];
@@ -29,7 +29,8 @@ export function withFormAttacks(base,plan) {
     }
     skills[id] = {...base.skills[id],...attack};
   }
-  const extended = freezeDeep({...base,skills,basePolicy:base.policy,compatibilityStamp:plan.stamp,
+  const numberLimit = Math.max(8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
+  const extended = freezeDeep({...base,skills,numberLimit,basePolicy:base.policy,compatibilityStamp:plan.stamp,
     policy:{...base.policy,skills:policies}});
   validated.add(extended);
   return extended;

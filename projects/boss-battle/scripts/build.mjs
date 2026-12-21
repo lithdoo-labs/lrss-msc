@@ -1,6 +1,7 @@
 import {bundle as skillBrowser} from '../../../src/presentation/components/ms-skill-visual/scripts/build.mjs';
 import {SKILL_PRELOAD_LIMITS} from '../../../src/presentation/components/ms-skill-visual/src/skill-preload-policy.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
+import {NPC_RENDER_CATALOG} from '../../../src/presentation/components/ms-npc/src/render-catalog.mjs';
 import assert from 'node:assert/strict';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve, relative, isAbsolute} from 'node:path';
@@ -15,6 +16,33 @@ import {writeShell} from './shell.mjs';
 import {sealProduct} from '../../../tools/pwa/offline-release.mjs';
 import {buildMapContent} from './map-input.mjs';
 import {readProductInput} from './product-input.mjs';
+
+// The map worker validates complete candidate scenes. Keep only the reviewed NPC
+// permissions reachable from this installation, without trusting record data as permissions.
+function npcPermissions(content) {
+  const plans = {}, templates = {};
+  for (const entry of content.filter(e => e.namespace === 'struct.BossBattleField')) {
+    const field = JSON.parse(Buffer.from(entry.body, 'base64'));
+    for (const node of field.root.children) {
+      const npc = node.children.find(child => child.tag === 'ms-npc');
+      if (!npc) continue;
+      const {planStamp, templateId} = npc.data;
+      const plan = NPC_RENDER_CATALOG.plans[planStamp];
+      assert.ok(plan?.mapId === field.mapId && plan.templates.includes(templateId));
+      plans[planStamp] = plan;
+      for (const id of plan.templates) {
+        assert.ok(NPC_RENDER_CATALOG.templates[id]);
+        templates[id] = NPC_RENDER_CATALOG.templates[id];
+      }
+    }
+  }
+  const catalog = {plans, templates, markerClips: NPC_RENDER_CATALOG.markerClips};
+  return {name: 'boss-npc-permissions', setup(builder) {
+    builder.onLoad({filter: /[\\/]ms-npc[\\/]src[\\/]render-catalog\.mjs$/}, () => ({
+      contents: 'export const NPC_RENDER_CATALOG = Object.freeze(' + JSON.stringify(catalog) + ');',
+    }));
+  }};
+}
 
 // Scope the effect cache to this product's largest scene, including glyphs and the
 // two clips that can coexist during an action change. The shared decoded pool still applies.
@@ -65,6 +93,7 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
   const gameEntryText = await readFile(resolve(projectRoot, 'game.json'), 'utf8');
   for (const {key} of JSON.parse(gameEntryText).subsystems) {
     const result = await build({absWorkingDir: projectRoot, entryPoints: [`systems/${key}/subsystem.mjs`], bundle: true,
+      plugins: key === 'boss-map' ? [npcPermissions(content)] : [],
       format: 'esm', platform: 'browser', target: 'chrome140', write: false, metafile: true});
     for (const file of Object.keys(result.metafile.inputs)) {
       const path = resolve(projectRoot, file), name = relative(root, path).replaceAll('\\', '/');

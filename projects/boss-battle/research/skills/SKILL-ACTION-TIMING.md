@@ -1,6 +1,6 @@
 # R07、R08 动作时钟与再次施放
 
-[证据](evidence.json)中 `bodyFrames` 保留有符号延迟。以下数值均为 CMS079-WZ，单位 ms。绝对值之和仅供原始帧预览。
+[证据](../../../shared/avatar-presets/dragon-knight/evidence.json)中 `bodyFrames` 保留有符号延迟。以下数值均为 CMS079-WZ，单位 ms。绝对值之和仅供原始帧预览。
 
 | 动作 | 原始 delay | 合计 | 引用 |
 |---|---|---:|---|

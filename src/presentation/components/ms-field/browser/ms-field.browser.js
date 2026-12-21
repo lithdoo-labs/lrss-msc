@@ -2522,6 +2522,12 @@ class MsAvatar extends HTMLElementBase {
 
   disconnectedCallback() {
     this._connected = false;
+    if (this._leaseHost) {
+      const snapshot = this.getAttribute('data-render-state') === 'ready' ? {canvas: this._canvas} : null;
+      this._leaseHost.releaseBodyVisualLease(this._leaseToken, snapshot);
+      this._leaseHost = null;
+      this._leaseToken = null;
+    }
     this._paintCoordinator.invalidate();
     this._paintPending = false;
     if (this._animationHandle) cancelAnimationFrame(this._animationHandle);
@@ -2944,6 +2950,13 @@ class MsAvatar extends HTMLElementBase {
     if (!this._connected || !this._canvas) return;
     this._paintCoordinator.request(() => {
       if (!this._connected || !this._canvas || renderPreparationSuspended(this)) return;
+      if (!this._leaseHost && this._parentData?.presentation) {
+        const token = this.parentElement?.acquireBodyVisualLease?.(this, this._parentData.presentation);
+        if (typeof token === 'number') {
+          this._leaseToken = token;
+          this._leaseHost = this.parentElement;
+        }
+      }
       this._settleZeroDelay();
       const current = this._currentFrame();
       if (!this._context || !current) {
@@ -3001,6 +3014,7 @@ class MsAvatar extends HTMLElementBase {
       if (!this._connected || !this._paintCoordinator.matches(epoch)) return;
       this._drawFrame(frame, layers.map((layer, index) => ({ layer, bitmap: bitmaps[index] })), expressionLayers);
       this.setAttribute("data-render-state", "ready");
+      this._leaseHost?.commitBodyVisualLease(this._leaseToken);
       publishBodyReady(this, this._parentData?.presentation);
       this.removeAttribute("data-render-error");
       this.setAttribute("data-action", actionName);
@@ -6116,7 +6130,8 @@ class BodyVisualLease {
   }
 
   committed(token) {
-    if (!this.active || this.active.token !== token || this.error) return false;
+    // A late paint or a successful retry can recover the current body only.
+    if (!this.active || this.active.token !== token) return false;
     this.active.committed = true;
     this.snapshot = null;
     this.waitStarted = null;
@@ -8892,7 +8907,7 @@ class MsWorldItem extends SpikeElement {
         ({ ...declared, exactSize: false, minSize: true }));
       this._preparedCatalog = catalog;
     }
-    return { state: this._state, resources: this._catalogResources, error: this._detail };
+    return { state: this._state, resources: this._catalogResources, avatarCatalog: true, error: this._detail };
   }
 
   _installShadow() {
@@ -9014,7 +9029,9 @@ class MsWorldItem extends SpikeElement {
     const activeKey = lease.active?.bodyKey ?? null;
     const staleEpoch = lease.sceneEpoch !== null && epoch !== lease.sceneEpoch;
     const staleBody = activeKey !== null && activeKey !== bodyKey;
-    const staleHold = lease.snapshot !== null && bodyKey !== activeKey;
+    // The retired child disconnects before the new child acquires its token.
+    // Keep its canvas for that interval only within the same scene.
+    const staleHold = lease.snapshot !== null && !this.firstElementChild;
     if (!staleEpoch && !staleBody && !staleHold) {
       if (!lease.snapshot) this._hideHandoff();
       return;

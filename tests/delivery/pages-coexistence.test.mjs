@@ -5,8 +5,9 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-import {createGameServer as worldServer} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
+import {productHandler} from '../../tools/testing/serve-products.mjs';
 import {createGameServer as bossServer} from '../../projects/boss-battle/scripts/serve.mjs';
+import {settings as travelSettings} from '../../projects/world-travel/systems/game-settings/settings.mjs';
 import {SETTINGS_KEY} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
 import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
 import {INSTALLATION_DATABASE} from '../../frameworks/loom-realm/apps/pwa/dist/types/installation-store.js';
@@ -20,11 +21,11 @@ const ready = page => page.waitForFunction(() => document.documentElement.datase
   && document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready'
   && document.querySelectorAll('ms-npc[data-render-state="ready"]').length === 6, null, {timeout: 180000});
 const id = page => page.evaluate(() => window.__loomrealmPwa.installationId);
-async function openBossSettings(page) {
+async function openSettings(page, tag) {
   await page.bringToFront();
   await page.waitForFunction(() => document.querySelector('ms-viewport-frame')?.diagnostics().transition.phase === 'idle');
-  await page.locator('bb-settings-launcher button').click();
-  await page.locator('bb-settings dialog[open]').waitFor();
+  await page.locator(tag + '-launcher button').click();
+  await page.locator(tag + ' dialog[open]').waitFor();
 }
 const records = page => page.evaluate(async name => {
   const db = await new Promise((resolve, reject) => {
@@ -84,16 +85,17 @@ test('same-origin products retain active installations across refresh, update, i
   const candidate = await buildPwaBundle({bundlePath: updatePayload, outputDir: updateRoot, appId: 'boss-battle', basePath: '/pwa/boss-battle/'});
   await writeShell(updateRoot, payload);
   await sealProduct(candidate, current.offlineRelease.release + 1);
-  const world = worldServer().listeners('request')[0], boss = bossServer().listeners('request')[0], nextBoss = bossServer(updateRoot).listeners('request')[0];
+  const serve = productHandler();
+  const nextBoss = bossServer(updateRoot).listeners('request')[0];
   let update = false, rejectBundle = false;
   const server = createServer((req, res) => {
     if (req.url === '/legacy.html') return res.writeHead(200, {'content-type': 'text/html'}).end('<!doctype html><title>Legacy root worker</title>');
     if (req.url === '/service-worker.js') return res.writeHead(200, {'content-type': 'text/javascript'}).end('self.addEventListener("fetch",()=>{});');
     if (req.url.startsWith('/pwa/boss-battle/')) {
       if (rejectBundle && /installation-launch\.json|lr-part-[0-9a-f]{64}\.bin/.test(req.url)) return res.writeHead(503).end('qualification retry');
-      return (update ? nextBoss : boss)(req, res);
+      if (update) return nextBoss(req, res);
     }
-    return world(req, res);
+    return serve(req, res);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -117,14 +119,24 @@ test('same-origin products retain active installations across refresh, update, i
     await Promise.all([ready(a), ready(b)]);
     const worldId = await id(a), bossId = await id(b);
     assert.notEqual(worldId, bossId);
-    await openBossSettings(b);
-    const choices = {speed: 140, jump: 123, balrogCount: 4};
-    for (const label of ['移动速度上一项', '跳跃力上一项', '蝙蝠魔数量下一项']) {
+    const travelChoices = {loadout: 'dragon-knight', speed: 110, jump: 110};
+    await openSettings(a, 'wt-settings');
+    for (const label of ['角色配置下一项', '移动速度下一项', '跳跃力下一项', '跳跃力下一项']) {
+      await a.getByRole('button', {name: label}).click();
+    }
+    await a.keyboard.press('Enter');
+    await a.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.jump === 110, travelSettings.storageKey);
+    await a.locator('ms-world-item > ms-avatar[action=stand2]').waitFor({state: 'attached'});
+    assert.equal(await b.evaluate(key => localStorage.getItem(key), SETTINGS_KEY), null);
+    await openSettings(b, 'bb-settings');
+    const choices = {loadout: 'brawler', speed: 140, jump: 123, balrogCount: 4};
+    for (const label of ['角色配置下一项', '移动速度上一项', '跳跃力上一项', '蝙蝠魔数量下一项']) {
       await b.getByRole('button', {name: label}).click();
     }
     await b.keyboard.press('Enter');
     await b.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.balrogCount === 4, SETTINGS_KEY);
     evidence.push({step: 'concurrent cold installation and refresh during install', worldId, bossId, records: await activeRecords(a, worldId, bossId)});
+    await b.locator('ms-world-item > ms-avatar[action=stand1]').waitFor({state: 'attached'});
     await b.close();
     update = true;
     const interrupted = await context.newPage(); await pauseWrites(interrupted);
@@ -150,15 +162,21 @@ test('same-origin products retain active installations across refresh, update, i
     rejectBundle = false;
     await c.reload({waitUntil: 'domcontentloaded'}); await ready(c);
     assert.equal(await id(c), updatedId);
-    await openBossSettings(c);
+    await openSettings(a, 'wt-settings');
+    assert.deepEqual(await a.locator('wt-settings').evaluate(el => el.data.active), travelChoices);
+    await a.keyboard.press('Enter');
+    await a.locator('wt-settings').waitFor({state: 'detached'});
+    await openSettings(c, 'bb-settings');
     assert.deepEqual(await c.locator('bb-settings').evaluate(el => el.data.active), persisted);
     await c.keyboard.press('Enter');
     await c.locator('bb-settings').waitFor({state: 'detached'});
+    assert.deepEqual(await c.evaluate(key => JSON.parse(localStorage.getItem(key)), travelSettings.storageKey), travelChoices);
+    evidence.push({step: 'independent player settings after update and retry', travelChoices, battleChoices: persisted});
     assert.equal(await a.evaluate(() => localStorage.getItem('coexistence-sentinel')), 'retained');
     assert.ok((await a.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => new URL(r.scope).pathname))).includes('/'));
     for (const page of [a, c]) {
       await page.bringToFront();
-      // Both games start on the same flat market floor. Only Battle may use the saved jump.
+      // Both games start on the same flat market floor. Each must use its own saved jump.
       const floor = await page.locator('ms-world-item > ms-avatar').evaluate(el =>
         Number(el.parentElement.getAttribute('world-y')));
       await page.keyboard.press('KeyZ');
@@ -175,7 +193,7 @@ test('same-origin products retain active installations across refresh, update, i
         }
         throw new Error('Player did not land in the market');
       }, floor);
-      assert.ok(page === a ? height > 70 && height <= 78 : height > 110 && height <= 117,
+      assert.ok(page === a ? height > 85 && height <= 94 : height > 110 && height <= 117,
         'unexpected jump height on ' + page.url() + ': ' + height);
       evidence.push({step: 'market jump', product: page === a ? 'world-travel' : 'boss-battle', height});
       await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');

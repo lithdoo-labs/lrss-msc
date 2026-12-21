@@ -4,7 +4,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {projectRoot} from './content.mjs';
-import {stageParser} from './parser.mjs';
+import {stageParser} from '../../shared/avatar-presets/parser.mjs';
 
 const evidencePath = resolve(projectRoot, 'research/bosses/8150000.json');
 

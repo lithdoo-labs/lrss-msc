@@ -2664,7 +2664,7 @@ export class MsWorldItem extends SpikeElement {
         ({ ...declared, exactSize: false, minSize: true }));
       this._preparedCatalog = catalog;
     }
-    return { state: this._state, resources: this._catalogResources, error: this._detail };
+    return { state: this._state, resources: this._catalogResources, avatarCatalog: true, error: this._detail };
   }
 
   _installShadow() {
@@ -2786,7 +2786,9 @@ export class MsWorldItem extends SpikeElement {
     const activeKey = lease.active?.bodyKey ?? null;
     const staleEpoch = lease.sceneEpoch !== null && epoch !== lease.sceneEpoch;
     const staleBody = activeKey !== null && activeKey !== bodyKey;
-    const staleHold = lease.snapshot !== null && bodyKey !== activeKey;
+    // The retired child disconnects before the new child acquires its token.
+    // Keep its canvas for that interval only within the same scene.
+    const staleHold = lease.snapshot !== null && !this.firstElementChild;
     if (!staleEpoch && !staleBody && !staleHold) {
       if (!lease.snapshot) this._hideHandoff();
       return;

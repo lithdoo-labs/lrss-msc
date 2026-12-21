@@ -1,5 +1,5 @@
-import {getRenderResourceService} from '../../../src/presentation/resources/render-resource-service.mjs';
-import {seekClipPresentation, nextClipBoundaryMs} from '../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
+import {getRenderResourceService} from '../resources/render-resource-service.mjs';
+import {seekClipPresentation, nextClipBoundaryMs} from '../components/ms-avatar/src/presentation-timing.mjs';
 
 const buttons = {leftBumper: 'LB', rightBumper: 'RB', north: 'N', east: 'E'};
 const labels = {normal: '普通形态', transform: '超人变形', super: '超级变身'};

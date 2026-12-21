@@ -17,7 +17,8 @@ import {requestedAction} from '../systems/boss-map/boss/core-action.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../presentation/boss-hud.mjs';
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
-import {admitSkill, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
+import {admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
+import {playerBodies} from '../systems/boss-map/skill/loadout.mjs';
 import {advanceSummonPush} from '../systems/boss-map/boss/motion.mjs';
 import {resolveTargets} from '../systems/boss-map/skill/attack-targets.mjs';
 import {bodyElapsed, createMonster, stepMonster, receivers, settle} from '../systems/boss-map/boss/combat.mjs';
@@ -27,11 +28,12 @@ import {createIncomingHitState} from '../../../src/simulation/contact/incoming-h
 import {createContactRandom, createContactRandomSequence} from '../../../src/simulation/contact/contact-random.mjs';
 import {startRush, stepRush} from '../systems/boss-map/skill/rush-motion.mjs';
 import {addEncounter} from '../scripts/boss-plan.mjs';
-import {bindScene, entrance, prepareTravel, prepareMarketChange, restoreMarket} from '../systems/boss-map/travel.mjs';
+import {bindScene, entrance, prepareTravel, prepareMarketChange, prepareStartup} from '../systems/boss-map/travel.mjs';
 import {configureEncounter} from '../systems/game-settings/encounters.mjs';
 import {createSettings, panelFields} from '../systems/game-settings/settings.mjs';
 import {encounterFor} from '../systems/boss-map/boss/encounter.mjs';
 import {validateFieldTree} from '../../../src/presentation/components/ms-field/src/validate.mjs';
+import {NPC_RENDER_CATALOG} from '../../../src/presentation/components/ms-npc/src/render-catalog.mjs';
 import {createFieldView} from '../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection} from '../../../src/presentation/projection/scene-projection.mjs';
 import {cameraForViewport, stepCameraFollow} from '../../../src/presentation/components/ms-field/src/camera.mjs';
@@ -39,8 +41,12 @@ import {projectBackCameraUpdates} from '../../../src/presentation/components/ms-
 import {projectObjFlowCameraUpdates} from '../../../src/presentation/components/ms-field/src/obj-flow-view-projection.mjs';
 import {DEFAULT_VIEWPORT_RANGE, resolveViewportFrame} from '../../../src/presentation/components/ms-viewport/src/layout.mjs';
 import {sha256} from '../scripts/content.mjs';
+import {Handler} from '../../../src/simulation/index.mjs';
+import {createAvatarEquipmentLoader, projectAvatarBody} from '../../../src/presentation/appearance/avatar-equipment.mjs';
+import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.mjs';
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
+import {checkAvatarLoadout, checkSessionTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketRanks} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
@@ -228,6 +234,65 @@ const content = {
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
 
+test('MSC6 map worker carries exactly the reviewed NPC plans used by the five packaged scenes', () => {
+  const source = payload.executables.find(e => e.logicalModule === 'subsystems/boss-map.mjs').source;
+  const expected = new Set();
+  for (const scene of records.values()) {
+    for (const node of scene.root.children) {
+      const npc = node.children.find(child => child.tag === 'ms-npc');
+      if (npc) expected.add(npc.data.planStamp);
+    }
+  }
+  assert.equal(expected.size, 3);
+  assert.deepEqual(new Set(Object.keys(NPC_RENDER_CATALOG.plans).filter(stamp => source.includes(stamp))), expected);
+});
+
+test('MSC6 publishes matching packaged avatar, effects, contact frames and attack plans in both directions',
+  t => checkAvatarLoadout(t, field, content, viewport));
+test('MSC6 keeps one player across maps and applies saved choices only after a successful market return',
+  t => checkSessionTravel(t, field, content, viewport));
+
+test('MSC3 swaps both packaged equipment sets independently of the scene, controls and skill set', async t => {
+  const {value: brawler} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler');
+  const player = field.root.children.find(node => node.key === field.player.nodeKey);
+  const sets = new Map();
+  for (const [id, avatar, locomotionActions] of [
+    ['dragon-knight', player.children[0], field.locomotionActions],
+    ['brawler', brawler.avatar, brawler.locomotionActions],
+  ]) {
+    const revision = 'sha256:' + sha256(Buffer.from(JSON.stringify({avatar, locomotionActions})));
+    sets.set(id, {id, revision, avatar, locomotionActions});
+  }
+  const loadEquipment = createAvatarEquipmentLoader({
+    resolve: ({id}) => sets.get(id),
+    readResource: ({namespace, key}) => content.resource('adventure', namespace, key),
+  });
+  const handler = new Handler({avatarId: 'equipment-test', loadEquipment,
+    configuration: {attributes: {speed: 130, jump: 115}, skills: {id: 'untouched', revision: 'v1'}}});
+  t.after(() => handler.close());
+  const {attributes, skills} = handler.avatar.configuration;
+  handler.movement = handler.createMovement({...field.player, segments: field.footholdCollisionPlan.segments});
+  const movement = handler.movement;
+  let serial = 0;
+  for (const id of ['dragon-knight', 'brawler', 'dragon-knight']) {
+    const {revision} = sets.get(id);
+    const change = await handler.prepareAvatarConfiguration({equipment: {id, revision}});
+    const {body} = handler.equipmentFor(change);
+    const action = avatarActionFor(movement, body.locomotion);
+    const suffix = id === 'brawler' ? '1' : '2';
+    assert.equal(action, 'stand' + suffix);
+    assert.equal(avatarActionFor({locomotion: 'walk'}, body.locomotion), 'walk' + suffix);
+    const node = projectAvatarBody(body, 'equipment:' + (++serial), {action, facing: 'left'}, field.sceneEpoch);
+    const root = {...field.root, children: field.root.children.map(n => n === player ? {...player, children: [node]} : n)};
+    change.publish(() => assert.ok(validateFieldTree(root).ok));
+    assert.equal(handler.equipment.body, body);
+    assert.equal(handler.avatar.configuration.skills, skills);
+    assert.equal(handler.avatar.configuration.attributes, attributes);
+    assert.equal(handler.movement, movement);
+    assert.equal(body.geometry[action].length, body.visual.expressions.default[action].length);
+  }
+});
+
 function advancePlayer(host, input = {}) {
   return host.publish({viewport, ticks: 1, ...input}, () => {}).movement;
 }
@@ -353,6 +418,99 @@ for (const loadout of ['dragon-knight', 'brawler']) {
   }
 }
 
+test('MSC4 Handler binds both packaged skill sets and rejects a missing attack clip before reset', async t => {
+  const {field: market, host: startup} = await prepareStartup(content, field, {loadout: 'brawler'}, signal);
+  t.after(() => startup.close());
+  const fields = new Map([field, market].map(scene => [scene.skillSet.id, scene]));
+  const handler = new Handler({
+    avatarId: 'skills-test',
+    loadSkills({id}) {
+      const scene = fields.get(id);
+      return bindBossSkills(scene.skillSet, playerBodies(scene));
+    },
+    resetSkillState(body, {next}) {
+      return {...body, skills: initialSkills(fields.get(next.id).skillSet.forms), repeatButton: null};
+    },
+  });
+  t.after(() => handler.close());
+  const prepare = ({id, revision}) => handler.prepareAvatarConfiguration({skills: {id, revision}});
+  (await prepare(field.skillSet)).commit();
+  const old = handler.skills;
+  assert.equal(old.command('normal', 'rightBumper').definition.id, '1311001');
+  const host = createMapHost(field);
+  t.after(() => host.close());
+  const {skills, repeatButton} = host.publish({viewport, ticks: 1, held: ['rightBumper'], presses: ['rightBumper']}, () => {});
+  handler.actor.install({skills, repeatButton});
+  const broken = structuredClone(market.skillSet);
+  broken.definitions['5121005'].action = 'missing';
+  fields.set(broken.id, {...market, skillSet: broken});
+  await assert.rejects(prepare(broken), {code: 'MISSING_SKILL_ACTION'});
+  assert.equal(handler.skills, old);
+  assert.deepEqual(handler.avatar.body, {skills, repeatButton});
+  fields.set(market.skillSet.id, market);
+  const change = await prepare(market.skillSet);
+  assert.equal(handler.skillsFor(change).command('super', 'leftBumper').definition.id, '5121005');
+  assert.equal(handler.skills, old);
+  change.commit();
+  assert.equal(handler.skills.command('normal', 'rightBumper').definition.id, '5001001');
+  assert.deepEqual(handler.avatar.body, {skills: initialSkills(market.skillSet.forms), repeatButton: null});
+});
+
+test('MSC4 swaps packaged skills during an active repeat and needs a fresh press to use the new set', async t => {
+  const original = createMapHost(field);
+  t.after(() => original.close());
+  const held = ['rightBumper'];
+  const cast = original.publish({viewport, ticks: 1, held, presses: held}, () => {});
+  assert.equal(field.skillSet.id, 'dragon-knight');
+  assert.match(field.skillSet.revision, /^sha256:[a-f0-9]{64}$/);
+  assert.equal(cast.skills.activeCast.skill.id, '1311001');
+  assert.equal(cast.repeatButton, 'rightBumper');
+  const settings = {...createSettings(field.settings).active, loadout: 'brawler'};
+  const broken = {...content, resource: async () => ({contentVersion: 'changed'})};
+  await assert.rejects(prepareMarketChange(broken, field, cast, signal, settings), /Changed scene resource/);
+  assert.equal(original.state, cast);
+  const market = await prepareMarketChange(content, field, cast, signal, settings);
+  t.after(() => market.host.close());
+  assert.equal(market.field.skillSet.id, 'brawler');
+  assert.match(market.field.skillSet.revision, /^sha256:[a-f0-9]{64}$/);
+  assert.deepEqual(market.host.state.skills, initialSkills(market.field.skillSet.forms));
+  advancePlayer(market.host, {held});
+  assert.equal(market.host.state.repeatButton, null);
+  assert.equal(market.host.state.skills.activeCast, null);
+  advancePlayer(market.host, {held, presses: held});
+  assert.equal(market.host.state.skills.activeCast.skill.id, '5001001');
+  assert.equal(market.host.state.repeatButton, 'rightBumper');
+  const back = await prepareMarketChange(content, market.field, market.host.state, signal, createSettings(field.settings).active);
+  t.after(() => back.host.close());
+  assert.equal(back.field.skillSet.revision, field.skillSet.revision);
+  assert.equal(back.host.state.repeatButton, null);
+  assert.deepEqual(back.host.state.skills, initialSkills());
+  advancePlayer(back.host, {presses: held});
+  assert.equal(back.host.state.skills.activeCast.skill.id, '1311001');
+});
+
+test('MSC4 carries morph and cooldown only across the same skill set revision', async t => {
+  const settings = {...createSettings(field.settings).active, loadout: 'brawler'};
+  const {field: market, host} = await prepareStartup(content, field, settings, signal);
+  t.after(() => host.close());
+  advancePlayer(host, {presses: ['north']});
+  advancePlayer(host, {presses: ['leftBumper'], held: ['leftBumper']});
+  const {skills, repeatButton} = host.state;
+  assert.equal(skills.activeCast.skill.id, '5121005');
+  assert.equal(repeatButton, 'leftBumper');
+  assert.ok(skills.reuse['5121005'] > 0);
+  for (const revision of [market.skillSet.revision, 'older']) {
+    const source = {...market, skillSet: {...market.skillSet, revision}};
+    const next = await prepareTravel(content, source, market.portals[0], 'right', signal, null, settings, skills);
+    t.after(() => next.host.close());
+    const same = revision === next.field.skillSet.revision;
+    assert.equal(next.host.state.skills.form, same ? 'super' : 'normal');
+    assert.deepEqual(next.host.state.skills.reuse, same ? skills.reuse : {});
+    assert.equal(next.host.state.skills.activeCast, null);
+    assert.equal(next.host.state.repeatButton, null);
+  }
+});
+
 test('brawler switches in place, keeps a live form across portals and resets it on a loadout change', async t => {
   const settings = {...createSettings(field.settings).active, loadout: 'brawler', speed: 130, jump: 110};
   const original = createMapHost(field);
@@ -393,7 +551,7 @@ test('a failed restore or return keeps the previous loadout playable until the m
   const settings = createSettings(field.settings, choices);
   const original = settings.active;
   const broken = {...content, resource: async () => ({contentVersion: 'changed'})};
-  await assert.rejects(restoreMarket(broken, field, settings, signal), /Changed scene resource/);
+  await assert.rejects(prepareStartup(broken, field, settings.saved, signal), /Changed scene resource/);
   assert.equal(settings.active, original);
   const {field: ship, host} = await prepareTravel(content, field, field.portals[0], 'right', signal, null, settings.active);
   t.after(() => host.close());
@@ -406,11 +564,16 @@ test('a failed restore or return keeps the previous loadout playable until the m
   const market = await back(content);
   t.after(() => market.host.close());
   assert.equal(settings.active, original);
+  market.host.publish({viewport}, () => {});
   settings.arrived(market.field.mapId);
   assert.deepEqual(settings.active, choices);
   assert.equal(market.field.locomotionActions.stand, 'stand1');
   const fresh = createSettings(field.settings, choices);
-  assert.equal((await restoreMarket(content, field, fresh, signal)).locomotionActions.stand, 'stand1');
+  const startup = await prepareStartup(content, field, fresh.saved, signal);
+  t.after(() => startup.host.close());
+  startup.host.publish({viewport}, () => {});
+  fresh.arrived(startup.field.mapId);
+  assert.equal(startup.field.locomotionActions.stand, 'stand1');
   assert.deepEqual(fresh.active, choices);
 });
 
@@ -598,11 +761,22 @@ test('menu loadouts match both products and reference isolated idle poses and of
   const record = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'preview');
   const {'dragon-knight': dragon, brawler} = JSON.parse(Buffer.from(record.body, 'base64'));
   const config = JSON.parse(await readFile(resolve(sourceRoot, 'content/skills.json')));
+  const alternate = payload.content.find(e => e.namespace === record.namespace && e.key === 'brawler');
+  const preset = JSON.parse(Buffer.from(alternate.body, 'base64'));
+  const avatar = field.root.children.find(n => n.key === field.player.nodeKey).children[0];
+  for (const [menu, equipment, set, actor] of [[dragon, field.equipment, field.skillSet, avatar],
+    [brawler, preset.equipment, preset.set, preset.avatar]]) {
+    assert.deepEqual(menu.equipment, equipment);
+    assert.deepEqual(menu.skillSet, {id: set.id, revision: set.revision});
+    assert.deepEqual(menu.actor.clip, actor.children.find(node => node.attrs.name === menu.actor.action).data.clip);
+    assert.deepEqual(menu.actor.data.appearance, actor.data.appearance);
+  }
   assert.deepEqual(dragon.forms.normal.bindings, field.skillSet.buttons);
   assert.deepEqual(brawler.forms, config.forms);
   assert.deepEqual(Object.fromEntries(Object.entries(brawler.skills).map(([id, s]) => [id, s.level])), config.levels);
-  for (const [loadout, root, action, count] of [[dragon, projectRoot, 'stand2', 4], [brawler, sourceRoot, 'stand1', 8]]) {
-    assert.deepEqual(loadout.parts, JSON.parse(await readFile(resolve(root, 'content/initial-avatar.json'))));
+  for (const [loadout, root, action, count] of [[dragon, resolve(projectRoot, '../shared/avatar-presets/dragon-knight'), 'stand2', 4],
+    [brawler, resolve(sourceRoot, 'content'), 'stand1', 8]]) {
+    assert.deepEqual(loadout.parts, JSON.parse(await readFile(resolve(root, 'initial-avatar.json'))));
     assert.equal(loadout.actor.action, action);
     assert.equal(loadout.actor.clip.playback.mode, 'loop');
     assert.ok(loadout.actor.clip.frames.length > 1);

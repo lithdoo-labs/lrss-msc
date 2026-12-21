@@ -6,6 +6,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
+import {verifyTravelSettings} from './settings-content.mjs';
 import {CONTENT_SCRIPT_SOURCE_BINDINGS,bundleExecutableSource} from '../pwa/build-installation-bundle.mjs';
 import {assertInstallShell} from '../pwa/install-shell.mjs';
 import {readInstallation,verifyOfflineRelease} from '../../../../tools/pwa/offline-release.mjs';
@@ -30,6 +31,7 @@ export async function verifyInstalledHub({m10=0,stagingDir='dist/staging/adventu
   await assertInstallShell(stagingDir,payload);
   await verifyOfflineRelease({read: name => readFile(join(stagingDir,name)),
     basePath:'/pwa/world-travel/',appId:'adventure-island',bundle:payload});
+  if (JSON.parse(payload.gameEntryText).initial.input?.settings || m10 === 4) await verifyTravelSettings(payload, root);
   const audio = await verifyAudio(payload, root);
   const report={audio,bundleId:payload.bundleId,sha256:sha(bytes),fileBytes:bytes.length,initialMapId:'910000000',classicArtifacts:payload.presentation.scripts.length,
     workerSha256:sha(executable.source),...assertInstallationBudget(payload)};

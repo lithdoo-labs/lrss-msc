@@ -1,6 +1,7 @@
 import {buildArrivalMovementState, playerInPortalTriggerBox} from '../../../../src/simulation/map/portal.mjs';
-import {collectRenderResources} from '../../../../src/presentation/rendering/render-preparation.mjs';
-import {createMapHost} from './runtime.mjs';
+import {verifyRenderResources} from '../../../../src/presentation/rendering/verify-render-resources.mjs';
+import {createMapHost, worldRanks} from './runtime.mjs';
+import {createBossPlayer} from './skill/player.mjs';
 import {configureEncounter} from '../game-settings/encounters.mjs';
 import {equipBrawler} from './skill/loadout.mjs';
 import {MARKET} from '../game-settings/settings.mjs';
@@ -46,54 +47,76 @@ export function bindScene(field, epoch) {
         effects: Object.fromEntries(Object.entries(slot.effects).map(([id, key]) => [id, keys.get(key)]))}))}})};
 }
 
-export async function prepareTravel(content, source, portal, facing, signal, priorIncoming, settings, priorSkills) {
+export async function prepareTravel(content, source, portal, facing, signal, priorIncoming, settings, priorSkills, player) {
+  const guard = player?.guard();
   const key = portal.targetMap === MARKET ? 'bootstrap' : 'map' + portal.targetMap;
   const {value} = await content.record('adventure', 'struct.BossBattleField', key, {signal});
   const exits = value.portals.filter(p => p.name === portal.targetName &&
     p.targetMap === source.mapId && p.targetName === portal.name);
   if (value.mapId !== portal.targetMap || exits.length !== 1) throw new Error('Missing reciprocal portal');
   const movement = buildArrivalMovementState(exits[0], value.footholdCollisionPlan, {mapEnvironment: value.mapEnvironment, facing});
-  return prepareScene(content, source, configureEncounter(value, settings), movement, signal, priorIncoming, settings, priorSkills);
+  guard?.();
+  return prepareScene(content, source, configureEncounter(value, settings), movement, signal, priorIncoming, settings, priorSkills, player);
 }
 
-export async function prepareMarketChange(content, source, state, signal, settings) {
+export async function prepareMarketChange(content, source, state, signal, settings, player) {
   if (source.mapId !== MARKET) throw new Error('Loadout changes require the Free Market');
+  const guard = player?.guard();
   const {value} = await content.record('adventure', 'struct.BossBattleField', 'bootstrap', {signal});
-  return prepareScene(content, source, value, state.movement, signal, state.incoming, settings);
+  guard?.();
+  return prepareScene(content, source, value, state.movement, signal, state.incoming, settings, undefined, player);
 }
 
-async function verifyResources(content, data, signal) {
-  const resources = collectRenderResources(data);
-  for (let i = 0; i < resources.length; i += 8) {
-    signal.throwIfAborted();
-    await Promise.all(resources.slice(i, i + 8).map(async ({resource: r}) => {
-      const found = await content.resource('adventure', r.namespace, r.key, {signal});
-      if (found.contentVersion !== r.contentVersion) throw new Error('Changed scene resource ' + r.key);
-    }));
-  }
-  signal.throwIfAborted();
+export function prepareStartup(content, field, settings, signal, player) {
+  return prepareScene(content, null, field, null, signal, null, settings, undefined, player);
 }
 
-export async function restoreMarket(content, field, settings, signal) {
-  if (settings.saved.loadout === 'brawler') {
-    const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler', {signal});
-    await verifyResources(content, value, signal);
-    field = equipBrawler(field, value);
-  }
-  settings.arrived(field.mapId);
-  return field;
+// Keep the live market's scenery, NPC and player host keys. Only the new
+// outfit's replaceable branches need fresh keys inside the existing scene.
+function marketOutfit(source, target) {
+  const outfitSerial = (source.outfitSerial ?? 0) + 1;
+  const outfitKey = ':o' + outfitSerial;
+  const player = target.root.children.find(n => n.key === target.player.nodeKey);
+  const effects = target.root.children.filter(n => n.key.startsWith('use:'))
+    .map(n => ({...n, key:n.key + ':e' + source.sceneEpoch + outfitKey}));
+  const children = source.root.children.filter(n => !n.key.startsWith('use:'))
+    .map(n => n.key === player.key ? player : n);
+  return {...source, outfitSerial, outfitKey, equipment:target.equipment, skillSet:target.skillSet,
+    locomotionActions:target.locomotionActions, root:{...source.root, children:[...children, ...effects]}};
 }
 
-async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills) {
+async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills, player) {
+  const guard = player?.guard();
   if (settings?.loadout === 'brawler') {
     const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler', {signal});
     target = equipBrawler(target, value);
   }
-  // Deferred clips are bundled offline but read and decoded only before their own cast.
-  await verifyResources(content, target.boss?.onDemand
-    ? {...target, boss: {...target.boss, onDemand: null}} : target, signal);
-  const field = bindScene(target, source.sceneEpoch + 1);
-  const host = createMapHost(field, movement, priorIncoming, priorSkills);
-  host.setMovementSettings(settings);
-  return {field, host};
+  // Player assets go through the loadout adapter. The core's deferred clips stay on demand.
+  const sameMarket = source?.mapId === MARKET && target.mapId === MARKET;
+  if (source && !sameMarket) {
+    const children = target.root.children.filter(n => n.key !== target.player.nodeKey && n.tag !== 'ms-effect');
+    const map = {...target, skillSet: null, root: {...target.root, children},
+      boss: target.boss && {...target.boss, onDemand: null}};
+    await verifyRenderResources(map, (r, options) => content.resource('adventure', r.namespace, r.key, options), {signal});
+  }
+  guard?.();
+  const owner = player ?? createBossPlayer(content);
+  try {
+    const scene = sameMarket ? marketOutfit(source, target) : source ? bindScene(target, source.sceneEpoch + 1) : target;
+    const start = movement ?? owner.handler.createMovement({...scene.player, platform: scene.player.zM,
+      mapEnvironment: scene.mapEnvironment, segments: scene.footholdCollisionPlan.segments});
+    const ranks = worldRanks(scene, start);
+    const children = scene.root.children.map(n => ranks[n.key] && n.attrs['stack-rank'] !== ranks[n.key]
+      ? {...n, attrs: {...n.attrs, 'stack-rank': ranks[n.key]}} : n);
+    const prepared = await owner.prepare(scene, start, settings, children, signal);
+    guard?.();
+    const field = {...scene, root: prepared.fieldRoot};
+    const sameSkills = source?.skillSet?.id === field.skillSet.id && source.skillSet.revision === field.skillSet.revision;
+    const host = createMapHost(field, start, priorIncoming, sameSkills ? priorSkills : undefined,
+      {...prepared, guard, owned: !player});
+    return {field, host};
+  } catch (error) {
+    if (!player) owner.close();
+    throw error;
+  }
 }

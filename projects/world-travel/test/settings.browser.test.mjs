@@ -1,0 +1,154 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {createGameServer} from '../scripts/test-hub/serve.mjs';
+import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
+import {settings} from '../systems/game-settings/settings.mjs';
+import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
+
+test('installed Travel pauses for Start, equips both roles only in the market and restores offline', {timeout: 240000}, async t => {
+  const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport: {width: 1000, height: 700}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => {
+    if (msg.type() === 'error' || msg.text().includes('Cannot apply settings')) errors.push(msg.text().slice(0,350));
+  });
+  const action = name => page.waitForFunction(name => document.querySelector('ms-avatar')?.getAttribute('action') === name,
+    name, {timeout:5000});
+  const panel = page.locator('wt-settings');
+  const ready = id => page.waitForFunction(id => {
+    const frame = document.querySelector('ms-viewport-frame')?.diagnostics();
+    return frame?.presentation?.state === 'ready' && frame.transition?.phase === 'idle' &&
+      document.querySelector('ms-scene-view')?._data.mapId === id;
+  }, id, {timeout: 120000});
+  const button = i => page.evaluate(async i => {
+    const b = navigator.getGamepads()[0].buttons[i];
+    for (const pressed of [true, false]) {
+      Object.assign(b, {pressed, touched: pressed, value: Number(pressed)});
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }
+  }, i);
+  const open = async () => {
+    await page.locator('wt-settings-launcher button').click();
+    await panel.locator('dialog[open]').waitFor();
+  };
+  const close = async () => {
+    await panel.locator('header button').click();
+    await panel.waitFor({state: 'detached'});
+  };
+  const state = () => panel.evaluate(el => ({active: el.data.active, values: el.values, market: el.data.market}));
+  const pos = () => page.evaluate(() => {
+    const host = document.querySelector('ms-avatar,ms-morph').parentElement;
+    return ['world-x', 'world-y'].map(name => Number(host.getAttribute(name)));
+  });
+  const market = '910000000';
+  await page.goto('http://127.0.0.1:' + server.address().port + '/');
+  await ready(market);
+  await page.waitForFunction(() => document.documentElement.dataset.loomrealmOffline === 'confirmed');
+  await page.evaluate(() => {
+    localStorage.setItem('adventure-island:boss-battle:settings:v1', 'untouched');
+    const pad = {connected: true, mapping: 'standard', index: 0, id: 'Travel', axes: [0,0,0,0],
+      buttons: Array.from({length: 17}, () => ({pressed: false, touched: false, value: 0}))};
+    Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
+  });
+  await page.waitForTimeout(200);
+  await button(9);
+  await panel.locator('ms-avatar[data-render-state=ready]').waitFor({state: 'attached'});
+  assert.equal(await panel.locator('.skill canvas').count(), 8);
+  assert.equal(await panel.locator('section').count(), 3);
+  const frozen = await pos();
+  await button(15);
+  await panel.locator('.skill canvas').nth(3).waitFor({state:'attached'});
+  assert.equal(await panel.locator('.skill canvas').count(), 4);
+  await button(13);
+  await button(14);
+  await button(13);
+  await button(14);
+  const maximum = {loadout: 'dragon-knight', speed: 140, jump: 123};
+  assert.deepEqual((await state()).values, maximum);
+  assert.deepEqual(await pos(), frozen);
+  await button(9);
+  await panel.waitFor({state: 'detached'});
+  await action('stand2');
+  await ready(market);
+  await open();
+  assert.deepEqual(await state(), {market: true, active: maximum, values: maximum});
+  await close();
+
+  for (const [key, pose, id] of [[4,'swingP1',1311003], [5,'burster2',1311001], [1,'rush',1321003], [3,'alert3',1311006]]) {
+    await button(key);
+    await action(pose);
+    await page.waitForFunction(id => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]
+      .some(e => e._data?.clip?.frames[0].resource.key.startsWith('skill/' + id + '/')), id, {timeout:3000});
+    await action('stand2');
+  }
+  await page.waitForTimeout(550);
+
+  // At 100% a 555 px/s jump under 2000 px/s² gravity peaks below 80 px.
+  // A 123% jump must clear 95 px. Pause it in flight for longer than a full jump.
+  const [, ground] = await pos();
+  await button(0);
+  await page.waitForFunction(y => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-y')) < y - 95,
+    ground, {timeout: 5000});
+  await page.keyboard.press('Enter', {delay: 35});
+  await panel.locator('dialog[open]').waitFor();
+  const airborne = await pos();
+  assert.ok(airborne[1] < ground);
+  await page.waitForTimeout(850);
+  assert.deepEqual(await pos(), airborne);
+  await close();
+  await page.waitForFunction(y => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-y')) === y,
+    ground, {timeout: 5000});
+
+  await page.keyboard.down('ArrowRight');
+  try {
+    await page.waitForFunction(() => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')) >= 514);
+  } finally { await page.keyboard.up('ArrowRight'); }
+  await page.keyboard.press('ArrowUp', {delay: 40});
+  await ready('200000000');
+  await action('stand2');
+  await page.keyboard.press('Enter', {delay: 50});
+  await panel.locator('dialog[open]').waitFor();
+  await panel.locator('section').first().locator('.next').click();
+  await panel.locator('section').nth(1).locator('.prev').click();
+  assert.match(await panel.locator('.notice').textContent(), /返回自由市场后生效/);
+  await close();
+  const pending = {...maximum, loadout:'brawler', speed: 130};
+  await action('stand2');
+  await open();
+  assert.deepEqual(await state(), {market: false, active: maximum, values: pending});
+  await close();
+  await page.keyboard.press('ArrowUp', {delay: 40});
+  await ready(market);
+  await action('stand1');
+  await ready(market);
+  await open();
+  assert.deepEqual(await state(), {market: true, active: pending, values: pending});
+  await close();
+  assert.equal(await page.evaluate(() => localStorage.getItem('adventure-island:boss-battle:settings:v1')), 'untouched');
+  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), settings.storageKey), pending);
+  // Replace a transformed brawler without carrying its body or controls to the new role.
+  await button(3);
+  await page.locator('ms-morph').waitFor({state:'attached',timeout:5000});
+  await ready(market);
+  await open();
+  await panel.locator('section').first().locator('.prev').click();
+  await close();
+  await action('stand2');
+  assert.equal(await page.locator('ms-morph').count(), 0);
+  const restored = {...pending, loadout:'dragon-knight'};
+  await ready(market);
+  await page.context().setOffline(true);
+  await page.reload();
+  await ready(market);
+  await action('stand2');
+  await open();
+  assert.deepEqual(await state(), {market: true, active: restored, values: restored});
+  await close();
+  assert.deepEqual(errors, []);
+});

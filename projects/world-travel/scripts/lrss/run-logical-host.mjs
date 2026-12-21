@@ -3,6 +3,7 @@
  */
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname} from 'node:path';
 import {defineWorldTravel,createWorldTravelHost} from '../../systems/adventure-map/public-host.mjs';
@@ -48,7 +49,11 @@ const movement=portalScenario?buildArrivalMovementState(plan.portalLogicalIndex.
   plan.footholdCollisionPlan,{mapEnvironment:plan.mapEnvironment})
   :createMovementStateForMap({...player,mapEnvironment:plan.mapEnvironment,segments:plan.footholdCollisionPlan.segments});
 const contentPlan=assertPublishedPlayerAttackContent(entries,{formatVersion:2}),visuals=prepareContactVisuals(avatar,skillPlan);
-const define=fieldPlan=>defineWorldTravel({fieldPlan,contentPlan,skillPlan,avatar,visuals});
+const physics=new Map();
+const define=fieldPlan=>{
+  physics.set(fieldPlan.mapId,fieldPlan.movementConfig);
+  return defineWorldTravel({fieldPlan,contentPlan,skillPlan,avatar,visuals});
+};
 const host=createWorldTravelHost({definition:define(plan),initial:{movement,attackRandom:createAttackRandom(7)},
   resultRandom:createContactRandom({id:'contact:result',seed:13}),jitterRandom:createContactRandom({id:'contact:jitter',seed:17}),
   async loadMap({signal,targetMapId}){
@@ -59,11 +64,21 @@ const host=createWorldTravelHost({definition:define(plan),initial:{movement,atta
 });
 const admission=portalScenario?[]:[['west',host.input({button:'west'})],['east',host.input({button:'east'})]];
 const checkpoints=[],transfers=[],digest=createHash('sha256'),resident=host.avatar;
+const legacyDigest=createHash('sha256');
 try {
   for(let i=0;i<160;i++){
     const tick=host.prepareTicks(1,{portals:portalScenario,intent:{left:false,right:i>=115,jump:false,up:false,down:false,facing:i>=115?'right':null}});
     tick.commit();
     const state=host.query();digest.update(JSON.stringify(state));
+    const base=physics.get(state.map.id);
+    assert.equal(state.movementConfiguration.walkSpeed,base.walkSpeed);
+    assert.equal(state.movementConfiguration.jumpSpeed,base.jumpSpeed);
+    // The 2026-12-12 trace queried a 20% morph jump bonus. These scenarios
+    // never jump. Compare every other field verbatim against the frozen runs.
+    const legacy=state.body.activeBody.kind==='morph' && state.body.morphRemainingMs>0
+      ? {...state,movementConfiguration:{...state.movementConfiguration,jumpSpeed:base.jumpSpeed*1.2}}
+      : state;
+    legacyDigest.update(JSON.stringify(legacy));
     if(i%20===19)checkpoints.push({tick:i+1,body:state.body.activeBody.kind,action:state.body.activeCast?.body.action??null,
       execution:state.attack.state.cast?.nextNodeIndex??null,eventSequence:state.eventSequence,movement:state.movement});
     if(portalScenario){
@@ -88,6 +103,7 @@ try {
 } finally {host.close();}
 const output=resolve(root,portalScenario?'.work/lrss-portal-logical/host-portals.json':roundtrip?'.work/lrss-transfer/host-roundtrip.json':'.work/lrss-mainchain/host-run.json');await mkdir(dirname(output),{recursive:true});
 const report={mapId,ticks:160,admission,checkpoints,transfers,traceSha256:digest.digest('hex'),
-  rules:'Original World Travel ground content, skill admission/timing, movement and combat. No invented HP, damage, spawn or respawn.',
+  legacyTraceSha256:legacyDigest.digest('hex'),
+  rules:'World Travel with MSC2 default movement attributes in all forms. The legacy comparison projects only the pre-MSC2 morph jump query.',
   scope:portalScenario?'Explicit initial placement at the original out00 anchor; original automatic trigger, then Up return. Render-free map inputs; no renderer or wall clock.':roundtrip?'Independent host with explicit original Portal commands and async content preparation. No renderer, wall clock or automatic collision trigger.':'Synchronous independent host. No renderer, wall clock or automatic portal loading.'};
 await writeFile(output,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({mapId,ticks:160,admission,traceSha256:report.traceSha256,output}));

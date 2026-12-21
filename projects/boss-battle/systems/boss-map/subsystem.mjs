@@ -1,4 +1,4 @@
-import {publishSceneChanges} from '../../../../src/presentation/projection/scene-projection.mjs';
+import {createSceneProjection, publishSceneChanges} from '../../../../src/presentation/projection/scene-projection.mjs';
 import {defineSubsystem, cancelled, failed} from '@loomrealm/subsystem';
 import {createControlsConsumer} from '@loomrealm-game/common-controls/subsystem';
 import {planSchedulerDrain} from '../../../../src/simulation/movement/simulation-scheduler.mjs';
@@ -8,11 +8,11 @@ import {createMapTransition} from '../../../../src/presentation/components/ms-vi
 import {SCENE_PRESENTATION_CHANNEL} from '../../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs';
 import {wrapSceneWithViewportFrame, logicalViewportFromScreen, logicalViewportFromResolutionEvent, VIEWPORT_RESOLUTION_CHANNEL} from '../../../../src/presentation/components/ms-viewport/src/viewport-frame.mjs';
 import {DEFAULT_VIEWPORT_RANGE, resolveViewportFrame} from '../../../../src/presentation/components/ms-viewport/src/layout.mjs';
-import {entrance, prepareTravel, prepareMarketChange, restoreMarket} from './travel.mjs';
+import {entrance, prepareTravel, prepareMarketChange, prepareStartup} from './travel.mjs';
+import {createBossPlayer} from './skill/player.mjs';
 import {sceneAudio} from './audio.mjs';
 import {preloadRoot, preloadPatch, matchesPreload, PRELOAD_CHANNEL} from '../../presentation/core-preload.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../../presentation/boss-hud.mjs';
-import {createMapHost} from './runtime.mjs';
 import {CHANNEL, MARKET, createSettings} from '../game-settings/settings.mjs';
 import {collectRenderResources} from '../../../../src/presentation/rendering/render-preparation.mjs';
 
@@ -29,8 +29,8 @@ function sceneLayout(field, screen) {
 function sceneRoots(field, viewport, boss) {
   const roots = [sceneAudio(field)];
   const suffix = ':e' + field.sceneEpoch;
-  if (field.skillSet?.forms) {
-    const resources = collectRenderResources(field.skillSet.forms);
+  if (field.skillSet?.forms || field.mapId === MARKET) {
+    const resources = collectRenderResources(field.skillSet?.forms ?? {});
     roots.push({key: 'forms' + suffix, tag: 'ms-skill-resources', attrs: {}, data: {resources}, children: []});
   }
   if (field.boss?.glyphs) {
@@ -49,6 +49,7 @@ export default defineSubsystem(scope => ({
   async frame(frame) {
     let host, domain, controls, subscription, unsubscribe, timer, stopped = false, abort;
     const gate = createScenePresentationGate();
+    const player = createBossPlayer(scope.content);
     let settings;
     let launcher, menuEvents, paused = false;
     let accumulator = 0, last = performance.now();
@@ -71,6 +72,10 @@ export default defineSubsystem(scope => ({
       publishSceneChanges(domain, {nodes, edits});
     }, sound => domain.emit(sound));
     let field;
+    function activeSettings() {
+      const {equipment, attributes} = player.handler.avatar.configuration;
+      return {...settings.active, loadout: equipment.id, ...attributes};
+    }
     function resetClock() {
       last = performance.now();
       accumulator = 0;
@@ -82,7 +87,7 @@ export default defineSubsystem(scope => ({
       input.pause();
       resetClock();
       try {
-        const result = await frame.call('game-settings', settings.panel(field.mapId));
+        const result = await frame.call('game-settings', {...settings.panel(field.mapId), active: activeSettings()});
         if (stopped || frame.signal.aborted) return;
         if (result.type === 'completed') {
           const previous = settings.saved;
@@ -91,7 +96,7 @@ export default defineSubsystem(scope => ({
             launcher.emit({targetKey: 'settings-launcher', name: 'settings.persist', data: {values: settings.saved}});
           }
           if (field.mapId === MARKET) {
-            const {active, saved} = settings;
+            const active = activeSettings(), {saved} = settings;
             if (active.loadout !== saved.loadout) await travel(null);
             else {
               if (active.speed !== saved.speed || active.jump !== saved.jump) host.setMovementSettings(saved);
@@ -120,23 +125,32 @@ export default defineSubsystem(scope => ({
       return !paused && !stopped && transition.data === null && (gate.ready || gate.diagnostics().state === 'loading');
     }
     async function travel(portal) {
-      const operation = transition.begin();
+      const operation = portal ? transition.begin() : null;
       let next;
       try {
-        if (!await operation.delay || stopped || frame.signal.aborted) return;
-        const choices = !portal || portal.targetMap === MARKET ? settings.saved : settings.active;
+        if ((operation && !await operation.delay) || stopped || frame.signal.aborted) return;
+        const choices = !portal || portal.targetMap === MARKET ? settings.saved : activeSettings();
         next = portal ? await prepareTravel(scope.content, field, portal, host.state.movement.facing, frame.signal,
-          host.state.incoming, choices, host.state.skills)
-          : await prepareMarketChange(scope.content, field, host.state, frame.signal, choices);
+          host.state.incoming, choices, host.state.skills, player)
+          : await prepareMarketChange(scope.content, field, host.state, frame.signal, choices, player);
         if (stopped || frame.signal.aborted || !gate.ready) return;
-        const binding = gate.prepare(next.field.root.key, next.field.sceneEpoch);
+        const binding = portal && gate.prepare(next.field.root.key, next.field.sceneEpoch);
         const layout = sceneLayout(next.field, scope.viewport.current);
         const size = layout.viewport ?? viewport;
         next.host.publish({viewport: size}, (_, root, boss) => {
+          if (!portal) {
+            const previous = host.state.root;
+            const batch = createSceneProjection(previous).prepare({children:root.children,
+              updates:[{key:root.key, attrs:{set:root.attrs}}]});
+            const resources = collectRenderResources(next.field.skillSet.forms ?? {});
+            batch.nodes.push({key:'forms:e' + field.sceneEpoch, data:{set:{resources}}});
+            publishSceneChanges(domain, batch);
+            return;
+          }
           const wrapped = wrapSceneWithViewportFrame(root, binding, transition.data);
           domain.replace({zIndex: 0, roots: sceneRoots(next.field, {...wrapped, attrs: layout.attrs}, boss)});
         });
-        gate.commit(binding);
+        if (binding) gate.commit(binding);
         const previous = host;
         viewport = size;
         readyAction = null;
@@ -153,7 +167,7 @@ export default defineSubsystem(scope => ({
         }
       } finally {
         if (next && next.host !== host) next.host.close();
-        guarded(() => operation.finish());
+        guarded(() => operation?.finish());
       }
     }
     try {
@@ -176,15 +190,18 @@ export default defineSubsystem(scope => ({
       clearTimeout(timeout);
       frame.signal.removeEventListener('abort', fallback);
       if (frame.signal.aborted) return cancelled();
+      let startup, restoredPreset = true;
       try {
-        field = await restoreMarket(scope.content, field, settings, frame.signal);
+        startup = await prepareStartup(scope.content, field, settings.saved, frame.signal, player);
       } catch (error) {
         if (frame.signal.aborted) return cancelled();
+        if (settings.saved.loadout === settings.active.loadout) throw error;
         console.warn('Saved loadout unavailable', error);
+        restoredPreset = false;
+        startup = await prepareStartup(scope.content, field, settings.active, frame.signal, player);
         launcher.emit({targetKey: 'settings-launcher', name: 'settings.retry', data: {market: true}});
       }
-      host = createMapHost(field);
-      host.setMovementSettings(settings.active);
+      ({field, host} = startup);
       gate.commit(gate.prepare(field.root.key, field.sceneEpoch));
       subscription = await scope.events.subscribe([SCENE_PRESENTATION_CHANNEL, VIEWPORT_RESOLUTION_CHANNEL, PRELOAD_CHANNEL], event => guarded(() => {
         if (event.channel === PRELOAD_CHANNEL) {
@@ -203,6 +220,7 @@ export default defineSubsystem(scope => ({
         }
       }));
       host.publish({viewport}, (_, root) => { domain = scope.createRenderDomain({zIndex: 0, roots: sceneRoots(field, wrapSceneWithViewportFrame(root, gate.binding, transition.data))}); });
+      if (restoredPreset) settings.arrived(field.mapId);
       controls = createControlsConsumer(scope.presentationEvents, frame, {
         onState(state) {
           if (!paused) input.state(state.down, acceptsInput());
@@ -242,7 +260,7 @@ export default defineSubsystem(scope => ({
     } finally {
       stopped = true; clearInterval(timer); frame.signal.removeEventListener('abort', abort);
       menuEvents?.close(); launcher?.close();
-      controls?.close(); unsubscribe?.(); subscription?.close(); transition.close(); gate.close(); domain?.close(); host?.close();
+      controls?.close(); unsubscribe?.(); subscription?.close(); transition.close(); gate.close(); domain?.close(); host?.close(); player.close();
     }
   },
 }));

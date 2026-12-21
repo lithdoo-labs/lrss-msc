@@ -1,13 +1,12 @@
 import {createIncomingHitState, incomingHitContext, resetIncomingHitContext,
   setIncomingHitAdmission, stepIncomingHitTick} from '../../../../../src/simulation/contact/incoming-hit-state.mjs';
 import {contactRandomDefaults} from '../../../../../src/simulation/contact/contact-random-defaults.mjs';
-import {buildPlayerContactPlan, contactRectFromPoints} from '../../../../../src/simulation/contact/contact-plan.mjs';
+import {contactRectFromPoints} from '../../../../../src/simulation/contact/contact-plan.mjs';
 import {playerCenter} from '../../../../../src/simulation/contact/contact-geometry.mjs';
 import {applyContactOutcomeToMovement} from '../../../../../src/simulation/contact/contact-impulse.mjs';
 import {bodyNumberAnchor} from '../../../../../src/presentation/projection/contact/body-visual-plan.mjs';
 import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
 
-const ordinary = buildPlayerContactPlan([], {}).ordinary;
 const point = ({worldX, worldY}) => ({worldX, worldY});
 
 export function enterIncoming(field, previous) {
@@ -21,9 +20,8 @@ export function enterIncoming(field, previous) {
 
 export function playerContact(state, before, movement, attrs, visual, geometry) {
   const {action, facing, expression} = attrs;
-  const mainRect = action === 'prone' ? ordinary.prone : ordinary.standing;
-  const shape = geometry?.[action][Number(attrs['frame-index'])];
-  const frame = shape ? {facing, mainRect: shape.mainRect, contactRects: shape.contactRects} : {facing, mainRect, contactRects: []};
+  const {mainRect, contactRects} = geometry[action][Number(attrs['frame-index'])];
+  const frame = {facing, mainRect, contactRects};
   const motion = {previous: point(before), current: point(movement), discontinuous: false};
   const numberAnchor = bodyNumberAnchor(visual, {action, expression, frameIndex: Number(attrs['frame-index']), ...motion.current});
   return {targetId: state.targetId, frame, motion, numberAnchor};

@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {sha256Hex as sha256} from '../../../src/content/identity/hash.mjs';
+import {sourceRoot, sha256} from '../../shared/avatar-presets/content.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
 
 export const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-export const sourceRoot = fileURLToPath(new URL('../../world-travel/', import.meta.url));
-export {sha256};
+export {sourceRoot, sha256};
 export const record = (namespace, key, value) => ({databasePath: 'adventure', kind: 'record', namespace, key,
   mime: 'application/json; charset=utf-8', encoding: 'base64', body: Buffer.from(JSON.stringify(value)).toString('base64')});
 

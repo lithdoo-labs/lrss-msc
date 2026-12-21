@@ -6,10 +6,18 @@ import {waveReach} from '../../../../../src/simulation/skills/wave-reach.mjs';
 import {skillLimit} from '../deck.mjs';
 
 // See research/skills/BB2.3-REFERENCE-RUNTIME.md for sources and open CMS079 questions.
-export function skillRegistry(set) {
+export function bindBossSkills(set, bodyFor) {
   const registry = new PlayerSkillRegistry();
-  for (const definition of Object.values(set.definitions)) registry.register(definition);
-  return registry;
+  const attacks = Object.values(set.definitions).map(definition => {
+    const {id, revision, form = 'normal'} = registry.register(definition);
+    return {id, revision, form};
+  });
+  const forms = set.forms ?? {normal: {bindings: set.buttons}};
+  const actionsByForm = Object.fromEntries(Object.keys(forms).map(form =>
+    [form, Object.keys(bodyFor({form}).actions)]));
+  const {version, id, revision} = set;
+  return registry.bindSet({version, id, revision, attacks, forms},
+    {buttons: ['east', 'north', 'leftBumper', 'rightBumper'], actionsByForm});
 }
 
 export function initialSkills(forms, previous) {
@@ -25,17 +33,16 @@ function changeBody(state, form, remainingMs, movement) {
     activeCast: null, effects: [{id, facing: movement.facing, elapsedMs: 0, endMs: 700}]};
 }
 
-export function admitCommand(state, id, movement, {field, registry, receivers, canCast}) {
+export function admitCommand(state, command, movement, {field, receivers, canCast}) {
   if (state.activeCast || movement.mode === 'climb') return state;
-  const {forms} = field.skillSet;
-  if (id === 'cancel') return changeBody(state, 'normal', 0, movement);
-  if (!canCast || !id) return state;
-  if (forms && state.form === 'normal') {
-    const target = Object.entries(forms).find(([, f]) => f.enterSkill === id);
-    if (target) return changeBody(state, target[0], target[1].stats.timeMs, movement);
+  if (command.kind === 'cancel') return changeBody(state, 'normal', 0, movement);
+  if (!canCast) return state;
+  if (command.kind === 'enter') {
+    return changeBody(state, command.target, field.skillSet.forms[command.target].stats.timeMs, movement);
   }
-  if (!registry.has(id)) return state;
-  return admitSkill(state, registry.get(id), movement, skillLimit(field, id), receivers, field.footholdCollisionPlan.segments);
+  if (command.kind !== 'attack') return state;
+  return admitSkill(state, command.definition, movement, skillLimit(field, command.skillId), receivers,
+    field.footholdCollisionPlan.segments);
 }
 
 export function admitSkill(state, skill, movement, fieldLimit, receivers, segments) {

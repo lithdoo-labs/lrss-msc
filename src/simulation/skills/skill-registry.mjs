@@ -1,4 +1,5 @@
 import {CONTRACT_VERSION,requireContract,immutableData,identity} from '../contracts/definitions.mjs';
+import {bindPlayerSkillSet} from './player-skill-set.mjs';
 
 /** Player and Mob definitions have separate schemas. Only storage/version rules are shared. */
 class Registry {
@@ -28,6 +29,7 @@ const timeline=nodes=>{
 };
 export class PlayerSkillRegistry extends Registry {
   constructor(options) {super(options,input=>{identity(input.action);timeline(input.nodes);requireContract(!('family' in input),'PLAYER_SCHEMA');});}
+  bindSet(manifest, context) {return bindPlayerSkillSet(this,manifest,context);}
 }
 export class MobSkillRegistry extends Registry {
   constructor(options) {super(options,input=>{identity(input.family);timeline(input.events);requireContract(!('nodes' in input),'MOB_SCHEMA');});}
