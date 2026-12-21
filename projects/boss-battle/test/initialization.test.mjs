@@ -24,7 +24,7 @@ import {bodyElapsed, createMonster, stepMonster, receivers, settle} from '../sys
 import {receive} from '../systems/boss-map/boss/incoming.mjs';
 import {buildArrivalMovementState} from '../../../src/simulation/map/portal.mjs';
 import {createIncomingHitState} from '../../../src/simulation/contact/incoming-hit-state.mjs';
-import {createContactRandomSequence} from '../../../src/simulation/contact/contact-random.mjs';
+import {createContactRandom, createContactRandomSequence} from '../../../src/simulation/contact/contact-random.mjs';
 import {startRush, stepRush} from '../systems/boss-map/skill/rush-motion.mjs';
 import {addEncounter} from '../scripts/boss-plan.mjs';
 import {bindScene, entrance, prepareTravel, prepareMarketChange, restoreMarket} from '../systems/boss-map/travel.mjs';
@@ -1126,9 +1126,9 @@ test('arm hit boxes use the current frame, nearest intersecting region and one r
   } finally { host.close(); }
 });
 
-function armHost(altar, x = -399) {
+function armHost(altar, x = -399, prior) {
   return createMapHost(altar, buildArrivalMovementState({x, y: -211}, altar.footholdCollisionPlan,
-    {mapEnvironment: altar.mapEnvironment, facing: 'right'}));
+    {mapEnvironment: altar.mapEnvironment, facing: 'right'}), prior);
 }
 
 test('eight rectangular arm attacks use reviewed frames, MP and release times with independent concurrent starts', () => {
@@ -2182,7 +2182,12 @@ test('mob spells use level, HP, MP, cooldown, authored pose, healing, and five s
 test('a real core hit applies its own seal level and mixed summon waves survive extended simulation', () => {
   const altar = combatAltar();
   const plan = altar.boss;
-  const host = armHost(altar);
+  // Seal requires damage. The boss seed alone does not prevent a random MISS.
+  const prior = createIncomingHitState({context: {playerId: altar.player.nodeKey,
+    playerSessionToken: 'boss-battle-player', sceneEpoch: 0, contextRevision: 0},
+    resultRandom: createContactRandom({id: 'result', seed: 123}),
+    jitterRandom: createContactRandom({id: 'jitter', seed: 123})});
+  const host = armHost(altar, -399, prior);
   const tick = (ticks = 1, presses = []) => host.publish({ticks, presses, viewport,
     readyAction: requestedAction(plan, host.state.boss)?.token}, () => {});
   try {
