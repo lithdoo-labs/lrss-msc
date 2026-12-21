@@ -227,6 +227,99 @@ const content = {
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
 
+function advancePlayer(host, input = {}) {
+  return host.publish({viewport, ticks: 1, ...input}, () => {}).movement;
+}
+
+test('market speed and jump presets match the flat-ground reference without stacking', t => {
+  const host = createMapHost(field);
+  t.after(() => host.close());
+  const base = structuredClone(field.movementConfig);
+  // Reuse the same player for every jump, including a reset from the cap.
+  for (const [jump, height, ms] of [[105, 84.825, 600], [110, 93.15, 620], [115, 101.84, 640],
+    [120, 110.84, 680], [123, 116.501, 700], [100, 77, 560]]) {
+    host.setMovementSettings({speed: 100, jump});
+    const start = host.state.movement;
+    let step = advancePlayer(host, {jumpPressed: true});
+    let top = step.worldY;
+    while (!step.grounded && step.simulationTimeMs - start.simulationTimeMs < 1000) {
+      step = advancePlayer(host);
+      top = Math.min(top, step.worldY);
+    }
+    assert.equal(step.worldY, start.worldY);
+    assert.equal(step.simulationTimeMs - start.simulationTimeMs, ms);
+    assert.ok(Math.abs(start.worldY - top - height) < 0.001, 'jump ' + jump);
+  }
+  for (const [speed, velocity] of [[100, 125], [110, 137.5], [120, 150], [130, 162.5], [140, 175]]) {
+    host.setMovementSettings({speed, jump: 100});
+    assert.equal(advancePlayer(host, {ticks: 8, held: ['right']}).velocityX, velocity);
+  }
+  assert.deepEqual(field.movementConfig, base);
+});
+
+test('editing movement leaves an existing jump and a skill in progress intact', t => {
+  const host = createMapHost(field);
+  t.after(() => host.close());
+  const takeoff = advancePlayer(host, {jumpPressed: true});
+  assert.equal(takeoff.velocityY, -515);
+  const airborne = host.state;
+  host.setMovementSettings({speed: 140, jump: 123});
+  assert.equal(host.state, airborne);
+  assert.equal(advancePlayer(host).velocityY, -475);
+  for (let i = 0; i < 4; i++) advancePlayer(host, {ticks: 8});
+  assert.equal(advancePlayer(host, {jumpPressed: true}).velocityY, -642.65);
+  for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
+  advancePlayer(host, {presses: ['rightBumper']});
+  const casting = host.state;
+  assert.ok(casting.skills.activeCast);
+  host.setMovementSettings({speed: 120, jump: 110});
+  assert.equal(host.state, casting);
+  advancePlayer(host);
+  assert.equal(host.state.skills.activeCast.elapsedMs, casting.skills.activeCast.elapsedMs + 20);
+});
+
+test('both brawler forms keep selected speed and add jump once, including live edits and cancellation', async t => {
+  const original = createMapHost(field);
+  t.after(() => original.close());
+  for (const button of ['east', 'north']) {
+    const settings = {...createSettings(field.settings).active, loadout: 'brawler', speed: 120};
+    const {host} = await prepareMarketChange(content, field, original.state, signal, settings);
+    t.after(() => host.close());
+    assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -626);
+    for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
+    assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 150);
+    const transformed = host.state;
+    host.setMovementSettings({speed: 110, jump: 105});
+    assert.equal(host.state, transformed);
+    assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 137.5);
+    assert.equal(host.state.skills.remainingMs, transformed.skills.remainingMs - 160);
+    assert.equal(advancePlayer(host, {jumpPressed: true}).velocityY, -642.65);
+    for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
+    assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -542.75);
+    assert.equal(host.state.skills.form, 'normal');
+  }
+});
+
+test('the ship keeps its movement settings through a failed return and the market uses the saved pair', async t => {
+  const settings = createSettings(field.settings);
+  settings.save(field.mapId, {...settings.active, speed: 140, jump: 123});
+  const ship = await prepareTravel(content, field, field.portals[0], 'right', signal, null, settings.active);
+  t.after(() => ship.host.close());
+  settings.save(ship.field.mapId, {...settings.active, speed: 110, jump: 105});
+  const back = source => prepareTravel(source, ship.field, ship.field.portals[0], 'left', signal,
+    ship.host.state.incoming, settings.saved, ship.host.state.skills);
+  const broken = {...content, resource: async () => ({contentVersion: 'changed'})};
+  await assert.rejects(back(broken), /Changed scene resource/);
+  advancePlayer(ship.host, {ticks: 8});
+  assert.equal(advancePlayer(ship.host, {ticks: 8, held: ['right']}).velocityX, 175);
+  assert.equal(advancePlayer(ship.host, {jumpPressed: true}).velocityY, -642.65);
+  const market = await back(content);
+  t.after(() => market.host.close());
+  advancePlayer(market.host, {ticks: 8});
+  assert.equal(advancePlayer(market.host, {ticks: 8, held: ['right']}).velocityX, 137.5);
+  assert.equal(advancePlayer(market.host, {jumpPressed: true}).velocityY, -542.75);
+});
+
 test('brawler switches in place, keeps a live form across portals and resets it on a loadout change', async t => {
   const settings = {...createSettings(field.settings).active, loadout: 'brawler'};
   const original = createMapHost(field);

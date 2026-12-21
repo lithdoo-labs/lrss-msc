@@ -25,6 +25,15 @@ test('pending settings survive offline restart, invalid values and storage failu
   let offline = false;
   const panel = page.locator('bb-settings');
   const press = key => page.keyboard.press(key);
+  const checkJump = async minimum => {
+    const avatar = page.locator('ms-world-item > ms-avatar');
+    const floor = await avatar.evaluate(el => Number(el.parentElement.getAttribute('world-y')));
+    await press('KeyZ');
+    await page.waitForFunction(y => Number(document.querySelector('ms-world-item > ms-avatar')
+      .parentElement.getAttribute('world-y')) < y, floor - minimum, {timeout: 3000});
+    await page.waitForFunction(y => Number(document.querySelector('ms-world-item > ms-avatar')
+      .parentElement.getAttribute('world-y')) === y, floor, {timeout: 3000});
+  };
   const open = async () => {
     await press('Enter');
     await panel.locator('dialog[open]').waitFor({timeout: 5000});
@@ -96,6 +105,7 @@ test('pending settings survive offline restart, invalid values and storage failu
   t.diagnostic(JSON.stringify({offlineBrawler: await memory()}));
   assert.deepEqual((await open()).active, saved);
   await close();
+  await checkJump(80); // Restored 105% clears the 77 px default.
   await seed(JSON.stringify(legacy));
   await page.reload();
   await ready();
@@ -110,6 +120,14 @@ test('pending settings survive offline restart, invalid values and storage failu
   assert.deepEqual((await open()).active, upgraded);
   assert.deepEqual(JSON.parse(await read()), upgraded);
   await close();
+  const actor = await page.locator('ms-world-item > ms-avatar').elementHandle();
+  await open();
+  await press('ArrowDown');
+  await press('ArrowDown');
+  await press('ArrowLeft');
+  await close();
+  await checkJump(110);
+  assert.ok(await actor.evaluate(el => el.isConnected), 'a jump-only edit must retain the live scene');
   const mixed = JSON.stringify({...saved, loadout: 'unknown', speed: '140', balrogCount: '12', mapId: '280030000'});
   await seed(mixed);
   await page.reload();

@@ -8,7 +8,7 @@ export const JUMP_OPTIONS = [100, 105, 110, 115, 120, 123];
 
 function movementField(key, label, values, description) {
   return {
-    key, label, description: description + '当前版本仅预览和保存此项。',
+    key, label, description,
     options: values.map(value => ({
       value, label: value + '%',
       stats: [
@@ -33,7 +33,7 @@ export const fields = [
     {value: 'brawler', label: '拳手', description: '擅长近身连击，可在普通、超人变形和超级变身三种形态下使用不同技能。'},
   ]},
   movementField('speed', '移动速度', SPEED_OPTIONS, '影响角色在地面行走和跳跃时的水平速度。'),
-  movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，起跳速度越快，跳得越高。'),
+  movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，跳得越高。拳手变身时额外增加 20 个百分点，最高为 123%。'),
   {key: 'zakumHpDivisor', label: '扎昆血量', options: HP_DIVISORS.map(value => ({
     value, label: value === 1 ? '100%' : '1/' + value,
     description: hpDescription(value),

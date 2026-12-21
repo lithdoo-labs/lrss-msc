@@ -1,6 +1,6 @@
 # Boss Battle 游戏配置面板
 
-2026-12-21 · 移动属性扩展基于 `main` 的 `ef98db90d`。BB5.1 至 BB5.5 已接入配置面板、Boss 参数、角色预览、拳手战斗和离线恢复。BB5.6 可预览和保存移动属性，BB5.7 再接入角色运动。第 6 节说明保存与恢复规则，第 7 节记录计划和实测结果。
+2026-12-21 · 移动属性扩展基于 `main` 的 `ef98db90d`。BB5.1 至 BB5.5 已接入配置面板、Boss 参数、角色预览、拳手战斗和离线恢复。BB5.6 增加移动属性预览与保存，BB5.7 已接入角色运动。第 6 节说明保存与恢复规则，第 7 节记录计划和实测结果。
 
 **当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。两套职业都可以挑战蝙蝠魔和扎昆。切换角色时同步更新待机动画、技能图标与按键，关闭面板后按所在地图决定何时换装。
 
@@ -8,7 +8,7 @@
 
 按 Start 暂停当前地图模拟，保留画面并打开配置。上下选择表单项，左右调整当前值。编辑期间只更新面板预览，关闭时保存选择。
 
-**五项配置统一在自由市场（地图 `910000000`）提交。** 任何可操作的地图都能打开面板。BB5.6 的移动速度和跳跃力只更新配置状态，实际运动暂时保持原样。
+**五项配置统一在自由市场（地图 `910000000`）生效。** 任何可操作的地图都能打开面板。只调整移动速度和跳跃力时，当前角色无需重新加载。
 
 | 关闭面板时的位置 | 生效时机 | 面板底部提示 |
 |---|---|---|
@@ -111,7 +111,7 @@
 
 **资料与取舍。** [CMS079 物理参数校正](../../projects/world-travel/research/result/map/MAP-PHYSICS-CORRECTION.md)区分了全局步速、起跳初速和角色系数，尚未闭合完整的属性换算。当前[物理记录](../../projects/world-travel/content/%5BFSDB%5Dadventure/%5Bstruct%5Dphysics.Default/physics.default.json)的步速为 125，起跳初速绝对值为 555，重力加速度为 2000。[GMS062 的相邻限幅分支](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_00178.c#L4564-L4603)出现 140 和 123，所属函数 `005e2a21` 仍为 RAW-draft，仅作旁证。Boss Battle 参考 [OpenMS 的属性换算](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/physics/skill-movement.js#L42-L66)，采用下列产品规则。
 
-**BB5.7 运动接入。** 在 [playerBodies](../../projects/boss-battle/systems/boss-map/skill/loadout.mjs) 为各身体准备运动参数，始终从原始 `field.movementConfig` 计算。只替换玩家的两个系数，保持地图记录、怪物、共享模拟和 World Travel 不变。
+**BB5.7 运动接入。** [playerBodies](../../projects/boss-battle/systems/boss-map/skill/loadout.mjs) 为普通形态和两种变身缓存[玩家运动参数](../../projects/boss-battle/systems/boss-map/skill/player-movement.mjs)，始终从原始 `field.movementConfig` 计算。只替换玩家的两个系数，保持地图记录、怪物、共享模拟和 World Travel 不变。
 
 | 属性 | 计算方式 | 影响范围 |
 |---|---|---|
@@ -129,7 +129,7 @@
 | 跳高约（px） | 77.0 | 84.8 | 93.2 | 101.8 | 110.8 | 116.5 |
 | 同高落地时间（ms） | 560 | 600 | 620 | 640 | 680 | 700 |
 
-平地最高步速依次为 125、137.5、150、162.5、175 px/s。先向右助跑 25 步再持续向右起跳，默认档与双满档同高落地的水平距离分别约 68.4 和 120.2 px。以上是直接传入参数的模拟结果，供 BB5.7 对照。
+平地最高步速依次为 125、137.5、150、162.5、175 px/s。在单段平地先向右助跑 25 步再持续向右起跳，默认档与双满档同高落地的水平距离分别约 68.4 和 120.2 px。在自由市场出生点重复相同操作，实测分别约 68.4 和 119.9 px。
 
 ## 4. 扎昆血量
 
@@ -205,6 +205,10 @@ BB5.4 验证了六种攻击的双向判定、变身到期、封印与眩晕、�
 **BB5.6 面板与存档验收（2026-12-21）。** 完整构建后，初始化、配置单测及两组 Chromium 配置测试合计 75 项通过。模拟标准手柄和鼠标在 360×240 视口下从 120% 切到 123%，再向右回到 100%。双满档换装并跨图后仍保留选择。祭台施法时同时修改五项，本场配置未变，离线重开后从自由市场恢复新值。旧存档无修改关闭时保持原文，单独调整移速后写入完整五项。本轮只验证配置状态和界面，实际运动与真机回归分别在 BB5.7 和 BB5.8 验收。
 
 另通过[同源安装回归](../../tests/delivery/pages-coexistence.test.mjs)，验证 World Travel 刷新和 Boss Battle 升级中断、重试后仍能读取已保存的蝙蝠魔数量。
+
+**BB5.7 运动接入验收（2026-12-21）。** 五图构建通过。初始化、配置单测、Chromium 面板、离线恢复和拳手战斗共 80 项测试通过。[地图模拟](../../projects/boss-battle/test/initialization.test.mjs)逐档核对第 3.1 节的步速、跳高和落地时间。两种变身在基础跳跃力 100% 时达到 120%，改为 105% 后达到 123%，解除后回到 105%。空中改档保留当前冲量，施法和变身计时延续。甲板上保存新档位并模拟回城失败，本场仍保持 140% / 123%，重试成功后在市场测得 110% / 105% 对应的速度。
+
+[离线浏览器回归](../../projects/boss-battle/test/settings-release.browser.test.mjs)读取角色实际纵坐标，确认重开后 105% 档跳高超过 80 px，在市场单改跳跃力为 123% 后跳高超过 110 px，原角色节点仍在场景内。五图通行与 Android 真机验证留在 BB5.8。
 
 **BB5.5 桌面回归与构建记录**
 

@@ -108,7 +108,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills) {
   handler.movement = arrival ?? handler.createMovement({...field.player, platform: field.player.zM,
     mapEnvironment: field.mapEnvironment, segments: field.footholdCollisionPlan.segments});
   const contact = enterIncoming(field, priorIncoming);
-  const bodyFor = playerBodies(field, contact);
+  const {bodyFor, setMovementSettings} = playerBodies(field, contact);
   function appearance(incoming, movement, skills, action, elapsedMs) {
     const {actions, geometry} = bodyFor(skills);
     const cast = skills?.activeCast;
@@ -272,6 +272,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills) {
   }
   return {
     get state() { return current; },
+    setMovementSettings,
     publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], combat, readyAction}, publish, emit) {
       const candidate = stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction);
       publish(candidate.batch.nodes, candidate.next.root, candidate.next.boss, candidate.batch.edits);

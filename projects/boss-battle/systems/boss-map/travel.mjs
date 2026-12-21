@@ -93,5 +93,7 @@ async function prepareScene(content, source, target, movement, signal, priorInco
   await verifyResources(content, target.boss?.onDemand
     ? {...target, boss: {...target.boss, onDemand: null}} : target, signal);
   const field = bindScene(target, source.sceneEpoch + 1);
-  return {field, host: createMapHost(field, movement, priorIncoming, priorSkills)};
+  const host = createMapHost(field, movement, priorIncoming, priorSkills);
+  host.setMovementSettings(settings);
+  return {field, host};
 }

@@ -90,8 +90,14 @@ export default defineSubsystem(scope => ({
           if (Object.keys(previous).some(key => previous[key] !== settings.saved[key])) {
             launcher.emit({targetKey: 'settings-launcher', name: 'settings.persist', data: {values: settings.saved}});
           }
-          if (field.mapId === MARKET && settings.active.loadout !== settings.saved.loadout) await travel(null);
-          else settings.arrived(field.mapId);
+          if (field.mapId === MARKET) {
+            const {active, saved} = settings;
+            if (active.loadout !== saved.loadout) await travel(null);
+            else {
+              if (active.speed !== saved.speed || active.jump !== saved.jump) host.setMovementSettings(saved);
+              settings.arrived(field.mapId);
+            }
+          }
         }
         if (result.type === 'failed') console.warn('Settings failed', result.error);
       } catch (error) {
@@ -178,6 +184,7 @@ export default defineSubsystem(scope => ({
         launcher.emit({targetKey: 'settings-launcher', name: 'settings.retry', data: {market: true}});
       }
       host = createMapHost(field);
+      host.setMovementSettings(settings.active);
       gate.commit(gate.prepare(field.root.key, field.sceneEpoch));
       subscription = await scope.events.subscribe([SCENE_PRESENTATION_CHANNEL, VIEWPORT_RESOLUTION_CHANNEL, PRELOAD_CHANNEL], event => guarded(() => {
         if (event.channel === PRELOAD_CHANNEL) {
