@@ -36,13 +36,13 @@ export async function verifyFormSkills(payload) {
   const avatar = field.root.children.find(c=>c.key==='player:adventure').children[0];
   const legacy = await loadSkillPresentationPlan(content,null,{includeDamageGlyphs:true});
   const base = await loadSkillPlayer(content,null,map);
-  let dragon;
+  let variants = [];
   let plan = await loadFormPlan(content,null,stamp,avatar,legacy);
   if (entries.has('struct.AdventureLoadouts/dragon-knight')) {
     const roles = await loadTravelLoadouts(content,null,avatar,plan);
     plan = roles.brawler.plan;
-    dragon = roles['dragon-knight'].plan;
-    verifyDragon(roles['dragon-knight'], base, map, field);
+    variants = Object.values(roles).filter(role => role.plan !== plan).map(role => role.plan);
+    for (const [id,role] of Object.entries(roles)) if (id !== 'brawler') verifyPreset(role, base, map, field);
   }
   const attacks = withFormAttacks(base,plan);
   const visuals = prepareContactVisuals(avatar,plan);
@@ -134,15 +134,60 @@ export async function verifyFormSkills(payload) {
       assert.equal(nodes.size,attacks.policy.skills[skill].nodeTimesMs.length,skill+' '+facing);
     }
   }
-  const manifest = (p,a) => withAttackResources(skillResourcesRenderNode(p),a).data.resources;
-  return {current:manifest(plan,attacks),previous:manifest(legacy,base),dragon:dragon && manifest(dragon,attacks)};
+  const manifest = (p,a) => withAttackResources(skillResourcesRenderNode(p),a,[],p).data.resources;
+  return {current:manifest(plan,attacks),previous:manifest(legacy,base),variants:variants.map(role => manifest(role,attacks))};
 }
 
-function verifyDragon({plan, avatar}, base, map, field) {
+// Each admitted spell consumes at most one of the three hits on each target.
+// Use stationary targets so reactions from the first cast cannot move later casts out of range.
+function verifyMageHits(plan, attacks, map) {
+  const player = {worldX:0,worldY:0};
+  for (const facing of ['left','right']) {
+    let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
+    let state = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
+    let sequence = 0;
+    const body = createBodyActionState(1);
+    for (let count=0; count<=3; count++) {
+      const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:(facing==='left'?-1:1)*(count ? 60 : 600),
+        worldY:0,facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
+      const admission = admitSkill(body,{plan,button:'leftBumper',locomotion:'stand',facing});
+      assert.equal(admission.accepted,true);
+      applyAdmission(body,admission,plan,{locomotion:'stand',facing});
+      const selection = planPlayerAttack(state,view,body.activeCast,player,targets);
+      assert.equal(selection.targets.length,count ? Math.min(view.mobs.length,attacks.skills[admission.skillId].maxTargets) : 0);
+      const begin = beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection});
+      assert.equal(begin.accepted,true);
+      state = begin.state;
+      let outcomes = 0;
+      const limit = state.atMs + body.activeCast.body.durationMs + 20;
+      while (state.cast && state.atMs < limit) {
+        const step = stepPlayerAttackTick(state,view,{sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,
+          player,targets,cancel:null,eventSequence:sequence,numberSlots:0});
+        assert.equal(step.kind,'stepped',JSON.stringify(step.state.error));
+        state=step.state; view=step.map; sequence=step.eventSequence;
+        outcomes += step.outcomes.length;
+      }
+      assert.equal(state.cast,null);
+      assert.equal(outcomes,selection.targets.length);
+      for (const mob of view.mobs) {
+        const hits = selection.targets.includes(mob.instanceId) ? count : 0;
+        assert.equal(mob.skillHitCount,hits);
+        assert.equal(mob.life,hits===3 ? 'dying' : 'alive');
+      }
+      body.activeCast=null;
+      body.elapsedMs=state.atMs;
+      body.reuseDeadlineBySkill={};
+    }
+  }
+}
+
+function verifyPreset({plan, avatar}, base, map, field) {
   const attacks = withFormAttacks(base,plan);
   playerBodies(plan,avatar,plan.stamp);
   const visuals = prepareContactVisuals(avatar,plan);
+  if (plan.teleport) verifyMageHits(plan, attacks, map);
   for (const [button,id] of Object.entries(plan.forms.normal.bindings)) {
+    if (!id || id === plan.teleport?.id) continue;
     const runtime = createMapRuntime(map, createMapInstanceAllocator(), {skillSeed:1,
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
       attackRngState:createAttackRandomSequence(Array(64).fill(42))});

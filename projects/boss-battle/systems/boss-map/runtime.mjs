@@ -13,6 +13,7 @@ import {deckDropLimit} from './deck.mjs';
 import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
+import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
 import {bindBossSkills, initialSkills, admitCommand, stepSkills} from './skill/skill-runtime.mjs';
 import {projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
@@ -104,7 +105,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   if (!prepared) handler.movement = start;
   let pending = prepared?.change;
   const movementConfig = createPlayerMovementConfig();
-  const contact = enterIncoming(field, priorIncoming);
+  // A market outfit change retains the scene's incoming-hit context and clocks.
+  const contact = prepared?.sameMarket ? priorIncoming : enterIncoming(field, priorIncoming);
   const bodyFor = prepared?.combat.bodyFor ?? playerBodies(field);
   const bindings = prepared?.combat.bindings ?? (set && bindBossSkills(set, bodyFor));
   function appearance(incoming, movement, skills, action, elapsedMs) {
@@ -147,7 +149,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         key => bindings.command(skills.form ?? 'normal', key)?.kind === 'attack');
     }
     for (let i = 0; i < ticks; i++) {
-      const previous = movement;
+      let previous = movement;
       if (boss?.ailments) boss = {...boss, ailments: stepAilments(boss.ailments, boss.time + 20,
         i === 0 && presses.includes('west'))};
       const external = ailmentPolicy(boss?.ailments ?? [], (boss?.time ?? 0) + 20);
@@ -159,6 +161,19 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
           const command = bindings.command(skills.form ?? 'normal', button);
           if (!command || command.kind === 'blocked') continue;
+          if (command.kind === 'teleport') {
+            if (!policy.canCast || skills.rush) continue;
+            const landing = teleport(movement, intent, command.range, field);
+            if (!landing) continue;
+            previous = movement = landing.movement;
+            const id = command.skillId;
+            const {endMs} = set.tracks.find(track => track.id === id);
+            const flash = {id, facing:movement.facing, elapsedMs:0, endMs};
+            skills = {...skills, serial:skills.serial + 1,
+              effects:[...skills.effects.filter(e => e.id !== id), flash]};
+            sounds.push(skillSound(field, skills, id));
+            break;
+          }
           const next = admitCommand(skills, command, movement, {field, canCast: policy.canCast,
             receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
           if (next === skills) continue;
@@ -258,7 +273,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const activeBody = bodyFor(skills);
     if (boss) projectSpells(boss, field.boss, bossNodes, add, movement, activeBody.visual, appearanceAttrs.bodyAttrs);
     if (boss) projectBoss(boss, field, bossNodes, add, current.boss);
-    if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss);
+    if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss, scene);
     if (appearanceAttrs.hostAttrs) add({key: field.player.nodeKey, attrs: {set: appearanceAttrs.hostAttrs}});
     const children = projectBody(scene, field, skills, activeBody, appearanceAttrs.bodyAttrs, add, prepared?.normalKey);
     if (fighting) projectIncoming(incoming, current.incoming, field.boss, add);

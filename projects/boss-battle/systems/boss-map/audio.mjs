@@ -29,7 +29,7 @@ function play(targetKey, clip, serial, volume = 1) {
 }
 
 export function skillSound(field, skills, id = skills.activeCast.skill.id) {
-  return play(skillKey(field), id, skills.activeCast ? skills.serial : skills.bodySerial);
+  return play(skillKey(field), id, skills.activeCast || id === field.skillSet?.teleport?.id ? skills.serial : skills.bodySerial);
 }
 
 export function attackSounds(events, before, boss, listener, plan) {

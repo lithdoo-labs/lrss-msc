@@ -1,3 +1,4 @@
+import {teleport} from '../../../../../src/simulation/movement/teleport.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
 import {passengerTransfer,tripStillValid} from '../transport/helios-elevator.mjs';
@@ -85,6 +86,14 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
       const admission=admitSkill(body,{...request,...bodyContext(field),plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
       if(!admission.accepted)return false;
+      if (command?.kind === 'teleport') {
+        const result = teleport(handler.movement, request.intent ?? {}, command.range, fieldPlan);
+        if (!result) return false;
+        field = applyMovementToFieldState(field, result.movement);
+        handler.movement = result.movement;
+        revision++;
+        return true;
+      }
       const selection=command && attacking ? planMapAttack(runtime,combat.attack.state,admission,field.player) : undefined;
       if(selection===null)return false;
       const old=body.activeBody.key;

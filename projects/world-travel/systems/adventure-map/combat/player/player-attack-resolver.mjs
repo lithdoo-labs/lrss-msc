@@ -2,6 +2,7 @@
  * positive-summary settlement. It returns facts; it never writes a live Map.
  * All original rules stay in World Travel, separate from execution scheduling.
  */
+import {rayDistance} from '../../../../../../src/simulation/skills/ray.mjs';
 import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
 import { waveReach } from '../../../../../../src/simulation/skills/wave-reach.mjs';
 export { waveReach };
@@ -44,10 +45,10 @@ export function selectAttack(context,map,skillId,facing,player,targets) {
     if (direction > 0) range.right = Math.min(range.right,worldX+reach);
     else range.left = Math.max(range.left,worldX-reach);
   }
-  const distance = v => wave ? direction * (Math.max(range.left,v.bounds.left) + Math.min(range.right,v.bounds.right))/2
+  const distance = v => skill.ray ? rayDistance(worldX,range.top,facing,range.right-range.left,[v.bounds]) : wave ? direction * (Math.max(range.left,v.bounds.left) + Math.min(range.right,v.bounds.right))/2
     : Math.abs(v.worldX-worldX);
   const selected = [...targetViews(context,map,targets).values()]
-    .filter(v => v.eligible && contactRectsIntersect(range,v.bounds))
+    .filter(v => v.eligible && (skill.ray ? Number.isFinite(distance(v)) : contactRectsIntersect(range,v.bounds)))
     .sort((a,b) => distance(a)-distance(b) || a.placement.sourceOrder-b.placement.sourceOrder)
     .slice(0,skill.maxTargets);
   if (skillId === '5121007' && !selected.length) return null;

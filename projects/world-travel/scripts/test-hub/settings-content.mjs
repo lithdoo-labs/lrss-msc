@@ -23,7 +23,7 @@ async function compile(root) {
 
 // Only the full hub owns a dressed brawler and form skills. Leave historical
 // fixture manifests and hosts without the settings launch parameter unchanged.
-export async function installTravelSettings(payload, root, hub, {icons, dragon}, record) {
+export async function installTravelSettings(payload, root, hub, {icons, dragon, mages}, record) {
   const game = JSON.parse(payload.gameEntryText), launch = JSON.parse(payload.launchManifestText);
   game.initial.input = {...game.initial.input, settings: true};
   game.subsystems.push({key});
@@ -55,12 +55,12 @@ export async function installTravelSettings(payload, root, hub, {icons, dragon},
   }
   assert.deepEqual(Object.keys(skills).sort(), Object.keys(config.levels).sort());
   const actor = idleActor({avatar, locomotionActions});
-  const preview = {brawler: {actor, equipment: equipmentReference('brawler', avatar, {...locomotionActions, sit:'sit'}), forms: config.forms, skills}, 'dragon-knight': dragon.preview};
-  const preset = dragon.dragon;
+  const preview = {brawler: {actor, equipment: equipmentReference('brawler', avatar, {...locomotionActions, sit:'sit'}), forms: config.forms, skills}, 'dragon-knight': dragon.preview, ...mages.preview};
+  const presets = {'dragon-knight':dragon.dragon, ...mages.presets};
   add(record(settings.namespace, 'preview', preview));
-  add(record(settings.namespace, 'dragon-knight', preset));
-  const assets = new Map(dragon.resources.map(e => [e.namespace + '/' + e.key, e]));
-  for (const {resource} of collectRenderResources([preset, dragon.preview])) {
+  for (const [id,preset] of Object.entries(presets)) add(record(settings.namespace, id, preset));
+  const assets = new Map([...dragon.resources, ...mages.resources].map(e => [e.namespace + '/' + e.key, e]));
+  for (const {resource} of collectRenderResources([presets, preview])) {
     const id = resource.namespace + '/' + resource.key;
     if (!index.has(id)) add(assets.get(id));
     assert.equal(version(Buffer.from(index.get(id).body, 'base64')), resource.contentVersion);
@@ -68,7 +68,7 @@ export async function installTravelSettings(payload, root, hub, {icons, dragon},
   const catalog = index.get('struct.AdventureAudioPlan/default');
   const audio = catalog && read(catalog);
   if (audio && Object.keys(audio.skills).length) {
-    for (const [id, ref] of Object.entries(preset.set.sounds)) {
+    for (const [id, ref] of Object.entries(Object.assign({}, ...Object.values(presets).map(p => p.set.sounds)))) {
       const hash = ref.contentVersion.slice(7);
       if (!audio.resources[hash]) {
         add(assets.get(ref.namespace + '/' + ref.key));
@@ -95,18 +95,20 @@ export async function verifyTravelSettings(payload, root) {
   const index = new Map(payload.content.map(e => [e.namespace + '/' + e.key, e]));
   assert.equal(index.get('resource.Presentation/' + script).body, body);
   const preview = read(index.get(settings.namespace + '/preview'));
-  assert.deepEqual(Object.keys(preview).sort(), ['brawler', 'dragon-knight']);
-  const dragon = read(index.get(settings.namespace + '/dragon-knight'));
-  const menu = preview['dragon-knight'];
+  assert.deepEqual(Object.keys(preview).sort(), ['blaze-wizard', 'brawler', 'dragon-knight', 'fire-poison', 'ice-lightning']);
+  const presets = Object.keys(preview).filter(id => id !== 'brawler').map(id => read(index.get(settings.namespace + '/' + id)));
+  for (const dragon of presets) {
+  const menu = preview[dragon.set.id];
   assert.deepEqual(menu.actor, idleActor(dragon));
   assert.deepEqual(menu.equipment, dragon.equipment);
   assert.deepEqual(menu.forms.normal.bindings, dragon.set.buttons);
   assert.equal(menu.skillSet.revision, dragon.set.revision);
   for (const skill of Object.values(dragon.set.definitions)) assert.equal(menu.skills[skill.id].level, skill.rank);
+  }
   const {config} = read(index.get('struct.AdventurePlayerSkillPlan/travel.v1'));
   assert.deepEqual(preview.brawler.forms, config.forms);
   assert.deepEqual(Object.fromEntries(Object.entries(preview.brawler.skills).map(([id, s]) => [id, s.level])), config.levels);
-  for (const {resource} of collectRenderResources([preview, dragon])) {
+  for (const {resource} of collectRenderResources([preview, presets])) {
     const ref = index.get(resource.namespace + '/' + resource.key);
     assert.equal(version(Buffer.from(ref.body, 'base64')), resource.contentVersion);
   }

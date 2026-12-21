@@ -2,7 +2,7 @@ import { collectRenderResources, renderPreparationSuspended } from "../../../ren
 import { acquireSprite } from "./handoff-cache.mjs";
 import { createPaintCoordinator } from "../../../rendering/paint-coordinator.mjs";
 import { publishBodyReady, publishEffectState } from "../../ms-avatar/src/body-presentation.mjs";
-import { validateEffectAttrs, validateEffectData, validateMorphAttrs, validateMorphData } from "./validate.mjs";
+import { particleBounds, validateEffectAttrs, validateEffectData, validateMorphAttrs, validateMorphData } from "./validate.mjs";
 
 const HTMLElementBase = globalThis.HTMLElement ?? class {};
 
@@ -27,6 +27,27 @@ function prepareSurface(canvas, width, height) {
   }
   ctx.imageSmoothingEnabled = false;
   return ctx;
+}
+
+// All coordinates are relative to one fixed world anchor. Draw in spawn order.
+// Return the next actual frame change so elapsed-only ticks can skip painting.
+export function drawParticles(context, clip, box, elapsed, bitmaps) {
+  let next = Infinity;
+  for (const sprite of clip.particles.sprites) {
+    let boundary = sprite.at;
+    if (boundary > elapsed) return Math.min(next, boundary);
+    for (let i = sprite.first; i < sprite.end; i++) {
+      const frame = clip.frames[i];
+      boundary += frame.durationMs;
+      if (boundary <= elapsed) continue;
+      next = Math.min(next, boundary);
+      const {origin, width, height, sourceX = 0, sourceY = 0} = frame;
+      context.drawImage(bitmaps[i], sourceX, sourceY, width, height,
+        sprite.x - origin[0] - box.left, sprite.y - origin[1] - box.top, width, height);
+      break;
+    }
+  }
+  return next;
 }
 
 class SkillSprite extends HTMLElementBase {
@@ -109,6 +130,8 @@ class SkillSprite extends HTMLElementBase {
   receiveRenderData(data) {
     try {
       this._data = this._kind === "morph" ? validateMorphData(data) : validateEffectData(data);
+      this._particleBox = data.clip?.particles ? particleBounds(data.clip) : null;
+      this._nextParticleMs = 0;
       this._retainResources();
       this.removeAttribute("data-render-error");
       this._schedule();
@@ -146,6 +169,9 @@ class SkillSprite extends HTMLElementBase {
     }
     if (name === "elapsed-ms") {
       this.setAttribute("data-elapsed-ms", newValue ?? "");
+      if (this._particleBox && (Number(newValue) >= this._nextParticleMs || Number(newValue) < Number(oldValue))) {
+        this._schedule();
+      }
       return;
     }
     if (name === "world-x" || name === "world-y" || name === "stack-rank" || name === "visible") {
@@ -187,7 +213,7 @@ class SkillSprite extends HTMLElementBase {
   }
 
   _prepareEffect() {
-    if (this._kind !== "effect" || !this._data?.presentation) return Promise.resolve();
+    if (this._kind !== "effect" || (!this._data?.presentation && !this._particleBox)) return Promise.resolve();
     if (this._effectPreparation?.data === this._data) return this._effectPreparation.promise;
     const resources = this._resources;
     const entries = [];
@@ -286,7 +312,7 @@ class SkillSprite extends HTMLElementBase {
     const release = () => { if (entry && !released) { released = true; resources.unpin(entry); } };
     try {
       entry = resources.acquire(selection.frame);
-      const effectReady = this._kind !== "effect" || !this._data.presentation
+      const effectReady = this._kind !== "effect" || (!this._data.presentation && !this._particleBox)
         || this._data.clip.frames.every((frame) => this._owner.cache.get(this._owner.resourceKey(frame.resource))?.bitmap);
       // A prepared frame is immediately paintable; do not mark a cache hit as loading.
       if (entry.bitmap && effectReady) {
@@ -300,6 +326,15 @@ class SkillSprite extends HTMLElementBase {
   }
 
   _draw(selection, bitmap) {
+    if (this._particleBox) {
+      const box = this._particleBox, clip = this._data.clip;
+      const bitmaps = clip.frames.map(frame => this._owner.cache.get(this._owner.resourceKey(frame.resource)).bitmap);
+      const canvas = this._canvas;
+      const context = prepareSurface(canvas, box.width, box.height);
+      this._nextParticleMs = drawParticles(context, clip, box, Number(this.getAttribute("elapsed-ms")), bitmaps);
+      this._placeCanvas(box);
+      return;
+    }
     const box = placement(selection.frame, selection.facing, selection.sourceFacing);
     const stage = this._stage;
     const staging = prepareSurface(stage, box.width, box.height);
@@ -312,13 +347,18 @@ class SkillSprite extends HTMLElementBase {
     else staging.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
     const canvas = this._canvas;
     const context = prepareSurface(canvas, box.width, box.height);
+    this._placeCanvas(box);
+    context.drawImage(stage, 0, 0);
+  }
+
+  _placeCanvas(box) {
+    const canvas = this._canvas;
     const last = this._paintBox;
     if (last?.left !== box.left) canvas.style.left = `${box.left}px`;
     if (last?.top !== box.top) canvas.style.top = `${box.top}px`;
     if (last?.width !== box.width) canvas.style.width = `${box.width}px`;
     if (last?.height !== box.height) canvas.style.height = `${box.height}px`;
     this._paintBox = box;
-    context.drawImage(stage, 0, 0);
   }
 
   _ensureLease() {

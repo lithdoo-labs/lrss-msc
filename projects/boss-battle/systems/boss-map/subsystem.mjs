@@ -144,6 +144,7 @@ export default defineSubsystem(scope => ({
               updates:[{key:root.key, attrs:{set:root.attrs}}]});
             const resources = collectRenderResources(next.field.skillSet.forms ?? {});
             batch.nodes.push({key:'forms:e' + field.sceneEpoch, data:{set:{resources}}});
+            batch.nodes.push({key:'audio:skill:e' + field.sceneEpoch, data:{set:{clips:next.field.skillSet.sounds}}});
             publishSceneChanges(domain, batch);
             return;
           }
@@ -240,7 +241,8 @@ export default defineSubsystem(scope => ({
         const now = performance.now(), elapsed = Math.max(0, now - last); last = now;
         if (paused || !transition.running) { accumulator = 0; return; }
         if (transition.playable && input.start) { void openSettings(); return; }
-        if (transition.playable && input.portal) {
+        if (transition.playable && input.portal &&
+            !(field.skillSet?.teleport && (input.held.includes('east') || input.presses.includes('east')))) {
           const portal = entrance(field, host.state.movement, input.portal);
           if (portal) {
             input.clear();

@@ -5,7 +5,7 @@
 import { nextClipBoundaryMs, seekClipPresentation } from "../../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs";
 import { presentationTimingAttrs } from "../../../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs";
 
-import { isDeeplyFrozen } from "../../combat/mob/mob-contract.mjs";
+import { freezeDeep, isDeeplyFrozen } from "../../combat/mob/mob-contract.mjs";
 import { buildPlayerContactPlan } from "../../combat/contact/contact-plan.mjs";
 import { loadDamageGlyphPlan } from "./damage-glyph-plan.mjs";
 
@@ -18,6 +18,8 @@ export { SKILL_BY_BUTTON, ATTACK_PRESENTATIONS, PRESENTATION_ATTACK_SPEED, MORPH
   AVATAR_BODY_KEY, MORPH_BODY_KEY, MORPH_BODY_FADE_MS, TRANSFORM_EFFECT_NAMES,
   attackClipAtSpeed, displayedBodyAction,
   locomotionActionName, morphStatsFromLevelRows, allocateBodyKey, admitSkill } from '../../avatar/avatar-body-action.mjs';
+import {effectOpacity} from '../../../../../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
+import {particleClip} from '../../../../../../src/simulation/skills/skill-particles.mjs';
 import {activeForm} from '../../avatar/form-skills.mjs';
 import {skillImage} from '../../../../../../src/presentation/components/ms-skill-visual/src/skill-resource-cache.mjs';
 const SOURCE_FACING = "left";
@@ -83,14 +85,18 @@ export function markTransformEffectReady(state, binding, failed = false) {
 
 export function endMorph(state,context) { return endBodyMorph(state,context,bodyChanged); }
 export function tickMorph(state,deltaMs,context) { return tickBodyMorph(state,deltaMs,context,bodyChanged); }
-function attackStarted(state,admission,plan) {
+function attackStarted(state,admission,plan,player) {
   const {columns=[],tracks:layers,...primary} = plan.effects[admission.skillId];
   const {wave} = admission;
   const tracks = layers ?? (wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary]);
-  for (const track of tracks) {
+  for (const {particle, ...track} of tracks) {
+    if (particle) {
+      track.clip = freezeDeep(particleClip(track.clip, particle, state.castSerial));
+      track.origin = player;
+    }
     state.effects.push({ ...track, skillId: admission.skillId,
       ...(wave && {origin:{worldX:wave.originX,worldY:wave.originY}}),
-      elapsedMs: 0, facing: admission.facing,
+      elapsedMs: 0, facing: particle ? 'left' : admission.facing,
       key: `player:adventure:skill:e${state.sceneEpoch}:fx${++state.effectSerial}`, orderSerial: state.effectSerial });
   }
 }
@@ -136,7 +142,8 @@ export function nextPresentationDelay(state, locomotionClip) {
   for (const effect of state.effects) {
     const remain = effect.durationMs - effect.elapsedMs;
     if (remain > 0) delays.push(remain);
-    const frame = nextClipBoundaryMs(effect.clip, effect.elapsedMs);
+    const local = effect.elapsedMs - (effect.startMs ?? 0);
+    const frame = local < 0 ? -local : nextClipBoundaryMs(effect.clip, local);
     if (frame !== null) delays.push(frame);
   }
   if (delays.length === 0) return null;
@@ -197,7 +204,7 @@ export function morphRenderNode({ key, action, facing, timing, actions, sceneEpo
   });
 }
 
-export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, visible = true, presentation }) {
+export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, alpha, visible = true, presentation }) {
   return Object.freeze({
     key,
     tag: "ms-effect",
@@ -209,6 +216,7 @@ export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, cl
       facing,
       "frame-index": timing["frame-index"],
       "elapsed-ms": timing["elapsed-ms"],
+      ...(alpha && {opacity:String(effectOpacity(clip,alpha,Number(timing["elapsed-ms"])))})
     }),
     data: Object.freeze({ clip, ...(presentation ? { presentation } : {}) }),
     children: Object.freeze([]),

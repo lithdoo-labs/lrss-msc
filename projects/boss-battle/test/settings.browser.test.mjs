@@ -122,7 +122,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }, frame, {timeout: 4000});
     assert.deepEqual(await panel.locator('.skill span').allTextContents(), names);
     assert.deepEqual(await panel.locator('.skill kbd').allTextContents(),
-      ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
+      names.length === 2 ? ['LB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
     await page.screenshot({path: resolve(output, file)});
   };
   const brawlerRefs = () => panel.evaluate(el => {
@@ -153,6 +153,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.setViewportSize({width: 360, height: 640});
     await preview('stand1', brawler, 'brawler-mobile.png');
     assert.ok(await panel.locator('form').evaluate(el => el.scrollWidth === el.clientWidth));
+    for (const [label, attack, file] of [['冰雷巫师','落雷枪','ice'],['火毒巫师','末日烈焰','poison'],['炎术士','火柱','blaze']]) {
+      await arrow.click();
+      await selected(label);
+      await preview('stand1', [attack, '快速移动'], file + '-mobile.png');
+    }
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
     assert.equal(await brawlerRefs(), 0);
@@ -319,6 +324,38 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'dragon-knight', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 12});
+    for (const [direction, expected] of [[14, 'blaze-wizard'], [14, 'fire-poison'], [15, 'blaze-wizard'], [15, 'dragon-knight']]) {
+      await pad(direction);
+      await pad(9);
+      await waitClose();
+      await pose(expected === 'dragon-knight' ? 'stand2' : 'stand1');
+      // Both mages use stand1. Wait for the new skill set before checking transition readiness.
+      if (expected !== 'dragon-knight') {
+        await page.waitForFunction(prefix => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]
+          .some(e => e._data?.clip.frames[0].resource.key.startsWith(prefix)),
+          expected === 'fire-poison' ? 'skill/2111002/special/' : 'skill/12101006/');
+      }
+      await ready('910000000');
+      if (expected === 'fire-poison') {
+        await page.keyboard.down('q');
+        try {
+          // The previous tail and the new wave must use separate, correctly sized canvases.
+          await page.waitForFunction(() => {
+            const hosts = [...document.querySelectorAll('ms-effect[visible=true]')]
+              .filter(e => e._data?.clip.particles);
+            return hosts.length === 2 && hosts.every(e => {
+              const canvas = e.shadowRoot.querySelector('canvas');
+              return e._data.clip.particles.sprites.length === 78 && canvas.width > 300 &&
+                canvas.offsetWidth === canvas.width && canvas.offsetHeight === canvas.height;
+            });
+          }, null, {timeout:5000});
+        } finally { await page.keyboard.up('q'); }
+        await pose('stand1');
+      }
+      await pad(9);
+      await waitOpen();
+      assert.equal(await panel.evaluate(el => el.data.active.loadout), expected, JSON.stringify(errors));
+    }
     await page.mouse.click(8, 8);
     await waitClose();
     await page.keyboard.down('Tab');

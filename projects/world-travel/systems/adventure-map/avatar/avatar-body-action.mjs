@@ -78,7 +78,7 @@ export function prepareBodyArrival(previous, next) {
     const remaining = deadline - previous.elapsedMs;
     if (remaining > 0) next.reuseDeadlineBySkill[id] = next.elapsedMs + remaining;
   }
-  if (previous.activeBody.kind === 'morph' && previous.morphRemainingMs > 0) {
+  if (previous.activeBody.kind === 'morph' && (previous.morphRemainingMs === null || previous.morphRemainingMs > 0)) {
     next.activeBody = {kind:'morph',morphId:previous.activeBody.morphId,key:allocateBodyKey(next,'morph')};
     next.morphRemainingMs = previous.morphRemainingMs;
     next.morphJumpBonus = previous.morphJumpBonus;
@@ -135,6 +135,7 @@ export function endMorph(state, context, changed) {
 export function tickMorph(state, deltaMs, context, changed) {
   if (state.activeBody.kind !== "morph") return false;
   const delta = Math.max(0, Math.floor(deltaMs));
+  if (state.morphRemainingMs === null) return false;
   state.morphRemainingMs = Math.max(0, state.morphRemainingMs - delta);
   return state.morphRemainingMs === 0 && endMorph(state, context, changed);
 }
@@ -191,7 +192,8 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
     const {stats,morphId} = admission.target;
     state.morphSpeedBonus = stats.speed;
     state.morphJumpBonus = stats.jump;
-    state.morphRemainingMs = stats.timeMs;
+    // Reviewed form bindings end only on the matching toggle. Legacy clips remain timed.
+    state.morphRemainingMs = null;
     setBodyAction(state,'morph',morphId,{...context,plan},changed);
     return state;
   }
@@ -210,7 +212,7 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
     };
     state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
     if (spec.selfStunMs) state.stunnedUntil = state.elapsedMs + spec.selfStunMs;
-    started?.(state, admission, plan);
+    started?.(state, admission, plan, context.player);
     state.revision += 1;
     return state;
   }

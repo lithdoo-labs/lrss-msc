@@ -17,10 +17,13 @@ import { attackFeedbackReactionActive } from "../../combat/player/attack-feedbac
 import { playerDynamicOrderKey } from "../field/world-depth-plan.mjs";
 
 /** Extend the existing shared preparation owner, preserving its key and all incoming/Use resources. */
-export function withAttackResources(manifest, inputContent, skillResources=[]) {
+export function withAttackResources(manifest, inputContent, skillResources=[], role) {
   const content = validatePlayerAttackContentPlan(inputContent);
   requireMob(manifest.tag === "ms-skill-resources", "expected existing shared skill manifest");
-  const all = [...manifest.data.resources, ...Object.values(content.skills).flatMap(s => Object.values(s.effects).flatMap(e => e.clip.frames)), ...content.glyphs,
+  // Combat can resolve every preset, but the visual cache belongs to the equipped role.
+  const ids = role?.forms && new Set(Object.values(role.forms).flatMap(form => Object.values(form.bindings)));
+  const skills = ids ? [...ids].map(id => content.skills[id]).filter(Boolean) : Object.values(content.skills);
+  const all = [...manifest.data.resources, ...skills.flatMap(s => Object.values(s.effects).flatMap(e => e.clip.frames)), ...content.glyphs,
     ...skillResources.map(({width,height,...resource})=>({width,height,resource}))];
   const resources = [...validateSkillResources({ resources: all.map(skillImage) }).values()];
   return freezeDeep(structuredClone({ ...manifest, data: { resources } }));
@@ -53,7 +56,7 @@ export function createAttackFeedbackProjection(inputContent) {
         presentation: Object.freeze({ sceneEpoch: state.sceneEpoch, effectKey: key }) });
       next.set(key, data);
       const node = effectRenderNode({ key, worldX: mobDecimalAttr(record.anchor.worldX), worldY: mobDecimalAttr(record.anchor.worldY),
-        rank: 1, facing: record.facing, timing: presentationTimingAttrs(clip, record.ageMs), clip, presentation: data.presentation });
+        rank: 1, facing: record.facing, timing: presentationTimingAttrs(clip, record.ageMs), clip, alpha:track.alpha, presentation: data.presentation });
       projected.nodes.push(Object.freeze({ ...node, data }));
       projected.dynamics.push({ key, orderKey: attachedEffectOrderKey(owner,
         { relation: "after", castSerial: record.castSerial, componentIndex: targetComponentBase + componentIndex }) });

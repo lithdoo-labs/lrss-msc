@@ -58,12 +58,43 @@ const field = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
 const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub/free-market-field.json')));
 const viewport = {width: 1000, height: 700};
 
+test('three mage spells use one configured hit, including overlapping boss boxes and stale locks', () => {
+  for (const [role, id, deadline, cap] of [['ice-lightning','2211003',900,1],['fire-poison','2111002',300,6],['blaze-wizard','12101006',720,6]]) {
+    const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === role);
+    const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
+    assert.equal(set.buttons.leftBumper,id);
+    const spell = set.definitions[id];
+    assert.deepEqual(spell.level,{mobCount:cap});
+    for (const dir of [-1,1]) {
+      const movement = {worldX:0,worldY:0,facing:dir<0?'left':'right',grounded:true,simulationTimeMs:0};
+      const pool = Array.from({length:8}, (_,i) => {
+        const worldX = dir * (50+10*i);
+        const body = {left:worldX-8,right:worldX+8,top:-60,bottom:0};
+        return {key:'boss'+i,active:true,alive:true,worldX,body,spawnedAt:1,...(!i && {hitBoxes:[body,body]})};
+      });
+      for (const stale of [false,true]) {
+        const requests = [];
+        const cast = admitSkill(initialSkills(),spell,movement,0,pool);
+        const receivers = stale ? [{...pool[0],spawnedAt:2},...pool.slice(1)] : pool;
+        const combat = {receivers,evaluate:()=>3141};
+        const before = stepSkills(cast,movement,1,deadline-20,requests,combat);
+        assert.equal(requests.length,0);
+        stepSkills(before,{...movement,simulationTimeMs:deadline-20},1,spell.body.durationMs,requests,combat);
+        assert.equal(requests.length,1);
+        assert.equal(requests[0].atMs,deadline);
+        assert.deepEqual(requests[0].targets.map(t=>t.key),pool.slice(Number(stale),cap).map(t=>t.key));
+        for (const target of requests[0].targets) assert.deepEqual(target.damage,[3141]);
+      }
+    }
+  }
+});
+
 test('original hub physics and four level 30 skills on five maps with configurable encounters', async () => {
   for (const key of ['footholdCollisionPlan', 'ropeCollisionPlan', 'movementConfig', 'mapEnvironment']) assert.deepEqual(field[key], original[key]);
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  assert.equal(payload.content.filter(e => e.kind === 'record').length, 7);
+  assert.equal(payload.content.filter(e => e.kind === 'record').length, 10);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -97,6 +128,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const brawler = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
   const cues = Object.values(JSON.parse(Buffer.from(brawler.body, 'base64')).set.sounds);
   assert.equal(cues.length, 14);
+  for (const id of ['ice-lightning','fire-poison','blaze-wizard']) {
+    const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
+    cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
+  }
+  assert.equal(cues.length, 21);
   assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],
@@ -394,7 +430,7 @@ test('both brawler forms keep selected speed and jump on entry, live edits and c
     host.setMovementSettings({speed: 110, jump: 105});
     assert.equal(host.state, transformed);
     assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 137.5);
-    assert.equal(host.state.skills.remainingMs, transformed.skills.remainingMs - 160);
+    assert.equal('remainingMs' in host.state.skills, false);
     assert.equal(advancePlayer(host, {jumpPressed: true}).velocityY, -542.75);
     for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
     assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -542.75);
@@ -566,7 +602,7 @@ test('brawler switches in place, keeps a live form across portals and resets it 
     const next = await prepareTravel(content, market.field, portal, 'right', signal, null, settings, morphed.skills);
     t.after(() => next.host.close());
     const state = next.host.publish({viewport, ticks: 1}, () => {});
-    assert.equal(state.skills.remainingMs, morphed.skills.remainingMs - 20);
+    assert.equal('remainingMs' in state.skills, false);
     assert.equal(state.root.children.find(n => n.key === field.player.nodeKey).children[0].tag, 'ms-morph');
     const valid = validateFieldTree(state.root);
     assert.ok(valid.ok, valid.detail);
@@ -624,7 +660,7 @@ test('brawler attacks use authored deadlines, one damage line per strike and no 
       return {key: String(i), worldX, alive: true, active: true, spawnedAt: 1,
         body: {left:worldX-3, right:worldX+3, top:-40, bottom:0}};
     });
-    const initial = {...initialSkills(set.forms), form:skill.form, remainingMs:120000};
+    const initial = {...initialSkills(set.forms), form:skill.form};
     const cast = () => admitSkill(initial, skill, movement, 0, pool, [{x1:-400, x2:400, y1:0, y2:0}]);
     const requests = [];
     let state = cast();
@@ -645,7 +681,7 @@ test('brawler attacks use authored deadlines, one damage line per strike and no 
     pool[0].spawnedAt++;
     stepSkills(first, movement, 1, skill.body.durationMs, retry, combat);
     assert.equal(retry.flatMap(r => r.targets).length, 1);
-    assert.equal(stepSkills({...again, remainingMs: 20}, movement, 1, 20, [], combat).form, 'normal');
+    assert.equal(stepSkills(again, movement, 1, 120020, [], combat).form, again.form);
   }
 });
 
@@ -835,7 +871,7 @@ test('all five scenes use the selected CMS079 parts, equipment and locomotion', 
   assert.deepEqual(report.initialAvatar.parts, parts);
   const pages = Object.entries(parts).map(([slot, id]) =>
     [id < 1000000 ? 'part' : 'equip', slot, String(id).padStart(8, '0'), 0].join('/'));
-  assert.deepEqual(payload.content.filter(e => e.namespace === 'resource.Avatar' && !e.key.startsWith('brawler/'))
+  assert.deepEqual(payload.content.filter(e => e.namespace === 'resource.Avatar' && /^(part|equip)\//.test(e.key))
     .map(e => e.key).sort(), pages.sort());
   const avatarOf = f => f.root.children.find(n => n.key === f.player.nodeKey).children[0];
   const avatar = avatarOf(field);

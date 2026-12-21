@@ -16,29 +16,29 @@ export function bindBossSkills(set, bodyFor) {
   const actionsByForm = Object.fromEntries(Object.keys(forms).map(form =>
     [form, Object.keys(bodyFor({form}).actions)]));
   const {version, id, revision} = set;
-  return registry.bindSet({version, id, revision, attacks, forms},
+  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport},
     {buttons: ['east', 'north', 'leftBumper', 'rightBumper'], actionsByForm});
 }
 
 export function initialSkills(forms, previous) {
   const state = {activeCast: null, effects: [], serial: 0, rush: null, rushReadyMs: 0, selfStunMs: 0};
   if (!forms) return state;
-  return {...state, form: previous?.form ?? 'normal', remainingMs: previous?.remainingMs ?? 0,
+  return {...state, form: previous?.form ?? 'normal',
     bodySerial: 0, reuse: previous?.reuse ?? {}, fadeMs: 0};
 }
 
-function changeBody(state, form, remainingMs, movement) {
+function changeBody(state, form, movement) {
   const id = movement.mode === 'climb' ? 'TransformOnLadder' : 'Transform';
-  return {...state, form, remainingMs, bodySerial: state.bodySerial + 1, fadeMs: 500,
+  return {...state, form, bodySerial: state.bodySerial + 1, fadeMs: 500,
     activeCast: null, effects: [{id, facing: movement.facing, elapsedMs: 0, endMs: 700}]};
 }
 
 export function admitCommand(state, command, movement, {field, receivers, canCast}) {
   if (state.activeCast || movement.mode === 'climb') return state;
-  if (command.kind === 'cancel') return changeBody(state, 'normal', 0, movement);
+  if (command.kind === 'cancel') return changeBody(state, 'normal', movement);
   if (!canCast) return state;
   if (command.kind === 'enter') {
-    return changeBody(state, command.target, field.skillSet.forms[command.target].stats.timeMs, movement);
+    return changeBody(state, command.target, movement);
   }
   if (command.kind !== 'attack') return state;
   return admitSkill(state, command.definition, movement, skillLimit(field, command.skillId), receivers,
@@ -70,6 +70,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   if (skill.form) state = {...state, reuse: {...state.reuse, [skill.id]: skill.body.durationMs + skill.extraReuseMs}};
   return {...state, serial, activeCast, selfStunMs: skill.id === '1311006' ? skill.level.y * 1000 : 0,
     effects: [...state.effects, {id: skill.id, facing, elapsedMs: 0, endMs: skill.effectEndMs,
+      serial, castOrigin:activeCast.origin,
       ...(activeCast.reach && {origin: activeCast.origin, columns: (activeCast.reach - 30) / 55})}]};
 }
 
@@ -84,7 +85,7 @@ function release(cast, movement, serial, epoch, tickStart) {
     ...(cast.skill.offsets && {punch: cast.skill.offsets[nodeIndex] * (left ? -1 : 1)}),
     atMs: tickStart + nodes[nodeIndex].atMs - cast.elapsedMs,
     rect: {left: x + (left ? l : -r), right: x + (left ? r : -l), top: y + t, bottom: y + b},
-    damagePercent: level.damage, maxTargets: level.mobCount, lines: level.attackCount ?? 1};
+    ...(level.damage !== undefined && {damagePercent:level.damage}), ...(area.ray && {ray:true}), maxTargets: level.mobCount, lines: level.attackCount ?? 1};
 }
 
 // One release describes an attack request, never a fabricated hit or damage result.
@@ -92,8 +93,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
   if (state.form) {
     const reuse = {};
     for (const [id, ms] of Object.entries(state.reuse)) if (ms > delta) reuse[id] = ms - delta;
-    state = {...state, reuse, fadeMs: Math.max(0, state.fadeMs - delta), remainingMs: Math.max(0, state.remainingMs - delta)};
-    if (state.form !== 'normal' && !state.remainingMs) return changeBody(state, 'normal', 0, movement);
+    state = {...state, reuse, fadeMs: Math.max(0, state.fadeMs - delta)};
   }
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
   if (!state.activeCast && !state.effects.length) return state;

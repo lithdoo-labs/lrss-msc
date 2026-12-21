@@ -114,7 +114,7 @@ const driveCombatTick = createPhaseDriver({
     },
   ],
   finish({draft,avatar,execution,source,control,outgoing,nextOrdinary}) {
-    const dispelMorph=control.dispelReleased && avatar.read('bodyKind')==='morph';
+    const dispelMorph=control.dispelReleased && avatar.read('bodyKind')==='morph' && avatar.read('attack').presentation.morphRemainingMs !== null;
     const nextAttack=dispelMorph ? execution.write('dispel') : outgoing.owner;
     const result={...control,dispelMorph,state:dispelMorph ? resetIncomingHitContext(source.state,{kind:'body'}) : source.state,
       movement:source.movement,outcome:source.outcome,reason:source.reason,ordinary:nextOrdinary,

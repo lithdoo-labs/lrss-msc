@@ -90,9 +90,9 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
   }
   const previous = manifests && playerCost(manifests.previous), current = manifests && playerCost(manifests.current);
   // Only the equipped role crosses a portal. Budget the larger value in each dimension.
-  if (manifests?.dragon) {
-    const dragon = playerCost(manifests.dragon);
-    for (const k of Object.keys(current)) current[k] = Math.max(current[k],dragon[k]);
+  for (const frames of manifests?.variants ?? []) {
+    const cost = playerCost(frames);
+    for (const k of Object.keys(current)) current[k] = Math.max(current[k],cost[k]);
   }
   function replacePlayer(cost) {
     if (!current) return cost;

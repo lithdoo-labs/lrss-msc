@@ -1,3 +1,4 @@
+import {teleport} from '../../../../../src/simulation/movement/teleport.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
 import { FORM_BUTTONS, resolveSkillCommand, canUseFormCommand } from './form-skills.mjs';
 import { avatarBodyContext } from './avatar-execution-writes.mjs';
@@ -8,7 +9,12 @@ import { admitPlayerAttack, cancelPlayerAttackRuntime } from '../combat/player/p
 export function avatarSkillWrites(host) {
   return {
     applyAdmission(admission) {
-      applyAdmission(host.presentation, admission, host.skillPlan, avatarBodyContext(host.fieldState));
+      const context = avatarBodyContext(host.fieldState);
+      if (host.skillPlan.effects?.[admission.skillId]?.tracks?.some(t => t.particle)) {
+        const {worldX, worldY} = host.fieldState.player;
+        context.player = {worldX, worldY};
+      }
+      applyAdmission(host.presentation, admission, host.skillPlan, context);
     },
     admitAttack(selection) {
       const {attackOwner,combat,presentation,sceneGate,fieldState}=host;
@@ -46,6 +52,14 @@ export function createAvatarSkillAdmission(host) {
       fieldLimit:activePlan.mapEnvironment?.fieldLimit ?? 0,
     });
     if (!admission.accepted) return Boolean(command);
+    if (command?.kind === 'teleport') {
+      const landing = teleport(host.movement, host.intent, command.range, activePlan);
+      if (landing) {
+        host.land(landing, command.skillId);
+        host.skillAccepted?.(command.skillId, presentation.effectSerial);
+      }
+      return true;
+    }
     const selection = command && attacking && host.attackOwner
       ? planMapAttack(host.runtime,host.attackOwner.state,admission,fieldState.player) : undefined;
     if (selection === null) return true;

@@ -1,8 +1,10 @@
+import {particleClip} from '../../../../../src/simulation/skills/skill-particles.mjs';
+import {effectOpacity} from '../../../../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 
 export function hitEffects(state, set, request, boss) {
   const id = 'hit' + request.id;
-  if (!set.sounds?.[id] || (request.nodeIndex && !set.definitions[request.id].targetsAt)) return state;
+  if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && !set.definitions[request.id].targetsAt)) return state;
   const endMs = Math.max(...set.tracks.filter(t => t.id === id).map(t => t.endMs));
   const effects = [...state.effects];
   for (const target of request.targets) {
@@ -14,25 +16,29 @@ export function hitEffects(state, set, request, boss) {
   return {...state, effects};
 }
 
-export function projectTracks(tracks, hosts, state, movement, add, boss) {
+export function projectTracks(tracks, hosts, state, movement, add, boss, scene) {
   tracks.forEach((track, i) => {
-    const {key, data: {clip}} = hosts[i];
-    const active = state.effects.findLast(effect => effect.id === track.id && effect.lane === track.lane &&
+    const {key, data} = hosts[i];
+    const matches = effect => effect.id === track.id && effect.lane === track.lane &&
       (!track.column || effect.columns > track.column) &&
-      effect.elapsedMs >= track.startMs && effect.elapsedMs < track.endMs);
+      effect.elapsedMs >= track.startMs && effect.elapsedMs < track.endMs;
+    const active = track.particle ? state.effects.filter(matches)[track.copy] : state.effects.findLast(matches);
     if (!active) return add({key, attrs: {set: {visible: 'false'}}});
     const elapsed = active.elapsedMs - track.startMs;
-    const {frameIndex, elapsedWithinFrame} = seekClipPresentation(clip, elapsed);
-    const {a0 = 255, a1 = a0} = track.alpha?.[frameIndex] ?? {};
-    const opacity = Math.round(a0 + (a1 - a0) * elapsedWithinFrame / clip.frames[frameIndex].durationMs);
-    let {worldX, worldY} = active.origin ?? movement;
+    const {particle} = track;
+    const clip = data.clip;
+    const change = particle && scene.get(key).data.clip.particles?.serial !== active.serial;
+    const {frameIndex} = seekClipPresentation(clip, elapsed);
+    const opacity = effectOpacity(clip, track.alpha, elapsed);
+    let {worldX, worldY} = particle ? active.castOrigin : active.origin ?? movement;
     if (active.target) {
       const mob = boss.mobs.find(m => m.key === active.target && m.spawnedAt === active.spawnedAt);
       if (!mob?.body || mob.retired) return add({key, attrs: {set: {visible: 'false'}}});
       worldX = Math.round((mob.body.left + mob.body.right) / 2);
       worldY = Math.round((mob.body.top + mob.body.bottom) / 2);
     }
-    add({key, attrs: {set: {visible: 'true', facing: active.facing, opacity: String(opacity),
+    add({key, ...(change && {data:{set:{clip:particleClip(clip, particle, active.serial)}}}),
+      attrs: {set: {visible: 'true', facing: particle ? 'left' : active.facing, opacity: String(opacity),
       'world-x': String(worldX), 'world-y': String(worldY),
       'elapsed-ms': String(elapsed), 'frame-index': String(frameIndex)}}});
   });
