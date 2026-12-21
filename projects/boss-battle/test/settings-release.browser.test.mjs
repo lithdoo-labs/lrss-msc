@@ -40,8 +40,14 @@ test('pending settings survive offline restart, invalid values and storage failu
     return panel.evaluate(el => el.data);
   };
   const close = async () => {
+    const frozen = await page.locator('ms-world-item > ms-avatar').getAttribute('elapsed-ms');
     await press('Enter');
     await panel.waitFor({state: 'detached', timeout: 5000});
+    // The dialog is detached before the map frame resumes accepting controls.
+    await page.waitForFunction(before => {
+      const elapsed = document.querySelector('ms-world-item > ms-avatar')?.getAttribute('elapsed-ms');
+      return elapsed != null && elapsed !== before;
+    }, frozen, {timeout: 5000});
   };
   const snapshot = () => page.evaluate(() => [...document.querySelectorAll('ms-mob,ms-avatar')].map(el =>
     [el.parentElement.getAttribute('world-x'), el.parentElement.getAttribute('world-y'),

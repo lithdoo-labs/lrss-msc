@@ -40,6 +40,7 @@ import {projectObjFlowCameraUpdates} from '../../../src/presentation/components/
 import {DEFAULT_VIEWPORT_RANGE, resolveViewportFrame} from '../../../src/presentation/components/ms-viewport/src/layout.mjs';
 import {sha256} from '../scripts/content.mjs';
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
+import {checkMovementRoutes} from './movement-routes.mjs';
 import {freeMarketFrames, freeMarketRanks} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
@@ -319,6 +320,35 @@ test('the ship keeps its movement settings through a failed return and the marke
   assert.equal(advancePlayer(market.host, {ticks: 8, held: ['right']}).velocityX, 137.5);
   assert.equal(advancePlayer(market.host, {jumpPressed: true}).velocityY, -542.75);
 });
+
+for (const loadout of ['dragon-knight', 'brawler']) {
+  for (const [speed, jump] of [[100, 100], [140, 123]]) {
+    test(`five-map movement routes with ${loadout} at ${speed}/${jump}`, async t => {
+      const settings = {...createSettings(field.settings).active, loadout, speed, jump};
+      const original = createMapHost(field);
+      t.after(() => original.close());
+      const market = await prepareMarketChange(content, field, original.state, signal, settings);
+      await checkMovementRoutes(content, market, settings, viewport, signal);
+    });
+    test(`fixed skill displacement with ${loadout} at ${speed}/${jump}`, async t => {
+      const original = createMapHost(field);
+      t.after(() => original.close());
+      const settings = {...createSettings(field.settings).active, loadout, speed, jump};
+      const {host} = await prepareMarketChange(content, field, original.state, signal, settings);
+      t.after(() => host.close());
+      const brawler = loadout === 'brawler';
+      if (brawler) advancePlayer(host, {presses: ['east']});
+      const combat = {receivers: [dummy('target', 55)], evaluate: () => 1};
+      const start = host.state.movement.worldX;
+      const cast = advancePlayer(host, {combat, presses: [brawler ? 'rightBumper' : 'east']});
+      assert.equal(host.state.skills.activeCast.skill.id, brawler ? '5121007' : '1321003');
+      assert.equal(cast.worldX, start);
+      // Fist steps once at 750 ms. Rush consumes nine 30 ms steps after a hit.
+      for (let i = 0; i < 6; i++) advancePlayer(host, {combat, ticks: 8});
+      assert.equal(host.state.movement.worldX - start, brawler ? 14 : 179);
+    });
+  }
+}
 
 test('brawler switches in place, keeps a live form across portals and resets it on a loadout change', async t => {
   const settings = {...createSettings(field.settings).active, loadout: 'brawler'};

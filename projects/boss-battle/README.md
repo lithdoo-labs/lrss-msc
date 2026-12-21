@@ -276,7 +276,8 @@ npm run dev --workspace boss-battle
 - 单元测试核对初始角色、地形、NPC 时序、四组路线、重复访问的场景身份、落脚平台、按键条件和资源失败后的重试。
 - Chromium 从冷安装进入，检查键盘控制、竖屏和刷新，再从出生点实际走到四扇门，逐次进入和返回。每次返回检查坐标、NPC 数量和资源驻留数。祭台额外检查九体实际绘制、图层顺序和再次进场，首次进入与重进的耗时写入输出目录下 `acceptance.json` 的 `entryMs`。
 - [配置回归](../../docs/architecture/boss-battle-settings.md#7-分阶段推进)覆盖手柄与鼠标、战斗暂停、离线恢复和存储故障。运行浏览器测试前设置 `$env:BB_RELEASE='1'` 可将传送门、甲板和祭台的面板停留时间分别延长至一分钟。
-- 同源安装和升级回归使用 `node --test tests/delivery/pages-coexistence.test.mjs`，需要两个产品的 staging。
+- 单独复测两职业默认档和双满档的[五图路线](test/movement-routes.mjs)与技能位移，可在仓库根目录运行 `node --test --test-name-pattern="five-map movement|fixed skill displacement" projects/boss-battle/test/initialization.test.mjs`。
+- 同源安装和升级回归使用 `node --test tests/delivery/pages-coexistence.test.mjs`，需要两个产品的 staging。测试在同一浏览器中将 Boss Battle 调到双满档，分别测量两款游戏的跳高，验证 World Travel 仍使用默认属性。
 
 ## 构建与运行边界
 

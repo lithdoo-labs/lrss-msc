@@ -118,8 +118,10 @@ test('same-origin products retain active installations across refresh, update, i
     const worldId = await id(a), bossId = await id(b);
     assert.notEqual(worldId, bossId);
     await openBossSettings(b);
-    await b.locator('bb-settings .title').last().click();
-    await b.locator('bb-settings .selected .next').click();
+    const choices = {speed: 140, jump: 123, balrogCount: 4};
+    for (const label of ['移动速度上一项', '跳跃力上一项', '蝙蝠魔数量下一项']) {
+      await b.getByRole('button', {name: label}).click();
+    }
     await b.keyboard.press('Enter');
     await b.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.balrogCount === 4, SETTINGS_KEY);
     evidence.push({step: 'concurrent cold installation and refresh during install', worldId, bossId, records: await activeRecords(a, worldId, bossId)});
@@ -135,7 +137,8 @@ test('same-origin products retain active installations across refresh, update, i
     await ready(a);
     assert.equal(await id(a), worldId);
     assert.equal(await a.locator('bb-settings-launcher').count(), 0);
-    assert.equal(await a.evaluate(key => JSON.parse(localStorage.getItem(key)).balrogCount, SETTINGS_KEY), 4);
+    const persisted = await a.evaluate(key => JSON.parse(localStorage.getItem(key)), SETTINGS_KEY);
+    for (const [key, value] of Object.entries(choices)) assert.equal(persisted[key], value);
     assert.ok(!(await records(a)).some(row => row.installationId === orphan.installationId));
     const c = await context.newPage(); await c.goto(origin + '/pwa/boss-battle/', {waitUntil: 'domcontentloaded'}); await ready(c);
     const updatedId = await id(c); assert.notEqual(updatedId, bossId);
@@ -148,13 +151,33 @@ test('same-origin products retain active installations across refresh, update, i
     await c.reload({waitUntil: 'domcontentloaded'}); await ready(c);
     assert.equal(await id(c), updatedId);
     await openBossSettings(c);
-    assert.equal(await c.locator('bb-settings').evaluate(el => el.data.active.balrogCount), 4);
+    assert.deepEqual(await c.locator('bb-settings').evaluate(el => el.data.active), persisted);
     await c.keyboard.press('Enter');
     await c.locator('bb-settings').waitFor({state: 'detached'});
     assert.equal(await a.evaluate(() => localStorage.getItem('coexistence-sentinel')), 'retained');
     assert.ok((await a.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => new URL(r.scope).pathname))).includes('/'));
     for (const page of [a, c]) {
       await page.bringToFront();
+      // Both games start on the same flat market floor. Only Battle may use the saved jump.
+      const floor = await page.locator('ms-world-item > ms-avatar').evaluate(el =>
+        Number(el.parentElement.getAttribute('world-y')));
+      await page.keyboard.press('KeyZ');
+      await page.waitForFunction(y => Number(document.querySelector('ms-world-item > ms-avatar')
+        .parentElement.getAttribute('world-y')) < y - 5, floor, {timeout: 5000});
+      const height = await page.evaluate(async floor => {
+        const player = document.querySelector('ms-world-item > ms-avatar').parentElement;
+        let peak = 0;
+        for (let frame = 0; frame < 240; frame++) {
+          const delta = floor - Number(player.getAttribute('world-y'));
+          if (delta === 0) return peak;
+          peak = Math.max(peak, delta);
+          await new Promise(requestAnimationFrame);
+        }
+        throw new Error('Player did not land in the market');
+      }, floor);
+      assert.ok(page === a ? height > 70 && height <= 78 : height > 110 && height <= 117,
+        'unexpected jump height on ' + page.url() + ': ' + height);
+      evidence.push({step: 'market jump', product: page === a ? 'world-travel' : 'boss-battle', height});
       await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
       assert.equal(await page.evaluate(() => document.querySelector('ms-scene-view')._data.mapId), '910000000');
     }

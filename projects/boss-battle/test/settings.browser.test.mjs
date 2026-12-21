@@ -8,6 +8,43 @@ import {createGameServer, prefix} from '../scripts/serve.mjs';
 
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
 
+test('touch edits survive rotation, closing and an offline reload at handheld dimensions', {timeout: 90000}, async t => {
+  const server = createGameServer();
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const landscape = {width: 548, height: 335};
+  const page = await browser.newPage({viewport: landscape, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true});
+  const panel = page.locator('bb-settings');
+  const open = async installation => {
+    await page.waitForFunction(status => document.documentElement.dataset.loomrealmOffline === status &&
+      document.querySelector('ms-viewport-frame')?.diagnostics().transition.phase === 'idle' &&
+      document.querySelector('ms-avatar')?.dataset.renderState === 'ready', installation);
+    await page.locator('bb-settings-launcher button').tap();
+    await panel.locator('dialog[open]').waitFor();
+  };
+  await page.goto('http://127.0.0.1:' + server.address().port + prefix);
+  await open('confirmed');
+  await panel.getByRole('button', {name: '移动速度上一项'}).tap();
+  assert.equal(await panel.locator('.selected .value').textContent(), '140%');
+  await page.setViewportSize({width: 335, height: 548});
+  await panel.getByRole('button', {name: '跳跃力上一项'}).tap();
+  await page.setViewportSize(landscape);
+  await page.waitForFunction(() => {
+    const form = document.querySelector('bb-settings').shadowRoot.querySelector('form');
+    const box = form.getBoundingClientRect(), row = form.querySelector('.selected .line').getBoundingClientRect();
+    return row.top >= box.top - 1 && row.bottom <= box.bottom + 1 && form.scrollWidth === form.clientWidth;
+  });
+  assert.equal(await panel.locator('.selected .value').textContent(), '123%');
+  await panel.locator('header button').tap();
+  await panel.waitFor({state: 'detached'});
+  await page.context().setOffline(true);
+  await page.reload();
+  await open('local');
+  assert.deepEqual(await panel.evaluate(el => [el.data.active.speed, el.data.active.jump]), [140, 123]);
+});
+
 test('Start pauses the map, shares controls with the mouse and applies saved choices on return', {timeout: 200000}, async t => {
   const server = createGameServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -47,6 +84,19 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await panel.locator('section.selected .value').filter({hasText: label}).waitFor({timeout: 3000});
     assert.equal(await panel.locator('section.selected .value').textContent(), label);
     assert.equal(await panel.locator('[aria-expanded=true]').count(), 1);
+  };
+  const visibleSelection = async label => {
+    await selected(label);
+    await panel.locator('.selected .line').evaluate(async line => {
+      const form = line.closest('form');
+      await Promise.all(form.getAnimations({subtree: true}).filter(a =>
+        a instanceof CSSTransition).map(a => a.finished.catch(() => {})));
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const box = form.getBoundingClientRect(), rect = line.getBoundingClientRect();
+      if (rect.top < box.top - 1 || rect.bottom > box.bottom + 1 || form.scrollWidth > form.clientWidth) {
+        throw new Error('Selection out of view: ' + line.textContent);
+      }
+    });
   };
   const output = resolve(projectRoot, '.work/settings');
   await mkdir(output, {recursive: true});
@@ -155,13 +205,17 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await selected('2 只');
     await page.setViewportSize({width: 360, height: 240});
     await page.keyboard.press('ArrowLeft');
-    await selected('1 只');
-    await page.waitForTimeout(300);
+    await visibleSelection('1 只');
     await page.screenshot({path: resolve(output, 'short.png')});
-    assert.ok(await panel.locator('.selected .line').evaluate(line => {
-      const box = line.closest('form').getBoundingClientRect(), rect = line.getBoundingClientRect();
-      return rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
-    }));
+    for (const label of ['拳手', '140%', '123%', '1/250', '1 只']) {
+      await pad(13);
+      await visibleSelection(label);
+    }
+    await pad(12);
+    await visibleSelection('1/250');
+    await pad(13);
+    await visibleSelection('1 只');
+    assert.deepEqual(await snapshot(), before);
     await page.keyboard.press('Enter');
     await waitClose();
     await page.setViewportSize({width: 960, height: 640});
