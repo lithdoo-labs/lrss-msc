@@ -3,7 +3,7 @@ import {verifyRenderResources} from '../../../../src/presentation/rendering/veri
 import {createMapHost, worldRanks} from './runtime.mjs';
 import {createBossPlayer} from './skill/player.mjs';
 import {configureEncounter} from '../game-settings/encounters.mjs';
-import {equipBrawler} from './skill/loadout.mjs';
+import {equipLoadout} from './skill/loadout.mjs';
 import {MARKET} from '../game-settings/settings.mjs';
 
 export function entrance(field, movement, event) {
@@ -87,9 +87,9 @@ function marketOutfit(source, target) {
 
 async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills, player) {
   const guard = player?.guard();
-  if (settings?.loadout === 'brawler') {
-    const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler', {signal});
-    target = equipBrawler(target, value);
+  if (settings?.loadout && settings.loadout !== 'dragon-knight') {
+    const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', settings.loadout, {signal});
+    target = equipLoadout(target, value);
   }
   // Player assets go through the loadout adapter. The core's deferred clips stay on demand.
   const sameMarket = source?.mapId === MARKET && target.mapId === MARKET;
@@ -113,7 +113,7 @@ async function prepareScene(content, source, target, movement, signal, priorInco
     const field = {...scene, root: prepared.fieldRoot};
     const sameSkills = source?.skillSet?.id === field.skillSet.id && source.skillSet.revision === field.skillSet.revision;
     const host = createMapHost(field, start, priorIncoming, sameSkills ? priorSkills : undefined,
-      {...prepared, guard, owned: !player});
+      {...prepared, guard, sameMarket, owned: !player});
     return {field, host};
   } catch (error) {
     if (!player) owner.close();

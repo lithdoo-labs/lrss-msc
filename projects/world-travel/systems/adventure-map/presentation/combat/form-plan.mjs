@@ -1,3 +1,4 @@
+import {skillTracks} from '../../../../../../src/simulation/skills/skill-particles.mjs';
 import {canonicalJson} from '../../../../../../src/content/identity/canonical-json.mjs';
 import {validateMorphData,validateEffectData} from '../../../../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 import {FORM_ATTACKS,FORM_NAMESPACE,FORM_KEY,validateFormConfig,bindTravelSkills} from '../../avatar/form-skills.mjs';
@@ -49,7 +50,7 @@ export async function loadFormPlan(content,signal,stamp,avatar,base) {
     }
     validateMorphData({actions});
     forms[name] = {...form,actions,contact:buildPlayerContactPlan(rows,actions),
-      stats:{timeMs:level.time*1000,speed:level.speed,jump:level.jump}};
+      stats:{speed:level.speed,jump:level.jump}};
   }
   for (const [id,spec] of Object.entries(FORM_ATTACKS)) {
     const row = levels[id], clip = forms[spec.form].actions[spec.action];
@@ -83,48 +84,65 @@ export async function loadFormPlan(content,signal,stamp,avatar,base) {
 // can admit a cast, including after a portal prepares a new map session.
 export async function loadTravelLoadouts(content, signal, avatar, base) {
   const get = key => content.record('adventure', 'struct.AdventureLoadouts', key, {signal});
-  const [{value: preview}, {value: dragon}] = await Promise.all([get('preview'), get('dragon-knight')]);
-  const {set, equipment, locomotionActions} = dragon;
-  requireMob(isFormPlan(base) && equipment.id === 'dragon-knight' && set.id === equipment.id &&
+  const {value:preview} = await get('preview');
+  const attacks = {...base.attacks}, result = {};
+  const ids = Object.keys(preview).filter(id => id !== 'brawler');
+  const records = await Promise.all(ids.map(get));
+  const variants = records.map(({value}, i) => {
+    requireMob(value.set.id === ids[i], 'incorrect role');
+    return prepareVariant(value, preview, base, attacks);
+  });
+  const brawler = freezeDeep({...base, attacks});
+  result.brawler = {avatar, plan:brawler, equipment:preview.brawler.equipment, skills:{id:FORM_KEY, revision:base.stamp}};
+  for (const {id, ...variant} of variants) result[id] = variant;
+  for (const {plan} of Object.values(result)) {
+    freezeDeep(plan);
+    bindTravelSkills(plan);
+    admitted.add(plan);
+  }
+  return result;
+}
+
+function prepareVariant(preset, preview, base, attacks) {
+  const {set, equipment, locomotionActions} = preset;
+  requireMob(isFormPlan(base) && set.id === equipment.id &&
     preview[set.id].equipment.revision === equipment.revision && preview[set.id].skillSet.revision === set.revision,
     'inconsistent Travel loadout');
-  const actions = avatarActions(dragon.avatar);
-  for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing dragon pose');
-  const attacks = {...base.attacks}, effects = {}, specs = {};
-  const limits = {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
-  requireMob(set.tracks.length === dragon.effects.length, 'unmatched dragon effects');
+  const actions = avatarActions(preset.avatar);
+  for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing preset pose');
+  const effects = {}, specs = {};
+  const limits = {'ice-lightning':{'2211003':1},'fire-poison':{'2111002':6},'blaze-wizard':{'12101006':6}}[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
+  if (set.teleport) {
+    const move = set.tracks.find(t => t.id === set.teleport.id);
+    requireMob(move && !move.slots && set.teleport.range === 150, 'invalid teleport');
+    effects[set.teleport.id] = effect(move.clip.frames);
+  } else requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
     const {action, nodes, rank, level, area, body} = set.definitions[id];
     const lines = level.attackCount ?? 1;
     const duration = actions[action]?.frames.reduce((ms, f) => ms + f.durationMs, 0);
     requireMob(duration === body.durationMs && nodes.length === 1 && nodes[0].operation === 'release' &&
       nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (id === '1311001' ? 3 : 1),
-      'invalid dragon skill ' + id);
-    const tracks = [];
-    set.tracks.forEach(({id: owner, startMs, endMs, behind}, i) => {
+      'invalid preset skill ' + id);
+    const tracks = [], impacts = {};
+    skillTracks(set).forEach(({id: owner, startMs, endMs, behind, particle, alpha, clip:source}, i) => {
+      if (owner === 'hit' + id) impacts.hit = {...effect(source.frames), ...(alpha && {alpha})};
       if (owner !== id) return;
-      const {clip} = dragon.effects[i].data;
+      const clip = source ?? preset.effects[i].data.clip;
       validateEffectData({clip});
-      requireMob(startMs >= 0 && endMs > startMs, 'invalid dragon track');
-      tracks.push({clip, startMs, durationMs:endMs, relation:behind ? 'before' : 'after'});
+      requireMob(startMs >= 0 && endMs > startMs, 'invalid preset track');
+      tracks.push({clip, startMs, ...(particle && {particle}), ...(alpha && {alpha}), durationMs:endMs, relation:behind ? 'before' : 'after'});
     });
-    requireMob(tracks.length, 'missing dragon effects');
+    requireMob(tracks.length, 'missing preset effects');
     effects[id] = {tracks, durationMs:Math.max(...tracks.map(t => t.durationMs))};
     const times = [nodes[0].atMs];
     specs[id] = {action, nodes:times, form:'normal', extraReuseMs:0,
       groundOnly:id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
     attacks[id] = {action, nodeTimesMs:times, lines, maxTargets, level:rank, body:'avatar',
-      sourceFacing:'left', range:contactRectFromPoints(area.lt, area.rb), effects:{}};
+      sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
+      ...(area.ray && {ray:true}), effects:impacts};
   }
-  const brawler = freezeDeep({...base, attacks});
-  const plan = freezeDeep({...brawler, effects, transformEffects:{}, forms:{normal:{bindings:set.buttons, actions}}, specs,
-    stamp:set.revision, actions, locomotionActions, avatar:dragon.avatar});
-  for (const variant of [brawler, plan]) {
-    bindTravelSkills(variant);
-    admitted.add(variant);
-  }
-  return {
-    brawler:{avatar, plan:brawler, equipment:preview.brawler.equipment, skills:{id:FORM_KEY, revision:base.stamp}},
-    [set.id]:{avatar:dragon.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}},
-  };
+  const plan = {...base, attacks, effects, teleport:set.teleport, transformEffects:{},
+    forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
+  return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

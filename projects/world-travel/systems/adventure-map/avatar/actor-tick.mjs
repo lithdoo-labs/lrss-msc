@@ -13,7 +13,7 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
   const use=(state,work)=>handler.withAvatarWrites(writes(state),work);
   const ticket=combat.prepareTicks(count,prior=>{
     const previousBodyKey=body.activeBody.key;body=forkBody(body);
-    const expired=body.activeBody.kind==='morph'&&body.morphRemainingMs<=20;
+    const expired=body.activeBody.kind==='morph'&&body.morphRemainingMs!==null&&body.morphRemainingMs<=20;
     return use(body,write=>{
       if(expired)write.write('morph',field);
       stunned=Boolean(prior.stun) || body.stunnedUntil > body.elapsedMs;

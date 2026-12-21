@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {teleport} from '../../src/simulation/movement/teleport.mjs';
+import {drawParticles} from '../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
+import {particleBounds} from '../../src/presentation/components/ms-skill-visual/src/validate.mjs';
+import {particleClip, skillTracks} from '../../src/simulation/skills/skill-particles.mjs';
+import {effectOpacity} from '../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
+import {rayDistance} from '../../src/simulation/skills/ray.mjs';
+import {PlayerSkillRegistry} from '../../src/simulation/skills/skill-registry.mjs';
+
+const floor = (id,y1,x1=-400,x2=400,y2=y1) => ({id, layer:id, platform:id, x1,x2,y1,y2});
+const start = {grounded:true, mode:'stand', worldX:0,worldY:0, facing:'left', velocityX:88, velocityY:-2,
+  contact:{footholdId:1}};
+const land = (segments, intent={right:true}, mapEnvironment={}, state={}) =>
+  teleport({...start,...state},intent,150,{footholdCollisionPlan:{segments}, mapEnvironment});
+
+test('CMS079 book, ranks and clocks come from each reviewed skill', () => {
+  const read = name => JSON.parse(readFileSync(new URL('../../projects/shared/avatar-presets/'+name+'.json',import.meta.url)));
+  const {skills, hashes} = read('mage-evidence');
+  assert.equal(Object.keys(hashes).length,5);
+  assert.equal(Object.keys(skills).length,12);
+  assert.equal(skills['2211003'].book,'221.img');
+  assert.equal(skills['12111006'].book,'1211.img');
+  for (const {attack,teleport,reserved} of read('mages')) {
+    assert.equal(skills[teleport].rank,20);
+    assert.equal(skills[teleport].level.range,150);
+    for (const key of [attack,teleport,...reserved]) {
+      assert.ok(skills[key].sounds.Use.sha256 && skills[key].images > 0);
+      if (key.startsWith('121') && key !== teleport) assert.ok(skills[key].sounds.Hit);
+    }
+  }
+});
+
+test('the final authored fade uses frame-local time', () => {
+  const clip = {playback:{mode:'hold'},frames:[{durationMs:80},{durationMs:130}]};
+  const alpha = [null,{a0:255,a1:0}];
+  assert.equal(effectOpacity(clip,alpha,79),255);
+  assert.equal(effectOpacity(clip,alpha,80),255);
+  assert.equal(effectOpacity(clip,alpha,145),128);
+  assert.equal(effectOpacity(clip,alpha,209),2);
+});
+
+test('Explosion special emits six samples per interval in an expanding, stationary field', () => {
+  const clips = [580,580,350].map(durationMs => ({frames:[{durationMs}]}));
+  const particles = {id:'2111002',lt:[-200,-150],rb:[200,150],clips,start:150,interval:60,count:6,duration:900};
+  const tracks = skillTracks({tracks:[],particles});
+  assert.equal(tracks.length,1);
+  const [{clip,particle,startMs,endMs}] = tracks;
+  assert.equal(startMs,150);
+  assert.equal(endMs,1450);
+  const {w,h,left,top} = particle.waves[0];
+  assert.deepEqual([w,h,left,top],[67,50,-33,-65]);
+  assert.equal(particle.waves[1].w,151);
+  const cast = particleClip(clip,particle,1);
+  assert.deepEqual(cast,particleClip(clip,particle,1));
+  assert.notDeepEqual(cast,particleClip(clip,particle,2));
+  const {sprites} = cast.particles;
+  assert.equal(sprites.length,78);
+  assert.equal(new Set(sprites.map(s=>s.first)).size,3);
+  for (const [i,s] of sprites.entries()) {
+    const wave = particle.waves[Math.floor(i/6)];
+    assert.equal(s.at,60*Math.floor(i/6));
+    assert.ok(s.x >= wave.left && s.x < wave.left + wave.w);
+    assert.ok(s.y >= wave.top && s.y < wave.top + wave.h);
+  }
+  assert.throws(()=>skillTracks({tracks:[],particles:{...particles,interval:0}}));
+});
+
+test('batched particles keep per-frame origins, spawn order, late seeks and tails', () => {
+  const frames = [[150,5,8],[70,8,3],[100,2,0]].map(([durationMs,x,y])=>
+    ({durationMs,width:10,height:12,origin:[x,y]}));
+  const sprites = [{at:0,x:-4,y:8,first:0,end:2},{at:60,x:11,y:1,first:2,end:3}];
+  const clip = {frames,particles:{serial:1,sprites}};
+  const box = particleBounds(clip);
+  assert.deepEqual(box,{left:-12,top:0,width:31,height:17});
+  function paint(time) {
+    const draws = [];
+    const next = drawParticles({drawImage:(id,sx,sy,w,h,x,y)=>draws.push([id,x,y])},clip,box,time,[0,1,2]);
+    return [next,draws];
+  }
+  assert.deepEqual(paint(0),[60,[[0,3,0]]]);
+  assert.deepEqual(paint(150),[160,[[1,0,5],[2,21,1]]]);
+  assert.deepEqual(paint(160),[220,[[1,0,5]]]);
+  assert.deepEqual(paint(220),[Infinity,[]]);
+  assert.deepEqual(paint(80),[150,[[0,3,0],[2,21,1]]]);
+  sprites[1].x = 9000;
+  assert.throws(()=>particleBounds(clip),/budget/);
+  sprites[1].end = 4;
+  assert.throws(()=>particleBounds(clip),/particle end/);
+});
+
+test('horizontal movement uses a real foothold, stable ties, endpoints, bounds and a live anchor', () => {
+  for (const y of [79,80,81,-80,-81]) {
+    const landing = land([floor(1,0,-400,0),floor(2,y,150)],{up:true,right:true});
+    if (Math.abs(y)>80) {assert.equal(landing,null); continue;}
+    const {movement}=landing;
+    assert.equal('origins' in landing,false);
+    assert.deepEqual(movement.contact,{layer:2,platform:2,footholdId:2});
+    assert.equal(movement.velocityX,0);assert.equal(movement.velocityY,0);
+  }
+  assert.equal(land([floor(1,0,-400,0),floor(2,0,150,150,100),floor(3,5,100,400,35)]).movement.worldY,10);
+  assert.equal(land([floor(2,60),floor(3,-60)]).movement.layer,2);
+  assert.equal(land([floor(1,0,-400,160)]),null);
+  assert.equal(land([floor(1,0)],{left:true}).movement.worldX,-150);
+});
+
+test('vertical movement prefers the farthest valid platform, rejects invalid states without effects', () => {
+  for (const sign of [-1,1]) for (const distance of [149,150,151]) {
+    const intent = {up:sign<0,down:sign>0};
+    const result=land([floor(1,0),floor(2,sign*distance),floor(3,-sign*90)],intent);
+    assert.equal(result?.movement.worldY, distance>150 ? undefined : sign*distance);
+    assert.equal(land([floor(2,sign*60),floor(3,sign*140)],intent).movement.layer,3);
+  }
+  for (const intent of [{},{up:true,down:true},{left:true,right:true}]) assert.equal(land([floor(1,0)],intent),null);
+  for (const environment of [{fieldLimit:2},{swim:1}]) assert.equal(land([floor(1,0)],undefined,environment),null);
+  for (const state of [{grounded:false},{mode:'jump'},{mode:'climb'},{mode:'swim'},{seat:{}}])
+    assert.equal(land([floor(1,0)],undefined,{},state),null);
+  assert.equal(land([]),null);
+});
+
+test('teleport needs no attack definition and cannot shadow an attack or bind an invalid distance', () => {
+  const registry = new PlayerSkillRegistry();
+  const bind = range => registry.bindSet({version:1,id:'mage',revision:'one',attacks:[],
+    forms:{normal:{bindings:{east:'2201002',north:null}}},teleport:{id:'2201002',range,rank:20}},
+    {buttons:['east','north'],actionsByForm:{normal:['stand']}});
+  assert.deepEqual(bind(150).command('normal','east'),{kind:'teleport',skillId:'2201002',range:150});
+  assert.equal(bind(150).command('normal','north').kind,'blocked');
+  assert.throws(()=>bind(0));
+});
+
+test('lightning ray uses the nearest intersected edge of a receiver once, in either direction', () => {
+  const box=(left,right,top=-50,bottom=-10)=>({left,right,top,bottom});
+  const cast=(...boxes)=>rayDistance(0,-28,'right',300,boxes);
+  assert.equal(cast(box(180,210),box(30,90),box(20,35)),20);
+  assert.equal(cast(box(-30,-5),box(301,330),box(1,3,-27)),Infinity);
+  assert.equal(cast(box(300,330)),300);
+  assert.equal(rayDistance(0,-28,'left',300,[box(-60,-30),box(5,15)]),30);
+});

@@ -1,3 +1,5 @@
+import {rayDistance} from '../../../../../src/simulation/skills/ray.mjs';
+
 // The map owner supplies immutable receiver snapshots and a pure damage evaluator.
 // Selection and requests must not publish damage before the scene update commits.
 function overlaps(rect, target) {
@@ -26,9 +28,10 @@ export function lockTargets(request, receivers) {
   for (const target of receivers) {
     if (!target.active || !target.alive || target.invincible || target.fault || seen.has(target.key)) continue;
     if (target.allowedSkills?.length && !target.allowedSkills.includes(request.id)) continue;
-    const hit = target.hitBoxes ? closestHit(request, target.hitBoxes)
+    const hit = request.ray ? {vertical:0, distance:rayDistance(request.originX, request.rect.top,
+      request.facing, request.range, target.hitBoxes ?? [target.body])} : target.hitBoxes ? closestHit(request, target.hitBoxes)
       : overlaps(request.rect, target) && {distance: Math.abs(target.worldX - request.originX), vertical: 0};
-    if (!hit) continue;
+    if (!hit || !Number.isFinite(hit.distance)) continue;
     seen.add(target.key);
     selected.push({target, ...hit});
   }

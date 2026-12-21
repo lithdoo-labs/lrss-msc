@@ -21,7 +21,14 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
   assert.deepEqual(value.equipment, equipmentReference('brawler', value.avatar, value.locomotionActions));
   const keys = new Set();
   let active;
-  for (const id of ['dragon-knight', 'brawler', 'dragon-knight']) {
+  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard'];
+  // For each nonzero offset modulo five, visit every source once and return to the start.
+  const route = [ids[0]];
+  for (let offset=1; offset<ids.length; offset++) {
+    for (let i=1; i<=ids.length; i++) route.push(ids[(i*offset)%ids.length]);
+  }
+  for (const id of route) {
+    const preset = id === 'dragon-knight' ? field : (await content.record('adventure','struct.BossBattleLoadouts',id)).value;
     const saved = {...choices.saved, loadout: id, speed: 130, jump: 115};
     choices.remember(saved);
     const {configuration, body, movement} = handler.avatar;
@@ -61,20 +68,22 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     choices.arrived(next.field.mapId);
     const avatar = getBody(result.root);
     assert.equal(avatar.attrs.facing, result.movement.facing);
-    assert.equal(avatar.attrs.action, id === 'brawler' ? 'stand1' : 'stand2');
+    assert.equal(avatar.attrs.action, preset.locomotionActions.stand);
     assert.equal(keys.has(avatar.key), false);
     keys.add(avatar.key);
     assert.equal(next.host.configuration, handler.avatar.configuration);
-    assert.deepEqual(next.host.configuration.equipment, id === 'brawler' ? value.equipment : field.equipment);
+    assert.deepEqual(next.host.configuration.equipment, preset.equipment);
     assert.deepEqual(next.host.configuration.attributes, {speed: 130, jump: 115});
     assert.equal(next.host.configuration.skills.revision, next.field.skillSet.revision);
     assert.equal(result.repeatButton, null);
     assert.equal(result.skills.activeCast, null);
     const {combat} = handler.loadout;
-    const command = combat.bindings.command('normal', 'rightBumper');
-    assert.equal(command.skillId, id === 'brawler' ? '5001001' : '1311001');
+    const mage = next.field.skillSet.teleport;
+    const button = mage ? 'leftBumper' : 'rightBumper';
+    const command = combat.bindings.command('normal', button);
+    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : '1311001');
     assert.ok(combat.bodyFor(result.skills).geometry[command.definition.action][0].mainRect);
-    const press = () => next.host.publish({viewport, ticks: 1, held: ['rightBumper'], presses: ['rightBumper']}, () => {});
+    const press = () => next.host.publish({viewport, ticks: 1, held: [button], presses: [button]}, () => {});
     const cast = press();
     assert.equal(cast.skills.activeCast.skill, command.definition);
     const requests = [];
@@ -83,8 +92,40 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     }
     assert.equal(requests[0].id, command.skillId);
     assert.equal(requests[0].originX, result.movement.worldX);
+    if (id === 'fire-poison') {
+      const hosts = next.host.state.root.children.filter(n => n.tag === 'ms-effect' &&
+        n.data.clip.frames[0].resource.key.startsWith('skill/2111002/special/'));
+      assert.equal(hosts.length,2); // only the current cast and the previous tail can overlap
+      const visible = hosts.filter(n => n.attrs.visible === 'true');
+      assert.equal(visible.length,1);
+      assert.equal(visible[0].data.clip.particles.sprites.length,78);
+    }
     for (let i = 0; i < 10 && next.host.state.skills.activeCast; i++) next.host.publish({viewport, ticks: 8}, () => {});
-    assert.equal(press().repeatButton, 'rightBumper');
+    if (mage) {
+      for (const key of ['north','rightBumper']) assert.equal(combat.bindings.command('normal',key).kind,'blocked');
+      const before = next.host.state.movement;
+      const direction = before.worldX > 450 ? 'left' : 'right';
+      const input = {viewport, ticks:1, held:[direction,'east'], presses:['east']};
+      assert.throws(() => next.host.publish(input, () => {throw Error('reject landing');}), /reject landing/);
+      assert.equal(next.host.state.movement,before);
+      const moved = next.host.publish(input,()=>{});
+      assert.ok(Math.abs(moved.movement.worldX - before.worldX) >= 149);
+      assert.equal(moved.requests.length,0);
+      assert.equal(moved.repeatButton,null);
+      const flashes = moved.skills.effects.filter(e=>e.id===mage.id);
+      assert.equal(flashes.length,1);
+      assert.equal('origin' in flashes[0],false);
+      const following = next.host.publish({viewport, ticks:5, held:[direction]},()=>{});
+      assert.notEqual(following.movement.worldX, moved.movement.worldX);
+      for (const frame of [moved, following]) {
+        const visible = frame.root.children.filter(n => n.tag === 'ms-effect' && n.attrs.visible === 'true' &&
+          n.data.clip.frames[0].resource.key.startsWith('skill/Teleport/'));
+        assert.equal(visible.length,1);
+        assert.equal(Number(visible[0].attrs['world-x']),frame.movement.worldX);
+        assert.equal(Number(visible[0].attrs['world-y']),frame.movement.worldY);
+      }
+    }
+    assert.equal(press().repeatButton, button);
   }
 }
 
@@ -104,7 +145,7 @@ export async function checkSessionTravel(t, field, content, viewport) {
   const original = player.handler.loadout;
   const ship = await travel(start, settings.active);
   t.after(() => ship.host.close());
-  assert.equal(publish(ship.host).skills.remainingMs, morph.skills.remainingMs);
+  assert.equal('remainingMs' in publish(ship.host).skills, false);
   assert.equal(player.handler.loadout, original);
   assert.equal(ship.field.boss.event.count, 8);
   assert.equal(player.handler.avatar.body.form, 'super');
@@ -125,7 +166,14 @@ export async function checkSessionTravel(t, field, content, viewport) {
   assert.equal(player.handler.avatar.body.form, 'normal');
   assert.equal(retry.host.configuration.skills.id, 'dragon-knight');
   assert.deepEqual(retry.host.configuration.attributes, {speed: 110, jump: 105});
-  const altar = await prepareTravel(content, retry.field, retry.field.portals[1], 'left', signal, null, settings.active, null, player);
+  const choices = {...settings.active, loadout:'fire-poison'};
+  const changed = await prepareMarketChange(content, retry.field, retry.host.state, signal, choices, player);
+  t.after(() => changed.host.close());
+  const newState = publish(changed.host);
+  assert.equal(changed.host.configuration.skills.id, choices.loadout);
+  assert.equal(newState.incoming, retry.host.state.incoming);
+  const altar = await prepareTravel(content, changed.field, changed.field.portals[1], 'left', signal,
+    newState.incoming, choices, newState.skills, player);
   t.after(() => altar.host.close());
   publish(altar.host);
   assert.equal(altar.field.boss.event.hpDivisor, 3);

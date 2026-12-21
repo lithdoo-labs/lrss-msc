@@ -32,7 +32,7 @@ export const summonParts = summons.flatMap(templateId =>
 
 function compileSpells(field, levels) {
   const spells = {}, tracks = {};
-  for (const [binding, {visuals, ...rule}] of Object.entries(levels)) {
+  for (const [binding, {visuals, affectedPos, ...rule}] of Object.entries(levels)) {
     const [id, level] = binding.split('/').map(Number);
     const tracksForSkill = {};
     for (const [kind, frames] of Object.entries(visuals)) {
@@ -41,6 +41,7 @@ function compileSpells(field, levels) {
         resource: {namespace: 'resource.Effect', key: f.key, contentVersion: 'sha256:' + f.sha256}}));
       const loop = kind === 'affected' || kind === 'mob' || kind.startsWith('tile');
       tracksForSkill[kind] = {tag, duration: clip.reduce((n, f) => n + f.durationMs, 0)};
+      if (kind === 'affected' && affectedPos !== undefined) tracksForSkill[kind].pos = affectedPos;
       const register = name => {
         const key = 'altar:spell:' + name;
         tracks[name] = key;

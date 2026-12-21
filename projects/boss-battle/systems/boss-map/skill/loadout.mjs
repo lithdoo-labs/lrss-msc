@@ -1,18 +1,22 @@
+import {skillTracks} from '../../../../../src/simulation/skills/skill-particles.mjs';
 import {avatarReference} from '../../../../../src/presentation/projection/avatar-catalog.mjs';
 import {buildBodyVisualPlan} from '../../../../../src/presentation/projection/contact/body-visual-plan.mjs';
 import {prepareEquippedAvatar, projectAvatarBody} from '../../../../../src/presentation/appearance/avatar-equipment.mjs';
 
 // Replace the player slice before binding the scene epoch. Boss, map and NPC nodes stay intact.
-export function equipBrawler(field, {avatar, locomotionActions, set, equipment}) {
+export function equipLoadout(field, {avatar, locomotionActions, set, equipment}) {
   const children = field.root.children.filter(n => !n.key.startsWith('use:'))
     .map(n => n.key === field.player.nodeKey ? {...n, children: [avatar]} : n);
   const tracks = [];
-  for (const {clip, slots, ...track} of set.tracks) {
-    for (let lane = 0; lane < (slots ?? 1); lane++) {
-      children.push({key: 'use:brawler:' + tracks.length, tag: 'ms-effect', children: [], data: {clip},
+  for (const {clip, slots, ...track} of skillTracks(set)) {
+    // One cast may still be fading when the next body action starts.
+    const copies = track.particle
+      ? Math.ceil((track.endMs - track.startMs) / set.definitions[track.id].body.durationMs) : 1;
+    for (let lane = 0; lane < (slots ?? copies); lane++) {
+      children.push({key: 'use:' + set.id + ':' + tracks.length, tag: 'ms-effect', children: [], data: {clip},
         attrs: {'world-x': '0', 'world-y': '0', 'frame-index': '0', 'elapsed-ms': '0',
           facing: 'left', opacity: '255', visible: 'false'}});
-      tracks.push(slots ? {...track, lane} : track);
+      tracks.push(track.particle ? {...track, copy:lane} : slots ? {...track, lane} : track);
     }
   }
   return {...field, root: {...field.root, children}, skillSet: {...set, tracks}, equipment, locomotionActions};

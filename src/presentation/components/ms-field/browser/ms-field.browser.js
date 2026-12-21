@@ -4065,6 +4065,34 @@ function validateMorphData(data) {
   return data;
 }
 
+// A particle effect references disjoint subclips in one retained frame table.
+// Bound its composite surface before the renderer allocates a canvas.
+function particleBounds({particles, frames}) {
+  const {sprites, serial} = particles;
+  integer(serial, "particle serial", 0, Number.MAX_SAFE_INTEGER);
+  if (!Array.isArray(sprites) || !sprites.length || sprites.length > 256) fail("invalid particle count");
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  let previous = 0;
+  for (const {at, first, end, x, y} of sprites) {
+    previous = integer(at, "particle start", previous, SKILL_VISUAL_LIMITS.maxDurationMs);
+    integer(first, "particle first", 0, frames.length - 1);
+    integer(end, "particle end", first + 1, frames.length);
+    integer(x, "particle x", -SKILL_VISUAL_LIMITS.maxCoordinate, SKILL_VISUAL_LIMITS.maxCoordinate);
+    integer(y, "particle y", -SKILL_VISUAL_LIMITS.maxCoordinate, SKILL_VISUAL_LIMITS.maxCoordinate);
+    for (let i = first; i < end; i++) {
+      const {origin, width, height} = frames[i];
+      left = Math.min(left, x - origin[0]);
+      top = Math.min(top, y - origin[1]);
+      right = Math.max(right, x - origin[0] + width);
+      bottom = Math.max(bottom, y - origin[1] + height);
+    }
+  }
+  const width = right - left, height = bottom - top;
+  if (width > SKILL_VISUAL_LIMITS.maxDimension || height > SKILL_VISUAL_LIMITS.maxDimension ||
+      width * height > SKILL_VISUAL_LIMITS.maxPixels) fail("particle canvas exceeds budget");
+  return {left, top, width, height};
+}
+
 function validateEffectData(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) fail("ms-effect data must be an object");
   if (!data.clip || Object.keys(data).some((key) => key !== "clip" && key !== "presentation")) fail("ms-effect data must contain clip and optional presentation");
@@ -4075,6 +4103,7 @@ function validateEffectData(data) {
       || !Number.isSafeInteger(binding.sceneEpoch) || binding.sceneEpoch < 0) fail("ms-effect presentation is invalid");
   }
   clip(data.clip, "clip", true);
+  if (data.clip.particles !== undefined) particleBounds(data.clip);
   if (measureJsonBytes(data) > SKILL_VISUAL_LIMITS.maxDataBytes) fail("ms-effect data budget exceeded");
   return data;
 }

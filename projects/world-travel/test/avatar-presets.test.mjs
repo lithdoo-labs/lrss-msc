@@ -25,7 +25,8 @@ const records = Object.fromEntries(pack.entries.filter(e => e.namespace === sett
 const installed = Object.fromEntries(payload.content.filter(e => e.namespace === settings.namespace)
   .map(e => [e.key, JSON.parse(Buffer.from(e.body, 'base64'))]));
 const {'preview-all': preview, ...additional} = records;
-const presets = {'dragon-knight':installed['dragon-knight'], ...additional};
+const {preview: installedPreview, ...playable} = installed;
+const presets = {...playable, ...additional};
 const resources = pack.entries.filter(e => e.kind === 'resource');
 const keyOf = e => e.namespace + '/' + e.key;
 
@@ -39,7 +40,7 @@ test('Travel preset compilation has no imports from Boss Battle', async () => {
 
 test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
   assert.equal(pack.source, source.steps.product.payloadSha256);
-  assert.deepEqual(Object.keys(presets).sort(), ['brawler', 'dragon-knight']);
+  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'dragon-knight', 'fire-poison', 'ice-lightning']);
   const {actor, forms, skills} = preview.brawler;
   assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
   assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
@@ -117,6 +118,10 @@ test('Travel panel and subsystem build independently and preview both outfits in
     }, count, {timeout: 5000});
   }
   await checkPreview('stand1', 8);
+  for (let i = 0; i < 3; i++) {
+    await panel.locator('.next').first().click();
+    await checkPreview('stand1', 2);
+  }
   await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);
   await panel.locator('.next').first().click();

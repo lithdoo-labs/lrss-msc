@@ -388,7 +388,7 @@ export default defineSubsystem((scope) => ({
       const skillImages = plan => plan.mobPlan?.preparedImages?.filter(r=>r.namespace==='resource.MobSkill') ?? [];
       const skillManifest = (plan, role) => {
         const manifest = skillResourcesRenderNode(role);
-        return attackContent ? withAttackResources(manifest,attackContent,skillImages(plan)) : manifest;
+        return attackContent ? withAttackResources(manifest,attackContent,skillImages(plan),role) : manifest;
       };
       const prepareResourceDomain = (plan, epoch, fromMapId, token) => {
         const manifest = {...skillManifest(plan,skillPlan)};
@@ -455,7 +455,7 @@ export default defineSubsystem((scope) => ({
         const effects = phase.effects.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
           worldY:effect.origin?.worldY ?? nextField.player.worldY,rank:'1',
-          facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,
+          facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,alpha:effect.alpha,
           presentation:effect.presentation ?? {sceneEpoch,effectKey:effect.key},visible:effect.visible ?? true}));
         const skillEffects = projectCasterEffects(attackRuntime);
         for (const slot of [seal, stun, slow, ...playerEffects]) if (slot) skillEffects.push(
@@ -898,6 +898,26 @@ export default defineSubsystem((scope) => ({
 
       const skillAdmissionHost={
         onWallClock,publishPresentation,transition,
+        get movement(){ return lrss.movement; }, get intent(){ return movementIntent; },
+        land({movement}, skillId) {
+          const prior = {movement:lrss.movement, fieldState, effects:presentation.effects, serial:presentation.effectSerial};
+          const flash = {...skillPlan.effects[skillId], skillId, elapsedMs:0,
+            facing:movement.facing, key:'player:adventure:skill:e'+sceneEpoch+':fx'+(++presentation.effectSerial),
+            orderSerial:presentation.effectSerial};
+          try {
+            presentation.effects = [...prior.effects.filter(e => e.skillId !== skillId), flash];
+            lrss.movement = movement;
+            fieldState = applyMovementToFieldState(fieldState, movement);
+            publishPresentation();
+            jumpLatch = false;
+          } catch (error) {
+            presentation.effects = prior.effects;
+            presentation.effectSerial = prior.serial;
+            lrss.movement = prior.movement;
+            fieldState = prior.fieldState;
+            throw error;
+          }
+        },
         skillAccepted(skillId, serial) {
           if (sound) emitSounds(domain, [sound.cue('skill', 'player', skillId, serial)]);
         },
@@ -946,6 +966,7 @@ export default defineSubsystem((scope) => ({
             }
             if (presentation.activeCast) return;
             const upEdge = controlsUpEdgeFromEvent(event);
+            if (upEdge && skillPlan?.teleport && heldButtons.includes('east')) return;
             const portalConsumed = tryPortalTravel(upEdge);
             if (portalConsumed) {
               jumpLatch = false;

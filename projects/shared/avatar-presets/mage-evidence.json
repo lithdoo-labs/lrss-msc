@@ -1,0 +1,658 @@
+{
+  "hashes": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Effect.wz": "46702f06c45a3198c36d810aabc4241ad267ee30346f541b76d802b64078ad82"
+  },
+  "skills": {
+    "2211003": {
+      "book": "221.img",
+      "name": "落雷枪",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 24,
+        "mad": 170,
+        "mastery": 10
+      },
+      "actions": {
+        "magic1": [
+          {
+            "action": "shootF",
+            "frame": 1,
+            "delay": -900
+          },
+          {
+            "action": "swingO3",
+            "frame": 1,
+            "delay": 200
+          },
+          {
+            "action": "swingO3",
+            "frame": 2,
+            "delay": 200
+          }
+        ],
+        "shootF": [
+          {
+            "face": 1,
+            "delay": 300
+          },
+          {
+            "face": 1,
+            "delay": 150
+          },
+          {
+            "face": 1,
+            "delay": 250
+          }
+        ],
+        "swingO3": [
+          {
+            "face": 1,
+            "delay": 300
+          },
+          {
+            "face": 1,
+            "delay": 150
+          },
+          {
+            "face": 1,
+            "delay": 350
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "be750be211a9b7935997dcd6b7fca10115655e4e8a4517d1693ca46dbb547fd5",
+          "durationMs": 2207
+        }
+      },
+      "images": 21,
+      "digest": "71cfc988aa71262ef4a2a1604c33a49adb9fe0a79e124d1e4e8467ff49b86e28"
+    },
+    "2201002": {
+      "book": "220.img",
+      "name": "快速移动",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 13,
+        "range": 150
+      },
+      "actions": {},
+      "sounds": {
+        "Use": {
+          "sha256": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+          "durationMs": 1844
+        }
+      },
+      "images": 5,
+      "digest": "45efd39b93feb00abcedf84d219bbdbc99b811ce842e1431f2078a257133b6c2"
+    },
+    "2211002": {
+      "book": "221.img",
+      "name": "冰咆哮",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 50,
+        "mad": 90,
+        "mastery": 10,
+        "mobCount": 6,
+        "time": 2,
+        "lt": [
+          -200,
+          -150
+        ],
+        "rb": [
+          200,
+          150
+        ]
+      },
+      "actions": {
+        "magic2": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": -350
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": 350
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 350
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "24ef9bf5091f5a9e574a5b9b9195a238676bf19f479a5a3d38c3ec267ff6e4c8",
+          "durationMs": 1938
+        }
+      },
+      "images": 18,
+      "digest": "5feabc3cb0b9521ccabc79154ef6ea7f7f016b6564ff2915b1c574018cb5933c"
+    },
+    "2121005": {
+      "book": "212.img",
+      "name": "冰破魔兽",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 100,
+        "time": 160,
+        "mastery": 10,
+        "mad": 270,
+        "x": 3
+      },
+      "actions": {
+        "alert2": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": 200
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": 200
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 200
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "9313dafac833472cee23c6c22376355042173a5142d0ba546516f8450d92e6c7",
+          "durationMs": 2484
+        }
+      },
+      "images": 67,
+      "digest": "3e59b199f714e26f38d33233ad66b6374bce17e83851219d9adeacabf2367a2f"
+    },
+    "2111002": {
+      "book": "211.img",
+      "name": "末日烈焰",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 50,
+        "mad": 120,
+        "mastery": 10,
+        "lt": [
+          -200,
+          -150
+        ],
+        "rb": [
+          200,
+          150
+        ],
+        "mobCount": 6
+      },
+      "actions": {
+        "magic3": [
+          {
+            "action": "stand1",
+            "frame": 0,
+            "delay": -300
+          },
+          {
+            "action": "stand1",
+            "frame": 1,
+            "delay": 300
+          },
+          {
+            "action": "stand1",
+            "frame": 2,
+            "delay": 300
+          }
+        ],
+        "stand1": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "35b3cf046240413646c2a98dc409365dec39269be6e5f83094fbda53d7a93242",
+          "durationMs": 2923
+        }
+      },
+      "images": 41,
+      "digest": "a9839a7a0ad0775c53b2e004c4a2705d678f045ddd7d680ccabb41b885120bb9"
+    },
+    "2101002": {
+      "book": "210.img",
+      "name": "快速移动",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 13,
+        "range": 150
+      },
+      "actions": {},
+      "sounds": {
+        "Use": {
+          "sha256": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+          "durationMs": 1844
+        }
+      },
+      "images": 5,
+      "digest": "201d413f4cb6dc088f765c8c707fbe76af0db92502ec0843c4e34a35c34ef550"
+    },
+    "2111006": {
+      "book": "211.img",
+      "name": "火毒合击",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 22,
+        "mad": 150,
+        "mastery": 10,
+        "time": 40,
+        "prop": 70
+      },
+      "actions": {
+        "shoot6": [
+          {
+            "action": "shootF",
+            "frame": 0,
+            "delay": -480
+          },
+          {
+            "action": "shootF",
+            "frame": 1,
+            "delay": -160
+          },
+          {
+            "action": "shootF",
+            "frame": 2,
+            "delay": 260
+          }
+        ],
+        "shootF": [
+          {
+            "face": 1,
+            "delay": 300
+          },
+          {
+            "face": 1,
+            "delay": 150
+          },
+          {
+            "face": 1,
+            "delay": 250
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "085e88dce0a6f9b0f758aa14af353bc1e1e69df3de83c94075d240e97e3a30ed",
+          "durationMs": 2087
+        }
+      },
+      "images": 25,
+      "digest": "60fda74f7eb284789eda24eb14b1477e9d3965f6e63dac9f449bf887ad905980"
+    },
+    "2111003": {
+      "book": "211.img",
+      "name": "致命毒雾",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 50,
+        "mad": 90,
+        "mastery": 10,
+        "time": 40,
+        "prop": 70,
+        "lt": [
+          -200,
+          -150
+        ],
+        "rb": [
+          200,
+          150
+        ]
+      },
+      "actions": {
+        "alert3": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": -500
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": -500
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 500
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "5eeb6ac5c7410faf0ffc557ae80aea3b7bea673a52fc37b48f579cdd9c4c4c7e",
+          "durationMs": 2686
+        }
+      },
+      "images": 42,
+      "digest": "8d0ffda9feadfc04b7c2265cc8bc8565a7ba717eafd74c16c3ca20ae8bc71119"
+    },
+    "12101006": {
+      "book": "1210.img",
+      "name": "火柱",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 40,
+        "lt": [
+          -200,
+          -110
+        ],
+        "rb": [
+          200,
+          40
+        ],
+        "mobCount": 6,
+        "mastery": 10,
+        "mad": 80
+      },
+      "actions": {
+        "magic5": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": -720
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": 240
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 240
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "70c78225613f676b7b10ac7ae9b97b909186667e4481a663e698968061aaa7f4",
+          "durationMs": 2651
+        },
+        "Hit": {
+          "sha256": "98da746b50a80c45e4e66f8e59d32edbf6444e4af4811624ff73a730c40a7a4b",
+          "durationMs": 3429
+        }
+      },
+      "images": 44,
+      "digest": "720350620a57bd69e58456aa9228513f11f0a6a9cb458cb734f10e840cfc2c8b"
+    },
+    "12101003": {
+      "book": "1210.img",
+      "name": "快速移动",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 13,
+        "range": 150
+      },
+      "actions": {},
+      "sounds": {
+        "Use": {
+          "sha256": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+          "durationMs": 1844
+        }
+      },
+      "images": 5,
+      "digest": "d940d7a2bc68de1154a2b738a13506da0057dd26e2878e6672810d7e67985f5f"
+    },
+    "12111006": {
+      "book": "1211.img",
+      "name": "火风暴",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 26,
+        "mad": 140,
+        "mastery": 10,
+        "lt": [
+          -400,
+          -60
+        ],
+        "rb": [
+          0,
+          0
+        ],
+        "mobCount": 6
+      },
+      "actions": {
+        "firestrike": [
+          {
+            "action": "stabO1",
+            "frame": 0,
+            "delay": -60,
+            "move": [
+              6,
+              0
+            ]
+          },
+          {
+            "action": "stabO1",
+            "frame": 0,
+            "delay": -480,
+            "move": [
+              7,
+              0
+            ]
+          },
+          {
+            "action": "stabO1",
+            "frame": 1,
+            "delay": 60,
+            "move": [
+              -24,
+              0
+            ]
+          },
+          {
+            "action": "stabO1",
+            "frame": 1,
+            "delay": 60,
+            "move": [
+              -36,
+              0
+            ]
+          },
+          {
+            "action": "stabO1",
+            "frame": 1,
+            "delay": 60,
+            "move": [
+              -39,
+              0
+            ]
+          },
+          {
+            "action": "stabO1",
+            "frame": 1,
+            "delay": 120,
+            "move": [
+              -41,
+              0
+            ]
+          }
+        ],
+        "stabO1": [
+          {
+            "face": 1,
+            "delay": 350
+          },
+          {
+            "face": 1,
+            "delay": 450
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "202608228f8df8bd6b26899722fa7ab712e681db34eb62d621f180a865ef85fa",
+          "durationMs": 2275
+        },
+        "Hit": {
+          "sha256": "a5733754436a69988a8aa9f99b98b009519cfcb16ea760190e091f4a1b5c7eb0",
+          "durationMs": 2275
+        }
+      },
+      "images": 33,
+      "digest": "4d407b13090bd92487e4fc3946a719de87497e41a162fcbd303fe0b36551367f"
+    },
+    "12111005": {
+      "book": "1211.img",
+      "name": "火牢术屏障",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 50,
+        "mad": 80,
+        "mastery": 10,
+        "time": 40,
+        "prop": 80,
+        "lt": [
+          -200,
+          -250
+        ],
+        "rb": [
+          200,
+          30
+        ]
+      },
+      "actions": {
+        "flamegear": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": -630
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": -630
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 180
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "9d29bda9d07f50f5e53e327a7d3a114faaa952b82df6b8b66617b96ef6688782",
+          "durationMs": 3429
+        },
+        "Hit": {
+          "sha256": "47fb958178f657f56113100c30d9e7b28741df7ca426b46013b26a88f49c6e54",
+          "durationMs": 1385
+        }
+      },
+      "images": 52,
+      "digest": "9e3b50944f90576df74c8a53891d6ab43ff9778ee28910cb8733948a7945e4f4"
+    }
+  }
+}

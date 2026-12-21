@@ -90,7 +90,7 @@ test('all three forms resolve bumpers, consume forbidden swaps and only cancel o
   }
 });
 
-test('cross-map arrivals preserve remaining simulation time and cooldown, never a previous cast',()=>{
+test('cross-map arrivals preserve manual form and cooldown, never a previous cast',()=>{
   for (const key of ['east','north']) {
     const {press,plan}=fixture(), old=createPresentationState(2);
     press(old,key);
@@ -102,7 +102,7 @@ test('cross-map arrivals preserve remaining simulation time and cooldown, never 
     assert.deepEqual(old,copy);
     assert.equal(next.activeBody.morphId,old.activeBody.morphId);
     assert.notEqual(next.activeBody.key,old.activeBody.key);
-    assert.equal(next.morphRemainingMs,71000);
+    assert.equal(next.morphRemainingMs,null);
     assert.equal(next.morphJumpBonus,20);
     assert.equal(next.elapsedMs,0);
     assert.equal(next.reuseDeadlineBySkill[skillId],old.reuseDeadlineBySkill[skillId]-49000);
@@ -112,9 +112,12 @@ test('cross-map arrivals preserve remaining simulation time and cooldown, never 
     assert.equal(presentationPhase(next,{locomotion:'stand',plan}).bodyKind,'morph');
     assert.equal(press(next,'leftBumper').code,'reuse');
     assert.equal(press(next,'rightBumper').accepted,true);
-    tickMorph(next,71000,{plan});
+    tickMorph(next,240000,{plan});
+    assert.equal(next.activeBody.kind,'morph');
+    assert.ok(next.activeCast);
+    advanceBodyAction(next,{deltaMs:3000});
+    assert.equal(press(next,key).accepted,true);
     assert.equal(next.activeBody.kind,'avatar');
-    assert.equal(next.activeCast,null);
     endMorph(old,{plan});
     assert.equal(prepareBodyArrival(old,createBodyActionState(4)).activeBody.kind,'avatar');
   }

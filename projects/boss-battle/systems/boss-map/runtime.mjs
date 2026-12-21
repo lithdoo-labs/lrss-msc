@@ -13,14 +13,18 @@ import {deckDropLimit} from './deck.mjs';
 import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
+import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
 import {bindBossSkills, initialSkills, admitCommand, stepSkills} from './skill/skill-runtime.mjs';
-import {placeTracks, projectTracks, hitEffects} from './skill/skill-presentation.mjs';
+import {projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
 import {stepMovementForMap} from '../../../../src/simulation/movement/movement-step.mjs';
 import {createPlayerMovementConfig} from '../../../../src/simulation/movement/player-movement-config.mjs';
 import {movementIntentDuringSkillBody, movementIntentFromHeldForState} from '../../../../src/simulation/movement/movement-intent.mjs';
 import {cameraForViewport, stepCameraFollow} from '../../../../src/presentation/components/ms-field/src/camera.mjs';
-import {compareWorldOrder, playerWorldOrderKey} from '../../../../src/content/map/world-order.mjs';
+import {projectLocalPlayer} from '../../../../src/simulation/movement/local-player-projection.mjs';
+import {UNCONTACTED_LAYER} from '../../../../src/simulation/movement/movement-sim.mjs';
+import {planWorldRanks} from '../../../../src/presentation/projection/world-rank-plan.mjs';
+import {attachedEffectOrderKey, playerWorldOrderKey} from '../../../../src/content/map/world-order.mjs';
 import {presentationTimingAttrs} from '../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs';
 
 import {avatarActionFor as actionFor} from '../../../../src/simulation/avatar/avatar-equipment.mjs';
@@ -39,36 +43,38 @@ export function ambientNpcState(data, timeMs, sequence) {
     mediaPhaseMs: media?.phase ?? null, mediaFrame: media?.frame ?? null};
 }
 
-/** Same sparse rank allocation as the original, for this host's player, boss and ambient NPCs. */
 export function worldRanks(field, movement) {
-  const dynamics = [...field.npcOrderKeys, ...(field.boss?.slots ?? []), {key: field.player.nodeKey,
-    orderKey: playerWorldOrderKey({...field.player, layer: movement.layer, zM: movement.platform})}]
-    .sort((a, b) => compareWorldOrder(a.orderKey, b.orderKey));
-  const capacity = 2 ** Math.ceil(Math.log2(Math.max(4, dynamics.length))), width = capacity + 1;
-  const buckets = field.staticUnits.map(() => []); buckets.push([]);
-  for (const d of dynamics) {
-    let i = 0;
-    while (i < field.staticUnits.length && compareWorldOrder(field.staticUnits[i].lastOrderKey, d.orderKey) < 0) i++;
-    if (i < field.staticUnits.length && compareWorldOrder(d.orderKey, field.staticUnits[i].firstOrderKey) >= 0)
-      throw new Error('dynamic depth inside an unsplit static unit');
-    buckets[i].push(d.key);
-  }
-  const ranks = {};
-  buckets.forEach((keys, i) => {
-    keys.forEach((key, j) => { ranks[key] = String(width * i + j + 1); });
-    if (i < field.staticUnits.length) ranks[field.staticUnits[i].key] = String(width * (i + 1));
-  });
-  // These exits double as spawn points. Keep the light behind the avatar.
-  const exit = field.root.children.find(n => n.tag === 'ms-portal-visual');
-  if (exit) {
-    const playerRank = Number(ranks[field.player.nodeKey]);
-    for (const key of Object.keys(ranks)) {
-      if (Number(ranks[key]) >= playerRank) ranks[key] = String(Number(ranks[key]) + 1);
+  const player = projectLocalPlayer(field.player, movement);
+  // Before first contact, draw the falling player on the exit's authored layer.
+  const owner = playerWorldOrderKey(player.layer === UNCONTACTED_LAYER && field.arrivalLayer !== undefined
+    ? {...player, layer: field.arrivalLayer} : player);
+  const dynamics = [...field.npcOrderKeys, {key: player.nodeKey, orderKey: owner}];
+  const foreground = [];
+  const attach = (key, orderKey, componentIndex, behind = false) => {
+    dynamics.push({key, orderKey: attachedEffectOrderKey(orderKey, {
+      relation: behind ? 'before' : 'after', castSerial: 0, componentIndex,
+    })});
+  };
+  for (const slot of field.boss?.slots ?? []) {
+    dynamics.push({key: slot.key, orderKey: slot.orderKey});
+    let pose = 0;
+    for (const [id, key] of Object.entries(slot.effects)) {
+      if (id.endsWith(':pose')) attach(key, slot.orderKey, pose++);
+      else foreground.push(key);
     }
-    ranks[exit.key] = String(playerRank);
   }
-  if (field.skillSet) placeTracks(ranks, field.player.nodeKey, field.skillSet.tracks,
-    field.root.children.filter(node => node.tag === 'ms-effect' && node.key.startsWith('use:')));
+  const tracks = field.skillSet?.tracks ?? [];
+  if (tracks.length) {
+    const hosts = field.root.children.filter(n => n.tag === 'ms-effect' && n.key.startsWith('use:'));
+    tracks.forEach(({behind}, i) => attach(hosts[i].key, owner, i, behind));
+  }
+  let status = tracks.length;
+  for (const [tag, key] of Object.entries(field.boss?.tracks ?? {})) {
+    if (tag.endsWith(':affected')) attach(key, owner, status++);
+    else foreground.push(key);
+  }
+  // Keep the shared plan immutable. Encounter-specific layers belong to this scene.
+  const ranks = {...planWorldRanks({staticUnits: field.staticUnits, dynamics}).ranks};
   if (field.boss) {
     const {backdropKey} = field.boss.event;
     if (backdropKey) {
@@ -80,19 +86,9 @@ export function worldRanks(field, movement) {
       ranks[backdropKey] = String(before);
     }
     let next = Math.max(...Object.values(ranks).map(Number));
-    for (const slot of field.boss.slots) for (const key of Object.values(slot.effects)) ranks[key] = String(++next);
-    for (const key of Object.values(field.boss.tracks ?? {})) ranks[key] = String(++next);
+    for (const key of foreground) ranks[key] = String(++next);
     for (const key of field.boss.numbers) ranks[key] = String(++next);
     if (field.boss.incomingKey) ranks[field.boss.incomingKey] = String(++next);
-  }
-  if (field.boss?.tracks) {
-    for (const key of Object.keys(ranks)) ranks[key] = String(Number(ranks[key]) * 8);
-    for (const slot of field.boss.slots) {
-      let offset = 0;
-      for (const [id, key] of Object.entries(slot.effects)) {
-        if (id.endsWith(':pose')) ranks[key] = String(Number(ranks[slot.key]) + ++offset);
-      }
-    }
   }
   return ranks;
 }
@@ -109,7 +105,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   if (!prepared) handler.movement = start;
   let pending = prepared?.change;
   const movementConfig = createPlayerMovementConfig();
-  const contact = enterIncoming(field, priorIncoming);
+  // A market outfit change retains the scene's incoming-hit context and clocks.
+  const contact = prepared?.sameMarket ? priorIncoming : enterIncoming(field, priorIncoming);
   const bodyFor = prepared?.combat.bodyFor ?? playerBodies(field);
   const bindings = prepared?.combat.bindings ?? (set && bindBossSkills(set, bodyFor));
   function appearance(incoming, movement, skills, action, elapsedMs) {
@@ -152,7 +149,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         key => bindings.command(skills.form ?? 'normal', key)?.kind === 'attack');
     }
     for (let i = 0; i < ticks; i++) {
-      const previous = movement;
+      let previous = movement;
       if (boss?.ailments) boss = {...boss, ailments: stepAilments(boss.ailments, boss.time + 20,
         i === 0 && presses.includes('west'))};
       const external = ailmentPolicy(boss?.ailments ?? [], (boss?.time ?? 0) + 20);
@@ -164,6 +161,19 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
           const command = bindings.command(skills.form ?? 'normal', button);
           if (!command || command.kind === 'blocked') continue;
+          if (command.kind === 'teleport') {
+            if (!policy.canCast || skills.rush) continue;
+            const landing = teleport(movement, intent, command.range, field);
+            if (!landing) continue;
+            previous = movement = landing.movement;
+            const id = command.skillId;
+            const {endMs} = set.tracks.find(track => track.id === id);
+            const flash = {id, facing:movement.facing, elapsedMs:0, endMs};
+            skills = {...skills, serial:skills.serial + 1,
+              effects:[...skills.effects.filter(e => e.id !== id), flash]};
+            sounds.push(skillSound(field, skills, id));
+            break;
+          }
           const next = admitCommand(skills, command, movement, {field, canCast: policy.canCast,
             receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
           if (next === skills) continue;
@@ -259,12 +269,13 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       for (const [key, rank] of Object.entries(worldRanks(field, movement))) add({key, attrs: {set: {'stack-rank': rank}}});
     }
     add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
-    if (boss) projectSpells(boss, field.boss, bossNodes, add, movement);
-    if (boss) projectBoss(boss, field, bossNodes, add, current.boss);
-    if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss);
     const appearanceAttrs = appearance(incoming, movement, skills, action, elapsedMs);
+    const activeBody = bodyFor(skills);
+    if (boss) projectSpells(boss, field.boss, bossNodes, add, movement, activeBody.visual, appearanceAttrs.bodyAttrs);
+    if (boss) projectBoss(boss, field, bossNodes, add, current.boss);
+    if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss, scene);
     if (appearanceAttrs.hostAttrs) add({key: field.player.nodeKey, attrs: {set: appearanceAttrs.hostAttrs}});
-    const children = projectBody(scene, field, skills, bodyFor(skills), appearanceAttrs.bodyAttrs, add, prepared?.normalKey);
+    const children = projectBody(scene, field, skills, activeBody, appearanceAttrs.bodyAttrs, add, prepared?.normalKey);
     if (fighting) projectIncoming(incoming, current.incoming, field.boss, add);
     for (const host of root.children) {
       if (host.tag === 'ms-reactor' && host.data.frames.length > 1) {

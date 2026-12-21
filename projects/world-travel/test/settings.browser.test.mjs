@@ -6,7 +6,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips both roles only in the market and restores offline', {timeout: 240000}, async t => {
+test('installed Travel pauses for Start, equips five roles only in the market and restores offline', {timeout: 240000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -62,7 +62,7 @@ test('installed Travel pauses for Start, equips both roles only in the market an
   assert.equal(await panel.locator('.skill canvas').count(), 8);
   assert.equal(await panel.locator('section').count(), 3);
   const frozen = await pos();
-  await button(15);
+  await button(14);
   await panel.locator('.skill canvas').nth(3).waitFor({state:'attached'});
   assert.equal(await panel.locator('.skill canvas').count(), 4);
   await button(13);
@@ -149,6 +149,59 @@ test('installed Travel pauses for Start, equips both roles only in the market an
   await action('stand2');
   await open();
   assert.deepEqual(await state(), {market: true, active: restored, values: restored});
+  await close();
+  // With the network off, exercise each ordered pair once, returning to Dragon Knight
+  // after each cycle. Visit all three new actions on the first pass.
+  const ids = settings.fields[0].options.map(o => o.value);
+  assert.equal(ids.length, 5);
+  const poses = {'ice-lightning':'magic1','fire-poison':'magic3','blaze-wizard':'magic5'};
+  for (let offset=1; offset<ids.length; offset++) {
+    for (let step=1; step<=ids.length; step++) {
+      const id = ids[step*offset%ids.length];
+      await open();
+      assert.equal((await state()).active.loadout, ids[(step-1)*offset%ids.length]);
+      await panel.evaluate((el,n) => {
+        for (let i=0; i<n; i++) el.shadowRoot.querySelector('section .next').click();
+      },offset);
+      assert.equal((await state()).values.loadout,id);
+      assert.equal(await panel.locator('.skill canvas').count(),poses[id] ? 2 : id==='brawler' ? 8 : 4);
+      await close();
+      await ready(market);
+      await action(id==='dragon-knight'?'stand2':'stand1');
+      if (offset===1 && poses[id]) {
+        await page.keyboard.press('q', {delay:55});
+        await action(poses[id]);
+        if (id === 'fire-poison') await page.waitForFunction(() => {
+          const sparks = [...document.querySelectorAll('ms-effect[visible=true]')]
+            .filter(e => e._data?.clip?.frames[0].resource.key.startsWith('skill/2111002/special/'));
+          if (sparks.length !== 1 || sparks[0].dataset.renderState !== 'ready') return false;
+          const {sprites} = sparks[0]._data.clip.particles;
+          const canvas = sparks[0].shadowRoot.querySelector('canvas');
+          return sprites.length === 78 && new Set(sprites.map(s => s.y)).size > 1 &&
+            canvas.width > 300 && canvas.offsetWidth === canvas.width && canvas.offsetHeight === canvas.height;
+        }, null, {timeout:3000});
+        await action('stand1');
+        const [from] = await pos();
+        const direction = from > 500 ? 'ArrowLeft' : 'ArrowRight';
+        await page.keyboard.down(direction);
+        try {
+          await page.keyboard.press('KeyX', {delay:45});
+          await page.waitForFunction(from => {
+            const actor = document.querySelector('ms-avatar').parentElement;
+            const flashes = [...document.querySelectorAll('ms-effect[visible=true]')]
+              .filter(e => e._data?.clip?.frames[0].resource.key.startsWith('skill/Teleport/'));
+            return flashes.length === 1 && Math.abs(Number(actor.getAttribute('world-x')) - from) > 125 &&
+              ['world-x','world-y'].every(k => Number(actor.getAttribute(k)) === Number(flashes[0].getAttribute(k)));
+          }, from, {timeout:2500});
+        } finally {
+          await page.keyboard.up(direction);
+        }
+        await action('stand1');
+      }
+    }
+  }
+  await open();
+  assert.deepEqual((await state()).active, restored);
   await close();
   assert.deepEqual(errors, []);
 });

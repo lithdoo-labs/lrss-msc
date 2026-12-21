@@ -26,7 +26,7 @@ export function cancelPlayerAttackRuntime(owner, { numbers = false, runtime = nu
 
 export function stepPlayerAttackRuntime(session, owner, { presentation, player, eventSequence, atMs = presentation.elapsedMs + 20, morphExpired }) {
   const runtime = session.active.runtime;
-  const expired = morphExpired ?? (presentation.activeBody.kind === "morph" && presentation.morphRemainingMs <= 20);
+  const expired = morphExpired ?? (presentation.activeBody.kind === "morph" && presentation.morphRemainingMs !== null && presentation.morphRemainingMs <= 20);
   const changed = owner.bodyKey ? owner.bodyKey !== presentation.activeBody.key : presentation.activeBody.kind !== 'morph';
   const cancelled = !owner.dispelledCast && (expired || changed);
   let feedback = advanceAttackFeedback(owner.feedback, runtime, atMs);

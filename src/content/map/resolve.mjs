@@ -135,7 +135,7 @@ function stablePlacementId(mapId, group, sourceOrder) {
 /**
  * @param {object} facts from readMapFacts
  */
-export function resolveMapSceneWithLayout(facts, layout) {
+export function resolveMapSceneWithLayout(facts, layout, { portalLayers } = {}) {
   const {
     backLayoutUnsupportedMessage, backPresentation,
     objFlowUnsupportedMessage, OBJ_FLOW_POLICY, objRepeatBounds,
@@ -641,7 +641,7 @@ export function resolveMapSceneWithLayout(facts, layout) {
     // pt 2/4/7 loop every pv frame. A missing canvas delay is 120ms
     // (OpenMS 0043f768 pushes 0x78 before reading delay). pt 10/11 keep
     // portalStart, portalContinue, and portalExit as separate clips.
-    const sortKey = portalVisualSortKey(row.sourceOrder);
+    const sortKey = portalVisualSortKey(row.sourceOrder, portalLayers?.get(row.pn));
     const placement = Object.freeze({
       pn: row.pn,
       pt,

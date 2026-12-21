@@ -39,7 +39,7 @@ export async function buildMaps(gameRoot, hub, original, writeCatalog = false) {
   const actors = await json(resolve(gameRoot, 'npc.json'));
   hub = {...hub, portals: []};
   const fields = [hub], plans = {}, templates = {};
-  for (const {mapId, hubPortal, portal: name} of routes) {
+  for (const {mapId, hubPortal, portal: name, portalLayer} of routes) {
     const {reactor, exit} = source.maps[mapId];
     const reactors = [];
     if (reactor) {
@@ -50,9 +50,10 @@ export async function buildMaps(gameRoot, hub, original, writeCatalog = false) {
     const {mapEnvironment} = await readMapEnvironment(gameRoot, mapId);
     const altar = config.mapMonsters.some(m => m.mapId === mapId && m.kind === 'altar');
     const projection = await buildFieldProjection({mapId, gameRoot, reactors, viewport: {width: 1000, height: 700},
+      portalLayers: portalLayer === undefined ? undefined : new Map([[name, portalLayer]]),
       player: {worldX: exit.x, worldY: exit.y - 10},
       worldInsertionKeys: [...(altar ? [...altarParts, ...summonParts].map(p => p.orderKey) : []),
-        playerWorldOrderKey({layer: UNCONTACTED_LAYER, zM: 0, controllerFlag: false})]});
+        playerWorldOrderKey({layer: portalLayer ?? UNCONTACTED_LAYER, zM: 0, controllerFlag: true})]});
     const {map, fieldState: {player}} = projection;
     assert.ok(map.closure.ok, 'incomplete map ' + mapId);
     assert.equal(mapEnvironment.swim, 0);
@@ -67,6 +68,7 @@ export async function buildMaps(gameRoot, hub, original, writeCatalog = false) {
     assert.deepEqual([back.x,back.y], [exit.x,exit.y]);
     hub.portals.push(portal(original.portalLogicalIndex.entries, hubPortal, mapId, name));
     const field = {formatVersion: 1, mapId, sceneEpoch: 1, root, player, footholdCollisionPlan, ropeCollisionPlan,
+      ...(portalLayer !== undefined && {arrivalLayer: portalLayer}),
       mapEnvironment, locomotionActions: hub.locomotionActions, movementConfig: hub.movementConfig, portals: [back], npcOrderKeys: [],
       staticUnits: map.paintUnits.map(({stableId: key, firstOrderKey, lastOrderKey}) => ({key, firstOrderKey, lastOrderKey}))};
     if (actors[mapId].placements.length) {

@@ -292,6 +292,17 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
         }, null, {timeout: 5000});
       }
       assert.equal(await page.locator('ms-portal-visual').count(), 1);
+      const depth = await page.evaluate(() => {
+        const player = document.querySelector('ms-avatar').parentElement;
+        const portal = document.querySelector('ms-portal-visual');
+        const rail = [...document.querySelectorAll('ms-map-batch')].find(n =>
+          n._data.sprites.pages['obj/vehicle/ship/ossyria/12/0']);
+        return [player, portal, rail].filter(Boolean).map(node =>
+          [Number(node.getAttribute('stack-rank')), Number(getComputedStyle(node).zIndex)]);
+      });
+      for (const [rank, painted] of depth) assert.equal(painted, rank, id);
+      assert.ok(depth[1][1] > depth[0][1], id + ' portal must cover the player');
+      if (id === '200090010') assert.ok(depth[2][1] > depth[1][1], 'ship rail must cover the portal');
       assert.equal(await page.locator('ms-reactor').count(), npcCount);
       // The altar arms can start a non-interruptible attack 2400 ms after
       // spawning. Don't spend that window encoding another full-size PNG.

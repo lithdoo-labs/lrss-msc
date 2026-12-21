@@ -60,10 +60,11 @@ export async function buildMapProjection({
   cameraY = 0,
   viewport,
   worldInsertionKeys,
+  portalLayers,
   reactors,
 } = {}) {
   const facts = await readMapFacts({ mapId, fsdbRoot, gameRoot });
-  const scene = withReactors(resolveMapScene(facts), reactors);
+  const scene = withReactors(resolveMapScene(facts, { portalLayers }), reactors);
   const ordered = orderDrawables(scene);
   assertStrictlyIncreasingOrder(ordered);
   const paintUnits = planPaintUnits(ordered, scene, budget, { worldInsertionKeys });

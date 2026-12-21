@@ -1,3 +1,4 @@
+import {affectedAnchor} from '../../../../../src/presentation/projection/effect-anchor.mjs';
 import {applyAilment} from '../../../../../src/simulation/actor/ailments.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {roll} from './motion.mjs';
@@ -113,7 +114,7 @@ export function finishSpells(state, field, player) {
     const caster = state.mobs.find(m => m.key === owner);
     if (inRange(caster, plan.spells[key], player)) {
       state.visuals.push({tag: plan.spells[key].tracks.affected.tag, at: state.mist.at,
-        until: now + 20, x: player.worldX, y: player.worldY});
+        until: now + 20, mistBinding: key});
     }
   }
 }
@@ -157,7 +158,7 @@ export function walkSummon(m, field, player) {
   m.facing = dx < 0 ? 'left' : 'right';
 }
 
-export function projectSpells(state, plan, nodes, add, movement) {
+export function projectSpells(state, plan, nodes, add, movement, visual, bodyAttrs) {
   if (!plan.tracks) return;
   const active = new Map(state.visuals?.map(v => [v.tag, v]));
   function showBuffs(m, slot, buffs) {
@@ -184,10 +185,15 @@ export function projectSpells(state, plan, nodes, add, movement) {
     const core = state.mobs.find(m => m.part === 'core' && !vacant(m));
     if (core) showBuffs(core, 'arms', Object.values(armBuffs));
   }
-  for (const row of state.ailments) {
-    const tag = plan.spells[row.binding].tracks.affected.tag;
-    active.set(tag, {at: row.since, x: movement.worldX, y: movement.worldY - 65});
+  function showAffected(kind, binding, at) {
+    const track = plan.spells[binding].tracks.affected;
+    const anchor = affectedAnchor(kind, track, visual, bodyAttrs, movement);
+    active.set(track.tag, {at, x: anchor.worldX, y: anchor.worldY});
   }
+  for (const v of state.visuals ?? []) {
+    if (v.mistBinding) showAffected('mist', v.mistBinding, v.at);
+  }
+  for (const row of state.ailments) showAffected(row.kind, row.binding, row.since);
   for (const [tag, key] of Object.entries(plan.tracks)) {
     const v = active.get(tag);
     const age = v && state.time - v.at;

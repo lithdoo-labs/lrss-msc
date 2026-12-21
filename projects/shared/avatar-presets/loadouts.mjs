@@ -7,6 +7,7 @@ import {equipmentReference, sourceRoot} from './content.mjs';
 import {buildSkillContent, resourceEntry} from './skill-content.mjs';
 import {extractSkills, verifySkills} from './skill-input.mjs';
 import {compileSkills} from './skill-plan.mjs';
+import {buildMages} from './mages.mjs';
 import {compileBrawler} from './brawler.mjs';
 
 function travelRecord(payload, namespace, key) {
@@ -91,7 +92,10 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
     brawler: {parts, transparent, actor: idleActor(brawler),
       forms: config.forms, skills: brawlerSkills},
   };
-  const presets = {'dragon-knight': dragon, brawler};
+  const mages = await buildMages({root, parserRoot, player});
+  Object.assign(preview, mages.preview);
+  resources.push(...mages.resources);
+  const presets = {'dragon-knight': dragon, brawler, ...mages.presets};
   for (const [id, {equipment, set}] of Object.entries(presets)) {
     const item = preview[id];
     item.equipment = equipment;

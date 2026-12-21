@@ -1,3 +1,4 @@
+import {buildMages} from '../../../shared/avatar-presets/mages.mjs';
 import {buildDragonPreset} from '../../../shared/avatar-presets/loadouts.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -32,7 +33,8 @@ export async function buildFormSkills({gameRoot,parser,wzRoot,out}) {
     };
     const dragon = await buildDragonPreset({root: dir, parserRoot: parser, wzRoot, rank: 30,
       player: {nodeKey: 'player:adventure'}, native: 'brawler'});
-    return Object.assign(install, {icons, dragon});
+    const mages = await buildMages({root:dir, parserRoot:parser, wzRoot, player:{nodeKey:'player:adventure'}});
+    return Object.assign(install, {icons, dragon, mages});
   } finally {
     await rm(dir,{recursive:true,force:true});
   }

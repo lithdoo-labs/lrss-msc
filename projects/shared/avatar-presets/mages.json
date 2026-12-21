@@ -1,0 +1,69 @@
+[
+  {
+    "id": "ice-lightning",
+    "parts": {
+      "head": 12000,
+      "body": 2000,
+      "hair": 31370,
+      "face": 21001,
+      "weapon": 1372006,
+      "cap": 1002032,
+      "cape": 1102151,
+      "longcoat": 1051864,
+      "shoes": 1072186,
+      "eyeAcc": 1022014
+    },
+    "attack": "2211003",
+    "teleport": "2201002",
+    "reserved": [
+      "2211002",
+      "2121005"
+    ]
+  },
+  {
+    "id": "fire-poison",
+    "parts": {
+      "head": 12000,
+      "body": 2000,
+      "hair": 31990,
+      "face": 21001,
+      "weapon": 1702004,
+      "cap": 1004004,
+      "cape": 1102039,
+      "glove": 1082053,
+      "longcoat": 1052330,
+      "shield": 1092106,
+      "shoes": 1072922,
+      "eyeAcc": 1022014
+    },
+    "attack": "2111002",
+    "teleport": "2101002",
+    "reserved": [
+      "2111006",
+      "2111003"
+    ]
+  },
+  {
+    "id": "blaze-wizard",
+    "parts": {
+      "head": 12000,
+      "body": 2000,
+      "hair": 34380,
+      "face": 21001,
+      "weapon": 1372034,
+      "cap": 1004829,
+      "cape": 1102036,
+      "glove": 1082210,
+      "longcoat": 1052338,
+      "shield": 1092030,
+      "shoes": 1072012,
+      "eyeAcc": 1022056
+    },
+    "attack": "12101006",
+    "teleport": "12101003",
+    "reserved": [
+      "12111006",
+      "12111005"
+    ]
+  }
+]

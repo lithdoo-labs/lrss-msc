@@ -1,5 +1,5 @@
 [
-  {"hubPortal":"in01","mapId":"200090010","portal":"in00","label":"飞船甲板"},
+  {"hubPortal":"in01","mapId":"200090010","portal":"in00","portalLayer":1,"label":"飞船甲板"},
   {"hubPortal":"in02","mapId":"280030000","portal":"st00","label":"扎昆的祭台"},
   {"hubPortal":"in03","mapId":"220080001","portal":"st00","label":"时间塔的本源"},
   {"hubPortal":"in04","mapId":"230040420","portal":"out00","label":"皮亚奴斯洞穴"}
