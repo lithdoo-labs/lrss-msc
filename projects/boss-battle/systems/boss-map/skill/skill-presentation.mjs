@@ -1,16 +1,5 @@
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 
-// Reserve consecutive ranks around the player, keeping all existing world order intact.
-export function placeTracks(ranks, player, tracks, hosts) {
-  const at = Number(ranks[player]);
-  for (const key of Object.keys(ranks)) {
-    if (Number(ranks[key]) > at) ranks[key] = String(Number(ranks[key]) + tracks.length);
-  }
-  let below = at, above = at + tracks.filter(t => t.behind).length + 1;
-  ranks[player] = String(above - 1);
-  tracks.forEach((track, i) => { ranks[hosts[i].key] = String(track.behind ? below++ : above++); });
-}
-
 export function hitEffects(state, set, request, boss) {
   const id = 'hit' + request.id;
   if (!set.sounds?.[id] || (request.nodeIndex && !set.definitions[request.id].targetsAt)) return state;

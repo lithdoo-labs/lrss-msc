@@ -84,6 +84,7 @@ export async function buildFieldProjection(options = {}) {
     gameRoot: options.gameRoot,
     fsdbRoot: options.fsdbRoot,
     reactors: options.reactors,
+    portalLayers: options.portalLayers,
     budget: options.budget,
     viewport,
     worldInsertionKeys: options.worldInsertionKeys === undefined ? undefined : [...options.worldInsertionKeys,

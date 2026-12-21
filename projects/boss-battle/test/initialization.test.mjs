@@ -47,7 +47,7 @@ import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.m
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
 import {checkAvatarLoadout, checkSessionTravel} from './avatar-loadout.mjs';
-import {freeMarketFrames, freeMarketRanks} from '../../../tests/helpers/free-market-reference.mjs';
+import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
 import {decodePng, paintIcon} from '../../../tools/pwa/product-icon.mjs';
@@ -156,12 +156,11 @@ test('movement and depth match original Free Market rules; denied publication co
         {jumpPressed: jump && !intent.down, jumpHeld: intent.jump, dropPressed: jump && intent.down, fieldLimit: field.mapEnvironment.fieldLimit ?? 0});
       host.publish({viewport, ticks: 1, held, jumpPressed: jump}, () => {});
       assert.deepEqual(host.state.movement, reference, `tick ${tick}`);
-      const ranks = worldRanks(field, reference), originalRanks = freeMarketRanks(field, reference);
-      const ordered = table => Object.keys(originalRanks).sort((a, b) => table[a] - table[b]);
+      const ranks = worldRanks(field, reference), expected = freeMarketOrder(field, reference);
       for (const node of host.state.root.children) {
         if (Object.hasOwn(ranks, node.key)) assert.equal(node.attrs['stack-rank'], ranks[node.key], node.key);
       }
-      assert.deepEqual(ordered(ranks), ordered(originalRanks));
+      assert.deepEqual([...expected].sort((a, b) => ranks[a] - ranks[b]), expected);
       assert.equal(new Set(Object.values(ranks)).size, Object.keys(ranks).length);
     }
     const before = host.state.movement;
@@ -218,6 +217,42 @@ test('held skills repeat only after admission, once per body even across batched
 
 const records = new Map(payload.content.filter(e => e.namespace === 'struct.BossBattleField').map(e =>
   [e.key, JSON.parse(Buffer.from(e.body, 'base64'))]));
+for (const [tag, count] of [['ms-portal-visual', 4], ['ms-npc', 8]]) {
+  test('local player overlaps ' + tag + ' in the correct order on every map', () => {
+    let checked = 0;
+    for (const map of records.values()) {
+      const portal = tag === 'ms-portal-visual';
+      for (const node of map.root.children.filter(n => portal ? n.tag === tag : n.children[0]?.tag === tag)) {
+        const x = Number(node.attrs['world-x']), y = Number(node.attrs['world-y']);
+        const host = createMapHost(map, buildArrivalMovementState({x, y}, map.footholdCollisionPlan,
+          {mapEnvironment: map.mapEnvironment, facing: 'right'}));
+        try {
+          const send = ticks => host.publish({ticks, viewport}, () => {});
+          let state = send(0);
+          const rank = key => Number(state.root.children.find(n => n.key === key).attrs['stack-rank']);
+          const checkDeck = () => {
+            if (!portal || map.mapId !== '200090010') return;
+            const rail = map.root.children.find(n => n.data?.sprites?.pages['obj/vehicle/ship/ossyria/12/0']);
+            assert.ok(rank(map.player.nodeKey) < rank(node.key) && rank(node.key) < rank(rail.key),
+              'ship rail covers the portal and player throughout arrival');
+          };
+          checkDeck();
+          for (let i = 0; i < 50 && !state.movement.grounded; i++) {
+            state = send(1);
+            checkDeck();
+          }
+          assert.ok(state.movement.grounded);
+          if (!portal) assert.equal(state.movement.worldY, y);
+          const player = rank(map.player.nodeKey), other = rank(node.key);
+          assert.ok(portal ? other > player : player > other, map.mapId + '/' + node.key);
+          checked++;
+        } finally { host.close(); }
+      }
+    }
+    assert.equal(checked, count);
+  });
+}
+
 const resources = new Map(payload.content.filter(e => e.kind === 'resource').map(e => [
   e.namespace + '/' + e.key, {contentVersion: 'sha256:' + sha256(Buffer.from(e.body, 'base64'))}]));
 const content = {
@@ -2220,7 +2255,9 @@ test('mob sounds use the reference distance scalar without stereo panning', () =
 // Synthetic templates isolate the engine contract without adding another production encounter.
 function emptyTestArena() {
   const arena = structuredClone(records.get('map280030000'));
-  const ids = new Set([...arena.boss.slots.flatMap(s => [s.key, ...Object.values(s.effects)]), ...arena.boss.numbers, arena.boss.incomingKey]);
+  // Remove all altar-owned nodes before installing a different encounter, including hidden spells.
+  const ids = new Set([...arena.boss.slots.flatMap(s => [s.key, ...Object.values(s.effects)]),
+    ...Object.values(arena.boss.tracks), ...arena.boss.numbers, arena.boss.incomingKey]);
   arena.root.children = arena.root.children.filter(n => !ids.has(n.key));
   delete arena.boss;
   return arena;
@@ -2347,7 +2384,8 @@ test('nine fixed slots settle in one tick and reuse at most seven outgoing numbe
       for (const row of after.numbers) displayed.add(row.data.presentation.eventId);
       assert.equal(displayed.size, 9);
       assert.deepEqual(after.mobs.map(m => m.hp), struck.mobs.map(m => m.hp));
-      assert.ok(validateFieldTree(host.state.root).ok);
+      const checked = validateFieldTree(host.state.root);
+      assert.ok(checked.ok, checked.detail);
       assert.ok(advance(50).numbers.every(row => row === null));
     } finally { host.close(); }
   }
@@ -2368,6 +2406,37 @@ test('MSC ailments expire and cleanse individually with no early repeats or move
   assert.equal(ailmentIntent(cursed,intent),intent);
   const dark = ailmentPolicy(applyAilment([], 'darkness', 0, 30000, 0), 0);
   assert.equal(Array.from({length:100},(_,n)=>missesInDarkness(dark,()=>n,75)).filter(Boolean).length,75);
+});
+
+test('altar curse follows the feet through all seven frames while seal tracks the visible body top', () => {
+  const altar = ordinaryAltar(), host = armHost(altar);
+  const send = ticks => host.publish({ticks, viewport, held: ['right']}, () => {});
+  try {
+    const boss = send(1).boss;
+    for (const [kind, binding] of [['curse','124/3'], ['seal','120/3']]) {
+      boss.ailments.push({...applyAilment([], kind, boss.time, 5000, 1000)[0], binding});
+    }
+    const visual = playerBodies(altar)().visual;
+    const track = binding => altar.boss.spells[binding].tracks.affected;
+    for (let frame = 0; frame < 7; frame++) {
+      const {root, movement} = send(frame ? 5 : 1);
+      const attrs = key => root.children.find(n => n.key === key).attrs;
+      const effect = binding => attrs(altar.boss.tracks[track(binding).tag]);
+      const curse = effect('124/3'), seal = effect('120/3');
+      assert.equal(curse.visible, 'true');
+      const portal = root.children.find(n => n.tag === 'ms-portal-visual');
+      assert.ok(Number(curse['stack-rank']) > Number(attrs(altar.player.nodeKey)['stack-rank']));
+      assert.ok(Number(curse['stack-rank']) < Number(portal.attrs['stack-rank']));
+      assert.equal(Number(curse['frame-index']), frame);
+      assert.equal(Number(curse['world-x']), Math.round(movement.worldX));
+      assert.equal(Number(curse['world-y']), Math.round(movement.worldY));
+      const body = root.children.find(n => n.key === altar.player.nodeKey).children[0].attrs;
+      const top = visual.expressions[body.expression ?? 'default'][body.action][body['frame-index']][0].top;
+      assert.equal(Number(seal['world-y']), Math.round(movement.worldY + top));
+    }
+    assert.equal(track('120/3').pos, 1);
+    assert.ok(!Object.hasOwn(track('124/3'), 'pos'));
+  } finally { host.close(); }
 });
 
 test('five WZ ailments render together, block skills, and require a fresh west edge after 50 ticks', () => {

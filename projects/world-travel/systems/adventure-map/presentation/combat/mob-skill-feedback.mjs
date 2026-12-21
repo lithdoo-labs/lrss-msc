@@ -2,7 +2,7 @@ import { actionDuration } from "../../../../../../src/simulation/execution/actio
 /** Project monster casts and player control effects from the same simulation candidate. */
 import { mobPosition } from '../../map/map-runtime-state.mjs';
 import { admittedSkillBinding } from '../../combat/mob/mob-skill-content.mjs';
-import { bodyNumberAnchor } from './body-visual-plan.mjs';
+import { affectedAnchor } from '../../../../../../src/presentation/projection/effect-anchor.mjs';
 import { ordinaryClipTiming } from './mob-ordinary-feedback-projection.mjs';
 import { ordinaryBodyAppearance } from '../../combat/mob/mob-ordinary-attack-plan.mjs';
 import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
@@ -16,7 +16,7 @@ const controlLayout = {
   stun: { offsetX: 0, componentIndex: 1 },
   slow: { offsetX: 16, componentIndex: 2 },
   poison: { offsetX: -32, componentIndex: 7 },
-  curse: { offsetX: 32, componentIndex: 8 },
+  curse: { offsetX: 0, componentIndex: 8 },
   darkness: { offsetX: 48, componentIndex: 9 },
   mist: { offsetX: 0, componentIndex: 6 },
   banish: { offsetX: 0, componentIndex: 5 },
@@ -49,9 +49,7 @@ function effectNode(key, sceneEpoch, { clip, timeline }, age, facing, x, y) {
 }
 
 export function projectControlFeedback(slot, context, bodyKey, visual, bodyAttrs, player) {
-  const anchor = bodyNumberAnchor(visual, {
-    ...player, action: bodyAttrs.action, frameIndex: Number(bodyAttrs['frame-index']), expression: bodyAttrs.expression,
-  });
+  const anchor = affectedAnchor(slot.family, slot.affected, visual, bodyAttrs, player);
   const { sceneEpoch, playerSessionToken } = context;
   const key = ['m86', slot.family, playerSessionToken, sceneEpoch, slot.applicationSequence, bodyKey].join(':');
   const oneShot = slot.family === 'dispel' || slot.family === 'banish' || slot.family === 'mist';

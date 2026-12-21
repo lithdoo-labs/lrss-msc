@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { advanceControls } from '../combat/map-combat-phases.mjs';
 import { createSkillRandom, drawAreaIndex, validateSkillRandom } from '../combat/mob/mob-skill-random.mjs';
+import { projectControlFeedback } from '../presentation/combat/mob-skill-feedback.mjs';
 import { renderActions } from '../presentation/mob-images.mjs';
 
 test('deep render references share equal images without changing the source or frame geometry', () => {
@@ -53,4 +54,21 @@ test('poison, curse and darkness coexist, ignore duplicate releases and expire s
     assert.equal(prior.dispelReleased,false);
     assert.equal(runtime.skillRandom,skillRandom);
   }
+});
+
+test('deep curse stays centered on the player while darkness follows the current head', () => {
+  const visual = {kind: 'morph', actions: {stand: [{top: -76, height: 78}, {top: -65, height: 67}]}};
+  const context = {sceneEpoch: 1, playerSessionToken: 'local'};
+  const player = {worldX: 100, worldY: 250};
+  const frames = [{width: 66, height: 68, origin: [34, 90], durationMs: 100,
+    resource: {namespace: 'resource.Effect', key: 'fixture', contentVersion: 'sha256:' + 'a'.repeat(64)}}];
+  const project = (family, frame, metadata) => {
+    const slot = {family, affected: {frames, ...metadata}, elapsedMs: 0, applicationSequence: 1};
+    const {node} = projectControlFeedback(slot, context, 'body', visual,
+      {action: 'stand', 'frame-index': String(frame)}, player);
+    return [Number(node.attrs['world-x']), Number(node.attrs['world-y'])];
+  };
+  assert.deepEqual(project('curse', 0, {repeat: 1}), [100, 250]);
+  assert.deepEqual(project('darkness', 0, {pos: 1}), [148, 174]);
+  assert.deepEqual(project('darkness', 1, {pos: 1}), [148, 185]);
 });

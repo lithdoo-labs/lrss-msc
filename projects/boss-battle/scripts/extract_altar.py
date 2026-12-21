@@ -106,6 +106,11 @@ def extract(parser, out):
                     require(status == "ok", binding + name)
                     rows = clip(node, name, folder, skill + "00" + level)
                     expected = data[track] if variant is None else data[track][variant]
+                    if name == "affected":
+                        pos = node.get("pos")
+                        require((pos.value if pos is not None else None) == expected.get("pos"), binding + "/affected/pos")
+                        if pos is not None:
+                            entry["affectedPos"] = pos.value
                     for i, row in enumerate(rows):
                         ref = expected[str(i)]
                         require(row["rgba"] == ref["canvas"]["rgba"], binding + name)

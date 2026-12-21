@@ -14,6 +14,6 @@ const layout = Object.freeze({
   objFlowUnsupportedMessage, OBJ_FLOW_POLICY, objRepeatBounds,
 });
 
-export function resolveMapScene(facts) {
-  return resolveMapSceneWithLayout(facts, layout);
+export function resolveMapScene(facts, options) {
+  return resolveMapSceneWithLayout(facts, layout, options);
 }

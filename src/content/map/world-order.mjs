@@ -31,6 +31,11 @@ export function staticWorldOrderKey(drawable) {
 export function mobWorldOrderKey(placement, anchor = placement.depthAnchor) {
   return make(DEPTH_BASE + 29991 + 10 * (anchor.layer * 3000 - anchor.platform), 0, placement.sourceOrder, 1, placement.placementId);
 }
+export function npcWorldOrderKey(p) {
+  return validateWorldOrderKey({ primary: DEPTH_BASE + 29995 + 10 * (p.layer * 3000 - p.platform),
+    partition: 0, lane: 0, sourceOrder: p.sourceOrder, kindOrder: 1, stableOwnerId: p.placementId,
+    attachmentOrder: 0, effectOrder: [0, 0] });
+}
 export function playerWorldOrderKey(player) {
   return make(avatarSortKey(player.layer, player.zM, player.controllerFlag), 1, 0, 0, "player:adventure");
 }

@@ -1,7 +1,7 @@
 /** Browser-safe NPC display contract. Source/hash verification belongs to the offline compiler. */
 import { record, number, stamp, list, uniqueBy, freezeDeep, requireMob as need } from '../combat/mob/mob-contract.mjs';
 import { canonicalJson } from '../../../../../src/content/identity/canonical-json.mjs';
-import { validateWorldOrderKey } from '../../../../../src/content/map/world-order.mjs';
+export { npcWorldOrderKey } from '../../../../../src/content/map/world-order.mjs';
 
 export const NPC_POLICY = 'm87-npc-display-v1';
 export const NPC_SEMANTICS = Object.freeze(['none', 'available', 'in-progress', 'ready']);
@@ -23,10 +23,6 @@ export function npcFrameAt(clip, phase) {
   let boundary=0;
   for(let i=0;i<clip.frames.length;i++) { boundary+=clip.frames[i].delayMs; if(phase<boundary)return i; }
   throw new TypeError('NPC invalid clip phase');
-}
-export function npcWorldOrderKey(p) {
-  return validateWorldOrderKey({primary:-1073741824+29995+10*(p.layer*3000-p.platform),partition:0,lane:0,
-    sourceOrder:p.sourceOrder,kindOrder:1,stableOwnerId:p.placementId,attachmentOrder:0,effectOrder:[0,0]});
 }
 export function npcClipBounds(frames) {
   return {left:Math.min(...frames.map(f=>-f.origin[0])),top:Math.min(...frames.map(f=>-f.origin[1])),

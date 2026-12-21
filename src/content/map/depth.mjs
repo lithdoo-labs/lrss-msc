@@ -40,10 +40,15 @@ export function backSortKey(sourceOrder, front) {
 
 /**
  * PRODUCT-DECISION (portal visual depth pending CMS079 evidence):
- * place portal visuals in a dedicated band above Front Back so they
- * remain deterministic and auditable without claiming CMS079 depth.
+ * An authored portal layer ends just above its local player (+29997).
+ * Higher layers can then occlude both. Unassigned portals retain the
+ * dedicated band above Front Back.
  */
-export function portalVisualSortKey(sourceOrder) {
+export function portalVisualSortKey(sourceOrder, layer) {
+  if (layer !== undefined) {
+    if (!Number.isInteger(layer) || layer < 0 || layer > 7) throw new RangeError("invalid portal layer");
+    return DEPTH_BASE + (layer + 1) * 30000;
+  }
   return DEPTH_BASE + 300000 + sourceOrder;
 }
 

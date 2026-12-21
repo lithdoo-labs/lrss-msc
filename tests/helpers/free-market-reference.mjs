@@ -1,17 +1,14 @@
 /** Independent World Travel oracle for the two products' Free Market regression tests. */
 import {createNpcRuntime, advanceNpcRuntime} from '../../projects/world-travel/systems/adventure-map/npc/npc-runtime-state.mjs';
 import {npcFrameAt} from '../../projects/world-travel/systems/adventure-map/npc/npc-plan.mjs';
-import {planWorldRanks} from '../../projects/world-travel/systems/adventure-map/presentation/field/world-rank-plan.mjs';
-import {playerWorldOrderKey} from '../../src/content/map/world-order.mjs';
+import {compareWorldOrder, playerWorldOrderKey} from '../../src/content/map/world-order.mjs';
 
-export function freeMarketRanks(field, movement) {
-  return planWorldRanks({
-    staticUnits: field.staticUnits,
-    dynamics: [...field.npcOrderKeys, {
-      key: field.player.nodeKey,
-      orderKey: playerWorldOrderKey({...field.player, layer: movement.layer, zM: movement.platform}),
-    }],
-  }).ranks;
+// Compare against a flat order, independent of the shared sparse rank planner.
+export function freeMarketOrder(field, movement) {
+  const player = playerWorldOrderKey({layer: movement.layer, zM: movement.platform, controllerFlag: 1});
+  return [...field.staticUnits.map(({key, firstOrderKey: orderKey}) => ({key, orderKey})),
+    ...field.npcOrderKeys, {key: field.player.nodeKey, orderKey: player}]
+    .sort((a, b) => compareWorldOrder(a.orderKey, b.orderKey)).map(n => n.key);
 }
 
 export function* freeMarketFrames(plan, nodes, ticks) {
