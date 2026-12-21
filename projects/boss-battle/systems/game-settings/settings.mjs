@@ -32,8 +32,8 @@ export const fields = [
     {value: 'dragon-knight', label: '龙骑士', description: '使用长枪作战，可施放枪连击、龙咆哮和突进等技能。'},
     {value: 'brawler', label: '拳手', description: '擅长近身连击，可在普通、超人变形和超级变身三种形态下使用不同技能。'},
   ]},
-  movementField('speed', '移动速度', SPEED_OPTIONS, '影响角色在地面行走和跳跃时的水平速度。'),
-  movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，跳得越高。拳手变身时额外增加 20 个百分点，最高为 123%。'),
+  movementField('speed', '移动速度', SPEED_OPTIONS, '影响角色在地面行走和跳跃时的水平速度。拳手变身后沿用所选移速。'),
+  movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，跳得越高。拳手变身后沿用所选跳跃力。'),
   {key: 'zakumHpDivisor', label: '扎昆血量', options: HP_DIVISORS.map(value => ({
     value, label: value === 1 ? '100%' : '1/' + value,
     description: hpDescription(value),

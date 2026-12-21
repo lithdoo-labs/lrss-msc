@@ -8,6 +8,7 @@ import {skillSound, attackSounds, damageSounds, incomingSound} from './audio.mjs
 import {enterIncoming, playerContact, receive, projectIncoming} from './boss/incoming.mjs';
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
 import {playerBodies, projectBody} from './skill/loadout.mjs';
+import {playerMovementConfig} from './skill/player-movement.mjs';
 import {projectContactFeedbackAttrs} from '../../../../src/presentation/projection/contact/contact-feedback-projection.mjs';
 import {deckDropLimit} from './deck.mjs';
 import {receivers, settle} from './boss/combat.mjs';
@@ -108,7 +109,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills) {
   handler.movement = arrival ?? handler.createMovement({...field.player, platform: field.player.zM,
     mapEnvironment: field.mapEnvironment, segments: field.footholdCollisionPlan.segments});
   const contact = enterIncoming(field, priorIncoming);
-  const {bodyFor, setMovementSettings} = playerBodies(field, contact);
+  const bodyFor = playerBodies(field, contact);
+  let movementConfig = field.movementConfig;
   function appearance(incoming, movement, skills, action, elapsedMs) {
     const {actions, geometry} = bodyFor(skills);
     const cast = skills?.activeCast;
@@ -170,7 +172,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills) {
       const stepIntent = casting ? movementIntentDuringSkillBody(intent, casting.facing) : intent;
       const dropPressed = policy.canJump && !casting && i === 0 && jumpPressed && intent.down;
       movement = handler.stepMovement(movement, stepIntent, field.footholdCollisionPlan, field.ropeCollisionPlan,
-        body.config, field.mapEnvironment, {jumpPressed: policy.canJump && !casting && i === 0 && jumpPressed && !intent.down,
+        movementConfig, field.mapEnvironment, {jumpPressed: policy.canJump && !casting && i === 0 && jumpPressed && !intent.down,
           jumpHeld: stepIntent.jump, dropPressed, fieldLimit: dropPressed ? deckDropLimit(field, movement) : field.mapEnvironment.fieldLimit ?? 0});
       if (casting?.skill.id === '5121007' && casting.elapsedMs < 750 && casting.elapsedMs + 20 >= 750) {
         const stride = casting.facing === 'left' ? -14 : 14;
@@ -272,7 +274,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills) {
   }
   return {
     get state() { return current; },
-    setMovementSettings,
+    setMovementSettings(settings) {
+      movementConfig = playerMovementConfig(field.movementConfig, settings);
+    },
     publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], combat, readyAction}, publish, emit) {
       const candidate = stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction);
       publish(candidate.batch.nodes, candidate.next.root, candidate.next.boss, candidate.batch.edits);

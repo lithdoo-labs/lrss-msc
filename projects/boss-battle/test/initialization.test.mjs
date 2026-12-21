@@ -279,14 +279,15 @@ test('editing movement leaves an existing jump and a skill in progress intact', 
   assert.equal(host.state.skills.activeCast.elapsedMs, casting.skills.activeCast.elapsedMs + 20);
 });
 
-test('both brawler forms keep selected speed and add jump once, including live edits and cancellation', async t => {
+test('both brawler forms keep selected speed and jump on entry, live edits and cancellation', async t => {
   const original = createMapHost(field);
   t.after(() => original.close());
   for (const button of ['east', 'north']) {
     const settings = {...createSettings(field.settings).active, loadout: 'brawler', speed: 120};
     const {host} = await prepareMarketChange(content, field, original.state, signal, settings);
     t.after(() => host.close());
-    assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -626);
+    assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -515);
+    assert.equal(host.state.skills.form, button === 'east' ? 'transform' : 'super');
     for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
     assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 150);
     const transformed = host.state;
@@ -294,10 +295,12 @@ test('both brawler forms keep selected speed and add jump once, including live e
     assert.equal(host.state, transformed);
     assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 137.5);
     assert.equal(host.state.skills.remainingMs, transformed.skills.remainingMs - 160);
-    assert.equal(advancePlayer(host, {jumpPressed: true}).velocityY, -642.65);
+    assert.equal(advancePlayer(host, {jumpPressed: true}).velocityY, -542.75);
     for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
     assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -542.75);
     assert.equal(host.state.skills.form, 'normal');
+    for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
+    assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 137.5);
   }
 });
 
@@ -351,7 +354,7 @@ for (const loadout of ['dragon-knight', 'brawler']) {
 }
 
 test('brawler switches in place, keeps a live form across portals and resets it on a loadout change', async t => {
-  const settings = {...createSettings(field.settings).active, loadout: 'brawler'};
+  const settings = {...createSettings(field.settings).active, loadout: 'brawler', speed: 130, jump: 110};
   const original = createMapHost(field);
   t.after(() => original.close());
   const start = original.publish({viewport, ticks: 8, held: ['left']}, () => {});
@@ -374,8 +377,11 @@ test('brawler switches in place, keeps a live form across portals and resets it 
     assert.equal(state.root.children.find(n => n.key === field.player.nodeKey).children[0].tag, 'ms-morph');
     const valid = validateFieldTree(state.root);
     assert.ok(valid.ok, valid.detail);
-    const back = await prepareTravel(content, next.field, next.field.portals[0], 'left', signal, state.incoming,
-      {...settings, loadout: 'dragon-knight'}, state.skills);
+    advancePlayer(next.host, {ticks: 8});
+    assert.equal(advancePlayer(next.host, {jumpPressed: true}).velocityY, -570.5);
+    assert.equal(next.host.state.skills.form, 'super');
+    const back = await prepareTravel(content, next.field, next.field.portals[0], 'left', signal, next.host.state.incoming,
+      {...settings, loadout: 'dragon-knight'}, next.host.state.skills);
     t.after(() => back.host.close());
     assert.equal(back.field.locomotionActions.stand, 'stand2');
     assert.equal(back.host.state.skills.form, undefined);

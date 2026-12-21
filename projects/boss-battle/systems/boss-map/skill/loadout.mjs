@@ -1,5 +1,4 @@
 import {buildBodyVisualPlan, prepareAvatarVisual} from '../../../../../src/presentation/projection/contact/body-visual-plan.mjs';
-import {playerMovementConfig} from './player-movement.mjs';
 
 // Replace the player slice before binding the scene epoch. Boss, map and NPC nodes stay intact.
 export function equipBrawler(field, {avatar, locomotionActions, set}) {
@@ -28,16 +27,10 @@ export function playerBodies(field, contact) {
   for (const [name, form] of Object.entries(field.skillSet?.forms ?? {})) {
     if (!form.morphId) continue;
     const node = {tag: 'ms-morph', data: {actions: form.actions}, attrs: {}, children: []};
-    bodies[name] = {node, actions: form.actions, jumpBonus: form.stats.jump, locomotion: morphActions,
+    bodies[name] = {node, actions: form.actions, locomotion: morphActions,
       visual: contact && buildBodyVisualPlan(node), geometry: form.contact.morph};
   }
-  function setMovementSettings(settings) {
-    for (const body of Object.values(bodies)) {
-      body.config = playerMovementConfig(field.movementConfig, settings, body.jumpBonus);
-    }
-  }
-  setMovementSettings();
-  return {bodyFor: skills => bodies[skills?.form ?? 'normal'], setMovementSettings};
+  return skills => bodies[skills?.form ?? 'normal'];
 }
 
 // A retired body and all its action keys are consumed for the rest of this RenderDomain.
