@@ -30,6 +30,7 @@ export async function verifyStaging({
   stagingDir = null,
   expectedSha = null,
   writeProvenance = true,
+  legacyFixture = false,
 } = {}) {
   const game = resolve(gameRoot);
   const dir = stagingDir ?? join(game, "dist", "staging", "adventure-island");
@@ -43,11 +44,16 @@ export async function verifyStaging({
   assert.equal(generation.basePath, "/pwa/world-travel/");
   assert.equal(bundle.formatVersion, 1);
   assert.match(bundle.bundleId ?? "", /^loomrealm-pwa-sha256-[0-9a-f]{64}$/);
-  assert.deepEqual(bundle.executables.map((entry) => entry.logicalModule).sort(), [
-    "subsystems/adventure-map.mjs",
-    "subsystems/base.mjs",
-    "subsystems/game-settings.mjs",
-  ]);
+  // The generic builder fixture predates the settings subsystem. Release checks
+  // always require the full product, even if all three manifests omit settings.
+  const keys = ["adventure-map", "base"];
+  if (!legacyFixture) keys.push("game-settings");
+  const entry = JSON.parse(bundle.gameEntryText);
+  const launch = JSON.parse(bundle.launchManifestText);
+  assert.deepEqual(entry.subsystems.map(subsystem => subsystem.key).sort(), keys, "Unexpected game subsystems");
+  const bindings = keys.map(key => ({key, module: "subsystems/" + key + ".mjs"}));
+  assert.deepEqual(launch.subsystems.slice().sort((a, b) => a.key.localeCompare(b.key)), bindings);
+  assert.deepEqual(bundle.executables.map(entry => entry.logicalModule).sort(), bindings.map(entry => entry.module));
   for (const entry of bundle.executables) {
     assert.equal(entry.mime, "text/javascript");
     assert.equal(entry.contentVersion, `sha256:${sha256(entry.source)}`);

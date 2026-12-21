@@ -547,7 +547,9 @@ test("real generic-builder integration produces a verifiable staging directory",
   assert.equal(result.appId, STAGING_APP_ID);
   assert.equal(result.basePath, STAGING_BASE_PATH);
   const expectedSha = runGit(repoRootPath, "rev-parse", "HEAD");
-  const options = { stagingDir: result.stagingDir, expectedSha };
+  // A legacy payload must never qualify as the current three-subsystem product.
+  await assert.rejects(verifyStaging({ stagingDir: result.stagingDir, expectedSha }), /Unexpected game subsystems/);
+  const options = { stagingDir: result.stagingDir, expectedSha, legacyFixture: true };
   const provenance = await verifyStaging(options);
   assert.equal(provenance.bundleId, result.bundleId);
   assert.equal(provenance.contentRecords, CANONICAL_CONTENT_COUNT);
