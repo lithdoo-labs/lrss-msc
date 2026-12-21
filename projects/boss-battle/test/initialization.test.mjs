@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {projectRoot, sourceRoot} from '../scripts/content.mjs';
 import {incomingSound, combatVolume, sceneAudio} from '../systems/boss-map/audio.mjs';
-import {stepBoss} from '../systems/boss-map/boss/boss-runtime.mjs';
+import {projectBoss, stepBoss} from '../systems/boss-map/boss/boss-runtime.mjs';
 import {altarConfig, altarIds, areaEnabled, radiusEnabled, project, stats, threshold} from './altar-config.mjs';
 import {altarBalance, configureAltarAttacks} from '../scripts/altar.mjs';
 import {skillBudget} from '../scripts/build.mjs';
@@ -788,6 +788,37 @@ test('every Zakum preset agrees with the 11 source templates, heal spells, phase
   }
   assert.equal(original.event.hpDivisor, altarConfig.hpDivisor);
   assert.deepEqual(altarIds.map(id => original.templates[id].info.maxHP), stats.map(s => s.hp));
+});
+
+test('Explosion separates six overlapping damage labels at fractional Balrog positions', async t => {
+  const {host, field: ship} = await prepareTravel(content, field, field.portals[0], 'right', signal, null,
+    {loadout: 'fire-poison', balrogCount: 12});
+  t.after(() => host.close());
+  const {boss} = ship;
+  const damage = [3000, 2002, 2002, 2010, 2022, 2110];
+  // The first two labels have a half-width of 49. At x = 10.514 - 38,
+  // reversing the padding arithmetic used to reject both touching edges.
+  const mobs = damage.map((_, i) => {
+    const slot = boss.slots[i];
+    const mob = createMonster(slot, boss.templates[slot.templateId], 5000, boss.event);
+    return {...mob, worldX: 10.514 + i, worldY: 166};
+  });
+  const state = {time: 5000, mobs, seed: 42, numbers: []};
+  const targets = mobs.map(({key}, i) => ({key, hit: true, damage: [damage[i]]}));
+  settle(state, {id: '2111002', serial: 1, targets}, ship);
+  const nodes = new Map(ship.root.children.flatMap(n => [[n.key, n], ...n.children.map(c => [c.key, c])]));
+  const labels = [];
+  projectBoss(state, ship, nodes, ({key, attrs}) => {
+    const index = boss.numbers.indexOf(key);
+    if (index < 0 || attrs?.set.visible !== 'true') return;
+    const x = Number(attrs.set['world-x']);
+    assert.ok(Number.isSafeInteger(x), 'invalid damage number coordinate at slot ' + index);
+    const {left, width} = state.numbers[index].data.bounds;
+    labels.push({left: x + left, right: x + left + width});
+  }, {mobs: [], numbers: []});
+  assert.equal(labels.length, damage.length);
+  labels.sort((a, b) => a.left - b.left);
+  for (let i = 1; i < labels.length; i++) assert.ok(labels[i].left >= labels[i - 1].right + 4);
 });
 
 test('ship presets allocate only active bodies, effects and voices and spawn exactly at five seconds', async () => {

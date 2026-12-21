@@ -348,7 +348,9 @@ export function settle(state, request, field) {
 function separateStacks(stacks) {
   const placed = [];
   for (const stack of stacks) {
-    const x = stack[0].x;
+    // Match projectBoss's pixel rounding before testing gaps. With fractional
+    // centers, roundoff can reject even the two outermost candidates.
+    const x = Math.round(stack[0].x);
     const half = Math.ceil(Math.max(...stack.map(n => n.data.bounds.width)) / 2);
     const top = stack.at(-1).y - 40, bottom = stack[0].y + 10;
     const neighbors = placed.filter(p => top < p.bottom && bottom > p.top);
