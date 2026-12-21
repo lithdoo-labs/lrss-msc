@@ -1,0 +1,1839 @@
+{
+  "alert": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "backDefault": {
+    "default": {
+      "map": {
+        "brow": [
+          0,
+          0
+        ]
+      },
+      "origin": [
+        17,
+        19
+      ],
+      "z": "backCap",
+      "resource": "sprites/backDefault/default",
+      "width": 44,
+      "height": 39
+    }
+  },
+  "default": {
+    "default": {
+      "map": {
+        "brow": [
+          0,
+          0
+        ]
+      },
+      "origin": [
+        18,
+        19
+      ],
+      "z": "cap",
+      "resource": "sprites/default/default",
+      "width": 48,
+      "height": 33
+    }
+  },
+  "fly": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "heal": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "info": {
+    "cash": 1,
+    "icon": {
+      "origin": [
+        -1,
+        27
+      ],
+      "resource": "sprites/info/icon",
+      "width": 30,
+      "height": 21
+    },
+    "iconRaw": {
+      "origin": [
+        -1,
+        27
+      ],
+      "resource": "sprites/info/icon",
+      "width": 30,
+      "height": 21
+    },
+    "islot": "Cp",
+    "reqJob": 0,
+    "reqLevel": 0,
+    "vslot": "CpH1H5"
+  },
+  "jump": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "ladder": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          19
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/default",
+        "width": 44,
+        "height": 39
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          19
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/default",
+        "width": 44,
+        "height": 39
+      }
+    }
+  },
+  "prone": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "proneStab": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "rope": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          19
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/default",
+        "width": 44,
+        "height": 39
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          19
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/default",
+        "width": 44,
+        "height": 39
+      }
+    }
+  },
+  "shoot1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "shoot2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "3": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "4": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "shootF": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "sit": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stabO1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stabO2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stabOF": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stabT1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stabT2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stabTF": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "3": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stand1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "stand2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingO1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingO2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingO3": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingOF": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          19
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/default",
+        "width": 44,
+        "height": 39
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "3": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingP1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingP2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingPF": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "3": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingT1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingT2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingT3": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "swingTF": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          19
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/default",
+        "width": 44,
+        "height": 39
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "3": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "walk1": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "3": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  },
+  "walk2": {
+    "0": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "1": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "2": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    },
+    "3": {
+      "default": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          19
+        ],
+        "z": "cap",
+        "resource": "sprites/default/default",
+        "width": 48,
+        "height": 33
+      }
+    }
+  }
+}

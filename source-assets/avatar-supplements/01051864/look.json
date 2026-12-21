@@ -1,0 +1,3260 @@
+{
+  "alert": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/alert/0/mail",
+        "width": 29,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          9
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/alert/0/mailArmOverHair",
+        "width": 9,
+        "height": 17
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/alert/1/mail",
+        "width": 28,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          9
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/alert/1/mailArmOverHair",
+        "width": 9,
+        "height": 19
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/alert/2/mail",
+        "width": 28,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          9
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/alert/2/mailArmOverHair",
+        "width": 9,
+        "height": 21
+      }
+    }
+  },
+  "fly": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/fly/0/mail",
+        "width": 27,
+        "height": 22
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -1,
+          11
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/fly/1/mailArmOverHair",
+        "width": 12,
+        "height": 11
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/fly/1/mail",
+        "width": 26,
+        "height": 22
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -1,
+          11
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/fly/1/mailArmOverHair",
+        "width": 12,
+        "height": 11
+      }
+    }
+  },
+  "heal": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/alert/1/mail",
+        "width": 28,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          9
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/alert/1/mailArmOverHair",
+        "width": 9,
+        "height": 19
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO2/1/mail",
+        "width": 23,
+        "height": 24
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          24,
+          13
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingO2/1/mailArmBelowHead",
+        "width": 26,
+        "height": 10
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO2/0/mail",
+        "width": 24,
+        "height": 24
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingO2/0/mailArmBelowHead",
+        "width": 25,
+        "height": 14
+      }
+    }
+  },
+  "info": {
+    "cash": 1,
+    "icon": {
+      "origin": [
+        -1,
+        30
+      ],
+      "resource": "sprites/info/icon",
+      "width": 31,
+      "height": 30
+    },
+    "iconRaw": {
+      "origin": [
+        -1,
+        30
+      ],
+      "resource": "sprites/info/iconRaw",
+      "width": 31,
+      "height": 29
+    },
+    "islot": "MaPn",
+    "reqJob": 0,
+    "reqLevel": 0,
+    "royalSpecial": 1,
+    "vslot": "MaPn"
+  },
+  "jump": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/jump/0/mail",
+        "width": 27,
+        "height": 23
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -2,
+          10
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/jump/0/mailArmOverHair",
+        "width": 12,
+        "height": 11
+      }
+    }
+  },
+  "ladder": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          23
+        ],
+        "z": "backPants",
+        "resource": "sprites/ladder/0/mail",
+        "width": 26,
+        "height": 35
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          23
+        ],
+        "z": "backPants",
+        "resource": "sprites/ladder/1/mail",
+        "width": 26,
+        "height": 35
+      }
+    }
+  },
+  "prone": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          37,
+          14
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/proneStab/1/mail",
+        "width": 49,
+        "height": 18
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          7
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/proneStab/0/mailArmOverHair",
+        "width": 18,
+        "height": 11
+      }
+    }
+  },
+  "proneStab": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          37,
+          14
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/proneStab/1/mail",
+        "width": 49,
+        "height": 18
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          7
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/proneStab/0/mailArmOverHair",
+        "width": 18,
+        "height": 11
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          37,
+          14
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/proneStab/1/mail",
+        "width": 49,
+        "height": 18
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          26,
+          7
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/proneStab/1/mailArmOverHair",
+        "width": 25,
+        "height": 10
+      }
+    }
+  },
+  "rope": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          19
+        ],
+        "z": "backPants",
+        "resource": "sprites/rope/0/mail",
+        "width": 23,
+        "height": 31
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          12
+        ],
+        "z": "backPants",
+        "resource": "sprites/rope/1/mail",
+        "width": 21,
+        "height": 23
+      }
+    }
+  },
+  "shoot1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          25,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot1/2/mail",
+        "width": 40,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          17
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot1/0/mailArmOverHair",
+        "width": 20,
+        "height": 12
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          25,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot1/2/mail",
+        "width": 40,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -4,
+          17
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot1/2/mailArmOverHair",
+        "width": 14,
+        "height": 13
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          25,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot1/2/mail",
+        "width": 40,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -4,
+          17
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot1/2/mailArmOverHair",
+        "width": 14,
+        "height": 13
+      }
+    }
+  },
+  "shoot2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          15,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot2/0/mail",
+        "width": 30,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -2,
+          12
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot2/3/mailArmOverHair",
+        "width": 14,
+        "height": 11
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          15,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot2/1/mail",
+        "width": 30,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          17
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot2/1/mailArmOverHair",
+        "width": 20,
+        "height": 11
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          15,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot2/2/mail",
+        "width": 30,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -1,
+          16
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot2/2/mailArmOverHair",
+        "width": 14,
+        "height": 10
+      }
+    },
+    "3": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          15,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot2/3/mail",
+        "width": 30,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -1,
+          12
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot2/3/mailArmOverHair",
+        "width": 14,
+        "height": 11
+      }
+    },
+    "4": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shoot2/4/mail",
+        "width": 29,
+        "height": 24
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -3,
+          12
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shoot2/4/mailArmOverHair",
+        "width": 14,
+        "height": 11
+      }
+    }
+  },
+  "shootF": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          27,
+          17
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shootF/0/mail",
+        "width": 37,
+        "height": 28
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          19
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shootF/0/mailArmOverHair",
+        "width": 19,
+        "height": 13
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          27,
+          17
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shootF/1/mail",
+        "width": 37,
+        "height": 28
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          15
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shootF/1/mailArmOverHair",
+        "width": 12,
+        "height": 14
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          27,
+          17
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/shootF/1/mail",
+        "width": 37,
+        "height": 28
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          15
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/shootF/1/mailArmOverHair",
+        "width": 12,
+        "height": 14
+      }
+    }
+  },
+  "sit": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/sit/0/mail",
+        "width": 26,
+        "height": 21
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -2,
+          9
+        ],
+        "z": "mailArm",
+        "resource": "sprites/sit/0/mailArm",
+        "width": 9,
+        "height": 15
+      }
+    }
+  },
+  "stabO1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          23,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabO1/0/mail",
+        "width": 38,
+        "height": 23
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          11
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stabO1/0/mailArm",
+        "width": 16,
+        "height": 16
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabO2/1/mail",
+        "width": 24,
+        "height": 21
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          27,
+          13
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/stabO1/1/mailArmOverHair",
+        "width": 23,
+        "height": 10
+      }
+    }
+  },
+  "stabO2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabO2/0/mail",
+        "width": 37,
+        "height": 23
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -7,
+          12
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/stabO2/0/mailArmOverHair",
+        "width": 12,
+        "height": 9
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          6,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabO2/1/mail",
+        "width": 24,
+        "height": 21
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          24,
+          12
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/stabO2/1/mailArmOverHair",
+        "width": 22,
+        "height": 10
+      }
+    }
+  },
+  "stabOF": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabOF/0/mail",
+        "width": 24,
+        "height": 19
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          3,
+          13
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/stabOF/0/mailArmOverHair",
+        "width": 16,
+        "height": 15
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          31,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabOF/1/mail",
+        "width": 42,
+        "height": 25
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          2,
+          9
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/stabOF/1/mailArmOverHair",
+        "width": 19,
+        "height": 13
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          23,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabOF/2/mail",
+        "width": 37,
+        "height": 21
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          30,
+          12
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/stabOF/2/mailArmOverHair",
+        "width": 27,
+        "height": 10
+      }
+    }
+  },
+  "stabT1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabT1/0/mail",
+        "width": 26,
+        "height": 24
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -1,
+          13
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabT1/0/mailArmBelowHead",
+        "width": 24,
+        "height": 12
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabT1/1/mail",
+        "width": 32,
+        "height": 25
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -2,
+          13
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabT1/1/mailArmBelowHead",
+        "width": 21,
+        "height": 14
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          23,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabT1/2/mail",
+        "width": 39,
+        "height": 23
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          3,
+          12
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabT1/2/mailArmBelowHead",
+        "width": 17,
+        "height": 12
+      }
+    }
+  },
+  "stabT2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          14
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabT2/0/mail",
+        "width": 34,
+        "height": 24
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -3,
+          15
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabT2/0/mailArmBelowHead",
+        "width": 16,
+        "height": 14
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          19,
+          15
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabT2/1/mail",
+        "width": 33,
+        "height": 26
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          5,
+          16
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabT2/1/mailArmBelowHead",
+        "width": 23,
+        "height": 14
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabT2/2/mail",
+        "width": 38,
+        "height": 23
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -1,
+          12
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabT2/2/mailArmBelowHead",
+        "width": 14,
+        "height": 19
+      }
+    }
+  },
+  "stabTF": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          19,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingPF/0/mail",
+        "width": 36,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -7,
+          17
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingPF/0/mailArm",
+        "width": 20,
+        "height": 15
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingPF/1/mail",
+        "width": 37,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -7,
+          16
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingPF/1/mailArm",
+        "width": 20,
+        "height": 11
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabTF/2/mail",
+        "width": 28,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          7,
+          9
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stabTF/2/mailArm",
+        "width": 19,
+        "height": 12
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -3,
+          16
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabTF/2/mailArmBelowHead",
+        "width": 24,
+        "height": 11
+      }
+    },
+    "3": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          23,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stabT1/2/mail",
+        "width": 39,
+        "height": 23
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          3,
+          12
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/stabT1/2/mailArmBelowHead",
+        "width": 17,
+        "height": 12
+      }
+    }
+  },
+  "stand1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stand1/0/mail",
+        "width": 26,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -8,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stand1/0/mailArm",
+        "width": 10,
+        "height": 18
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stand1/1/mail",
+        "width": 28,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -8,
+          9
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stand1/1/mailArm",
+        "width": 10,
+        "height": 18
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stand1/2/mail",
+        "width": 31,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -7,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stand1/2/mailArm",
+        "width": 11,
+        "height": 18
+      }
+    }
+  },
+  "stand2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stand2/0/mail",
+        "width": 27,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stand2/0/mailArm",
+        "width": 9,
+        "height": 15
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stand2/1/mail",
+        "width": 28,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -4,
+          9
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stand2/1/mailArm",
+        "width": 10,
+        "height": 15
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/stand2/2/mail",
+        "width": 30,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/stand2/2/mailArm",
+        "width": 9,
+        "height": 15
+      }
+    }
+  },
+  "swingO1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          8,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO1/0/mail",
+        "width": 21,
+        "height": 20
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingO1/0/mailArm",
+        "width": 9,
+        "height": 9
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          6,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO1/1/mail",
+        "width": 23,
+        "height": 21
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          12
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingO1/1/mailArmOverHair",
+        "width": 14,
+        "height": 13
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          8,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO1/2/mail",
+        "width": 28,
+        "height": 23
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -2,
+          26
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingO1/2/mailArmOverHair",
+        "width": 20,
+        "height": 19
+      }
+    }
+  },
+  "swingO2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO2/0/mail",
+        "width": 24,
+        "height": 24
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingO2/0/mailArmBelowHead",
+        "width": 25,
+        "height": 14
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO2/1/mail",
+        "width": 23,
+        "height": 24
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          24,
+          13
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingO2/1/mailArmBelowHead",
+        "width": 26,
+        "height": 10
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          14
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO2/2/mail",
+        "width": 34,
+        "height": 25
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -4,
+          11
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingO2/2/mailArm",
+        "width": 19,
+        "height": 17
+      }
+    }
+  },
+  "swingO3": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          23,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO3/0/mail",
+        "width": 38,
+        "height": 23
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -3,
+          17
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingO3/0/mailArm",
+        "width": 20,
+        "height": 12
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          6,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO3/1/mail",
+        "width": 21,
+        "height": 23
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          11
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingO3/1/mailArm",
+        "width": 21,
+        "height": 13
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          5,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingO3/2/mail",
+        "width": 22,
+        "height": 21
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          9
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingO3/2/mailArm",
+        "width": 10,
+        "height": 11
+      }
+    }
+  },
+  "swingOF": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          16,
+          15
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingOF/0/mail",
+        "width": 38,
+        "height": 26
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          15,
+          17
+        ],
+        "z": "backPants",
+        "resource": "sprites/swingOF/1/mail",
+        "width": 35,
+        "height": 29
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          17,
+          14
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingOF/2/mail",
+        "width": 32,
+        "height": 23
+      }
+    },
+    "3": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          21
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingOF/3/mail",
+        "width": 34,
+        "height": 31
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          7
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingOF/3/mailArmBelowHead",
+        "width": 10,
+        "height": 18
+      }
+    }
+  },
+  "swingP1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          8,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingP1/0/mail",
+        "width": 26,
+        "height": 23
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          30
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingP1/0/mailArmOverHair",
+        "width": 16,
+        "height": 23
+      },
+      "mailArmOverHair2": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          8,
+          26
+        ],
+        "z": "mailArmOverHairBelowWeapon",
+        "resource": "sprites/swingP1/0/mailArmOverHair2",
+        "width": 15,
+        "height": 19
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          15
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingP1/1/mail",
+        "width": 36,
+        "height": 25
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          24
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingP1/1/mailArmOverHair",
+        "width": 20,
+        "height": 19
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT1/2/mail",
+        "width": 25,
+        "height": 21
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          7
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingP1/2/mailArm",
+        "width": 17,
+        "height": 19
+      }
+    }
+  },
+  "swingP2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          25
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingP2/0/mail",
+        "width": 24,
+        "height": 37
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          15
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingP2/0/mailArm",
+        "width": 23,
+        "height": 13
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          22
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingP2/1/mail",
+        "width": 38,
+        "height": 34
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingP2/1/mailArm",
+        "width": 23,
+        "height": 11
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT2/2/mail",
+        "width": 28,
+        "height": 21
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          12
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingP2/2/mailArmBelowHead",
+        "width": 26,
+        "height": 20
+      }
+    }
+  },
+  "swingPF": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          19,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingPF/0/mail",
+        "width": 36,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -7,
+          17
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingPF/0/mailArm",
+        "width": 20,
+        "height": 15
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingPF/1/mail",
+        "width": 37,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -7,
+          16
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingPF/1/mailArm",
+        "width": 20,
+        "height": 11
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          13
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingPF/2/mail",
+        "width": 26,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          26
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingPF/2/mailArm",
+        "width": 15,
+        "height": 19
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -1,
+          29
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingPF/2/mailArmOverHair",
+        "width": 16,
+        "height": 21
+      }
+    },
+    "3": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingPF/3/mail",
+        "width": 27,
+        "height": 21
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          7
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingPF/3/mailArmOverHair",
+        "width": 17,
+        "height": 19
+      }
+    }
+  },
+  "swingT1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          7,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT1/0/mail",
+        "width": 26,
+        "height": 23
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          28
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingT1/0/mailArmOverHair",
+        "width": 16,
+        "height": 22
+      },
+      "mailArmOverHair2": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          3,
+          26
+        ],
+        "z": "mailArmOverHairBelowWeapon",
+        "resource": "sprites/swingT1/0/mailArmOverHair2",
+        "width": 15,
+        "height": 20
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          8,
+          14
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT1/1/mail",
+        "width": 24,
+        "height": 25
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          18,
+          23
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingT1/1/mailArmOverHair",
+        "width": 20,
+        "height": 19
+      },
+      "mailArmOverHair2": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          14
+        ],
+        "z": "mailArmOverHairBelowWeapon",
+        "resource": "sprites/swingT1/1/mailArmOverHair2",
+        "width": 17,
+        "height": 14
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT1/2/mail",
+        "width": 25,
+        "height": 21
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          6
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingTF/3/mailArmOverHair",
+        "width": 17,
+        "height": 19
+      }
+    }
+  },
+  "swingT2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          17
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT2/0/mail",
+        "width": 28,
+        "height": 27
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT2/1/mail",
+        "width": 32,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          16,
+          10
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingT2/1/mailArm",
+        "width": 21,
+        "height": 11
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT2/2/mail",
+        "width": 28,
+        "height": 21
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          12
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingT2/2/mailArmBelowHead",
+        "width": 26,
+        "height": 20
+      }
+    }
+  },
+  "swingT3": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT3/0/mail",
+        "width": 24,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          5,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/swingT3/0/mailArm",
+        "width": 16,
+        "height": 14
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          8,
+          8
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT3/1/mail",
+        "width": 21,
+        "height": 19
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          8
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingT3/1/mailArmBelowHead",
+        "width": 26,
+        "height": 15
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          21
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingT3/2/mail",
+        "width": 27,
+        "height": 32
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          20,
+          18
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingT3/2/mailArmBelowHead",
+        "width": 15,
+        "height": 16
+      }
+    }
+  },
+  "swingTF": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          27
+        ],
+        "z": "backPants",
+        "resource": "sprites/swingTF/0/mail",
+        "width": 24,
+        "height": 37
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          13,
+          15
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingTF/1/mail",
+        "width": 24,
+        "height": 25
+      },
+      "mailArmBelowHead": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          1,
+          15
+        ],
+        "z": "mailArmBelowHeadOverMailChest",
+        "resource": "sprites/swingTF/1/mailArmBelowHead",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          9,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingTF/2/mail",
+        "width": 23,
+        "height": 22
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          16,
+          30
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingTF/2/mailArmOverHair",
+        "width": 21,
+        "height": 25
+      }
+    },
+    "3": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/swingTF/3/mail",
+        "width": 25,
+        "height": 21
+      },
+      "mailArmOverHair": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          22,
+          8
+        ],
+        "z": "mailArmOverHair",
+        "resource": "sprites/swingTF/3/mailArmOverHair",
+        "width": 17,
+        "height": 19
+      }
+    }
+  },
+  "walk1": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk1/0/mail",
+        "width": 31,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          10
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk1/2/mailArm",
+        "width": 13,
+        "height": 16
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          10,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk1/1/mail",
+        "width": 25,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -2,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk1/1/mailArm",
+        "width": 12,
+        "height": 17
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk1/2/mail",
+        "width": 31,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          10
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk1/2/mailArm",
+        "width": 13,
+        "height": 16
+      }
+    },
+    "3": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          16,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk1/3/mail",
+        "width": 34,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          11
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk1/3/mailArm",
+        "width": 15,
+        "height": 14
+      }
+    }
+  },
+  "walk2": {
+    "0": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk2/0/mail",
+        "width": 29,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          9
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk2/0/mailArm",
+        "width": 8,
+        "height": 15
+      }
+    },
+    "1": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          10
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk2/1/mail",
+        "width": 27,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -5,
+          8
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk2/1/mailArm",
+        "width": 8,
+        "height": 15
+      }
+    },
+    "2": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          12,
+          11
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk2/2/mail",
+        "width": 29,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          9
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk2/2/mailArm",
+        "width": 8,
+        "height": 15
+      }
+    },
+    "3": {
+      "mail": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          12
+        ],
+        "z": "mailChestOverPants",
+        "resource": "sprites/walk2/3/mail",
+        "width": 29,
+        "height": 24
+      },
+      "mailArm": {
+        "map": {
+          "navel": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          -6,
+          12
+        ],
+        "z": "mailArm",
+        "resource": "sprites/walk2/3/mailArm",
+        "width": 9,
+        "height": 17
+      }
+    }
+  }
+}

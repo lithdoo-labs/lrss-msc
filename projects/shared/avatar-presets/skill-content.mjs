@@ -49,7 +49,7 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
     resources.push(entry);
     sounds[id] = reference(entry, bytes);
   }
-  const {keys, parts, hashes, missing, transparent} = JSON.parse(await readFile(resolve(root, 'avatar.json')));
+  const {keys, parts, hashes, transparent} = JSON.parse(await readFile(resolve(root, 'avatar.json')));
   assert.equal(parts.weapon, evidence.weaponId);
   assert.equal(parts.body, evidence.body);
   const {plan, entries, feedbackPlans} = await buildCanonicalAdventureAvatarContent({
@@ -59,5 +59,5 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
   for (const {kind, namespace, key, mime, bytes} of entries) {
     if (kind === 'resource') resources.push(resourceEntry(namespace, key, mime, bytes));
   }
-  return {formatVersion: 1, evidence, clips, sounds, avatar, parts, hashes, ...(missing && {missing}), ...(transparent && {transparent}), resources, locomotion: plan.locomotionActions};
+  return {formatVersion: 1, evidence, clips, sounds, avatar, parts, hashes, ...(transparent && {transparent}), resources, locomotion: plan.locomotionActions};
 }

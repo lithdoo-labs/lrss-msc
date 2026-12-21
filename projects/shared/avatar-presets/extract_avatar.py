@@ -1,8 +1,9 @@
 """Build a private, Avatar FSDB from the selected CMS079 records."""
 import hashlib
-import sys
 import json
 from pathlib import Path
+
+from PIL import Image
 
 import build_adventure_fsdb as avatar
 import convert_cms as cms
@@ -15,6 +16,54 @@ FOLDERS = {
     "longcoat": "Longcoat/", "shield": "Shield/",
     "pants": "Pants/", "shoes": "Shoes/", "eyeAcc": "Accessory/", "earAcc": "Accessory/",
 }
+
+
+SUPPLEMENTS = Path(__file__).resolve().parents[3] / "source-assets/avatar-supplements"
+
+
+def check_links(value, path):
+    if isinstance(value, dict):
+        require(not (value.get("uol") or "_inlink" in value or "_outlink" in value or "decodeError" in value),
+                f"unresolved avatar reference {path}")
+        for name, child in value.items():
+            yield from check_links(child, f"{path}/{name}")
+        if "resource" in value:
+            yield value
+        elif "canvasScale" in value:
+            raise ValueError(f"missing canvas {path}")
+
+
+def supplement(store, kind, stem):
+    item = json.loads((SUPPLEMENTS / "manifest.json").read_text(encoding="utf8")).get(stem)
+    require(item and item["slot"] == kind, f"unregistered missing {kind} {stem}")
+    files = item["files"]
+    root = SUPPLEMENTS / stem
+    require(isinstance(files, dict) and files, f"incomplete supplement {stem}")
+    require(root.resolve().parent == SUPPLEMENTS.resolve(), f"invalid supplement directory {stem}")
+
+    def verified(name):
+        path = (root / name).resolve()
+        require(path.is_relative_to(root.resolve()) and name in files, f"invalid reference {stem}/{name}")
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == files[name], f"changed {stem}/{name}")
+        return path
+
+    data = json.loads(verified("look.json").read_text(encoding="utf8"))
+    refs = {}
+    for canvas in check_links(data, stem):
+        key = canvas["resource"]
+        require(all(cms.valid_segment(p) for p in key.split("/")), f"invalid resource {key}")
+        if key not in refs:
+            with Image.open(verified(key + ".png")) as src:
+                require(src.format == "PNG", key)
+                image = src.convert("RGBA")
+                name = store.write_png(["Look", stem, *key.split("/")], image,
+                                       hashlib.sha256(image.tobytes()).hexdigest())
+                refs[key] = (name, image.size)
+        canvas["resource"], size = refs[key]
+        require(size == (canvas["width"], canvas["height"]), f"invalid image dimensions {key}")
+    require(refs and set(files) == {"look.json", *(k + ".png" for k in refs)}, f"unreferenced files in {stem}")
+    require({"stand1", "walk1", "jump"} <= data.keys(), f"incomplete actions for {stem}")
+    return data
 
 
 def extract_avatar(wz, out, additional_actions=(), parts=None):
@@ -42,7 +91,7 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
     order = avatar.DrawOrder(list(avatar.load_json(avatar.SOURCE / "[struct]ZMap/order.json")))
     avatar.write_metadata(dest)
     source = cms.open_package(wz, "Character.wz")
-    looks, missing, transparent = {}, {}, {}
+    looks, transparent = {}, {}
     try:
         images = dict(source.root.walk_images())
         for kind, item in parts.items():
@@ -50,12 +99,11 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
             require(type(item) is int and 0 < item < 100000000, f"invalid {kind} ID")
             stem = f"{item:08d}"
             path = f"{folder}{stem}.img"
-            if path not in images:
-                require((kind, item) in {("cap", 1004829), ("longcoat", 1051864)}, f"missing avatar part {path}")
-                missing[kind] = item
-                continue
-            cms.convert_tree(store, images[path], "Look", stem, ["Look", stem], source="Character.wz/" + path)
-            data = avatar.load_json(avatar.SOURCE / "[struct]Look" / (stem + ".json"))
+            if path in images:
+                cms.convert_tree(store, images[path], "Look", stem, ["Look", stem], source="Character.wz/" + path)
+                data = avatar.load_json(avatar.SOURCE / "[struct]Look" / (stem + ".json"))
+            else:
+                data = supplement(store, kind, stem)
             if kind == "cape" and item == 1102039:
                 # String.wz/Eqp.img/Eqp/Cape/1102039 is the transparent cape.
                 # Character.wz declares only icon metadata, with an anomalous Cp slot.
@@ -64,7 +112,7 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
                 continue
             if kind == "weapon" and item == 1702004:
                 # Cash cover. Both mage branches have the same frames and only stance 1.
-                require(set(data["37"]) == set(data["38"]), "divergent mage weapon actions")
+                require(data["37"] == data["38"], "divergent mage weapon actions")
                 require({"stand1", "walk1"} <= data["37"].keys() and
                         not {"stand2", "walk2"} & data["37"].keys(), "ambiguous mage weapon stance")
                 data = {"info": {**data["info"], "stand": 1, "walk": 1}, **data["37"]}
@@ -82,13 +130,16 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
     keys = []
     for kind, (branch, stem, data) in looks.items():
         actions = {"info", "default", "hit"} if kind == "face" else movement
-        avatar.convert_one(dest, stem, {k: v for k, v in data.items() if k in actions}, branch, kind, order)
-        keys.append(f"avatar.{branch}.{kind}.{stem}")
+        selected = {k: v for k, v in data.items() if k in actions}
+        # Some original items contain dangling links in unrelated actions (e.g. 1082210/heal).
+        # Never silently lose a canvas used by a playable pose.
+        list(check_links(selected, stem))
+        avatar.convert_one(dest, stem, selected, branch, kind, order)
+        key = f"avatar.{branch}.{kind}.{stem}"
+        require((dest / "[struct]avatar.Part" / (key + ".json")).is_file(), f"no frames for {key}")
+        keys.append(key)
     avatar.write_order(dest, order, avatar.load_json(avatar.SOURCE / "[struct]SMap/smap.json"))
-    result = dict(parts={k: v for k, v in parts.items() if k not in missing}, keys=keys, hashes=hashes)
-    if missing:
-        result["missing"] = missing
-        print(f"Incomplete avatar, unavailable parts: {missing}", file=sys.stderr)
+    result = dict(parts=parts, keys=keys, hashes=hashes)
     if transparent:
         result["transparent"] = transparent
     (out / "avatar.json").write_text(json.dumps(result), encoding="utf8")

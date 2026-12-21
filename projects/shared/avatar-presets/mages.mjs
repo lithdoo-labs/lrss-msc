@@ -90,8 +90,8 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
     for (const [key, item] of Object.entries(evidence.skills)) {
       skills[key] = skill(key, item.rank, item.name, assets.resources.find(e => e.key === 'skill/' + key + '/icon'));
     }
-    assert.deepEqual({...assets.parts, ...assets.missing}, parts);
-    preview[id] = {parts:assets.parts, ...(assets.missing && {missing:assets.missing}),
+    assert.deepEqual(assets.parts, parts);
+    preview[id] = {parts:assets.parts,
       ...(assets.transparent && {transparent:assets.transparent}), actor:idleActor(preset), equipment, skillSet:{id, revision:set.revision},
       forms:{normal:{bindings:buttons}}, skills};
   }

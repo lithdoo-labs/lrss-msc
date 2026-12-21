@@ -859,6 +859,35 @@ test('ship presets allocate only active bodies, effects and voices and spawn exa
   assert.throws(() => configureEncounter(records.get('map280030000'), {zakumHpDivisor: 0}), /Zakum/);
 });
 
+test('mage previews and field atlases use every configured part including supplements', async () => {
+  const read = id => JSON.parse(Buffer.from(payload.content.find(e =>
+    e.namespace === 'struct.BossBattleLoadouts' && e.key === id).body, 'base64'));
+  const menu = read('preview');
+  const specs = JSON.parse(await readFile(new URL('../../shared/avatar-presets/mages.json', import.meta.url)));
+  for (const {id, parts} of specs) {
+    const {avatar, equipment, set} = read(id);
+    const {transparent = {}} = menu[id];
+    assert.deepEqual(transparent, id === 'fire-poison' ? {cape:1102039} : {});
+    assert.deepEqual(menu[id].parts, parts);
+    assert.deepEqual(menu[id].equipment, equipment);
+    assert.deepEqual(menu[id].actor.data.appearance, avatar.data.appearance);
+    const pages = Object.values(avatar.data.sprites.pages).map(p => p.resource.key);
+    const equipped = Object.entries(parts).filter(([slot]) => !(slot in transparent));
+    for (const [slot,item] of equipped) {
+      assert.ok(pages.some(p => p.includes('/' + slot + '/' + String(item).padStart(8, '0') + '/')), id + '/' + slot);
+    }
+    assert.ok(!pages.some(p => /\/(coat|pants|earAcc)\//.test(p)));
+    for (const name of ['stand1','walk1','jump','ladder','rope','fly',set.definitions[set.buttons.leftBumper].action]) {
+      const {frames} = avatar.children.find(n => n.attrs.name === name).data.clip;
+      for (const frame of frames) {
+        const slots = new Set(frame.layers.map(l => l.id.split(':')[0]));
+        assert.ok(slots.has('longcoat'), id + '/' + name);
+        assert.ok(slots.has('cap'), id + '/' + name);
+      }
+    }
+  }
+});
+
 test('menu loadouts match both products and reference isolated idle poses and offline skill icons', async () => {
   const record = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'preview');
   const {'dragon-knight': dragon, brawler} = JSON.parse(Buffer.from(record.body, 'base64'));
