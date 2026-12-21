@@ -1,4 +1,6 @@
 /** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
+import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
+import {combatBusiness} from '../combat/map-combat-phases.mjs';
 import {advanceOnGround} from '../../../../../src/simulation/skills/ground-motion.mjs';
 import {movementIntentDuringSkillBody} from '../../../../../src/simulation/movement/movement-intent.mjs';
 import {applyMovementToFieldState} from './movement-field-projection.mjs';
@@ -14,10 +16,14 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
     const expired=body.activeBody.kind==='morph'&&body.morphRemainingMs<=20;
     return use(body,write=>{
       if(expired)write.write('morph',field);
-      stunned=Boolean(prior.stun);
+      stunned=Boolean(prior.stun) || body.stunnedUntil > body.elapsedMs;
       const locked=body.activeCast!=null||stunned,pressed=!locked&&jump;
       const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):intent;
-      let moved=stepMovement(movement,input,body,pressed,prior.slow?.activeMotionScale??1);
+      let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1);
+      if (body.rush) {
+        if (stunned || !moved.grounded) body.rush = null;
+        else ({movement:moved, rush:body.rush} = stepRush(moved, body.rush, 20, segments));
+      }
       const cast=body.activeCast;
       if (cast?.skillId==='5121007' && cast.elapsedMs<750 && cast.elapsedMs+20>=750) {
         moved=advanceOnGround(moved,segments,cast.facing==='left'?-14:14,14) ?? moved;
@@ -34,6 +40,12 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
     });
   },(result,runtime)=>{
     const before=projectAvatarLocomotionAttrs(field).action;
+    const cast = body.activeCast;
+    if (cast?.skillId === '1321003' && combatBusiness(result)?.outgoing?.outcomes.some(o => o.amount > 0)) {
+      body = forkBody(body);
+      body.rush = startRush({range:250, facing:cast.facing});
+      body.reuseDeadlineBySkill[cast.skillId] = cast.startedAtMs + 1770;
+    }
     movement=result.movement;field=applyMovementToFieldState(field,movement);
     if(result.dispelMorph){body=forkBody(body);use(body,write=>write.write('dispel',field));}
     if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body={...body,locomotionElapsedMs:0};

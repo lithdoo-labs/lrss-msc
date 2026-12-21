@@ -55,7 +55,7 @@
 
 ### 2.2 音源抽查与例外
 
-用仓库固定解析器和 [fixed_source](../../projects/boss-battle/scripts/extract_skills.py) 校验 `Map.wz` 与 `Sound.wz` 摘要，执行 `resolve_uol`、`sound_bytes` 与 `sound_ext`。首轮按最终地图模板扫描，未做逐条浏览器解码，以下数字是候选集。
+用仓库固定解析器和 [fixed_source](../../projects/shared/avatar-presets/extract_presets.py) 校验 `Map.wz` 与 `Sound.wz` 摘要，执行 `resolve_uol`、`sound_bytes` 与 `sound_ext`。首轮按最终地图模板扫描，未做逐条浏览器解码，以下数字是候选集。
 
 - 82 个怪物模板中有 76 个直接找到同名声音目录。扫描 Attack、CharDam、Damage、Die 和大小写不同的 Skill 系列，233 条识别为 MP3，按字节摘要得到 163 个样本，共 653,433 字节。实际打包还需按可达动作、召唤模板和绑定规则过滤。
 - 玩家实际绑定为 [5121003、5121004、5121005](../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs)。三条 `Skill.img/<id>/Use` 均可提取，合计 31,466 字节。与上述候选合并为 166 个样本，684,899 字节。按 16 首曲、166 个短音效、一条索引和一份脚本估算为 7,861 条，最终以实际去重和构建报告为准。
@@ -68,7 +68,7 @@
 
 ### 3.1 Battle 的实际接法
 
-1. [地图提取](../../projects/boss-battle/scripts/extract-maps.py)、[玩家技能提取](../../projects/boss-battle/scripts/extract_skills.py)和[怪物提取](../../projects/boss-battle/scripts/extract_boss.py)读取固定资源。[map-input](../../projects/boss-battle/scripts/map-input.mjs) 按曲目生成 `resource.Sound` 引用。[content](../../projects/boss-battle/scripts/content.mjs) 独立装配声音和图像。
+1. [地图提取](../../projects/boss-battle/scripts/extract-maps.py)、[玩家技能提取](../../projects/shared/avatar-presets/extract_presets.py)和[怪物提取](../../projects/boss-battle/scripts/extract_boss.py)读取固定资源。[map-input](../../projects/boss-battle/scripts/map-input.mjs) 按曲目生成 `resource.Sound` 引用。[content](../../projects/boss-battle/scripts/content.mjs) 独立装配声音和图像。
 2. [sceneAudio](../../projects/boss-battle/systems/boss-map/audio.mjs) 构建固定 mixer，按场景为音乐、角色、技能和每个 Boss 槽创建播放器。[sceneRoots](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 把 mixer 和 viewport 放在同一渲染域，技能图片资源也有自己的根节点。
 3. [runtime](../../projects/boss-battle/systems/boss-map/runtime.mjs) 在候选阶段收集声音，发布与状态安装成功后才逐条投递。BGM 随渲染状态恢复，一次性事件不保存进状态。
 4. 保留 Battle 的五图、四项技能、船战专用 `Bgm04/ArabPirate` 覆盖、怪物槽位、播放顺序和跨图重启策略。Travel 不继承船战覆盖。两者运行时不互相导入。

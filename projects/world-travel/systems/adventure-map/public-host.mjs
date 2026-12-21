@@ -10,7 +10,6 @@ import {validatePlayerAttackContentPlan} from './combat/player/player-attack-con
 import {createMovementStateForMap} from '../../../../src/simulation/movement/movement-step.mjs';
 import {resolvePortalDestination} from './portal/logic/portal-target-resolve.mjs';
 import {deriveSkillSeed} from './combat/mob/mob-skill-random.mjs';
-import {scaledMovementConfig} from './avatar/avatar-body-action.mjs';
 const sources=new WeakMap();
 
 /** Only reviewed product content can acquire a World Travel binding. Pure definitions contain no Plan or resources. */
@@ -30,7 +29,7 @@ export function createWorldTravelHost({definition,initial={},loadMap,resultRando
       combatContext:{playerId:initial.playerId??'player:adventure',playerSessionToken:initial.sessionId??'logical-host',sceneEpoch:1,contextRevision:0}});
     const movement=initial.movement??createMovementStateForMap({...fieldPlan.fieldState.player,
       mapEnvironment:fieldPlan.mapEnvironment,segments:fieldPlan.footholdCollisionPlan.segments});
-    const host=createWorldTravelLogicalHost({...source,resultRandom,jitterRandom,runtime,instances,movement});
+    const host=createWorldTravelLogicalHost({...source,resultRandom,jitterRandom,runtime,instances,movement,configuration:initial.configuration});
     let currentField=fieldPlan,sessionSeed;
     const decisions=new WeakMap(),handles=new WeakMap();
     const expose=decision=>{
@@ -55,8 +54,9 @@ export function createWorldTravelHost({definition,initial={},loadMap,resultRando
     };
     return {
       get avatar(){return host.avatar;},
+      prepareAvatarConfiguration:(patch,options)=>host.prepareAvatarConfiguration(patch,options),
       query(){const state=host.inspect(),{runtime,...rest}=state;
-        return {...rest,movementConfiguration:{...scaledMovementConfig(currentField.movementConfig,state.body),activeMotionScale:state.slow?.activeMotionScale??1},
+        return {...rest,movementConfiguration:{...host.movementConfiguration,activeMotionScale:state.slow?.activeMotionScale??1},
           map:{id:runtime.plan.mapId,instance:runtime.instanceGeneration,timeMs:runtime.simulationTimeMs,
           slots:runtime.plan.placements.map(p=>{const m=runtime.mobs.find(m=>m.placementId===p.placementId);
             return {id:p.placementId,occupant:m?.combat.life==='retired'?null:m?.instanceId};})},actors:runtime.mobs};},

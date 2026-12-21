@@ -61,10 +61,23 @@ test("a retired body token cannot restore an old snapshot", () => {
   assert.equal(lease.snapshot, null);
 });
 
-test("the display grace becomes an error and stays an error", () => {
+test("the display grace blocks replacement while the current body has failed", () => {
   const lease = new BodyVisualLease();
   const token = lease.acquire("body-a", { sceneEpoch: 3, bodyKey: "body-a" });
   assert.equal(lease.noteTime(token, BODY_DISPLAY_GRACE_MS), "error");
   assert.equal(lease.acquire("body-b", { sceneEpoch: 3, bodyKey: "body-b" }), null);
   assert.equal(lease.release(token, { canvas: {} }), "cleared");
+});
+
+test("a successful retry recovers only the current body after a display timeout", () => {
+  const lease = new BodyVisualLease();
+  const token = lease.acquire("body", {sceneEpoch: 1, bodyKey: "body"});
+  assert.equal(lease.noteTime(token, BODY_DISPLAY_GRACE_MS), "error");
+  assert.equal(lease.committed(token - 1), false);
+  assert.equal(lease.status(token), "error");
+  assert.equal(lease.committed(token), true);
+  assert.equal(lease.status(token), "ready");
+  assert.equal(lease.release(token, {canvas:{}}), "held");
+  lease.acquire("other", {sceneEpoch: 2, bodyKey: "other"});
+  assert.equal(lease.snapshot, null);
 });

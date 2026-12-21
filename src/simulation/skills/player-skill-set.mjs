@@ -1,0 +1,80 @@
+import {CONTRACT_VERSION, identity, requireContract} from '../contracts/definitions.mjs';
+
+const bound = new WeakSet();
+const blocked = Object.freeze({kind: 'blocked'});
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+export const isBoundPlayerSkillSet = value => bound.has(value);
+
+/** Resolve every attack once. Transforms are form transitions, not attack executions. */
+export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm}) {
+  requireContract(manifest?.version === CONTRACT_VERSION, 'UNSUPPORTED_VERSION');
+  const {id, revision, forms, attacks} = manifest;
+  identity(id); identity(revision);
+  requireContract(Array.isArray(buttons) && buttons.length > 0 && new Set(buttons.map(identity)).size === buttons.length,
+    'INVALID_SKILL_BUTTONS');
+  requireContract(record(forms) && Object.hasOwn(forms, 'normal') && Array.isArray(attacks), 'INVALID_SKILL_SET');
+  const allowed = new Set(buttons), entries = new Map(), morphs = new Map(), definitions = new Map();
+  for (const [name, form] of Object.entries(forms)) {
+    identity(name);
+    requireContract(record(form) && record(form.bindings) && Object.keys(form.bindings).length === allowed.size &&
+      buttons.every(button => Object.hasOwn(form.bindings, button)), 'INVALID_SKILL_BINDINGS');
+    requireContract(record(actionsByForm) && Object.hasOwn(actionsByForm, name) &&
+      Array.isArray(actionsByForm[name]) && actionsByForm[name].length > 0, 'MISSING_SKILL_ACTION');
+    if (name === 'normal') {
+      requireContract(form.enterSkill === undefined && form.morphId === undefined, 'INVALID_SKILL_FORM');
+    } else {
+      const enter = identity(form.enterSkill), morph = identity(form.morphId);
+      requireContract(enter !== 'cancel' && !entries.has(enter) && !morphs.has(morph), 'INVALID_SKILL_FORM');
+      entries.set(enter, name);
+      morphs.set(morph, name);
+    }
+  }
+  for (const ref of attacks) {
+    requireContract(record(ref), 'INVALID_SKILL_SET');
+    const skillId = identity(ref.id), form = identity(ref.form);
+    requireContract(skillId !== 'cancel' && !entries.has(skillId) && !definitions.has(skillId), 'DUPLICATE_SKILL');
+    const definition = registry.get(skillId, identity(ref.revision));
+    requireContract(Object.hasOwn(forms, form) && (definition.form === undefined || definition.form === form),
+      'INVALID_SKILL_FORM');
+    requireContract(actionsByForm[form].includes(definition.action), 'MISSING_SKILL_ACTION');
+    requireContract(definition.nodes.length > 0, 'INVALID_NODES');
+    if (definition.rank !== undefined) {
+      requireContract(Number.isSafeInteger(definition.rank) && definition.rank > 0, 'INVALID_SKILL_RANK');
+    }
+    definitions.set(skillId, {form, definition});
+  }
+
+  const commands = new Map(), used = new Set();
+  for (const [name, form] of Object.entries(forms)) {
+    const row = new Map();
+    for (const button of buttons) {
+      const skillId = form.bindings[button];
+      if (name !== 'normal' && forms.normal.bindings[button] === form.enterSkill) {
+        requireContract(skillId === 'cancel', 'INVALID_SKILL_CANCEL');
+        row.set(button, Object.freeze({kind: 'cancel', skillId: form.enterSkill}));
+      } else if (skillId === null) {
+        row.set(button, blocked);
+      } else {
+        requireContract(skillId !== 'cancel' && !used.has(skillId), 'INVALID_SKILL_BINDINGS');
+        used.add(skillId);
+        if (entries.has(skillId)) {
+          requireContract(name === 'normal', 'INVALID_SKILL_FORM');
+          row.set(button, Object.freeze({kind: 'enter', skillId, target: entries.get(skillId)}));
+        } else {
+          const attack = definitions.get(skillId);
+          requireContract(attack?.form === name, 'INVALID_SKILL_BINDINGS');
+          row.set(button, Object.freeze({kind: 'attack', skillId, definition: attack.definition}));
+        }
+      }
+    }
+    commands.set(name, row);
+  }
+  requireContract(used.size === definitions.size + entries.size, 'UNBOUND_SKILL');
+  const result = Object.freeze({
+    version: CONTRACT_VERSION, id, revision,
+    formForMorph: morphId => morphs.get(morphId),
+    command: (form, button) => allowed.has(button) ? commands.get(form)?.get(button) ?? blocked : null,
+  });
+  bound.add(result);
+  return result;
+}

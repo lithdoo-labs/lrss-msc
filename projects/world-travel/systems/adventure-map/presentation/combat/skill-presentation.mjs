@@ -16,7 +16,7 @@ import { createBodyActionState, setBodyAction, endMorph as endBodyMorph,
 import { advanceActionState } from '../../../../../../src/simulation/execution/action-state.mjs';
 export { SKILL_BY_BUTTON, ATTACK_PRESENTATIONS, PRESENTATION_ATTACK_SPEED, MORPH_ACTIONS,
   AVATAR_BODY_KEY, MORPH_BODY_KEY, MORPH_BODY_FADE_MS, TRANSFORM_EFFECT_NAMES,
-  movementCoefficient, scaledMovementConfig, attackClipAtSpeed, displayedBodyAction,
+  attackClipAtSpeed, displayedBodyAction,
   locomotionActionName, morphStatsFromLevelRows, allocateBodyKey, admitSkill } from '../../avatar/avatar-body-action.mjs';
 import {activeForm} from '../../avatar/form-skills.mjs';
 import {skillImage} from '../../../../../../src/presentation/components/ms-skill-visual/src/skill-resource-cache.mjs';
@@ -84,9 +84,9 @@ export function markTransformEffectReady(state, binding, failed = false) {
 export function endMorph(state,context) { return endBodyMorph(state,context,bodyChanged); }
 export function tickMorph(state,deltaMs,context) { return tickBodyMorph(state,deltaMs,context,bodyChanged); }
 function attackStarted(state,admission,plan) {
-  const {columns=[],...primary} = plan.effects[admission.skillId];
+  const {columns=[],tracks:layers,...primary} = plan.effects[admission.skillId];
   const {wave} = admission;
-  const tracks = wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary];
+  const tracks = layers ?? (wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary]);
   for (const track of tracks) {
     state.effects.push({ ...track, skillId: admission.skillId,
       ...(wave && {origin:{worldX:wave.originX,worldY:wave.originY}}),
@@ -156,8 +156,8 @@ export function presentationPhase(state, { locomotion, ropeLadder = false, avata
     : (state.activeBody.kind === "morph" ? activeForm(plan,state.activeBody)?.actions?.[action] : avatarClip);
   const timing = clip ? presentationTimingAttrs(clip, elapsed) : { "frame-index": "0", "elapsed-ms": String(elapsed) };
   const sought = clip ? seekClipPresentation(clip, elapsed) : { frameIndex: 0 };
-  const effects = state.effects.map((effect) => ({
-    ...effect, timing: presentationTimingAttrs(effect.clip, effect.elapsedMs),
+  const effects = state.effects.filter(e => !e.startMs || e.elapsedMs >= e.startMs).map((effect) => ({
+    ...effect, timing: presentationTimingAttrs(effect.clip, effect.elapsedMs - (effect.startMs ?? 0)),
   }));
   if (state.transformEffect) effects.push({
     ...state.transformEffect,
@@ -334,12 +334,12 @@ export function buildSkillPresentationPlan({ morphFrames, effectFrames, contentV
 export function skillResourcesRenderNode(plan) {
   const resources = new Map();
   // Current locomotion first, then attack bodies/Use effects and the remaining poses.
-  const actions = plan.forms?.super.actions ?? plan.morph.actions;
+  const actions = plan.forms?.super?.actions ?? plan.morph?.actions ?? {};
   const clips = [actions.stand, actions.walk, actions.jump,
     ...Object.values(plan.transformEffects).map((effect) => effect.clip),
     actions.snatch, actions.demolition,
-    ...Object.values(plan.effects).flatMap(effect=>[effect.clip,...(effect.columns??[]).map(c=>c.clip)]), ...Object.values(actions),
-    ...Object.values(plan.forms?.transform.actions ?? {})];
+    ...Object.values(plan.effects).flatMap(effect=>effect.tracks?.map(t=>t.clip) ?? [effect.clip,...(effect.columns??[]).map(c=>c.clip)]), ...Object.values(actions),
+    ...Object.values(plan.forms?.transform?.actions ?? {})];
   for (const clip of clips) for (const frame of clip?.frames ?? []) {
     const {resource,width,height} = skillImage(frame);
     const key = `${resource.namespace}\0${resource.key}\0${resource.contentVersion}`;

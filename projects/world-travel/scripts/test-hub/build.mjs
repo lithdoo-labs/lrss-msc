@@ -1,3 +1,4 @@
+import {installTravelSettings} from './settings-content.mjs';
 import {installAvatar} from './initial-avatar.mjs';
 import {compressFields} from './field-codec.mjs';
 import {registerAudio, verifyAudio} from './audio-content.mjs';
@@ -130,6 +131,7 @@ export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-isla
     registerAudio(payload.presentation);
     payload.content = [...content.values()].sort((a,b)=>a.namespace<b.namespace?-1:a.namespace>b.namespace?1:a.key<b.key?-1:a.key>b.key?1:0);
   }
+  if (formSkills) await installTravelSettings(payload, root, hub, formSkills, record);
   if (compress) {
     const stats = compressFields(payload.content, Boolean(audio),skillStamp);
     if (reportDir) await writeFile(resolve(reportDir,'field-codec-audit.json'),JSON.stringify(stats,null,2));

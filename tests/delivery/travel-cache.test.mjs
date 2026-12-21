@@ -45,6 +45,9 @@ test('Travel input identity distinguishes Battle, MSC, framework and WZ changes'
   const maps = await change('projects/world-travel/scripts/m10/maps.json', 'eight');
   assert.notEqual(maps.resources, tools.resources);
   assert.notEqual(maps.payload, tools.payload);
+  const preview = await change('projects/shared/avatar-presets/preview.mjs', 'nine');
+  assert.equal(preview.resources, maps.resources);
+  assert.notEqual(preview.payload, maps.payload);
 });
 
 test('only a matching complete map tree survives a cache restore, never old reports', async t => {

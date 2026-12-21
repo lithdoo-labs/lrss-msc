@@ -29,7 +29,7 @@ export function cacheKeys(cwd = root) {
   }
   return {
     resources: key(shared),
-    payload: key([...shared, 'projects/world-travel', 'frameworks/loom-realm', 'msc', 'src',
+    payload: key([...shared, 'projects/shared/avatar-presets', 'projects/world-travel', 'frameworks/loom-realm', 'msc', 'src',
       'tools', 'package.json', 'package-lock.json', '.github/actions']),
   };
 }

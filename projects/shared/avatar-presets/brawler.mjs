@@ -5,7 +5,8 @@ import {FORM_ATTACKS, waveDeadlines} from '../../world-travel/systems/adventure-
 import {actionDuration} from '../../../src/simulation/execution/action-state.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
 import {validateEffectData} from '../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
-import {sha256} from './content.mjs';
+import {equipmentReference, sha256} from './content.mjs';
+import {versionSkillSet} from './skill-plan.mjs';
 
 // Read the reviewed Travel product at build time. Only data crosses the runtime boundary.
 export async function compileBrawler(payload, resources, avatar, locomotion, record) {
@@ -68,7 +69,8 @@ export async function compileBrawler(payload, resources, avatar, locomotion, rec
       if (!resources.some(e => e.namespace === ref.namespace && e.key === ref.key)) resources.push(entry);
     }
   }
-  const set = {forms, sounds, definitions, tracks, buttons: forms.normal.bindings};
+  const set = versionSkillSet('brawler', {forms, sounds, definitions, tracks, buttons: forms.normal.bindings});
   for (const {resource: r} of collectRenderResources(set)) resources.push(find(r.namespace, r.key));
-  return {avatar, locomotionActions: {...locomotion, sit: 'sit'}, set};
+  const locomotionActions = {...locomotion, sit: 'sit'};
+  return {avatar, locomotionActions, set, equipment: equipmentReference(set.id, avatar, locomotionActions)};
 }

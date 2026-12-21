@@ -233,6 +233,7 @@ jobs:
           node --test projects/world-travel/systems/adventure-map/test/audio.test.mjs projects/world-travel/test/audio-assets.e2e.test.mjs
           (cd projects/world-travel && node scripts/m9/verify-browser.mjs --audio)
           node tools/verification/compare-original-game.mjs
+          LD_PRELOAD="$ZLIB_NG_LIB" npm run test:avatar-presets --workspace adventure-island
           npm run test:skills:browser --workspace boss-battle
           npm run test:release-chromium
       - name: Reverify the exact staging artifacts
@@ -300,6 +301,8 @@ jobs:
         run: |
           node --test projects/boss-battle/test/browser.test.mjs
           node --test projects/boss-battle/test/settings.browser.test.mjs
+          node --test projects/world-travel/test/settings.browser.test.mjs
+          node --test tests/integration/morph-handoff.browser.test.mjs
           node tools/testing/test-pwa.mjs
       - name: Dual-product isolation and installation retry
         if: matrix.suite == 'coexistence'

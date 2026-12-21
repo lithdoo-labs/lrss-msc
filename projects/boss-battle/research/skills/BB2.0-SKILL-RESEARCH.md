@@ -1,6 +1,6 @@
 # BB2.0 黑骑士技能原版证据
 
-2026-12-14 在 BB1 的 `5ea122e89` 上审计。按[版本对齐规范](../../../world-travel/design/references/IMPLEMENTATION-ALIGNMENT-REFERENCE.md)区分 079 资源、079 客户端行为及外部实现。按键由产品指定。S 仍由原有跳跃处理，四个按钮的[对应关系](../../content/skills.json)没有指定角色等级、初始生命、技能等级或可用次数。
+2026-12-14 在 BB1 的 `5ea122e89` 上审计。按[版本对齐规范](../../../world-travel/design/references/IMPLEMENTATION-ALIGNMENT-REFERENCE.md)区分 079 资源、079 客户端行为及外部实现。按键由产品指定。S 仍由原有跳跃处理，四个按钮的[对应关系](../../../shared/avatar-presets/dragon-knight/skills.json)没有指定角色等级、初始生命、技能等级或可用次数。
 
 | 输入 | ID | 名称 | 源动作 | 技能 Canvas 数，含图标 |
 |---|---|---|---|---:|
@@ -11,7 +11,7 @@
 
 ## 复核方法
 
-先完成仓库的 World Travel 源构建以获得固定解析器。在仓库根执行 `node projects/boss-battle/scripts/skill-input.mjs`。命令在隔离目录逐文件验证解析器，检查四份 WZ 的 SHA-256，重新解码并比较 [evidence.json](evidence.json)。只有明确更新来源并审阅差异时才传 `--write-evidence`。不执行客户端，不提交音视频或 WZ。
+先完成仓库的 World Travel 源构建以获得固定解析器。在仓库根执行 `node projects/boss-battle/scripts/skill-input.mjs`。命令在隔离目录逐文件验证解析器，检查四份 WZ 的 SHA-256，重新解码并比较 [evidence.json](../../../shared/avatar-presets/dragon-knight/evidence.json)。只有明确更新来源并审阅差异时才传 `--write-evidence`。不执行客户端，不提交音视频或 WZ。
 
 - `skills[id].source` 相对 Skill.wz。`data` 保留节点层级和字段类型。图像位于 `images[id/相对路径]`，记录尺寸和未压缩 RGBA 摘要。`text` 来自 String.wz 的 `Skill.img/{id}`。`useSound` 来自 Sound.wz 的 `Skill.img/{id}/Use`，突进的相对引用解析到 `1121006/Use`。这四项均未提供独立 Hit 声音。
 - `bodyFrames` 是 Character.wz 的 `00002000.img` 帧时序和引用，`weapon` 摘取 `Weapon/01432010.img/info`。四个技能共 120 条等级记录。30 级在研究中只用于边界比较。

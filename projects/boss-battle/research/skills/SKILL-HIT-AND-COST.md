@@ -1,6 +1,6 @@
 # R09 至 R11 命中与消耗
 
-[079 等级数据与原文](evidence.json)保留数值和缺失字段。下表只展示 30 级样本。
+[079 等级数据与原文](../../../shared/avatar-presets/dragon-knight/evidence.json)保留数值和缺失字段。下表只展示 30 级样本。
 
 | ID | MP | HP 字段 | damage | mobCount | attackCount | 范围来源 |
 |---|---:|---|---:|---:|---|---|

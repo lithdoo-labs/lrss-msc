@@ -8,7 +8,7 @@ export function playerDefinitions(content) {
   let registry=players.get(content);if(registry)return registry;
   registry=new PlayerSkillRegistry({capabilities:['attack']});
   for(const [id,policy] of Object.entries(content.policy.skills))registry.register({version:1,id,
-    revision:content.compatibilityStamp,action:(content.skills[id].body ?? 'morph')+'/'+(FORM_ATTACKS[id] ?? ATTACK_PRESENTATIONS[id]).action,requires:['attack'],
+    revision:content.compatibilityStamp,action:(content.skills[id].body ?? 'morph')+'/'+(content.skills[id].action ?? (FORM_ATTACKS[id] ?? ATTACK_PRESENTATIONS[id]).action),requires:['attack'],
     nodes:policy.nodeTimesMs.map(atMs=>({atMs,operation:'attack'}))});
   players.set(content,registry);return registry;
 }

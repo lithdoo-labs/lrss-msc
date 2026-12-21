@@ -84,9 +84,16 @@ def pack(name, images):
 with ExitStack() as stack:
     skills = archive(stack, 'Skill.wz')
     morphs = archive(stack, 'Morph.wz')
+    strings = archive(stack, 'String.wz')['Skill.img'].parse()
+    icons = {}
     levels, bodies, effects, images = {}, {}, {}, {}
     for skill, level in config['levels'].items():
         node = skills[skill[:3]+'.img'].parse().get('skill/' + skill)
+        icon = decode_canvas(resolve(node.get('icon')), region='EMS').convert('RGBA')
+        if icon.size != (32, 32):
+            raise ValueError('Invalid skill icon ' + skill)
+        icon.save(out / (skill + '.png'))
+        icons[skill] = strings.get(skill).get('name').value
         props = {c.name: c.value for c in node.get('level/' + str(level)).children()}
         if node.get('action'):
             props['action'] = node.get('action/0').value
@@ -111,4 +118,5 @@ with ExitStack() as stack:
         images = {}
         bodies[mid] = {action: frames(morph.get(action), images) for action in sorted(actions)}
         pack(mid, images)
+    (out / 'icons.json').write_text(json.dumps(icons))
     (out / 'skills.json').write_text(json.dumps(dict(config=config, levels=levels, bodies=bodies, effects=effects)))

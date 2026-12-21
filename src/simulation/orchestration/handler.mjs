@@ -1,5 +1,9 @@
 import {Actor} from '../actor/actor.mjs';
+import {AvatarConfiguration} from '../avatar/avatar-configuration.mjs';
+import {AvatarBindings} from '../avatar/avatar-bindings.mjs';
+import {requireContract} from '../contracts/definitions.mjs';
 import {createMovementStateForMap,stepMovementForMap} from '../movement/movement-step.mjs';
+import {createPlayerMovementConfig} from '../movement/player-movement-config.mjs';
 import {PreparationLifetime} from '../actor/preparation-lifetime.mjs';
 import {AvatarResidency} from '../actor/avatar-residency.mjs';
 import {createActorQueries} from '../actor/actor-queries.mjs';
@@ -11,7 +15,7 @@ function prepareMovement(value){
   return Object.freeze(value);
 }
 
-/** Logical Avatar identity and movement; no HP, damage, equipment or product policy. */
+/** Avatar owns logical configuration references, movement and identity across maps. */
 export class Avatar {
   constructor(key,id){
     if(key!==token)throw new TypeError('Avatar is owned by a Handler');
@@ -19,6 +23,7 @@ export class Avatar {
   }
   get movement(){return states.get(this).movement;}
   get body(){return states.get(this).actor.query();}
+  get configuration(){return states.get(this).configuration.current;}
   get residency(){return states.get(this).residency.current;}
 }
 
@@ -30,11 +35,19 @@ export class Avatar {
  */
 export class Handler {
   #closed=false;#maps=null;#combat=null;
-  constructor({avatarId}={}){
+  #playerMovementConfig=createPlayerMovementConfig();
+  #bindings;
+  constructor({avatarId,configuration,loadEquipment,loadSkills,resetSkillState,prepareLoadout,loadoutRevision}={}){
     if(typeof avatarId!=='string'||!avatarId)throw new TypeError('Avatar identity is required');
     this.avatar=new Avatar(token,avatarId);
     this.actor=new Actor();states.get(this.avatar).actor=this.actor;
-    states.get(this.avatar).residency=new AvatarResidency(avatarId,()=>this.avatar.movement);
+    const state=states.get(this.avatar);
+    state.residency=new AvatarResidency(avatarId,()=>this.avatar.movement);
+    state.configuration=new AvatarConfiguration(configuration,state.residency);
+    if(loadEquipment!==undefined||loadSkills!==undefined||prepareLoadout!==undefined||loadoutRevision!==undefined){
+      this.#bindings=new AvatarBindings(state.configuration.current,
+        {loadEquipment,loadSkills,resetSkillState,prepareLoadout,loadoutRevision});
+    }
     this.transfers=new PreparationLifetime();Object.freeze(this);
   }
   #open(){if(this.#closed)throw new TypeError('Handler closed');}
@@ -47,7 +60,37 @@ export class Handler {
     states.get(this.avatar).movement=prepareMovement(value);
   }
   createMovement(input){this.#open();return createMovementStateForMap(input);}
-  stepMovement(...args){this.#open();return stepMovementForMap(...args);}
+  movementConfiguration(base){
+    this.#open();
+    return this.#playerMovementConfig(base,this.avatar.configuration.attributes);
+  }
+  stepMovement(state,intent,footholds,ropes,base,environment,edges){
+    return stepMovementForMap(state,intent,footholds,ropes,this.movementConfiguration(base),environment,edges);
+  }
+  get equipment(){this.#open();return this.#bindings?.current.equipment??null;}
+  get skills(){this.#open();return this.#bindings?.current.skills??null;}
+  get loadout(){this.#open();return this.#bindings?.current.loadout??null;}
+  loadoutFor(candidate){
+    this.#open();
+    requireContract(this.#bindings,'UNKNOWN_LOADOUT_CANDIDATE');
+    return this.#bindings.forCandidate(candidate,'loadout');
+  }
+  equipmentFor(candidate){
+    this.#open();
+    requireContract(this.#bindings,'UNKNOWN_EQUIPMENT_CANDIDATE');
+    return this.#bindings.forCandidate(candidate,'equipment');
+  }
+  skillsFor(candidate){
+    this.#open();
+    requireContract(this.#bindings,'UNKNOWN_SKILL_CANDIDATE');
+    return this.#bindings.forCandidate(candidate,'skills');
+  }
+  prepareAvatarConfiguration(patch,options){
+    this.#open();
+    const configuration=states.get(this.avatar).configuration;
+    const change=configuration.prepare(patch,options);
+    return this.#bindings?.prepare(change,configuration.current,this,options?.signal)??change;
+  }
   #avatarBinding(map,kind,unbound=false){
     this.#open();const residency=states.get(this.avatar).residency,access=residency.current,revision=residency.revision;
     const assertOwner=()=>{
@@ -88,7 +131,10 @@ export class Handler {
     this.#combat=driver;
   }
   close(now){
-    if(this.#closed)return;this.#closed=true;this.transfers.close();this.actor.close();
+    if(this.#closed)return;this.#closed=true;
+    states.get(this.avatar).configuration.close();
+    this.#bindings=undefined;
+    this.transfers.close();this.actor.close();
     try{this.#combat?.close();}finally{this.#combat=null;
       try{this.#maps?.close(now);this.#maps=null;}finally{states.get(this.avatar).residency.close();}}
   }

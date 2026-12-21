@@ -1,3 +1,4 @@
+import {buildDragonPreset} from '../../../shared/avatar-presets/loadouts.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -17,7 +18,11 @@ export async function buildFormSkills({gameRoot,parser,wzRoot,out}) {
       databasePath:'adventure',kind:'resource',namespace:'resource.Skill',key:'travel/'+name,
       mime:'image/png',encoding:'base64',body:(await readFile(join(dir,name+'.png'))).toString('base64')
     })));
-    return (content,record) => {
+    const names = JSON.parse(await readFile(join(dir,'icons.json')));
+    const icons = await Promise.all(Object.keys(data.config.levels).map(async id => ({
+      id, name: names[id], bytes: await readFile(join(dir,id+'.png')),
+    })));
+    const install = (content,record) => {
       const base = content.get('struct.AdventurePlayerAttackPlan/m86.player-attack');
       const baseStamp = JSON.parse(Buffer.from(base.body,'base64')).compatibilityStamp;
       const plan = {...data,baseStamp};
@@ -25,6 +30,9 @@ export async function buildFormSkills({gameRoot,parser,wzRoot,out}) {
       for (const e of [...pages,record(FORM_NAMESPACE,FORM_KEY,plan)]) content.set(e.namespace+'/'+e.key,e);
       return digest;
     };
+    const dragon = await buildDragonPreset({root: dir, parserRoot: parser, wzRoot, rank: 30,
+      player: {nodeKey: 'player:adventure'}, native: 'brawler'});
+    return Object.assign(install, {icons, dragon});
   } finally {
     await rm(dir,{recursive:true,force:true});
   }

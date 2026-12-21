@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {decodeEntry} from './field-codec.mjs';
 import {loadSkillPresentationPlan,skillResourcesRenderNode} from '../../systems/adventure-map/presentation/combat/skill-presentation.mjs';
-import {loadFormPlan} from '../../systems/adventure-map/presentation/combat/form-plan.mjs';
+import {loadFormPlan,loadTravelLoadouts} from '../../systems/adventure-map/presentation/combat/form-plan.mjs';
 import {prepareSkillMap,loadSkillPlayer} from '../../systems/adventure-map/combat/mob/mob-skill-content.mjs';
 import {withFormAttacks} from '../../systems/adventure-map/combat/player/player-attack-content-plan.mjs';
 import {createAttackFeedbackProjection,withAttackResources} from '../../systems/adventure-map/presentation/combat/attack-feedback-projection.mjs';
@@ -36,7 +36,14 @@ export async function verifyFormSkills(payload) {
   const avatar = field.root.children.find(c=>c.key==='player:adventure').children[0];
   const legacy = await loadSkillPresentationPlan(content,null,{includeDamageGlyphs:true});
   const base = await loadSkillPlayer(content,null,map);
-  const plan = await loadFormPlan(content,null,stamp,avatar,legacy);
+  let dragon;
+  let plan = await loadFormPlan(content,null,stamp,avatar,legacy);
+  if (entries.has('struct.AdventureLoadouts/dragon-knight')) {
+    const roles = await loadTravelLoadouts(content,null,avatar,plan);
+    plan = roles.brawler.plan;
+    dragon = roles['dragon-knight'].plan;
+    verifyDragon(roles['dragon-knight'], base, map, field);
+  }
   const attacks = withFormAttacks(base,plan);
   const visuals = prepareContactVisuals(avatar,plan);
   const combatContext = {playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0};
@@ -128,5 +135,48 @@ export async function verifyFormSkills(payload) {
     }
   }
   const manifest = (p,a) => withAttackResources(skillResourcesRenderNode(p),a).data.resources;
-  return {current:manifest(plan,attacks),previous:manifest(legacy,base)};
+  return {current:manifest(plan,attacks),previous:manifest(legacy,base),dragon:dragon && manifest(dragon,attacks)};
+}
+
+function verifyDragon({plan, avatar}, base, map, field) {
+  const attacks = withFormAttacks(base,plan);
+  playerBodies(plan,avatar,plan.stamp);
+  const visuals = prepareContactVisuals(avatar,plan);
+  for (const [button,id] of Object.entries(plan.forms.normal.bindings)) {
+    const runtime = createMapRuntime(map, createMapInstanceAllocator(), {skillSeed:1,
+      combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
+      attackRngState:createAttackRandomSequence(Array(64).fill(42))});
+    const placement = map.placements[0];
+    const movement = createMovementState({worldX:placement.worldX-100,worldY:placement.worldY+1,
+      facing:'right',segments:field.footholdCollisionPlan.segments});
+    const host = createWorldTravelLogicalHost({runtime,fieldPlan:{...field,mobPlan:map},movement,skillPlan:plan,
+      avatar,visuals,contentPlan:attacks,resultRandom:createContactRandomSequence({id:'result',words:Array(1000).fill(200)}),
+      jitterRandom:createContactRandom({id:'jitter',seed:7})});
+    try {
+      assert.equal(host.admit({button}),true,id);
+      assert.equal(host.admit({button}),false);
+      const outcomes = [];
+      for (let i=0;i<10;i++) {
+        const tick=host.prepareTicks(8);
+        tick.commit();
+        for (const {outgoing} of tick.preparedBusiness) outcomes.push(...outgoing.outcomes);
+      }
+      const {attack,body,movement:after} = host.inspect();
+      assert.ok(outcomes.length, id);
+      assert.equal(attack.state.cast, null);
+      const targets = new Set(outcomes.map(o=>o.targetInstanceId));
+      assert.equal(outcomes.length,targets.size * (id === '1311001' ? 3 : 1));
+      assert.equal(runtime.mobs.filter(m=>m.combat.skillHitCount===1).length,targets.size);
+      if (id === '1321003') {
+        assert.equal(after.worldX-movement.worldX,179);
+        assert.equal(body.reuseDeadlineBySkill[id],1770);
+      }
+      if (id === '1311006') {
+        assert.equal(body.activeCast,null);
+        assert.equal(host.admit({button:'leftBumper'}),false);
+      }
+      assert.equal(attack.state.error,null);
+
+    } finally { host.close(0); }
+  }
 }

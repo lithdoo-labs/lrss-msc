@@ -72,6 +72,43 @@ test('all 122 original maps retain tick-for-tick movement under the original con
   }
 });
 
+test('MSC2 applies only the two player attributes on land, in water and on ropes across all maps',async()=>{
+  const baseline=await readReviewedBaseline();
+  const fields=baseline.content.filter(e=>e.namespace==='struct.AdventureFieldPlan');
+  const handler=new Handler({avatarId:'traveller',configuration:{attributes:{speed:140,jump:123}}});
+  const covered=new Set();
+  for(const entry of fields){
+    const f=JSON.parse(Buffer.from(entry.body,'base64'));
+    const {footholdCollisionPlan:floor,ropeCollisionPlan:ropes,mapEnvironment:env}=f;
+    const base=Object.freeze(f.movementConfig);
+    const expected={...base,walkSpeed:base.walkSpeed*140/100,jumpSpeed:base.jumpSpeed*123/100};
+    const start=handler.createMovement({...f.fieldState.player,segments:floor.segments,mapEnvironment:env});
+    handler.prepareArrival({installAvatarAccess(){}},start).install();
+    covered.add(env?.swim?'water':'land');
+    const check=(state,buttons,edges)=>{
+      const intent=movementIntentFromHeld(buttons);
+      const before=original.stepMovementForMap(state,intent,floor,ropes,expected,env,edges);
+      const after=handler.stepMovement(state,intent,floor,ropes,base,env,edges);
+      assert.deepEqual(after,before,f.mapId+' '+buttons.join('+'));
+      return after;
+    };
+    let state=start;
+    for(let i=0;i<48;i++){
+      state=check(state,i===10?['right','jump']:['right'],{jumpPressed:i===10,activeMotionScale:i>=30?0.5:1});
+    }
+    const rope=ropes?.segments[0];
+    if(rope){
+      const climb={...start,worldX:rope.x,worldY:(rope.y1+rope.y2)/2,grounded:false,contact:null,mode:'climb',ropeContact:rope};
+      check(climb,['up'],{});
+      check(climb,['right','jump'],{jumpPressed:true});
+      covered.add('rope');
+    }
+  }
+  handler.close();
+  assert.equal(fields.length,122);
+  assert.deepEqual(covered,new Set(['land','water','rope']));
+});
+
 test('LRSS ownership preserves prepared candidates and closes the original drivers once',()=>{
   const handler=new Handler({avatarId:'player:adventure'}),events=[];
   const map={prepare(){},close(time){events.push(['map',time]);},active:{runtime:{id:'original-map'}}};

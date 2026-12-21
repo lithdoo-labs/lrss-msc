@@ -44,6 +44,8 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
   const images=new Map(payload.content.filter(e=>e.mime==='image/png').map(e=>{const b=Buffer.from(e.body,'base64');return [id(e),{width:b.readUInt32BE(16),height:b.readUInt32BE(20),raw:b.length,version:'sha256:'+sha(b)}];}));
   const player=new Set(payload.content.filter(e=>e.mime==='image/png'&&['resource.Skill','resource.Effect'].includes(e.namespace)).map(id));
   for(const e of payload.content.filter(e=>e.namespace==='struct.AdventureAvatarPlan'))for(const d of collectRenderResources(decode(e)))player.add(id(d.resource));
+  for (const e of payload.content.filter(e=>e.namespace==='struct.AdventureLoadouts' && e.key==='dragon-knight'))
+    for (const d of collectRenderResources(decode(e))) player.add(id(d.resource));
   const fields=new Map(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>{const f=decode(e);return [f.mapId,f];}));assert.equal(fields.size,helios?180+added.length:123);
   // Every western template has zero MobSkill actions. Prove the full skill preload
   // matches the existing Retz envelope before reusing its skill-only pair costs.
@@ -87,6 +89,11 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
     return measure(new Set(frames.map(f=>id(f.resource))));
   }
   const previous = manifests && playerCost(manifests.previous), current = manifests && playerCost(manifests.current);
+  // Only the equipped role crosses a portal. Budget the larger value in each dimension.
+  if (manifests?.dragon) {
+    const dragon = playerCost(manifests.dragon);
+    for (const k of Object.keys(current)) current[k] = Math.max(current[k],dragon[k]);
+  }
   function replacePlayer(cost) {
     if (!current) return cost;
     const result={...cost};

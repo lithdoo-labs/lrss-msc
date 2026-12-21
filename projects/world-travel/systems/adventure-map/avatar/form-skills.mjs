@@ -1,4 +1,5 @@
 import {impactOffset} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {PlayerSkillRegistry} from '../../../../../src/simulation/skills/skill-registry.mjs';
 
 // GMS062 receiver timing candidates at speed 6. A wave has one line per target.
 export const waveDeadlines = Array.from({length:6}, (_,i) =>
@@ -60,13 +61,36 @@ export function canUseFormCommand(command, {ready,travelPending,combat,attack}) 
   return !attack?.state.error && !attack?.dispelledCast && !attack?.state.cast;
 }
 
+const bindings = new WeakMap();
+
+export function bindTravelSkills(plan) {
+  const registry = new PlayerSkillRegistry();
+  const revision = plan.stamp ?? FORM_KEY;
+  const attacks = Object.entries(plan.specs ?? FORM_ATTACKS).map(([id, spec]) => {
+    const times = id === '5111006' ? [...new Set(waveDeadlines)] : spec.nodes;
+    const rank = plan.attacks?.[id]?.level ?? plan.levels?.[id];
+    registry.register({version:1, id, revision, form:spec.form, action:spec.action,
+      ...(rank === undefined ? {} : {rank}), nodes:times.map(atMs=>({atMs,operation:'attack'}))});
+    return {id, revision, form:spec.form};
+  });
+  // Raw controls can be checked before assembly. A packaged plan must supply actual clips.
+  const raw = !plan.stamp && plan.levels;
+  const actionsByForm = Object.fromEntries(Object.entries(plan.forms).map(([name, form]) =>
+    [name, raw && !form.actions
+      ? Object.values(FORM_ATTACKS).filter(spec=>spec.form===name).map(spec=>spec.action)
+      : Object.keys(form.actions ?? {})]));
+  const bound = registry.bindSet({version:1,id:FORM_KEY,revision,attacks,forms:plan.forms},
+    {buttons:FORM_BUTTONS,actionsByForm});
+  if (Object.isFrozen(plan)) bindings.set(plan,bound);
+  return bound;
+}
+
 export function resolveSkillCommand(plan, body, button) {
   if (!FORM_BUTTONS.includes(button)) return null;
-  const form = activeForm(plan,body);
-  const id = form?.bindings[button];
-  if (!id) return {kind:'blocked'};
-  if (id === 'cancel') return body.kind === 'morph' ? {kind:'cancel',skillId:form.enterSkill} : {kind:'blocked'};
-  const target = Object.values(plan.forms).find(f => f.enterSkill === id);
-  if (target) return body.kind === 'avatar' ? {kind:'enter',skillId:id,target} : {kind:'blocked'};
-  return FORM_ATTACKS[id] && plan.forms[FORM_ATTACKS[id].form] === form ? {kind:'attack',skillId:id} : {kind:'blocked'};
+  const bound = bindings.get(plan) ?? bindTravelSkills(plan);
+  const form = body.kind === 'avatar' ? 'normal' : bound.formForMorph(body.morphId);
+  const command = bound.command(form,button);
+  if (command.kind === 'enter') return {...command,target:plan.forms[command.target]};
+  if (command.kind === 'attack') return {kind:'attack',skillId:command.skillId};
+  return command;
 }

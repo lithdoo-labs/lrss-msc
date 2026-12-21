@@ -11,6 +11,11 @@ import { combatMobPosition, sameMobTargetContext, validateMobTargetContext, deci
 function stepSpecialMotion(plan,mob,placement,routes,control,deltaMs) {
   const m = mob.motion, position = combatMobPosition(plan,mob);
   let distance = control.dx, finished = true;
+  if (control.kind === 'push') {
+    distance = Math.sign(control.dx) * Math.min(Math.abs(control.dx), deltaMs);
+    control.dx -= distance;
+    finished = control.dx === 0;
+  }
   if (control.kind === 'pull') {
     const dx = control.x-position.worldX, remaining = Math.max(0,Math.abs(dx)-control.stop);
     const speed = remaining < 40 ? 1/3 : 1;

@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import test from 'node:test';
+import {build} from 'esbuild';
+import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
+import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
+import {readProductInput} from '../../shared/avatar-presets/product-input.mjs';
+import {equipmentReference, sourceRoot} from '../../shared/avatar-presets/content.mjs';
+import {output, travelPresetEntries} from '../scripts/build-avatar-presets.mjs';
+import {decodeEntry} from '../scripts/test-hub/field-codec.mjs';
+import {loadFormPlan, loadTravelLoadouts} from '../systems/adventure-map/presentation/combat/form-plan.mjs';
+import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction} from '../systems/adventure-map/avatar/avatar-body-action.mjs';
+import {createSettings, settings} from '../systems/game-settings/settings.mjs';
+
+const sourceReport = resolve(sourceRoot, '.work/source-build/out/source-build.json');
+const {payload, source} = await readProductInput({sourceRoot, sourceReport});
+const bootstrap = payload.content.find(e=>e.namespace==='struct.AdventureFieldPlan' && e.key==='bootstrap');
+const field = decodeEntry(bootstrap);
+const {skillStamp} = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
+const avatar = field.root.children.find(c=>c.key==='player:adventure').children[0];
+const pack = JSON.parse(await readFile(output));
+const records = Object.fromEntries(pack.entries.filter(e => e.namespace === settings.namespace)
+  .map(e => [e.key, JSON.parse(Buffer.from(e.body, 'base64'))]));
+const installed = Object.fromEntries(payload.content.filter(e => e.namespace === settings.namespace)
+  .map(e => [e.key, JSON.parse(Buffer.from(e.body, 'base64'))]));
+const {'preview-all': preview, ...additional} = records;
+const presets = {'dragon-knight':installed['dragon-knight'], ...additional};
+const resources = pack.entries.filter(e => e.kind === 'resource');
+const keyOf = e => e.namespace + '/' + e.key;
+
+test('Travel preset compilation has no imports from Boss Battle', async () => {
+  const builder = await build({
+    entryPoints: [resolve(sourceRoot, 'scripts/build-avatar-presets.mjs')],
+    bundle: true, format: 'esm', platform: 'node', packages: 'external', write: false, metafile: true,
+  });
+  assert.doesNotMatch(JSON.stringify(builder.metafile.inputs), /boss-battle/);
+});
+
+test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
+  assert.equal(pack.source, source.steps.product.payloadSha256);
+  assert.deepEqual(Object.keys(presets).sort(), ['brawler', 'dragon-knight']);
+  const {actor, forms, skills} = preview.brawler;
+  assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
+  assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
+  const keys = [...payload.content, ...pack.entries].map(keyOf);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.deepEqual(travelPresetEntries(payload, {presets, preview, resources}), pack.entries);
+  for (const [id, {avatar, equipment, set, locomotionActions}] of Object.entries(presets)) {
+    const menu = preview[id];
+    assert.equal(set.id, id);
+    assert.deepEqual(equipment, equipmentReference(id, avatar, locomotionActions));
+    assert.deepEqual(menu.equipment, equipment);
+    assert.deepEqual(menu.skillSet, {id, revision: set.revision});
+    assert.equal(menu.actor.action, locomotionActions.stand);
+    assert.deepEqual(menu.actor.clip, avatar.children.find(c => c.attrs.name === menu.actor.action).data.clip);
+    assert.deepEqual(menu.actor.data.appearance, avatar.data.appearance);
+    for (const {resource} of Object.values(avatar.data.sprites.pages)) {
+      assert.equal(resource.key.startsWith('dragon-knight/'), id === 'dragon-knight');
+    }
+    for (const skill of Object.values(set.definitions)) assert.equal(menu.skills[skill.id].level, skill.rank);
+    for (const [form, {bindings}] of Object.entries(menu.forms)) {
+      assert.deepEqual(bindings, set.forms?.[form].bindings ?? set.buttons);
+    }
+  }
+  const first = payload.content.find(e => e.namespace === 'resource.Avatar' && e.key.startsWith('dragon-knight/'));
+  const missing = {content: payload.content.filter(e => e !== first)};
+  assert.throws(() => travelPresetEntries(missing, {presets, preview, resources}), /Missing preset resource/);
+  const conflict = {content: [...payload.content, {...first, body: ''}]};
+  assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
+});
+
+test('Travel panel and subsystem build independently and preview both outfits in Chromium', async t => {
+  const bundle = await build({
+    entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
+    bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
+  });
+  assert.doesNotMatch(JSON.stringify(bundle.metafile.inputs), /boss-battle/);
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport: {width: 460, height: 350}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('http://localhost/**', route => route.fulfill({contentType: 'text/html', body: '<!doctype html><body>'}));
+  await page.goto('http://localhost/');
+  await page.addScriptTag({path: resolve(sourceRoot, '../../src/presentation/components/ms-avatar/browser/ms-avatar.browser.js')});
+  await page.addScriptTag({content: bundle.outputFiles.find(f => f.path.endsWith('game-settings.browser.js')).text});
+
+  const images = new Set(collectRenderResources(preview).map(({resource}) => keyOf(resource)));
+  const entries = [...payload.content, ...resources].filter(e => images.has(keyOf(e)));
+  const data = {...createSettings().panel('910000000'), fields: settings.fields, loadouts: installed.preview};
+  await page.evaluate(({entries, data}) => {
+    window.events = [];
+    const context = {
+      resources: {async resource(db, ns, key, contentVersion) {
+        const {body, mime} = entries.find(e => e.namespace === ns && e.key === key);
+        return {bytes: Uint8Array.from(atob(body), c => c.charCodeAt(0)), mime, contentVersion};
+      }},
+      emitCustomEvent(name, data, route) { window.events.push({name, data, route}); },
+    };
+    localStorage.setItem('adventure-island:boss-battle:settings:v1', '{"loadout":"dragon-knight"}');
+    const launcher = document.createElement('wt-settings-launcher');
+    launcher.receiveRenderContext(context);
+    const panel = document.createElement('wt-settings');
+    panel.receiveRenderContext(context);
+    panel.receiveRenderData(data);
+    document.body.append(launcher, panel);
+  }, {entries, data});
+  const panel = page.locator('wt-settings');
+  assert.deepEqual(await panel.locator('.title span').allTextContents(), ['角色配置', '移动速度', '跳跃力']);
+  async function checkPreview(action, count) {
+    await panel.locator('ms-avatar[action=' + action + '][data-render-state=ready]').waitFor({state: 'attached', timeout: 5000});
+    await page.waitForFunction(count => {
+      const icons = document.querySelector('wt-settings').shadowRoot.querySelectorAll('.skill canvas');
+      return icons.length === count && [...icons].every(c =>
+        c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v));
+    }, count, {timeout: 5000});
+  }
+  await checkPreview('stand1', 8);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand2', 4);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand1', 8);
+  const result = await page.evaluate(key => {
+    const panel = document.querySelector('wt-settings');
+    for (const button of ['down', 'left', 'down', 'left', 'start']) {
+      panel.receiveRenderEvent({name: 'navigate', data: {button}});
+    }
+    document.querySelector('wt-settings-launcher').receiveRenderEvent({name: 'settings.persist', data: window.events.at(-1).data});
+    panel.remove();
+    return {events: window.events, travel: JSON.parse(localStorage.getItem(key)),
+      boss: JSON.parse(localStorage.getItem('adventure-island:boss-battle:settings:v1'))};
+  }, settings.storageKey);
+  const values = {loadout: 'brawler', speed: 140, jump: 123};
+  const route = {broadcast: 'top-frame', channel: 'travel.settings'};
+  assert.deepEqual(result.events, [{name: 'settings.loaded', data: {values: {}}, route},
+    {name: 'settings.save', data: {values}, route}]);
+  assert.deepEqual(result.travel, values);
+  assert.deepEqual(result.boss, {loadout: 'dragon-knight'});
+  assert.deepEqual(errors, []);
+});
+
+test('Travel applies the installed dragon bindings, field restrictions and self-stun deadline', async () => {
+  const content = {async record(_, namespace, key) {
+    return {value:decodeEntry(payload.content.find(e=>e.namespace===namespace && e.key===key))};
+  }};
+  const base = await loadFormPlan(content, null, skillStamp, avatar, {});
+  const roles = await loadTravelLoadouts(content, null, avatar, base);
+  const {plan} = roles['dragon-knight'];
+  const body = createBodyActionState();
+  const press = (button, locomotion='stand', fieldLimit=0) => admitSkill(body, {plan, button, locomotion, fieldLimit});
+  assert.equal(press('east','stand',2).code,'field-limit');
+  assert.equal(press('north','stand',2).accepted,true);
+  for (const button of ['north','east']) {
+    assert.equal(press(button,'jump').code,'ground-only');
+    assert.equal(press(button,'fall').code,'ground-only');
+  }
+  for (const button of ['leftBumper','rightBumper']) assert.equal(press(button,'jump').accepted,true);
+  for (const button of Object.keys(plan.forms.normal.bindings)) assert.equal(press(button,'climb').code,'climb');
+  applyAdmission(body,press('north'),plan);
+  advanceBodyAction(body,{deltaMs:1600});
+  assert.equal(body.activeCast,null);
+  assert.equal(press('east').code,'stunned');
+  advanceBodyAction(body,{deltaMs:399});
+  assert.equal(press('east').code,'stunned');
+  advanceBodyAction(body,{deltaMs:1});
+  assert.equal(press('east').skillId,'1321003');
+  assert.equal(admitSkill(body,{plan:roles.brawler.plan, button:'east',locomotion:'stand'}).kind,'enter');
+});

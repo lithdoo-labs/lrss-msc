@@ -7,7 +7,7 @@ import { portalExecutionWrites } from '../logic/portal-execution-writes.mjs';
 /** World Travel final cross-map plan; all product policy remains here. */
 import { prepareHandoff } from '../../../../../../src/simulation/orchestration/handoff.mjs';
 import { nextCombatContext, createMapCombatRuntime } from '../../combat/map-combat-runtime.mjs';
-import { crossMapBodyRoot, createPresentationState } from '../../presentation/combat/skill-presentation.mjs';
+import { rekeyAvatarNode, crossMapBodyRoot, createPresentationState } from '../../presentation/combat/skill-presentation.mjs';
 import { PLAYER_WORLD_ITEM_KEY, PLAYER_AVATAR_KEY, projectAvatarLocomotionAttrs } from '../../avatar/avatar-locomotion.mjs';
 import { prepareContactVisuals, contactBodySelection } from '../../combat/contact/contact-runtime.mjs';
 import { applyProjectionPatches } from '../../presentation/render-node-patches.mjs';
@@ -35,6 +35,14 @@ export function preparePortalHandoff(host, commit, skillSeed, banish, preparedRe
       presentation.activeBody?.key ?? null,
       commit.sceneEpoch,
     );
+    if (skillPlan.avatar) {
+      retargetedRoot = {...retargetedRoot, children:retargetedRoot.children.map(host => {
+        if (host.key !== PLAYER_WORLD_ITEM_KEY) return host;
+        const [body] = host.children;
+        const replacement = rekeyAvatarNode(skillPlan.avatar, body.key);
+        return {...host, children:[{...replacement, data:{...replacement.data, presentation:{sceneEpoch:commit.sceneEpoch,bodyKey:body.key}}}]};
+      })};
+    }
     const targetAvatar=retargetedRoot.children.find(child=>child.key===PLAYER_WORLD_ITEM_KEY).children[0];
     const nextContactVisuals=prepareContactVisuals(targetAvatar,skillPlan);
     const targetPresentation=createPresentationState(commit.sceneEpoch);

@@ -92,7 +92,7 @@ function run(reference,options={}) {
     applyCrossMapPortalRenderReplace:(...args)=>{hit('render');note('render-input',...args);},domain:{id:'domain'},
   };
   deps.portalExecutionWrites=runInNewContext(executionCode+'\nportalExecutionWrites',deps);
-  const sandbox={...deps,createSceneProjection,createFieldView,transition:null,audioPlan:null,prepareAudio:()=>undefined};
+  const sandbox={...deps,createSceneProjection,createFieldView,menu:null,transition:null,audioPlan:null,prepareAudio:()=>undefined};
   for(const key of Object.keys(state))Object.defineProperty(sandbox,key,{get:()=>state[key],set:value=>{note('set:'+key,value);state[key]=value;},enumerable:true});
   if(!reference)sandbox.preparePortalHandoff=runInNewContext(moduleCode+'\npreparePortalHandoff',deps);
   const apply=runInNewContext(extract(reference?original:current)+'\napplyCrossMapPortalCommit',sandbox);

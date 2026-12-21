@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
+import {validateFieldTree} from '../../../src/presentation/components/ms-field/src/validate.mjs';
+import {createBossPlayer} from '../systems/boss-map/skill/player.mjs';
+import {prepareStartup, prepareTravel, prepareMarketChange} from '../systems/boss-map/travel.mjs';
+import {createSettings} from '../systems/game-settings/settings.mjs';
+import {equipmentReference} from '../../shared/avatar-presets/content.mjs';
+
+export async function checkAvatarLoadout(t, field, content, viewport) {
+  let missing;
+  const source = {...content, resource: (db, ns, key, options) =>
+    key === missing ? undefined : content.resource(db, ns, key, options)};
+  const player = createBossPlayer(source);
+  const {handler} = player;
+  t.after(() => player.close());
+  const signal = new AbortController().signal;
+  const choices = createSettings(field.settings);
+  const getBody = root => root.children.find(n => n.key === field.player.nodeKey).children[0];
+  const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler');
+  assert.deepEqual(field.equipment, equipmentReference('dragon-knight', getBody(field.root), field.locomotionActions));
+  assert.deepEqual(value.equipment, equipmentReference('brawler', value.avatar, value.locomotionActions));
+  const keys = new Set();
+  let active;
+  for (const id of ['dragon-knight', 'brawler', 'dragon-knight']) {
+    const saved = {...choices.saved, loadout: id, speed: 130, jump: 115};
+    choices.remember(saved);
+    const {configuration, body, movement} = handler.avatar;
+    const previous = handler.loadout, state = active?.host.state;
+    const unchanged = () => {
+      assert.equal(handler.loadout, previous);
+      assert.equal(handler.avatar.configuration, configuration);
+      assert.deepEqual(handler.avatar.body, body);
+      assert.equal(handler.movement, movement);
+      assert.equal(active?.host.state, state);
+    };
+    const prepare = () => active
+      ? prepareMarketChange(source, active.field, state, signal, saved, player)
+      : prepareStartup(source, field, saved, signal, player);
+    if (id === 'brawler') {
+      missing = collectRenderResources(value.set.tracks)[0].resource.key;
+      await assert.rejects(prepare(), /Changed scene resource/);
+      unchanged();
+      missing = undefined;
+    }
+    const next = await prepare();
+    t.after(() => next.host.close());
+    const publish = callback => next.host.publish({viewport}, callback);
+    assert.throws(() => publish(() => { throw Error('scene rejected'); }), /scene rejected/);
+    unchanged();
+    const result = publish((_, root) => {
+      unchanged();
+      const check = validateFieldTree(root);
+      assert.ok(check.ok, check.detail);
+    });
+    if (active) {
+      assert.throws(() => active.host.publish({viewport}, () => {}), /map host closed/);
+      assert.equal(result.movement, movement);
+      active.host.close();
+    }
+    active = next;
+    choices.arrived(next.field.mapId);
+    const avatar = getBody(result.root);
+    assert.equal(avatar.attrs.facing, result.movement.facing);
+    assert.equal(avatar.attrs.action, id === 'brawler' ? 'stand1' : 'stand2');
+    assert.equal(keys.has(avatar.key), false);
+    keys.add(avatar.key);
+    assert.equal(next.host.configuration, handler.avatar.configuration);
+    assert.deepEqual(next.host.configuration.equipment, id === 'brawler' ? value.equipment : field.equipment);
+    assert.deepEqual(next.host.configuration.attributes, {speed: 130, jump: 115});
+    assert.equal(next.host.configuration.skills.revision, next.field.skillSet.revision);
+    assert.equal(result.repeatButton, null);
+    assert.equal(result.skills.activeCast, null);
+    const {combat} = handler.loadout;
+    const command = combat.bindings.command('normal', 'rightBumper');
+    assert.equal(command.skillId, id === 'brawler' ? '5001001' : '1311001');
+    assert.ok(combat.bodyFor(result.skills).geometry[command.definition.action][0].mainRect);
+    const press = () => next.host.publish({viewport, ticks: 1, held: ['rightBumper'], presses: ['rightBumper']}, () => {});
+    const cast = press();
+    assert.equal(cast.skills.activeCast.skill, command.definition);
+    const requests = [];
+    for (let i = 0; i < 10 && !requests.length; i++) {
+      requests.push(...next.host.publish({viewport, ticks: 8}, () => {}).requests);
+    }
+    assert.equal(requests[0].id, command.skillId);
+    assert.equal(requests[0].originX, result.movement.worldX);
+    for (let i = 0; i < 10 && next.host.state.skills.activeCast; i++) next.host.publish({viewport, ticks: 8}, () => {});
+    assert.equal(press().repeatButton, 'rightBumper');
+  }
+}
+
+export async function checkSessionTravel(t, field, content, viewport) {
+  const player = createBossPlayer(content);
+  t.after(() => player.close());
+  const signal = new AbortController().signal;
+  const settings = createSettings(field.settings, {loadout: 'brawler', speed: 140, jump: 123, balrogCount: 8, zakumHpDivisor: 12});
+  const start = await prepareStartup(content, field, settings.saved, signal, player);
+  t.after(() => start.host.close());
+  const publish = (host, input = {}) => host.publish({viewport, ...input}, () => {});
+  publish(start.host);
+  settings.arrived(start.field.mapId);
+  const morph = publish(start.host, {ticks: 1, presses: ['north']});
+  const travel = (from, choices) => prepareTravel(content, from.field, from.field.portals[0], 'left', signal,
+    from.host.state.incoming, choices, from.host.state.skills, player);
+  const original = player.handler.loadout;
+  const ship = await travel(start, settings.active);
+  t.after(() => ship.host.close());
+  assert.equal(publish(ship.host).skills.remainingMs, morph.skills.remainingMs);
+  assert.equal(player.handler.loadout, original);
+  assert.equal(ship.field.boss.event.count, 8);
+  assert.equal(player.handler.avatar.body.form, 'super');
+  const held = player.handler.avatar.configuration;
+  settings.remember({loadout: 'dragon-knight', speed: 110, jump: 105, balrogCount: 2, zakumHpDivisor: 3});
+  const back = await travel(ship, settings.saved);
+  t.after(() => back.host.close());
+  assert.throws(() => back.host.publish({viewport}, () => { throw Error('render failed'); }), /render failed/);
+  assert.equal(player.handler.avatar.configuration, held);
+  assert.equal(player.handler.loadout, original);
+  assert.equal(player.handler.avatar.body.form, 'super');
+  publish(ship.host, {ticks: 1});
+  assert.throws(() => publish(back.host), /STALE/);
+  const retry = await travel(ship, settings.saved);
+  t.after(() => retry.host.close());
+  publish(retry.host);
+  settings.arrived(retry.field.mapId);
+  assert.equal(player.handler.avatar.body.form, 'normal');
+  assert.equal(retry.host.configuration.skills.id, 'dragon-knight');
+  assert.deepEqual(retry.host.configuration.attributes, {speed: 110, jump: 105});
+  const altar = await prepareTravel(content, retry.field, retry.field.portals[1], 'left', signal, null, settings.active, null, player);
+  t.after(() => altar.host.close());
+  publish(altar.host);
+  assert.equal(altar.field.boss.event.hpDivisor, 3);
+}

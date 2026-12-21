@@ -1,3 +1,4 @@
+import {collectRenderResources} from '../../src/presentation/rendering/render-preparation.mjs';
 import {readInstallation} from '../pwa/offline-release.mjs';
 /** Same accepted Content, frozen original code versus current LRSS/MSC code. */
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ import {transformSync} from 'esbuild';
 import {freeMarketCatalogs} from '../../tests/helpers/free-market-catalog.mjs';
 import {decodeEntry} from '../../projects/world-travel/scripts/test-hub/field-codec.mjs';
 import {installedStage} from '../../projects/world-travel/scripts/m10/scope.mjs';
+import {verifyTravelSettings} from '../../projects/world-travel/scripts/test-hub/settings-content.mjs';
 import {verifyAudio} from '../../projects/world-travel/scripts/test-hub/audio-content.mjs';
 import {writeInstallShell} from '../../projects/world-travel/scripts/pwa/install-shell.mjs';
 import {sealProduct} from '../pwa/offline-release.mjs';
@@ -47,14 +49,31 @@ const current=JSON.parse(await readInstallation(currentDir));
 const fields=current.content.filter(e=>e.namespace==='struct.AdventureFieldPlan');
 assert.equal(installedStage(fields.map(e=>e.key)),4);
 const {bundleId,...reference}=structuredClone(current);reference.executables=original.executables;
+// Restore the original two-frame launch contract before installing the frozen worker.
+const gameEntry=JSON.parse(reference.gameEntryText), launch=JSON.parse(reference.launchManifestText);
+gameEntry.initial.input=null;
+gameEntry.subsystems=gameEntry.subsystems.filter(s=>s.key!=='game-settings');
+launch.subsystems=launch.subsystems.filter(s=>s.key!=='game-settings');
+reference.gameEntryText=JSON.stringify(gameEntry);
+reference.launchManifestText=JSON.stringify(launch);
+await verifyTravelSettings(current,game);
+const settingsScript='game-settings/game-settings.browser.js';
+const menu=current.content.find(e=>e.namespace==='struct.AdventureLoadouts'&&e.key==='preview');
+const dragon=current.content.find(e=>e.namespace==='struct.AdventureLoadouts'&&e.key==='dragon-knight');
+const added=new Set(collectRenderResources([decodeEntry(menu),decodeEntry(dragon)])
+  .map(({resource:r})=>r.namespace+'/'+r.key)
+  .filter(k=>k.startsWith('resource.Skill/') || k.startsWith('resource.Avatar/dragon-knight/')));
+const isSettings=e=>e===dragon || e===menu || (e.namespace==='struct.AdventureLoadouts' && ['dragon-knight','preview'].includes(e.key)) ||
+  e.namespace==='resource.Presentation' && e.key===settingsScript ||
+  added.has(e.namespace+'/'+e.key);
 const scripts=new Map(original.scripts.map(e=>[e.namespace+'/'+e.key,e]));
 // The frozen Worker consumes raw JSON and has no audio adapter. Restore the exact
 // bytes it understands, and verify the additive audio closure separately.
 const audio = await verifyAudio(current,game);
 const isAudio = e => e.namespace === 'resource.Sound' || e.namespace === 'struct.AdventureAudioPlan'
   || (e.namespace === 'resource.Presentation' && e.key === 'ms-audio/ms-audio.browser.js');
-reference.presentation.scripts = reference.presentation.scripts.filter(s => s.key !== 'ms-audio/ms-audio.browser.js');
-reference.content=reference.content.filter(e=>!isAudio(e)).map(e=>{
+reference.presentation.scripts = reference.presentation.scripts.filter(s => s.key !== 'ms-audio/ms-audio.browser.js' && s.key !== settingsScript);
+reference.content=reference.content.filter(e=>!isAudio(e)&&!isSettings(e)).map(e=>{
   if(e.namespace!=='struct.AdventureFieldPlan') return scripts.get(e.namespace+'/'+e.key)??e;
   const field=decodeEntry(e);
   const stored=JSON.parse(Buffer.from(e.body,'base64'));
@@ -99,7 +118,7 @@ for(const step of published){
 }
 assert.deepEqual(published.filter(step=>!step.city||legacyKeys.has('map'+step.city)),baseline);
 const data=reference.content.filter(e=>!scripts.has(e.namespace+'/'+e.key));
-const shipped=current.content.filter(e=>!isAudio(e)&&!scripts.has(e.namespace+'/'+e.key));
+const shipped=current.content.filter(e=>!isAudio(e)&&!isSettings(e)&&!scripts.has(e.namespace+'/'+e.key));
 assert.equal(data.length,shipped.length);
 for (const [i,entry] of data.entries()) {
   const installed=shipped[i];

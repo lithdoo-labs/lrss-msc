@@ -88,22 +88,28 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
     const selected = nextCast.selection.targets.filter((_,rank)=>!wave || waveDeadlines[rank] === deadline)
       .map(id => views.get(id)).filter(eligible);
     if (!forms) requireMob(input.numberSlots >= selected.length, "attack number capacity exceeded");
-    requireMob(input.eventSequence <= Number.MAX_SAFE_INTEGER - selected.length, "attack event sequence exhausted");
+    const lines = skill.lines ?? 1;
+    requireMob(input.eventSequence <= Number.MAX_SAFE_INTEGER - selected.length * lines, "attack event sequence exhausted");
     requireMob(selected.length === 0 || map.revision < Number.MAX_SAFE_INTEGER, "attack map revision exhausted");
     let random = map.attackRngState, sequence = input.eventSequence;
     const outcomes = [], reactions = [];
-    for (const view of selected) {
+    for (const view of selected) for (let line = 0; line < lines; line++) {
       const drawn = drawOutcome201(random,darkness); random = drawn.source;
       const amount = drawn.amount, eventId = `${state.sceneEpoch}:${++sequence}`;
       outcomes.push(freezeDeep({ eventId, sceneEpoch: state.sceneEpoch, mapGeneration: state.mapGeneration,
         castSerial: cast.castSerial, nodeIndex: cast.nextNodeIndex, targetInstanceId: view.mob.instanceId, skillId: cast.skillId,
         kind: amount === 0 ? "miss" : "damage", amount, committedAtMs: nextAtMs,
         numberAnchor: { worldX: (view.bounds.left + view.bounds.right) / 2,
-          worldY: view.bounds.top - 15 - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
+          worldY: view.bounds.top - 15 * (1 + line) - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
         jitter: attackNumberJitter(eventId, amount) }));
       if (amount !== 0) {
         const first = !nextCast.targetSummaries.some(s => s.targetInstanceId === view.mob.instanceId);
         const control = {};
+        if (cast.skillId === '1321003' && ['ground','free'].includes(view.placement.kind) &&
+            !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
+          const distance = Math.max(0, 250 - Math.abs(view.worldX - origin.worldX));
+          control.motion = {kind:'push', dx:(cast.facing === 'left' ? -1 : 1) * distance};
+        }
         if (forms && first && ['5121004','5121005'].includes(cast.skillId)) control.stunMs = 1000;
         if (forms && cast.skillId === '5121005') {
           const {left,right} = view.bounds;
@@ -116,7 +122,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
         nextCast.targetSummaries.push({ targetInstanceId: view.mob.instanceId, hasPositive: true, eventId, amount, direction: cast.facing === "left" ? -1 : 1 });
         reactions.push(freezeDeep({ eventId, targetInstanceId: view.mob.instanceId, action: "hit1",
           ...control, restart: true, direction: cast.facing === "left" ? -1 : 1,
-          recoil: amount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
+          recoil: cast.skillId === '1321003' ? 'clear' : amount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
       }
     }
     nextCast.nextNodeIndex++;

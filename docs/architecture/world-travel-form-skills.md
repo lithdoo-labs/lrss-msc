@@ -24,7 +24,7 @@ South 固定跳跃，East、North、LB、RB 按当前形态查询。这里的 E�
 
 采用“原键取消、另一变形键无效”。按另一形态键既不退出当前形态，也不排队。切换必须先取消、松开目标键、再按一次。West / C 不再绑定技能。South 恒为跳跃意图，是否真的起跳仍按当前物理、攀爬、动作锁和地图规则判断。
 
-两个产品直接使用 LoomRealm 的标准手柄映射。[Battle 技能配置](../../projects/boss-battle/content/skills.json)和 Travel 的三种形态都绑定 leftBumper、rightBumper。LT、RT 和键盘左 Shift、左 Ctrl 预留。
+两个产品直接使用 LoomRealm 的标准手柄映射。[Battle 技能配置](../../projects/shared/avatar-presets/dragon-knight/skills.json)和 Travel 的三种形态都绑定 leftBumper、rightBumper。LT、RT 和键盘左 Shift、左 Ctrl 预留。
 
 若今后统一公共输入组件，Travel 要固定物理 South 时，应关闭该产品的 S/E 面键互换或给 South 单独保留位置。仅禁止技能占用逻辑 south，挡不住输入合并后的面键互换。此次不改 Battle 已有的玩家偏好。
 

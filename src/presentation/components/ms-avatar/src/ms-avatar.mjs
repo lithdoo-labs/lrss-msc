@@ -215,6 +215,12 @@ export class MsAvatar extends HTMLElementBase {
 
   disconnectedCallback() {
     this._connected = false;
+    if (this._leaseHost) {
+      const snapshot = this.getAttribute('data-render-state') === 'ready' ? {canvas: this._canvas} : null;
+      this._leaseHost.releaseBodyVisualLease(this._leaseToken, snapshot);
+      this._leaseHost = null;
+      this._leaseToken = null;
+    }
     this._paintCoordinator.invalidate();
     this._paintPending = false;
     if (this._animationHandle) cancelAnimationFrame(this._animationHandle);
@@ -637,6 +643,13 @@ export class MsAvatar extends HTMLElementBase {
     if (!this._connected || !this._canvas) return;
     this._paintCoordinator.request(() => {
       if (!this._connected || !this._canvas || renderPreparationSuspended(this)) return;
+      if (!this._leaseHost && this._parentData?.presentation) {
+        const token = this.parentElement?.acquireBodyVisualLease?.(this, this._parentData.presentation);
+        if (typeof token === 'number') {
+          this._leaseToken = token;
+          this._leaseHost = this.parentElement;
+        }
+      }
       this._settleZeroDelay();
       const current = this._currentFrame();
       if (!this._context || !current) {
@@ -694,6 +707,7 @@ export class MsAvatar extends HTMLElementBase {
       if (!this._connected || !this._paintCoordinator.matches(epoch)) return;
       this._drawFrame(frame, layers.map((layer, index) => ({ layer, bitmap: bitmaps[index] })), expressionLayers);
       this.setAttribute("data-render-state", "ready");
+      this._leaseHost?.commitBodyVisualLease(this._leaseToken);
       publishBodyReady(this, this._parentData?.presentation);
       this.removeAttribute("data-render-error");
       this.setAttribute("data-action", actionName);

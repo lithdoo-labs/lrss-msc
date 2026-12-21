@@ -156,6 +156,8 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     record(c.recoil,['kind','x','y','stop']);
     point({worldX:c.recoil.x,worldY:c.recoil.y});
     number(c.recoil.stop,45,2000000);
+  } else if (c.recoil?.kind === 'push') {
+    record(c.recoil,['kind','dx']); number(c.recoil.dx,-250,250);
   } else if (c.recoil?.kind === 'punch') {
     record(c.recoil,['kind','dx']); number(c.recoil.dx,-27,27,true);
   } else if (c.recoil !== null) { record(c.recoil, ['direction', 'elapsedMs']); oneOf(c.recoil.direction, [-1, 1]); tickValue(c.recoil.elapsedMs, 320); }
