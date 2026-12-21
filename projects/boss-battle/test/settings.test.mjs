@@ -48,6 +48,36 @@ test('pending actions survive release until a tick, but cannot leak across trans
 
 const ship = '200090010', altar = '280030000';
 const defaults = {zakum: [], zakumHpDivisor: 500, balrogCount: 2};
+
+test('movement fields use discrete percentages and the jump cap follows 120', () => {
+  assert.deepEqual(fields.map(f => f.key), ['loadout', 'speed', 'jump', 'zakumHpDivisor', 'balrogCount']);
+  for (const [field, values] of [
+    [fields[1], [100, 110, 120, 130, 140]],
+    [fields[2], [100, 105, 110, 115, 120, 123]],
+  ]) {
+    assert.deepEqual(field.options.map(o => o.value), values);
+    for (const option of field.options) {
+      assert.equal(option.label, option.value + '%');
+      assert.deepEqual(option.stats.map(s => s.value), ['100%', option.label, values.at(-1) + '%']);
+    }
+  }
+});
+
+test('legacy saves retain all choices and invalid movement values fall back independently', () => {
+  const legacy = {loadout: 'brawler', zakumHpDivisor: 40, balrogCount: 12};
+  const restored = createSettings(defaults, legacy);
+  assert.deepEqual(restored.saved, {...legacy, speed: 100, jump: 100});
+  assert.equal(validSettings(legacy), false);
+  const max = {...legacy, speed: 140, jump: 123};
+  for (const [key, invalid] of [['speed', [90, 105, 123, 150, '140']], ['jump', [95, 121, 122, 125, '123']]]) {
+    for (const value of invalid) {
+      const input = {...max, [key]: value};
+      assert.equal(validSettings(input), false);
+      assert.deepEqual(createSettings(defaults, input).saved, {...max, [key]: 100});
+    }
+  }
+});
+
 test('restore salvages known choices, while a live edit must be complete and exact', () => {
   const original = createSettings(defaults).active;
   for (const invalid of [null, 0, true, 'brawler', [original], {balrogCount: '4'}, {loadout: 'other', zakumHpDivisor: -1}]) {
@@ -72,7 +102,7 @@ test('settings are isolated per map host, validated and committed only in the ma
   settings.save(MARKET, values);
   assert.deepEqual(settings.active, values);
   settings.arrived(ship);
-  const next = {...values, zakumHpDivisor: 40, balrogCount: 8};
+  const next = {...values, speed: 130, jump: 115, zakumHpDivisor: 40, balrogCount: 8};
   settings.save(ship, next);
   assert.deepEqual(settings.panel(ship), {market: false, active: values, values: next, zakum: []});
   settings.save(ship, values);

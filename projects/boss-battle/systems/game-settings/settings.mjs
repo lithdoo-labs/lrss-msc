@@ -3,6 +3,22 @@ import {BALROG_COUNTS, HP_DIVISORS, zakumHealth} from './encounters.mjs';
 export const MARKET = '910000000';
 export const CHANNEL = 'boss.settings';
 export const SETTINGS_KEY = 'adventure-island:boss-battle:settings:v1';
+export const SPEED_OPTIONS = [100, 110, 120, 130, 140];
+export const JUMP_OPTIONS = [100, 105, 110, 115, 120, 123];
+
+function movementField(key, label, values, description) {
+  return {
+    key, label, description: description + '当前版本仅预览和保存此项。',
+    options: values.map(value => ({
+      value, label: value + '%',
+      stats: [
+        {label: '默认值', value: values[0] + '%'},
+        {label: '所选' + label, value: value + '%'},
+        {label: '上限', value: values.at(-1) + '%'},
+      ],
+    })),
+  };
+}
 
 function hpDescription(divisor) {
   const percent = 100 / divisor;
@@ -16,6 +32,8 @@ export const fields = [
     {value: 'dragon-knight', label: '龙骑士', description: '使用长枪作战，可施放枪连击、龙咆哮和突进等技能。'},
     {value: 'brawler', label: '拳手', description: '擅长近身连击，可在普通、超人变形和超级变身三种形态下使用不同技能。'},
   ]},
+  movementField('speed', '移动速度', SPEED_OPTIONS, '影响角色在地面行走和跳跃时的水平速度。'),
+  movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，起跳速度越快，跳得越高。'),
   {key: 'zakumHpDivisor', label: '扎昆血量', options: HP_DIVISORS.map(value => ({
     value, label: value === 1 ? '100%' : '1/' + value,
     description: hpDescription(value),
@@ -50,7 +68,7 @@ export function validSettings(values) {
 
 // The map frame outlives each arena and dialog. Only committed arrivals change the active set.
 export function createSettings({zakum, zakumHpDivisor, balrogCount}, restored) {
-  let active = Object.freeze({loadout: 'dragon-knight', zakumHpDivisor, balrogCount});
+  let active = Object.freeze({loadout: 'dragon-knight', speed: 100, jump: 100, zakumHpDivisor, balrogCount});
   if (!validSettings(active)) throw new TypeError('Invalid default Boss Battle settings');
   let saved = Object.freeze({...active, ...knownSettings(restored)});
   function remember(values) {

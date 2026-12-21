@@ -260,7 +260,7 @@ test('brawler switches in place, keeps a live form across portals and resets it 
 });
 
 test('a failed restore or return keeps the previous loadout playable until the market is ready', async t => {
-  const choices = {loadout: 'brawler', zakumHpDivisor: 12, balrogCount: 8};
+  const choices = {loadout: 'brawler', speed: 140, jump: 123, zakumHpDivisor: 12, balrogCount: 8};
   const settings = createSettings(field.settings, choices);
   const original = settings.active;
   const broken = {...content, resource: async () => ({contentVersion: 'changed'})};

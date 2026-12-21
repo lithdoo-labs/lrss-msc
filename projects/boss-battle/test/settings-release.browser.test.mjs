@@ -44,8 +44,9 @@ test('pending settings survive offline restart, invalid values and storage failu
   });
   const read = () => page.evaluate(key => localStorage.getItem(key), SETTINGS_KEY);
   const seed = raw => page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [SETTINGS_KEY, raw]);
-  const defaults = {loadout: 'dragon-knight', zakumHpDivisor: 500, balrogCount: 2};
-  const saved = {loadout: 'brawler', zakumHpDivisor: 250, balrogCount: 4};
+  const defaults = {loadout: 'dragon-knight', speed: 100, jump: 100, zakumHpDivisor: 500, balrogCount: 2};
+  const legacy = {loadout: 'brawler', zakumHpDivisor: 250, balrogCount: 4};
+  const saved = {...legacy, speed: 110, jump: 105};
   await page.goto('http://127.0.0.1:' + server.address().port + prefix);
   await ready();
   await page.keyboard.down('ArrowRight');
@@ -73,7 +74,11 @@ test('pending settings survive offline restart, invalid values and storage failu
   await open();
   const casting = await snapshot();
   assert.ok(casting.some(([, , action]) => /^(attack|skill)/.test(action)));
-  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight']) await press(key);
+  await press('ArrowRight');
+  for (let i = 0; i < 4; i++) {
+    await press('ArrowDown');
+    await press('ArrowRight');
+  }
   await page.waitForTimeout(pauseMs);
   assert.deepEqual(await snapshot(), casting);
   await close();
@@ -91,11 +96,25 @@ test('pending settings survive offline restart, invalid values and storage failu
   t.diagnostic(JSON.stringify({offlineBrawler: await memory()}));
   assert.deepEqual((await open()).active, saved);
   await close();
-  const mixed = JSON.stringify({...saved, loadout: 'unknown', balrogCount: '12', mapId: '280030000'});
+  await seed(JSON.stringify(legacy));
+  await page.reload();
+  await ready();
+  assert.deepEqual((await open()).active, {...defaults, ...legacy});
+  await close();
+  assert.equal(await read(), JSON.stringify(legacy));
+  await open();
+  await press('ArrowDown');
+  await press('ArrowLeft');
+  await close();
+  const upgraded = {...legacy, speed: 140, jump: 100};
+  assert.deepEqual((await open()).active, upgraded);
+  assert.deepEqual(JSON.parse(await read()), upgraded);
+  await close();
+  const mixed = JSON.stringify({...saved, loadout: 'unknown', speed: '140', balrogCount: '12', mapId: '280030000'});
   await seed(mixed);
   await page.reload();
   await ready();
-  assert.deepEqual((await open()).active, {...defaults, zakumHpDivisor: 250});
+  assert.deepEqual((await open()).active, {...defaults, jump: 105, zakumHpDivisor: 250});
   await close();
   assert.equal(await read(), mixed);
   await seed('{');
