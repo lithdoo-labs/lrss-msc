@@ -1,3 +1,5 @@
+import {stepAreas, areaRoll} from '../../src/simulation/skills/area-status.mjs';
+import {areaEffects, STATUS_SLOTS} from '../../src/presentation/projection/area-effects.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -22,10 +24,10 @@ test('CMS079 book, ranks and clocks come from each reviewed skill', () => {
   assert.equal(Object.keys(skills).length,12);
   assert.equal(skills['2211003'].book,'221.img');
   assert.equal(skills['12111006'].book,'1211.img');
-  for (const {attack,secondary,teleport,reserved} of read('mages')) {
+  for (const {attack,secondary,zone,teleport,reserved} of read('mages')) {
     assert.equal(skills[teleport].rank,20);
     assert.equal(skills[teleport].level.range,150);
-    for (const key of [attack,secondary,teleport,...reserved]) {
+    for (const key of [attack,secondary,teleport,zone,...reserved].filter(Boolean)) {
       assert.ok(skills[key].sounds.Use.sha256 && skills[key].images > 0);
       if (key.startsWith('121') && key !== teleport) assert.ok(skills[key].sounds.Hit);
     }
@@ -187,4 +189,78 @@ test('MG5 freezes refresh on a positive hit, leave other clocks alone and exclud
   assert.deepEqual(receiver,{stunMs:400,freezeMs:2000});
   assert.equal(advanceFreeze(receiver,2000),true);
   assert.deepEqual(receiver,{stunMs:400});
+});
+
+const fog = {id:'2111003',serial:1,origin:{worldX:0,worldY:0},facing:'left',
+  spec:{chance:70,variants:11,lt:[-200,-150],rb:[200,150],durationMs:40000}};
+const target = {key:'arm',spawnedAt:1,body:{left:-15,right:15,top:-50,bottom:0}};
+const poison = {...fog,id:'2111006',serial:2,key:target.key,spawnedAt:1};
+function runArea(ms, options = {}) {
+  let state = options.initial ?? stepAreas(null,{receivers:[],placement:fog}).state;
+  const pulses = [];
+  for (let t=20; t<=ms; t+=20) {
+    const next = stepAreas(state,{receivers:[target],roll:()=>0,...options});
+    state = next.state;
+    for (const batch of next.pulses) pulses.push([t,batch.id,batch.targets.length]);
+  }
+  return {state,pulses};
+}
+
+test('MG6 first check, simultaneous expiry and refresh, independent poison and area replacement', () => {
+  assert.equal(runArea(2480).state.statuses.length,0);
+  const first = runArea(2500).state;
+  assert.equal(first.statuses[0].remainingMs,2000);
+  assert.equal(stepAreas(first,{delta:0,receivers:[]}).state,first);
+  assert.deepEqual(runArea(4500).pulses,[[3500,fog.id,1],[4500,fog.id,1]]);
+  const mixed = stepAreas(first,{receivers:[target],impacts:[poison],roll:()=>0}).state;
+  assert.equal(mixed.statuses.length,2);
+  assert.deepEqual(runArea(1000,{initial:mixed}).pulses,[[980,fog.id,1],[1000,poison.id,1]]);
+  const replaced = stepAreas(mixed,{receivers:[target],placement:{...fog,serial:3}}).state;
+  assert.deepEqual(replaced.statuses.map(s=>s.id),[poison.id]);
+  const refreshed = stepAreas(replaced,{receivers:[target],impacts:[{...poison,serial:4}],roll:()=>0}).state;
+  assert.equal(refreshed.statuses.length,1);
+  assert.equal(refreshed.statuses[0].ageMs,40);
+  assert.equal(refreshed.statuses[0].remainingMs,40000);
+  const closed = runArea(40000);
+  assert.equal(closed.state,null);
+  assert.equal(closed.pulses.at(-1)[0],39500);
+  const shot = stepAreas(null,{receivers:[target],impacts:[poison],roll:()=>0});
+  const elapsed = runArea(40000,{initial:shot.state});
+  assert.equal(elapsed.pulses.length,40);
+  assert.equal(elapsed.state,null);
+});
+
+test('MG6 leaving, reentering, immunity and same-slot respawn use current live boxes', () => {
+  const outside = {...target,body:{...target.body,left:200,right:240}};
+  const first = runArea(2500).state;
+  const left = runArea(2000,{initial:first,receivers:[outside]});
+  assert.equal(left.pulses.length,2);
+  assert.equal(left.state.statuses.length,0);
+  assert.deepEqual(runArea(3000,{initial:left.state}).pulses,[[3000,fog.id,1]]);
+  for (const receiver of [{...target,spawnedAt:2},{...target,invincible:true},{...target,allowedSkills:['other']}]) {
+    assert.equal(runArea(1000,{initial:first,receivers:[receiver]}).pulses.length,0);
+  }
+  assert.equal(runArea(1000,{initial:first,receivers:[]}).state.statuses.length,0);
+});
+
+test('MG6 keyed rolls replay boundaries and keep checks independent of tile, box and slot counts', () => {
+  for (const chance of [0,70,80,100]) {
+    const source = {...fog,spec:{...fog.spec,chance}};
+    for (const roll of [0,69,70,79,80,99]) {
+      const initial = stepAreas(null,{receivers:[],placement:source}).state;
+      assert.equal(runArea(2500,{initial,roll:()=>roll}).state.statuses.length,Number(roll < chance));
+    }
+  }
+  const receivers=Array.from({length:30},(_,i)=>({...target,key:'mob'+i,hitBoxes:[target.body,target.body]}));
+  const replay = rows => runArea(2500,{receivers:rows,roll:areaRoll}).state.statuses.map(s=>s.key).sort();
+  assert.deepEqual(replay(receivers),replay([...receivers].reverse()));
+  let rolls = 0;
+  const {state,pulses} = runArea(3500,{receivers,roll:()=>{rolls++;return 0;}});
+  assert.equal(rolls,30);
+  assert.deepEqual(pulses,[[3500,fog.id,30]]);
+  const visuals = areaEffects(state);
+  assert.equal(visuals.filter(r=>!r.target).length,22);
+  assert.equal(visuals.filter(r=>r.target).length,STATUS_SLOTS);
+  const later = areaEffects(runArea(400,{initial:state,receivers}).state);
+  assert.equal(new Set([...visuals,...later].filter(r=>r.target).map(r=>r.target)).size,30);
 });

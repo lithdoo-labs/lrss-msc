@@ -1,4 +1,4 @@
-"""Audit all twelve bindings. Export only the MG0-MG5 playable resources."""
+"""Audit all twelve bindings. Export only the MG0-MG6 playable resources."""
 import argparse
 import json
 from contextlib import ExitStack, redirect_stdout
@@ -42,7 +42,7 @@ def extract(root):
             dest = root / role if root else None
             parts = spec["parts"]
             images, skills, poses = {}, {}, {}
-            for key in [spec["attack"], spec["secondary"], spec["teleport"], *spec["reserved"]]:
+            for key in [spec["attack"], spec["secondary"], *([spec["zone"]] if "zone" in spec else []), spec["teleport"], *spec["reserved"]]:
                 require(key.isdecimal() and len(key) in (7, 8) and key not in audit, key)
                 book = key[:-4] + ".img"
                 node = books[book].parse().get("skill").get(key)

@@ -1,4 +1,5 @@
 import {playerDefinitions} from '../../hosts/logical-definitions.mjs';
+import {stepAreas} from '../../../../../../src/simulation/skills/area-status.mjs';
 import {launchProjectile, advanceProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { targetViews, selectAttack, resolveAttackNode, resolveAttackTermination } from './player-attack-resolver.mjs';
 import { executionNodeDue,advanceExecution } from '../../../../../../src/simulation/skills/skill-execution.mjs';
@@ -108,8 +109,8 @@ export function beginPlayerAttack(state, activeCast, { ready, crossMapPreparing,
 export function cancelPlayerAttack(state) {
   const context = contextOf(state);
   requireMob(!state.cast?.targetSummaries.length, "positive cast requires transactional settlement");
-  if (!state.cast && !state.projectile) return state;
-  const {projectile, ...rest} = state;
+  if (!state.cast && !state.projectile && !state.areas) return state;
+  const {projectile, areas, ...rest} = state;
   return ownState({...rest,cast:null},context);
 }
 
@@ -124,13 +125,13 @@ const result = (kind, state, map, eventSequence, outcomes = [], reactions = [], 
   outcomes: Object.freeze(outcomes), reactions: Object.freeze(reactions), settlements: Object.freeze(settlements) });
 
 /** Complete the cast once, using committed positive summaries, never current geometry or new RNG. */
-export function finishPlayerAttack(state, kind = "stepped") {
+export function finishPlayerAttack(state, kind = "stepped", preserveAreas = false) {
   const context = contextOf(state), map = context.map;
   const {replacements,settlements,reactions}=resolveAttackTermination(state,map);
   const nextMap = replacements.size ? ownMap({ ...map, revision: map.revision + 1,
     mobs: map.mobs.map(m => replacements.get(m.instanceId) ?? m) }) : map;
-  const {projectile, ...rest} = state;
-  return result(kind, ownState({ ...rest, mapRevision: nextMap.revision, cast: null }, { ...context, map: nextMap }),
+  const {projectile, areas, ...rest} = state;
+  return result(kind, ownState({ ...rest, ...(preserveAreas && areas && {areas}), mapRevision: nextMap.revision, cast: null }, { ...context, map: nextMap }),
     nextMap, state.eventSequenceFloor, [], reactions, settlements);
 }
 
@@ -138,6 +139,7 @@ export function finishPlayerAttack(state, kind = "stepped") {
 export function stepPlayerAttackTick(state, map, input, darkness = false) {
   const context = contextOf(state);
   requireMob(maps.has(map), "expected owned attack map");
+  let placement;
   const tick = advanceExecution(state,map,input,{context,own:ownState,result,finish:finishPlayerAttack,
     errorCode:'ATTACK_SETTLEMENT_INVALID',definition:context.definitions,
     stale:()=>input?.sceneEpoch !== state.sceneEpoch || input?.mapGeneration !== state.mapGeneration
@@ -153,7 +155,12 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
     resolve({base,cast,nextCast,age,atMs,definition}){
       const schedule=definition.get(cast.skillId).nodes.map(n=>n.atMs);
       if (!executionNodeDue(cast,schedule,age,requireMob)) return result("stepped", ownState({ ...base, cast: freezeDeep(nextCast) }, context), map, input.eventSequence);
-      const spec = context.content.skills[cast.skillId].projectile;
+      const {projectile:spec, zone} = context.content.skills[cast.skillId];
+      if (zone) {
+        const origin = cast.selection ? {worldX:cast.selection.originX,worldY:cast.selection.originY} : input.player;
+        placement = {id:cast.skillId, serial:cast.castSerial, spec:zone, origin, facing:cast.facing};
+        return result('stepped', ownState({...base,cast:null},context), map, input.eventSequence);
+      }
       if (spec) {
         const lock = cast.selection?.targets[0];
         const origin = cast.selection ? {worldX:cast.selection.originX,worldY:cast.selection.originY} : input.player;
@@ -167,15 +174,17 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       const nextState = ownState({ ...base, mapRevision: nextMap.revision, eventSequenceFloor: sequence,
         cast: freezeDeep(nextCast) }, { ...context, map: nextMap });
       if (nextCast.nextNodeIndex === schedule.length) {
-        const finished = finishPlayerAttack(nextState);
+        const finished = finishPlayerAttack(nextState,"stepped",true);
         return result("stepped", finished.state, finished.map, sequence, outcomes, [...reactions, ...finished.reactions], finished.settlements);
       }
       return result("stepped", nextState, nextMap, sequence, outcomes, reactions);
     },
   });
-  if (tick.kind !== 'stepped' || !state.projectile || input.cancel || tick.state.error) return tick;
+  if (tick.kind !== 'stepped' || input.cancel || tick.state.error) return tick;
   try {
-    return advanceFlight(tick, input, darkness);
+    const direct = state.projectile ? advanceFlight(tick, input, darkness) : tick;
+    if (!state.areas && !placement && !context.content.skills[state.projectile?.id]?.poison) return direct;
+    return advancePlayerAreas(direct, input, darkness, placement, state.projectile);
   } catch (error) {
     return rejectPlayerAttackTick(state, input.atMs, input.eventSequence, error);
   }
@@ -196,12 +205,44 @@ function advanceFlight(tick, input, darkness) {
     tick.outcomes,tick.reactions,tick.settlements);
   const cast = {castSerial:shot.serial, skillId:shot.id, facing:shot.facing, nextNodeIndex:0, targetSummaries:[],
     selection:{originX:shot.originX, originY:shot.originY, targets:impacts.map(t=>t.key)}};
-  const hit = resolveAttackNode(context,map,input,state,cast,{...cast},input.atMs,darkness);
+  return settleIndependent(tick,base,cast,input,darkness);
+}
+
+function settleIndependent(tick,base,cast,input,darkness) {
+  const {state,map} = tick, context = contextOf(state);
+  const hit = resolveAttackNode(context,map,{...input,eventSequence:tick.eventSequence},state,cast,{...cast},input.atMs,darkness);
   const {replacements,settlements,reactions} = resolveAttackTermination({cast:hit.nextCast},map);
   const updated = ownMap({...map,revision:map.revision+1,attackRngState:hit.random,
     mobs:map.mobs.map(m=>replacements.get(m.instanceId) ?? m)});
   const committed = ownState({...base,mapRevision:updated.revision,eventSequenceFloor:hit.sequence},{...context,map:updated});
   return result('stepped',committed,updated,hit.sequence,hit.outcomes,[...hit.reactions,...reactions],settlements);
+}
+
+function advancePlayerAreas(direct, input, darkness, placement, shot) {
+  const {state,map} = direct, context = contextOf(state);
+  const receivers = [];
+  for (const {eligible, mob, bounds} of targetViews(context,map,input.targets).values()) {
+    if (eligible) receivers.push({key:mob.instanceId,body:bounds});
+  }
+  const spec = context.content.skills[shot?.id]?.poison;
+  const impacts = spec ? direct.outcomes.filter(o => o.amount > 0 && o.castSerial === shot.serial)
+    .map(o => ({key:o.targetInstanceId,id:shot.id,serial:shot.serial,spec,facing:shot.facing,
+      origin:{worldX:shot.originX,worldY:shot.originY}})) : [];
+  const {areas, ...base} = state;
+  const next = stepAreas(areas,{receivers,placement,impacts});
+  if (next.state) base.areas = freezeDeep(next.state);
+  let current = Object.freeze({...direct,state:ownState(base,context)});
+  if (!next.pulses.length) return current;
+  const batches = [current];
+  for (const {id,serial,facing,origin,targets} of next.pulses) {
+    const cast = {castSerial:serial,skillId:id,facing,nextNodeIndex:0,targetSummaries:[],
+      selection:{originX:origin.worldX,originY:origin.worldY,targets:targets.map(t=>t.key)}};
+    current = settleIndependent(current,current.state,cast,input,darkness);
+    batches.push(Object.freeze({...current,periodic:true}));
+  }
+  return Object.freeze({...result('stepped',current.state,current.map,current.eventSequence,
+    batches.flatMap(b=>b.outcomes),batches.flatMap(b=>b.reactions),batches.flatMap(b=>b.settlements)),
+    batches:Object.freeze(batches)});
 }
 
 /** Bounded replay of actual per-tick world snapshots, never an end-position shortcut. */

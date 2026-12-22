@@ -20,7 +20,7 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
   const open = async installation => {
     await page.waitForFunction(status => document.documentElement.dataset.loomrealmOffline === status &&
       document.querySelector('ms-viewport-frame')?.diagnostics().transition.phase === 'idle' &&
-      document.querySelector('ms-avatar')?.dataset.renderState === 'ready', installation);
+      document.querySelector('ms-avatar')?.dataset.renderState === 'ready', installation, {timeout:installation === 'confirmed' ? 60000 : 30000});
     await page.locator('bb-settings-launcher button').tap();
     await panel.locator('dialog[open]').waitFor();
   };
@@ -156,7 +156,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     for (const [label, attack, secondary, file] of [['冰雷巫师','落雷枪','冰咆哮','ice'],['火毒巫师','末日烈焰','火毒合击','poison'],['炎术士','火柱','火风暴','blaze']]) {
       await arrow.click();
       await selected(label);
-      await preview('stand1', [attack, secondary, '快速移动'], file + '-mobile.png');
+      await preview('stand1', [attack, secondary, ...({poison:['致命毒雾'], blaze:['火牢术屏障']}[file] ?? []), '快速移动'], file + '-mobile.png');
     }
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
@@ -346,6 +346,17 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
         await page.waitForTimeout(125);
         await page.screenshot({path:resolve(output,expected+'-secondary.png')});
         await pose('stand1');
+        if (expected !== 'ice-lightning') {
+          const fog = expected === 'fire-poison';
+          await pad(3);
+          await pose(fog ? 'alert3' : 'flamegear');
+          await page.waitForFunction(([path,count]) => [...document.querySelectorAll('ms-effect[visible=true]')]
+            .filter(e=>e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith(path)).length === count,
+            fog ? ['skill/2111003/tile/',22] : ['skill/12111005/tile/',1], {timeout:5000});
+          await pose('stand1');
+          await page.waitForTimeout(250);
+          await page.screenshot({path:resolve(output,expected+'-zone.png')});
+        }
       }
       if (expected === 'fire-poison') {
         await page.keyboard.down('q');

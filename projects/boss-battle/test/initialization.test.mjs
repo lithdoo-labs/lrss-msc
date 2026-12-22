@@ -17,7 +17,7 @@ import {requestedAction} from '../systems/boss-map/boss/core-action.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../presentation/boss-hud.mjs';
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
-import {admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
+import {advanceBossAreas, admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
 import {playerBodies} from '../systems/boss-map/skill/loadout.mjs';
 import {advanceSummonPush} from '../systems/boss-map/boss/motion.mjs';
 import {resolveTargets} from '../systems/boss-map/skill/attack-targets.mjs';
@@ -122,6 +122,64 @@ test('MG5 release locks, piercing order and delayed hits use configured damage o
   }
 });
 
+test('MG6 fixed zones settle live boss parts once per pulse through the configured evaluator', () => {
+  for (const [role,id,atMs,chance] of [['fire-poison','2111003',1000,70],['blaze-wizard','12111005',1260,80]]) {
+    const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === role);
+    const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
+    assert.equal(set.buttons.north,id);
+    const spell = set.definitions[id];
+    assert.equal(spell.nodes[0].atMs,atMs);
+    assert.equal(spell.zone.chance,chance);
+    assert.equal(spell.zone.durationMs,40000);
+    spell.zone.chance = 100;
+    const body = {left:-50,right:50,top:-70,bottom:0};
+    const pool = Array.from({length:21},(_,i)=>({key:'arm'+i,active:true,alive:true,
+      worldX:0,body,hitBoxes:[body,body],spawnedAt:1}));
+    const movement = {worldX:0,worldY:0,facing:'right',grounded:true,simulationTimeMs:0};
+    let skills = admitSkill(initialSkills(),spell,movement,0,pool);
+    const hits = [];
+    for (let t=20;t<=atMs+4500;t+=20) {
+      if (t === atMs+3100) pool[0].spawnedAt++;
+      const combat = {receivers:pool,evaluate:()=>4123};
+      const direct = [];
+      skills = stepSkills(skills,{...movement,worldX:1000,simulationTimeMs:t-20},1,20,direct,combat);
+      assert.equal(direct.length,0);
+      skills = advanceBossAreas(skills,set.definitions,direct,()=>combat,1,t,(state,request)=>{
+        hits.push([request.atMs-atMs,request.targets.length]);
+        for (const target of request.targets) assert.deepEqual(target.damage,[4123]);
+        return state;
+      });
+      if (t >= atMs) assert.equal(skills.areas.zone.origin.worldX,0);
+    }
+    assert.deepEqual(hits,[[3500,20],[4500,20]]);
+    assert.ok(!initialSkills(null,skills).areas);
+  }
+});
+
+test('MG6 Fire Poison Combination requires a positive impact and never transfers poison to a replacement', () => {
+  const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'fire-poison');
+  const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
+  const id = '2111006', spell = set.definitions[id];
+  assert.deepEqual(spell.poison,{chance:70,durationMs:40000});
+  spell.poison.chance = 100;
+  const receiver = {key:'boss',active:true,alive:true,spawnedAt:1};
+  const combat = () => ({receivers:[receiver],evaluate:()=>3012});
+  const direct = hit => [{id,serial:1,facing:'right',originX:0,originY:0,targets:[{...receiver,hit}]}];
+  assert.ok(!advanceBossAreas(initialSkills(),set.definitions,direct(false),combat,1,0).areas);
+  let state = advanceBossAreas(initialSkills(),set.definitions,direct(true),combat,1,0);
+  const times = [];
+  for (let t=20;t<=2000;t+=20) {
+    if (t===1500) receiver.spawnedAt++;
+    state = advanceBossAreas(state,set.definitions,[],combat,1,t,(current,request)=>{
+      times.push(request.atMs);
+      assert.deepEqual(request.targets[0].damage,[3012]);
+      return current;
+    });
+  }
+  assert.deepEqual(times,[1000]);
+  assert.ok(!state.areas);
+});
+
 test('original hub physics and four level 30 skills on five maps with configurable encounters', async () => {
   for (const key of ['footholdCollisionPlan', 'ropeCollisionPlan', 'movementConfig', 'mapEnvironment']) assert.deepEqual(field[key], original[key]);
   assert.equal(field.mapId, '910000000');
@@ -165,7 +223,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 25);
+  assert.equal(cues.length, 28);
   assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],

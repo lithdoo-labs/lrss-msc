@@ -36,6 +36,7 @@ export function targetViews(context, map, rows) {
 export function selectAttack(context,map,skillId,facing,player,targets) {
   const {worldX,worldY} = player;
   const skill = context.content.skills[skillId], range = contactWorldRect(skill.range,facing,player);
+  if (skill.zone) return freezeDeep({originX:worldX, originY:worldY, targets:[]});
   const wave = skillId === '5111006', direction = facing === 'left' ? -1 : 1;
   let waveSteps;
   if (wave) {

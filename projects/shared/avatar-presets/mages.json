@@ -38,10 +38,9 @@
     },
     "attack": "2111002",
     "teleport": "2101002",
-    "reserved": [
-      "2111003"
-    ],
-    "secondary": "2111006"
+    "reserved": [],
+    "secondary": "2111006",
+    "zone": "2111003"
   },
   {
     "id": "blaze-wizard",
@@ -61,9 +60,8 @@
     },
     "attack": "12101006",
     "teleport": "12101003",
-    "reserved": [
-      "12111005"
-    ],
-    "secondary": "12111006"
+    "reserved": [],
+    "secondary": "12111006",
+    "zone": "12111005"
   }
 ]

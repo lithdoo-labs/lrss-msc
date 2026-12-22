@@ -111,14 +111,14 @@ function prepareVariant(preset, preview, base, attacks) {
   const actions = avatarActions(preset.avatar);
   for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing preset pose');
   const effects = {}, specs = {};
-  const limits = {'ice-lightning':{'2211003':1,'2211002':6},'fire-poison':{'2111002':6,'2111006':1},'blaze-wizard':{'12101006':6,'12111006':6}}[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
+  const limits = {'ice-lightning':{'2211003':1,'2211002':6},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},'blaze-wizard':{'12101006':6,'12111006':6,'12111005':1}}[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
   if (set.teleport) {
     const move = set.tracks.find(t => t.id === set.teleport.id);
     requireMob(move && !move.slots && set.teleport.range === 150, 'invalid teleport');
     effects[set.teleport.id] = effect(move.clip.frames);
   } else requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
-    const {action, nodes, rank, level, area, body, projectile, freezeMs} = set.definitions[id];
+    const {action, nodes, rank, level, area, body, projectile, freezeMs, zone, poison} = set.definitions[id];
     const lines = level.attackCount ?? 1;
     const duration = actions[action]?.frames.reduce((ms, f) => ms + f.durationMs, 0);
     requireMob(duration === body.durationMs && nodes.length === 1 && nodes[0].operation === 'release' &&
@@ -126,6 +126,8 @@ function prepareVariant(preset, preview, base, attacks) {
       'invalid preset skill ' + id);
     const tracks = [], impacts = {};
     skillTracks(set).forEach(({id: owner, startMs, endMs, behind, particle, alpha, clip:source}, i) => {
+      if (owner === 'mob' + id) impacts.status = effect(source.frames);
+      if (owner.startsWith('tile' + id + '/')) impacts[owner] = {...effect(source.frames), ...(alpha && {alpha})};
       if (owner === 'ball' + id) impacts.ball = effect(source.frames);
       if (owner === 'hit' + id) impacts.hit = {...effect(source.frames), ...(alpha && {alpha})};
       if (owner !== id) return;
@@ -142,7 +144,7 @@ function prepareVariant(preset, preview, base, attacks) {
       groundOnly:id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
     attacks[id] = {action, nodeTimesMs:times, lines, maxTargets, level:rank, body:'avatar',
       sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
-      ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
+      ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
   const plan = {...base, attacks, effects, teleport:set.teleport, transformEffects:{},
     forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};

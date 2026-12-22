@@ -102,7 +102,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     }
     for (let i = 0; i < 10 && next.host.state.skills.activeCast; i++) next.host.publish({viewport, ticks: 8}, () => {});
     if (mage) {
-      assert.equal(combat.bindings.command('normal','north').kind,'blocked');
+      assert.equal(combat.bindings.command('normal','north').kind,id === 'ice-lightning' ? 'blocked' : 'attack');
       const secondary = combat.bindings.command('normal','rightBumper');
       assert.equal(secondary.kind,'attack');
       assert.equal(secondary.skillId,next.field.skillSet.buttons.rightBumper);

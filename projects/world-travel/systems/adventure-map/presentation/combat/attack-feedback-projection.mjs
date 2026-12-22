@@ -1,3 +1,4 @@
+import {areaEffects} from '../../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
 import { mobPlacement } from "../../combat/mob/mob-placement.mjs";
@@ -14,7 +15,7 @@ import { applyWorldRankPlan } from "../field/world-rank-plan.mjs";
 import { validateFieldTree } from "../../../../../../src/presentation/components/ms-field/src/validate.mjs";
 import { validateSkillResources, skillImage } from "../../../../../../src/presentation/components/ms-skill-visual/src/skill-resource-cache.mjs";
 import { freezeDeep, requireMob } from "../../combat/mob/mob-contract.mjs";
-import { attackFeedbackReactionActive } from "../../combat/player/attack-feedback.mjs";
+import { attackFeedbackReactionActive, attackAnchor } from "../../combat/player/attack-feedback.mjs";
 import { playerDynamicOrderKey } from "../field/world-depth-plan.mjs";
 
 /** Extend the existing shared preparation owner, preserving its key and all incoming/Use resources. */
@@ -134,4 +135,23 @@ export function projectileTrack(shot, content, epoch) {
   const origin = projectileFrame(shot,durationMs);
   return {key:'player:adventure:ball:e'+epoch+':'+shot.serial, clip, origin, facing:shot.facing,
     timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial:shot.serial, componentIndex:1, relation:'after'};
+}
+
+export function areaTracks(state, runtime, epoch) {
+  return areaEffects(state.areas).flatMap((row,i) => {
+    const effects = state.contentPlan.skills[row.skillId].effects;
+    const {clip, durationMs, alpha} = row.target ? effects.status : effects[row.id];
+    let origin = row.origin, owner;
+    if (row.target) {
+      const mob = runtime.mobs.find(m => m.instanceId === row.target);
+      if (mob?.combat.life !== 'alive') return [];
+      owner = {kind:'mob', instanceId:row.target};
+      origin = attackAnchor(runtime,mob,'status',null);
+      if (!origin) return [];
+    }
+    const component = row.target ? row.target + ':' + (state.atMs-row.ageMs) : row.lane;
+    return [{key:'player:adventure:area:e' + epoch + ':' + row.serial + ':' + row.id + ':' + component,
+      clip, alpha, origin, owner, facing:'left', timing:presentationTimingAttrs(clip,row.ageMs % durationMs),
+      orderSerial:row.serial, componentIndex:100+i, relation:'after'}];
+  });
 }

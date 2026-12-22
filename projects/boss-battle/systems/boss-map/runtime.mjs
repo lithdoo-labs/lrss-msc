@@ -14,7 +14,7 @@ import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
 import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
-import {bindBossSkills, initialSkills, admitCommand, stepSkills} from './skill/skill-runtime.mjs';
+import {bindBossSkills, initialSkills, admitCommand, stepSkills, advanceBossAreas} from './skill/skill-runtime.mjs';
 import {projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
 import {stepMovementForMap} from '../../../../src/simulation/movement/movement-step.mjs';
@@ -217,6 +217,17 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         settle(boss, requests[j], field);
         damageSounds(sounds, boss, requests[j], movement, field.boss, field);
         skills = hitEffects(skills, set, requests[j], boss);
+      }
+      if (skills && (skills.placement || skills.areas || requests.length > firstRequest)) {
+        skills = advanceBossAreas(skills, set.definitions, requests.slice(firstRequest),
+          () => fighting ? receivers(boss, field.boss) : combat, field.sceneEpoch, movement.simulationTimeMs,
+          (state, request) => {
+            requests.push(request);
+            if (!fighting) return state;
+            settle(boss, request, field);
+            damageSounds(sounds, boss, request, movement, field.boss, field);
+            return hitEffects(state, set, request, boss);
+          });
       }
       // Match World Travel's simultaneous-hit order. A defeated mob cannot
       // deal contact or ordinary damage on its killing tick.

@@ -6,7 +6,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips five roles only in the market and restores offline', {timeout: 240000}, async t => {
+test('installed Travel pauses for Start, equips five roles only in the market and restores offline', {timeout: 420000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -21,11 +21,11 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   const action = name => page.waitForFunction(name => document.querySelector('ms-avatar')?.getAttribute('action') === name,
     name, {timeout:5000});
   const panel = page.locator('wt-settings');
-  const ready = id => page.waitForFunction(id => {
+  const ready = (id,timeout = 120000) => page.waitForFunction(id => {
     const frame = document.querySelector('ms-viewport-frame')?.diagnostics();
     return frame?.presentation?.state === 'ready' && frame.transition?.phase === 'idle' &&
       document.querySelector('ms-scene-view')?._data.mapId === id;
-  }, id, {timeout: 120000});
+  }, id, {timeout});
   const button = i => page.evaluate(async i => {
     const b = navigator.getGamepads()[0].buttons[i];
     for (const pressed of [true, false]) {
@@ -46,9 +46,13 @@ test('installed Travel pauses for Start, equips five roles only in the market an
     const host = document.querySelector('ms-avatar,ms-morph').parentElement;
     return ['world-x', 'world-y'].map(name => Number(host.getAttribute(name)));
   });
+  const areaPosition = () => page.evaluate(() => [...document.querySelectorAll('ms-effect[visible=true]')]
+    .filter(e => e._data?.clip?.frames[0].resource.key.includes('/tile/'))
+    .map(e => ['world-x','world-y'].map(k=>e.getAttribute(k))));
   const market = '910000000';
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
-  await ready(market);
+  // A cold install writes the full map bundle before it can render the market.
+  await ready(market,300000);
   await page.waitForFunction(() => document.documentElement.dataset.loomrealmOffline === 'confirmed');
   await page.evaluate(() => {
     localStorage.setItem('adventure-island:boss-battle:settings:v1', 'untouched');
@@ -168,7 +172,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
         for (let i=0; i<n; i++) el.shadowRoot.querySelector('section .next').click();
       },offset);
       assert.equal((await state()).values.loadout,id);
-      assert.equal(await panel.locator('.skill canvas').count(),poses[id] ? 3 : id==='brawler' ? 8 : 4);
+      assert.equal(await panel.locator('.skill canvas').count(),id==='ice-lightning' ? 3 : id==='brawler' ? 8 : 4);
       await close();
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');
@@ -199,6 +203,19 @@ test('installed Travel pauses for Start, equips five roles only in the market an
         await page.waitForTimeout(125);
         await page.screenshot({path:resolve(sourceRoot,'.work/settings',id+'-secondary.png')});
         await action('stand1');
+        if (id !== 'ice-lightning') {
+          const fog = id === 'fire-poison';
+          await button(3);
+          await action(fog ? 'alert3' : 'flamegear');
+          await page.waitForFunction(([path,count]) => [...document.querySelectorAll('ms-effect[visible=true]')]
+            .filter(e=>e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith(path)).length === count,
+            fog ? ['skill/2111003/tile/',22] : ['skill/12111005/tile/',1], {timeout:5000});
+          await action('stand1');
+          await page.waitForTimeout(250);
+          await page.screenshot({path:resolve(sourceRoot,'.work/settings',id+'-zone.png')});
+        }
+        const fixed = await areaPosition();
+        assert.equal(fixed.length,id === 'fire-poison' ? 22 : id === 'blaze-wizard' ? 1 : 0);
         const [from] = await pos();
         const direction = from > 500 ? 'ArrowLeft' : 'ArrowRight';
         await page.keyboard.down(direction);
@@ -215,6 +232,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
           await page.keyboard.up(direction);
         }
         await action('stand1');
+        assert.deepEqual(await areaPosition(),fixed);
       }
     }
   }

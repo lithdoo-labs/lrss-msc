@@ -20,7 +20,6 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
   const resources = [], clips = {}, sounds = {};
   for (const [path, {size: [width, height]}] of Object.entries(evidence.images)) {
     const [id, ...parts] = path.split('/');
-    if (parts[0] === 'mob' && evidence.skills[id]?.data?.ball) continue; // MG6 poison marker
     const bytes = await readFile(resolve(root, path + '.png'));
     assert.equal(bytes.readUInt32BE(16), width);
     assert.equal(bytes.readUInt32BE(20), height);

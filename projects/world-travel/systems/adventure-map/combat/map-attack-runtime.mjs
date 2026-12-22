@@ -61,11 +61,14 @@ function prepareResult(runtime, result, prepareFeedback) {
   const draft = { ...runtime, attackRngState: result.map.attackRngState,
     mobs: changed ? structuredClone(runtime.mobs) : runtime.mobs };
   const byId = new Map(draft.mobs.map(m => [m.instanceId, m]));
-  for (const reaction of result.reactions) react(runtime.plan, byId.get(reaction.targetInstanceId), reaction,
-    byId.get(reaction.targetInstanceId).combat.skillHitCount, runtime.combatContext);
-  for (const settled of result.settlements) byId.get(settled.targetInstanceId).combat.skillHitCount = settled.countAfter;
-  // Settle every hit on this node before removing children belonging to a defeated caster.
-  const feedback=prepareFeedback?.(draft,result);
+  // Preflight each source against the preceding counts, publish only the final draft.
+  let feedback;
+  for (const batch of result.batches ?? [result]) {
+    for (const reaction of batch.reactions) react(runtime.plan, byId.get(reaction.targetInstanceId), reaction,
+      byId.get(reaction.targetInstanceId).combat.skillHitCount, runtime.combatContext);
+    for (const settled of batch.settlements) byId.get(settled.targetInstanceId).combat.skillHitCount = settled.countAfter;
+    feedback = prepareFeedback?.(draft,batch,feedback);
+  }
   if (changed && draft.mobs.some(m=>m.summon)) {
     draft.mobs=draft.mobs.filter(m=>!m.summon || byId.get(m.summon.owner)?.combat.life==='alive');
   }
@@ -111,6 +114,6 @@ export function stepMapAttackTick(runtime, state, input, prepareFeedback = null,
   runtime.mobs = prepared.draft.mobs; feedback = prepared.feedback;
   runtime.attackRngState = result.map.attackRngState;
   mapRuntimeFor(runtime).executionOwner = { ...owner, atMs: result.state.atMs, simulationTimeMs: runtime.simulationTimeMs };
-  const { map: _readView, ...committed } = result;
+  const { map: _readView, batches, ...committed } = result;
   return Object.freeze({ ...committed, feedback });
 }

@@ -51,6 +51,6 @@ export function resolveTargets(request, receivers, evaluate, locked = lockTarget
     const hit = damage.some(value => value > 0);
     const canPush = request.id === '1321003' && hit && !target.boss && !target.stationary;
     const pushX = canPush ? (request.facing === 'left' ? -1 : 1) * Math.max(0, request.range - distance) : 0;
-    return [{key: target.key, damage, hit, pushX, targetIndex}];
+    return [{key: target.key, ...(target.spawnedAt !== undefined && {spawnedAt:target.spawnedAt}), damage, hit, pushX, targetIndex}];
   });
 }

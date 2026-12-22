@@ -34,7 +34,7 @@ export function stepPlayerAttackRuntime(session, owner, { presentation, player, 
   const result = session.settleAttack(owner.state, { sceneEpoch: presentation.sceneEpoch,
     mapGeneration: runtime.instanceGeneration, atMs, player: { worldX: player.worldX, worldY: player.worldY },
     cancel: cancelled ? "morph-expired" : null, eventSequence, numberSlots: attackFeedbackSlots(feedback) },
-  (draft, outcome) => commitAttackFeedback(feedback, draft, outcome));
+  (draft, outcome, prior = feedback) => commitAttackFeedback(prior, draft, outcome));
   if (result.kind === "stale") throw new Error("formal attack tick is stale");
   const stepped={ owner: { ...(owner.bodyKey && {bodyKey:owner.bodyKey}), state: result.state, feedback: result.feedback ?? feedback,
     ...(owner.dispelledCast && result.state.cast && { dispelledCast: true }) },

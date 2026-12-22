@@ -1,3 +1,4 @@
+import {STATUS_SLOTS} from '../../../src/presentation/projection/area-effects.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
@@ -20,7 +21,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
   const data = JSON.parse(execFileSync(process.env.PYTHON ?? 'python', args, {maxBuffer: 16 << 20}));
   const presets = {}, preview = {}, resources = [];
   const pages = new Map();
-  for (const {id, attack, secondary, teleport, parts} of specs) {
+  for (const {id, attack, secondary, zone, teleport, parts} of specs) {
     const assets = await buildSkillContent(resolve(out, id), data[id], player);
     const {sounds, evidence, clips} = assets;
     const avatar = structuredClone(assets.avatar);
@@ -48,7 +49,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       else resources.push({...entry,key:frame.resource.key});
     }
     const definitions = {};
-    for (const key of [attack, secondary]) {
+    for (const key of [attack, secondary, zone].filter(Boolean)) {
       const {action, rank, level} = evidence.skills[key];
       const rows = evidence.bodyFrames[action];
       const atMs = rows.reduce((ms, row) => ms + Math.max(0, -row.delay), 0);
@@ -61,6 +62,9 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       };
       definitions[key] = {version:1, revision:'cms079-' + key + '-' + rank, id:key, rank, action,
         area, level:{mobCount:level.mobCount ?? 1}, nodes:[{atMs, operation:'release'}], body:{durationMs},
+        ...(key === zone && {zone:{...area, durationMs:level.time * 1000, chance:level.prop,
+          variants:Object.keys(evidence.skills[key].data.tile).length}}),
+        ...(key === '2111006' && {poison:{chance:level.prop, durationMs:level.time * 1000}}),
         ...(projectile && {projectile}), ...(key === '2211002' && {freezeMs:level.time * 1000})};
     }
     const tracks = [];
@@ -83,9 +87,13 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
         const {a0, a1} = props[i];
         return a0 === undefined && a1 === undefined ? null : {a0, a1};
       });
-      tracks.push({id: hit ? 'hit' + owner : branch === 'ball' ? 'ball' + owner : owner, clip, behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
+      const tile = branch === 'tile';
+      const id = tile ? 'tile' + owner + '/' + variant : ['hit','mob','ball'].includes(branch) ? branch + owner : owner;
+      const slots = branch === 'mob' || (hit && owner === zone) ? STATUS_SLOTS :
+        tile ? (definitions[owner].zone.variants > 1 ? 2 : 1) : hit ? level.mobCount ?? 1 : 0;
+      tracks.push({id, clip, behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
         startMs, endMs: startMs + actionDuration(clip),
-        ...(hit ? {slots:level.mobCount ?? 1} : {})});
+        ...(slots && {slots})});
     }
     // One flight slot per mage. Even the fastest follow-up cannot reach its
     // release node before the previous projectile expires on the 20 ms clock.
@@ -99,7 +107,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       def.effectEndMs = Math.max(...skillTracks({tracks, particles}).filter(t => t.id === def.id).map(t => t.endMs));
     }
     const move = evidence.skills[teleport];
-    const buttons = {leftBumper:attack, rightBumper:secondary, north:null, east:teleport};
+    const buttons = {leftBumper:attack, rightBumper:secondary, north:zone ?? null, east:teleport};
     const set = versionSkillSet(id, {sounds, buttons, tracks, ...(particles && {particles}),
       teleport:{id:teleport, range:move.level.range, rank:move.rank}, definitions});
     const locomotionActions = {...assets.locomotion, sit:'sit'};
