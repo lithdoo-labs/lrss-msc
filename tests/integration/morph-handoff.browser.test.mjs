@@ -23,10 +23,10 @@ for (const boss of [true, false]) {
       page.on('console', m => { if (/failed|error/i.test(m.text())) errors.push(m.text().slice(0,250)); });
       const pose = selector => page.locator('ms-world-item > ' + selector + '[data-render-state=ready]')
         .waitFor({state:'attached', timeout:12000});
-      const equip = async action => {
+      const equip = async (action, direction = 'next') => {
         await page.keyboard.press('Enter', {delay:40});
         const panel = page.locator(boss ? 'bb-settings' : 'wt-settings');
-        await panel.locator('.selected .next').click({timeout:8000});
+        await panel.locator('.selected .' + direction).click({timeout:8000});
         await page.keyboard.press('Enter', {delay:40});
         await panel.waitFor({state:'detached', timeout:8000});
         await pose('ms-avatar[action=' + action + ']');
@@ -82,7 +82,8 @@ for (const boss of [true, false]) {
         await page.waitForTimeout(800);
         await page.evaluate(() => { window.morphChecks.canceling = false; });
       }
-      await equip('stand2');
+      // Dragon Knight precedes Brawler. Forward now selects a mage.
+      await equip('stand2', 'prev');
       await equip('stand1');
       const result = await page.evaluate(() => {
         const frame = document.querySelector('ms-viewport-frame');
