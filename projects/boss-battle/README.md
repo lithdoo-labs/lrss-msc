@@ -155,7 +155,7 @@
 
 ### 临时安装体积提示
 
-[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **64 MiB**。BB5.5 五图版本非音频内容实测约 62.40 MiB，距提示线约 1.60 MiB。超出时构建给出提示并继续。新增 Boss 时按实测调整提示值。[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)仍由构建强制检查。
+[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **72 MiB**。MG7 五图版本非音频内容实测约 66.41 MiB，原 64 MiB 提示线已超出约 2.41 MiB，新提示线留有约 5.59 MiB 余量。超出时构建给出提示并继续。新增 Boss 时按实测调整提示值。[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)仍由构建强制检查。
 
 `dist/build-report.json` 的 `installationSize` 记录音频、非音频字节数、临时提示值及是否超出。另按地图列出怪物图片字节数 `mobImageBytesByMap`，含地面预警，同图重复模板只计一次，跨图共用的模板会分别列出。安装体积与进场解码内存分开评估。
 

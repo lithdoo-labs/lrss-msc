@@ -1,4 +1,4 @@
-import {areaTracks, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
+import {summonTrack, areaTracks, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
 import {bindAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
@@ -455,6 +455,7 @@ export default defineSubsystem((scope) => ({
             {...placed.data,presentation:{sceneEpoch,bodyKey:body.key}},children:[body]};
         let playerTracks = outgoing?.projectile
           ? [...phase.effects, projectileTrack(outgoing.projectile, outgoing.contentPlan, sceneEpoch)] : phase.effects;
+        if (outgoing?.companion) playerTracks = [...playerTracks,summonTrack(outgoing,sceneEpoch)];
         if (outgoing?.areas) playerTracks = [...playerTracks, ...areaTracks(outgoing,attackRuntime,sceneEpoch)];
         const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
@@ -669,7 +670,8 @@ export default defineSubsystem((scope) => ({
             poseAction = locomotionName;
           }
           if (attackOwner) {
-            const attack = stepPlayerAttackRuntime(lrss.maps, attackOwner, { presentation, player: fieldState.player, eventSequence });
+            const attack = stepPlayerAttackRuntime(lrss.maps, attackOwner, { presentation, player: fieldState.player, eventSequence,
+              support:{footholdId:lrss.movement.contact?.footholdId,layer:lrss.movement.layer,facing:lrss.movement.facing} });
             if (sound) collectSounds(cues, sound, lrss.maps.active.runtime, fieldState.player, {outgoing: attackBusiness(attack)});
             if (attack.error && !attackOwner.state.error) {
               try { globalThis.console?.error?.('[adventure-map] attack settlement error', attack.error); }

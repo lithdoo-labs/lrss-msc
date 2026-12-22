@@ -172,7 +172,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
         for (let i=0; i<n; i++) el.shadowRoot.querySelector('section .next').click();
       },offset);
       assert.equal((await state()).values.loadout,id);
-      assert.equal(await panel.locator('.skill canvas').count(),id==='ice-lightning' ? 3 : id==='brawler' ? 8 : 4);
+      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : 4);
       await close();
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');
@@ -203,7 +203,32 @@ test('installed Travel pauses for Start, equips five roles only in the market an
         await page.waitForTimeout(125);
         await page.screenshot({path:resolve(sourceRoot,'.work/settings',id+'-secondary.png')});
         await action('stand1');
-        if (id !== 'ice-lightning') {
+        if (id === 'ice-lightning') {
+          const waitSummon = action => page.waitForFunction(action => {
+            const hosts = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e=>
+              e._data?.clip?.frames[0].resource.key.startsWith('skill/2121005/summon/'));
+            return action ? hosts.length === 1 && hosts[0].dataset.renderState === 'ready' &&
+              hosts[0]._data.clip.frames[0].resource.key.includes('/'+action+'/') &&
+              (!['summoned','die'].includes(action) || Number(hosts[0].getAttribute('frame-index')) >= 7) : !hosts.length;
+          },action,{timeout:6500});
+          const capture = action => page.screenshot({path:resolve(sourceRoot,'.work/settings','ice-'+action+'.png')});
+          await button(3);
+          await action('alert2');
+          await waitSummon('summoned');
+          await capture('summoned');
+          await waitSummon('stand');
+          await capture('stand');
+          await page.keyboard.down('ArrowRight');
+          try {
+            await waitSummon('move');
+            await capture('move');
+          } finally { await page.keyboard.up('ArrowRight'); }
+          await button(3);
+          await waitSummon('die');
+          await capture('die');
+          await waitSummon(null);
+          await action('stand1');
+        } else {
           const fog = id === 'fire-poison';
           await button(3);
           await action(fog ? 'alert3' : 'flamegear');

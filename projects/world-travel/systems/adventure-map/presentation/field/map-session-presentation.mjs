@@ -21,7 +21,7 @@ export function mapSessionDynamicKeys(active, player, effects, numbers = []) {
     const placement = mobPlacement(plan,mob);
     const anchor = mob.motion.kind === "ground" ? active.supports.get(mobPosition(plan, mob).supportId) : placement.depthAnchor;
     return { key: active.bindings[mob.instanceId].hostKey, orderKey: mobWorldOrderKey(placement, anchor) };
-  }), ...npcSessionKeys(active.npc), ...effects.map((e) => ({ key: e.key, orderKey: attachedEffectOrderKey(
+  }), ...npcSessionKeys(active.npc), ...effects.map((e) => ({ key: e.key, orderKey: e.summonOrder ?? attachedEffectOrderKey(
     effectOwnerOrderKey(active.runtime, e.owner, owner),
     { relation: e.relation, castSerial: e.orderSerial, componentIndex: e.componentIndex ?? 0 }) })), ...numbers];
 }

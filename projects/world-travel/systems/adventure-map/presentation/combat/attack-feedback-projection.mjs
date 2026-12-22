@@ -1,3 +1,4 @@
+import {summonFrame,summonOrderKey} from '../../../../../../src/presentation/projection/player-summon.mjs';
 import {areaEffects} from '../../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
@@ -154,4 +155,13 @@ export function areaTracks(state, runtime, epoch) {
       clip, alpha, origin, owner, facing:'left', timing:presentationTimingAttrs(clip,row.ageMs % durationMs),
       orderSerial:row.serial, componentIndex:100+i, relation:'after'}];
   });
+}
+
+export function summonTrack(state,epoch) {
+  const entity = state.companion;
+  const {track,origin,facing,elapsedMs} = summonFrame(entity);
+  const {clip,alpha} = state.contentPlan.skills[entity.id].effects[track];
+  return {key:'player:adventure:summon:e'+epoch+':'+entity.serial,clip,alpha,facing,origin,
+    timing:presentationTimingAttrs(clip,elapsedMs),summonOrder:summonOrderKey(entity),
+    relation:'before',orderSerial:entity.serial};
 }

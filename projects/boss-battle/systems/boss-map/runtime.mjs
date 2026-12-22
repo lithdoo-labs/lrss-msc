@@ -1,3 +1,4 @@
+import {summonOrderKey} from '../../../../src/presentation/projection/player-summon.mjs';
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection} from '../../../../src/presentation/projection/scene-projection.mjs';
 import {repeatAttack} from '../../../../src/simulation/skills/skill-timing.mjs';
@@ -43,7 +44,7 @@ export function ambientNpcState(data, timeMs, sequence) {
     mediaPhaseMs: media?.phase ?? null, mediaFrame: media?.frame ?? null};
 }
 
-export function worldRanks(field, movement) {
+export function worldRanks(field, movement, companion) {
   const player = projectLocalPlayer(field.player, movement);
   // Before first contact, draw the falling player on the exit's authored layer.
   const owner = playerWorldOrderKey(player.layer === UNCONTACTED_LAYER && field.arrivalLayer !== undefined
@@ -66,7 +67,10 @@ export function worldRanks(field, movement) {
   const tracks = field.skillSet?.tracks ?? [];
   if (tracks.length) {
     const hosts = field.root.children.filter(n => n.tag === 'ms-effect' && n.key.startsWith('use:'));
-    tracks.forEach(({behind}, i) => attach(hosts[i].key, owner, i, behind));
+    tracks.forEach(({behind,summon}, i) => {
+      if (summon && companion) dynamics.push({key:hosts[i].key,orderKey:summonOrderKey(companion,i)});
+      else attach(hosts[i].key,owner,i,behind);
+    });
   }
   let status = tracks.length;
   for (const [tag, key] of Object.entries(field.boss?.tracks ?? {})) {
@@ -156,7 +160,10 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       const policy = skills?.selfStunMs > 0
         ? {...external, stunned: true, canCast: false, canJump: false} : external;
       const intent = ailmentIntent(policy, rawIntent);
-      if (set && !skills.activeCast) {
+      const dismiss = i === 0 && skills?.summon && presses.some(key =>
+        bindings.command(skills.form ?? 'normal',key)?.kind === 'summon');
+      if (dismiss) skills = {...skills,summon:null};
+      if (set && !dismiss && !skills.activeCast) {
         const buttons = i === 0 ? presses : [];
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
           const command = bindings.command(skills.form ?? 'normal', button);
@@ -218,7 +225,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         damageSounds(sounds, boss, requests[j], movement, field.boss, field);
         skills = hitEffects(skills, set, requests[j], boss);
       }
-      if (skills && (skills.placement || skills.areas || requests.length > firstRequest)) {
+      if (skills && (skills.summon || skills.companion || skills.placement || skills.areas || requests.length > firstRequest)) {
         skills = advanceBossAreas(skills, set.definitions, requests.slice(firstRequest),
           () => fighting ? receivers(boss, field.boss) : combat, field.sceneEpoch, movement.simulationTimeMs,
           (state, request) => {
@@ -227,7 +234,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             settle(boss, request, field);
             damageSounds(sounds, boss, request, movement, field.boss, field);
             return hitEffects(state, set, request, boss);
-          });
+          },field,movement);
       }
       // Match World Travel's simultaneous-hit order. A defeated mob cannot
       // deal contact or ordinary damage on its killing tick.
@@ -276,8 +283,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const updates = [], add = patch => updates.push(patch);
     add({key: root.key, attrs: {set: {'camera-x': String(camera.cameraX), 'camera-y': String(camera.cameraY)}}});
     // Static units, slots and track order stay fixed for the lifetime of this host.
-    if (!current.viewport || movement.layer !== current.movement.layer || movement.platform !== current.movement.platform) {
-      for (const [key, rank] of Object.entries(worldRanks(field, movement))) add({key, attrs: {set: {'stack-rank': rank}}});
+    if (!current.viewport || skills?.companion?.layer !== current.skills?.companion?.layer ||
+        skills?.companion?.platform !== current.skills?.companion?.platform || movement.layer !== current.movement.layer || movement.platform !== current.movement.platform) {
+      for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion))) add({key, attrs: {set: {'stack-rank': rank}}});
     }
     add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
     const appearanceAttrs = appearance(incoming, movement, skills, action, elapsedMs);

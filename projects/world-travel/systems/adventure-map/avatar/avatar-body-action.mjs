@@ -74,6 +74,10 @@ export function createBodyActionState(sceneEpoch = 0) {
 // Transfer at final departure, never at the beginning of an asynchronous fetch.
 // The destination combat simulation starts at zero and owns a fresh cast sequence.
 export function prepareBodyArrival(previous, next) {
+  if (previous.summon) {
+    next.summon = {...previous.summon};
+    next.castSerial = Math.max(next.castSerial,previous.summon.serial);
+  }
   for (const [id,deadline] of Object.entries(previous.reuseDeadlineBySkill)) {
     const remaining = deadline - previous.elapsedMs;
     if (remaining > 0) next.reuseDeadlineBySkill[id] = next.elapsedMs + remaining;
@@ -156,10 +160,11 @@ export function admitSkill(state, request) {
   const skillId = request.plan?.forms ? command?.skillId : SKILL_BY_BUTTON[request.button];
   if (!skillId) return reject("unbound");
   if (!request.plan) return reject("missing-plan");
+  if (command?.kind === 'summon' && state.summon) return Object.freeze({accepted:true,kind:'dismiss',skillId});
   const climbing = request.locomotion === "climb";
   if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
   if (state.activeCast) return reject("busy");
-  if (command && command.kind !== 'attack') {
+  if (command && command.kind !== 'attack' && command.kind !== 'summon') {
     if (climbing) return reject('climb');
     return Object.freeze({accepted:true,...command});
   }
@@ -177,12 +182,17 @@ export function admitSkill(state, request) {
   if ((!command && request.plan.morph?.id !== "1001") || !(clipDuration(clip) > 0)
     || !(request.plan.effects?.[skillId]?.durationMs > 0)) return reject("missing-plan");
   if ((state.reuseDeadlineBySkill[skillId] ?? 0) > state.elapsedMs) return reject("reuse");
-  return Object.freeze({ accepted: true, ...(command && {kind:'attack'}), skillId, facing: request.facing === "right" ? "right" : "left",
+  return Object.freeze({ accepted: true, ...(command && {kind:command.kind}), skillId, facing: request.facing === "right" ? "right" : "left",
     attackSpeed: PRESENTATION_ATTACK_SPEED });
 }
 
 export function applyAdmission(state, admission, plan, context = {}, changed, started) {
   if (!admission.accepted) return state;
+  if (admission.kind === 'dismiss') {
+    state.summon = null;
+    state.revision++;
+    return state;
+  }
   if (plan?.forms && admission.kind === 'cancel') {
     if (activeForm(plan,state.activeBody)?.enterSkill === admission.skillId) endMorph(state,{...context,plan},changed);
     return state;
@@ -210,6 +220,7 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
       startedAtMs: state.elapsedMs, elapsedMs: 0,
       body: { action: spec.action, clip, durationMs },
     };
+    if (admission.kind === 'summon') state.summon = {id:admission.skillId,serial:state.castSerial};
     state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
     if (spec.selfStunMs) state.stunnedUntil = state.elapsedMs + spec.selfStunMs;
     started?.(state, admission, plan, context.player);

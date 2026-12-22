@@ -21,7 +21,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
   const data = JSON.parse(execFileSync(process.env.PYTHON ?? 'python', args, {maxBuffer: 16 << 20}));
   const presets = {}, preview = {}, resources = [];
   const pages = new Map();
-  for (const {id, attack, secondary, zone, teleport, parts} of specs) {
+  for (const {id, attack, secondary, zone, summon, teleport, parts} of specs) {
     const assets = await buildSkillContent(resolve(out, id), data[id], player);
     const {sounds, evidence, clips} = assets;
     const avatar = structuredClone(assets.avatar);
@@ -67,6 +67,19 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
         ...(key === '2111006' && {poison:{chance:level.prop, durationMs:level.time * 1000}}),
         ...(projectile && {projectile}), ...(key === '2211002' && {freezeMs:level.time * 1000})};
     }
+    if (summon) {
+      const {action,rank,data} = evidence.skills[summon];
+      const {range,attackAfter,mobCount} = data.summon.attack1.info;
+      const durations = {};
+      for (const name of ['summoned','stand','move','attack1','die']) {
+        durations[name] = actionDuration(clips[summon+'/summon/'+name]);
+      }
+      assert.ok(attackAfter > 0 && attackAfter < durations.attack1 && mobCount === 3);
+      const durationMs = actionDuration(avatar.children.find(n=>n.attrs.name===action).data.clip);
+      definitions[summon] = {version:1, revision:'cms079-'+summon+'-'+rank,id:summon,rank,action,
+        level:{mobCount},area:range,body:{durationMs},nodes:[{atMs:0,operation:'summon'}],
+        summon:{durations,range,attackAfter,mobCount}};
+    }
     const tracks = [];
     let particles;
     for (const [key, clip] of Object.entries(clips)) {
@@ -88,10 +101,10 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
         return a0 === undefined && a1 === undefined ? null : {a0, a1};
       });
       const tile = branch === 'tile';
-      const id = tile ? 'tile' + owner + '/' + variant : ['hit','mob','ball'].includes(branch) ? branch + owner : owner;
+      const id = branch === 'summon' ? 'summon/'+variant : tile ? 'tile' + owner + '/' + variant : ['hit','mob','ball'].includes(branch) ? branch + owner : owner;
       const slots = branch === 'mob' || (hit && owner === zone) ? STATUS_SLOTS :
-        tile ? (definitions[owner].zone.variants > 1 ? 2 : 1) : hit ? level.mobCount ?? 1 : 0;
-      tracks.push({id, clip, behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
+        tile ? (definitions[owner].zone.variants > 1 ? 2 : 1) : hit ? definitions[owner].level.mobCount : 0;
+      tracks.push({id, clip, ...(branch === 'summon' && {summon:variant}), behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
         startMs, endMs: startMs + actionDuration(clip),
         ...(slots && {slots})});
     }
@@ -104,10 +117,10 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
         assert.ok(Object.values(definitions).every(other => recovery + other.nodes[0].atMs > lifetime),
           'overlapping projectile releases require additional slots');
       }
-      def.effectEndMs = Math.max(...skillTracks({tracks, particles}).filter(t => t.id === def.id).map(t => t.endMs));
+      def.effectEndMs = def.summon ? 0 : Math.max(...skillTracks({tracks, particles}).filter(t => t.id === def.id).map(t => t.endMs));
     }
     const move = evidence.skills[teleport];
-    const buttons = {leftBumper:attack, rightBumper:secondary, north:zone ?? null, east:teleport};
+    const buttons = {leftBumper:attack, rightBumper:secondary, north:zone ?? summon, east:teleport};
     const set = versionSkillSet(id, {sounds, buttons, tracks, ...(particles && {particles}),
       teleport:{id:teleport, range:move.level.range, rank:move.rank}, definitions});
     const locomotionActions = {...assets.locomotion, sit:'sit'};

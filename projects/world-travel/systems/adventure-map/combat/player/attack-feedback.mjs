@@ -68,7 +68,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     requireMob(mob && skill && first.skillId === outcome.skillId && first.castSerial === outcome.castSerial &&
       first.nodeIndex === outcome.nodeIndex && count < (skill.lines ?? 1), "foreign/duplicate feedback target");
     targets.set(mob.instanceId, count + 1);
-    if (periodic) requireMob(skill.zone || skill.poison, 'invalid ongoing source');
+    if (periodic) requireMob(skill.zone || skill.poison || skill.summon, 'invalid ongoing source');
     requireMob((periodic && skill.zone) || targets.size <= skill.maxTargets, 'feedback target limit exceeded');
     layoutDamageNumber(outcome, state.contentPlan.glyphs); // Validate frozen layout/identity before any record is installed.
     validateContactPoint(outcome.numberAnchor);
@@ -126,8 +126,9 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     for (const queue of [hits,markers]) if (queue.length > 8) queue.splice(0,queue.length-8);
   }
   requireMob(numbers.length <= limit && hits.length <= 8 && markers.length <= 8, "attack feedback capacity exceeded");
-  const {projectile, areas, ...rest} = state;
+  const {projectile, areas, companion, ...rest} = state;
   return own({ ...rest, lastEventSequence: sequence, lastSettledCastSerial: periodic ? state.lastSettledCastSerial : settledSerial,
+    ...(attack?.companion && {companion:attack.companion}),
     ...(attack?.areas && {areas:attack.areas}),
     ...(attack?.projectile && {projectile:attack.projectile}), numbers, hits, markers });
 }
@@ -135,7 +136,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
 /** Morph clears targets only; successful portal/close also clear numbers. Never reset event deduplication. */
 export function clearAttackFeedback(state, { numbers = false } = {}) {
   check(state); oneOf(numbers, [true, false]);
-  const {projectile, areas, ...rest} = state;
+  const {projectile, areas, companion, ...rest} = state;
   return own({ ...rest, hits: [], markers: [], numbers: numbers ? [] : state.numbers });
 }
 

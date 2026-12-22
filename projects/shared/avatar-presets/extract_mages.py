@@ -1,4 +1,4 @@
-"""Audit all twelve bindings. Export only the MG0-MG6 playable resources."""
+"""Audit all twelve bindings. Export only the MG0-MG7 playable resources."""
 import argparse
 import json
 from contextlib import ExitStack, redirect_stdout
@@ -42,7 +42,7 @@ def extract(root):
             dest = root / role if root else None
             parts = spec["parts"]
             images, skills, poses = {}, {}, {}
-            for key in [spec["attack"], spec["secondary"], *([spec["zone"]] if "zone" in spec else []), spec["teleport"], *spec["reserved"]]:
+            for key in (spec[slot] for slot in ("attack", "secondary", "zone", "summon", "teleport") if slot in spec):
                 require(key.isdecimal() and len(key) in (7, 8) and key not in audit, key)
                 book = key[:-4] + ".img"
                 node = books[book].parse().get("skill").get(key)
@@ -54,8 +54,7 @@ def extract(root):
                 actions = list(properties(action).values()) if action else []
                 frames = body_frames(body, actions)
                 name = properties(names.get(key))["name"]
-                enabled = key not in spec["reserved"]
-                out = dest if enabled else None
+                out = dest
                 sound = {s.name: audio(codec, s, out / key / (s.name + ".mp3") if out else None)
                          for s in sounds.get(key).children()}
                 canvases = {}
@@ -70,11 +69,10 @@ def extract(root):
                 audit[key] = dict(book=book, name=name, rank=rank, level=level, actions=frames,
                                   sounds=sound, images=len(canvases), digest=digest(json.dumps(
                                       [data, canvases], sort_keys=True).encode()))
-                if enabled:
-                    images.update(canvases)
-                    skills[key] = dict(data=data, level=level, rank=rank, name=name, useSound=sound["Use"],
-                                       hitSound=sound.get("Hit"), action=actions[0] if actions else None)
-                    poses.update(frames)
+                images.update(canvases)
+                skills[key] = dict(data=data, level=level, rank=rank, name=name, useSound=sound["Use"],
+                                   hitSound=sound.get("Hit"), action=actions[0] if actions else None)
+                poses.update(frames)
             if dest:
                 with redirect_stdout(sys.stderr):
                     extract_avatar(source.WZ, dest, poses, parts)

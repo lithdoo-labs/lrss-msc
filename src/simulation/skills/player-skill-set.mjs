@@ -71,7 +71,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
         } else {
           const attack = definitions.get(skillId);
           requireContract(attack?.form === name, 'INVALID_SKILL_BINDINGS');
-          row.set(button, Object.freeze({kind: 'attack', skillId, definition: attack.definition}));
+          row.set(button, Object.freeze({kind: attack.definition.summon ? 'summon' : 'attack', skillId, definition: attack.definition}));
         }
       }
     }

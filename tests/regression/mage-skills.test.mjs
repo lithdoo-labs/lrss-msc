@@ -1,3 +1,5 @@
+import {stepSummon} from '../../src/simulation/skills/player-summon.mjs';
+import {summonOrderKey} from '../../src/presentation/projection/player-summon.mjs';
 import {stepAreas, areaRoll} from '../../src/simulation/skills/area-status.mjs';
 import {areaEffects, STATUS_SLOTS} from '../../src/presentation/projection/area-effects.mjs';
 import assert from 'node:assert/strict';
@@ -24,10 +26,10 @@ test('CMS079 book, ranks and clocks come from each reviewed skill', () => {
   assert.equal(Object.keys(skills).length,12);
   assert.equal(skills['2211003'].book,'221.img');
   assert.equal(skills['12111006'].book,'1211.img');
-  for (const {attack,secondary,zone,teleport,reserved} of read('mages')) {
+  for (const {attack,secondary,zone,teleport,summon} of read('mages')) {
     assert.equal(skills[teleport].rank,20);
     assert.equal(skills[teleport].level.range,150);
-    for (const key of [attack,secondary,teleport,zone,...reserved].filter(Boolean)) {
+    for (const key of [attack,secondary,teleport,zone,summon].filter(Boolean)) {
       assert.ok(skills[key].sounds.Use.sha256 && skills[key].images > 0);
       if (key.startsWith('121') && key !== teleport) assert.ok(skills[key].sounds.Hit);
     }
@@ -263,4 +265,73 @@ test('MG6 keyed rolls replay boundaries and keep checks independent of tile, box
   assert.equal(visuals.filter(r=>r.target).length,STATUS_SLOTS);
   const later = areaEffects(runArea(400,{initial:state,receivers}).state);
   assert.equal(new Set([...visuals,...later].filter(r=>r.target).map(r=>r.target)).size,30);
+});
+
+const beast = {id:'2121005',serial:2};
+const summer = {toggle:beast,mapId:'200090010',segments:[floor(1,0),floor(2,-160),floor(19,95)],
+  player:{worldX:64,worldY:0,layer:1,footholdId:1,facing:'right'},receivers:[],
+  spec:{durations:{summoned:1800,stand:1080,move:1080,attack1:2250,die:1440},
+    attackAfter:1080,range:{lt:[-200,-150],rb:[0,30]},mobCount:3}};
+const victim = (key,x)=>({key,spawnedAt:1,body:{left:x-1,right:x+1,top:-50,bottom:0}});
+function summonTicks(entity,n,options={}) {
+  const strikes = [];
+  const inputs = {...summer,...options};
+  for (let i=1;i<=n;i++) {
+    const step = stepSummon(entity,inputs);
+    if (step.strike) strikes.push({...step.strike,tick:i});
+    entity = step.entity;
+  }
+  return {entity,strikes};
+}
+
+test('MG7 mirrored selection scores every instance, locks three, then rechecks without retargeting',()=>{
+  const left = [victim('d',-90),victim('b',-68),victim('a',-68),victim('c',-75)];
+  const right = [victim('x',25),victim('y',44),victim('z',55)];
+  const receivers = [...left,...right,right[0],{...victim('immune',30),invincible:true}];
+  const entered = summonTicks(null,90,{receivers}).entity;
+  assert.equal(entered.action,'summoned');
+  const locked = stepSummon(entered,{...summer,receivers}).entity;
+  assert.equal(locked.action,'attack1');
+  assert.equal(locked.facing,'left');
+  assert.deepEqual(locked.targets.map(t=>t.key),['a','b','c']);
+  assert.equal(stepSummon(entered,{...summer,receivers:[...left.slice(0,3),...right]}).entity.facing,'right');
+  const last = summonTicks(locked,53,{receivers});
+  assert.equal(last.strikes.length,0);
+  assert.equal(last.entity.elapsedMs,1060);
+  const changes = [left[2],{...left[1],spawnedAt:2},victim('c',-201),left[0]];
+  const hit = stepSummon(last.entity,{...summer,receivers:changes});
+  assert.deepEqual(hit.strike.targets.map(t=>t.key),['a']);
+  assert.equal(stepSummon(last.entity,{...summer,receivers:[]}).strike,null);
+  assert.equal(summonTicks(hit.entity,58,{receivers}).entity.round,1);
+  assert.equal(summonTicks(hit.entity,59,{receivers}).entity.round,2);
+  for (const tick of [52,53]) {
+    const before = summonTicks(locked,tick,{receivers}).entity;
+    const cancel = stepSummon(before,{...summer,receivers,toggle:null});
+    assert.equal(cancel.entity.action,'die');
+    assert.ok(!cancel.strike);
+    assert.deepEqual(cancel.entity.targets,[]);
+    assert.equal(summonTicks(cancel.entity,72,{toggle:null,receivers}).entity,null);
+    const revived = stepSummon(cancel.entity,{...summer,toggle:{...beast,serial:3}}).entity;
+    assert.deepEqual([revived.action,revived.round,revived.serial],['summoned',0,3]);
+  }
+});
+
+test('MG7 follows for over 180 s, repositions on valid support and never enters the sealed hold',()=>{
+  const receivers = [victim('one',65)];
+  const live = summonTicks(null,9300,{receivers});
+  assert.ok(live.strikes.at(-1).tick > 9000);
+  assert.equal(new Set(live.strikes.map(s=>s.round)).size,live.strikes.length);
+  const start = summonTicks(null,91).entity;
+  const move = (entity,player) => stepSummon(entity,{...summer,player:{...summer.player,...player}}).entity;
+  const walking = move(start,{worldX:84});
+  assert.equal(walking.action,'move');
+  assert.equal(walking.worldX,3);
+  const teleported = move(walking,{worldX:234});
+  assert.equal(teleported.worldX,170);
+  const above = move(teleported,{layer:2,footholdId:2,worldY:-160});
+  assert.equal(above.worldY,-160);
+  assert.notEqual(summonOrderKey(start).primary,summonOrderKey(above).primary);
+  assert.equal(move(null,{footholdId:19}),null);
+  assert.equal(move(null,{footholdId:null}),null);
+  assert.equal(move(null,{}).action,'summoned');
 });

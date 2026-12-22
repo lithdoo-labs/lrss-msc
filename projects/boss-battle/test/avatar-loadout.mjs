@@ -102,7 +102,28 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     }
     for (let i = 0; i < 10 && next.host.state.skills.activeCast; i++) next.host.publish({viewport, ticks: 8}, () => {});
     if (mage) {
-      assert.equal(combat.bindings.command('normal','north').kind,id === 'ice-lightning' ? 'blocked' : 'attack');
+      assert.equal(combat.bindings.command('normal','north').kind,id === 'ice-lightning' ? 'summon' : 'attack');
+      if (id === 'ice-lightning') {
+        const summon = () => {
+          const sounds = [];
+          const result = next.host.publish({viewport,ticks:1,held:['north'],presses:['north']},()=>{},s=>sounds.push(s));
+          return {...result,sounds};
+        };
+        const count = next.host.state.root.children.length;
+        const held = () => next.host.publish({viewport,ticks:8,held:['north']},()=>{});
+        for (let i=0;i<25;i++) {
+          const enabled = summon();
+          assert.equal(enabled.skills.summon.id,'2121005');
+          assert.equal(enabled.skills.companion.action,'summoned');
+          assert.equal(enabled.sounds.length,1);
+          for (let j=0;j<4;j++) assert.equal(held().skills.companion.serial,enabled.skills.serial);
+          const cancelled = summon();
+          assert.ok(!cancelled.skills.summon);
+          assert.equal(cancelled.skills.companion.action,'die');
+          assert.equal(cancelled.sounds.length,0);
+          assert.equal(next.host.state.root.children.length,count);
+        }
+      }
       const secondary = combat.bindings.command('normal','rightBumper');
       assert.equal(secondary.kind,'attack');
       assert.equal(secondary.skillId,next.field.skillSet.buttons.rightBumper);
@@ -181,4 +202,49 @@ export async function checkSessionTravel(t, field, content, viewport) {
   t.after(() => altar.host.close());
   publish(altar.host);
   assert.equal(altar.field.boss.event.hpDivisor, 3);
+}
+
+export async function checkSummonTravel(t,field,content,viewport) {
+  const player = createBossPlayer(content);
+  t.after(()=>player.close());
+  const signal = new AbortController().signal;
+  const settings = createSettings(field.settings,{loadout:'ice-lightning',speed:140,jump:123,balrogCount:2,zakumHpDivisor:12});
+  const publish = (scene,ticks=0,presses=[])=>scene.host.publish({viewport,ticks,presses},()=>{});
+  const visit = async scene => {
+    const next = await prepareTravel(content,scene.field,scene.field.portals[0],'left',signal,
+      scene.host.state.incoming,settings.saved,scene.host.state.skills,player);
+    t.after(()=>next.host.close());
+    return next;
+  };
+  const market = await prepareStartup(content,field,settings.saved,signal,player);
+  t.after(()=>market.host.close());
+  publish(market);
+  for (let i=0;i<8;i++) publish(market,8);
+  const first = publish(market,1,['north']);
+  assert.equal(first.skills.summon.id,'2121005');
+  for (let i=0;i<16;i++) publish(market,8);
+  const before = market.host.state.skills.companion;
+  assert.equal(before.action,'stand');
+  const cancelled = await visit(market);
+  assert.throws(()=>cancelled.host.publish({viewport},()=>{throw Error('rollback');}),/rollback/);
+  assert.equal(market.host.state.skills.companion,before);
+  cancelled.host.close();
+  const ship = await visit(market);
+  const entry = publish(ship);
+  assert.deepEqual(entry.skills.summon,first.skills.summon);
+  assert.ok(!entry.skills.companion);
+  let fresh;
+  for (let i=0;i<20&&!fresh;i++) fresh = publish(ship,8).skills.companion;
+  assert.equal(fresh.action,'summoned');
+  assert.notEqual(fresh.footholdId,19);
+  assert.deepEqual(fresh.targets,[]);
+  const back = await visit(ship);
+  assert.ok(!publish(back).skills.companion);
+  for (let i=0;i<8;i++) publish(back,8);
+  assert.equal(back.host.state.skills.companion.action,'summoned');
+  const switched = await prepareMarketChange(content,back.field,back.host.state,signal,
+    {...settings.saved,loadout:'fire-poison'},player);
+  t.after(()=>switched.host.close());
+  assert.ok(!publish(switched).skills.summon);
+  assert.ok(!publish(switched,1).skills.companion);
 }

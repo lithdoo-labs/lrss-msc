@@ -156,7 +156,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     for (const [label, attack, secondary, file] of [['冰雷巫师','落雷枪','冰咆哮','ice'],['火毒巫师','末日烈焰','火毒合击','poison'],['炎术士','火柱','火风暴','blaze']]) {
       await arrow.click();
       await selected(label);
-      await preview('stand1', [attack, secondary, ...({poison:['致命毒雾'], blaze:['火牢术屏障']}[file] ?? []), '快速移动'], file + '-mobile.png');
+      await preview('stand1', [attack, secondary, ...({ice:['冰破魔兽'], poison:['致命毒雾'], blaze:['火牢术屏障']}[file] ?? []), '快速移动'], file + '-mobile.png');
     }
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
@@ -346,7 +346,32 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
         await page.waitForTimeout(125);
         await page.screenshot({path:resolve(output,expected+'-secondary.png')});
         await pose('stand1');
-        if (expected !== 'ice-lightning') {
+        if (expected === 'ice-lightning') {
+          const waitSummon = action => page.waitForFunction(action => {
+            const hosts = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e=>
+              e._data?.clip?.frames[0].resource.key.startsWith('skill/2121005/summon/'));
+            return action ? hosts.length === 1 && hosts[0].dataset.renderState === 'ready' &&
+              hosts[0]._data.clip.frames[0].resource.key.includes('/'+action+'/') &&
+              (!['summoned','die'].includes(action) || Number(hosts[0].getAttribute('frame-index')) >= 7) : !hosts.length;
+          },action,{timeout:6500});
+          const capture = action => page.screenshot({path:resolve(output,'ice-'+action+'.png')});
+          await pad(3);
+          await pose('alert2');
+          await waitSummon('summoned');
+          await capture('summoned');
+          await waitSummon('stand');
+          await capture('stand');
+          await page.keyboard.down('ArrowRight');
+          try {
+            await waitSummon('move');
+            await capture('move');
+          } finally { await page.keyboard.up('ArrowRight'); }
+          await pad(3);
+          await waitSummon('die');
+          await capture('die');
+          await waitSummon(null);
+          await pose('stand1');
+        } else {
           const fog = expected === 'fire-poison';
           await pad(3);
           await pose(fog ? 'alert3' : 'flamegear');
@@ -399,6 +424,13 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await selected('12 只');
     await pad(9);
     await waitClose();
+    // The summon follow check walked away from in01. Return to the ship portal at x=520.
+    await page.keyboard.down('ArrowLeft');
+    try {
+      await page.waitForFunction(()=>Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')) <= 532,
+        null,{timeout:5000});
+    } finally { await page.keyboard.up('ArrowLeft'); }
+    await pose('stand2');
     await page.keyboard.press('ArrowUp');
     await ready('200090010');
     assert.equal(await page.locator('ms-audio[group=mob]').count(), 12);

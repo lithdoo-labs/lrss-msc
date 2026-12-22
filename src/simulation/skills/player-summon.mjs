@@ -1,0 +1,100 @@
+import {advanceOnGround} from './ground-motion.mjs';
+import {footholdYAtX} from '../movement/foothold-collision-plan.mjs';
+
+// Follow distances and walking speed are project tuning. The authored clock
+// and attack rectangle come from summon/attack1, independent of player actions.
+const STEP = 20, OFFSET = 64, STRIDE = 3, LEASH = 300;
+const permitted = (segment,mapId) => segment.x1 < segment.x2 &&
+  !(String(mapId) === '200090010' && segment.id === 19);
+
+function beside(player,segments,mapId) {
+  const floor = segments.find(s => s.id === player.footholdId && permitted(s,mapId));
+  if (!floor) return null;
+  const x = Math.max(floor.x1,Math.min(floor.x2,player.worldX + (player.facing === 'left' ? OFFSET : -OFFSET)));
+  const y = footholdYAtX(floor,x);
+  if (y === null) return null;
+  return {worldX:x,worldY:y,layer:floor.layer,platform:floor.platform,footholdId:floor.id};
+}
+
+function distance(entity,box,facing,range) {
+  const {worldX:x,worldY:y} = entity, {lt,rb} = range;
+  const left = facing === 'left' ? lt[0] : -rb[0], right = facing === 'left' ? rb[0] : -lt[0];
+  if (box.right <= x+left || box.left >= x+right || box.bottom <= y+lt[1] || box.top >= y+rb[1]) return Infinity;
+  return Math.hypot(Math.max(0,box.left-x,x-box.right),Math.max(0,box.top-y,y-box.bottom));
+}
+
+function candidates(entity,spec,receivers,facing) {
+  const selected = new Map();
+  for (const t of receivers) {
+    if (t.active === false || t.alive === false || t.invincible || t.fault ||
+        (t.allowedSkills?.length && !t.allowedSkills.includes(entity.id))) continue;
+    const d = Math.min(...(t.hitBoxes ?? [t.body]).map(b=>distance(entity,b,facing,spec.range)));
+    if (d < (selected.get(t.key)?.distance ?? Infinity)) {
+      selected.set(t.key,{key:t.key,spawnedAt:t.spawnedAt,distance:d});
+    }
+  }
+  return [...selected.values()].sort((a,b)=>a.distance-b.distance || (a.key < b.key ? -1 : 1));
+}
+
+function pose(entity,action) {
+  return {...entity,action,elapsedMs:0,targets:[]};
+}
+
+function follow(entity,player,segments,mapId) {
+  const dx = player.worldX-entity.worldX;
+  if (Math.abs(dx) <= OFFSET) return poseIfChanged(entity,'stand');
+  const next = advanceOnGround({...entity,grounded:true},segments,Math.sign(dx)*Math.min(STRIDE,Math.abs(dx)-OFFSET),8);
+  if (!next || (String(mapId) === '200090010' && next.contact.footholdId === 19)) {
+    const spot = beside(player,segments,mapId);
+    return poseIfChanged(spot ? {...entity,...spot} : entity,'stand');
+  }
+  const {worldX,worldY,layer,platform,contact} = next;
+  return poseIfChanged({...entity,worldX,worldY,layer,platform,footholdId:contact.footholdId,
+    facing:dx < 0 ? 'left' : 'right'},'move');
+}
+
+function poseIfChanged(entity,action) {
+  return entity.action === action ? entity : pose(entity,action);
+}
+
+// A map owns exactly one incarnation, including its non-attacking exit.
+// No state is written to the previous snapshot or to the session's toggle.
+export function stepSummon(previous,{toggle,spec,player,segments,mapId,receivers}) {
+  if (!toggle) {
+    if (!previous) return {entity:null};
+    const exit = previous.action === 'die' ? {...previous,elapsedMs:previous.elapsedMs+STEP} : pose(previous,'die');
+    return {entity:exit.elapsedMs >= spec.durations.die ? null : exit};
+  }
+  if (!previous || previous.serial !== toggle.serial || previous.action === 'die') {
+    const spot = beside(player,segments,mapId);
+    return {entity:spot && pose({...toggle,...spot,facing:player.facing,ownerX:player.worldX,round:0},'summoned')};
+  }
+  let entity = {...previous,elapsedMs:previous.elapsedMs+STEP,ownerX:player.worldX};
+  if (Math.abs(player.worldX-previous.ownerX) >= 120 || Math.abs(player.worldX-entity.worldX) > LEASH ||
+      (player.footholdId != null && (player.layer !== entity.layer || Math.abs(player.worldY-entity.worldY)>80))) {
+    const spot = beside(player,segments,mapId);
+    if (spot) {
+      entity = {...entity,...spot,facing:player.facing};
+      if (entity.action !== 'summoned') entity = pose(entity,'stand');
+    }
+  }
+  if (entity.action === 'attack1' && entity.elapsedMs >= spec.attackAfter && previous.elapsedMs < spec.attackAfter) {
+    const current = candidates(entity,spec,receivers,entity.facing);
+    const targets = entity.targets.filter(t=>current.some(c=>c.key===t.key && c.spawnedAt===t.spawnedAt));
+    return {entity, strike:targets.length ? {id:entity.id,serial:entity.serial,round:entity.round,
+      facing:entity.facing,origin:{worldX:entity.worldX,worldY:entity.worldY},targets} : null};
+  }
+  const duration = spec.durations[entity.action];
+  if (entity.action === 'summoned' || entity.action === 'attack1') {
+    if (entity.elapsedMs < duration) return {entity};
+    entity = pose(entity,'stand');
+  } else entity.elapsedMs %= duration;
+  const facing = entity.facing, opposite = facing === 'left' ? 'right' : 'left';
+  const front = candidates(entity,spec,receivers,facing), back = candidates(entity,spec,receivers,opposite);
+  if (front.length || back.length) {
+    const turn = back.length > front.length;
+    return {entity:{...pose(entity,'attack1'),facing:turn ? opposite : facing,round:entity.round+1,
+      targets:(turn ? back : front).slice(0,spec.mobCount)}};
+  }
+  return {entity:follow(entity,player,segments,mapId)};
+}

@@ -143,7 +143,41 @@ export async function verifyFormSkills(payload) {
 // Use stationary targets so reactions from the first cast cannot move later casts out of range.
 function verifyMageHits(plan, attacks, map) {
   for (const button of ['leftBumper','rightBumper']) verifyMageButton(plan, attacks, map, button);
+  if (plan.forms.normal.bindings.north === '2121005') verifySummon(attacks,map);
   if (plan.forms.normal.bindings.rightBumper === '2111006') verifyPoison(plan,attacks,map);
+}
+
+function verifySummon(attacks,map) {
+  let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
+  let state = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
+  const floor = map.footholdCollisionPlan.segments.find(s=>s.x2-s.x1>64);
+  const player = {worldX:floor.x1+64,worldY:floor.y1};
+  const summon = {toggle:{id:'2121005',serial:1},support:{layer:floor.layer,footholdId:floor.id,facing:'right'}};
+  const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:floor.x1+60,worldY:floor.y1,
+    facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
+  const pulses = [];
+  while (state.atMs < 7500) {
+    const input = {sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,player,targets,summon,cancel:null,
+      eventSequence:state.eventSequenceFloor,numberSlots:0};
+    if (input.atMs === 2900) {
+      const dismiss = stepPlayerAttackTick(state,view,{...input,summon:null});
+      assert.equal(dismiss.state.companion.action,'die');
+      assert.equal(dismiss.outcomes.length,0);
+      const departure = stepPlayerAttackTick(state,view,{...input,cancel:'scene-committed'});
+      assert.ok(!departure.state.companion);
+      assert.equal(departure.outcomes.length,0);
+    }
+    const next = stepPlayerAttackTick(state,view,input);
+    assert.equal(next.kind,'stepped',JSON.stringify(next.state.error));
+    if (next.outcomes.length) {
+      assert.ok(next.outcomes.length<=3);
+      pulses.push(input.atMs);
+    }
+    state = next.state;
+    view = next.map;
+  }
+  assert.deepEqual(pulses,[2900,5160,7420]);
+  assert.ok(view.mobs.some(m=>m.skillHitCount===3 && m.life==='dying'));
 }
 
 function verifyPoison(plan, attacks, map) {
@@ -274,6 +308,26 @@ function verifyPreset({plan, avatar}, base, map, field) {
       jitterRandom:createContactRandom({id:'jitter',seed:7})});
     try {
       assert.equal(host.admit({button}),true,id);
+      if (attacks.skills[id].summon) {
+        assert.equal(host.admit({button,repeat:true}),false);
+        const birth = host.prepareTicks(1);
+        assert.throws(()=>birth.publish(()=>{throw new Error('reject summon');}),/reject summon/);
+        assert.ok(!host.inspect().attack.state.companion);
+        host.prepareTicks(1).commit();
+        const first = host.inspect().attack;
+        assert.equal(first.state.error,null);
+        assert.equal(first.feedback.companion.action,'summoned');
+        for (let i=0;i<12;i++) host.prepareTicks(8).commit();
+        assert.ok(host.admit({button:'leftBumper'}));
+        assert.ok(host.admit({button}));
+        host.prepareTicks(1).commit();
+        const cancelled = host.inspect();
+        assert.equal(cancelled.attack.state.companion.action,'die');
+        assert.equal(cancelled.body.activeCast.skillId,'2211003');
+        for (let i=0;i<10;i++) host.prepareTicks(8).commit();
+        assert.ok(!host.inspect().attack.state.companion);
+        continue;
+      }
       assert.equal(host.admit({button}),false);
       const outcomes = [];
       const zone = attacks.skills[id].zone;

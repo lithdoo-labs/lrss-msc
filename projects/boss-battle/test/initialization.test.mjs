@@ -46,7 +46,7 @@ import {createAvatarEquipmentLoader, projectAvatarBody} from '../../../src/prese
 import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.mjs';
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
-import {checkAvatarLoadout, checkSessionTravel} from './avatar-loadout.mjs';
+import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
@@ -223,7 +223,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 28);
+  assert.equal(cues.length, 29);
   assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],
@@ -2979,3 +2979,6 @@ test('Rush moves living summons only and stops on unsupported ground',()=>{
     [{...target,key:'a',boss:true},{...target,key:'b',stationary:true},{...target,key:'c'}],()=>1);
   assert.deepEqual(result.map(t=>t.pushX),[0,0,110]);
 });
+
+test('MG7 summon toggle crosses portals, survives rollback and clears on role change',
+  t=>checkSummonTravel(t,field,content,viewport));

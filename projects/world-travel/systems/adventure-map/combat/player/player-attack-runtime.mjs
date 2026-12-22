@@ -24,15 +24,16 @@ export function cancelPlayerAttackRuntime(owner, { numbers = false, runtime = nu
   return { state: ticket.state, feedback: ticket.feedback, ticket };
 }
 
-export function stepPlayerAttackRuntime(session, owner, { presentation, player, eventSequence, atMs = presentation.elapsedMs + 20, morphExpired }) {
+export function stepPlayerAttackRuntime(session, owner, { presentation, player, support, eventSequence, atMs = presentation.elapsedMs + 20, morphExpired }) {
   const runtime = session.active.runtime;
   const expired = morphExpired ?? (presentation.activeBody.kind === "morph" && presentation.morphRemainingMs !== null && presentation.morphRemainingMs <= 20);
-  const changed = owner.bodyKey ? owner.bodyKey !== presentation.activeBody.key : presentation.activeBody.kind !== 'morph';
+  const changed = owner.bodyKey ? owner.bodyKey !== presentation.activeBody.key : !presentation.summon && !owner.state.companion && presentation.activeBody.kind !== 'morph';
   const cancelled = !owner.dispelledCast && (expired || changed);
   let feedback = advanceAttackFeedback(owner.feedback, runtime, atMs);
   if (cancelled) feedback = clearAttackFeedback(feedback);
   const result = session.settleAttack(owner.state, { sceneEpoch: presentation.sceneEpoch,
     mapGeneration: runtime.instanceGeneration, atMs, player: { worldX: player.worldX, worldY: player.worldY },
+    ...(presentation.summon && {summon:{toggle:presentation.summon,support}}),
     cancel: cancelled ? "morph-expired" : null, eventSequence, numberSlots: attackFeedbackSlots(feedback) },
   (draft, outcome, prior = feedback) => commitAttackFeedback(prior, draft, outcome));
   if (result.kind === "stale") throw new Error("formal attack tick is stale");

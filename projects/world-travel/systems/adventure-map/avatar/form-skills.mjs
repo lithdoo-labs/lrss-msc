@@ -70,7 +70,7 @@ export function bindTravelSkills(plan) {
     const times = id === '5111006' ? [...new Set(waveDeadlines)] : spec.nodes;
     const rank = plan.attacks?.[id]?.level ?? plan.levels?.[id];
     registry.register({version:1, id, revision, form:spec.form, action:spec.action,
-      ...(rank === undefined ? {} : {rank}), nodes:times.map(atMs=>({atMs,operation:'attack'}))});
+      ...(plan.attacks?.[id]?.summon && {summon:true}), ...(rank === undefined ? {} : {rank}), nodes:times.map(atMs=>({atMs,operation:'attack'}))});
     return {id, revision, form:spec.form};
   });
   // Raw controls can be checked before assembly. A packaged plan must supply actual clips.
@@ -91,6 +91,6 @@ export function resolveSkillCommand(plan, body, button) {
   const form = body.kind === 'avatar' ? 'normal' : bound.formForMorph(body.morphId);
   const command = bound.command(form,button);
   if (command.kind === 'enter') return {...command,target:plan.forms[command.target]};
-  if (command.kind === 'attack') return {kind:'attack',skillId:command.skillId};
+  if (command.kind === 'attack' || command.kind === 'summon') return {kind:command.kind,skillId:command.skillId};
   return command;
 }

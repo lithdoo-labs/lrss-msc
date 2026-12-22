@@ -15,10 +15,8 @@
     },
     "attack": "2211003",
     "teleport": "2201002",
-    "reserved": [
-      "2121005"
-    ],
-    "secondary": "2211002"
+    "secondary": "2211002",
+    "summon": "2121005"
   },
   {
     "id": "fire-poison",
@@ -38,7 +36,6 @@
     },
     "attack": "2111002",
     "teleport": "2101002",
-    "reserved": [],
     "secondary": "2111006",
     "zone": "2111003"
   },
@@ -60,7 +57,6 @@
     },
     "attack": "12101006",
     "teleport": "12101003",
-    "reserved": [],
     "secondary": "12111006",
     "zone": "12111005"
   }

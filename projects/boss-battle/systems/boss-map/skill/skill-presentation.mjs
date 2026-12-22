@@ -1,3 +1,4 @@
+import {summonFrame} from '../../../../../src/presentation/projection/player-summon.mjs';
 import {areaEffects} from '../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../src/simulation/skills/projectile.mjs';
 import {particleClip} from '../../../../../src/simulation/skills/skill-particles.mjs';
@@ -6,7 +7,7 @@ import {seekClipPresentation} from '../../../../../src/presentation/components/m
 
 export function hitEffects(state, set, request, boss) {
   const id = 'hit' + request.id;
-  if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone)) return state;
+  if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone && !set.definitions[request.id].summon)) return state;
   const endMs = Math.max(...set.tracks.filter(t => t.id === id).map(t => t.endMs));
   const effects = [...state.effects];
   for (const target of request.targets) {
@@ -19,6 +20,7 @@ export function hitEffects(state, set, request, boss) {
 }
 
 export function projectTracks(tracks, hosts, state, movement, add, boss, scene) {
+  const companion = state.companion && summonFrame(state.companion);
   const areas = state.areas ? areaEffects(state.areas) : [];
   tracks.forEach((track, i) => {
     const {key, data} = hosts[i];
@@ -32,7 +34,7 @@ export function projectTracks(tracks, hosts, state, movement, add, boss, scene) 
       (!track.column || effect.columns > track.column) &&
       effect.elapsedMs >= track.startMs && effect.elapsedMs < track.endMs;
     const area = areas.find(row => row.id === track.id && row.lane === track.lane);
-    const active = area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : track.particle ? state.effects.filter(matches)[track.copy] : state.effects.findLast(matches);
+    const active = companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : track.particle ? state.effects.filter(matches)[track.copy] : state.effects.findLast(matches);
     if (!active) return add({key, attrs: {set: {visible: 'false'}}});
     const elapsed = active.elapsedMs - track.startMs;
     const {particle} = track;

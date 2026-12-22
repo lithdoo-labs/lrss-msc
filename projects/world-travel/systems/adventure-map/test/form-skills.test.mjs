@@ -239,3 +239,27 @@ test('speculative wave ticks reuse only deeply frozen clips and isolate mutable 
   retry.effects[0].clip.frames[0].durationMs++;
   assert.deepEqual(restored,before);
 });
+
+test('MG7 carries only the enabled summon through a speculative portal and rejects repeated input',()=>{
+  const id = '2121005', button = 'north';
+  const clip = {playback:{mode:'hold'},frames:[{durationMs:600}]};
+  const plan = {stamp:'summon-test',forms:{normal:{actions:{alert2:clip},
+      bindings:{north:id,east:null,leftBumper:null,rightBumper:null}}},
+    attacks:{[id]:{level:30,summon:true}},effects:{[id]:{durationMs:600,tracks:[]}},
+    specs:{[id]:{action:'alert2',form:'normal',nodes:[0],extraReuseMs:0}}};
+  const source = createBodyActionState(5);
+  const request = {button,plan,locomotion:'stand',facing:'left'};
+  applyAdmission(source,admitSkill(source,request),plan);
+  assert.equal(source.summon.id,id);
+  assert.equal(admitSkill(source,{...request,repeat:true}).accepted,false);
+  const candidate = prepareBodyArrival(source,createBodyActionState(6));
+  assert.deepEqual(candidate.summon,source.summon);
+  assert.equal(candidate.activeCast,null);
+  assert.ok(!candidate.companion);
+  applyAdmission(candidate,admitSkill(candidate,request),plan);
+  assert.ok(!candidate.summon);
+  assert.equal(source.summon.id,id);
+  const again = prepareBodyArrival(source,createBodyActionState(7));
+  assert.deepEqual(again.summon,source.summon);
+  assert.ok(!prepareBodyArrival(candidate,createBodyActionState(8)).summon);
+});

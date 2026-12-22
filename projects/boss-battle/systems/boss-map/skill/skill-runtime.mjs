@@ -1,3 +1,4 @@
+import {stepSummon} from '../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../src/simulation/skills/area-status.mjs';
 import {launchProjectile,advanceProjectile} from '../../../../../src/simulation/skills/projectile.mjs';
 import {lockTargets,resolveTargets} from './attack-targets.mjs';
@@ -24,6 +25,10 @@ export function bindBossSkills(set, bodyFor) {
 
 export function initialSkills(forms, previous) {
   const state = {activeCast: null, effects: [], serial: 0, rush: null, rushReadyMs: 0, selfStunMs: 0};
+  if (previous?.summon) {
+    state.summon = {...previous.summon};
+    state.serial = previous.serial;
+  }
   if (!forms) return state;
   return {...state, form: previous?.form ?? 'normal',
     bodySerial: 0, reuse: previous?.reuse ?? {}, fadeMs: 0};
@@ -41,6 +46,10 @@ export function admitCommand(state, command, movement, {field, receivers, canCas
   if (!canCast) return state;
   if (command.kind === 'enter') {
     return changeBody(state, command.target, movement);
+  }
+  if (command.kind === 'summon') {
+    const next = admitSkill(state,command.definition,movement,0);
+    return next === state ? state : {...next,summon:{id:command.skillId,serial:next.serial}};
   }
   if (command.kind !== 'attack') return state;
   return admitSkill(state, command.definition, movement, skillLimit(field, command.skillId), receivers,
@@ -67,11 +76,11 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   // Lock without rolling damage or starting a reaction. Immunity and life are checked again at release.
   const request = release(activeCast, movement, serial, null, movement.simulationTimeMs);
   activeCast.origin = {worldX: movement.worldX, worldY: movement.worldY};
-  if (receivers && !skill.zone) activeCast.locked = lockTargets(request, receivers);
+  if (receivers && !skill.zone && !skill.summon) activeCast.locked = lockTargets(request, receivers);
   if (skill.id === '5121007' && !activeCast.locked?.length) return state;
   if (skill.form) state = {...state, reuse: {...state.reuse, [skill.id]: skill.body.durationMs + skill.extraReuseMs}};
   return {...state, serial, activeCast, selfStunMs: skill.id === '1311006' ? skill.level.y * 1000 : 0,
-    effects: [...state.effects, {id: skill.id, facing, elapsedMs: 0, endMs: skill.effectEndMs,
+    effects: skill.summon ? state.effects : [...state.effects, {id: skill.id, facing, elapsedMs: 0, endMs: skill.effectEndMs,
       serial, castOrigin:activeCast.origin,
       ...(activeCast.reach && {origin: activeCast.origin, columns: (activeCast.reach - 30) / 55})}]};
 }
@@ -114,7 +123,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
   }
   if (!state.activeCast && !state.effects.length) return state;
   const cast = state.activeCast && {...state.activeCast};
-  while (cast && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
+  while (cast && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
     const request = release(cast, cast.origin ?? movement, state.serial, epoch, movement.simulationTimeMs);
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
     const {targetsAt, nodes} = cast.skill;
@@ -148,7 +157,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
   return {...state, activeCast: body.activeCast, effects, remainder: body.locomotionElapsedMs};
 }
 
-export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs, commit) {
+export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs, commit, field, movement) {
   const {placement, areas, ...rest} = state;
   const impacts = [];
   for (const request of direct) {
@@ -158,9 +167,16 @@ export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs
       key:t.key, spawnedAt:t.spawnedAt, facing:request.facing, spec,
       origin:{worldX:request.originX, worldY:request.originY}});
   }
-  if (!placement && !areas && !impacts.length) return state;
+  if (!placement && !areas && !impacts.length && !state.summon && !state.companion) return state;
   const receivers = combat()?.receivers.filter(t => t.active && t.alive) ?? [];
   const next = stepAreas(areas,{receivers, placement, impacts});
+  if (state.summon || state.companion) {
+    const {entity,strike} = stepSummon(state.companion,{toggle:state.summon,
+      spec:definitions[(state.summon ?? state.companion).id].summon,receivers,mapId:field.mapId,
+      player:{...movement,footholdId:movement.contact?.footholdId},segments:field.footholdCollisionPlan.segments});
+    rest.companion = entity;
+    if (strike) next.pulses.unshift(strike);
+  }
   let updated = next.state ? {...rest, areas:next.state} : rest;
   for (const {id, serial, origin, facing, targets} of next.pulses) {
     const request = {id, serial, epoch, atMs, nodeIndex:atMs, periodic:true, facing, lines:1,
