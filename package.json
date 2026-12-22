@@ -57,7 +57,7 @@
     "test:entrypoints:types": "node node_modules/typescript/bin/tsc --noEmit --strict --skipLibCheck false --target ES2022 --module NodeNext --moduleResolution NodeNext tests/delivery/delivery-types.mts",
     "build:components": "node tools/components/build.mjs",
     "check:components": "node tools/components/build.mjs --check",
-    "test:presentation": "node --test --test-concurrency=2 msc/components/ms-map-adapter/test/*.test.mjs src/presentation/components/*/test/*.test.mjs",
+    "test:presentation": "node --test --test-concurrency=2 projects/shared/avatar-presets/resource-audit.test.mjs msc/components/ms-map-adapter/test/*.test.mjs src/presentation/components/*/test/*.test.mjs",
     "test:simulation": "npm run test:migration && npm run test:runtime",
     "simulation:host": "node projects/world-travel/scripts/lrss/run-logical-host.mjs",
     "simulation:host:roundtrip": "node projects/world-travel/scripts/lrss/run-logical-host.mjs 200010000 --roundtrip",

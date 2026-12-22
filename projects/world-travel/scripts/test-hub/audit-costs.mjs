@@ -1,4 +1,7 @@
 import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {ordinaryMapEnvelope} from '../pwa/mob-ordinary-publication-budget.mjs';
+import {SKILL_PRELOAD_LIMITS} from '../../../../src/presentation/components/ms-skill-visual/src/skill-preload-policy.mjs';
+import {HANDOFF_IMAGES} from '../../../../src/presentation/components/ms-skill-visual/src/handoff-cache.mjs';
 import {ordinaryMaps} from '../m10/scope.mjs';
 /** All map pairs from the final serialized hub installation. */
 import {verifyFormSkills} from './verify-form-skills.mjs';
@@ -13,7 +16,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {collectRenderResources} from '../../../../src/presentation/rendering/render-preparation.mjs';
+import {imageAccounting, marketCosts, recordPeaks, union} from '../../../shared/avatar-presets/resource-audit.mjs';
 import {assertInstallationBudget} from '../pwa/assert-installation-budget.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex'),id=e=>e.namespace+'/'+e.key;
 /** Identity of the reviewed M8.6 budget report (design/references/M8.6-DR07-FINAL.json). */
@@ -31,7 +34,6 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
   const equivalent = new Map([['910000000','222000000']]);
   if (m10) assert.ok(helios);
   const added = ordinaryMaps(m10);
-  const regionalSkills = new Map();
   const regionStamps = {...(m10>=2 && prairieMapStamps), ...(m10>=3 && factoryMapStamps), ...(m10>=4 && deepMapStamps)};
   const regionIds = Object.keys(regionStamps);
   for (const id of ordinaryMaps(Math.min(m10,1))) equivalent.set(id, '222000000');
@@ -41,14 +43,13 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
   }
   const west = helios ? Object.keys(westMapStamps) : [];
   const sourceId = id => west.includes(id) || regionIds.includes(id) ? '222020100' : equivalent.get(id) ?? id;
-  const images=new Map(payload.content.filter(e=>e.mime==='image/png').map(e=>{const b=Buffer.from(e.body,'base64');return [id(e),{width:b.readUInt32BE(16),height:b.readUInt32BE(20),raw:b.length,version:'sha256:'+sha(b)}];}));
-  const player=new Set(payload.content.filter(e=>e.mime==='image/png'&&['resource.Skill','resource.Effect'].includes(e.namespace)).map(id));
-  for(const e of payload.content.filter(e=>e.namespace==='struct.AdventureAvatarPlan'))for(const d of collectRenderResources(decode(e)))player.add(id(d.resource));
-  for (const e of payload.content.filter(e=>e.namespace==='struct.AdventureLoadouts' && e.key==='dragon-knight'))
-    for (const d of collectRenderResources(decode(e))) player.add(id(d.resource));
+  const accounting = imageAccounting(payload.content);
+  const {frames, render, checked, measure} = accounting;
+  const defaults = render(payload.content.filter(e=>e.namespace==='struct.AdventureAvatarPlan').map(decode));
+  const preview = payload.content.find(e=>e.namespace==='struct.AdventureLoadouts' && e.key==='preview');
   const fields=new Map(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>{const f=decode(e);return [f.mapId,f];}));assert.equal(fields.size,helios?180+added.length:123);
   // Every western template has zero MobSkill actions. Prove the full skill preload
-  // matches the existing Retz envelope before reusing its skill-only pair costs.
+  // matches the existing Retz envelope before accepting its source identity.
   const skills=m=>m.preparedImages.filter(r=>r.namespace==='resource.MobSkill').sort((a,b)=>id(a).localeCompare(id(b)));
   for(const mapId of west){
     const m=fields.get(mapId).mobPlan,base=fields.get(sourceId(mapId)).mobPlan;
@@ -57,8 +58,8 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
     assert.deepEqual(skills(m),skills(base));
     for(const k of ['skillPreparationResources','playerStatusResources','ordinaryPolicy','attackPolicy'])assert.deepEqual(m[k],base[k]);
   }
-  // Retz supplies the shared status preload. Add the union of all regional
-  // attack, cast and summon frames, including guards without native placements.
+  // Regional attack, cast and summon frames (including unplaced guards)
+  // are already in preparedImages. Check closure without charging them again.
   for(const mapId of regionIds){
     const m=fields.get(mapId).mobPlan,base=fields.get(sourceId(mapId)).mobPlan;
     assert.equal(m.compatibilityStamp,regionStamps[mapId]);
@@ -69,63 +70,118 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
     ]).map(id));
     const prepared=new Set(m.preparedImages.map(id));
     for(const key of resources) assert.ok(prepared.has(key),key);
-    regionalSkills.set(mapId,resources);
   }
   for(const [mapId,reference] of equivalent){
     for(const key of ['templates','preparedImages','skillPreparationResources','playerStatusResources','attackPolicy','skillContentStamp','ordinaryPolicy'])
       assert.deepEqual(fields.get(mapId).mobPlan[key],fields.get(reference).mobPlan[key],mapId+' combat envelope '+key);
   }
-  const measure=set=>{let rgba=0,raw=0;for(const key of set){const i=images.get(key);assert.ok(i,key);rgba+=i.width*i.height*4;raw+=i.raw;}return {images:set.size,rgba,raw};};
-  // The reviewed monster envelopes include the same player manifest exactly once.
-  // Replace that component for each individual scene and overlap, including all three forms.
   const manifests = await verifyFormSkills(payload);
-  function playerCost(frames) {
-    for (const {resource,width,height} of frames) {
-      const png=images.get(id(resource));
-      assert.equal(png.version,resource.contentVersion);
-      assert.equal(png.width,width);
-      assert.equal(png.height,height);
-    }
-    return measure(new Set(frames.map(f=>id(f.resource))));
+  if (manifests) frames(manifests.previous);
+  const players = {}, roles = {};
+  const peaks = {scene:{}, manifest:{}, single:{}, skill:{}};
+  for (const [role, data] of Object.entries(manifests?.byRole ?? {legacy:{frames:[], avatar:null}})) {
+    // Archived packages predate form manifests. Keep their original all-player
+    // scene accounting and the reviewed M86 skill costs below.
+    const skills = manifests ? frames(data.frames) : new Set(payload.content
+      .filter(e => e.mime === 'image/png' && ['resource.Skill','resource.Effect'].includes(e.namespace)).map(id));
+    const avatar = role === 'brawler' || role === 'legacy' ? defaults : render(data.avatar);
+    players[role] = union(avatar, skills);
+    roles[role] = {player:measure(players[role]), skill:measure(skills)};
   }
-  const previous = manifests && playerCost(manifests.previous), current = manifests && playerCost(manifests.current);
-  // Only the equipped role crosses a portal. Budget the larger value in each dimension.
-  for (const frames of manifests?.variants ?? []) {
-    const cost = playerCost(frames);
-    for (const k of Object.keys(current)) current[k] = Math.max(current[k],cost[k]);
-  }
-  function replacePlayer(cost) {
-    if (!current) return cost;
-    const result={...cost};
-    for (const k of ['images','raw','rgba','declarations']) if (k in cost) {
-      const field=k==='declarations'?'images':k;
-      result[k]+=current[field]-previous[field];
+  const owned = union(...Object.values(players));
+  const current = manifests && Object.fromEntries(['images','rgba','raw'].map(metric =>
+    [metric, Math.max(...Object.values(roles).map(r => r.skill[metric]))]));
+  // Scene and monster dependencies are disjoint from the player sets (checked below).
+  // Add their measured costs once per role without rewalking every map's textures.
+  const add = (a,b) => ({images:a.images+b.images, rgba:a.rgba+b.rgba, raw:a.raw+b.raw});
+  function evaluate(base, category, witness) {
+    const result = {};
+    for (const [role, costs] of Object.entries(roles)) {
+      const cost = add(base, category === 'scene' ? costs.player : costs.skill);
+      recordPeaks(result, cost, {...witness,role});
+      recordPeaks(peaks[category], cost, {...witness,role});
     }
     return result;
   }
-  function withPrairie(cost,...mapIds) {
-    const extra=measure(new Set(mapIds.flatMap(k=>[...regionalSkills.get(k)??[]])));
-    const result={...replacePlayer(cost)};
-    for(const k of ['images','raw','rgba','declarations']) if(k in result)result[k]+=extra[k==='declarations'?'images':k];
+  // Ordinary casts and balls coexist. Contact protection permits only one
+  // incoming hit clip. During handoff the arriving map owns its manifest only.
+  function activeCosts(from, to, category) {
+    const retained = union(from.active, to.skill);
+    const base = measure(retained);
+    const result = {};
+    for (const keys of from.hits.values()) {
+      const hit = keys.values().next().value ?? null;
+      const extra = measure(new Set([...keys].filter(k=>!retained.has(k))));
+      const costs = evaluate(add(base,extra), category, {from:from.mapId,to:to.mapId,hit});
+      for (const [metric,value] of Object.entries(costs))
+        if (!result[metric] || result[metric][metric]<value[metric]) result[metric] = value;
+    }
     return result;
   }
-  const maps=[];for(const f of fields.values()){
-    const whole=new Set(player),npc=new Set(f.npcPlan.resourceManifest.map(id));
-    for(const r of [...collectRenderResources(f).map(d=>d.resource),...f.mobPlan.preparedImages]){assert.equal(images.get(id(r))?.version,r.contentVersion,id(r));whole.add(id(r));}
-    const n=measure(npc),w=measure(whole),baseline=m86Map(sourceId(f.mapId));assert.ok(baseline);
-    const prior={manifest:withPrairie(baseline.manifest,f.mapId),activeSkill:withPrairie(baseline.activeSkill,f.mapId)};
-    assert.ok(n.images<=384&&n.rgba<=48*1024*1024);
-    assert.ok(prior.manifest.images<=256&&prior.manifest.rgba<=32*1024*1024);assert.ok(prior.activeSkill.images<=256&&prior.activeSkill.rgba<=32*1024*1024);
-    assert.ok(w.rgba<=256*1024*1024&&w.raw<=64*1024*1024);maps.push({mapId:f.mapId,whole,npc,scene:w,npcCost:n,skillManifest:prior.manifest,activeSkill:prior.activeSkill});
+  const maximum = costs => Object.fromEntries(Object.entries(costs).map(([metric,cost])=>[metric,cost[metric]]));
+  const maps=[];
+  for(const f of fields.values()){
+    const children = f.root.children.filter(n => n.key !== 'player:adventure');
+    const whole = render({...f, root:{...f.root, children}});
+    const npc = new Set(f.npcPlan.resourceManifest.map(checked));
+    for (const r of f.mobPlan.preparedImages) whole.add(checked(r));
+    for (const key of whole) assert.ok(!owned.has(key), 'shared player/scene dependency ' + key);
+    const skill = new Set(skills(f.mobPlan).map(checked));
+    const active = new Set(skill), hits = new Map([['none',new Set()]]);
+    for (const {kinds} of ordinaryMapEnvelope(f).sources) {
+      for (const clip of [...kinds.effect,...kinds.ball]) for (const key of frames(clip.frames)) active.add(key);
+      for (const clip of kinds.hit) {
+        const keys = frames(clip.frames);
+        hits.set(JSON.stringify([...keys]),keys);
+      }
+    }
+    for (const key of union(active,...hits.values())) assert.ok(whole.has(key),key);
+    const mapId = f.mapId, npcCost = measure(npc);
+    const reference = m86Map(sourceId(mapId));
+    assert.ok(reference, mapId);
+    assert.ok(npcCost.images<=384 && npcCost.rgba<=48*1024*1024);
+    const map = {mapId, whole, npc, skill, active, hits, npcCost};
+    const scene = maximum(evaluate(measure(whole),'scene',{a:mapId,b:mapId}));
+    const skillManifest = manifests ? maximum(evaluate(measure(skill),'manifest',{mapId})) : reference.manifest;
+    const activeSkill = manifests ? maximum(activeCosts(map,map,'single')) : reference.activeSkill;
+    if (!manifests) {
+      recordPeaks(peaks.manifest,skillManifest,{mapId});
+      recordPeaks(peaks.single,activeSkill,{mapId});
+    }
+    maps.push({...map,scene,skillManifest,activeSkill});
   }
-  const pairs=[];let peak=null,peakNpc=null;for(let i=0;i<maps.length;i++)for(let j=i;j<maps.length;j++){
-    const a=maps[i],b=maps[j],scene=measure(new Set([...a.whole,...b.whole])),npc=measure(new Set([...a.npc,...b.npc]));
-    const key=[a.mapId,b.mapId].map(sourceId).sort().join('/'),skill=withPrairie(skillEnvelope(key),a.mapId,b.mapId);assert.ok(skill,key);
-    assert.ok(scene.rgba<=256*1024*1024&&scene.raw<=64*1024*1024);assert.ok(npc.images<=512&&npc.rgba<=64*1024*1024);assert.ok(skill.images<=320&&skill.rgba<=32*1024*1024);
-    const row={a:a.mapId,b:b.mapId,scene,npc,skill:{images:skill.images,rgba:skill.rgba,sourcePair:key}};pairs.push(row);if(!peak||scene.rgba>peak.scene.rgba)peak=row;if(!peakNpc||npc.rgba>peakNpc.npc.rgba)peakNpc=row;
-  }assert.equal(pairs.length,fields.size*(fields.size+1)/2);
-  return {bundleId:payload.bundleId,sha256:fileSha256,fileBytes,installationBudget:assertInstallationBudget(payload),maps:maps.map(({whole,npc,skill,...r})=>r),pairs,
-    peakScene:peak,peakNpc,issues:[],playerSkillCost:current,skillAccounting:current?'Replaced the M86 player manifest with all Travel forms in each audited monster envelope. Added the union of prairie cast and auxiliary resources when present.':'Skill envelopes are the reviewed M8.6 pair values, inherited only after the source-built package reproduced every M8.6 scene closure; the empty Free Market has the identical combat/resource envelope as empty 222000000. Scene and NPC costs are reconstructed from the final PNGs.',
+  const pairs=[];
+  let peak=null,peakNpc=null;
+  for(let i=0;i<maps.length;i++) for(let j=i;j<maps.length;j++) {
+    const a=maps[i], b=maps[j], npc=measure(union(a.npc,b.npc));
+    const scene=maximum(evaluate(measure(union(a.whole,b.whole)),'scene',{a:a.mapId,b:b.mapId}));
+    const key=[a.mapId,b.mapId].map(sourceId).sort().join('/');
+    const reviewed = skillEnvelope(key);
+    assert.ok(reviewed,key);
+    const left = manifests ? maximum(activeCosts(a,b,'skill')) : reviewed;
+    const right = manifests ? maximum(activeCosts(b,a,'skill')) : reviewed;
+    if (!manifests) recordPeaks(peaks.skill,reviewed,{a:a.mapId,b:b.mapId});
+    const skill = {images:Math.max(left.images,right.images), rgba:Math.max(left.rgba,right.rgba),sourcePair:key};
+    assert.ok(npc.images<=512 && npc.rgba<=64*1024*1024);
+    const row={a:a.mapId,b:b.mapId,scene,npc,skill};
+    pairs.push(row);
+    if(!peak||scene.rgba>peak.scene.rgba)peak=row;
+    if(!peakNpc||npc.rgba>peakNpc.npc.rgba)peakNpc=row;
+  }
+  assert.equal(pairs.length,fields.size*(fields.size+1)/2);
+  const market = preview && marketCosts(accounting, maps.find(m=>m.mapId==='910000000').whole,players,decode(preview));
+  const loadouts = {roles, peaks, market};
+  for (const peak of [peaks.scene,market?.panel,market?.swap].filter(Boolean)) {
+    assert.ok(peak.rgba.rgba<=256*1024*1024 && peak.raw.raw<=64*1024*1024, JSON.stringify(peak));
+  }
+
+  for (const category of ['manifest','single','skill']) {
+    const cost = maximum(peaks[category]);
+    const limit = category === 'skill' ? HANDOFF_IMAGES : SKILL_PRELOAD_LIMITS.maxResources;
+    assert.ok(cost.images<=limit && cost.rgba<=SKILL_PRELOAD_LIMITS.maxBytes, JSON.stringify(peaks[category]));
+  }
+  return {loadouts,bundleId:payload.bundleId,sha256:fileSha256,fileBytes,installationBudget:assertInstallationBudget(payload),maps:maps.map(({whole,npc,skill,active,hits,...r})=>r),pairs,
+    peakScene:peak,peakNpc,issues:[],playerSkillCost:current,skillAccounting:!manifests ? 'Reviewed M86 skill envelopes.' : 'Installed role manifests and both handoff directions, including simultaneous ordinary effects, balls and one incoming hit. M86 source keys retained for comparison.',
     canvas:'Existing M87 per-Canvas gates retained; the static 2493x340 Back is losslessly split into 1247x340 + 1246x340; exact reconstruction tested. Higher-DPR refusals retained.'};
 }
 /** Read the reviewed envelopes from the committed M8.6 budget report. */

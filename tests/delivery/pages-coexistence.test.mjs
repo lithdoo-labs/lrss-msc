@@ -121,7 +121,7 @@ test('same-origin products retain active installations across refresh, update, i
     assert.notEqual(worldId, bossId);
     const travelChoices = {loadout: 'dragon-knight', speed: 110, jump: 110};
     await openSettings(a, 'wt-settings');
-    for (const label of ['角色配置下一项', '移动速度下一项', '跳跃力下一项', '跳跃力下一项']) {
+    for (const label of ['角色配置上一项', '移动速度下一项', '跳跃力下一项', '跳跃力下一项']) {
       await a.getByRole('button', {name: label}).click();
     }
     await a.keyboard.press('Enter');

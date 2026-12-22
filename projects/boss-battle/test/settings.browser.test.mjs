@@ -1,3 +1,4 @@
+import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -45,7 +46,7 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
   assert.deepEqual(await panel.evaluate(el => [el.data.active.speed, el.data.active.jump]), [140, 123]);
 });
 
-test('Start pauses the map, shares controls with the mouse and applies saved choices on return', {timeout: 200000}, async t => {
+test('Start pauses the map, shares controls with the mouse and applies saved choices on return', {timeout: 360000}, async t => {
   const server = createGameServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
@@ -79,7 +80,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     const frame = document.querySelector('ms-viewport-frame')?.diagnostics();
     return document.querySelector('ms-scene-view')?._data?.mapId === id &&
       frame?.presentation?.state === 'ready' && frame.transition.phase === 'idle';
-  }, id, {timeout: 45000});
+  }, id, {timeout: 120000});
   const selected = async label => {
     await panel.locator('section.selected .value').filter({hasText: label}).waitFor({timeout: 3000});
     assert.equal(await panel.locator('section.selected .value').textContent(), label);
@@ -258,8 +259,14 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await selected('拳手');
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'brawler', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 1});
+    const pausedAt = (await snapshot())[4];
     await panel.locator('header button').click();
     await waitClose();
+    // The dialog detaches before the map resumes sampling movement input.
+    await page.waitForFunction(elapsed => {
+      const actor = document.querySelector('ms-world-item > ms-avatar');
+      return actor && actor.getAttribute('elapsed-ms') !== elapsed;
+    }, pausedAt, {timeout:5000});
     await page.keyboard.down('ArrowRight');
     await page.waitForFunction(() => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')) >= 507, null, {timeout: 5000});
     await page.keyboard.up('ArrowRight');
@@ -336,6 +343,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
           expected === 'fire-poison' ? 'skill/2111002/special/' : expected === 'ice-lightning' ? 'skill/2211003/' : 'skill/12101006/');
       }
       await ready('910000000');
+      if (direction === 14) await checkMageButtons(page, pad, pose, output, expected);
       if (expected !== 'dragon-knight') {
         const [action,path] = {'ice-lightning':['magic2','2211002/effect'], 'fire-poison':['shoot6','2111006/ball'],
           'blaze-wizard':['firestrike','12111006/ball']}[expected];

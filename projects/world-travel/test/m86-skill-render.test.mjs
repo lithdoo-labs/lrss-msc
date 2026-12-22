@@ -214,11 +214,19 @@ test('Chromium classic components draw the prepared PNGs and share leases across
           const clip=effect?e._data.clip:e._data.actions[action],f=clip.frames[+e.getAttribute('frame-index')];
           const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(images[f.resource.key].bytes),c=>c.charCodeAt(0))],{type:'image/png'}));
           const mirror=(effect||e._data.mirroring==='directional')&&e.getAttribute('facing')!==clip.sourceFacing;
-          const ref=document.createElement('canvas');ref.width=bitmap.width;ref.height=bitmap.height;const ctx=ref.getContext('2d');
-          if(mirror){ctx.translate(ref.width,0);ctx.scale(-1,1);}ctx.drawImage(bitmap,0,0);bitmap.close();
-          const canvas=e.shadowRoot.querySelector('canvas'),actual=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+          const canvas=e.shadowRoot.querySelector('canvas');
+          const ref=document.createElement('canvas');
+          // Only effects reuse a clip-sized surface. Mirror around the source frame,
+          // and compare every pixel including the cleared region outside that frame.
+          ref.width=effect ? canvas.width : bitmap.width;
+          ref.height=effect ? canvas.height : bitmap.height;
+          const ctx=ref.getContext('2d');
+          if(mirror){ctx.translate(bitmap.width,0);ctx.scale(-1,1);}ctx.drawImage(bitmap,0,0);bitmap.close();
+          const actual=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
           const want=ctx.getImageData(0,0,ref.width,ref.height).data;
           out.push({key:f.resource.key,mirror,ok:canvas.width===ref.width && canvas.height===ref.height &&
+            (!effect || (canvas.width>=f.width && canvas.height>=f.height && canvas.width*canvas.height<=4*f.width*f.height &&
+              canvas.style.width===canvas.width+'px' && canvas.style.height===canvas.height+'px')) &&
             canvas.style.left===(mirror?f.origin[0]-f.width:-f.origin[0])+'px' && canvas.style.top===-f.origin[1]+'px' &&
             Math.abs(Number(canvas.style.opacity)-Number(e.getAttribute('opacity'))/255)<0.000001 &&
             actual.length===want.length && want.every((v,i)=>v===actual[i])});

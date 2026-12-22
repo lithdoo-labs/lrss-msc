@@ -60,8 +60,34 @@ test('MSC renders every spear pose and independent effect frame facing both ways
           if (el.dataset.action !== name || el.dataset.frame !== String(i)) throw Error('stale pose ' + label);
           const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
           if (!pixels.some((v, idx) => idx % 4 === 3 && v)) throw Error('empty pose ' + label);
-        } else if (canvas.width !== frame.width || canvas.height !== frame.height) {
-          throw Error('wrong effect dimensions ' + label);
+        } else {
+          const mirror = facing !== el._data.clip.sourceFacing;
+          const {width, height, origin, sourceX = 0, sourceY = 0} = frame;
+          if (canvas.width < width || canvas.height < height || canvas.width * canvas.height > 4 * width * height ||
+              canvas.offsetWidth !== canvas.width || canvas.offsetHeight !== canvas.height ||
+              canvas.style.left !== (mirror ? origin[0] - width : -origin[0]) + 'px' ||
+              canvas.style.top !== -origin[1] + 'px') throw Error('wrong effect bounds ' + label);
+          // The clip can reuse a larger backing store. Verify the painted frame and all transparent margins.
+          const ref = document.createElement('canvas');
+          ref.width = canvas.width;
+          ref.height = canvas.height;
+          const ctx = ref.getContext('2d');
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(frame.png), c => c.charCodeAt(0))]));
+          if (mirror) ctx.setTransform(-1, 0, 0, 1, width, 0);
+          ctx.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
+          bitmap.close();
+          const actual = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          const expected = ctx.getImageData(0, 0, ref.width, ref.height).data;
+          // Repeated readbacks may move Chromium from GPU to CPU. Compare RGB
+          // in premultiplied space with one rounding unit, keeping alpha exact.
+          for (let i = 0; i < actual.length; i += 4) {
+            const alpha = expected[i + 3];
+            if (actual[i + 3] !== alpha) throw Error('wrong effect alpha ' + label);
+            for (let c = i; c < i + 3; c++) {
+              if (Math.abs(Math.round(expected[c]*alpha/255) - Math.round(actual[c]*alpha/255)) > 1)
+                throw Error('wrong effect color ' + label);
+            }
+          }
         }
       }
     }
@@ -75,7 +101,9 @@ test('MSC renders every spear pose and independent effect frame facing both ways
     const effect = {key: 'effect', tag: 'ms-effect', children: [], data: {clip},
       attrs: {...position, 'frame-index': '0', 'elapsed-ms': '0', facing: 'left'}};
     await page.evaluate(root => window.__replace(root), scene([effect]));
-    await render('ms-effect', effect.key, name, clip.frames);
+    await render('ms-effect', effect.key, name, clip.frames.map(frame => ({
+      ...frame, png:index.get(frame.resource.namespace + '\0' + frame.resource.key).bytes.toString('base64'),
+    })));
   }
   // A contact sheet of selected source frames, independent of runtime hit/cast timing.
   const samples = [

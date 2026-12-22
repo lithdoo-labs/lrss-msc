@@ -104,7 +104,7 @@ async function verifyOnly(options) {
   const costs = await auditHubCosts({ helios: true, m10:options.m10, payload: JSON.parse(installed.toString("utf8")), fileSha256: sha(installed), fileBytes: installed.length,
     skillEnvelope: envelopes.skillEnvelope, m86Map: envelopes.m86Map });
   console.log(JSON.stringify({ installation: verified.report, flow: { regeneratedMaps: verified.flow.maps.length, legacyFlow1: verified.flow.legacyFlow1 },
-    costs: { maps: costs.maps.length, pairs: costs.pairs.length, peakSceneRgba: costs.peakScene.scene.rgba, peakNpcRgba: costs.peakNpc.npc.rgba } }));
+    costs: { loadouts: costs.loadouts, maps: costs.maps.length, pairs: costs.pairs.length, peakSceneRgba: costs.peakScene.scene.rgba, peakNpcRgba: costs.peakNpc.npc.rgba } }));
 }
 
 /** Run the generator below the view's `.work`, then move the result into the cache. */
@@ -404,7 +404,7 @@ async function main() {
     await step("product", async () => ({ stagingDir: staging.stagingDir, ...input, deterministic: true, bundleId: staging.bundleId,
       content: staging.contentCount, installation: verified.report,
       flow: { regeneratedMaps: verified.flow.maps.length, legacyFlow1: verified.flow.legacyFlow1 },
-      costs: { maps: costs.maps.length, pairs: costs.pairs.length, peakSceneRgba: costs.peakScene.scene.rgba, peakNpcRgba: costs.peakNpc.npc.rgba } }));
+      costs: { loadouts: costs.loadouts, maps: costs.maps.length, pairs: costs.pairs.length, peakSceneRgba: costs.peakScene.scene.rgba, peakNpcRgba: costs.peakNpc.npc.rgba } }));
   }
   m87 = undefined;
   report.seconds = Number(((Date.now() - started) / 1000).toFixed(1));

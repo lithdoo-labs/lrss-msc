@@ -37,12 +37,11 @@ export async function verifyFormSkills(payload) {
   const avatar = field.root.children.find(c=>c.key==='player:adventure').children[0];
   const legacy = await loadSkillPresentationPlan(content,null,{includeDamageGlyphs:true});
   const base = await loadSkillPlayer(content,null,map);
-  let variants = [];
+  let roles;
   let plan = await loadFormPlan(content,null,stamp,avatar,legacy);
   if (entries.has('struct.AdventureLoadouts/dragon-knight')) {
-    const roles = await loadTravelLoadouts(content,null,avatar,plan);
+    roles = await loadTravelLoadouts(content,null,avatar,plan);
     plan = roles.brawler.plan;
-    variants = Object.values(roles).filter(role => role.plan !== plan).map(role => role.plan);
     for (const [id,role] of Object.entries(roles)) if (id !== 'brawler') verifyPreset(role, base, map, field);
   }
   const attacks = withFormAttacks(base,plan);
@@ -136,7 +135,9 @@ export async function verifyFormSkills(payload) {
     }
   }
   const manifest = (p,a) => withAttackResources(skillResourcesRenderNode(p),a,[],p).data.resources;
-  return {current:manifest(plan,attacks),previous:manifest(legacy,base),variants:variants.map(role => manifest(role,attacks))};
+  const byRole = Object.fromEntries(Object.entries(roles ?? {brawler:{avatar, plan}}).map(([id, role]) =>
+    [id, {avatar:role.avatar, frames:manifest(role.plan, attacks)}]));
+  return {current:byRole.brawler.frames, previous:manifest(legacy,base), byRole};
 }
 
 // Verify the direct hits first. Persistent effects settle on a separate clock.

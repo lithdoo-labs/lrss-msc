@@ -284,6 +284,18 @@ function summonTicks(entity,n,options={}) {
   return {entity,strikes};
 }
 
+test('MG8 a summon at the follow offset idles even when fractional coordinates cross a power of two',()=>{
+  for (const [worldX,facing] of [[449.2,'left'],[-449.2,'right']]) {
+    const player = {...summer.player,worldX,facing};
+    const options = {player,segments:[floor(1,0,-800,800)]};
+    const idle = summonTicks(null,100,options).entity;
+    assert.equal(idle.action,'stand');
+    const moving = summonTicks(idle,1,{...options,player:{...player,worldX:worldX*0.99}}).entity;
+    assert.equal(moving.action,'move');
+    assert.notEqual(moving.worldX,idle.worldX);
+  }
+});
+
 test('MG7 mirrored selection scores every instance, locks three, then rechecks without retargeting',()=>{
   const left = [victim('d',-90),victim('b',-68),victim('a',-68),victim('c',-75)];
   const right = [victim('x',25),victim('y',44),victim('z',55)];

@@ -71,7 +71,7 @@ test('Travel presets extend the verified payload without replacing its native ou
   assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
 });
 
-test('Travel panel and subsystem build independently and preview both outfits in Chromium', async t => {
+test('Travel panel and subsystem build independently and preview all five outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
     bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
@@ -120,7 +120,7 @@ test('Travel panel and subsystem build independently and preview both outfits in
   await checkPreview('stand1', 8);
   for (let i = 0; i < 3; i++) {
     await panel.locator('.next').first().click();
-    await checkPreview('stand1', 2);
+    await checkPreview('stand1', 4);
   }
   await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);

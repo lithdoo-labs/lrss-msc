@@ -1,3 +1,4 @@
+import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
@@ -6,7 +7,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips five roles only in the market and restores offline', {timeout: 420000}, async t => {
+test('installed Travel pauses for Start, equips five roles only in the market and restores offline', {timeout: 540000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -177,6 +178,10 @@ test('installed Travel pauses for Start, equips five roles only in the market an
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');
       if (offset===1 && poses[id]) {
+        await checkMageButtons(page, button, action, resolve(sourceRoot,'.work/settings'), id);
+      }
+      // Start the keyboard checks after re-equipping, with no previous area on the map.
+      if (offset===2 && poses[id]) {
         await page.keyboard.press('q', {delay:55});
         await action(poses[id]);
         if (id === 'fire-poison') await page.waitForFunction(() => {

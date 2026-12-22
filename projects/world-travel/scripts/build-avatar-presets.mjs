@@ -40,7 +40,8 @@ export function travelPresetEntries(payload, {presets, preview, resources}) {
     assert.equal('sha256:' + sha256(Buffer.from(entry.body, 'base64')), ref.contentVersion, 'Preset conflict ' + id);
     if (!existing.has(id)) entries.set(id, entry);
   }
-  return [...entries.values()];
+  // Installed and newly compiled roles can be enumerated in different orders.
+  return [...entries.keys()].sort().map(key => entries.get(key));
 }
 
 // Independent preset verification. The released installation and its manifest stay untouched.

@@ -41,9 +41,13 @@ function pose(entity,action) {
 }
 
 function follow(entity,player,segments,mapId) {
-  const dx = player.worldX-entity.worldX;
-  if (Math.abs(dx) <= OFFSET) return poseIfChanged(entity,'stand');
-  const next = advanceOnGround({...entity,grounded:true},segments,Math.sign(dx)*Math.min(STRIDE,Math.abs(dx)-OFFSET),8);
+  // Compare with the same absolute endpoints used by beside(). Subtracting
+  // fractional world coordinates can otherwise leave an unwalkable subpixel gap.
+  const left = player.worldX - OFFSET, right = player.worldX + OFFSET;
+  const target = Math.max(left, Math.min(right, entity.worldX));
+  const dx = target - entity.worldX;
+  if (dx === 0) return poseIfChanged(entity,'stand');
+  const next = advanceOnGround({...entity,grounded:true},segments,Math.max(-STRIDE,Math.min(STRIDE,dx)),8);
   if (!next || (String(mapId) === '200090010' && next.contact.footholdId === 19)) {
     const spot = beside(player,segments,mapId);
     return poseIfChanged(spot ? {...entity,...spot} : entity,'stand');

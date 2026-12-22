@@ -202,6 +202,16 @@ test('original hub physics and four level 30 skills on five maps with configurab
     [[], Array(12).fill('8150000'), altarIds, [], []]);
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
+  const {peaks, shipSlots, scenes, market} = report.skillAudit;
+  assert.equal(scenes.length, 5 * (4 + 5));
+  assert.equal(peaks.rgba.map, '280030000');
+  assert.equal(peaks.rgba.actions.length, 2);
+  assert.equal(peaks.rgba.rgba, report.skillCache.maxBytes);
+  assert.equal(peaks.images.images, report.skillCache.maxResources);
+  assert.ok(market.panel.rgba.rgba > 0 && market.swap.rgba.rgba > 0);
+  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler']) {
+    assert.deepEqual(shipSlots[role], {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
+  }
   assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 256});
   assert.ok(report.skillCache.maxBytes > SKILL_PRELOAD_LIMITS.maxBytes);
   const visual = payload.content.find(e => e.namespace === 'resource.Presentation' && e.key.startsWith('ms-skill-visual/'));
