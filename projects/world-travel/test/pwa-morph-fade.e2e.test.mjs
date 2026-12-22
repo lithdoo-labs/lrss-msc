@@ -7,7 +7,7 @@ const { chromium } = requireFromFramework("playwright");
 
 test("PWA transformation smoke follows movement, plays all seven frames and leaves the body fade independent", { timeout: 90_000 }, async () => {
   const url = process.env.LOOMREALM_PWA_URL;
-  assert.ok(url?.endsWith("/pwa/world-travel/"));
+  assert.ok(url?.endsWith("/pwa/v2/world-travel/"));
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 900, height: 650 } });

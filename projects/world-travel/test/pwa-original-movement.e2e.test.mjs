@@ -17,7 +17,7 @@ function poseScript() {
 
 test("original land movement: prone, drop-through, held jump, and air steering", { timeout: 120_000 }, async () => {
   const url = process.env.LOOMREALM_PWA_URL;
-  assert.ok(url?.endsWith("/pwa/world-travel/"), "staging URL is required");
+  assert.ok(url?.endsWith("/pwa/v2/world-travel/"), "staging URL is required");
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 900, height: 650 } });

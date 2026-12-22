@@ -1,9 +1,11 @@
 /** Exercise the installed content through the same decoders and attack transactions as the game. */
 import assert from 'node:assert/strict';
+import {mapAttackTargetViews} from '../../systems/adventure-map/combat/map-attack-runtime.mjs';
+import {contactWorldRect} from '../../systems/adventure-map/combat/contact/contact-geometry.mjs';
 import {areaRoll} from '../../../../src/simulation/skills/area-status.mjs';
 import {createHash} from 'node:crypto';
 import {decodeEntry} from './field-codec.mjs';
-import {loadSkillPresentationPlan,skillResourcesRenderNode} from '../../systems/adventure-map/presentation/combat/skill-presentation.mjs';
+import {createPresentationState,applyAdmission as showCast,advancePresentation,presentationPhase,loadSkillPresentationPlan,skillResourcesRenderNode} from '../../systems/adventure-map/presentation/combat/skill-presentation.mjs';
 import {loadFormPlan,loadTravelLoadouts} from '../../systems/adventure-map/presentation/combat/form-plan.mjs';
 import {prepareSkillMap,loadSkillPlayer} from '../../systems/adventure-map/combat/mob/mob-skill-content.mjs';
 import {withFormAttacks} from '../../systems/adventure-map/combat/player/player-attack-content-plan.mjs';
@@ -157,10 +159,10 @@ function verifySummon(attacks,map) {
   const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:floor.x1+60,worldY:floor.y1,
     facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
   const pulses = [];
-  while (state.atMs < 7500) {
+  while (state.atMs < 10160) {
     const input = {sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,player,targets,summon,cancel:null,
       eventSequence:state.eventSequenceFloor,numberSlots:0};
-    if (input.atMs === 2900) {
+    if (input.atMs === 4120) {
       const dismiss = stepPlayerAttackTick(state,view,{...input,summon:null});
       assert.equal(dismiss.state.companion.action,'die');
       assert.equal(dismiss.outcomes.length,0);
@@ -177,7 +179,7 @@ function verifySummon(attacks,map) {
     state = next.state;
     view = next.map;
   }
-  assert.deepEqual(pulses,[2900,5160,7420]);
+  assert.deepEqual(pulses,[4120,7140,10160]);
   assert.ok(view.mobs.some(m=>m.skillHitCount===3 && m.life==='dying'));
 }
 
@@ -206,8 +208,8 @@ function verifyPersistentHits(plan, attacks, map, button, id) {
   cast(button);
   const events = [];
   while (state.atMs < (fog ? 5600 : 3200)) {
-    if (fog && state.atMs === 5200) {
-      // The 300 ms release of Explosion coincides with the second fog tick.
+    if (fog && state.atMs === 5500 - plan.specs['2111002'].nodes[0]) {
+      // The release of Explosion coincides with the second fog tick.
       body.activeCast=null;
       body.elapsedMs=state.atMs;
       cast('leftBumper');
@@ -247,8 +249,10 @@ function verifyMageButton(plan, attacks, map, button) {
       const admission = admitSkill(body,{plan,button,locomotion:'stand',facing});
       assert.equal(admission.accepted,true);
       applyAdmission(body,admission,plan,{locomotion:'stand',facing});
-      const selection = planPlayerAttack(state,view,body.activeCast,player,targets);
-      assert.equal(selection.targets.length,count ? Math.min(view.mobs.length,attacks.skills[admission.skillId].maxTargets) : 0);
+      let selection = planPlayerAttack(state,view,body.activeCast,player,targets);
+      const preparation = body.activeCast.body.prepare;
+      if (preparation) assert.equal(selection,undefined);
+      else assert.equal(selection.targets.length,count ? Math.min(view.mobs.length,attacks.skills[admission.skillId].maxTargets) : 0);
       const begin = beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection});
       assert.equal(begin.accepted,true);
       state = begin.state;
@@ -257,6 +261,15 @@ function verifyMageButton(plan, attacks, map, button) {
       while ((state.cast || state.projectile) && state.atMs < limit) {
         const input = {sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,
           player,targets,cancel:null,eventSequence:sequence,numberSlots:0};
+        if (preparation && state.cast?.elapsedMs === preparation.durationMs - 20) {
+          assert.equal(state.cast.selection,null);
+          const cancelled = stepPlayerAttackTick(state,view,{...input,cancel:'scene-committed'});
+          assert.equal(cancelled.state.cast,null);
+          assert.equal(cancelled.outcomes.length,0);
+          const shifted = stepPlayerAttackTick(state,view,{...input,player:{worldX:1200,worldY:0},castFacing:'left'});
+          assert.deepEqual(shifted.state.cast.selection,{originX:1200,originY:0,targets:[]});
+          assert.equal(shifted.state.cast.facing,'left');
+        }
         if (state.projectile?.elapsedMs === 0) {
           // Speculate a departure. Aborting it must leave this exact shot replayable.
           const departed = stepPlayerAttackTick(state,view,{...input,cancel:'scene-committed'});
@@ -266,6 +279,10 @@ function verifyMageButton(plan, attacks, map, button) {
           assert.equal(stepPlayerAttackTick(state,view,{...input,sceneEpoch:2}).kind,'stale');
         }
         const step = stepPlayerAttackTick(state,view,input);
+        if (preparation && step.state.cast?.elapsedMs === preparation.durationMs) {
+          selection = step.state.cast.selection;
+          assert.equal(selection.targets.length,count ? Math.min(view.mobs.length,attacks.skills[admission.skillId].maxTargets) : 0);
+        }
         if (state.projectile && step.outcomes.length) {
           const replay = stepPlayerAttackTick(state,view,input);
           assert.deepEqual(replay.outcomes,step.outcomes);
@@ -296,6 +313,23 @@ function verifyPreset({plan, avatar}, base, map, field) {
   playerBodies(plan,avatar,plan.stamp);
   const visuals = prepareContactVisuals(avatar,plan);
   if (plan.teleport) verifyMageHits(plan, attacks, map);
+  const main = plan.specs[plan.forms.normal.bindings.leftBumper];
+  if (main?.prepare) {
+    const body = createPresentationState(1);
+    const context = {plan,locomotion:'stand',facing:'right',player:{worldX:0,worldY:0}};
+    showCast(body,admitSkill(body,{...context,button:'leftBumper'}),plan,context);
+    advancePresentation(body,{deltaMs:880,player:context.player});
+    const before = presentationPhase(body,context);
+    assert.deepEqual([before.action,before.frameIndex,before.facing],['alert5',2,'right']);
+    advancePresentation(body,{deltaMs:20,player:{worldX:45,worldY:-30,facing:'left'}});
+    const attack = presentationPhase(body,context);
+    assert.deepEqual([attack.action,attack.frameIndex,attack.elapsedMs,attack.facing],['magic3',0,0,'left']);
+    advancePresentation(body,{deltaMs:160,player:{worldX:75,worldY:0,facing:'right'}});
+    const sparks = presentationPhase(body,context);
+    assert.equal(sparks.effects.length,2);
+    for (const row of sparks.effects) assert.deepEqual(row.origin,{worldX:45,worldY:-30});
+    assert.equal(sparks.facing,'left');
+  }
   for (const [button,id] of Object.entries(plan.forms.normal.bindings)) {
     if (!id || id === plan.teleport?.id) continue;
     const runtime = createMapRuntime(map, createMapInstanceAllocator(), {skillSeed:1,
@@ -332,9 +366,22 @@ function verifyPreset({plan, avatar}, base, map, field) {
       assert.equal(host.admit({button}),false);
       const outcomes = [];
       const zone = attacks.skills[id].zone;
+      const aim = host.inspect().attack.state.cast?.selection?.projectileLock;
       for (let i=0;i<(zone ? 31 : 10);i++) {
         const tick=host.prepareTicks(8);
         tick.commit();
+        if (aim && (i+1)*160 === plan.specs[id].nodes[0]) {
+          const shot = host.inspect().attack.state.projectile;
+          assert.deepEqual(shot.flight.trace.end,aim.aim.point);
+          const row = mapAttackTargetViews(runtime).find(t=>t.instanceId === aim.key);
+          const templateId = runtime.mobs.find(t=>t.instanceId === aim.key).templateId;
+          const template = map.templates.find(t=>t.templateId === templateId);
+          const main = template.contact.actions[row.action][row.frameIndex].mainRect;
+          const box = contactWorldRect(main,template.mirroring === 'fixed' ? 'left' : row.facing,row);
+          assert.ok(box.right < shot.flight.startX);
+          assert.equal(shot.worldX,shot.flight.startX+(row.worldX-aim.parentX));
+          assert.equal(shot.worldY,shot.flight.trace.start.y+(row.worldY-aim.parentY));
+        }
         for (const {outgoing} of tick.preparedBusiness) outcomes.push(...outgoing.outcomes);
       }
       const {attack,body,movement:after} = host.inspect();
@@ -344,12 +391,21 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.equal(attack.feedback.areas.zone.ageMs,attack.state.areas.zone.ageMs);
         assert.ok(outcomes.every(o=>o.committedAtMs === plan.specs[id].nodes[0]+3500));
         const tracks = areaTracks(attack.feedback,runtime,1);
-        assert.equal(tracks.filter(t=>!t.owner).length,id === '2111003' ? 22 : 1);
+        const tiles = tracks.filter(t=>!t.owner);
+        assert.equal(tiles.length,1);
+        if (id === '2111003') assert.ok(tiles[0].clip.particles.mist);
+        else assert.ok(tiles[0].clip.fixedSurface);
         for (const hit of outcomes) {
           const marker = tracks.find(t=>t.owner?.instanceId === hit.targetInstanceId);
           assert.ok(marker?.clip.frames[0].resource.key.startsWith('skill/'+id+'/mob/'));
           assert.ok(Number.isFinite(marker.origin.worldX) && Number.isFinite(marker.origin.worldY));
         }
+      }
+      if (attacks.skills[id].projectile?.mode === 'locked') {
+        // Crossing behind the muzzle during wind-up keeps the original incarnation.
+        assert.ok(aim);
+        assert.deepEqual(outcomes.map(o=>o.targetInstanceId),[aim.key]);
+        assert.ok(aim.aim.point.x >= aim.aim.box.left && aim.aim.point.x <= aim.aim.box.right);
       }
       assert.ok(outcomes.length, id);
       assert.equal(attack.state.cast, null);

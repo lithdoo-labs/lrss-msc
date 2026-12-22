@@ -138,10 +138,13 @@ export function projectileTrack(shot, content, epoch) {
     timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial:shot.serial, componentIndex:1, relation:'after'};
 }
 
+import {mistClip} from '../../../../../../src/presentation/projection/mist-layout.mjs';
+
 export function areaTracks(state, runtime, epoch) {
   return areaEffects(state.areas).flatMap((row,i) => {
     const effects = state.contentPlan.skills[row.skillId].effects;
-    const {clip, durationMs, alpha} = row.target ? effects.status : effects[row.id];
+    const {clip:source, durationMs, alpha, mist} = row.target ? effects.status : effects[row.id];
+    const clip = mist ? mistClip(source, mist, row) : source;
     let origin = row.origin, owner;
     if (row.target) {
       const mob = runtime.mobs.find(m => m.instanceId === row.target);

@@ -905,16 +905,17 @@ export default defineSubsystem((scope) => ({
       const skillAdmissionHost={
         onWallClock,publishPresentation,transition,
         get movement(){ return lrss.movement; }, get intent(){ return movementIntent; },
-        land({movement}, skillId) {
+        land({movement, readyAt}, skillId) {
           const prior = {movement:lrss.movement, fieldState, effects:presentation.effects, serial:presentation.effectSerial};
           const flash = {...skillPlan.effects[skillId], skillId, elapsedMs:0,
             facing:movement.facing, key:'player:adventure:skill:e'+sceneEpoch+':fx'+(++presentation.effectSerial),
             orderSerial:presentation.effectSerial};
           try {
-            presentation.effects = [...prior.effects.filter(e => e.skillId !== skillId), flash];
+            presentation.effects = [...prior.effects, flash];
             lrss.movement = movement;
             fieldState = applyMovementToFieldState(fieldState, movement);
             publishPresentation();
+            presentation.teleportReadyAt = readyAt;
             jumpLatch = false;
           } catch (error) {
             presentation.effects = prior.effects;

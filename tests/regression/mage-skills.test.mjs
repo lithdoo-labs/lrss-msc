@@ -1,3 +1,7 @@
+import {batchEffectSlots} from '../../src/presentation/projection/effect-batch.mjs';
+import {summarizeAreaFrames} from '../../tools/testing/area-frames.mjs';
+import {particleBounds,validateEffectAttrs,validateEffectData} from '../../src/presentation/components/ms-skill-visual/src/validate.mjs';
+import {mistLayout,mistClip} from '../../src/presentation/projection/mist-layout.mjs';
 import {stepSummon} from '../../src/simulation/skills/player-summon.mjs';
 import {summonOrderKey} from '../../src/presentation/projection/player-summon.mjs';
 import {stepAreas, areaRoll} from '../../src/simulation/skills/area-status.mjs';
@@ -6,8 +10,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {teleport} from '../../src/simulation/movement/teleport.mjs';
-import {drawParticles} from '../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
-import {particleBounds} from '../../src/presentation/components/ms-skill-visual/src/validate.mjs';
+import {MsEffect,drawParticles} from '../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
 import {particleClip, skillTracks} from '../../src/simulation/skills/skill-particles.mjs';
 import {effectOpacity} from '../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
 import {rayDistance} from '../../src/simulation/skills/ray.mjs';
@@ -94,10 +97,10 @@ test('batched particles keep per-frame origins, spawn order, late seeks and tail
   assert.throws(()=>particleBounds(clip),/particle end/);
 });
 
-test('horizontal movement uses a real foothold, stable ties, endpoints, bounds and a live anchor', () => {
+test('horizontal movement uses a real foothold, lower ties, open endpoints, bounds and a live anchor', () => {
   for (const y of [79,80,81,-80,-81]) {
     const landing = land([floor(1,0,-400,0),floor(2,y,150)],{up:true,right:true});
-    if (Math.abs(y)>80) {assert.equal(landing,null); continue;}
+    if (Math.abs(y)>=80) {assert.equal(landing,null); continue;}
     const {movement}=landing;
     assert.equal('origins' in landing,false);
     assert.deepEqual(movement.contact,{layer:2,platform:2,footholdId:2});
@@ -113,7 +116,7 @@ test('vertical movement prefers the farthest valid platform, rejects invalid sta
   for (const sign of [-1,1]) for (const distance of [149,150,151]) {
     const intent = {up:sign<0,down:sign>0};
     const result=land([floor(1,0),floor(2,sign*distance),floor(3,-sign*90)],intent);
-    assert.equal(result?.movement.worldY, distance>150 ? undefined : sign*distance);
+    assert.equal(result?.movement.worldY, distance>150 && sign<0 ? undefined : sign*distance);
     assert.equal(land([floor(2,sign*60),floor(3,sign*140)],intent).movement.layer,3);
   }
   for (const intent of [{},{up:true,down:true},{left:true,right:true}]) assert.equal(land([floor(1,0)],intent),null);
@@ -133,16 +136,19 @@ test('teleport needs no attack definition and cannot shadow an attack or bind an
   assert.throws(()=>bind(0));
 });
 
-test('lightning ray uses the nearest intersected edge of a receiver once, in either direction', () => {
+test('lightning uses widening 20px strips, ignores the near gap and excludes the far endpoint', () => {
   const box=(left,right,top=-50,bottom=-10)=>({left,right,top,bottom});
   const cast=(...boxes)=>rayDistance(0,-28,'right',300,boxes);
-  assert.equal(cast(box(180,210),box(30,90),box(20,35)),20);
+  assert.equal(cast(box(180,210),box(30,90),box(20,35)),50);
   assert.equal(cast(box(-30,-5),box(301,330),box(1,3,-27)),Infinity);
-  assert.equal(cast(box(300,330)),300);
-  assert.equal(rayDistance(0,-28,'left',300,[box(-60,-30),box(5,15)]),30);
+  assert.equal(cast(box(300,330)),Infinity);
+  assert.equal(rayDistance(0,-28,'left',300,[box(-60,-30),box(5,15)]),50);
+  assert.equal(cast(box(10,30)),Infinity);
+  assert.equal(cast(box(151,160,-55,-48)),150);
+  assert.equal(cast(box(299,311)),290);
 });
 
-import {launchProjectile, advanceProjectile, projectileFrame} from '../../src/simulation/skills/projectile.mjs';
+import {projectileLifetimeBound, launchProjectile, advanceProjectile, projectileFrame} from '../../src/simulation/skills/projectile.mjs';
 
 test('MG5 swept fireball preserves travel order across ticks, overlapping boxes and the sixth receiver', () => {
   const spec = {mode:'piercing',limit:6,range:400,speed:800,top:-60,bottom:0};
@@ -169,12 +175,15 @@ test('MG5 swept fireball preserves travel order across ticks, overlapping boxes 
 
 test('MG5 single locked shot ignores a replacement spawn and cannot extend its range', () => {
   const spec = {mode:'locked',limit:1,range:300,speed:800,top:-28,bottom:-28};
-  const shot = launchProjectile(spec,'2111006',3,'right',{worldX:0,worldY:0},{key:'a',spawnedAt:1});
-  const target = {key:'a',spawnedAt:1,body:{left:281,right:282,top:-30,bottom:-10}};
+  const target = {key:'a',spawnedAt:1,worldX:295,worldY:0,body:{left:295,right:296,top:-30,bottom:-10}};
+  const shot = launchProjectile(spec,'2111006',3,'right',{worldX:0,worldY:0},{key:'a',spawnedAt:1},[target]);
   const step = advanceProjectile(shot,300,[target]);
   assert.equal(projectileFrame(step.next,300).elapsedMs,0);
   assert.equal(advanceProjectile(step.next,100,[target]).impacts.length,1);
-  for (const other of [{...target,key:'b'},{...target,spawnedAt:2},{...target,body:{...target.body,left:301,right:311}}]) {
+  const outOfRange = {...target,worldX:306,body:{...target.body,left:301,right:311}};
+  assert.equal(lockProjectile(spec,{worldX:0,worldY:0},'right',target,[outOfRange]),null);
+  assert.equal(advanceProjectile(step.next,100,[outOfRange]).impacts.length,1);
+  for (const other of [{...target,key:'b'},{...target,spawnedAt:2}]) {
     assert.deepEqual(advanceProjectile(step.next,100,[other]),{next:null,impacts:[]});
   }
 });
@@ -261,7 +270,7 @@ test('MG6 keyed rolls replay boundaries and keep checks independent of tile, box
   assert.equal(rolls,30);
   assert.deepEqual(pulses,[[3500,fog.id,30]]);
   const visuals = areaEffects(state);
-  assert.equal(visuals.filter(r=>!r.target).length,22);
+  assert.equal(visuals.filter(r=>!r.target).length,1);
   assert.equal(visuals.filter(r=>r.target).length,STATUS_SLOTS);
   const later = areaEffects(runArea(400,{initial:state,receivers}).state);
   assert.equal(new Set([...visuals,...later].filter(r=>r.target).map(r=>r.target)).size,30);
@@ -296,13 +305,31 @@ test('MG8 a summon at the follow offset idles even when fractional coordinates c
   }
 });
 
-test('MG7 mirrored selection scores every instance, locks three, then rechecks without retargeting',()=>{
+test('062 summon clock gates starts strictly, keeps time across movement and does not consume empty searches',()=>{
+  const receivers = [victim('live',65)];
+  const run = summonTicks(null,508,{receivers});
+  assert.deepEqual(run.strikes.map(s=>(s.tick-1)*20),[4100,7120,10140]);
+  const waiting = summonTicks(null,165).entity;
+  const attack = stepSummon(waiting,{...summer,receivers}).entity;
+  assert.equal(attack.action,'attack1');
+  const moved = {...summer,player:{...summer.player,worldX:214},receivers:[victim('near',180)]};
+  const relocated = stepSummon(attack,moved).entity;
+  assert.equal(relocated.worldX,150);
+  assert.equal(relocated.round,1);
+  assert.equal(summonTicks(relocated,149,moved).entity.round,1);
+  assert.equal(summonTicks(relocated,150,moved).entity.round,2);
+  assert.deepEqual(stepSummon(waiting,{...summer,receivers}).entity,attack);
+});
+
+test('MG7 mirrored selection caps both sides before comparing, locks three, then rechecks without retargeting',()=>{
   const left = [victim('d',-90),victim('b',-68),victim('a',-68),victim('c',-75)];
   const right = [victim('x',25),victim('y',44),victim('z',55)];
   const receivers = [...left,...right,right[0],{...victim('immune',30),invincible:true}];
-  const entered = summonTicks(null,90,{receivers}).entity;
-  assert.equal(entered.action,'summoned');
-  const locked = stepSummon(entered,{...summer,receivers}).entity;
+  const entered = summonTicks(null,151,{receivers}).entity;
+  assert.equal(entered.action,'stand');
+  // Four left and three right tie after the three-target cap.
+  assert.equal(stepSummon(entered,{...summer,receivers}).entity.facing,'right');
+  const locked = stepSummon(entered,{...summer,receivers:[...left,...right.slice(0,2)]}).entity;
   assert.equal(locked.action,'attack1');
   assert.equal(locked.facing,'left');
   assert.deepEqual(locked.targets.map(t=>t.key),['a','b','c']);
@@ -314,8 +341,8 @@ test('MG7 mirrored selection scores every instance, locks three, then rechecks w
   const hit = stepSummon(last.entity,{...summer,receivers:changes});
   assert.deepEqual(hit.strike.targets.map(t=>t.key),['a']);
   assert.equal(stepSummon(last.entity,{...summer,receivers:[]}).strike,null);
-  assert.equal(summonTicks(hit.entity,58,{receivers}).entity.round,1);
-  assert.equal(summonTicks(hit.entity,59,{receivers}).entity.round,2);
+  assert.equal(summonTicks(hit.entity,96,{receivers}).entity.round,1);
+  assert.equal(summonTicks(hit.entity,97,{receivers}).entity.round,2);
   for (const tick of [52,53]) {
     const before = summonTicks(locked,tick,{receivers}).entity;
     const cancel = stepSummon(before,{...summer,receivers,toggle:null});
@@ -346,4 +373,318 @@ test('MG7 follows for over 180 s, repositions on valid support and never enters 
   assert.equal(move(null,{footholdId:19}),null);
   assert.equal(move(null,{footholdId:null}),null);
   assert.equal(move(null,{}).action,'summoned');
+});
+
+const fogFrames = [900,700,750,800,650,720,680,640,780,700,650].map((durationMs,i)=>({
+  durationMs, width:64, height:48, origin:[32,24],
+  resource:{namespace:'resource.Skill',key:'mist/'+i,contentVersion:'sha256:'+'1'.repeat(64)}
+}));
+const fogSource = {frames:fogFrames,sourceFacing:'left',playback:{mode:'hold'}};
+
+test('Mist batch preserves independent opacity envelopes, geometry and clip identity on replay',()=>{
+  const clip = mistClip(fogSource,fog.spec,fog);
+  assert.equal(mistClip(fogSource,fog.spec,{...fog,ageMs:320}),clip);
+  assert.equal(mistClip(fogSource,fog.spec,{...fog,serial:3}).particles.serial,3);
+  validateEffectData({clip});
+  const bounds = particleBounds(clip), ops=[];
+  const context = {drawImage(...args){ops.push([this.globalAlpha,...args]);}};
+  for (const elapsed of [0,450,900,1799,1800,39980]) {
+    ops.length=0;
+    drawParticles(context,clip,bounds,elapsed,fogFrames);
+    assert.equal(ops.length,22); // measured layout only, never a logic target cap
+    assert.equal(context.globalAlpha,1);
+    for (const [i,[opacity,bitmap,,,,,x,y]] of ops.entries()) {
+      const f = fogFrames[i%11];
+      assert.equal(bitmap,f);
+      const t=(elapsed+i*317)%(f.durationMs*2);
+      const expected = effectOpacity({frames:[f,f]},[{a0:128,a1:255},{a0:255,a1:128}],t);
+      assert.equal(Math.round(opacity*255),expected);
+      assert.ok(x>=0 && y>=0 && x+f.width<=bounds.width && y+f.height<=bounds.height);
+    }
+  }
+  const invalid = structuredClone(clip);
+  invalid.particles.sprites[0].phaseMs = -1;
+  assert.throws(()=>validateEffectData({clip:invalid}), /mist phase/);
+});
+
+test('062 column reconstruction is deterministic and accepts only explicit positive factors',()=>{
+  // Synthetic factors exercise the loop, not a claim about the original constants.
+  const spec={...fog.spec,columns:{insetFactor:.5,stepFactor:1}};
+  const make=serial=>mistLayout(fogFrames,spec,serial,{worldX:-100,worldY:-170});
+  const sprites=make(1);
+  assert.deepEqual(sprites,make(1));
+  assert.notDeepEqual(sprites,make(2));
+  const xs=[...new Set(sprites.map(s=>s.x))];
+  assert.equal(xs[0],-200);
+  assert.ok(xs.length>=8 && xs.length<=12);
+  assert.ok(xs.slice(1).every((x,i)=>x-xs[i]>=35 && x-xs[i]<=54));
+  assert.ok(sprites.every(t=>t.x<200 && t.y>=-150 && t.y<150 && t.first>=0 && t.first<11));
+  assert.ok(sprites.some(s=>sprites.filter(t=>t.first===s.first).length>2));
+  assert.throws(()=>mistLayout(fogFrames,{...spec,columns:{}},2,fog.origin),/factors/);
+  assert.throws(()=>mistLayout(fogFrames,{...spec,columns:{insetFactor:.5,stepFactor:.001}},2,fog.origin),/step|budget/);
+});
+
+test('Only bounded ordinary clips can request a fixed effect surface',()=>{
+  const clip={...fogSource,fixedSurface:true,frames:[{...fogFrames[0],width:438,height:309}]};
+  validateEffectData({clip});
+  assert.throws(()=>validateEffectData({clip:{...clip,frames:[{...clip.frames[0],width:439}]}}),/fixed effect/);
+});
+
+test('Adjacent group preserves draw order, offsets, frame and facing splits and distant fallbacks',()=>{
+  const make=(x,y,frame='0',facing='left')=>({attrs:{set:{visible:'true','world-x':String(x),'world-y':String(y),
+    'frame-index':frame,'elapsed-ms':'0','stack-rank':'1',opacity:'255',facing}}});
+  const rows=[make(123,44), make(90,55),make(112,48),make(112,48,'1'),make(112,48,'1','right')];
+  batchEffectSlots(rows,fogFrames);
+  const attrs=rows[0].attrs.set;
+  const accepted=validateEffectAttrs(attrs,{clip:fogSource});
+  assert.deepEqual(accepted.instances,[[33,0],[0,11],[22,4]]);
+  assert.deepEqual([attrs['world-x'],attrs['world-y']],['90','44']);
+  assert.deepEqual(rows.map(r=>r.attrs.set.visible),['true','false','false','true','true']);
+  assert.throws(()=>validateEffectAttrs({...attrs,instances:'[[490,12]]'},{clip:fogSource}),/instance x/);
+  const fading=[make(0,0),make(1,0)];
+  for (const p of fading) p.attrs.set.opacity='128';
+  batchEffectSlots(fading,fogFrames);
+  assert.ok(fading.every(r=>r.attrs.set.visible==='true' && r.attrs.set.instances==='[]'));
+  const far=[make(0,0),make(500,0)];
+  batchEffectSlots(far,fogFrames);
+  assert.ok(far.every(r=>r.attrs.set.visible==='true' && r.attrs.set.instances==='[]'));
+});
+
+test('Grouped hits mirror each frame around its own anchor and clear unused padding',()=>{
+  const transforms=[], draws=[], clears=[];
+  const ctx={setTransform(...v){transforms.push(v)},clearRect(...v){clears.push(v)},
+    drawImage(...v){draws.push([transforms.at(-1),...v.slice(1)])}};
+  const canvas={width:0,height:0,getContext:()=>ctx,style:{}};
+  const node=Object.assign(Object.create(MsEffect.prototype),{_canvas:canvas});
+  const frame={width:50,height:24,origin:[8,16],sourceX:3,sourceY:6};
+  const selection={frame,facing:'right',sourceFacing:'left',instances:[[40,3],[0,6]]};
+  const bitmap={width:64,height:32};
+  node._draw(selection,bitmap);
+  assert.deepEqual(draws,[
+    [[-1,0,0,1,90,3],3,6,50,24,0,0,50,24],
+    [[-1,0,0,1,50,6],3,6,50,24,0,0,50,24]]);
+  assert.equal(ctx.globalCompositeOperation,'source-over');
+  assert.equal(canvas.style.left,'-42px');
+  node._draw({...selection,facing:'left',instances:[[1,2],[0,0]]},bitmap);
+  assert.deepEqual(clears,[[0,0,128,64]]);
+  assert.deepEqual(draws[2][0],[1,0,0,1,1,2]);
+  assert.equal(canvas.style.left,'-8px');
+  node._draw({...selection,instances:null},bitmap);
+  assert.equal(ctx.globalCompositeOperation,'copy');
+  assert.equal(canvas.width,50);
+});
+
+test('CSS opacity changes preserve the current paint and pending lease',()=>{
+  const node=Object.assign(Object.create(MsEffect.prototype),{_canvas:{style:{}},_kind:'effect',
+    _data:{clip:fogSource},getAttribute:()=> '128', _opacityChanges:0});
+  node.attributeChangedCallback('opacity','255','128');
+  assert.equal(+node._canvas.style.opacity,128/255);
+  assert.equal(node._opacityChanges,1);
+});
+
+test('Area timing refuses to pair a missing jump with a later duplicate',()=>{
+  const frames = [0,1,2,3,4,5,6].map(i=>({t:i*20,x:i<2 || i>=5 ? 0 : 150,
+    east:i===1 || i===4,flash:i===2 || i===5,age:i*20}));
+  const valid=summarizeAreaFrames({frames});
+  assert.equal(valid.matchedFlashes,true);
+  assert.deepEqual(valid.delays,[20,20]);
+  assert.deepEqual(valid.mist,{wallMs:120,simulationMs:120});
+  const missed=summarizeAreaFrames({frames:frames.map((f,i)=>({...f,x:i===5?150:0}))});
+  assert.equal(missed.matched,false);
+  assert.equal(missed.p95,null);
+  assert.equal(missed.matchedFlashes,false);
+});
+
+import {impactAnchor, impactBatch, advanceEffect, castPlacement, castTrack, effectInstance, effectSlots, castPose, castTimeline, impactMetadata, visibleAge} from '../../src/simulation/skills/cast-effects.mjs';
+
+test('teleport lower tie, second downward search and successful landings gate only the next 600ms', () => {
+  const segments = [floor(3,-40),floor(2,40)];
+  assert.equal(land(segments).movement.worldY,40);
+  assert.equal(land([floor(1,0),floor(2,200)],{down:true}).movement.worldY,200);
+  assert.equal(land([floor(1,0),floor(2,200),floor(3,80)],{down:true}).movement.worldY,80);
+  assert.equal(land([floor(1,0),floor(2,300)],{down:true}),null);
+  const first = land([floor(1,0)],{right:true},{},{simulationTimeMs:1000});
+  assert.equal(first.readyAt,1600);
+  const back = simulationTimeMs => teleport({...first.movement,simulationTimeMs},{left:true},150,
+    {footholdCollisionPlan:{segments:[floor(1,0)]}},first.readyAt);
+  assert.equal(back(1580),null);
+  assert.equal(back(1600).movement.worldX,0);
+});
+
+test('Explosion runs both full actions and captures the attack position independently of the next pose', () => {
+  const id = '2111002', phase = {action:'alert5',durationMs:900};
+  const rows = [-300,300,300].map(delay=>({delay}));
+  const {body,atMs} = castTimeline(rows,900,phase);
+  assert.deepEqual([atMs,body.durationMs],[1200,1800]);
+  assert.equal(castTimeline(rows,786,{...phase,durationMs:675}).atMs,937);
+  const defs = {[id]:{nodes:[{atMs}],body}};
+  const track = castTrack({id,branch:'effect',startMs:0,endMs:980},defs);
+  const particles = castTrack({id,startMs:150,endMs:1450,particle:{}},defs);
+  const prepare = castTrack({id,branch:'prepare',startMs:0,endMs:915},defs);
+  assert.deepEqual(castPose('magic3',899,phase),{action:'alert5',elapsedMs:899});
+  assert.deepEqual(castPose('magic3',900,phase),{action:'magic3',elapsedMs:0});
+  assert.equal(castPose('magic3',907,phase).elapsedMs,7);
+  assert.equal(visibleAge(prepare,914),914);
+  assert.equal(visibleAge(track,900),0);
+  const launch = {worldX:31,worldY:57,facing:'left'};
+  const moved = {worldX:103,worldY:22,facing:'right'};
+  const row = advanceEffect({id,elapsedMs:880,prepare:phase,facing:'right'},20,launch);
+  const next = advanceEffect(row,160,moved);
+  assert.deepEqual(castPlacement(track,next,moved),{origin:{worldX:31,worldY:57},facing:'left'});
+  assert.equal(castPlacement(prepare,next,moved).facing,'right');
+  assert.equal(castPlacement({},next,moved).origin,moved);
+  assert.equal(castPlacement({},next,moved).facing,'left');
+  assert.equal(visibleAge(particles,1049),null);
+  assert.equal(visibleAge(particles,1050),0);
+  assert.equal(visibleAge(particles,2350),null);
+  assert.equal(visibleAge(track,1880),null);
+  assert.equal(effectSlots(particles,defs).length,1);
+});
+
+test('independent cast copies survive overlap and compact after expiry, including twelve Fire Pillar hits', () => {
+  const id = '12111006';
+  const slots = effectSlots({id,startMs:0,endMs:960},{[id]:{body:{durationMs:840}}});
+  const rows = [{id,elapsedMs:860,facing:'left'},{id,elapsedMs:20,facing:'right'}];
+  assert.deepEqual(slots.map(t=>effectInstance(t,rows)),rows);
+  rows[0].elapsedMs=960;
+  assert.deepEqual(slots.map(t=>effectInstance(t,rows)),[rows[1],undefined]);
+  const hits = effectSlots({id:'hit12101006',slots:6,startMs:0,endMs:2070},{'12101006':{body:{durationMs:1200}}});
+  assert.equal(hits.length,12);
+  const events = hits.map(({id,lane,copy})=>({id,lane,elapsedMs:copy ? 20 : 1220}));
+  assert.deepEqual(hits.map(t=>effectInstance(t,events)),events);
+});
+
+test('Fire Poison Combination follows the original parent in wind-up and flight without re-aiming',()=>{
+  const spec = {mode:'locked',limit:1,range:300,speed:800,top:-28,bottom:-28};
+  const origin = {worldX:0,worldY:0};
+  for (const dir of [1,-1]) {
+    const facing = dir===1?'right':'left';
+    const target = (x,y=0) => ({key:'a',spawnedAt:1,worldX:dir*x,worldY:y,
+      body:{left:dir*x-5,right:dir*x+5,top:y-60,bottom:y-28}});
+    const lock = lockProjectile(spec,origin,facing,{key:'a',spawnedAt:1},[target(250)]);
+    const fire = t => launchProjectile(spec,'2111006',3,facing,origin,lock,[t]);
+    const shot = fire(target(270,-10));
+    assert.deepEqual([shot.worldX,shot.worldY],[70*dir,-38]);
+    const half = advanceProjectile(shot,125,[target(290,-15)]).next;
+    assert.deepEqual([half.worldX,half.worldY],[190*dir,-43]);
+    const bystander = {...target(250),key:'b'};
+    const end = advanceProjectile(half,125,[bystander,target(-10)]);
+    assert.deepEqual(end.impacts.map(t=>t.key),['a']);
+    assert.equal(end.next,null);
+    assert.deepEqual(advanceProjectile(half,125,[bystander]).impacts,[]);
+    const lost = advanceProjectile(shot,20,[bystander]).next;
+    assert.equal(lost?.lock ?? null,null);
+    if (lost) assert.deepEqual(advanceProjectile(lost,250,[target(250)]).impacts,[]);
+    const frame = {...target(270,-10),body:target(220).body};
+    assert.equal(advanceProjectile(shot,20,[frame]).next.worldX,86*dir);
+  }
+});
+
+test('single-target projectiles reach a locked slope target in both directions without retargeting', () => {
+  const spec = {mode:'locked',limit:1,range:300,speed:800,top:-28,bottom:-28};
+  for (const facing of ['left','right']) {
+    const left = facing==='left' ? -160 : 151;
+    const target = {key:'a',spawnedAt:2,worldX:left,worldY:-48,body:{left,right:left+9,top:-55,bottom:-48}};
+    const shot = launchProjectile(spec,'2111006',1,facing,{worldX:0,worldY:0},{key:'a',spawnedAt:2},[target]);
+    const next = advanceProjectile(shot,100,[target]).next;
+    assert.ok(next.worldY < -28);
+    assert.equal(advanceProjectile(next,200,[target]).impacts.length,1);
+    assert.deepEqual(advanceProjectile(next,200,[{...target,spawnedAt:3}]).impacts,[]);
+    assert.equal(advanceProjectile(next,200,[{...target,body:{...target.body,top:0,bottom:50}}]).impacts.length,1);
+  }
+});
+
+test('freeze qualification uses the monster template only, preserving the two-second status clock', () => {
+  for (const [id,boss,expected] of [[8143000,false,false],[5100000,false,false],['3210200',false,true],[100100,false,true],[3210200,true,false]]) {
+    const mob = {hp:25};
+    applyFreeze(mob,2000,boss,id);
+    assert.deepEqual(mob,expected ? {hp:25,freezeMs:2000} : {hp:25});
+  }
+});
+
+test('impact anchors preserve local precision and a cue batch belongs to one cast node', () => {
+  const body = {left:-7, right:8, top:-33, bottom:0};
+  assert.deepEqual(impactAnchor(body,'hit'), {x:0.5,y:-16.5});
+  assert.deepEqual(impactAnchor(body,'status'), {x:0.5,y:-33});
+  assert.equal(impactBatch(1), impactBatch(1,0));
+  assert.notEqual(impactBatch(1,1), impactBatch(1,0));
+  assert.notEqual(impactBatch(1,0), impactBatch(2,0));
+  assert.equal(projectileLifetimeBound({mode:'locked', range:300,speed:800},20),340);
+  assert.equal(projectileLifetimeBound({mode:'piercing', range:400,speed:800},20),500);
+});
+
+import {directedTrace} from '../../src/simulation/movement/directed-trace.mjs';
+import {upwardCandidate} from '../../src/simulation/movement/teleport.mjs';
+import {lockProjectile} from '../../src/simulation/skills/projectile.mjs';
+import {summonPriority} from '../../src/simulation/skills/player-summon.mjs';
+
+test('R2 directed terrain probes separate the reverse upward query, corners and projectile clipping',()=>{
+  const a = {id:1,x1:-10,y1:-70,x2:0,y2:-70,next:2};
+  const b = {id:2,x1:0,y1:-70,x2:10,y2:-70,prev:1};
+  const {trace,y} = upwardCandidate(0,0,-140,[a,b]);
+  assert.equal(y,-140);
+  assert.deepEqual(trace.end,{x:0,y:-70});
+  assert.equal(upwardCandidate(0,0,-140,[a]).y,0);
+  assert.equal(directedTrace(trace.intended,trace.start,[a,b]).clipped,false);
+  assert.equal(directedTrace({x:-6,y:-70},{x:6,y:-70},[a]).clipped,false);
+  const spec = {mode:'locked',limit:1,range:300,speed:800,top:-28,bottom:-28};
+  const origin = {worldX:0,worldY:0};
+  for (const dir of [1,-1]) {
+    const facing = dir > 0 ? 'right' : 'left';
+    const left = dir > 0 ? 151 : -160;
+    const t = {key:'t',spawnedAt:9,worldX:left,worldY:-48,body:{left,right:left+9,top:-55,bottom:-48}};
+    const aim = lockProjectile(spec,origin,facing,{key:'t',spawnedAt:9},[t]);
+    assert.deepEqual(aim.aim.point,{x:155*dir,y:-48});
+    const shoot = (segments,lock=aim) => launchProjectile(spec,'2111006',4,facing,origin,lock,[t],segments);
+    const shot = shoot();
+    assert.equal(shot.worldX,50*dir);
+    assert.equal(advanceProjectile(shot,120,[t]).impacts.length,0);
+    assert.equal(advanceProjectile(shot,140,[t]).impacts.length,1);
+    const wall = x => ({x1:x*dir,x2:x*dir,y1:-28+dir*60,y2:-28-dir*60});
+    const clipped = shoot([wall(90),wall(20)]);
+    assert.equal(clipped.flight.trace.start.x,0);
+    assert.equal(clipped.flight.trace.end.x,20*dir);
+    assert.equal(clipped.lock,null);
+    assert.ok(advanceProjectile(clipped,20,[t]).next);
+    assert.deepEqual(advanceProjectile(clipped,100,[t]),{next:null,impacts:[]});
+    const empty = shoot([],null);
+    assert.equal(empty.flight.trace.end.x,300*dir);
+    assert.deepEqual(advanceProjectile(empty,320,[t]),{next:null,impacts:[]});
+  }
+});
+
+test('R3 summoned priority is exact, capped before scoring, and independent of ordinary poison',()=>{
+  assert.equal(summonPriority('2121003'),summonPriority(2121003));
+  assert.throws(()=>summonPriority('2121003x'));
+  const pick = receivers => stepSummon(summonTicks(null,151).entity,
+    {...summer,spec:{...summer.spec,priority:2121003},receivers}).entity.facing;
+  const three = [victim('x',25),victim('y',44),victim('z',55)];
+  const match = {...victim('p',-95),statusSourceId:2121003};
+  assert.equal(pick([match,...three]),'left');
+  assert.equal(pick([{...match,statusSourceId:2111003},...three]),'right');
+  assert.equal(pick([match,...three,victim('a',-10),victim('b',-20),victim('c',-30)]),'right');
+  const data = {branch:'hit',pos:3,repeat:1,hitAfter:720};
+  assert.deepEqual(impactMetadata(data),{...data,anchorBasis:'main-rect-center'});
+  assert.equal(impactMetadata({branch:'mob',pos:2}).anchorBasis,'main-rect-top');
+  assert.deepEqual(impactAnchor({left:-3,right:7,top:-51,bottom:1},'hit','right'),{x:-2,y:-25});
+});
+
+test('R5 renewal failure pays the old pulse and removes only the expiring source',()=>{
+  for (const id of ['2111003','12111005']) {
+    const initial = stepAreas(null,{receivers:[],placement:{...fog,id}}).state;
+    const checks = [];
+    const {state,pulses} = runArea(4500,{initial,roll:(source,t,check)=>{
+      checks.push([source.id,t.key,check]);
+      return check === 2500 ? 0 : 99;
+    }});
+    assert.deepEqual(checks,[[id,'arm',2500],[id,'arm',4500]]);
+    assert.deepEqual(pulses,[[3500,id,1],[4500,id,1]]);
+    assert.deepEqual(state.statuses,[]);
+  }
+  const mob = {};
+  applyFreeze(mob,2000,false,3210200);
+  advanceFreeze(mob,1980);
+  assert.equal(mob.freezeMs,20);
+  advanceFreeze(mob,20);
+  assert.equal(advanceFreeze(mob,2000),false);
 });

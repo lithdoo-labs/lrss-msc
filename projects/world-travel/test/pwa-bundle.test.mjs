@@ -370,7 +370,7 @@ test("the CLI builds a byte-deterministic installation-bundle v1 payload", async
   assert.equal(summary.executableCount, 2);
   assert.equal(summary.contentCount, expectedContentIdentities().length);
   assert.deepEqual(summary.executableModules, ["subsystems/base.mjs", "subsystems/adventure-map.mjs"]);
-  const gitlink = execFileSync("git", ["-C", repoRootPath, "rev-parse", "HEAD:frameworks/loom-realm"], { encoding: "utf8" }).trim();
+  const gitlink = execFileSync("git", ["-C", repoRootPath, "rev-parse", ":frameworks/loom-realm"], { encoding: "utf8" }).trim();
   assert.match(gitlink, /^[0-9a-f]{40}$/u);
   assert.equal(summary.frameworkSha, gitlink);
 

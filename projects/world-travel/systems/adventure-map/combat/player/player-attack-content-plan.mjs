@@ -30,7 +30,7 @@ export function withFormAttacks(base,plan) {
     skills[id] = {...base.skills[id],...attack};
   }
   const numberLimit = Math.max(8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
-  const extended = freezeDeep({...base,skills,numberLimit,basePolicy:base.policy,compatibilityStamp:plan.stamp,
+  const extended = freezeDeep({...base,skills,numberLimit,hitCapacity:plan.hitCapacity ?? 8,basePolicy:base.policy,compatibilityStamp:plan.stamp,
     policy:{...base.policy,skills:policies}});
   validated.add(extended);
   return extended;

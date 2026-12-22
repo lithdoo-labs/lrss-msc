@@ -1,5 +1,9 @@
 # MSC 三法师与拳手变身实施计划
 
+日常维护采用[精简技能测试计划](../acceptance/skill-test-plan.md)。MG0～MG8 是首次交付的阶段记录，改一个技能无需重跑所有阶段。
+
+**MG8 核验**　现行行为及依据见[三法师逐技能核验](mage-skill-audit.md)。原计划里的建议值和早期方案仅供追溯。两项目的[真机性能问题](../acceptance/mg8-usb-performance.md)尚未关闭。
+
 本计划最初基于 `a5257b7ab`，适用于 World Travel（WT）和 Boss Battle（BB）。MG0～MG7 已接入两个项目。MG7 基于 `b74cf5f23`，三名法师都已开放四个按键。
 
 ## 1. 交付目标
@@ -233,7 +237,7 @@
 - BB 甲板 1、2、4、8、12 只蝙蝠魔对应的输出数字槽为 3、6、7、7、7，拳手单怪保留 5 槽。数字分批绘制，伤害仍在对应模拟步结算。预览关闭后，实测自由市场资源引用从 1,114 增至 1,125 再回到 1,114。
 - 双产品设置页测试复用[按键与朝向检查](../../projects/shared/avatar-presets/mage-browser.mjs)。截图保存在各项目 `.work/settings/<职业>-<朝向>-<按键>.png`。两个项目共核对 48 张画面。另在 WT 以键盘施放瞬移，比对落点与单道光效的位置，并确认已放置的毒雾和火牢不跟随人物。
 - BB 离线运行约 195 秒后，普通变身、超级变身和冰魔兽均保持单一实体，手动取消和再次释放通过。甲板 1 只和 12 只蝙蝠魔两种配置均观察到冰魔兽的攻击和命中特效。小数坐标下，冰魔兽抵达跟随边界后会转入待机。
-- 本轮在本地 Chromium 验收，下方 USB 步骤留作独立设备复核。
+- 本轮在本地 Chromium 验收。随后用 GT78-VN 复核，发现毒雾持续掉帧、瞬移积压和甲板火牢长帧，详见 [USB 复测记录](../acceptance/mg8-usb-performance.md)。
 
 **资源核算**
 
@@ -243,34 +247,12 @@
 - BB 拓展 [skillBudget](../../projects/boss-battle/scripts/skill-budget.mjs)，遍历所有可选职业，覆盖扎昆按需动作、数字资源、飞弹、同时存活的区域或召唤。复核甲板配置改变后伤害数字槽数。验证设置页打开、关闭以及换装取消后的资源释放。
 - 每个产品按现有 512 MiB 上限检查保守安装大小，并报告原项目的警戒预算。优先消除重复纹理、按职业准备与释放、复用贴图和投影节点。不能单纯提高预算或减少有效命中解决峰值问题。
 
-**自动化执行顺序**
+**按交付范围选测**
 
-以下命令从仓库根目录执行。完整源构建依赖本机 WZ 和项目固定解析器。先建 WT，再建 BB。每步检查退出码和失败、跳过数量。
+日常修改运行 `npm run test:mage`，按[测试计划](../acceptance/skill-test-plan.md)补受影响的产品与场景。需要全量验收时按已有 CI 和发布流程执行，复用同一候选的结果。涉及共享组件和两个安装包时，先完成组件生成，再准备 WT 与 BB 的构建输入。只跑一次已包含设置测试的浏览器套件。
 
-```powershell
-npm run build:components
-npm run test:migration
-npm run test:entrypoints:types
-npm run test:presentation
-npm run build --workspace adventure-island
-npm run build --workspace boss-battle
-npm run test:source
-npm run test:source -- --milestones
-npm run test:avatar-presets --workspace adventure-island
-npm run test:settings:browser --workspace adventure-island
-npm run test:world-depth --workspace adventure-island
-npm run test:skill-pwa --workspace adventure-island
-npm run test:render-resources --workspace adventure-island
-npm test --workspace boss-battle
-npm run test:skills:browser --workspace boss-battle
-npm run test:browser --workspace boss-battle
-node --test tests/delivery/pages-coexistence.test.mjs
-git diff --check
-```
-
-将新增的共享用例接入根测试脚本，WT 用例接入[测试列表](../../projects/world-travel/scripts/test-suites.mjs)，BB 新测试文件加入[产品脚本](../../projects/boss-battle/package.json)。在两个项目各增加一个遍历三职业、四按键、双朝向的浏览器用例。用 `test:source` 注入生成的测试输入，避免把缺少本地资料造成的跳过计为通过。产品行为已变更的用例更新预期并保留原版研究对照，不整体重写快照掩盖差异。
-
-**实机验收**
+<details>
+<summary>首次交付或专项验收使用的完整 USB 场景表</summary>
 
 复用[双产品真机流程](avatar-configuration.md)。使用独立测试端口，避免覆盖日常游戏存档。命令中的 adb 指 Android 平台工具，端口被占用时同时更换以下两处。
 
@@ -299,9 +281,11 @@ adb -d reverse tcp:43183 tcp:43183
 
 离线测试前执行 `adb -d reverse --remove tcp:43183`，只撤销本轮创建的转发。重开两个地址并检查 `loomrealmOffline=local`。验收结束后停止本轮预览服务。记录真实设备手动输入、USB 注入标准手柄输入和测试宿主主动触发三类证据。逐帧测试不能替代真实 PWA 中的操作验收。
 
-**交付与回退**
+</details>
 
-- 每阶段提交时附改动范围、可复跑命令、失败和跳过原因。每条验收记录包含提交号、产品、地图 ID、职业、技能、输入、目标实例、预期、实测与证据路径。双产品 × 三职业 × 四键 × 左右朝向共 48 个基本操作组合，另测瞬移上下方向、无效输入和取消路径。
+**完整交付与回退**
+
+- 完整交付时附改动范围、可复跑命令、失败和跳过原因。每条验收记录包含提交号、产品、地图 ID、职业、技能、输入、目标实例、预期、实测与证据路径。双产品 × 三职业 × 四键 × 左右朝向共 48 个基本操作组合，另测瞬移上下方向、无效输入和取消路径。
 - 保留构建摘要、资源预算、旧职业基线、命中事件日志、前后对照图和录像。缺设备时将 USB 项标记为未验证。资料或截图保存在本地验收目录，仓库内只记录必要的数据来源、测试和结论。
 - 若某个预设资源不完整，撤回其清单入口并恢复上一份可用清单与资源包，旧职业照常加载。退回旧版本之前验证其能够识别未知职业并回退到各自默认角色，不覆盖原有速度、跳跃和 BB 设置。共享运行时变更按阶段逆序回退，不能混装不同修订的角色与技能。
 - 完成条件为三个新职业在两个产品全部操作可用，旧职业回归通过，已确认的伤害与开关规则无例外，资源预算、发布失败回滚、离线与真机用例具备可复查结果。远端部署另行安排。

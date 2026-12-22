@@ -15,6 +15,7 @@ const sources = [
   path.join(componentRoot, "..", "..", "rendering", "render-preparation.mjs"),
   path.join(componentRoot, "..", "..", "resources", "decoded-resource-owner.mjs"),
   path.join(componentRoot, "..", "..", "rendering", "paint-coordinator.mjs"),
+  path.join(componentRoot, "..", "..", "rendering", "sprite-surfaces.mjs"),
   path.join(componentRoot, "..", "ms-avatar", "src", "body-presentation.mjs"),
   path.join(componentRoot, "src", "limits.mjs"),
   path.join(componentRoot, "src", "deep-skill.mjs"),

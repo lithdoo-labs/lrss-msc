@@ -20,7 +20,7 @@ const routes = JSON.parse(await readFile(new URL("../content/test-hub/routes.jso
 
 test("Free Market hub PWA installs under its Service Worker, renders 6 NPCs, and completes all 5 city round trips", { timeout: 300_000 }, async (t) => {
   const url = process.env.LOOMREALM_PWA_URL;
-  assert.ok(url?.endsWith("/pwa/world-travel/"), "LOOMREALM_PWA_URL staging scope is required");
+  assert.ok(url?.endsWith("/pwa/v2/world-travel/"), "LOOMREALM_PWA_URL staging scope is required");
 
   const browser = await chromium.launch({ headless: true });
   const diagnostics = [];

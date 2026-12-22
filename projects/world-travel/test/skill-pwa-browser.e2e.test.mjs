@@ -13,9 +13,9 @@ test("canonical PWA: prepared resources survive V/E/Q, retain facing, paint smal
     const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
     await new Promise(done => server.listen(0, '127.0.0.1', done));
     t.after(() => { server.closeAllConnections(); server.close(); });
-    url = 'http://127.0.0.1:' + server.address().port + '/pwa/world-travel/';
+    url = 'http://127.0.0.1:' + server.address().port + '/pwa/v2/world-travel/';
   }
-  assert.ok(url.endsWith("/pwa/world-travel/"));
+  assert.ok(url.endsWith("/pwa/v2/world-travel/"));
   const browser = await chromium.launch({ headless: true });
   try {
     const context = await browser.newContext({ serviceWorkers: "allow", viewport: { width: 900, height: 650 } });

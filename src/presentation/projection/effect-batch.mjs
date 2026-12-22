@@ -1,0 +1,37 @@
+// The caller supplies one uninterrupted, same-depth run of slots from a
+// single track. Other actors, ranks and source clips are never reordered.
+export function batchEffectSlots(patches, frames) {
+  let group = [];
+  function commit() {
+    // CSS applies opacity after compositing, which would change overlaps.
+    if (group.length < 2 || group[0].opacity !== '255') return;
+    const first = group[0];
+    const frame = frames[Number(first['frame-index'])];
+    const x = Math.min(...group.map(a=>Number(a['world-x'])));
+    const y = Math.min(...group.map(a=>Number(a['world-y'])));
+    const offsets = group.map(a=>[Number(a['world-x'])-x,Number(a['world-y'])-y]);
+    if (offsets.some(([dx,dy])=> !Number.isSafeInteger(dx) || !Number.isSafeInteger(dy) ||
+        dx+frame.width>512 || dy+frame.height>384)) return;
+    first['world-x'] = String(x);
+    first['world-y'] = String(y);
+    first.instances = JSON.stringify(offsets);
+    for (let i=1;i<group.length;i++) group[i].visible = 'false';
+  }
+  for (const {attrs:{set:a}} of patches) {
+    if (a.visible !== 'true') continue;
+    a.instances = '[]';
+    const last = group.at(-1);
+    if (last && (group.length === 16 || a.facing !== last.facing ||
+        a.opacity !== last.opacity || a['frame-index'] !== last['frame-index'])) {
+      commit();
+      group = [];
+    }
+    group.push(a);
+  }
+  commit();
+  // Do not publish redundant per-target time, frame or coordinate changes.
+  // A newly visible slot receives the complete set including its offsets.
+  for (const patch of patches) {
+    if (patch.attrs.set.visible === 'false') patch.attrs.set = {visible:'false'};
+  }
+}

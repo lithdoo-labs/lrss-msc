@@ -117,7 +117,7 @@ async function run(label,server,path,work) {
   };
   async function load() {
     if (page.url()!=='about:blank') traces.push(await page.evaluate(()=>window.trace));
-    await page.goto('http://127.0.0.1:'+server.address().port+'/pwa/'+path+'/');
+    await page.goto('http://127.0.0.1:'+server.address().port+'/pwa/v2/'+path+'/');
     await ready(label==='travel'?'200030000':'910000000');
     await press('KeyC');
     await page.evaluate(observe);

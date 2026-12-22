@@ -1,4 +1,4 @@
-import {readInstallation} from './offline-release.mjs';
+
 // Only unsealed World Travel inputs cross runs. Always build the current shell,
 // offline release and source provenance, even for a test-only commit.
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ export function cacheKeys(cwd = root) {
   }
   return {
     resources: key(shared),
-    payload: key([...shared, 'projects/shared/avatar-presets', 'projects/world-travel', 'frameworks/loom-realm', 'msc', 'src',
+    payload: 'v2-' + key([...shared, 'projects/shared/avatar-presets', 'projects/world-travel', 'frameworks/loom-realm', 'msc', 'src',
       'tools', 'package.json', 'package-lock.json', '.github/actions']),
   };
 }
@@ -57,7 +57,7 @@ export async function checkTravelInput(dir, report, pin) {
 
 export async function restage({stagingDir, release, checkout = process.env.WZ_PYTHON_CHECKOUT} = {}) {
   const report = JSON.parse(await readFile(resolve(travel, '.work/source-build/out/source-build.json')));
-  const pin = execFileSync('git', ['rev-parse', 'HEAD:frameworks/loom-realm'], {cwd: root, encoding: 'utf8'}).trim();
+  const pin = execFileSync('git', ['rev-parse', ':frameworks/loom-realm'], {cwd: root, encoding: 'utf8'}).trim();
   await checkTravelInput(travel, report, pin);
   // Battle still imports WZ on every run. Prepare its pinned parser even when
   // Travel's source generator (which normally creates this view) is skipped.
@@ -67,7 +67,7 @@ export async function restage({stagingDir, release, checkout = process.env.WZ_PY
     stagingDir, release, runPayloadBuilder: async ({outputFile}) => ({outputFile}),
   });
   assert.equal(staged.bundleId, report.steps.product.bundleId);
-  assert.equal(createHash('sha256').update(await readInstallation(staged.stagingDir)).digest('hex'), report.steps.product.installation.sha256);
+  assert.deepEqual(staged.distribution, Object.fromEntries(Object.keys(staged.distribution).map(k => [k, report.steps.product.installation[k]])));
   return staged;
 }
 

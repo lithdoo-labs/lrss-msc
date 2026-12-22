@@ -29,7 +29,7 @@ const current=await release(await readInstallation(root),271);
 const {offlineRelease,...core}=JSON.parse(await readFile(join(root,'installation-launch.json'),'utf8'));
 assert.deepEqual(current.launch,core);
 const shell=createGameServer(root);
-const prefix='/pwa/world-travel/';
+const prefix='/pwa/v2/world-travel/';
 let active,interrupt,downloads;
 const server=createServer((req,res)=>{
   const route=new URL(req.url,'http://localhost').pathname;

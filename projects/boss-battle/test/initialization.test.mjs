@@ -17,6 +17,7 @@ import {requestedAction} from '../systems/boss-map/boss/core-action.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../presentation/boss-hud.mjs';
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
+import {mistLayout} from '../../../src/presentation/projection/mist-layout.mjs';
 import {advanceBossAreas, admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
 import {playerBodies} from '../systems/boss-map/skill/loadout.mjs';
 import {advanceSummonPush} from '../systems/boss-map/boss/motion.mjs';
@@ -59,7 +60,7 @@ const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub
 const viewport = {width: 1000, height: 700};
 
 test('three mage spells use one configured hit, including overlapping boss boxes and stale locks', () => {
-  for (const [role, id, deadline, cap] of [['ice-lightning','2211003',900,1],['fire-poison','2111002',300,6],['blaze-wizard','12101006',720,6]]) {
+  for (const [role, id, deadline, cap] of [['ice-lightning','2211003',900,1],['fire-poison','2111002',1200,6],['blaze-wizard','12101006',720,6]]) {
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === role);
     const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
     assert.equal(set.buttons.leftBumper,id);
@@ -77,7 +78,17 @@ test('three mage spells use one configured hit, including overlapping boss boxes
         const cast = admitSkill(initialSkills(),spell,movement,0,pool);
         const receivers = stale ? [{...pool[0],spawnedAt:2},...pool.slice(1)] : pool;
         const combat = {receivers,evaluate:()=>3141};
-        const before = stepSkills(cast,movement,1,deadline-20,requests,combat);
+        const before = stepSkills(cast,movement,1,deadline-20,requests,spell.body.prepare ? {...combat,receivers:pool} : combat);
+        if (spell.body.prepare) {
+          assert.equal(cast.activeCast.locked,undefined);
+          assert.equal(before.activeCast.locked.length,6);
+          const moved = {...movement,worldX:600,facing:'left'};
+          const alternate = stepSkills(cast,moved,1,900,[],combat);
+          assert.deepEqual(alternate.activeCast.locked,[]);
+          assert.equal(alternate.activeCast.facing,'left');
+          assert.equal(alternate.effects[0].castOrigin.worldX,600);
+          assert.equal(alternate.effects[0].endMs,2350);
+        }
         assert.equal(requests.length,0);
         stepSkills(before,{...movement,simulationTimeMs:deadline-20},1,spell.body.durationMs,requests,combat);
         assert.equal(requests.length,1);
@@ -97,9 +108,9 @@ test('MG5 release locks, piercing order and delayed hits use configured damage o
     const spell = set.definitions[id];
     const movement = {worldX:0,worldY:0,facing:'right',grounded:true,simulationTimeMs:0};
     const receivers = Array.from({length:7},(_,i)=>{
-      const worldX = 41+23*i;
+      const worldX = 61+23*i;
       const body = {left:worldX-1,right:worldX+1,top:-60,bottom:0};
-      return {key:'mob'+i,active:true,alive:true,worldX,body,hitBoxes:[body,body],spawnedAt:1};
+      return {key:'mob'+i,active:true,alive:true,worldX,worldY:0,body,hitBoxes:[body,body],spawnedAt:1};
     });
     for (const [stale,immune] of [[true,false],[false,false],[false,true]]) {
       let skills = admitSkill(initialSkills(),spell,movement,0,receivers);
@@ -120,6 +131,32 @@ test('MG5 release locks, piercing order and delayed hits use configured damage o
       assert.ok(!skills.projectile);
     }
   }
+});
+
+test('MG6 authored selectors, density and flight clock remain separate from differential probes', () => {
+  const load = id => JSON.parse(Buffer.from(payload.content.find(e =>
+    e.namespace === 'struct.BossBattleLoadouts' && e.key === id).body,'base64')).set;
+  const ice = load('ice-lightning'), fire = load('fire-poison'), blaze = load('blaze-wizard');
+  assert.equal(ice.definitions['2121005'].summon.priority,2121003);
+  assert.equal(ice.tracks.find(t=>t.id === 'hit2121005').pos,1);
+  const pillar = blaze.tracks.find(t=>t.id === 'hit12101006');
+  assert.deepEqual([pillar.pos,pillar.hitAfter,blaze.definitions['12101006'].nodes[0].atMs],[3,720,720]);
+  for (const t of [...fire.tracks,...blaze.tracks].filter(t=>t.branch === 'mob')) assert.deepEqual([t.pos,t.repeat],[2,1]);
+  const {clip,mist} = fire.tracks.find(t=>t.mist);
+  const origin = {worldX:0,worldY:0};
+  assert.equal(mistLayout(clip.frames,mist,1,origin).length,22);
+  const probe = {...mist,columns:{insetFactor:.5,stepFactor:.8}};
+  for (const worldY of [0,300]) {
+    const sample = mistLayout(clip.frames,probe,1,{...origin,worldY});
+    assert.equal(sample.length,40);
+    assert.deepEqual([...new Set(sample.map(t=>t.x))],[-200,-160,-112,-60,-7,44,88,137,174]);
+    for (const [i,t] of sample.entries()) {
+      const next = sample[i+1];
+      if (t.x === next?.x) assert.equal(next.y,Math.trunc(worldY+t.y+clip.frames[t.first].height*.8)-worldY);
+    }
+  }
+  const speed = fire.definitions['2111006'].projectile.speed;
+  assert.deepEqual([250*1000/speed,250*1.5],[312.5,375]);
 });
 
 test('MG6 fixed zones settle live boss parts once per pulse through the configured evaluator', () => {
@@ -154,6 +191,36 @@ test('MG6 fixed zones settle live boss parts once per pulse through the configur
     assert.deepEqual(hits,[[3500,20],[4500,20]]);
     assert.ok(!initialSkills(null,skills).areas);
   }
+});
+
+test('062 boss projectile stays on a moving part and the summon waits for its own clock', () => {
+  const load = role => JSON.parse(Buffer.from(payload.content.find(e =>
+    e.namespace==='struct.BossBattleLoadouts' && e.key===role).body,'base64')).set.definitions;
+  const spell = load('fire-poison')['2111006'];
+  const movement = {worldX:0,worldY:0,facing:'right',grounded:true,simulationTimeMs:0,contact:{footholdId:1}};
+  const part = x => ({key:'arm',spawnedAt:4,active:true,alive:true,worldX:x,worldY:0,
+    hitBoxes:[{left:x-5,right:x+5,top:-60,bottom:-28},{left:x-20,right:x+20,top:-90,bottom:-65}]});
+  const requests = [];
+  let skills = admitSkill(initialSkills(),spell,movement,0,[part(250)]);
+  for (let t=20;t<=900;t+=20) {
+    const receiver = {...part(290),invincible:t===740};
+    skills = stepSkills(skills,{...movement,simulationTimeMs:t-20},1,20,requests,
+      {receivers:[receiver],evaluate:()=>3012});
+    if (t===640 || t===740) assert.equal(skills.projectile.worldX,t===640 ? 90 : 170);
+  }
+  assert.deepEqual(requests.map(r=>[r.atMs,r.targets[0].key,r.targets[0].damage]),[[900,'arm',[3012]]]);
+  const definitions = load('ice-lightning');
+  const field = {mapId:'200090010',footholdCollisionPlan:{segments:[{id:1,x1:-500,x2:500,y1:0,y2:0,layer:1}]}};
+  const combat = () => ({receivers:[part(40)],evaluate:()=>3012});
+  const hits = [];
+  let state = {...initialSkills(),summon:{id:'2121005',serial:1}};
+  for (let t=20;t<=7140;t+=20) {
+    state = advanceBossAreas(state,definitions,[],combat,1,t,(next,r)=>{
+      hits.push([r.atMs,r.targets[0].damage]);
+      return next;
+    },field,{...movement,layer:1});
+  }
+  assert.deepEqual(hits,[[4120,[3012]],[7140,[3012]]]);
 });
 
 test('MG6 Fire Poison Combination requires a positive impact and never transfers poison to a replacement', () => {

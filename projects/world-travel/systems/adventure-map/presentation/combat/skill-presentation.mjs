@@ -1,3 +1,4 @@
+import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
  * M8.1 skill presentation state. The subsystem owns time and admission.
  * Components only display the nodes this module publishes.
@@ -90,9 +91,13 @@ function attackStarted(state,admission,plan,player) {
   const {wave} = admission;
   const tracks = layers ?? (wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary]);
   for (const {particle, ...track} of tracks) {
+    if (track.anchor === 'snapshot') {
+      track.prepare = plan.specs[admission.skillId].prepare;
+      track.castOrigin = player;
+    }
     if (particle) {
       track.clip = freezeDeep(particleClip(track.clip, particle, state.castSerial));
-      track.origin = player;
+      if (!track.anchor) track.origin = player;
     }
     state.effects.push({ ...track, skillId: admission.skillId,
       ...(wave && {origin:{worldX:wave.originX,worldY:wave.originY}}),
@@ -108,7 +113,7 @@ export function applyAdmission(state,admission,plan,context) {
  * Advance one sample. Wall-clock delta does not move a climbing body.
  * A climb step is the movement step that actually changed world Y.
  */
-export function advancePresentation(state, { deltaMs = 0, climbStepMs = 0, climbing = false } = {}) {
+export function advancePresentation(state, { player, deltaMs = 0, climbStepMs = 0, climbing = false } = {}) {
   const delta = Math.max(0, Math.floor(deltaMs));
   const climbStep = Math.max(0, Math.floor(climbStepMs));
   state.elapsedMs += delta;
@@ -122,8 +127,12 @@ export function advancePresentation(state, { deltaMs = 0, climbStepMs = 0, climb
     state.bodyFade.elapsedMs = Math.min(state.bodyFade.durationMs, state.bodyFade.elapsedMs + delta);
     if (state.bodyFade.elapsedMs === state.bodyFade.durationMs) state.bodyFade = null;
   }
-  for (const effect of state.effects) effect.elapsedMs += delta;
-  state.effects = state.effects.filter((effect) => effect.elapsedMs < effect.durationMs);
+  state.effects = state.effects.map(effect => advanceEffect(effect,delta,player)).filter((effect) => effect.elapsedMs < effect.durationMs);
+  const cast = state.activeCast;
+  if (player && cast?.body.prepare) {
+    const snapshot = castSnapshot(cast.body.prepare,cast.elapsedMs,cast.elapsedMs+delta,player);
+    if (snapshot?.facing) cast.facing = snapshot.facing;
+  }
   advanceActionState(state,delta,climbStep,climbing);
   return state;
 }
@@ -133,7 +142,8 @@ export function nextPresentationDelay(state, locomotionClip) {
   if (state.activeCast) {
     const remain = state.activeCast.body.durationMs - state.activeCast.elapsedMs;
     if (remain > 0) delays.push(remain);
-    const frame = nextClipBoundaryMs(state.activeCast.body.clip, state.activeCast.elapsedMs);
+    const {clip,elapsedMs} = bodyPose(state.activeCast);
+    const frame = nextClipBoundaryMs(clip, elapsedMs);
     if (frame !== null) delays.push(frame);
   } else if (locomotionClip) {
     const frame = nextClipBoundaryMs(locomotionClip, state.locomotionElapsedMs);
@@ -150,21 +160,26 @@ export function nextPresentationDelay(state, locomotionClip) {
   return Math.max(1, Math.min(...delays));
 }
 
+function bodyPose({body, elapsedMs}) {
+  const pose = castPose(body.action, elapsedMs, body.prepare);
+  return {...pose, clip:pose.action === body.action ? body.clip : body.prepare.clip};
+}
+
 export function presentationPhase(state, { locomotion, ropeLadder = false, avatarClip, avatarAction, plan }) {
-  const skillBody = state.activeCast?.body ?? null;
+  const skillBody = state.activeCast && bodyPose(state.activeCast);
   const action = skillBody
     ? skillBody.action
     : (state.activeBody.kind === "morph"
       ? locomotionActionName(locomotion, ropeLadder)
       : (avatarAction ?? "stand1"));
-  const elapsed = skillBody ? state.activeCast.elapsedMs : state.locomotionElapsedMs;
+  const elapsed = skillBody ? skillBody.elapsedMs : state.locomotionElapsedMs;
   const clip = skillBody
     ? skillBody.clip
     : (state.activeBody.kind === "morph" ? activeForm(plan,state.activeBody)?.actions?.[action] : avatarClip);
   const timing = clip ? presentationTimingAttrs(clip, elapsed) : { "frame-index": "0", "elapsed-ms": String(elapsed) };
   const sought = clip ? seekClipPresentation(clip, elapsed) : { frameIndex: 0 };
-  const effects = state.effects.filter(e => !e.startMs || e.elapsedMs >= e.startMs).map((effect) => ({
-    ...effect, timing: presentationTimingAttrs(effect.clip, effect.elapsedMs - (effect.startMs ?? 0)),
+  const effects = state.effects.filter(e => visibleAge(e,e.elapsedMs) !== null).map((effect) => ({
+    ...effect, ...castPlacement(effect,effect), timing: presentationTimingAttrs(effect.clip, visibleAge(effect,effect.elapsedMs)),
   }));
   if (state.transformEffect) effects.push({
     ...state.transformEffect,

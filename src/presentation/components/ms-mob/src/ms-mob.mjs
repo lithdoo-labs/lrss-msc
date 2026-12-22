@@ -1,3 +1,4 @@
+import { mobSurfaces, showSpriteImage } from "../../../rendering/sprite-surfaces.mjs";
 import { getRenderResourceService } from "../../../resources/render-resource-service.mjs";
 import { renderPreparationSuspended } from "../../../rendering/render-preparation.mjs";
 import { createPaintCoordinator } from "../../../rendering/paint-coordinator.mjs";
@@ -12,7 +13,7 @@ export class MsMob extends MobHTMLElement {
     super();
     this._connected = false; this._context = null; this._data = null;
     this._signature = null; this._painted = null; this._lease = null;
-    this._error = null; this._coordinator = createPaintCoordinator(); this._paints = 0;
+    this._error = null; this._coordinator = createPaintCoordinator(); this._paints = this._resizes = this._views = 0;
     if (this.attachShadow) {
       const shadow = this.attachShadow({ mode: "open" });
       const style = document.createElement("style");
@@ -34,6 +35,7 @@ export class MsMob extends MobHTMLElement {
       if (signature === this._signature) return;
       this.cancelRenderPreparation(); this._clear();
       this._data = structuredClone(data);
+      this._surfaces = mobSurfaces(this._data.actions);
       // Scene preparation can retain this list across effect-only mutations.
       this._preparationResources = Object.freeze(collectMobRenderResources(this._data).map(d =>
         Object.freeze({...d, resource: Object.freeze(d.resource), mime: 'image/png'})));
@@ -85,8 +87,8 @@ export class MsMob extends MobHTMLElement {
     if (!this._data) { this._fail(new Error("missing valid Mob data"), "invalid"); return; }
     this.removeAttribute("data-render-error"); this.setAttribute("data-render-state", "loading"); this._schedule();
   }
-  diagnostics() { return { state: this.getAttribute("data-render-state"), paints: this._paints, requests: this._coordinator.requests }; }
-  _clear() { if (this._canvas) this._canvas.width = this._canvas.height = 0; }
+  diagnostics() { return { state: this.getAttribute("data-render-state"), paints: this._paints, resizes: this._resizes, views: this._views, requests: this._coordinator.requests }; }
+  _clear() { if (this._canvas) { showSpriteImage(this._canvas); this._canvas.width = this._canvas.height = 0; } }
   _selection() {
     const attrs = {
       action: this.getAttribute("action"), facing: this.getAttribute("facing"),
@@ -113,6 +115,7 @@ export class MsMob extends MobHTMLElement {
     try {
       const { attrs, frame, mirror } = this._selection();
       this._canvas.style.opacity = String(attrs.opacity / 255);
+      if (this._canvas._spriteImage) this._canvas._spriteImage.style.opacity = this._canvas.style.opacity;
       const previous = this._painted;
       const host = this.parentElement;
       const scene = host?.parentElement;
@@ -139,19 +142,26 @@ export class MsMob extends MobHTMLElement {
       lease.ready.then((bitmap) => {
         if (!this._connected || !this._coordinator.matches(epoch) || this._lease !== lease) return;
         const canvas = this._canvas;
-        const sameSize = canvas.width === frame.width && canvas.height === frame.height;
-        if (canvas.width !== frame.width) canvas.width = frame.width;
-        if (canvas.height !== frame.height) canvas.height = frame.height;
-        if (previous?.left !== left) canvas.style.left = left + "px";
-        if (previous?.top !== top) canvas.style.top = top + "px";
-        const ctx = canvas.getContext("2d");
-        if (sameSize) {
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, frame.width, frame.height);
+        if (showSpriteImage(canvas, bitmap, mirror, left, top)) {
+          this._views++;
+        } else {
+          const {width, height} = this._surfaces.get(frame);
+          const sameSize = canvas.width === width && canvas.height === height;
+          if (!sameSize) this._resizes++;
+          if (canvas.width !== width) canvas.width = width;
+          if (canvas.height !== height) canvas.height = height;
+          if (canvas.style.left !== left + "px") canvas.style.left = left + "px";
+          if (canvas.style.top !== top + "px") canvas.style.top = top + "px";
+          const ctx = canvas.getContext("2d");
+          if (sameSize) {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+          }
+          ctx.imageSmoothingEnabled = false;
+          if (mirror) { ctx.translate(frame.width, 0); ctx.scale(-1, 1); }
+          ctx.drawImage(bitmap, 0, 0); this._paints++;
         }
-        ctx.imageSmoothingEnabled = false;
-        if (mirror) { ctx.translate(frame.width, 0); ctx.scale(-1, 1); }
-        ctx.drawImage(bitmap, 0, 0); this._paints++; this._painted = { frame, mirror, left, top };
+        this._painted = { frame, mirror, left, top };
         if (this.getAttribute("data-render-state") !== "ready") this.setAttribute("data-render-state", "ready");
       }).catch((error) => {
         if (this._connected && this._coordinator.matches(epoch) && this._lease === lease) this._fail(error);

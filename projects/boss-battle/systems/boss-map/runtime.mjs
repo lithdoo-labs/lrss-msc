@@ -1,3 +1,4 @@
+import {castPose} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {summonOrderKey} from '../../../../src/presentation/projection/player-summon.mjs';
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection} from '../../../../src/presentation/projection/scene-projection.mjs';
@@ -116,6 +117,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   function appearance(incoming, movement, skills, action, elapsedMs) {
     const {actions, node} = bodyFor(skills);
     const cast = skills?.activeCast;
+    ({action, elapsedMs} = castPose(action, elapsedMs, cast?.body.prepare));
     const bodyAttrs = {action, facing: cast?.facing ?? movement.facing, ...presentationTimingAttrs(actions[action], elapsedMs)};
     if (skills?.form) bodyAttrs.opacity = String(Math.round(255 * (1 - skills.fadeMs / 500)));
     if (!incoming) return {bodyAttrs};
@@ -170,14 +172,14 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           if (!command || command.kind === 'blocked') continue;
           if (command.kind === 'teleport') {
             if (!policy.canCast || skills.rush) continue;
-            const landing = teleport(movement, intent, command.range, field);
+            const landing = teleport(movement, intent, command.range, field, skills.teleportReadyAt);
             if (!landing) continue;
             previous = movement = landing.movement;
             const id = command.skillId;
             const {endMs} = set.tracks.find(track => track.id === id);
             const flash = {id, facing:movement.facing, elapsedMs:0, endMs};
-            skills = {...skills, serial:skills.serial + 1,
-              effects:[...skills.effects.filter(e => e.id !== id), flash]};
+            skills = {...skills, serial:skills.serial + 1, teleportReadyAt:landing.readyAt,
+              effects:[...skills.effects, flash]};
             sounds.push(skillSound(field, skills, id));
             break;
           }
@@ -219,7 +221,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       }
       const firstRequest = requests.length;
       if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, 20, requests,
-        fighting ? receivers(boss, field.boss) : combat);
+        fighting ? receivers(boss, field.boss) : combat, movement);
       for (let j = firstRequest; fighting && j < requests.length; j++) {
         settle(boss, requests[j], field);
         damageSounds(sounds, boss, requests[j], movement, field.boss, field);

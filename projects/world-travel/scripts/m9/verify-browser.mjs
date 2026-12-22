@@ -127,7 +127,7 @@ try {
     }
     requestAnimationFrame(observe);
   });
-  await page.goto('http://127.0.0.1:' + server.address().port + '/pwa/world-travel/');
+  await page.goto('http://127.0.0.1:' + server.address().port + '/pwa/v2/world-travel/');
   let booting = true;
   const wait = async (map) => {
     try {

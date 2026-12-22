@@ -1,6 +1,7 @@
+import {advanceEffect, castSnapshot} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {stepSummon} from '../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../src/simulation/skills/area-status.mjs';
-import {launchProjectile,advanceProjectile} from '../../../../../src/simulation/skills/projectile.mjs';
+import {lockProjectile,launchProjectile,advanceProjectile} from '../../../../../src/simulation/skills/projectile.mjs';
 import {lockTargets,resolveTargets} from './attack-targets.mjs';
 import {startRush} from './rush-motion.mjs';
 import {PlayerSkillRegistry} from '../../../../../src/simulation/skills/skill-registry.mjs';
@@ -67,6 +68,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   // HP and MP are unrestricted in Boss Battle, including the Roar threshold.
   const serial = state.serial + 1;
   const facing = movement.facing;
+  const {prepare} = skill.body;
   const activeCast = {skill, elapsedMs: 0, body: skill.body, facing, nodeIndex: 0};
   if (skill.targetsAt) {
     const reach = waveReach(segments, movement.worldX, movement.worldY, facing === 'left' ? -1 : 1);
@@ -76,11 +78,14 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   // Lock without rolling damage or starting a reaction. Immunity and life are checked again at release.
   const request = release(activeCast, movement, serial, null, movement.simulationTimeMs);
   activeCast.origin = {worldX: movement.worldX, worldY: movement.worldY};
-  if (receivers && !skill.zone && !skill.summon) activeCast.locked = lockTargets(request, receivers);
+  if (!prepare && receivers && !skill.zone && !skill.summon) activeCast.locked = lockTargets(request, receivers);
+  if (skill.projectile?.mode === 'locked') {
+    activeCast.projectileLock = lockProjectile(skill.projectile,activeCast.origin,facing,activeCast.locked?.[0],receivers);
+  }
   if (skill.id === '5121007' && !activeCast.locked?.length) return state;
   if (skill.form) state = {...state, reuse: {...state.reuse, [skill.id]: skill.body.durationMs + skill.extraReuseMs}};
   return {...state, serial, activeCast, selfStunMs: skill.id === '1311006' ? skill.level.y * 1000 : 0,
-    effects: skill.summon ? state.effects : [...state.effects, {id: skill.id, facing, elapsedMs: 0, endMs: skill.effectEndMs,
+    effects: skill.summon ? state.effects : [...state.effects, {id: skill.id, facing, elapsedMs: 0, ...(prepare && {prepare}), endMs: skill.effectEndMs,
       serial, castOrigin:activeCast.origin,
       ...(activeCast.reach && {origin: activeCast.origin, columns: (activeCast.reach - 30) / 55})}]};
 }
@@ -100,7 +105,7 @@ function release(cast, movement, serial, epoch, tickStart) {
 }
 
 // One release describes an attack request, never a fabricated hit or damage result.
-export function stepSkills(state, movement, epoch, delta, requests, combat) {
+export function stepSkills(state, movement, epoch, delta, requests, combat, player = movement) {
   if (state.form) {
     const reuse = {};
     for (const [id, ms] of Object.entries(state.reuse)) if (ms > delta) reuse[id] = ms - delta;
@@ -109,8 +114,10 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
   if (state.projectile) {
     const shot = state.projectile;
-    const candidates = (combat?.receivers ?? []).filter(t => t.active && t.alive && !t.invincible && !t.fault &&
-      (!t.allowedSkills?.length || t.allowedSkills.includes(shot.id)));
+    // A live parent can move during temporary immunity. resolveTargets checks
+    // damage eligibility on arrival. Piercing still skips immune contacts.
+    const candidates = (combat?.receivers ?? []).filter(t => t.active && t.alive && (shot.lock ||
+      (!t.invincible && !t.fault && (!t.allowedSkills?.length || t.allowedSkills.includes(shot.id)))));
     const {next, impacts} = advanceProjectile(shot, delta, candidates);
     if (impacts.length) {
       const request = {id:shot.id, serial:shot.serial, epoch, nodeIndex:0, facing:shot.facing, lines:1,
@@ -123,6 +130,13 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
   }
   if (!state.activeCast && !state.effects.length) return state;
   const cast = state.activeCast && {...state.activeCast};
+  const snapshot = cast && castSnapshot(cast.body.prepare, cast.elapsedMs, cast.elapsedMs + delta, player);
+  if (snapshot) {
+    cast.facing = snapshot.facing ?? cast.facing;
+    cast.origin = snapshot.origin;
+    const request = release(cast, cast.origin, state.serial, epoch, movement.simulationTimeMs);
+    cast.locked = lockTargets(request, combat?.receivers ?? []);
+  }
   while (cast && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
     const request = release(cast, cast.origin ?? movement, state.serial, epoch, movement.simulationTimeMs);
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
@@ -136,7 +150,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
     if (combat && !cast.locked) cast.locked = lockTargets(request, combat.receivers);
     if (cast.skill.projectile) {
       const projectile = launchProjectile(cast.skill.projectile, request.id, request.serial, cast.facing,
-        cast.origin, cast.locked?.[0]);
+        cast.origin, cast.projectileLock, combat?.receivers);
       state = {...state, projectile};
       cast.nodeIndex++;
       continue;
@@ -152,7 +166,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
     cast.nodeIndex++;
   }
   const body = advanceActionState({activeCast: cast, locomotionElapsedMs: 0}, delta);
-  const effects = state.effects.map(effect => ({...effect, elapsedMs: effect.elapsedMs + delta}))
+  const effects = state.effects.map(effect => advanceEffect(effect, delta, player))
     .filter(effect => effect.elapsedMs < effect.endMs);
   return {...state, activeCast: body.activeCast, effects, remainder: body.locomotionElapsedMs};
 }

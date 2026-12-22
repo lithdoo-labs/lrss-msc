@@ -14,7 +14,7 @@ export function avatarCombatQueries(args) {
         presentation: Object.freeze({sceneEpoch:presentation.sceneEpoch,elapsedMs:presentation.elapsedMs,
           ...(presentation.summon && {summon:Object.freeze({...presentation.summon})}),
           activeBody:Object.freeze({...presentation.activeBody}),morphRemainingMs:presentation.morphRemainingMs}),
-        player:Object.freeze({worldX:fieldState.player.worldX,worldY:fieldState.player.worldY}),
+        player:Object.freeze({worldX:fieldState.player.worldX,worldY:fieldState.player.worldY, facing:movement.facing}),
       });
     },
     contact: state => selectAvatarContactInput({...args,state}),

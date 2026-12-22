@@ -3,37 +3,19 @@ import test from 'node:test';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { installIndexHtml } from '../scripts/pwa/install-shell.mjs';
-import { installationCheckpoints } from '../../../tools/pwa/startup-status.mjs';
 
 const { chromium } = createRequire(
   new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url),
 )('playwright');
 
-const fixture = {
-  content: ['one', 'two', 'one', 'four'].map((value) => ({ body: Buffer.from(value).toString('base64') })),
-};
-
-test('duplicate content cannot count as a later installation checkpoint', () => {
-  const { total, markers } = installationCheckpoints(fixture);
-  assert.equal(total, 4);
-  assert.deepEqual(
-    markers.map((m) => m.count),
-    [1, 2, 4],
-  );
-  assert.deepEqual(
-    markers.map((m) => m.size),
-    [3, 3, 4],
-  );
-});
-
 test('startup shell covers pending bootstrap, readiness, failure and same-origin retry', async (t) => {
   const server = createServer((req, res) => {
     res
       .writeHead(200, { 'content-type': 'text/html' })
-      .end(installIndexHtml(req.url.includes('?progress') ? fixture : undefined));
+      .end(installIndexHtml());
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = `http://127.0.0.1:${server.address().port}/pwa/world-travel/`;
+  const url = `http://127.0.0.1:${server.address().port}/pwa/v2/world-travel/`;
   const browser = await chromium.launch();
   try {
     await t.test(
@@ -97,35 +79,16 @@ test('startup shell covers pending bootstrap, readiness, failure and same-origin
       assert.equal(await panel.count(), 0);
       await page.close();
     });
-    await t.test('Chinese progress follows committed files and skips stale installs', async () => {
+    await t.test('Chinese progress follows V2 marks and waits for runtime readiness', async () => {
       const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 320, height: 520 } });
       await page.route('**/bootstrap.js', (route) =>
         route.fulfill({ contentType: 'text/javascript', body: '' }),
       );
       await page.goto(url + '?progress');
-      // Use the same content-addressed layout as the pinned installer. Keep
-      // the test's files inside this temporary browser context.
-      const write = async (id, text) =>
-        page.evaluate(
-          async ({ id, text }) => {
-            let dir = await navigator.storage.getDirectory();
-            for (const part of ['loomrealm-pwa', 'installations', id, 'objects']) {
-              dir = await dir.getDirectoryHandle(part, { create: true });
-            }
-            const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-            const name =
-              'sha256-' +
-              Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
-            const file = await dir.getFileHandle(name, { create: true });
-            const writer = await file.createWritable();
-            await writer.write(text);
-            await writer.close();
-          },
-          { id, text },
-        );
-      await write('old', 'one');
-      await write('old', 'two');
-      await page.reload();
+      const mark = completed => page.evaluate(n => {
+        performance.mark('pwa-pack-ready', {detail:{completed:n,total:4,downloaded:1048576,resumed:0,copied:2097152}});
+        performance.clearMarks('pwa-pack-ready');
+      }, completed);
       // beta.4 starts preparing the installation after publishing "starting".
       await page.evaluate(() => {
         document.documentElement.dataset.loomrealmProduct = 'starting';
@@ -136,10 +99,10 @@ test('startup shell covers pending bootstrap, readiness, failure and same-origin
         .locator('#adventure-startup-elapsed')
         .filter({ hasText: /0:0[1-9]/ })
         .waitFor({ timeout: 5000 });
-      await write('new', 'one');
+      await mark(1);
       await page.locator('#adventure-startup-meter[value="25"]').waitFor({ timeout: 5000 });
       assert.equal(await page.locator('#adventure-startup-title').innerText(), '正在安装资源');
-      await write('new', 'two');
+      await mark(2);
       await page.locator('#adventure-startup-meter[value="50"]').waitFor({ timeout: 5000 });
       assert.equal(await page.locator('#adventure-startup-percent').innerText(), '50%');
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));

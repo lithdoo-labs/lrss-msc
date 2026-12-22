@@ -224,6 +224,22 @@ function renderImageBytes(resolved, hint) {
   throw renderResourceError("CONTENT_INVALID", "image dimensions unavailable before decode");
 }
 
+// A decoded PNG can back multiple independent DOM sprites. Keep the Blob URL on
+// the existing versioned lease and release it with that entry, including aborts.
+async function decodeMobSprite(blob) {
+  const image = new Image();
+  const url = URL.createObjectURL(blob);
+  image.close = () => URL.revokeObjectURL(url);
+  image.src = url;
+  try {
+    await image.decode();
+    return image;
+  } catch {
+    image.close();
+    return createImageBitmap(blob);
+  }
+}
+
 class RenderResourceService {
   constructor(client, options = {}) {
     this.client = client;
@@ -322,7 +338,12 @@ class RenderResourceService {
         this.decodes++;
         const namespace = entry.resource.namespace;
         this.decodesByNamespace[namespace] = (this.decodesByNamespace[namespace] ?? 0) + 1;
-        bitmap = await (options.decodeBitmap ?? ((blob) => createImageBitmap(blob)))(new Blob([resolved.bytes], { type: mime }));
+        const shared = namespace === "resource.Mob" && mime === "image/png" &&
+          bytes >= 64 * 1024 && bytes <= 512 * 1024 && typeof Image !== "undefined" &&
+          typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
+        const blob = new Blob([resolved.bytes], { type: mime });
+        bitmap = shared ? await decodeMobSprite(blob) :
+          await (options.decodeBitmap ?? (source => createImageBitmap(source)))(blob);
       } finally {
         this.active--;
         this._pump();
@@ -819,6 +840,82 @@ function createPaintCoordinator() {
       return epoch === revision;
     },
   };
+}
+
+// A canvas is allocated on first paint only. These plans hold dimensions, never pixels.
+// Cap padding both absolutely (512 KiB RGBA) and relative to the smallest frame.
+const MAX_REUSABLE_PIXELS = 128 * 1024;
+
+function planSurfaces(frames) {
+  const sizes = [];
+  let box, smallest;
+  for (const frame of frames) {
+    const area = frame.width * frame.height;
+    const width = Math.max(box?.width ?? 0, frame.width);
+    const height = Math.max(box?.height ?? 0, frame.height);
+    if (!box || width * height > MAX_REUSABLE_PIXELS || width * height > 6 * Math.min(smallest, area)) {
+      box = {width: frame.width, height: frame.height};
+      smallest = area;
+    } else {
+      box.width = width;
+      box.height = height;
+      smallest = Math.min(smallest, area);
+    }
+    sizes.push(box);
+  }
+  return sizes;
+}
+
+// Adjacent poses of similar dimensions can use the same capacity across actions.
+// Do not let a single unusually large action inflate all other poses.
+function mobSurfaces(actions) {
+  const result = new WeakMap();
+  const groups = new Map();
+  for (const {frames} of Object.values(actions)) {
+    const sizes = planSurfaces(frames);
+    for (const [i, frame] of frames.entries()) {
+      const box = sizes[i];
+      result.set(frame, box);
+      const group = Math.ceil(box.width / 32) + '/' + Math.ceil(box.height / 32);
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(frame);
+    }
+  }
+  for (const frames of groups.values()) {
+    const first = result.get(frames[0]);
+    if (frames.every(frame => result.get(frame) === first)) continue;
+    const sizes = planSurfaces(frames);
+    if (sizes[0] === sizes.at(-1)) frames.forEach(frame => result.set(frame, sizes[0]));
+  }
+  return result;
+}
+
+// Keep one image element per instance and reuse its decoded source across
+// instances. The canvas remains available for small frames and atlas crops.
+function showSpriteImage(canvas, bitmap, mirror, left, top) {
+  if (!bitmap?.src) {
+    if (canvas._spriteImage) {
+      canvas._spriteImage.remove();
+      canvas._spriteImage = null;
+      canvas.style.visibility = "";
+    }
+    return false;
+  }
+  let image = canvas._spriteImage;
+  if (!image) {
+    image = canvas._spriteImage = document.createElement("img");
+    image.alt = "";
+    image.style.cssText = "position:absolute;image-rendering:pixelated;pointer-events:none";
+    canvas.after(image);
+    canvas.style.visibility = "hidden";
+  }
+  if (image.src !== bitmap.src) image.src = bitmap.src;
+  image.style.left = left + "px";
+  image.style.top = top + "px";
+  image.style.transform = mirror ? "scaleX(-1)" : "";
+  image.style.opacity = canvas.style.opacity;
+  image.style.display = canvas.style.display;
+  return true;
 }
 
 /** A body can be decoded asynchronously; its fade starts after its first paint. */
@@ -1632,12 +1729,17 @@ function validateMorphData(data) {
 // A particle effect references disjoint subclips in one retained frame table.
 // Bound its composite surface before the renderer allocates a canvas.
 function particleBounds({particles, frames}) {
-  const {sprites, serial} = particles;
+  const {sprites, serial, mist} = particles;
+  if (mist !== undefined && (mist !== true || frames.some(f => !f.durationMs))) fail('invalid mist timing');
   integer(serial, "particle serial", 0, Number.MAX_SAFE_INTEGER);
   if (!Array.isArray(sprites) || !sprites.length || sprites.length > 256) fail("invalid particle count");
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   let previous = 0;
-  for (const {at, first, end, x, y} of sprites) {
+  for (const {at, first, end, x, y, phaseMs} of sprites) {
+    if (mist) {
+      integer(phaseMs, 'mist phase', 0, SKILL_VISUAL_LIMITS.maxDurationMs);
+      if (at !== 0 || end !== first+1) fail('invalid mist variant');
+    }
     previous = integer(at, "particle start", previous, SKILL_VISUAL_LIMITS.maxDurationMs);
     integer(first, "particle first", 0, frames.length - 1);
     integer(end, "particle end", first + 1, frames.length);
@@ -1668,6 +1770,12 @@ function validateEffectData(data) {
   }
   clip(data.clip, "clip", true);
   if (data.clip.particles !== undefined) particleBounds(data.clip);
+  if (data.clip.fixedSurface !== undefined) {
+    const {frames, particles, fixedSurface} = data.clip;
+    if (fixedSurface !== true || particles || frames.some(f=>f.width>438 || f.height>309)) {
+      fail('fixed effect surface exceeds reviewed 438x309 budget');
+    }
+  }
   if (measureJsonBytes(data) > SKILL_VISUAL_LIMITS.maxDataBytes) fail("ms-effect data budget exceeded");
   return data;
 }
@@ -1691,6 +1799,7 @@ function validateMorphAttrs(attrs, data) {
 function validateEffectAttrs(attrs, data) {
   const allowed = ["elapsed-ms", "facing", "frame-index", "stack-rank", "visible", "world-x", "world-y"];
   if (attrs?.opacity !== undefined) allowed.push('opacity');
+  if (attrs?.instances !== undefined) allowed.push('instances');
   if (!attrs || Object.keys(attrs).sort().join() !== allowed.sort().join()) fail("ms-effect attrs are not the closed set");
   if (attrs.visible !== "true" && attrs.visible !== "false") fail("ms-effect visible is invalid");
   if (attrs.facing !== "left" && attrs.facing !== "right") fail("ms-effect facing is invalid");
@@ -1707,7 +1816,20 @@ function validateEffectAttrs(attrs, data) {
   const opacity = attrs.opacity === undefined ? 255 : Number(attrs.opacity);
   if ((attrs.opacity !== undefined && (typeof attrs.opacity !== 'string' || !/^(0|[1-9][0-9]*)$/u.test(attrs.opacity)))
     || !Number.isInteger(opacity) || opacity < 0 || opacity > 255) fail('ms-effect opacity is invalid');
-  return { facing: attrs.facing, frameIndex, elapsedMs: elapsed, visible: attrs.visible === "true", opacity };
+  let instances;
+  if (attrs.instances !== undefined) {
+    if (typeof attrs.instances !== 'string' || attrs.instances.length > 512 || data.clip.particles) fail('invalid effect instances');
+    try { instances = JSON.parse(attrs.instances); } catch { fail('invalid effect instances'); }
+    if (!Array.isArray(instances) || instances.length > 16) fail('invalid instance count');
+    const {width,height} = data.clip.frames[frameIndex];
+    for (const pair of instances) {
+      if (!Array.isArray(pair) || pair.length !== 2) fail('invalid effect offset');
+      integer(pair[0],'instance x',0,512-width);
+      integer(pair[1],'instance y',0,384-height);
+    }
+  }
+  return { facing: attrs.facing, frameIndex, elapsedMs: elapsed, visible: attrs.visible === "true", opacity,
+    ...(instances?.length && {instances}) };
 }
 
 /** Closed Paint Unit contract. No combat rules or random values enter Render. */
@@ -2171,7 +2293,6 @@ function placement(frame, facing, sourceFacing) {
 
 // Reserve at most 512 KiB of RGBA pixels for a shared clip size. Very small
 // frames keep their own size instead of clearing a mostly empty large surface.
-const MAX_REUSABLE_PIXELS = 128 * 1024;
 function clipSurface(clip) {
   if (!clip || clip.particles || clip.frames.length < 2) return null;
   let width = 0, height = 0;
@@ -2179,7 +2300,7 @@ function clipSurface(clip) {
     width = Math.max(width, frame.width);
     height = Math.max(height, frame.height);
   }
-  return width * height <= MAX_REUSABLE_PIXELS ? { width, height } : null;
+  return clip.fixedSurface || width * height <= MAX_REUSABLE_PIXELS ? { width, height } : null;
 }
 
 // Resizing resets both the backing store and transform. Reused surfaces
@@ -2202,6 +2323,18 @@ function prepareSurface(canvas, width, height, replace = false) {
 // All coordinates are relative to one fixed world anchor. Draw in spawn order.
 // Return the next actual frame change so elapsed-only ticks can skip painting.
 function drawParticles(context, clip, box, elapsed, bitmaps) {
+  if (clip.particles.mist) {
+    for (const {first, x, y, phaseMs} of clip.particles.sprites) {
+      const {origin, width, height, durationMs, sourceX = 0, sourceY = 0} = clip.frames[first];
+      const phase = (elapsed + phaseMs) % (durationMs * 2);
+      const rise = Math.min(phase, durationMs*2 - phase);
+      context.globalAlpha = Math.round(128 + 127 * rise / durationMs) / 255;
+      context.drawImage(bitmaps[first], sourceX, sourceY, width, height,
+        x - origin[0] - box.left, y - origin[1] - box.top, width, height);
+    }
+    context.globalAlpha = 1;
+    return elapsed + 1;
+  }
   let next = Infinity;
   for (const sprite of clip.particles.sprites) {
     let boundary = sprite.at;
@@ -2233,6 +2366,7 @@ class SkillSprite extends HTMLElementBase {
     this._leaseToken = null;
     this._leaseHost = null;
     this._hasPaint = false;
+    this._draws = this._resizes = this._opacityChanges = 0;
     if (typeof this.attachShadow === "function") {
       const shadow = this.attachShadow({ mode: "open" });
       const style = document.createElement("style");
@@ -2285,7 +2419,7 @@ class SkillSprite extends HTMLElementBase {
     this._hasPaint = false;
     this._effectPreparation = null;
     if (this._kind === "effect") {
-      if (this._canvas) this._canvas.width = this._canvas.height = 0;
+      if (this._canvas) { showSpriteImage(this._canvas); this._canvas.width = this._canvas.height = 0; }
     }
   }
 
@@ -2299,7 +2433,10 @@ class SkillSprite extends HTMLElementBase {
   receiveRenderData(data) {
     try {
       this._data = this._kind === "morph" ? validateMorphData(data) : validateEffectData(data);
-      this._surface = clipSurface(data.clip);
+      const clip = this._data.clip;
+      this._surface = clipSurface(clip);
+      this._segments = clip && !clip.particles && !clip.fixedSurface &&
+        clip.frames[0]?.resource.key.startsWith("mob/") ? planSurfaces(clip.frames) : null;
       this._particleBox = data.clip?.particles ? particleBounds(data.clip) : null;
       this._nextParticleMs = 0;
       this._retainResources();
@@ -2334,7 +2471,7 @@ class SkillSprite extends HTMLElementBase {
     if (oldValue === newValue) return;
     if (name === "opacity") {
       this._syncOpacity();
-      if (this._kind === 'effect' && this._data) { this._coordinator.invalidate(); this._schedule(); }
+      // CSS opacity does not change pixels. Preserve an in-flight first paint.
       return;
     }
     if (name === "elapsed-ms") {
@@ -2356,6 +2493,7 @@ class SkillSprite extends HTMLElementBase {
     return Object.freeze({
       state: this.getAttribute("data-render-state"),
       paintRequests: this._coordinator.requests,
+      draws: this._draws, resizes: this._resizes, opacityChanges:this._opacityChanges,
       cache: this._resources?.diagnostics() ?? null,
     });
   }
@@ -2365,6 +2503,7 @@ class SkillSprite extends HTMLElementBase {
     if (!changed || changed === "visible") {
       const display = this.getAttribute("visible") === "false" ? "none" : "block";
       if (this._canvas.style.display !== display) this._canvas.style.display = display;
+      if (this._canvas._spriteImage) this._canvas._spriteImage.style.display = display;
       if (changed) return;
     }
     // Private stylesheet starts with :host. Render owns the host attribute set.
@@ -2404,7 +2543,9 @@ class SkillSprite extends HTMLElementBase {
     const raw = this.getAttribute("opacity");
     const value = raw === null || raw.trim() === "" ? 255 : Number(raw);
     const opacity = Number.isFinite(value) ? Math.min(255, Math.max(0, value)) : 255;
+    this._opacityChanges++;
     this._canvas.style.opacity = String(opacity / 255);
+    if (this._canvas._spriteImage) this._canvas._spriteImage.style.opacity = this._canvas.style.opacity;
   }
 
   _schedule() {
@@ -2427,6 +2568,7 @@ class SkillSprite extends HTMLElementBase {
       return { frame: action.frames[attrs.frameIndex], facing: attrs.facing, sourceFacing: action.sourceFacing, action: attrs.action };
     }
     const attrs = validateEffectAttrs({
+      ...(this.getAttribute('instances') !== null && {instances:this.getAttribute('instances')}),
       "world-x": this.getAttribute("world-x"),
       "world-y": this.getAttribute("world-y"),
       "stack-rank": this.getAttribute("stack-rank"),
@@ -2436,7 +2578,7 @@ class SkillSprite extends HTMLElementBase {
       "elapsed-ms": this.getAttribute("elapsed-ms"),
       opacity: this.getAttribute("opacity") ?? "255",
     }, this._data);
-    return { frame: this._data.clip.frames[attrs.frameIndex], facing: attrs.facing, sourceFacing: this._data.clip.sourceFacing };
+    return { frame: this._data.clip.frames[attrs.frameIndex], surface: this._segments?.[attrs.frameIndex], facing: attrs.facing, sourceFacing: this._data.clip.sourceFacing, instances:attrs.instances };
   }
 
   _paint(epoch) {
@@ -2458,7 +2600,10 @@ class SkillSprite extends HTMLElementBase {
     const resources = this._resources;
     const commit = (bitmap) => {
       if (!this._coordinator.matches(epoch) || !this._connected) return;
+      const {width, height} = this._canvas;
       this._draw(selection, bitmap);
+      this._draws++;
+      if (this._canvas.width !== width || this._canvas.height !== height) this._resizes++;
       this._hasPaint = true;
       if (this.getAttribute("data-render-state") !== "ready") this.setAttribute("data-render-state", "ready");
       if (this._kind === "morph") publishBodyReady(this, this._data?.presentation);
@@ -2511,8 +2656,27 @@ class SkillSprite extends HTMLElementBase {
     if (!bitmap || bitmap.width < sourceX + width || bitmap.height < sourceY + height) {
       throw new TypeError("unavailable effect bitmap");
     }
-    const size = this._surface;
-    if (size && size.width * size.height <= 4 * width * height) {
+    const standalone = !selection.instances && !sourceX && !sourceY &&
+      width === bitmap.width && height === bitmap.height && selection.surface;
+    if (showSpriteImage(this._canvas, standalone && bitmap, box.mirror, box.left, box.top)) return;
+    if (selection.instances) {
+      const offsets = selection.instances;
+      const w = width + Math.max(...offsets.map(o=>o[0]));
+      const h = height + Math.max(...offsets.map(o=>o[1]));
+      // Grow only in 64px buckets. Clear old positions, including padding.
+      box.width = Math.max(Math.ceil(w/64)*64, Math.min(this._canvas.width,512));
+      box.height = Math.max(Math.ceil(h/64)*64, Math.min(this._canvas.height,384));
+      const ctx = prepareSurface(this._canvas,box.width,box.height);
+      for (const [dx,dy] of offsets) {
+        if (box.mirror) ctx.setTransform(-1,0,0,1,dx+width,dy);
+        else ctx.setTransform(1,0,0,1,dx,dy);
+        ctx.drawImage(bitmap,sourceX,sourceY,width,height,0,0,width,height);
+      }
+      this._placeCanvas(box);
+      return;
+    }
+    const size = selection.surface ?? this._surface;
+    if (size && (selection.surface || size.width * size.height <= 4 * width * height)) {
       box.width = size.width;
       box.height = size.height;
     }
@@ -2556,7 +2720,7 @@ class MsMorph extends SkillSprite {
 
 class MsEffect extends SkillSprite {
   static get observedAttributes() {
-    return ["world-x", "world-y", "stack-rank", "visible", "facing", "frame-index", "elapsed-ms", "opacity"];
+    return ["world-x", "world-y", "stack-rank", "visible", "facing", "frame-index", "elapsed-ms", "opacity", "instances"];
   }
 
   constructor() {

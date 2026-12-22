@@ -1,5 +1,7 @@
 # 验收证据索引
 
+[MG8 真机性能记录](../mg8-usb-performance.md)及[35 个 USB 采样窗口](mg8-usb-frames.csv)对应版本 `b8afbd68f`。
+
 本轮目录迁移的[最终验收记录](../m1-m8-acceptance.md)和[机器可读 CI 摘要](m1-m8-ci.json)记录提交身份、测试统计、补验及产物 SHA-256。
 
 [历史原件](../../../lrss-msc/evidence/)按原相对路径保存，便于复核旧提交中的哈希、差分脚本和截图。请按记录中的提交和工具版本复验。
@@ -8,3 +10,5 @@
 - [地图生命周期](../../../lrss-msc/MAP-LIFECYCLE-20261212.md)、[传送准备](../../../lrss-msc/PORTAL-PREPARATION-20261212.md)和[宿主交接](../../../lrss-msc/TRANSFER-HOST-20261212.md)
 - [Actor 写入](../../../lrss-msc/ACTOR-WRITES-20261212.md)、[战斗状态](../../../lrss-msc/COMBAT-STATE-20261212.md)和[PWA 启动](../../../lrss-msc/PWA-STARTUP-20261212.md)
 - [当前目录迁移进度](../../architecture/migration-progress.md)和[兼容合同](../../architecture/compatibility-contract.md)
+
+[持续区域复测](../mage-area-repair.md)的 [分窗口帧率](mage-area-usb.csv) 与 [72 次输入时间线](mage-area-input.csv) 对应 2026-12-22 工作区构建。ord 为先短按，rev 为先长按。每组页面时钟从采样开始计时，单位为毫秒。crowd 两项目接敌密度不同。

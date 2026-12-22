@@ -1,3 +1,4 @@
+import {impactBatch} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {combatGain} from '../../../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
 import {combatMobPosition} from '../../combat/mob/mob-combat-state.mjs';
 import {audioWarning} from './scene-audio.mjs';
@@ -16,8 +17,9 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, incomin
     const deaths = outgoing?.settlements?.filter(s => s.lethal) ?? [];
     const played = new Set();
     for (const hit of outgoing?.outcomes ?? []) {
-      if (hit.kind === 'damage' && hit.amount > 0 && !played.has(hit.skillId)) {
-        played.add(hit.skillId);
+      const batch = hit.skillId + ':' + impactBatch(hit.castSerial, hit.nodeIndex);
+      if (hit.kind === 'damage' && hit.amount > 0 && !played.has(batch)) {
+        played.add(batch);
         const cue = sound.cue('skill', 'player', 'hit' + hit.skillId, hit.eventId);
         if (cue) cues.push(cue);
       }

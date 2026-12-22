@@ -14,10 +14,10 @@
 import { decodePng, encodePng, paintIcon as paintProductIcon } from "../../../../tools/pwa/product-icon.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { readInstallation } from "../../../../tools/pwa/offline-release.mjs";
 import { startupStatusHtml } from "../../../../tools/pwa/startup-status.mjs";
 
-export const INSTALL_BASE_PATH = "/pwa/world-travel/";
+import {productScope} from "../../../../tools/pwa/product-scope.mjs";
+export const INSTALL_BASE_PATH = productScope("world-travel");
 export const INSTALL_NAME = "Adventure Island";
 export const INSTALL_SHORT_NAME = "Adventure";
 export const INSTALL_DISPLAY = "fullscreen";
@@ -75,21 +75,8 @@ export function installIndexHtml(bundle) {
   ].join("\n");
 }
 
-async function stagedBundle(stagingDir) {
-  try {
-    return JSON.parse(await readFile(join(stagingDir, "installation-bundle.json"), "utf8"));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-  const launch = await readFile(join(stagingDir, "installation-launch.json"), "utf8").catch(error => {
-    if (error.code !== "ENOENT") throw error;
-  });
-  if (launch && JSON.parse(launch).offlineRelease) return JSON.parse(await readInstallation(stagingDir));
-}
-
 /** Write manifest.json, both icons, and the page that links them. */
 export async function writeInstallShell(stagingDir, bundle) {
-  bundle ??= await stagedBundle(stagingDir);
   const manifest = installManifest();
   await writeFile(join(stagingDir, "bootstrap.js"), await readFile(new URL("../../../../tools/pwa/product-bootstrap.mjs", import.meta.url)));
   await writeFile(join(stagingDir, INSTALL_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
@@ -105,7 +92,6 @@ export async function writeInstallShell(stagingDir, bundle) {
 /** Fail unless the staging page is an installable fullscreen app. */
 export async function assertInstallShell(stagingDir, bundle) {
   const html = await readFile(join(stagingDir, "index.html"), "utf8");
-  bundle ??= await stagedBundle(stagingDir);
   if (html !== installIndexHtml(bundle)) throw new Error("index.html is not the Adventure Island install shell");
   const manifest = JSON.parse(await readFile(join(stagingDir, INSTALL_MANIFEST), "utf8"));
   const expected = installManifest();

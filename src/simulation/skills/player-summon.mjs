@@ -3,6 +3,9 @@ import {footholdYAtX} from '../movement/foothold-collision-plan.mjs';
 
 // Follow distances and walking speed are project tuning. The authored clock
 // and attack rectangle come from summon/attack1, independent of player actions.
+// 062 0067BA26 / 00653317. The active Ice Beast branch requires > 3000 ms
+// since creation or attack start, independent of the current pose.
+const ATTACK_INTERVAL_MS = 3000;
 const STEP = 20, OFFSET = 64, STRIDE = 3, LEASH = 300;
 const permitted = (segment,mapId) => segment.x1 < segment.x2 &&
   !(String(mapId) === '200090010' && segment.id === 19);
@@ -23,6 +26,23 @@ function distance(entity,box,facing,range) {
   return Math.hypot(Math.max(0,box.left-x,x-box.right),Math.max(0,box.top-y,y-box.bottom));
 }
 
+export function summonPriority(raw) {
+  if (raw == null) return 0;
+  const id = String(raw);
+  if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(Number(id))) throw new TypeError('Invalid summon priority');
+  return Number(id);
+}
+
+// 005D53ED: compare source matches within the capped group before headcount.
+function score(group, spec) {
+  let matches = 0;
+  const count = Math.min(group.length,spec.mobCount);
+  if (spec.priority) for (let i=0; i<count; i++) {
+    if (group[i].priorityMatch) matches++;
+  }
+  return matches * 65536 + count;
+}
+
 function candidates(entity,spec,receivers,facing) {
   const selected = new Map();
   for (const t of receivers) {
@@ -30,7 +50,8 @@ function candidates(entity,spec,receivers,facing) {
         (t.allowedSkills?.length && !t.allowedSkills.includes(entity.id))) continue;
     const d = Math.min(...(t.hitBoxes ?? [t.body]).map(b=>distance(entity,b,facing,spec.range)));
     if (d < (selected.get(t.key)?.distance ?? Infinity)) {
-      selected.set(t.key,{key:t.key,spawnedAt:t.spawnedAt,distance:d});
+      selected.set(t.key,{key:t.key,spawnedAt:t.spawnedAt,distance:d,
+        ...(spec.priority && t.statusSourceId === spec.priority && {priorityMatch:true})});
     }
   }
   return [...selected.values()].sort((a,b)=>a.distance-b.distance || (a.key < b.key ? -1 : 1));
@@ -71,9 +92,10 @@ export function stepSummon(previous,{toggle,spec,player,segments,mapId,receivers
   }
   if (!previous || previous.serial !== toggle.serial || previous.action === 'die') {
     const spot = beside(player,segments,mapId);
-    return {entity:spot && pose({...toggle,...spot,facing:player.facing,ownerX:player.worldX,round:0},'summoned')};
+    return {entity:spot && pose({...toggle,...spot,facing:player.facing,ownerX:player.worldX,round:0,attackAgeMs:0},'summoned')};
   }
-  let entity = {...previous,elapsedMs:previous.elapsedMs+STEP,ownerX:player.worldX};
+  let entity = {...previous,elapsedMs:previous.elapsedMs+STEP,ownerX:player.worldX,
+    attackAgeMs:previous.attackAgeMs+STEP};
   if (Math.abs(player.worldX-previous.ownerX) >= 120 || Math.abs(player.worldX-entity.worldX) > LEASH ||
       (player.footholdId != null && (player.layer !== entity.layer || Math.abs(player.worldY-entity.worldY)>80))) {
     const spot = beside(player,segments,mapId);
@@ -93,11 +115,12 @@ export function stepSummon(previous,{toggle,spec,player,segments,mapId,receivers
     if (entity.elapsedMs < duration) return {entity};
     entity = pose(entity,'stand');
   } else entity.elapsedMs %= duration;
+  if (entity.attackAgeMs <= ATTACK_INTERVAL_MS) return {entity:follow(entity,player,segments,mapId)};
   const facing = entity.facing, opposite = facing === 'left' ? 'right' : 'left';
   const front = candidates(entity,spec,receivers,facing), back = candidates(entity,spec,receivers,opposite);
   if (front.length || back.length) {
-    const turn = back.length > front.length;
-    return {entity:{...pose(entity,'attack1'),facing:turn ? opposite : facing,round:entity.round+1,
+    const turn = score(back,spec) > score(front,spec);
+    return {entity:{...pose(entity,'attack1'),attackAgeMs:0,facing:turn ? opposite : facing,round:entity.round+1,
       targets:(turn ? back : front).slice(0,spec.mobCount)}};
   }
   return {entity:follow(entity,player,segments,mapId)};

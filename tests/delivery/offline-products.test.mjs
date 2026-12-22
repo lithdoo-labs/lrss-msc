@@ -16,17 +16,14 @@ import {writeShell} from '../../projects/boss-battle/scripts/shell.mjs';
 const {chromium} = createRequire(new URL('../../frameworks/loom-realm/package.json', import.meta.url))('playwright');
 const {products} = JSON.parse(await readFile('delivery/products.json'));
 
-// An on-disk Chromium profile flushes thousands of OPFS objects during a
-// full install. Observe only successful closes, never skip a write or readback.
+// Observe verified V2 packs, including resumed and locally copied packs.
 function observeInstallationWrites() {
-  const close = FileSystemWritableFileStream.prototype.close;
-  let count = 0;
-  FileSystemWritableFileStream.prototype.close = async function(...args) {
-    const result = await close.apply(this, args);
-    count++;
-    return result;
-  };
-  Object.defineProperty(window, '__deliveryWrites', {get: () => count});
+  window.__deliveryWrites = 0;
+  new PerformanceObserver(list => {
+    for (const mark of list.getEntriesByName('pwa-pack-ready')) {
+      window.__deliveryWrites = mark.detail.completed;
+    }
+  }).observe({type:'mark'});
 }
 
 async function waitForGame(page, mode, label, start) {
@@ -41,7 +38,7 @@ async function waitForGame(page, mode, label, start) {
           document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready' &&
           document.querySelectorAll('ms-npc[data-render-state=ready]').length === 6) return 'settled';
       return window.__deliveryWrites >= checkpoint && window.__deliveryWrites;
-    }, {mode, checkpoint: writes + 1024}, {timeout: 300000, polling: 250});
+    }, {mode, checkpoint: writes + 16}, {timeout: 300000, polling: 250});
     const result = await handle.jsonValue();
     await handle.dispose();
     if (result === 'settled') return;
@@ -59,12 +56,11 @@ async function variants(product, root) {
   const {offlineRelease: {release, appId, generation}, bundleId} = await read(initial, 'installation-launch.json');
   const serve = dir => (world ? worldServer : bossServer)(dir).listeners('request')[0];
   const {bundleId: original, ...payload} = JSON.parse(await readInstallation(initial));
-  const parts = dir => read(dir, 'lr-bundle-parts-v1.json').then(index => index.hashes.length);
+  const hashes = async dir => new Set((await read(dir, 'installation-index.json')).packs.map(pack => pack.hash));
   assert.equal(original, bundleId);
   const bundlePath = join(root, id + '.json');
   await writeFile(bundlePath, JSON.stringify(payload));
-  // Match production: every release is built into a fresh directory. Sealing
-  // consumes the whole bundle, so never publish another sequence over it.
+  // Match production: every release is built into a fresh directory. Never reseal an already published sequence.
   async function publish(name, offset, updatedShell = false) {
     const build = await buildPwaBundle({appId, basePath, bundlePath, outputDir: join(root, id + '-' + name)});
     assert.equal(build.generation, generation);
@@ -86,7 +82,10 @@ async function variants(product, root) {
   entry.contentVersion = 'sha256:' + createHash('sha256').update(entry.source).digest('hex');
   await writeFile(bundlePath, JSON.stringify(payload));
   const next = await publish('next', 2);
-  return {id, basePath, release, counts: {initial: await parts(initial), next: await parts(next)},
+  const originalPacks = await hashes(initial);
+  const changed = [...await hashes(next)].filter(h => !originalPacks.has(h));
+  assert.ok(changed.length > 0 && changed.length < originalPacks.size);
+  return {id, basePath, release, counts: {initial: originalPacks.size, next: changed.length},
     initial: serve(initial), shell: serve(shell), next: serve(next), conflict: serve(conflict), rollback: serve(rollback)};
 }
 
@@ -95,13 +94,13 @@ test('both installed games survive outages, interrupted upgrades and forward-num
   const profile = join(root, 'profile');
   let context, version = 'initial', interrupt = false, downloads = 0, attempts = 0;
   const games = [];
-  const isPart = url => /\/lr-part-[0-9a-f]{64}\.bin$/.test(url);
+  const isPart = url => /\/packs\/[0-9a-f]{64}\.bin$/.test(url);
   const server = createServer((req, res) => {
     const game = games.find(g => req.url.startsWith(g.basePath));
     if (!game) return res.writeHead(404).end();
     if (isPart(req.url)) {
       downloads++;
-      if (interrupt) return res.writeHead(200, {'Content-Type':'application/octet-stream'}).end('cut');
+      if (interrupt) return res.writeHead(503).end('interrupted');
     }
     game[version](req, res);
   });
@@ -159,7 +158,7 @@ test('both installed games survive outages, interrupted upgrades and forward-num
         assert.equal(state.status, 'failed');
         assert.ok(!state.epoch);
         if (interrupt) {
-          assert.match(state.failure, /PWA bundle retries exhausted/);
+          assert.match(state.failure, /PWA download retries exhausted/);
           assert.ok(await page.locator('[data-map-startup] a[href$="?lr-local=1"]').isVisible());
         } else {
           assert.equal(response.status(), 503);

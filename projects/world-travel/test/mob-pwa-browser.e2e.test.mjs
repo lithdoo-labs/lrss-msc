@@ -15,9 +15,9 @@ test("Cloud Park stationary flowers stay grounded through animation and a cached
   const flowers = () => page.evaluate(() => [...document.querySelectorAll("ms-mob")]
     .filter((body) => body._data.actions.stand?.frames[0].resource.key === "mob/4230105/stand/0")
     .map((body) => {
-      const c = body.shadowRoot.querySelector("canvas"), host = body.parentElement;
+      const c = body.shadowRoot.querySelector("img") ?? body.shadowRoot.querySelector("canvas"), host = body.parentElement;
       return { x: Number(host.getAttribute("world-x")), y: Number(host.getAttribute("world-y")),
-        bottomOffset: Number.parseFloat(c.style.top) + c.height };
+        bottomOffset: Number.parseFloat(c.style.top) + body._painted.frame.height };
     }).sort((a, b) => a.x - b.x));
   const check = async () => {
     const actual = await flowers();

@@ -1,32 +1,84 @@
-// World-space shots belong to a scene, independently of the current body action.
-// Both games provide immutable receiver identities and current world rectangles.
-export function launchProjectile(spec, id, serial, facing, origin, lock) {
-  return {spec, id, serial, facing, originX:origin.worldX, originY:origin.worldY,
-    worldX:origin.worldX, worldY:origin.worldY + (spec.top + spec.bottom) / 2,
-    lock:spec.mode === 'locked' ? lock ?? null : null, elapsedMs:0, distance:0, hits:[]};
+import {RAY_START, projectileAim} from './ray.mjs';
+import {directedTrace} from '../movement/directed-trace.mjs';
+
+// Include one pixel of truncation per axis in the single-slot check.
+export function projectileLifetimeBound({range, speed, mode}, tickMs) {
+  const distance = mode === 'locked' ? Math.hypot(range - RAY_START + 1, range / 4 + 1) : range;
+  return Math.ceil(distance * 1000 / speed / tickMs) * tickMs;
 }
 
 function same(a,b) {
   return a.key === b.key && a.spawnedAt === b.spawnedAt;
 }
 
+// Keep the birth-time box and aim together. Never acquire a replacement
+// during wind-up. The two products provide different receiver identities.
+export function lockProjectile(spec,origin,facing,lock,receivers) {
+  if (spec?.mode !== 'locked' || !lock) return null;
+  const target = receivers.find(t=>same(t,lock));
+  const aim = target && projectileAim(spec,origin,facing,target.hitBoxes ?? [target.body]);
+  return aim ? {...lock,aim,parentX:target.worldX,parentY:target.worldY} : null;
+}
+
+// 007AB955 tests from the player. 007AB965 draws from 50 px ahead.
+// A terrain policy is only supplied in differential tests until the actor
+// filter is identified. A truncated or empty shot still has a visual life.
+export function launchProjectile(spec, id, serial, facing, origin, lock, receivers = [], eligibleSegments) {
+  const direction = facing === 'left' ? -1 : 1;
+  const x = origin.worldX, y = origin.worldY + (spec.top + spec.bottom) / 2;
+  const shot = {spec, id, serial, facing, originX:x, originY:origin.worldY,
+    worldX:x, worldY:y, lock:null, elapsedMs:0, distance:0, hits:[]};
+  if (spec.mode !== 'locked') return shot;
+  const saved = lock?.aim ? lock : lockProjectile(spec,origin,facing,lock,receivers);
+  const intended = saved?.aim.point ?? {x:x + direction*spec.range,y};
+  const trace = directedTrace({x,y},intended,eligibleSegments ?? []);
+  const startX = x + direction*RAY_START;
+  const length = Math.hypot(trace.end.x-startX,trace.end.y-y);
+  const parent = saved && !trace.clipped && receivers.find(t=>same(t,saved));
+  return flightPosition({...shot,flight:{startX,length,trace},lock:parent ? saved : null},parent,0);
+}
+
+// Interpolate in the original target's local space. A change of animation
+// frame must not move the parent, change the deadline or select a new box.
+function flightPosition(shot,parent,distance) {
+  const {flight:{startX,length,trace:{start,end}},lock} = shot;
+  const t = length ? distance/length : 0;
+  const dx = parent ? parent.worldX-lock.parentX : 0;
+  const dy = parent ? parent.worldY-lock.parentY : 0;
+  return {...shot,distance,worldX:startX+Math.trunc((end.x-startX)*t)+dx,
+    worldY:start.y+Math.trunc((end.y-start.y)*t)+dy};
+}
+
+function advanceLocked(shot,elapsedMs,receivers) {
+  const {flight:{length},lock,spec} = shot;
+  const parent = lock && receivers.find(t=>same(t,lock));
+  if (lock && !parent) return {next:null,impacts:[]};
+  const distance = spec.speed * elapsedMs / 1000;
+  if (distance < length) {
+    return {next:flightPosition({...shot,elapsedMs},parent,distance),impacts:[]};
+  }
+  return {next:null, impacts:parent ? [{key:lock.key,spawnedAt:lock.spawnedAt,distance:length,lane:0}] : []};
+}
+
 // Sweep the entire distance travelled this step. One receiver can own several
 // disjoint rectangles. Use its nearest actual edge and preserve order on ties.
 export function advanceProjectile(shot, deltaMs, receivers) {
-  const {spec, originX, originY, lock} = shot;
+  const {spec, originX, originY} = shot;
   const direction = shot.facing === 'left' ? -1 : 1;
   const elapsedMs = shot.elapsedMs + deltaMs;
-  const distance = Math.min(spec.range, spec.speed * elapsedMs / 1000);
+  if (shot.flight) return advanceLocked(shot,elapsedMs,receivers);
+  const end = spec.range;
+  const distance = Math.min(end, spec.speed * elapsedMs / 1000);
   const contacts = [];
   for (const receiver of receivers) {
-    if (spec.mode === 'locked' && (!lock || !same(receiver, lock))) continue;
     if (shot.hits.some(h => same(h,receiver))) continue;
     let nearest = Infinity;
     for (const box of receiver.hitBoxes ?? [receiver.body]) {
-      if (box.bottom < originY + spec.top || box.top > originY + spec.bottom) continue;
+
       const x1 = direction * (box.left - originX), x2 = direction * (box.right - originX);
-      if (Math.max(x1,x2) < shot.distance) continue;
-      nearest = Math.min(nearest, Math.max(shot.distance, Math.min(x1,x2)));
+      const from = Math.max(shot.distance, Math.min(x1,x2)), to = Math.min(distance, Math.max(x1,x2));
+      if (box.bottom < originY + spec.top || box.top > originY + spec.bottom) continue;
+      if (from <= to) nearest = Math.min(nearest, from);
     }
     if (nearest <= distance) contacts.push({key:receiver.key, spawnedAt:receiver.spawnedAt, distance:nearest});
   }
@@ -38,8 +90,9 @@ export function advanceProjectile(shot, deltaMs, receivers) {
     hits.push(contact);
     if (hits.length === spec.limit) break;
   }
-  const next = distance >= spec.range || hits.length >= spec.limit ? null :
-    {...shot, hits, elapsedMs, distance, worldX:originX + direction * distance};
+  const next = distance >= end || hits.length >= spec.limit ? null :
+    {...shot, hits, elapsedMs, distance, worldX:originX + direction * distance,
+      worldY:originY + (spec.top + spec.bottom)/2};
   return {next, impacts};
 }
 

@@ -9,7 +9,7 @@
       "id": "world-travel",
       "name": "World Travel",
       "packageId": "ltd.lithd.adventureisland",
-      "basePath": "/pwa/world-travel/",
+      "basePath": "/pwa/v2/world-travel/",
       "apkPath": "/twa/world-travel.apk",
       "staging": "projects/world-travel/dist/staging/adventure-island"
     },
@@ -17,7 +17,7 @@
       "id": "boss-battle",
       "name": "Boss Battle",
       "packageId": "ltd.lithd.bossbattle",
-      "basePath": "/pwa/boss-battle/",
+      "basePath": "/pwa/v2/boss-battle/",
       "apkPath": "/twa/boss-battle.apk",
       "staging": "projects/boss-battle/dist/staging/boss-battle"
     }

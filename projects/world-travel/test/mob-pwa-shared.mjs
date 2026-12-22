@@ -15,7 +15,7 @@ export const canonical = JSON.parse(process.env.M84_PWA_STAGING
   ? await readFile(new URL("installation-bundle.json", staging))
   : await readInstallation(fileURLToPath(staging)));
 const generation = JSON.parse(await readFile(new URL("generation.json", staging)));
-const basePath = "/pwa/world-travel/";
+const basePath = "/pwa/v2/world-travel/";
 export const evidenceDir = new URL("../dist/m82-evidence/", import.meta.url);
 await mkdir(evidenceDir, { recursive: true });
 

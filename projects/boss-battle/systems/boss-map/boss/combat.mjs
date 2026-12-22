@@ -304,7 +304,7 @@ export function settle(state, request, field) {
       m.hp = Math.max(0, m.hp - amount);
     });
     stacks.push(stack);
-    if (m.hp && result.hit && request.freezeMs) applyFreeze(m,request.freezeMs,m.part !== 'summon');
+    if (m.hp && result.hit && request.freezeMs) applyFreeze(m,request.freezeMs,m.part !== 'summon',m.templateId);
     // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
     if (m.hp && result.hit && m.part === 'summon') {
       if (request.punch) m.push = {remaining: request.punch, age: 0, duration: 20};

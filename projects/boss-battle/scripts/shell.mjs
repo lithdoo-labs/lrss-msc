@@ -1,3 +1,5 @@
+import {productScope} from '../../../tools/pwa/product-scope.mjs';
+export const BATTLE_SCOPE = productScope('boss-battle');
 import {mkdir, writeFile, readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {paintIcon, encodePng} from '../../../tools/pwa/product-icon.mjs';
@@ -16,8 +18,8 @@ export async function writeShell(directory, bundle) {
   const icons = [192, 512].map(size => ({src: `icons/icon-${size}.png?v=1002357`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any'}));
   await mkdir(join(directory, 'icons'), {recursive: true});
   for (const size of [192, 512]) await writeFile(join(directory, `icons/icon-${size}.png`), encodePng(size, size, paintIcon(size, 'boss-battle')));
-  await writeFile(join(directory, 'manifest.json'), JSON.stringify({id: '/pwa/boss-battle/', name: 'Boss Battle', short_name: 'Boss Battle',
-    start_url: '/pwa/boss-battle/', scope: '/pwa/boss-battle/', display: 'fullscreen', background_color: theme, theme_color: theme, icons}, null, 2));
+  await writeFile(join(directory, 'manifest.json'), JSON.stringify({id: BATTLE_SCOPE, name: 'Boss Battle', short_name: 'Boss Battle',
+    start_url: BATTLE_SCOPE, scope: BATTLE_SCOPE, display: 'fullscreen', background_color: theme, theme_color: theme, icons}, null, 2));
   await writeFile(join(directory, 'index.html'), indexHtml(bundle));
   await writeFile(join(directory, 'bootstrap.js'), await readFile(new URL('../../../tools/pwa/product-bootstrap.mjs', import.meta.url)));
 }

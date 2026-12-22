@@ -26,14 +26,15 @@ test('site assembly admits exactly both qualified scopes, APKs and root associat
     const launch = JSON.parse(raw);
     assert.deepEqual(product.offline, {release: launch.offlineRelease.release, launchSha256: sha(raw)});
     assert.ok(!report.files[product.basePath.slice(1) + 'installation-bundle.json']);
-    const index = JSON.parse(await read('lr-bundle-parts-v1.json'));
-    assert.equal(index.hashes.length, Math.ceil(launch.offlineRelease.bundle.bytes / 4194304));
+    const index = JSON.parse(await read('installation-index.json'));
+    assert.equal(index.packs.length, product.distribution.packCount);
+    assert.equal(index.packs.reduce((n, p) => n + p.size, 0), launch.packBytes);
     const inputs = {basePath: product.basePath, appId: launch.offlineRelease.appId, bundle: launch, read};
-    await assert.rejects(verifyOfflineRelease({...inputs, read: name => name.endsWith('.bin') ? Buffer.from('bad') : read(name)}), /lr-part-/);
+    await assert.rejects(verifyOfflineRelease({...inputs, read: name => name.endsWith('.bin') ? Buffer.from('bad') : read(name)}), /packs\//);
     await assert.rejects(verifyOfflineRelease({...inputs, expected: product.offline.release + 1}), /Unexpected release/);
     await assert.rejects(verifyOfflineRelease({...inputs, read: name => name === 'bootstrap.js' ? Buffer.from('changed') : read(name)}), /bootstrap.js/);
   }
-  const travel = JSON.parse(await readInstallation(resolve(output, 'pwa/world-travel')));
+  const travel = JSON.parse(await readInstallation(resolve(output, 'pwa/v2/world-travel')));
   const maps = travel.content.filter(e => e.namespace === 'struct.AdventureFieldPlan' && e.key !== 'bootstrap');
   assert.equal(maps.length, 271);
   assert.ok(maps.some(e => e.key === 'map221030000'));

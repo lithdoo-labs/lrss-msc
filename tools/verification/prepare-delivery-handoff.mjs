@@ -10,6 +10,6 @@ const original=JSON.parse(originalBytes),current=JSON.parse(await readInstallati
 const {bundleId,...payload}=original;payload.executables=current.executables;
 for(const path of ['.work','.work/delivery-handoff','.work/delivery-handoff/staging'])if(fs.existsSync(path)&&fs.lstatSync(path).isSymbolicLink())throw Error('unsafe handoff artifact path');
 fs.mkdirSync('.work/delivery-handoff',{recursive:true});fs.writeFileSync('.work/delivery-handoff/payload.json',JSON.stringify(payload));
-await buildPwaBundle({bundlePath:'.work/delivery-handoff/payload.json',outputDir:'.work/delivery-handoff/staging',appId:'adventure-island',basePath:'/pwa/world-travel/'});
+await buildPwaBundle({bundlePath:'.work/delivery-handoff/payload.json',outputDir:'.work/delivery-handoff/staging',appId:'adventure-island',basePath:'/pwa/v2/world-travel/'});
 fs.writeFileSync('.work/delivery-handoff/input.json',JSON.stringify({originalSha256:sha(originalBytes),currentExecutables:current.executables.map(e=>({module:e.logicalModule,sha256:sha(e.source)})),scope:'Exact recorded M8.6 content and current executable bytes; no content rewriting or gameplay changes.'},null,2));
 console.log('Original M8.6 content packaged with current executables');

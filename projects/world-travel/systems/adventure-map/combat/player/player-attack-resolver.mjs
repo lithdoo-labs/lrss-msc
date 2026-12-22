@@ -2,6 +2,7 @@
  * positive-summary settlement. It returns facts; it never writes a live Map.
  * All original rules stay in World Travel, separate from execution scheduling.
  */
+import {lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import {rayDistance} from '../../../../../../src/simulation/skills/ray.mjs';
 import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
 import { waveReach } from '../../../../../../src/simulation/skills/wave-reach.mjs';
@@ -27,10 +28,16 @@ export function targetViews(context, map, rows) {
     const facing = template.mirroring === "fixed" ? "left" : row.facing;
     const bounds = contactWorldRect(frames[row.frameIndex].mainRect, facing, row);
     const frameOriginX = template.actions[row.action].frames[row.frameIndex].origin?.[0];
-    views.set(row.instanceId, { mob, placement, frameOriginX, worldX: row.worldX, bounds, eligible: template.attack.eligible });
+    views.set(row.instanceId, { mob, placement, frameOriginX, worldX: row.worldX, worldY: row.worldY, bounds, eligible: template.attack.eligible });
   }
   requireMob(map.mobs.every(m => m.life !== "alive" || views.has(m.instanceId)), "missing alive target view; no viewport filtering");
   return views;
+}
+
+// Instance IDs include the map generation. Keep the actor position separate
+// from the mirrored, frame-dependent contact rectangle.
+export function projectileReceiver({mob,worldX,worldY,bounds}) {
+  return {key:mob.instanceId,worldX,worldY,body:bounds};
 }
 
 export function selectAttack(context,map,skillId,facing,player,targets) {
@@ -53,7 +60,11 @@ export function selectAttack(context,map,skillId,facing,player,targets) {
     .sort((a,b) => distance(a)-distance(b) || a.placement.sourceOrder-b.placement.sourceOrder)
     .slice(0,skill.maxTargets);
   if (skillId === '5121007' && !selected.length) return null;
-  return freezeDeep({originX:worldX,originY:worldY,...(wave && {waveSteps}),targets:selected.map(v=>v.mob.instanceId)});
+  const ids = selected.map(v=>v.mob.instanceId);
+  const projectileLock = skill.projectile?.mode === 'locked' && selected.length &&
+    lockProjectile(skill.projectile,player,facing,{key:ids[0]},[projectileReceiver(selected[0])]);
+  return freezeDeep({originX:worldX,originY:worldY,...(wave && {waveSteps}),
+    ...(projectileLock && {projectileLock}),targets:ids});
 }
 
 export function resolveAttackTermination(state,map) {

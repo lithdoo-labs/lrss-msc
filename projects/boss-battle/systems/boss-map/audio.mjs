@@ -1,3 +1,4 @@
+import {impactBatch} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {audioMixer, trackPlayer, clipPlayer} from '../../../../src/presentation/components/ms-audio/src/scene-audio.mjs';
 import {playCue} from '../../../../src/presentation/components/ms-audio/src/audio-event.mjs';
 import {combatGain} from '../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
@@ -45,7 +46,7 @@ export function attackSounds(events, before, boss, listener, plan) {
 }
 
 export function damageSounds(events, boss, request, listener, plan, field) {
-  const serial = request.serial + ':' + (request.nodeIndex ?? 0);
+  const serial = impactBatch(request.serial, request.nodeIndex ?? 0);
   const hit = 'hit' + request.id;
   if (field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit)) events.push(play(skillKey(field), hit, serial));
   // One cue per target, independent of the number of displayed lines or the knockback threshold.

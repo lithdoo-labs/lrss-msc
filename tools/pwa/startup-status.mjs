@@ -1,76 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 
-// LoomRealm writes content in order to content-addressed files. Only sample
-// first occurrences so a repeated sprite cannot advance the meter early.
-export function installationCheckpoints({ content = [] } = {}) {
-  const seen = new Set();
-  const markers = [];
-  const spacing = Math.max(1, Math.floor(content.length / 100));
-  let next = 1;
-  for (const [index, entry] of content.entries()) {
-    if (!entry.body || seen.has(entry.body)) continue;
-    seen.add(entry.body);
-    if (index + 1 < next) continue;
-    const bytes = Buffer.from(entry.body, 'base64');
-    markers.push({
-      count: index + 1,
-      size: bytes.length,
-      file: 'sha256-' + createHash('sha256').update(bytes).digest('hex'),
-    });
-    next = index + 1 + spacing;
-  }
-  return { total: content.length, markers };
-}
-
-// Observe a fresh install without opening any databases or modifying the
-// installer. Missing OPFS support, layout changes and multiple writers leave
-// the display indeterminate. Only the runtime may announce readiness.
-async function monitorFiles(markers, report, signal) {
-  if (!markers.length || !navigator.storage?.getDirectory) return;
-  const root = await navigator.storage.getDirectory();
-  async function directories() {
-    const result = new Map();
-    try {
-      const product = await root.getDirectoryHandle('loomrealm-pwa');
-      const installs = await product.getDirectoryHandle('installations');
-      for await (const [name, dir] of installs.entries()) {
-        if (dir.kind === 'directory') result.set(name, dir);
-      }
-    } catch (error) {
-      if (error.name !== 'NotFoundError') throw error;
-    }
-    return result;
-  }
-  const previous = await directories();
-  let objects,
-    cursor = 0,
-    timer;
-  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-  async function sample() {
-    if (signal.aborted) return;
-    try {
-      if (!objects) {
-        const fresh = [...(await directories())].filter(([name]) => !previous.has(name));
-        if (fresh.length > 1) return;
-        if (fresh.length === 1) objects = await fresh[0][1].getDirectoryHandle('objects');
-      }
-      while (objects && cursor < markers.length && !signal.aborted) {
-        const marker = markers[cursor];
-        const handle = await objects.getFileHandle(marker.file);
-        if ((await handle.getFile()).size !== marker.size) break;
-        cursor++;
-        if (!signal.aborted) report(marker.count);
-      }
-    } catch (error) {
-      if (error.name !== 'NotFoundError') return;
-    }
-    if (!signal.aborted && cursor < markers.length) timer = setTimeout(sample, 850);
-  }
-  await sample();
-}
-
-export function observeStartupStatus({ markers, total, id, name }, monitor) {
+export function observeStartupStatus({ id, name }) {
   const byId = (suffix) => document.getElementById(id + suffix);
   const panel = byId(''),
     title = byId('-title'),
@@ -83,7 +13,6 @@ export function observeStartupStatus({ markers, total, id, name }, monitor) {
   const zh = /^zh/i.test(navigator.language);
   const text = (en, cn) => (zh ? cn : en);
   const start = performance.now();
-  const files = new AbortController();
   const stages = [...panel.querySelectorAll('li')];
   const labels = zh ? ['准备资源', '安装资源', '进入游戏'] : ['Prepare', 'Install', 'Play'];
   panel.lang = zh ? 'zh-CN' : 'en';
@@ -121,7 +50,6 @@ export function observeStartupStatus({ markers, total, id, name }, monitor) {
     finished = true;
     clearInterval(clock);
     clearTimeout(sceneTimer);
-    files.abort();
     resources?.disconnect();
     observer.disconnect();
     window.removeEventListener('error', moduleError, true);
@@ -167,7 +95,6 @@ export function observeStartupStatus({ markers, total, id, name }, monitor) {
     // Since beta.4, "starting" also spans the SW handshake, download and OPFS
     // installation. The presentation is created only after installation selection.
     if (product !== 'ready' && !(product === 'starting' && presentation === 'ready')) return;
-    files.abort();
     resources?.disconnect();
     panel.dataset.state = 'starting';
     show(
@@ -221,57 +148,25 @@ export function observeStartupStatus({ markers, total, id, name }, monitor) {
   );
   tick();
   if (typeof PerformanceObserver === 'function') {
-    const launch = new URL('installation-launch.json', document.baseURI).href;
-    const bundle = new URL('installation-bundle.json', document.baseURI).href;
-    const prefix = new URL('lr-part-', document.baseURI).href;
-    const received = new Set();
-    resources = new PerformanceObserver((list) => {
+    // Marks are cleared by the installer immediately. Subscribe before bootstrap.
+    resources = new PerformanceObserver(list => {
       for (const entry of list.getEntries()) {
-        if (entry.name === launch)
-          show(
-            0,
-            text('Preparing game resources', '正在准备游戏资源'),
-            text('Checking for updates and downloading any new resources.', '正在检查更新并下载所需资源。'),
-          );
-        if (stage === 0 && entry.name.startsWith(prefix) && /^[a-f0-9]{64}\.bin$/.test(entry.name.slice(prefix.length))
-            && entry.responseStatus === 200 && entry.decodedBodySize > 0) {
-          received.add(entry.name);
-          show(0, text('Downloading resources', '正在下载资源'),
-            text('Parts received this session: ', '本次已接收分片数为 ') + received.size);
-        }
-        if (entry.name === bundle && stage === 0)
-          show(
-            1,
-            text('Unpacking resources', '正在解包'),
-            text('Preparing files for installation in this browser.', '正在准备将资源安装到此浏览器。'),
-          );
+        if (entry.name !== 'pwa-pack-ready') continue;
+        const {completed, total, downloaded, resumed, copied} = entry.detail ?? {};
+        if (!(total > 0 && completed > 0 && completed <= total)) continue;
+        const mib = bytes => (bytes / 1048576).toFixed(1);
+        show(1, completed === total ? text('Verifying installation', '正在确认安装') :
+          text('Installing resources', '正在安装资源'),
+          text('Verified ', '已校验 ') + completed + ' / ' + total +
+          text(' packs · Downloaded ', ' 个资源包 · 下载 ') + mib(downloaded) +
+          text(' MiB · Resumed ', ' MiB · 恢复 ') + mib(resumed) +
+          text(' MiB · Copied ', ' MiB · 复用 ') + mib(copied) + ' MiB',
+          Math.floor(100 * completed / total));
       }
     });
-    try {
-      resources.observe({ type: 'resource', buffered: true });
-    } catch {
-      resources.disconnect();
-    }
+    try { resources.observe({type: 'mark'}); }
+    catch { resources.disconnect(); }
   }
-  monitor(
-    markers,
-    (count) => {
-      const number = (n) => n.toLocaleString(zh ? 'zh-CN' : 'en');
-      show(
-        1,
-        text('Installing resources', '正在安装资源'),
-        text('Saved at least ', '已写入至少 ') +
-          number(count) +
-          ' / ' +
-          number(total) +
-          text(' resources', ' 项资源'),
-        Math.floor((100 * count) / total),
-      );
-    },
-    files.signal,
-  ).catch(() => {
-    /* Optional telemetry must never block startup. */
-  });
   update();
 }
 
@@ -281,7 +176,7 @@ export function startupStatusHtml(bundle, product = 'world-travel') {
   const boss = product === 'boss-battle';
   const id = boss ? 'startup' : 'adventure-startup';
   const name = boss ? 'Boss Battle' : 'World Travel';
-  const plan = { ...installationCheckpoints(bundle), id, name };
+  const plan = { id, name };
   const file = boss ? 'hard-cave.webp' : 'orbis.webp';
   const screenshot = readFileSync(new URL('./screens/' + file, import.meta.url)).toString('base64');
   return `<aside id="${id}" data-map-startup data-product="${product}" data-state="preparing" aria-labelledby="${id}-title">
@@ -328,5 +223,5 @@ export function startupStatusHtml(bundle, product = 'world-travel') {
 <details id="failure" hidden><summary>Error details</summary><p id="failure-detail"></p></details>
 <noscript>JavaScript is required to start ${name}.</noscript>
 </div></div></aside>
-<script>(${observeStartupStatus.toString()})(${JSON.stringify(plan)}, ${monitorFiles.toString()});</script>`;
+<script>(${observeStartupStatus.toString()})(${JSON.stringify(plan)});</script>`;
 }

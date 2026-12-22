@@ -5,7 +5,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {installedStage} from '../../projects/world-travel/scripts/m10/scope.mjs';
-import {loadRelease, verifyIdentity} from '../pwa/offline-release.mjs';
+import {loadRelease} from '../pwa/offline-release.mjs';
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 export const config = JSON.parse(await readFile(resolve(root, 'delivery/products.json'), 'utf8'));
@@ -51,15 +51,13 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
     const generation = JSON.parse(files.get(prefix + 'generation.json'));
     assert.equal(generation.basePath, product.basePath);
     // Only names validated by the sealed index can extend the fixed asset list.
-    const {launch, bytes: installation, offline} = await loadRelease({
+    const {launch, index, distribution, offline} = await loadRelease({
       read: name => files.get(prefix + name) ?? admit(prefix + name, resolve(staging, name)),
       basePath: product.basePath, appId: product.id === 'world-travel' ? 'adventure-island' : product.id,
     });
-    const bundle = JSON.parse(installation);
-    verifyIdentity(launch, bundle);
-    assert.match(bundle.bundleId, /^loomrealm-pwa-sha256-[0-9a-f]{64}$/);
+
     if (product.id === 'world-travel') {
-      const fields = bundle.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
+      const fields = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
       assert.equal(installedStage(fields.map(e => e.key)), 4, 'Pages requires the complete 271-map World Travel release');
     }
     const apkPath = resolve(apkDirectory, product.id + '.apk');
@@ -69,20 +67,21 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
       if (products.length) assert.equal(offline.release, products[0].offline.release, 'Mixed product release sequences');
     }
     const bytes = await admit(product.apkPath.slice(1), apkPath);
-    products.push({id: product.id, bundleId: bundle.bundleId, basePath: product.basePath, offline, apk: {...apk, path: product.apkPath, sha256: sha(bytes)}});
+    products.push({id: product.id, bundleId: launch.bundleId, distribution, basePath: product.basePath, offline, apk: {...apk, path: product.apkPath, sha256: sha(bytes)}});
   }
   const assetlinks = products.map(({apk}) => ({relation: ['delegate_permission/common.handle_all_urls'],
     target: {namespace: 'android_app', package_name: apk.packageId, sha256_cert_fingerprints: [apk.certificateSha256]}}));
   files.set('.well-known/assetlinks.json', Buffer.from(JSON.stringify(assetlinks, null, 2) + '\n'));
   files.set('.nojekyll', Buffer.alloc(0));
   files.set('index.html', Buffer.from('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lithdoo Games</title><main><h1>Lithdoo Games</h1>' + config.products.map(p => `<section><h2>${p.name}</h2><p><a href="${p.basePath}">打开应用</a> · <a href="${p.apkPath}" download>下载 Android APK</a></p></section>`).join('') + '</main></html>'));
-  files.set('pwa/adventure-island/index.html', Buffer.from('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/pwa/world-travel/"><a href="/pwa/world-travel/">打开 World Travel</a>'));
+  files.set('pwa/adventure-island/index.html', Buffer.from('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/pwa/v2/world-travel/"><a href="/pwa/v2/world-travel/">打开 World Travel</a>'));
   const totalBytes = [...files.values()].reduce((n, b) => n + b.length, 0);
   assert.ok(totalBytes < 1000000000, 'Pages site exceeds the 1 GB site budget');
   const source = JSON.parse(await readFile(resolve(root, 'projects/world-travel/.work/source-build/out/source-build.json')));
   assert.equal(source.steps.product.deterministic, true);
   const travel = products.find(p => p.id === 'world-travel');
-  assert.equal(source.steps.product.installation.sha256, JSON.parse(files.get(travel.basePath.slice(1) + 'installation-launch.json')).offlineRelease.bundle.sha256);
+  assert.equal(source.steps.product.bundleId, travel.bundleId);
+  for (const [key, value] of Object.entries(travel.distribution)) assert.equal(source.steps.product.installation[key], value, key);
   assert.equal(source.steps.product.costs.maps, 271);
   assert.deepEqual(source.admission.differences, []);
   const sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();

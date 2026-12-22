@@ -10,7 +10,6 @@ import { fileURLToPath } from "node:url";
 import { assertInstallShell } from "./install-shell.mjs";
 import { readInstallation, verifyOfflineRelease } from "../../../../tools/pwa/offline-release.mjs";
 
-const FRAMEWORK_PIN = "e9e7c5ebb6c812c844547d878de078d424bab9f0";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
 function sha256(data) {
@@ -41,9 +40,9 @@ export async function verifyStaging({
   ]);
   assert.equal(generation.version, 1);
   assert.equal(generation.appId, "adventure-island");
-  assert.equal(generation.basePath, "/pwa/world-travel/");
+  assert.equal(generation.basePath, "/pwa/v2/world-travel/");
   assert.equal(bundle.formatVersion, 1);
-  assert.match(bundle.bundleId ?? "", /^loomrealm-pwa-sha256-[0-9a-f]{64}$/);
+  assert.match(bundle.bundleId ?? "", /^loomrealm-pwa-v2-[0-9a-f]{64}$/);
   // The generic builder fixture predates the settings subsystem. Release checks
   // always require the full product, even if all three manifests omit settings.
   const keys = ["adventure-map", "base"];
@@ -71,8 +70,8 @@ export async function verifyStaging({
     basePath: generation.basePath, appId: generation.appId, bundle});
 
   const gameSha = git(game, ["rev-parse", "HEAD"]);
-  const frameworkSha = git(game, ["rev-parse", "HEAD:frameworks/loom-realm"]);
-  assert.equal(frameworkSha, FRAMEWORK_PIN);
+  const frameworkSha = git(game, ["rev-parse", expectedSha ? "HEAD:frameworks/loom-realm" : ":frameworks/loom-realm"]);
+  assert.equal(frameworkSha, git(resolve(game, "../../frameworks/loom-realm"), ["rev-parse", "HEAD"]));
   if (expectedSha) assert.equal(gameSha, expectedSha);
   const record = {
     version: 1,

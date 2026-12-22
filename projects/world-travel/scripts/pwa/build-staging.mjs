@@ -14,7 +14,7 @@
  *   2. The payload is produced by scripts/pwa/build-installation-bundle.mjs
  *      (deterministic, path-safe, validated against the upstream schema).
  *   3. The REAL generic builder CLI is invoked with pinned arguments
- *      (--app-id adventure-island --base-path /pwa/world-travel/) and a
+ *      (--app-id adventure-island --base-path /pwa/v2/world-travel/) and a
  *      single fixed, untracked staging directory
  *      <repo>/dist/staging/adventure-island/ — no CLI override exists. The
  *      generic builder recursively deletes that directory, so the existing
@@ -22,7 +22,7 @@
  *      protected tree BEFORE the builder is spawned; this orchestrator
  *      itself never deletes anything.
  *   4. The builder's real outputs are verified: generation.json
- *      (appId/basePath), installation-bundle.json (bundleId + the exact
+ *      (appId/basePath), installation-index.json and verified packs (matching the
  *      product payload), index.html and the four runtime scripts.
  *   5. The builder receipt binds these outputs to the final product shell.
  *      Chromium installation and offline restarts run separately in CI.
@@ -39,17 +39,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertRepositoryFrameworkPin, buildAdventureIslandInstallationBundle } from "./build-installation-bundle.mjs";
 import { INSTALL_BASE_PATH, assertInstallShell, writeInstallShell } from "./install-shell.mjs";
 import { assertInstallationBudget } from './assert-installation-budget.mjs';
-import { releaseNumber, sealProduct } from '../../../../tools/pwa/offline-release.mjs';
+import { inspectStage, releaseNumber, sealProduct } from '../../../../tools/pwa/offline-release.mjs';
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
 /** Pinned product identity — never overridable from the command line. */
 export const STAGING_APP_ID = "adventure-island";
-export const STAGING_BASE_PATH = "/pwa/world-travel/";
-
-if (INSTALL_BASE_PATH !== STAGING_BASE_PATH) {
-  throw new Error("the install shell base path must match the pinned staging base path");
-}
+export const STAGING_BASE_PATH = INSTALL_BASE_PATH;
 
 const GENERIC_BUILDER = join("apps", "pwa", "scripts", "build-bundle.mjs");
 const GENERIC_BUILDER_HELPERS = Object.freeze([
@@ -235,15 +231,8 @@ async function verifyStagingOutput(stagingDir, payload, payloadPath) {
     || typeof generation.generation !== "string" || generation.generation.length === 0) {
     throw new Error(`generation.json does not describe the pinned Adventure Island staging product: ${JSON.stringify(generation)}`);
   }
-  const bundle = JSON.parse(await readFile(join(stagingDir, "installation-bundle.json"), "utf8"));
-  if (typeof bundle.bundleId !== "string" || !bundle.bundleId.startsWith("loomrealm-pwa-sha256-")) {
-    throw new Error("installation-bundle.json is missing a valid bundleId");
-  }
-  for (const key of ["formatVersion", "gameEntryText", "launchManifestText", "presentation", "executables", "content"]) {
-    if (JSON.stringify(bundle[key]) !== JSON.stringify(payload[key])) {
-      throw new Error(`installation-bundle.json diverges from the generated payload at "${key}" (${payloadPath})`);
-    }
-  }
+  const {launch, distribution} = await inspectStage(stagingDir, {payload});
+  const bundle = {...payload, bundleId: launch.bundleId};
   assertPublishableBundleContent(bundle);
   for (const artifact of RUNTIME_ARTIFACTS) {
     const facts = await pathFacts(join(stagingDir, artifact));
@@ -252,7 +241,7 @@ async function verifyStagingOutput(stagingDir, payload, payloadPath) {
     }
   }
   await assertInstallShell(stagingDir, bundle);
-  return { generation, bundle };
+  return { generation, bundle, distribution };
 }
 
 /**
@@ -307,6 +296,7 @@ export async function buildAdventureIslandPwaStaging({
   await sealProduct(product, release);
   return Object.freeze({
     release,
+    distribution: verified.distribution,
     appId: STAGING_APP_ID,
     basePath: STAGING_BASE_PATH,
     stagingDir,

@@ -8,8 +8,8 @@ import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {verifyTravelSettings} from './settings-content.mjs';
 import {CONTENT_SCRIPT_SOURCE_BINDINGS,bundleExecutableSource} from '../pwa/build-installation-bundle.mjs';
-import {assertInstallShell} from '../pwa/install-shell.mjs';
-import {readInstallation,verifyOfflineRelease} from '../../../../tools/pwa/offline-release.mjs';
+import {INSTALL_BASE_PATH, assertInstallShell} from '../pwa/install-shell.mjs';
+import {loadRelease} from '../../../../tools/pwa/offline-release.mjs';
 import {assertInstallationBudget} from '../pwa/assert-installation-budget.mjs';
 import {verifyFlowFields} from './verify-flow-fields.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -20,7 +20,10 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
  * or the package the from-source pipeline assembled in the same run).
  */
 export async function verifyInstalledHub({m10=0,stagingDir='dist/staging/adventure-island',gameRoot=process.cwd(),heliosRoot,base}={}){
-  const root=resolve(gameRoot),bytes=await readInstallation(stagingDir),payload=JSON.parse(bytes);
+  const root=resolve(gameRoot);
+  const {bundle:payload,distribution}=await loadRelease({read:name=>readFile(join(stagingDir,name)),
+    basePath:INSTALL_BASE_PATH,appId:'adventure-island',materialize:true});
+  const bytes=Buffer.from(JSON.stringify(payload)+'\n');
   for(const [id,file] of Object.entries(CONTENT_SCRIPT_SOURCE_BINDINGS)){
     const [,ns,key]=id.split('\0'),e=payload.content.find(e=>e.namespace===ns&&e.key===key);assert.equal(e.body,(await readFile(resolve(root,file))).toString('base64'),'stale classic '+file);
   }
@@ -29,11 +32,9 @@ export async function verifyInstalledHub({m10=0,stagingDir='dist/staging/adventu
   assert.equal(decode(payload.content.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='bootstrap')).mapId,'910000000');
   assert.equal(decode(payload.content.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map222000000')).mapId,'222000000');
   await assertInstallShell(stagingDir,payload);
-  await verifyOfflineRelease({read: name => readFile(join(stagingDir,name)),
-    basePath:'/pwa/world-travel/',appId:'adventure-island',bundle:payload});
   if (JSON.parse(payload.gameEntryText).initial.input?.settings || m10 === 4) await verifyTravelSettings(payload, root);
   const audio = await verifyAudio(payload, root);
-  const report={audio,bundleId:payload.bundleId,sha256:sha(bytes),fileBytes:bytes.length,initialMapId:'910000000',classicArtifacts:payload.presentation.scripts.length,
+  const report={audio,...distribution,bundleId:payload.bundleId,sha256:sha(bytes),fileBytes:bytes.length,initialMapId:'910000000',classicArtifacts:payload.presentation.scripts.length,
     workerSha256:sha(executable.source),...assertInstallationBudget(payload)};
   const flow=await verifyFlowFields(payload,{m10,heliosRoot,base,gameRoot:root});
   return {report,flow};

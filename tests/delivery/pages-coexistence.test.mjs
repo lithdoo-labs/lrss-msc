@@ -10,8 +10,8 @@ import {createGameServer as bossServer} from '../../projects/boss-battle/scripts
 import {settings as travelSettings} from '../../projects/world-travel/systems/game-settings/settings.mjs';
 import {SETTINGS_KEY} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
 import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
-import {INSTALLATION_DATABASE} from '../../frameworks/loom-realm/apps/pwa/dist/types/installation-store.js';
 import {maintenance} from '../../frameworks/loom-realm/apps/pwa/dist/types/offline-store.js';
+import {INSTALLATION_DATABASE} from '../../frameworks/loom-realm/apps/pwa/dist/types/installation-store.js';
 import {writeShell} from '../../projects/boss-battle/scripts/shell.mjs';
 import {readInstallation, sealProduct} from '../../tools/pwa/offline-release.mjs';
 const {chromium} = createRequire(new URL('../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
@@ -66,7 +66,10 @@ const pauseWrites = page => page.addInitScript(() => {
 // The narrower service worker takes over via a bootstrap reload. Wait for that
 // navigation before intentionally interrupting the installation with another reload.
 const bossBoot = page => page.waitForFunction(() => window.__loomrealmPwa &&
-  navigator.serviceWorker.controller?.scriptURL === location.origin + '/pwa/boss-battle/service-worker.js');
+  navigator.serviceWorker.controller?.scriptURL === location.origin + '/pwa/v2/boss-battle/service-worker.js');
+
+// A fresh installation queues exclusive cleanup before starting its writes.
+// The already installed product below can instead reopen with a shared lock.
 const pendingGc = page => page.waitForFunction(async name => (await navigator.locks.query()).pending.some(
   lock => lock.name === name && lock.mode === 'exclusive'), maintenance, {timeout: 180000});
 
@@ -82,7 +85,7 @@ test('same-origin products retain active installations across refresh, update, i
   payload.executables[0].contentVersion = 'sha256:' + createHash('sha256').update(payload.executables[0].source).digest('hex');
   const updatePayload = resolve(output, 'boss-update.json');
   await writeFile(updatePayload, JSON.stringify(payload));
-  const candidate = await buildPwaBundle({bundlePath: updatePayload, outputDir: updateRoot, appId: 'boss-battle', basePath: '/pwa/boss-battle/'});
+  const candidate = await buildPwaBundle({bundlePath: updatePayload, outputDir: updateRoot, appId: 'boss-battle', basePath: '/pwa/v2/boss-battle/'});
   await writeShell(updateRoot, payload);
   await sealProduct(candidate, current.offlineRelease.release + 1);
   const serve = productHandler();
@@ -91,8 +94,8 @@ test('same-origin products retain active installations across refresh, update, i
   const server = createServer((req, res) => {
     if (req.url === '/legacy.html') return res.writeHead(200, {'content-type': 'text/html'}).end('<!doctype html><title>Legacy root worker</title>');
     if (req.url === '/service-worker.js') return res.writeHead(200, {'content-type': 'text/javascript'}).end('self.addEventListener("fetch",()=>{});');
-    if (req.url.startsWith('/pwa/boss-battle/')) {
-      if (rejectBundle && /installation-launch\.json|lr-part-[0-9a-f]{64}\.bin/.test(req.url)) return res.writeHead(503).end('qualification retry');
+    if (req.url.startsWith('/pwa/v2/boss-battle/')) {
+      if (rejectBundle && /installation-launch\.json|packs\/[0-9a-f]{64}\.bin/.test(req.url)) return res.writeHead(503).end('qualification retry');
       if (update) return nextBoss(req, res);
     }
     return serve(req, res);
@@ -107,9 +110,9 @@ test('same-origin products retain active installations across refresh, update, i
     await legacy.evaluate(async () => {await navigator.serviceWorker.register('/service-worker.js', {scope: '/'}); await navigator.serviceWorker.ready; localStorage.setItem('coexistence-sentinel', 'retained');});
     const a = await context.newPage(), b = await context.newPage();
     await pauseWrites(a);
-    await a.goto(origin + '/pwa/world-travel/', {waitUntil: 'domcontentloaded'});
+    await a.goto(origin + '/pwa/v2/world-travel/', {waitUntil: 'domcontentloaded'});
     await a.waitForFunction(() => window.installPaused, null, {timeout: 180000});
-    await b.goto(origin + '/pwa/boss-battle/', {waitUntil: 'domcontentloaded'});
+    await b.goto(origin + '/pwa/v2/boss-battle/', {waitUntil: 'domcontentloaded'});
     await bossBoot(b);
     await pendingGc(a);
     await b.reload({waitUntil: 'domcontentloaded'});
@@ -140,22 +143,23 @@ test('same-origin products retain active installations across refresh, update, i
     await b.close();
     update = true;
     const interrupted = await context.newPage(); await pauseWrites(interrupted);
-    await interrupted.goto(origin + '/pwa/boss-battle/', {waitUntil: 'domcontentloaded'});
+    await interrupted.goto(origin + '/pwa/v2/boss-battle/', {waitUntil: 'domcontentloaded'});
     await interrupted.waitForFunction(() => window.installPaused, null, {timeout: 180000});
     const orphan = (await records(interrupted)).find(row => row.state === 'staging'); assert.ok(orphan);
     await a.reload({waitUntil: 'domcontentloaded'});
-    await pendingGc(interrupted);
-    await interrupted.close();
     await ready(a);
+    await interrupted.close();
     assert.equal(await id(a), worldId);
     assert.equal(await a.locator('bb-settings-launcher').count(), 0);
     const persisted = await a.evaluate(key => JSON.parse(localStorage.getItem(key)), SETTINGS_KEY);
     for (const [key, value] of Object.entries(choices)) assert.equal(persisted[key], value);
-    assert.ok(!(await records(a)).some(row => row.installationId === orphan.installationId));
-    const c = await context.newPage(); await c.goto(origin + '/pwa/boss-battle/', {waitUntil: 'domcontentloaded'}); await ready(c);
+    // V2 can retain the interrupted staging record, but never expose it as complete.
+    assert.ok(!(await records(a)).some(row => row.installationId === orphan.installationId && row.state === 'complete'));
+    const c = await context.newPage(); await c.goto(origin + '/pwa/v2/boss-battle/', {waitUntil: 'domcontentloaded'}); await ready(c);
     const updatedId = await id(c); assert.notEqual(updatedId, bossId);
     assert.equal(await id(a), worldId);
-    evidence.push({step: 'interrupted update cleanup and successful retry', worldId, updatedId, removedOrphan: orphan.installationId});
+    assert.ok(!(await records(c)).some(row => row.installationId === orphan.installationId && row.state === 'staging'));
+    evidence.push({step: 'interrupted update and successful retry', worldId, updatedId, interrupted: orphan.installationId});
     rejectBundle = true;
     await c.reload({waitUntil: 'domcontentloaded'});
     await c.waitForFunction(() => document.documentElement.dataset.loomrealmProduct === 'failed');

@@ -1,4 +1,5 @@
 /** Bounded business feedback. No DOM, ready callbacks, wall clock or random draws. */
+import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
 import { mobActionFrame, mobPosition, mobFacing } from "../../map/map-runtime-state.mjs";
@@ -27,8 +28,9 @@ export function attackAnchor(runtime, mob, type, previous) {
   const timing = mobActionFrame(runtime.plan, mob), rect = timing && template.contact.actions[mob.action][timing.frameIndex].mainRect;
   if (!rect) return previous;
   const p = mobPosition(runtime.plan, mob), facing = mobFacing(runtime.plan, mob);
-  return { worldX: p.worldX + (facing === "right" ? -1 : 1) * (rect.left + rect.right) / 2,
-    worldY: p.worldY + (type === "hit" ? (rect.top + rect.bottom) / 2 : type === 'status' ? rect.top : rect.top - 12) };
+  const {x, y} = impactAnchor(rect, type, facing);
+  return { worldX: p.worldX + x,
+    worldY: p.worldY + y - (type === 'mob' ? 12 : 0) };
 }
 
 /** Advance OLD records after mob motion, before committing this tick's outcomes. */
@@ -119,13 +121,14 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
   requireMob(reactions.filter(r => r.terminal).every(r => settlements.some(s => s.lethal && s.targetInstanceId === r.targetInstanceId)),
     "unmatched terminal reaction");
   requireMob(requests.size === 0, "unmatched reaction");
-  const limit = state.contentPlan.numberLimit ?? 8;
+  const limit = state.contentPlan.numberLimit ?? 8, hitLimit = state.contentPlan.hitCapacity ?? 8;
   if (state.contentPlan.basePolicy) {
     // A single cast can fill the number queue. Never discard its first lines.
     if (numbers.length > limit) numbers.splice(0,numbers.length-limit);
-    for (const queue of [hits,markers]) if (queue.length > 8) queue.splice(0,queue.length-8);
+    if (hits.length > hitLimit) hits.splice(0,hits.length-hitLimit);
+    if (markers.length > 8) markers.splice(0,markers.length-8);
   }
-  requireMob(numbers.length <= limit && hits.length <= 8 && markers.length <= 8, "attack feedback capacity exceeded");
+  requireMob(numbers.length <= limit && hits.length <= hitLimit && markers.length <= 8, "attack feedback capacity exceeded");
   const {projectile, areas, companion, ...rest} = state;
   return own({ ...rest, lastEventSequence: sequence, lastSettledCastSerial: periodic ? state.lastSettledCastSerial : settledSerial,
     ...(attack?.companion && {companion:attack.companion}),

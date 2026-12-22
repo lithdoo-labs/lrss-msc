@@ -258,6 +258,37 @@
             "face": 1,
             "delay": 500
           }
+        ],
+        "alert5": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": -300
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": 300
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 300
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
         ]
       },
       "sounds": {

@@ -5,6 +5,9 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {actionDuration} from '../../../src/simulation/execution/action-state.mjs';
+import {projectileLifetimeBound} from '../../../src/simulation/skills/projectile.mjs';
+import {castTimeline} from '../../../src/simulation/skills/cast-effects.mjs';
+import {summonPriority} from '../../../src/simulation/skills/player-summon.mjs';
 import {skillTracks} from '../../../src/simulation/skills/skill-particles.mjs';
 import {versionSkillSet} from './skill-plan.mjs';
 import {buildSkillContent} from './skill-content.mjs';
@@ -25,9 +28,31 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
     const assets = await buildSkillContent(resolve(out, id), data[id], player);
     const {sounds, evidence, clips} = assets;
     const avatar = structuredClone(assets.avatar);
+    // A mist variant is a single bitmap with a two-part opacity envelope.
+    // Refuse to discard artwork if a later WZ revision changes either frame.
+    const mist = [];
+    const duplicates = new Set();
+    if (zone === '2111003') {
+      const tiles = evidence.skills[zone].data.tile;
+      for (const [i, tile] of Object.entries(tiles)) {
+        const key = zone+'/tile/'+i;
+        const {frames} = clips[key];
+        assert.equal(frames.length, 2);
+        const [first, second] = frames;
+        assert.deepEqual({...first, resource:null}, {...second, resource:null});
+        assert.equal(first.resource.contentVersion, second.resource.contentVersion);
+        assert.deepEqual([tile[0].a0,tile[0].a1,tile[1].a0,tile[1].a1], [128,255,255,128]);
+        assert.ok(!tile.z);
+        mist[Number(i)] = first;
+        duplicates.add(second.resource.key);
+        delete clips[key];
+      }
+      assert.equal(mist.length, 11);
+    }
     // Share only byte-identical pages. Each outfit still has its own appearance and revision.
     const refs = new Map(Object.values(avatar.data.sprites.pages).map(({resource}) => [resource.key, resource]));
     for (const entry of assets.resources) {
+      if (duplicates.has(entry.key)) continue;
       if (entry.namespace === 'resource.Avatar') {
         const ref = refs.get(entry.key);
         if (pages.has(ref.contentVersion)) {
@@ -49,19 +74,21 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       else resources.push({...entry,key:frame.resource.key});
     }
     const definitions = {};
+    const duration = name => actionDuration(avatar.children.find(n => n.attrs.name === name).data.clip);
     for (const key of [attack, secondary, zone].filter(Boolean)) {
       const {action, rank, level} = evidence.skills[key];
       const rows = evidence.bodyFrames[action];
-      const atMs = rows.reduce((ms, row) => ms + Math.max(0, -row.delay), 0);
-      const durationMs = actionDuration(avatar.children.find(n => n.attrs.name === action).data.clip);
-      assert.ok(atMs > 0 && atMs < durationMs, action);
+      const name = evidence.skills[key].data.prepare?.action;
+      const prepare = name && {action:name, durationMs:duration(name)};
+      const {atMs, body} = castTimeline(rows, duration(action), prepare);
+      assert.ok(atMs > (prepare?.durationMs ?? 0) && atMs < body.durationMs, action);
       const area = level.lt ? {lt:level.lt, rb:level.rb} : {lt:[-300,-28], rb:[0,-28], ray:true};
       const projectile = clips[key + '/ball'] && {
         mode:area.ray ? 'locked' : 'piercing', range:Math.abs(area.lt[0]), speed:800,
         top:area.lt[1], bottom:area.rb[1], limit:level.mobCount ?? 1
       };
-      definitions[key] = {version:1, revision:'cms079-' + key + '-' + rank, id:key, rank, action,
-        area, level:{mobCount:level.mobCount ?? 1}, nodes:[{atMs, operation:'release'}], body:{durationMs},
+      definitions[key] = {version:1, revision:'cms079-r1-' + key + '-' + rank, id:key, rank, action,
+        area, level:{mobCount:level.mobCount ?? 1}, nodes:[{atMs, operation:'release'}], body,
         ...(key === zone && {zone:{...area, durationMs:level.time * 1000, chance:level.prop,
           variants:Object.keys(evidence.skills[key].data.tile).length}}),
         ...(key === '2111006' && {poison:{chance:level.prop, durationMs:level.time * 1000}}),
@@ -69,18 +96,23 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
     }
     if (summon) {
       const {action,rank,data} = evidence.skills[summon];
-      const {range,attackAfter,mobCount} = data.summon.attack1.info;
+      const {range,attackAfter,mobCount,priority} = data.summon.attack1.info;
       const durations = {};
       for (const name of ['summoned','stand','move','attack1','die']) {
         durations[name] = actionDuration(clips[summon+'/summon/'+name]);
       }
       assert.ok(attackAfter > 0 && attackAfter < durations.attack1 && mobCount === 3);
       const durationMs = actionDuration(avatar.children.find(n=>n.attrs.name===action).data.clip);
-      definitions[summon] = {version:1, revision:'cms079-'+summon+'-'+rank,id:summon,rank,action,
+      definitions[summon] = {version:1, revision:'cms079-r3-'+summon+'-'+rank,id:summon,rank,action,
         level:{mobCount},area:range,body:{durationMs},nodes:[{atMs:0,operation:'summon'}],
-        summon:{durations,range,attackAfter,mobCount}};
+        summon:{durations,range,attackAfter,mobCount,priority:summonPriority(priority)}};
     }
     const tracks = [];
+    if (mist.length) {
+      const {lt, rb, durationMs} = definitions[zone].zone;
+      tracks.push({id:'tile'+zone+'/0', slots:1, startMs:0, endMs:durationMs, behind:false,
+        mist:{lt,rb}, clip:{sourceFacing:'left', playback:{mode:'hold'}, frames:mist}});
+    }
     let particles;
     for (const [key, clip] of Object.entries(clips)) {
       const [owner, branch, variant] = key.split('/');
@@ -93,7 +125,6 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
         particles.clips[Number(variant)] = clip;
         continue;
       }
-      const startMs = branch === 'effect' && evidence.skills[owner].data.prepare ? definitions[owner].nodes[0].atMs : 0;
       const props = variant ? source[variant] : source;
       const z = props.z ?? 0;
       const alpha = clip.frames.map((_, i) => {
@@ -103,21 +134,23 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       const tile = branch === 'tile';
       const id = branch === 'summon' ? 'summon/'+variant : tile ? 'tile' + owner + '/' + variant : ['hit','mob','ball'].includes(branch) ? branch + owner : owner;
       const slots = branch === 'mob' || (hit && owner === zone) ? STATUS_SLOTS :
-        tile ? (definitions[owner].zone.variants > 1 ? 2 : 1) : hit ? definitions[owner].level.mobCount : 0;
-      tracks.push({id, clip, ...(branch === 'summon' && {summon:variant}), behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
-        startMs, endMs: startMs + actionDuration(clip),
+        tile ? 1 : hit ? definitions[owner].level.mobCount : 0;
+      if (tile && owner === '12111005') clip.fixedSurface = true;
+      const metadata = Object.fromEntries(['pos','repeat','hitAfter'].filter(k => k in props).map(k => [k,props[k]]));
+      tracks.push({id, clip, branch, ...metadata, ...(branch === 'summon' && {summon:variant}), behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
+        startMs:0, endMs:actionDuration(clip),
         ...(slots && {slots})});
     }
     // One flight slot per mage. Even the fastest follow-up cannot reach its
     // release node before the previous projectile expires on the 20 ms clock.
     for (const def of Object.values(definitions)) {
       if (def.projectile) {
-        const lifetime = Math.ceil(def.projectile.range * 1000 / def.projectile.speed / 20) * 20;
+        const lifetime = projectileLifetimeBound(def.projectile, 20);
         const recovery = def.body.durationMs - def.nodes[0].atMs;
         assert.ok(Object.values(definitions).every(other => recovery + other.nodes[0].atMs > lifetime),
           'overlapping projectile releases require additional slots');
       }
-      def.effectEndMs = def.summon ? 0 : Math.max(...skillTracks({tracks, particles}).filter(t => t.id === def.id).map(t => t.endMs));
+      def.effectEndMs = def.summon ? 0 : Math.max(...skillTracks({tracks, particles, definitions}).filter(t => t.id === def.id).map(t => t.endMs));
     }
     const move = evidence.skills[teleport];
     const buttons = {leftBumper:attack, rightBumper:secondary, north:zone ?? summon, east:teleport};

@@ -150,9 +150,9 @@ test('the default server opens the original PWA and retires the unsupported prot
   const server=createGameServer(resolve(root,'projects/world-travel'));
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
   try{
-    const start=await fetch(origin,{redirect:'manual'});assert.equal(start.status,302);assert.equal(start.headers.get('location'),'/pwa/world-travel/');
-    const game=await fetch(origin+'/pwa/world-travel/game.json');assert.equal(game.status,200);assert.equal((await game.json()).initial.subsystem,'base');
+    const start=await fetch(origin,{redirect:'manual'});assert.equal(start.status,302);assert.equal(start.headers.get('location'),'/pwa/v2/world-travel/');
+    const game=await fetch(origin+'/pwa/v2/world-travel/game.json');assert.equal(game.status,200);assert.equal((await game.json()).initial.subsystem,'base');
     for(const path of ['/play','/lrss','/lrss/client.js'])assert.equal((await fetch(origin+path)).status,410);
-    assert.equal((await fetch(origin+'/pwa/world-travel/%2e%2e%2fpackage.json')).status,404);
+    assert.equal((await fetch(origin+'/pwa/v2/world-travel/%2e%2e%2fpackage.json')).status,404);
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

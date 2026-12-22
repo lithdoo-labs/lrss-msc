@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {createGameServer} from './serve.mjs';
 import {trackInstallationTransfer} from './installation-transfer.mjs';
-const staging=resolve(process.env.GAME_STAGING_DIR??'dist/staging/adventure-island'),out=process.env.GAME_BROWSER_OUTPUT??'.work/test-hub/pwa',prefix='/pwa/world-travel/';await mkdir(out,{recursive:true});
+const staging=resolve(process.env.GAME_STAGING_DIR??'dist/staging/adventure-island'),out=process.env.GAME_BROWSER_OUTPUT??'.work/test-hub/pwa',prefix='/pwa/v2/world-travel/';await mkdir(out,{recursive:true});
 const bytes=await readInstallation(staging),payload=JSON.parse(bytes),sha=b=>createHash('sha256').update(b).digest('hex');
 const route=JSON.parse(await readFile('content/test-hub/routes.json')),errors=[];
 const installed=new Set(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));

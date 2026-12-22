@@ -35,9 +35,11 @@ npm run build
 npm run dev -- --port 4174
 ```
 
-打开 `http://127.0.0.1:4174/` 后进入 `/pwa/world-travel/`，从自由市场开始。刷新与启动反馈见 [启动修复记录](lrss-msc/PWA-STARTUP-20261212.md)。`/play`、`/lrss` 返回 410，防止误用旧试验。World Travel 从 WZ 重新生成并核验内容，Boss Battle 读取已准入的自由市场输入，并从同一套 WZ 独立提取四张地图。
+打开 `http://127.0.0.1:4174/` 后进入 `/pwa/v2/world-travel/`，从自由市场开始。刷新与启动反馈见 [启动修复记录](lrss-msc/PWA-STARTUP-20261212.md)。`/play`、`/lrss` 返回 410，防止误用旧试验。World Travel 从 WZ 重新生成并核验内容，Boss Battle 读取已准入的自由市场输入，并从同一套 WZ 独立提取四张地图。
 
 ## 验证
+
+法师技能日常修改从 `npm run test:mage` 开始。按[技能测试计划](docs/acceptance/skill-test-plan.md)选择受影响的产品、画面或真机场景。下列仓库级命令供按需选用。
 
 [兼容路径和命令对照](docs/architecture/m8-cleanup.md)记录旧命令的替代入口及保留的公开合同。
 

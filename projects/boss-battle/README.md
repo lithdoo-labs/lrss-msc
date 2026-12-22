@@ -275,7 +275,7 @@ npm run test:browser --workspace boss-battle
 npm run dev --workspace boss-battle
 ```
 
-打开 [Boss Battle](http://127.0.0.1:4175/pwa/boss-battle/)。构建报告位于 `dist/build-report.json`，若工作盘空间紧张，可通过 `BB_BUILD_TEMP` 指定构建临时目录。浏览器截图与往返记录默认位于 `.work/browser/`，也可通过 `BB_BROWSER_OUTPUT` 指定其他输出目录。这些输出不入库。
+打开 [Boss Battle](http://127.0.0.1:4175/pwa/v2/boss-battle/)。构建报告位于 `dist/build-report.json`，若工作盘空间紧张，可通过 `BB_BUILD_TEMP` 指定构建临时目录。浏览器截图与往返记录默认位于 `.work/browser/`，也可通过 `BB_BROWSER_OUTPUT` 指定其他输出目录。这些输出不入库。
 
 - 单元测试核对初始角色、地形、NPC 时序、四组路线、重复访问的场景身份、落脚平台、按键条件和资源失败后的重试。
 - Chromium 从冷安装进入，检查键盘控制、竖屏和刷新，再从出生点实际走到四扇门，逐次进入和返回。每次返回检查坐标、NPC 数量和资源驻留数。祭台额外检查九体实际绘制、图层顺序和再次进场，首次进入与重进的耗时写入输出目录下 `acceptance.json` 的 `entryMs`。

@@ -110,7 +110,7 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   if (reaction.motion) c.recoil = ['ground','free'].includes(mob.motion.kind) ? {...reaction.motion} : null;
   if (reaction.freezeMs) {
     tickValue(reaction.freezeMs,2000);
-    applyFreeze(c,reaction.freezeMs,template.diagnostics?.includes('boss-behavior-disabled'));
+    applyFreeze(c,reaction.freezeMs,template.diagnostics?.includes('boss-behavior-disabled'),mob.templateId);
   }
   if (reaction.stunMs) {
     tickValue(reaction.stunMs,1000);

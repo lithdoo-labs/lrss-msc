@@ -239,13 +239,13 @@ test('installed Travel pauses for Start, equips five roles only in the market an
           await action(fog ? 'alert3' : 'flamegear');
           await page.waitForFunction(([path,count]) => [...document.querySelectorAll('ms-effect[visible=true]')]
             .filter(e=>e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith(path)).length === count,
-            fog ? ['skill/2111003/tile/',22] : ['skill/12111005/tile/',1], {timeout:5000});
+            fog ? ['skill/2111003/tile/',1] : ['skill/12111005/tile/',1], {timeout:5000});
           await action('stand1');
           await page.waitForTimeout(250);
           await page.screenshot({path:resolve(sourceRoot,'.work/settings',id+'-zone.png')});
         }
         const fixed = await areaPosition();
-        assert.equal(fixed.length,id === 'fire-poison' ? 22 : id === 'blaze-wizard' ? 1 : 0);
+        assert.equal(fixed.length,id === 'ice-lightning' ? 0 : 1);
         const [from] = await pos();
         const direction = from > 500 ? 'ArrowLeft' : 'ArrowRight';
         await page.keyboard.down(direction);

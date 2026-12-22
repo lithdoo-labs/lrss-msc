@@ -53,6 +53,14 @@ def extract(root):
                 action = node.get("action")
                 actions = list(properties(action).values()) if action else []
                 frames = body_frames(body, actions)
+                if key == "2111002":
+                    prepare = properties(node.get("prepare")).get("action")
+                    require(prepare == "alert5" and actions == ["magic3"], "Explosion phase actions")
+                    frames.update(body_frames(body, [prepare]))
+                    for alias, base in ((prepare, "alert"), (actions[0], "stand1")):
+                        require(frames[alias] == [
+                            {"action": base, "frame": i, "delay": delay}
+                            for i, delay in enumerate((-300, 300, 300))], f"Unexpected {alias} frames")
                 name = properties(names.get(key))["name"]
                 out = dest
                 sound = {s.name: audio(codec, s, out / key / (s.name + ".mp3") if out else None)
@@ -77,7 +85,8 @@ def extract(root):
                 with redirect_stdout(sys.stderr):
                     extract_avatar(source.WZ, dest, poses, parts)
             presets[role] = dict(images=images, skills=skills, body=parts["body"], weaponId=parts["weapon"],
-                                 actions=[v["action"] for v in skills.values() if v["action"]], bodyFrames=poses)
+                                 actions=list(dict.fromkeys(action for v in skills.values()
+                                     for action in (v["data"].get("prepare", {}).get("action"), v["action"]) if action)), bodyFrames=poses)
     return dict(hashes=hashes, skills=audit), presets
 
 

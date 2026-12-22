@@ -38,6 +38,12 @@ export async function checkMageButtons(page, button, stand, output, id) {
         const effects = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e =>
           e._data?.clip?.frames[0].resource.key.startsWith('skill/' + path));
         if (effects.length !== count || effects.some(e => e.dataset.renderState !== 'ready')) return false;
+        if (path === '2111003/tile/') {
+          const fog = effects[0]._data.clip.particles;
+          const canvas = effects[0].shadowRoot.querySelector('canvas');
+          if (!fog?.mist || !fog.sprites.length || !canvas.width ||
+              !canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4===3 && v)) return false;
+        }
         if (previous !== null && previous === effects[0].getAttribute('world-x')) return false;
         if (from === null) return true;
         const host = actor.parentElement;
@@ -59,7 +65,19 @@ export async function checkMageButtons(page, button, stand, output, id) {
     if (!persistent) {
       for (const [index, key, pose, path] of [[4,'LB',first,primary], [5,'RB',second,secondary]]) {
         // Observe the short projectile and body independently from the input edge.
-        await Promise.all([stand(pose), capture(key, path), button(index)]);
+        if (id === 'fire-poison' && key === 'LB') {
+          await button(index);
+          for (const [action,frame,branch] of [['alert5',1,'prepare'],['magic3',0,'effect']]) {
+            await page.waitForFunction(({action,frame,branch}) => {
+              const body = document.querySelector('ms-avatar');
+              return body?.getAttribute('action') === action && Number(body.getAttribute('frame-index')) === frame &&
+                [...document.querySelectorAll('ms-effect[visible=true]')].some(e =>
+                  e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith('skill/2111002/'+branch+'/'));
+            },{action,frame,branch},{timeout:3500});
+            if (facing === initial) await page.screenshot({path:resolve(output,'explosion-'+action+'.png')});
+          }
+          await capture(key,path);
+        } else await Promise.all([stand(pose), capture(key, path), button(index)]);
         await stand('stand1');
       }
       const from = await x();
@@ -83,7 +101,7 @@ export async function checkMageButtons(page, button, stand, output, id) {
       await stand(id === 'fire-poison' ? 'alert3' : 'flamegear');
       await stand('stand1');
     }
-    await capture('N', area, id === 'fire-poison' ? 22 : 1, null, previous);
+    await capture('N', area, 1, null, previous);
     if (summon) {
       await stand('stand1');
       await button(3);

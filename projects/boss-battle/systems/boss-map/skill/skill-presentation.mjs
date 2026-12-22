@@ -1,4 +1,7 @@
+import {impactAnchor, effectInstance, castPlacement, visibleAge} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {summonFrame} from '../../../../../src/presentation/projection/player-summon.mjs';
+import {batchEffectSlots} from '../../../../../src/presentation/projection/effect-batch.mjs';
+import {mistClip} from '../../../../../src/presentation/projection/mist-layout.mjs';
 import {areaEffects} from '../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../src/simulation/skills/projectile.mjs';
 import {particleClip} from '../../../../../src/simulation/skills/skill-particles.mjs';
@@ -19,9 +22,14 @@ export function hitEffects(state, set, request, boss) {
   return {...state, effects};
 }
 
-export function projectTracks(tracks, hosts, state, movement, add, boss, scene) {
+export function projectTracks(tracks, hosts, state, movement, emit, boss, scene) {
   const companion = state.companion && summonFrame(state.companion);
   const areas = state.areas ? areaEffects(state.areas) : [];
+  const byLane = new Map();
+  for (const row of areas) byLane.set(row.id + ':' + row.lane, row);
+  const mobs = new Map(boss?.mobs?.map(m=>[m.key,m]));
+  const patches = [];
+  const add = patch => patches.push(patch);
   tracks.forEach((track, i) => {
     const {key, data} = hosts[i];
     if (state.projectile && track.id === 'ball' + state.projectile.id) {
@@ -30,28 +38,40 @@ export function projectTracks(tracks, hosts, state, movement, add, boss, scene) 
       return add({key, attrs:{set:{visible:'true', facing, 'world-x':String(worldX), 'world-y':String(worldY),
         'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
     }
-    const matches = effect => effect.id === track.id && effect.lane === track.lane &&
-      (!track.column || effect.columns > track.column) &&
-      effect.elapsedMs >= track.startMs && effect.elapsedMs < track.endMs;
-    const area = areas.find(row => row.id === track.id && row.lane === track.lane);
-    const active = companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : track.particle ? state.effects.filter(matches)[track.copy] : state.effects.findLast(matches);
+    const area = byLane.get(track.id + ':' + track.lane);
+    const active = companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : effectInstance(track, state.effects);
     if (!active) return add({key, attrs: {set: {visible: 'false'}}});
-    const elapsed = active.elapsedMs - track.startMs;
+    const elapsed = visibleAge(track, active.elapsedMs);
     const {particle} = track;
     const clip = data.clip;
-    const change = particle && scene.get(key).data.clip.particles?.serial !== active.serial;
+    const change = (particle || track.mist) && scene.get(key).data.clip.particles?.serial !== active.serial;
+    const replacement = change && (track.mist ? mistClip(clip,track.mist,active) : particleClip(clip,particle,active.serial));
     const {frameIndex} = seekClipPresentation(clip, elapsed);
     const opacity = effectOpacity(clip, track.alpha, elapsed);
-    let {worldX, worldY} = particle ? active.castOrigin : active.origin ?? movement;
+    const {origin, facing} = castPlacement(track, active, movement);
+    let {worldX, worldY} = origin;
     if (active.target) {
-      const mob = boss.mobs.find(m => m.key === active.target && m.spawnedAt === active.spawnedAt);
-      if (!mob?.body || mob.retired) return add({key, attrs: {set: {visible: 'false'}}});
-      worldX = Math.round((mob.body.left + mob.body.right) / 2);
-      worldY = area ? Math.round(mob.body.top) : Math.round((mob.body.top + mob.body.bottom) / 2);
+      const mob = mobs.get(active.target);
+      if (!mob?.body || mob.retired || mob.spawnedAt !== active.spawnedAt) return add({key, attrs: {set: {visible: 'false'}}});
+      const point = impactAnchor(mob.body, area ? 'status' : 'hit');
+      worldX = Math.round(point.x);
+      worldY = Math.round(point.y);
     }
-    add({key, ...(change && {data:{set:{clip:particleClip(clip, particle, active.serial)}}}),
-      attrs: {set: {visible: 'true', facing: particle ? 'left' : active.facing, opacity: String(opacity),
+    add({key, ...(change && {data:{set:{clip:replacement}}}),
+      attrs: {set: {visible: 'true', facing, opacity: String(opacity),
       'world-x': String(worldX), 'world-y': String(worldY),
       'elapsed-ms': String(elapsed), 'frame-index': String(frameIndex)}}});
   });
+  // equipLoadout emits consecutive lanes attached to the same player rank.
+  const areaLoadout = tracks.some((track, i) => track.mist || hosts[i].data.clip.fixedSurface);
+  for (let i = 0; areaLoadout && i < tracks.length;) {
+    const first = tracks[i];
+    let end = i+1;
+    if (first.lane === 0 && /^(mob|hit)/.test(first.id)) {
+      while (end < tracks.length && tracks[end].id === first.id && tracks[end].lane === end-i) end++;
+      if (end > i+1) batchEffectSlots(patches.slice(i,end),hosts[i].data.clip.frames);
+    }
+    i = end;
+  }
+  for (const patch of patches) emit(patch);
 }

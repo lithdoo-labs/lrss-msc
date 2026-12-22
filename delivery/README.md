@@ -2,22 +2,18 @@
 
 发布配置以 `products.json` 为准。源码仓库是 `lithdoo-labs/lrss-msc`，站点仓库是 `lithdoo-labs/lithdoo-labs.github.io`，使用 GitHub 默认 HTTPS 域名。
 
-- World Travel：`https://lithdoo-labs.github.io/pwa/world-travel/`
-- Boss Battle：`https://lithdoo-labs.github.io/pwa/boss-battle/`
+- World Travel：`https://lithdoo-labs.github.io/pwa/v2/world-travel/`
+- Boss Battle：`https://lithdoo-labs.github.io/pwa/v2/boss-battle/`
 - Android：`https://lithdoo-labs.github.io/twa/world-travel.apk` 与 `/twa/boss-battle.apk`
 - TWA 关联：`https://lithdoo-labs.github.io/.well-known/assetlinks.json`
 
 ## 源构建与准入
 
-两个产品在写完最终外壳后封版。常规封版和同一安装库内的回滚步骤见 [beta.4 安装与启动适配评估](pwa-installation-beta4.md)。
+从 Loom Realm beta.8 起，两款产品使用独立的 V2 作用域。构建输入仍采用格式版本 1 的 JSON。封版后的启动描述绑定 `installation-index.json`，索引引用 `packs/<sha256>.bin`。发布前核验索引、每个 Pack 及其全部引用的边界、长度和内容摘要。构建输入、旧版分片和签名材料均不得进入站点。
 
-**从 beta.6 起**，两个产品都在封版时启用 `bundleParts`。构建器仍以完整 JSON 为输入，发布目录只分发 `lr-bundle-parts-v1.json` 和按 SHA-256 命名的 `lr-part-*.bin`。每片最多 4 MiB。下载失败由框架重试，重新启动时复用已经校验并持久化的分片，中断的那一片会重新下载。发布检查会按索引顺序复原并校验完整字节。
-
-上线前先将 `delivery/pages-site/publish.py` 同步至站点仓库。仅支持单文件的旧运行时不能直接下载分片版，验证同一分片运行时内的内容升级不能替代旧客户端迁移验证。
+上线前先同步 `delivery/pages-site/publish.py` 到站点仓库，再同时切换两个产品和 APK。旧用户需联网从新入口首次安装。旧版 Service Worker 可能拦截旧入口，旧安装和断点不能用于 V2。保留两个产品的旧数据，空间不足时先释放设备上的其他空间。V2 断点恢复按已经通过校验的 Pack 计算，下载完后还要等待进图确认。
 
 每个发布序号都从未封版的输入生成独立目录，包括回滚到旧内容的版本。创建 GitHub Release 前，CI 对最终压缩包执行 `python3 delivery/pages-site/publish.py --check-archive dist/pages-site.tgz "$GITHUB_SHA" "$PWA_RELEASE_SEQUENCE"`。此命令只检查归档内容、提交和序号，不联网也不写入站点。站点发布时还会独立核对源 CI 的成功状态和线上部署历史。
-
-**从 beta.4 升级到 beta.5** 时，两个产品都要连同 Service Worker 重新构建，递增发布序号。[新版安装库](../frameworks/loom-realm/apps/pwa/README.md#installation-storage-change)不复用旧快照。旧窗口提示更新下载完成后，关闭该产品的所有窗口，保持联网重开。新版首次启动仍需下载并安装完整内容。分别等两个产品确认安装后再断网。
 
 旧安装不会自动清除，需为新旧安装共存预留空间。跨安装库无法离线回退到旧快照，最高发布序号仍然有效。需要恢复旧内容时，用新版框架和更高序号重新构建发布。
 
@@ -97,7 +93,7 @@ gh workflow run android.yml --repo lithdoo-labs/lithdoo-labs.github.io -f previo
 
 ## 迁移与回滚
 
-新站点保留 `/pwa/adventure-island/` 跳转到 World Travel。相同源内，启动引导选择产品自己的 Service Worker，不注销其他注册或清空存储。两产品的安装与 GC 通过原点级 Web Lock 协调，GC 等待安装提交或回滚完成。
+新站点保留 `/pwa/adventure-island/` 跳转到 World Travel。相同源内，启动引导选择产品自己的 Service Worker，不注销其他注册或清空存储。两产品的安装与 GC 通过原点级 Web Lock 协调，首次安装前的清理等待正在进行的安装结束，已安装产品可以同时重开。
 
 旧 Docker/Caddy 服务没有随新 Pages 发布下线。迁移到不同域名后，浏览器安装数据不会自动跨域迁移。原 Android 包升级保留原签名和包名，但新 HTTPS 源需要首次下载资源。
 

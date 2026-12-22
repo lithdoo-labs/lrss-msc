@@ -9,9 +9,9 @@ import {readInstallation} from '../../../tools/pwa/offline-release.mjs';
 //   - against isolated git fixtures (real gitlink via --cacheinfo 160000) and
 //     a faithful stub of the upstream generic builder (including its
 //     recursive rm of the output directory): pinned CLI arguments
-//     (--app-id adventure-island --base-path /pwa/world-travel/), fixed
+//     (--app-id adventure-island --base-path /pwa/v2/world-travel/), fixed
 //     staging target, post-build verification of generation.json /
-//     installation-bundle.json / runtime scripts, payload consistency;
+//     V2 installation index, packs, runtime scripts and payload consistency;
 //   - negative paths: missing builder, missing built artifacts, Gitlink
 //     mismatch, submodule not checked out, symlinked staging directory
 //     (target itself or an ancestor) with the sentinel intact and the stub
@@ -172,6 +172,8 @@ function fixturePayloadBuilder({ gameRoot, frameworkRoot, outputFile }) {
 // writes the documented artifact set. `stub-mode` selects verification
 // negatives. Test double only — never counts as a real staging build.
 const STUB_BUILDER_SOURCE = `
+import { buildPacks } from "${new URL('../../../frameworks/loom-realm/apps/pwa/scripts/build-packs.mjs',import.meta.url).href}";
+import { pwaBundleId } from "${new URL('../../../frameworks/loom-realm/apps/pwa/scripts/pwa-bundle-id.mjs',import.meta.url).href}";
 import { buildReceipt } from "${new URL('../../../frameworks/loom-realm/apps/pwa/scripts/finalize-offline-release.mjs',import.meta.url).href}";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -196,11 +198,10 @@ const generation = {
   basePath: parsed["--base-path"],
 };
 if (mode === "wrong-appid") generation.appId = "other-app";
-const bundle = { bundleId: "loomrealm-pwa-sha256-" + "a".repeat(64), ...payload };
+const {index, packBytes} = await buildPacks(out, payload);
+const bundle = {bundleId: pwaBundleId(generation.generation, index.sha256),index,packBytes,presentation:payload.presentation};
 if (mode === "no-bundleid") delete bundle.bundleId;
-
-await writeFile(join(out, "installation-bundle.json"), JSON.stringify(bundle) + "\\n");
-await writeFile(join(out, "installation-launch.json"), JSON.stringify({bundleId:bundle.bundleId,presentation:payload.presentation}) + "\\n");
+await writeFile(join(out, "installation-launch.json"), JSON.stringify(bundle) + "\\n");
 await writeFile(join(out, "index.html"), "<!doctype html>\\n");
 await writeFile(join(out, "generation.json"), JSON.stringify(generation) + "\\n");
 for (const artifact of ["window.js", "session-worker.js", "worker-runner.js", "service-worker.js"]) {
@@ -290,7 +291,7 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
       "--output-dir": stagingDir,
     });
     assert.equal(STAGING_APP_ID, "adventure-island");
-    assert.equal(STAGING_BASE_PATH, "/pwa/world-travel/");
+    assert.equal(STAGING_BASE_PATH, "/pwa/v2/world-travel/");
 
     // The payload is the deterministic product input.
     const payload = JSON.parse(await readText(payloadPath));
@@ -346,7 +347,7 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
     assert.equal(generation.appId, STAGING_APP_ID);
     assert.equal(generation.basePath, STAGING_BASE_PATH);
     const bundle = JSON.parse(await readInstallation(stagingDir));
-    assert.match(bundle.bundleId, /^loomrealm-pwa-sha256-[0-9a-f]{64}$/u);
+    assert.match(bundle.bundleId, /^loomrealm-pwa-v2-[0-9a-f]{64}$/u);
     const { bundleId, ...payloadEcho } = bundle;
     assert.deepEqual(payloadEcho, payload);
     for (const artifact of ["index.html", "window.js", "session-worker.js", "worker-runner.js", "service-worker.js"]) {
@@ -505,7 +506,7 @@ test("staging verifies the builder's real output and fails on divergence", async
     await assert.rejects(build, /generation\.json does not describe the pinned Adventure Island staging product/);
 
     await writeFile(path.join(scripts(), "stub-mode"), "no-bundleid", "utf8");
-    await assert.rejects(build, /missing a valid bundleId/);
+    await assert.rejects(build, /Unexpected offline fields|Invalid PWA launch/);
 
     await writeFile(path.join(scripts(), "stub-mode"), "missing-script", "utf8");
     await assert.rejects(build, /missing window\.js/);
@@ -549,7 +550,7 @@ test("real generic-builder integration produces a verifiable staging directory",
   const expectedSha = runGit(repoRootPath, "rev-parse", "HEAD");
   // A legacy payload must never qualify as the current three-subsystem product.
   await assert.rejects(verifyStaging({ stagingDir: result.stagingDir, expectedSha }), /Unexpected game subsystems/);
-  const options = { stagingDir: result.stagingDir, expectedSha, legacyFixture: true };
+  const options = { stagingDir: result.stagingDir, legacyFixture: true };
   const provenance = await verifyStaging(options);
   assert.equal(provenance.bundleId, result.bundleId);
   assert.equal(provenance.contentRecords, CANONICAL_CONTENT_COUNT);

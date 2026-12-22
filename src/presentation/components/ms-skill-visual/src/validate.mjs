@@ -88,12 +88,17 @@ export function validateMorphData(data) {
 // A particle effect references disjoint subclips in one retained frame table.
 // Bound its composite surface before the renderer allocates a canvas.
 export function particleBounds({particles, frames}) {
-  const {sprites, serial} = particles;
+  const {sprites, serial, mist} = particles;
+  if (mist !== undefined && (mist !== true || frames.some(f => !f.durationMs))) fail('invalid mist timing');
   integer(serial, "particle serial", 0, Number.MAX_SAFE_INTEGER);
   if (!Array.isArray(sprites) || !sprites.length || sprites.length > 256) fail("invalid particle count");
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   let previous = 0;
-  for (const {at, first, end, x, y} of sprites) {
+  for (const {at, first, end, x, y, phaseMs} of sprites) {
+    if (mist) {
+      integer(phaseMs, 'mist phase', 0, SKILL_VISUAL_LIMITS.maxDurationMs);
+      if (at !== 0 || end !== first+1) fail('invalid mist variant');
+    }
     previous = integer(at, "particle start", previous, SKILL_VISUAL_LIMITS.maxDurationMs);
     integer(first, "particle first", 0, frames.length - 1);
     integer(end, "particle end", first + 1, frames.length);
@@ -124,6 +129,12 @@ export function validateEffectData(data) {
   }
   clip(data.clip, "clip", true);
   if (data.clip.particles !== undefined) particleBounds(data.clip);
+  if (data.clip.fixedSurface !== undefined) {
+    const {frames, particles, fixedSurface} = data.clip;
+    if (fixedSurface !== true || particles || frames.some(f=>f.width>438 || f.height>309)) {
+      fail('fixed effect surface exceeds reviewed 438x309 budget');
+    }
+  }
   if (measureJsonBytes(data) > SKILL_VISUAL_LIMITS.maxDataBytes) fail("ms-effect data budget exceeded");
   return data;
 }
@@ -147,6 +158,7 @@ export function validateMorphAttrs(attrs, data) {
 export function validateEffectAttrs(attrs, data) {
   const allowed = ["elapsed-ms", "facing", "frame-index", "stack-rank", "visible", "world-x", "world-y"];
   if (attrs?.opacity !== undefined) allowed.push('opacity');
+  if (attrs?.instances !== undefined) allowed.push('instances');
   if (!attrs || Object.keys(attrs).sort().join() !== allowed.sort().join()) fail("ms-effect attrs are not the closed set");
   if (attrs.visible !== "true" && attrs.visible !== "false") fail("ms-effect visible is invalid");
   if (attrs.facing !== "left" && attrs.facing !== "right") fail("ms-effect facing is invalid");
@@ -163,5 +175,18 @@ export function validateEffectAttrs(attrs, data) {
   const opacity = attrs.opacity === undefined ? 255 : Number(attrs.opacity);
   if ((attrs.opacity !== undefined && (typeof attrs.opacity !== 'string' || !/^(0|[1-9][0-9]*)$/u.test(attrs.opacity)))
     || !Number.isInteger(opacity) || opacity < 0 || opacity > 255) fail('ms-effect opacity is invalid');
-  return { facing: attrs.facing, frameIndex, elapsedMs: elapsed, visible: attrs.visible === "true", opacity };
+  let instances;
+  if (attrs.instances !== undefined) {
+    if (typeof attrs.instances !== 'string' || attrs.instances.length > 512 || data.clip.particles) fail('invalid effect instances');
+    try { instances = JSON.parse(attrs.instances); } catch { fail('invalid effect instances'); }
+    if (!Array.isArray(instances) || instances.length > 16) fail('invalid instance count');
+    const {width,height} = data.clip.frames[frameIndex];
+    for (const pair of instances) {
+      if (!Array.isArray(pair) || pair.length !== 2) fail('invalid effect offset');
+      integer(pair[0],'instance x',0,512-width);
+      integer(pair[1],'instance y',0,384-height);
+    }
+  }
+  return { facing: attrs.facing, frameIndex, elapsedMs: elapsed, visible: attrs.visible === "true", opacity,
+    ...(instances?.length && {instances}) };
 }

@@ -1,3 +1,4 @@
+import {effectCopies,impactMetadata} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {skillTracks} from '../../../../../../src/simulation/skills/skill-particles.mjs';
 import {canonicalJson} from '../../../../../../src/content/identity/canonical-json.mjs';
 import {validateMorphData,validateEffectData} from '../../../../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
@@ -111,6 +112,7 @@ function prepareVariant(preset, preview, base, attacks) {
   const actions = avatarActions(preset.avatar);
   for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing preset pose');
   const effects = {}, specs = {};
+  let hitCapacity = 0;
   const limits = {'ice-lightning':{'2211003':1,'2211002':6,'2121005':3},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},'blaze-wizard':{'12101006':6,'12111006':6,'12111005':1}}[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
   if (set.teleport) {
     const move = set.tracks.find(t => t.id === set.teleport.id);
@@ -120,35 +122,43 @@ function prepareVariant(preset, preview, base, attacks) {
   for (const [id, maxTargets] of Object.entries(limits)) {
     const {action, nodes, rank, level, area, body, projectile, freezeMs, zone, poison, summon} = set.definitions[id];
     const lines = level.attackCount ?? 1;
-    const duration = actions[action]?.frames.reduce((ms, f) => ms + f.durationMs, 0);
+    const {prepare} = body;
+    const length = name => actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
+    if (prepare) requireMob(length(prepare.action) === prepare.durationMs, 'invalid preparation ' + id);
+    const duration = length(action) + (prepare?.durationMs ?? 0);
     requireMob(duration === body.durationMs && nodes.length === 1 && nodes[0].operation === (summon ? 'summon' : 'release') &&
       nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (id === '1311001' ? 3 : 1),
       'invalid preset skill ' + id);
     const tracks = [], impacts = {};
-    skillTracks(set).forEach(({id: owner, startMs, endMs, behind, particle, alpha, clip:source}, i) => {
+    skillTracks(set).forEach((track,i) => {
+      const {id:owner, startMs, endMs, behind, anchor, particle, mist, alpha, clip:source} = track;
       if (summon && owner.startsWith('summon/')) impacts[owner] = {...effect(source.frames), ...(alpha && {alpha})};
-      if (owner === 'mob' + id) impacts.status = effect(source.frames);
-      if (owner.startsWith('tile' + id + '/')) impacts[owner] = {...effect(source.frames), ...(alpha && {alpha})};
+      if (owner === 'mob' + id) impacts.status = {...effect(source.frames), ...impactMetadata(track)};
+      if (owner.startsWith('tile' + id + '/')) {
+        validateEffectData({clip:source});
+        impacts[owner] = {clip:source, durationMs:endMs, ...(mist && {mist}), ...(alpha && {alpha})};
+      }
       if (owner === 'ball' + id) impacts.ball = effect(source.frames);
-      if (owner === 'hit' + id) impacts.hit = {...effect(source.frames), ...(alpha && {alpha})};
+      if (owner === 'hit' + id) impacts.hit = {...effect(source.frames), ...impactMetadata(track), ...(alpha && {alpha})};
       if (owner !== id) return;
       const clip = source ?? preset.effects[i].data.clip;
       validateEffectData({clip});
       requireMob(startMs >= 0 && endMs > startMs, 'invalid preset track');
-      tracks.push({clip, startMs, ...(particle && {particle}), ...(alpha && {alpha}), durationMs:endMs, relation:behind ? 'before' : 'after'});
+      tracks.push({clip, startMs, ...(anchor && {anchor}), ...(particle && {particle}), ...(alpha && {alpha}), durationMs:endMs, relation:behind ? 'before' : 'after'});
     });
     requireMob(Boolean(projectile) === Boolean(impacts.ball), 'unmatched projectile');
     requireMob(summon ? Object.keys(summon.durations).every(name =>
       impacts['summon/'+name]?.durationMs === summon.durations[name]) : tracks.length, 'missing preset effects');
+    if (impacts.hit && !zone) hitCapacity += maxTargets * effectCopies(impacts.hit.durationMs, duration);
     effects[id] = {tracks, durationMs:summon ? duration : Math.max(...tracks.map(t => t.durationMs))};
     const times = [nodes[0].atMs];
-    specs[id] = {action, nodes:times, form:'normal', extraReuseMs:0,
+    specs[id] = {action, ...(prepare && {prepare}), nodes:times, form:'normal', extraReuseMs:0,
       groundOnly:id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
-    attacks[id] = {action, nodeTimesMs:times, lines, maxTargets, level:rank, body:'avatar',
+    attacks[id] = {action, ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank, body:'avatar',
       sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
       ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
-  const plan = {...base, attacks, effects, teleport:set.teleport, transformEffects:{},
+  const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, transformEffects:{},
     forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

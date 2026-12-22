@@ -1,8 +1,11 @@
+import {directedTrace} from './directed-trace.mjs';
 import {footholdYAtX} from './foothold-collision-plan.mjs';
 import {physicalBoundsFromFootholds} from './movement-dynamics.mjs';
 
 // No swept contacts, portal offsets or momentum survive an instantaneous landing.
-export function teleport(state, intent, range, {footholdCollisionPlan, mapEnvironment = {}}) {
+export function teleport(state, intent, range, {footholdCollisionPlan, mapEnvironment = {}}, readyAt = 0) {
+  const now = state.simulationTimeMs ?? 0;
+  if (now < readyAt) return null;
   if (!state.grounded || state.seat || state.ropeContact || !['stand','walk','prone'].includes(state.mode) ||
       mapEnvironment.swim || (mapEnvironment.fieldLimit & 2) || !Number.isSafeInteger(range) || range <= 0) return null;
   const dx = Number(!!intent.right) - Number(!!intent.left);
@@ -12,21 +15,39 @@ export function teleport(state, intent, range, {footholdCollisionPlan, mapEnviro
   const bounds = physicalBoundsFromFootholds(segments);
   const x = state.worldX + dx * range;
   if (!bounds || x < bounds.left || x > bounds.right) return null;
-  let best;
+  let best, below;
   for (const segment of segments) {
     if (segment.x1 >= segment.x2) continue;
     const y = footholdYAtX(segment, x);
     if (y === null || y < bounds.top || y > bounds.bottom) continue;
     const delta = y - state.worldY;
-    if (dx ? Math.abs(delta) > 80 : delta * dy <= 0 || delta * dy > range ||
-        segment.id === state.contact?.footholdId) continue;
+    // 007AD053 and 007AD187. Horizontal bounds are open. The lower
+    // fallback is a second query, never a competitor to the first result.
+    if (dx) {
+      if (Math.abs(delta) >= 80) continue;
+    } else {
+      if (delta * dy <= 0 || segment.id === state.contact?.footholdId) continue;
+      if (delta * dy > range) {
+        if (dy > 0 && delta < 2 * range && (!below || y < below.y)) below = {segment,y};
+        continue;
+      }
+    }
     const distance = Math.abs(delta - dy * range);
-    if (!best || distance < best.distance) best = {segment, y, distance};
+    if (!best || distance < best.distance || (dx && distance === best.distance && y > best.y))
+      best = {segment, y, distance};
   }
+  best ??= below;
   if (!best) return null;
   const {layer, platform, id:footholdId} = best.segment;
   const movement = {...state, worldX:x, worldY:best.y, layer, platform, velocityX:0, velocityY:0,
     facing:dx ? dx > 0 ? 'right' : 'left' : state.facing, mode:'stand', locomotion:'stand',
     fallLanding:null, contact:{layer, platform, footholdId}};
-  return {movement};
+  return {movement, readyAt:now + 600}; // 007A5D59, committed by the scene owner on success.
+}
+
+// 007AD132 differential probe only. A cut preserves the candidate, never
+// substitute the trace intersection for the subsequent support query.
+export function upwardCandidate(x, originalY, candidateY, eligibleSegments) {
+  const trace = directedTrace({x,y:candidateY-1},{x,y:originalY-1},eligibleSegments);
+  return {trace, y:trace.clipped ? candidateY : originalY};
 }

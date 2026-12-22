@@ -1,8 +1,9 @@
+import {castSnapshot} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {playerDefinitions} from '../../hosts/logical-definitions.mjs';
 import {stepSummon} from '../../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../../src/simulation/skills/area-status.mjs';
 import {launchProjectile, advanceProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
-import { targetViews, selectAttack, resolveAttackNode, resolveAttackTermination } from './player-attack-resolver.mjs';
+import { targetViews, projectileReceiver, selectAttack, resolveAttackNode, resolveAttackTermination } from './player-attack-resolver.mjs';
 import { executionNodeDue,advanceExecution } from '../../../../../../src/simulation/skills/skill-execution.mjs';
 /** Pure DR-02 transactions. No Movement, MapSession, DOM, clocks or scheduler imports.
  * The owner must commit state + map + shared eventSequence + outcomes together.
@@ -87,6 +88,7 @@ export function rejectPlayerAttackTick(state, atMs, eventSequence, error) {
 export function planPlayerAttack(state,map,admission,player,targets) {
   const context = contextOf(state);
   requireMob(map.plan === context.mapPlan && map.instanceGeneration === state.mapGeneration,'foreign attack map');
+  if (context.content.skills[admission.skillId].prepare) return undefined;
   return selectAttack(context,map,admission.skillId,admission.facing,player,targets);
 }
 
@@ -103,7 +105,7 @@ export function beginPlayerAttack(state, activeCast, { ready, crossMapPreparing,
   if (!ready || crossMapPreparing || state.error || state.cast) return Object.freeze({ accepted: false, state: registered, reason: "closed-or-busy" });
   const cast = freezeDeep({ sceneEpoch: state.sceneEpoch, mapGeneration: state.mapGeneration,
     castSerial: activeCast.serial, skillId: activeCast.skillId, startedAtMs: activeCast.startedAtMs,
-    elapsedMs: 0, facing: activeCast.facing, nextNodeIndex: 0, selection, targetSummaries: [] });
+    elapsedMs: 0, facing: activeCast.facing, nextNodeIndex: 0, selection:context.content.skills[activeCast.skillId].prepare ? null : selection, targetSummaries: [] });
   return Object.freeze({ accepted: true, reason: "registered", state: ownState({ ...state, lastCastSerial: activeCast.serial, cast }, context) });
 }
 
@@ -146,7 +148,7 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
     stale:()=>input?.sceneEpoch !== state.sceneEpoch || input?.mapGeneration !== state.mapGeneration
       || map !== context.map || input?.atMs <= state.atMs,
     validate(progress){
-      record(input, ["sceneEpoch", "mapGeneration", "atMs", "player", "targets", "cancel", "eventSequence", "numberSlots"], ["summon"]);
+      record(input, ["sceneEpoch", "mapGeneration", "atMs", "player", "targets", "cancel", "eventSequence", "numberSlots"], ["summon","castFacing"]);
       clock(input.atMs); requireMob(input.atMs === state.atMs + 20, "attack requires every executed 20ms tick");
       progress(input.atMs,state.eventSequenceFloor);
       requireMob(map.revision === state.mapRevision, "attack map transaction revision mismatch");
@@ -154,6 +156,15 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       number(input.numberSlots, 0, 8, true); oneOf(input.cancel, [null, "morph-expired", "teleport", "scene-committed", "closed"]);
     },
     resolve({base,cast,nextCast,age,atMs,definition}){
+      const {prepare} = context.content.skills[cast.skillId];
+      const snapshot = castSnapshot(prepare,cast.elapsedMs,age,input.player);
+      if (snapshot) {
+        const facing = input.castFacing ?? cast.facing;
+        oneOf(facing,['left','right']);
+        const selection = selectAttack(context,map,cast.skillId,facing,snapshot.origin,input.targets);
+        nextCast = {...nextCast,selection,facing};
+        cast = {...cast,selection,facing};
+      }
       const schedule=definition.get(cast.skillId).nodes.map(n=>n.atMs);
       if (!executionNodeDue(cast,schedule,age,requireMob)) return result("stepped", ownState({ ...base, cast: freezeDeep(nextCast) }, context), map, input.eventSequence);
       const {projectile:spec, zone} = context.content.skills[cast.skillId];
@@ -165,7 +176,10 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       if (spec) {
         const lock = cast.selection?.targets[0];
         const origin = cast.selection ? {worldX:cast.selection.originX,worldY:cast.selection.originY} : input.player;
-        const projectile = launchProjectile(spec, cast.skillId, cast.castSerial, cast.facing, origin, lock && {key:lock});
+        const target = lock && targetViews(context,map,input.targets).get(lock);
+        // Travel instance IDs include the map generation. A new incarnation gets a new key.
+        const projectile = launchProjectile(spec, cast.skillId, cast.castSerial, cast.facing, origin,
+          cast.selection?.projectileLock, target?.eligible ? [projectileReceiver(target)] : []);
         return result('stepped', ownState({...base, cast:null, projectile:freezeDeep(projectile)}, context), map, input.eventSequence);
       }
       const resolved=resolveAttackNode(context,map,input,state,cast,nextCast,atMs,darkness);
@@ -196,8 +210,8 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
 function advanceFlight(tick, input, darkness) {
   const {state, map} = tick, context = contextOf(state), shot = state.projectile;
   const receivers = [];
-  for (const {eligible, mob, bounds} of targetViews(context, map, input.targets).values()) {
-    if (eligible) receivers.push({key:mob.instanceId, body:bounds});
+  for (const view of targetViews(context, map, input.targets).values()) {
+    if (view.eligible) receivers.push(projectileReceiver(view));
   }
   const {next, impacts} = advanceProjectile(shot, PLAYER_ATTACK_TICK_MS, receivers);
   const {projectile, ...base} = state;

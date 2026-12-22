@@ -1,8 +1,9 @@
+import {castTrack} from './cast-effects.mjs';
 import {actionDuration} from '../execution/action-state.mjs';
 
 // GMS062 428426 / 430d51. One effect host per cast, with a shared frame table.
 // The deadline limits spawning. Previously emitted clips finish independently.
-export function skillTracks({tracks, particles}) {
+export function skillTracks({tracks, particles, definitions}) {
   if (!particles) return tracks;
   const {id, lt, rb, start, interval, duration, count, clips} = particles;
   const width = rb[0] - lt[0], height = rb[1] - lt[1];
@@ -27,7 +28,7 @@ export function skillTracks({tracks, particles}) {
   }
   const endMs = start + waves.at(-1).at + Math.max(...clips.map(clip => actionDuration(clip)));
   return [...tracks, {id, startMs:start, endMs, behind:false, particle:{waves, count, variants},
-    clip:{sourceFacing:'left', playback:{mode:'hold'}, frames}}];
+    clip:{sourceFacing:'left', playback:{mode:'hold'}, frames}}].map(track => castTrack(track, definitions));
 }
 
 // Sample once at admission. Relative coordinates keep the whole field at the

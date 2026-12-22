@@ -50,6 +50,7 @@
     "test:host:traces": "npm run simulation:host && npm run simulation:host:roundtrip && npm run simulation:host:portals && node tools/verification/verify-host-traces.mjs",
     "test:host": "node tools/verification/verify-original-runtime.mjs --test-name-pattern=\"independent logical\" systems/adventure-map/test/map-combat-runtime.test.mjs systems/adventure-map/test/portal-logical-host.test.mjs",
     "test:delivery": "node tools/verification/verify-delivery.mjs",
+    "test:mage": "node --test tests/regression/mage-skills.test.mjs",
     "test:source": "node --max-old-space-size=4096 tools/testing/test-source.mjs",
     "test:products": "node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs projects/boss-battle/test/browser.test.mjs tests/delivery/pages-coexistence.test.mjs && node --test projects/boss-battle/test/settings.browser.test.mjs",
     "pages:assemble": "node tools/pages/assemble.mjs",

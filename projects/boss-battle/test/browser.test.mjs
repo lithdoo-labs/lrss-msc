@@ -45,6 +45,23 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
     await mkdir(output, {recursive: true});
     // Reproduce an existing root-scoped worker without clearing registrations or storage.
     const origin = `http://127.0.0.1:${server.address().port}`;
+    await page.addInitScript(() => {
+      window.hasRenderedMob = node => {
+        if (node?.getAttribute('data-render-state') !== 'ready') return false;
+        const {paints, views = 0} = node.diagnostics();
+        if (paints + views < 3) return false;
+        const image = node.shadowRoot.querySelector('img');
+        let canvas = node.shadowRoot.querySelector('canvas');
+        if (image) {
+          if (!image.complete || !image.naturalWidth) return false;
+          canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          canvas.getContext('2d').drawImage(image, 0, 0);
+        }
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(v => v > 0);
+      };
+    });
     await page.goto(origin + '/legacy.html');
     await page.evaluate(async () => {
       await navigator.serviceWorker.register('/service-worker.js', {scope: '/'});
@@ -252,11 +269,7 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
         await page.screenshot({path: resolve(output, 'altar-regen.png')});
         await page.waitForFunction(() => {
           const parts = [...document.querySelectorAll('ms-world-item[visible=true] > ms-mob')];
-          return parts.length === 9 && parts.every(n => {
-            const canvas = n.shadowRoot?.querySelector('canvas');
-            return n.getAttribute('data-render-state') === 'ready' && n.diagnostics().paints >= 3 &&
-              canvas?.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(v => v > 0);
-          });
+          return parts.length === 9 && parts.every(window.hasRenderedMob);
         }, null, {timeout: 5000});
         const parts = await page.locator('ms-world-item[visible=true] > ms-mob').evaluateAll(nodes => nodes.map(n => {
           const world = n.parentElement;
@@ -286,9 +299,7 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
         assert.equal(await mob.getAttribute('action'), 'fly');
         await page.waitForFunction(() => {
           const n = document.querySelector('ms-mob');
-          const canvas = n?.shadowRoot?.querySelector('canvas');
-          return n?.getAttribute('data-render-state') === 'ready' && n.diagnostics().paints >= 3
-            && canvas?.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(v => v > 0);
+          return window.hasRenderedMob(n);
         }, null, {timeout: 5000});
       }
       assert.equal(await page.locator('ms-portal-visual').count(), 1);

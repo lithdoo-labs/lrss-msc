@@ -10,10 +10,11 @@ import {execFileSync} from 'node:child_process';
 import {build} from 'esbuild';
 import {projectRoot, sourceRoot, adoptField, sha256} from './content.mjs';
 import {buildPwaBundle} from '../../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
+import {assertRepositoryFrameworkPin} from '../../world-travel/scripts/pwa/build-installation-bundle.mjs';
 import {assertInstallationBudget} from '../../world-travel/scripts/pwa/assert-installation-budget.mjs';
 import {installationSize} from './installation-size.mjs';
-import {writeShell} from './shell.mjs';
-import {sealProduct} from '../../../tools/pwa/offline-release.mjs';
+import {BATTLE_SCOPE, writeShell} from './shell.mjs';
+import {inspectStage, sealProduct} from '../../../tools/pwa/offline-release.mjs';
 import {buildMapContent} from './map-input.mjs';
 import {readProductInput} from './product-input.mjs';
 
@@ -46,8 +47,7 @@ function npcPermissions(content) {
 
 export async function buildProject({sourceReport = resolve(sourceRoot, ".work/source-build/out/source-build.json")} = {}) {
   const root = resolve(projectRoot, '../..'), framework = resolve(root, 'frameworks/loom-realm');
-  const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8'}).trim();
-  assert.equal(git(framework, 'rev-parse', 'HEAD'), git(root, 'rev-parse', 'HEAD:frameworks/loom-realm'), 'framework must retain its reviewed pin');
+  assertRepositoryFrameworkPin(root, framework);
   execFileSync(process.execPath, [resolve(root, 'tools/components/build.mjs')], {cwd: root, stdio: 'inherit'});
   const {source, payload: sourcePayload, fieldInput} = await readProductInput({sourceRoot, sourceReport});
   const field = await adoptField(fieldInput);
@@ -97,14 +97,15 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
   await mkdir(dist, {recursive: true});
   const bundlePath = resolve(dist, 'installation-bundle.json');
   await writeFile(bundlePath, JSON.stringify(payload));
-  const product = await buildPwaBundle({bundlePath, outputDir, appId: 'boss-battle', basePath: '/pwa/boss-battle/'});
+  const product = await buildPwaBundle({bundlePath, outputDir, appId: 'boss-battle', basePath: BATTLE_SCOPE});
   await writeShell(outputDir, payload);
   const release = await sealProduct(product);
+  const {distribution} = await inspectStage(outputDir, {payload});
   const report = {mapIds, maps, skillCache, skillAudit, initialAvatar, skillLevels, playerSkills: Object.keys(skillLevels).length, mapMonsters: maps.reduce((n, m) => n + m.bosses.length, 0),
     npcCount: maps.reduce((n, map) => n + map.npcs, 0),
     sourceSha256: field.sourceSha256, source: {archives, route: source.route, payloadSha256: source.steps.product.payloadSha256,
       freeMarket: source.steps.product.freeMarket, viewStamp: source.steps['source-view'].stamp},
-    runtimeInputs: [...inputs].sort(), ...budget, installationSize: size, product, release};
+    runtimeInputs: [...inputs].sort(), ...budget, installationSize: size, product, release, distribution};
   await writeFile(resolve(dist, 'build-report.json'), JSON.stringify(report, null, 2));
   return {mapIds: report.mapIds, npcCount: report.npcCount, ...budget, installationSize: size, outputDir};
 }

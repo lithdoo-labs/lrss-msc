@@ -212,13 +212,13 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
     if (!spec) throw new TypeError("unknown admitted attack");
     const source = activeForm(plan,state.activeBody).actions[spec.action];
     const clip = plan.forms ? source : attackClipAtSpeed(source, admission.attackSpeed);
-    const durationMs = clipDuration(clip);
+    const durationMs = clipDuration(clip) + (spec.prepare?.durationMs ?? 0);
     state.activeCast = {
       ...(plan.forms && {bodyKey:state.activeBody.key}),
       serial: ++state.castSerial, skillId: admission.skillId, sceneEpoch: state.sceneEpoch,
       facing: admission.facing, attackSpeed: admission.attackSpeed,
       startedAtMs: state.elapsedMs, elapsedMs: 0,
-      body: { action: spec.action, clip, durationMs },
+      body: { action: spec.action, clip, durationMs, ...(spec.prepare && {prepare:{...spec.prepare, clip:plan.actions[spec.prepare.action]}}) },
     };
     if (admission.kind === 'summon') state.summon = {id:admission.skillId,serial:state.castSerial};
     state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;

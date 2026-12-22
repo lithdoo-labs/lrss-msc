@@ -87,15 +87,31 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     const cast = press();
     assert.equal(cast.skills.activeCast.skill, command.definition);
     const requests = [];
+    let snapshot = result.movement;
+    if (command.definition.body.prepare) {
+      assert.equal(getBody(cast.root).attrs.action,'alert5');
+      for (let i=0; i<5; i++) next.host.publish({viewport,ticks:8}, () => {});
+      const before = next.host.publish({viewport,ticks:3}, () => {});
+      assert.equal(before.skills.activeCast.elapsedMs,880);
+      assert.equal(getBody(before.root).attrs['frame-index'],'2');
+      assert.throws(()=>next.host.publish({viewport,ticks:1},()=>{throw new Error('reject transition');}),/reject transition/);
+      assert.equal(next.host.state.skills.activeCast.elapsedMs,880);
+      const attack = next.host.publish({viewport,ticks:1}, () => {});
+      assert.equal(getBody(attack.root).attrs.action,'magic3');
+      assert.equal(getBody(attack.root).attrs['frame-index'],'0');
+      snapshot = attack.movement;
+    }
     for (let i = 0; i < 10 && !requests.length; i++) {
       requests.push(...next.host.publish({viewport, ticks: 8}, () => {}).requests);
     }
     assert.equal(requests[0].id, command.skillId);
-    assert.equal(requests[0].originX, result.movement.worldX);
+    assert.equal(requests[0].originX, snapshot.worldX);
     if (id === 'fire-poison') {
+      // The first sparks start 150 ms after the transition, before release.
+      next.host.publish({viewport,ticks:8}, () => {});
       const hosts = next.host.state.root.children.filter(n => n.tag === 'ms-effect' &&
         n.data.clip.frames[0].resource.key.startsWith('skill/2111002/special/'));
-      assert.equal(hosts.length,2); // only the current cast and the previous tail can overlap
+      assert.equal(hosts.length,1); // next preparation overlaps the tail, not the next spark group
       const visible = hosts.filter(n => n.attrs.visible === 'true');
       assert.equal(visible.length,1);
       assert.equal(visible[0].data.clip.particles.sprites.length,78);
@@ -137,11 +153,15 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
       assert.ok(Math.abs(moved.movement.worldX - before.worldX) >= 149);
       assert.equal(moved.requests.length,0);
       assert.equal(moved.repeatButton,null);
+      assert.equal(moved.skills.teleportReadyAt,before.simulationTimeMs+600);
       const flashes = moved.skills.effects.filter(e=>e.id===mage.id);
       assert.equal(flashes.length,1);
       assert.equal('origin' in flashes[0],false);
       const following = next.host.publish({viewport, ticks:5, held:[direction]},()=>{});
       assert.notEqual(following.movement.worldX, moved.movement.worldX);
+      const blocked = next.host.publish({...input,held:[direction==='left'?'right':'left','east']},()=>{});
+      assert.equal(blocked.skills.serial,moved.skills.serial);
+      assert.equal(blocked.skills.teleportReadyAt,moved.skills.teleportReadyAt);
       for (const frame of [moved, following]) {
         const visible = frame.root.children.filter(n => n.tag === 'ms-effect' && n.attrs.visible === 'true' &&
           n.data.clip.frames[0].resource.key.startsWith('skill/Teleport/'));

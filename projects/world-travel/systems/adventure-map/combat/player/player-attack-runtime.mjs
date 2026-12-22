@@ -33,6 +33,7 @@ export function stepPlayerAttackRuntime(session, owner, { presentation, player, 
   if (cancelled) feedback = clearAttackFeedback(feedback);
   const result = session.settleAttack(owner.state, { sceneEpoch: presentation.sceneEpoch,
     mapGeneration: runtime.instanceGeneration, atMs, player: { worldX: player.worldX, worldY: player.worldY },
+    ...(player.facing && {castFacing:player.facing}),
     ...(presentation.summon && {summon:{toggle:presentation.summon,support}}),
     cancel: cancelled ? "morph-expired" : null, eventSequence, numberSlots: attackFeedbackSlots(feedback) },
   (draft, outcome, prior = feedback) => commitAttackFeedback(prior, draft, outcome));

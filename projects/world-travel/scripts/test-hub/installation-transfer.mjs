@@ -4,7 +4,8 @@ import {loadRelease} from '../../../../tools/pwa/offline-release.mjs';
 
 // Inspect the served package without issuing an extra download in the game.
 export async function readServedInstallation(url) {
-  const {bytes} = await loadRelease({
+  const {bundle} = await loadRelease({
+    materialize: true,
     appId: 'adventure-island', basePath: new URL(url).pathname,
     read: async name => {
       const response = await fetch(new URL(name, url));
@@ -12,36 +13,37 @@ export async function readServedInstallation(url) {
       return Buffer.from(await response.arrayBuffer());
     },
   });
-  return JSON.parse(bytes);
+  return bundle;
 }
 
-// Chromium can report ERR_ABORTED after the installer has consumed a full
-// streamed response. Reconcile just that first GET against the uncompressed
-// loopback response and the running installation. Never exempt a retry.
+// Chromium can abort the response after consuming all bytes. Accept only
+// a single completed GET per pack, with an independently verified installation.
 export function trackInstallationTransfer(page, base) {
-  const url = new URL('installation-bundle.json', base).href;
-  let aborted, checked = false;
+  const prefix = new URL('packs/', base).href;
+  const aborted = new Set();
   return {
     defer(request) {
-      if (checked || aborted || request.url() !== url || request.method() !== 'GET'
-          || request.failure()?.errorText !== 'net::ERR_ABORTED') return false;
-      aborted = request;
+      const url = request.url();
+      if (!url.startsWith(prefix) || !/^[a-f0-9]{64}\.bin$/.test(url.slice(prefix.length)) ||
+          aborted.has(url) || request.method() !== 'GET' || request.failure()?.errorText !== 'net::ERR_ABORTED') return false;
+      aborted.add(url);
       return true;
     },
     async verify() {
-      checked = true;
-      if (!aborted) return;
-      const response = await aborted.response();
-      assert.equal(response?.status(), 200, 'Installation request aborted before HTTP success');
-      const bytes = Number(response.headers()['content-length']);
-      assert.ok(Number.isSafeInteger(bytes) && bytes > 0, 'Missing installation response length');
-      const result = await page.evaluate(url => ({
-        ready: window.__loomrealmPwa?.ready,
-        installation: window.__loomrealmPwa?.installationId,
-        transfers: performance.getEntriesByName(url, 'resource').map(r => [r.responseStatus, r.decodedBodySize]),
-      }), url);
-      assert.deepEqual(result.transfers, [[200, bytes]], 'Incomplete or repeated installation download');
-      assert.ok(result.ready && result.installation, 'No running installation after bundle transfer');
+      if (!aborted.size) return;
+      const response = await fetch(new URL('installation-index.json', base));
+      assert.ok(response.ok);
+      const {packs} = await response.json();
+      for (const url of aborted) {
+        const pack = packs.find(p => url === prefix + p.hash + '.bin');
+        assert.ok(pack);
+        const result = await page.evaluate(name => ({
+          installed: !!window.__loomrealmPwa?.installationId && document.documentElement.dataset.loomrealmProduct === 'ready',
+          transfers: performance.getEntriesByName(name).map(r => [r.responseStatus, r.decodedBodySize]),
+        }), url);
+        assert.deepEqual(result.transfers, [[200, pack.size]], 'Incomplete or repeated pack download');
+        assert.ok(result.installed, 'No running installation after pack transfer');
+      }
     },
   };
 }

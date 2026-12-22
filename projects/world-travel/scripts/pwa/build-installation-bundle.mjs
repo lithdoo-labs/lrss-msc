@@ -87,7 +87,7 @@ import {
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
 /**
- * The repository Gitlink (`HEAD:frameworks/loom-realm`) is the ONLY trusted pin for the
+ * The repository Gitlink (`:frameworks/loom-realm`) is the ONLY trusted pin for the
  * LoomRealm submodule: the actually checked-out framework HEAD must equal it
  * exactly. No checkout SHA is ever accepted on its own, and no SHA is
  * hardcoded here — when a maintainer updates the Gitlink through a PR, this
@@ -993,9 +993,9 @@ export async function bundleExecutableSource(game, entryPoint, label) {
 function assertFrameworkPin(game, framework) {
   let gitlink;
   try {
-    gitlink = git(game, "rev-parse", "HEAD:frameworks/loom-realm");
+    gitlink = git(game, "rev-parse", ":frameworks/loom-realm");
   } catch {
-    throw new Error("the repository does not record a loom-realm Gitlink at HEAD:frameworks/loom-realm — the Gitlink is the only trusted framework pin");
+    throw new Error("the repository does not record a loom-realm Gitlink at :frameworks/loom-realm — the Gitlink is the only trusted framework pin");
   }
   if (!/^[a-f0-9]{40}$/u.test(gitlink)) {
     throw new Error(`the loom-realm Gitlink "${gitlink}" is not a valid commit SHA`);

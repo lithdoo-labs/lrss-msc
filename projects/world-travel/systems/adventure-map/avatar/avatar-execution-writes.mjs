@@ -13,7 +13,7 @@ export function avatarExecutionWrites(presentation,plan) {
   return {
     advance(previous,current) {
       const climbing=current.mode==='climb'&&presentation.activeCast==null;
-      return advancePresentation(presentation,{deltaMs:BUSINESS_TICK_MS,climbing,
+      return advancePresentation(presentation,{player:current,deltaMs:BUSINESS_TICK_MS,climbing,
         ...(climbing?{climbStepMs:previous.mode==='climb'&&current.worldY!==previous.worldY?BUSINESS_TICK_MS:0}:{})});
     },
     morph:field=>tickMorph(presentation,BUSINESS_TICK_MS,bodyInput(field)),

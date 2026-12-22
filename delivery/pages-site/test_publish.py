@@ -29,31 +29,36 @@ def archive(tamper=False, repository=REPOSITORY, numbers=(42, 42), parts=False):
     for product, number in zip(["world-travel", "boss-battle"], numbers):
         files["twa/" + product + ".apk"] = b"fixture"
         for name in ["index.html", "window.js", "session-worker.js", "worker-runner.js", "service-worker.js", "generation.json", "installation-bundle.json", "installation-launch.json", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "bootstrap.js"]:
-            files["pwa/" + product + "/" + name] = b"fixture"
-        base = "/pwa/" + product + "/"
+            files["pwa/v2/" + product + "/" + name] = b"fixture"
+        base = "/pwa/v2/" + product + "/"
         launch = {"bundleId": product}
         if number is not None:
             launch["offlineRelease"] = {"appId": "adventure-island" if product == "world-travel" else product,
                                         "basePath": base, "release": number}
-        if parts:
-            raw = files.pop(base[1:] + "installation-bundle.json")
-            digest = hashlib.sha256(raw).hexdigest()
-            files[base[1:] + "lr-part-" + digest + ".bin"] = raw if parts != "corrupt" else b"changed"
-            index = "lr-bundle-parts-v1.json"
-            data = json.dumps({"version": 1, "bundleHash": digest, "hashes": [digest]}).encode()
-            files[base[1:] + index] = data
-            launch["offlineRelease"].update(bundle={"bytes": len(raw), "sha256": digest},
-                required=[{"path": index, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}])
+        raw = files.pop(base[1:] + "installation-bundle.json")
+        digest = hashlib.sha256(raw).hexdigest()
+        files[base[1:] + "packs/" + digest + ".bin"] = raw if parts != "corrupt" else b"changed"
+        ref = {"pack": digest, "size": len(raw), "offset": 0, "contentVersion": "sha256:" + digest}
+        data = json.dumps({"version": 2, "packs": [{"hash": digest, "size": len(raw)}],
+                           "content": [ref], "executables": []}).encode()
+        files[base[1:] + "installation-index.json"] = data
+        index_hash = hashlib.sha256(data).hexdigest()
+        launch["index"] = {"path": "installation-index.json", "mime": "application/json",
+                           "bytes": len(data), "sha256": index_hash}
+        launch["packBytes"] = len(raw)
+        launch["bundleId"] = "loomrealm-pwa-v2-" + hashlib.sha256(("generation\0" + index_hash).encode()).hexdigest()
+        if number is not None:
+            launch["offlineRelease"].update(version=2, generation="generation")
         data = json.dumps(launch).encode()
         files[base[1:] + "installation-launch.json"] = data
-        entries.append({"id": product, "basePath": base, "bundleId": product,
+        entries.append({"id": product, "basePath": base, "bundleId": launch["bundleId"],
                         "apk": {"versionCode": 1000000000 + (number or 0)},
                         "offline": {"release": number, "launchSha256": hashlib.sha256(data).hexdigest()}})
     manifest = {"products": entries, "sourceSha": SHA, "sourceRepository": repository, "origin": ORIGIN,
                 "files": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in files.items()}}
     files["release.json"] = json.dumps(manifest).encode()
     if tamper:
-        files["pwa/world-travel/window.js"] = b"modified"
+        files["pwa/v2/world-travel/window.js"] = b"modified"
     output = io.BytesIO()
     with tarfile.open(fileobj=output, mode="w:gz") as tar:
         for name, data in files.items():
@@ -131,7 +136,7 @@ class PublisherTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             self.execute(root, wanted=SHA, parts=True)
-            self.assertEqual(len(list((root / "site/pwa").glob("*/lr-part-*.bin"))), 2)
+            self.assertEqual(len(list((root / "site/pwa/v2").glob("*/packs/*.bin"))), 2)
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaises(AssertionError):
                 self.execute(pathlib.Path(temp), wanted=SHA, parts="corrupt")

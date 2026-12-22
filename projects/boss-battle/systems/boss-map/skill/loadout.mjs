@@ -1,3 +1,4 @@
+import {effectSlots, impactMetadata} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {skillTracks} from '../../../../../src/simulation/skills/skill-particles.mjs';
 import {avatarReference} from '../../../../../src/presentation/projection/avatar-catalog.mjs';
 import {buildBodyVisualPlan} from '../../../../../src/presentation/projection/contact/body-visual-plan.mjs';
@@ -8,15 +9,12 @@ export function equipLoadout(field, {avatar, locomotionActions, set, equipment})
   const children = field.root.children.filter(n => !n.key.startsWith('use:'))
     .map(n => n.key === field.player.nodeKey ? {...n, children: [avatar]} : n);
   const tracks = [];
-  for (const {clip, slots, ...track} of skillTracks(set)) {
-    // One cast may still be fading when the next body action starts.
-    const copies = track.particle
-      ? Math.ceil((track.endMs - track.startMs) / set.definitions[track.id].body.durationMs) : 1;
-    for (let lane = 0; lane < (slots ?? copies); lane++) {
+  for (const {clip, ...track} of skillTracks(set)) {
+    for (const slot of effectSlots(track, set.definitions)) {
       children.push({key: 'use:' + set.id + ':' + tracks.length, tag: 'ms-effect', children: [], data: {clip},
         attrs: {'world-x': '0', 'world-y': '0', 'frame-index': '0', 'elapsed-ms': '0',
           facing: 'left', opacity: '255', visible: 'false'}});
-      tracks.push(track.particle ? {...track, copy:lane} : slots ? {...track, lane} : track);
+      tracks.push(track.branch === 'hit' || track.branch === 'mob' ? {...slot, ...impactMetadata(track)} : slot);
     }
   }
   return {...field, root: {...field.root, children}, skillSet: {...set, tracks}, equipment, locomotionActions};

@@ -42,33 +42,39 @@ def validate_archive(archive, sha):
     allowed = set(allowed_root)
     products = {"world-travel": "adventure-island", "boss-battle": "boss-battle"}
     for product in products:
-        prefix = "pwa/" + product + "/"
+        prefix = "pwa/v2/" + product + "/"
         allowed |= {prefix + n for n in allowed_product | {"bootstrap.js"}}
-        index = "lr-bundle-parts-v1.json"
-        if prefix + index in files:
-            allowed.add(prefix + index)
-            meta = json.loads(files[prefix + "installation-launch.json"])["offlineRelease"]
-            data = files[prefix + index]
-            parts = json.loads(data)
-            descriptor, = [f for f in meta["required"] if f["path"] == index]
-            assert descriptor["bytes"] == len(data) and descriptor["sha256"] == hashlib.sha256(data).hexdigest()
-            bundle = meta["bundle"]
-            assert parts["version"] == 1 and parts["bundleHash"] == bundle["sha256"]
-            size, block = bundle["bytes"], 4 * 1024 * 1024
-            assert type(size) is int and 0 < size <= 768 * 1024 * 1024
-            assert len(parts["hashes"]) == (size + block - 1) // block
-            digest = hashlib.sha256()
-            for i, h in enumerate(parts["hashes"]):
-                assert re.fullmatch("[0-9a-f]{64}", h)
-                name = prefix + "lr-part-" + h + ".bin"
-                allowed.add(name)
-                piece = files[name]
-                assert len(piece) == min(block, size - i * block) and hashlib.sha256(piece).hexdigest() == h
-                digest.update(piece)
-            assert digest.hexdigest() == bundle["sha256"]
-        else:
-            # Existing single-file releases still support idempotent publication.
-            allowed.add(prefix + "installation-bundle.json")
+        index = "installation-index.json"
+        allowed.add(prefix + index)
+        launch = json.loads(files[prefix + "installation-launch.json"])
+        if launch.get("offlineRelease", {}).get("version") != 2:
+            raise ValueError("Unsealed archive. V2 release required")
+        data = files[prefix + index]
+        digest = hashlib.sha256(data).hexdigest()
+        assert len(data) <= 16 * 1024 * 1024
+        assert launch["index"] == {"path": index, "bytes": len(data), "sha256": digest, "mime": "application/json"}
+        generation = launch["offlineRelease"]["generation"]
+        assert launch["bundleId"] == "loomrealm-pwa-v2-" + hashlib.sha256((generation + "\0" + digest).encode()).hexdigest()
+        catalog = json.loads(data)
+        assert catalog["version"] == 2
+        sizes = {}
+        for pack in catalog["packs"]:
+            h, size = pack["hash"], pack["size"]
+            assert re.fullmatch("[0-9a-f]{64}", h) and h not in sizes
+            assert type(size) is int and 0 <= size <= 64 * 1024 * 1024
+            name = prefix + "packs/" + h + ".bin"
+            allowed.add(name)
+            assert len(files[name]) == size and hashlib.sha256(files[name]).hexdigest() == h
+            sizes[h] = size
+        assert sum(sizes.values()) == launch["packBytes"] <= 512 * 1024 * 1024
+        refs = catalog["content"] + catalog["executables"]
+        assert {r["pack"] for r in refs} == set(sizes)
+        for ref in refs:
+            offset, length = ref["offset"], ref["size"]
+            assert type(offset) is int and type(length) is int and offset >= 0 and length >= 0
+            assert offset + length <= sizes[ref["pack"]]
+            body = memoryview(files[prefix + "packs/" + ref["pack"] + ".bin"])[offset:offset + length]
+            assert ref["contentVersion"] == "sha256:" + hashlib.sha256(body).hexdigest()
         allowed.add("twa/" + product + ".apk")
     assert set(manifest["files"]) == allowed, "Unexpected or missing publishable files"
     for name, identity in manifest["files"].items():
@@ -81,7 +87,7 @@ def validate_archive(archive, sha):
         raise ValueError("Expected both qualified products")
     sequences = set()
     for entry in entries:
-        prefix = "/pwa/" + entry["id"] + "/"
+        prefix = "/pwa/v2/" + entry["id"] + "/"
         path = prefix[1:] + "installation-launch.json"
         launch = json.loads(files[path])
         meta = launch.get("offlineRelease", {})
