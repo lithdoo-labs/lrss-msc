@@ -23,11 +23,11 @@ export function createLogicalMapSession(runtime,instances,config=MAP_STATE_CACHE
       const active=lifecycle.current,stamp=lifecycle.revision;
       if(lifecycle.closed||!active)throw new Error('map session is not active');
       const candidate=active.map.prepare(work);
-      const assertCurrent=()=>{
+      const assertOwner=()=>{
         if(lifecycle.closed||lifecycle.current!==active||lifecycle.revision!==stamp)throw new Error('stale session business candidate');
-        candidate.assertCurrent();
       };
-      const publish=callback=>{assertCurrent();candidate.publish(callback);lifecycle.invalidate();};
+      const assertCurrent=()=>{assertOwner();candidate.assertCurrent();};
+      const publish=callback=>{assertOwner();candidate.publish(callback);lifecycle.invalidate();};
       return {...candidate,assertCurrent,publish,commit:()=>publish(()=>{})};
     },
     inspectCache(){return structuredClone(lifecycle.cache);},

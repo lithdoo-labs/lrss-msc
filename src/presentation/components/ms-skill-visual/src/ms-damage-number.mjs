@@ -34,12 +34,19 @@ export class MsDamageNumber extends DamageNumberHTMLElement {
       this._update();
     } catch (error) { this._data = null; this._fail(error); }
   }
-  attributeChangedCallback() { this._update(); }
+  attributeChangedCallback(name, previous, next) {
+    if (!this._connected || previous === next || this._updateQueued) return;
+    // The renderer writes one patch synchronously. Validate its final values once.
+    this._updateQueued = true;
+    queueMicrotask(() => { if (this._updateQueued) this._update(); });
+  }
   getRenderPreparation() {
+    if (this._updateQueued) this._update();
     return {state:this.getAttribute('data-render-state'), resources:collectRenderResources(this._data), error:this.getAttribute('data-render-error')};
   }
   cancelRenderPreparation({suspend = false, token} = {}) {
     if (suspend) this._renderSuspension = token;
+    this._updateQueued = false;
     this._generation++; this._lease?.close(); this._lease = null; this._pending = null; this._painted = null;
     if (this._canvas) this._canvas.hidden = true;
   }
@@ -49,11 +56,17 @@ export class MsDamageNumber extends DamageNumberHTMLElement {
     this.setAttribute('data-render-state','error'); this.setAttribute('data-render-error',error.message);
   }
   _update() {
+    this._updateQueued = false;
     if (!this._connected || !this._context || !this._data || renderPreparationSuspended(this)) return;
     // Framework sets attrs one by one before data/connection; wait for a complete set.
-    if (DAMAGE_NUMBER_ATTRS.some(name => !this.hasAttribute(name))) return;
+    const values = {};
+    for (const name of DAMAGE_NUMBER_ATTRS) {
+      const value = this.getAttribute(name);
+      if (value === null) return;
+      values[name] = value;
+    }
     try {
-      const attrs = validateDamageNumberAttrs(Object.fromEntries(DAMAGE_NUMBER_ATTRS.map(name=>[name,this.getAttribute(name)])));
+      const attrs = validateDamageNumberAttrs(values);
       const motion = damageNumberMotion(Number(attrs['elapsed-ms']));
       const style = this._style.sheet.cssRules[0].style;
       const left = `${attrs['world-x']}px`, top = `${Number(attrs['world-y'])+motion.offsetY}px`;

@@ -57,7 +57,7 @@ export class RenderResourceService {
   }
 
   acquire(resource, options = {}) {
-    this.sweep();
+    if (performance.now() >= this.nextSweep) this.sweep();
     const key = `${resource.namespace}\0${resource.key}\0${resource.contentVersion}`;
     let entry = this.records.get(key);
     if (!entry) {
@@ -95,8 +95,11 @@ export class RenderResourceService {
         entry.refs--;
         if (entry.refs === 0) {
           if (!entry.settled || entry.removed) this._remove(entry);
-          else entry.idleAt = performance.now();
-          this.sweep();
+          else {
+            entry.idleAt = performance.now();
+            if (!this.config.idleTtlMs || this.bytes > this.config.maxDecodedBytes) this._remove(entry);
+            else if (this.timer === null) this._scheduleSweep(entry.idleAt + this.config.idleTtlMs);
+          }
         }
       },
     };
@@ -148,6 +151,7 @@ export class RenderResourceService {
   }
 
   _reserve(bytes) {
+    if (this.bytes + bytes <= this.config.maxDecodedBytes) return;
     const idle = [...this.records.values()].filter((entry) => entry.refs === 0 && entry.settled)
       .sort((a, b) => a.idleAt - b.idleAt);
     for (const entry of idle) {
@@ -199,8 +203,17 @@ export class RenderResourceService {
     entry.bytes = 0;
   }
 
+  // Releases use a single TTL, so later releases cannot move the first
+  // deadline earlier. Reconfiguration always rebuilds it via sweep().
+  _scheduleSweep(deadline) {
+    this.nextSweep = deadline;
+    this.timer = setTimeout(() => this.sweep(), Math.max(1, Math.ceil(deadline - performance.now())));
+    this.timer.unref?.();
+  }
+
   sweep() {
     clearTimeout(this.timer);
+    this.nextSweep = Infinity;
     this.timer = null;
     const now = performance.now();
     let next = Infinity;
@@ -211,10 +224,7 @@ export class RenderResourceService {
       else next = Math.min(next, remaining);
     }
     try { this._reserve(0); } catch { /* Active leases may exceed a reduced runtime budget. */ }
-    if (next !== Infinity) {
-      this.timer = setTimeout(() => this.sweep(), Math.max(1, Math.ceil(next)));
-      this.timer.unref?.();
-    }
+    if (next !== Infinity) this._scheduleSweep(now + next);
   }
 
   diagnostics() {

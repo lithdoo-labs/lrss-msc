@@ -14,7 +14,7 @@ import { stepMobSimulation } from '../combat/mob/mob-simulation.mjs';
 import { npcSessionAttributes } from '../npc/npc-map-session.mjs';
 
 export const MAP_SESSION_DEFAULT_CONFIG = Object.freeze({ maxInactiveMaps: 3, inactiveTtlMs: 300000 });
-export function createMapSession(config) {
+export function createMapSession(config, { reuseCombatFrames = false } = {}) {
   let lastEpoch = -1;
   const instances = createMapInstanceAllocator(), presentation = createMapPresentationSession();
   const lifecycle = createMapLifecycle(config, instances, presentation);
@@ -111,17 +111,18 @@ export function createMapSession(config) {
     /** Motion, outgoing, AI/ordinary/incoming and feedback preflight share one private candidate. */
     prepareBusiness(work) {
       if(lifecycle.closed || !lifecycle.presentation)throw new Error('map session is not active');
-      const owner=lifecycle.presentation,stamp=lifecycle.revision,ticket=owner.map.prepare(work);
+      const owner=lifecycle.presentation,stamp=lifecycle.revision,ticket=owner.map.prepare(work, { reuseCombatFrames });
       const npcTicks=(ticket.runtime.simulationTimeMs-owner.runtime.simulationTimeMs)/20;
       const npcTicket=presentation.stage(owner.npc,npcTicks),npcState=npcTicket.state;
       const live=activeMobs(ticket.runtime).map(m=>m.instanceId),ids=new Set(live);
       const retired=Object.entries(owner.bindings).filter(([id])=>!ids.has(id)).map(([,b])=>b);
       const reservation=retired.length || live.some(id=>!owner.bindings[id]) ? owner.scene.prepareBindings(live):null;
       const retiredBindings=[...owner.retiredBindings,...retired];
-      const assertCurrent=()=>{if(lifecycle.closed||lifecycle.presentation!==owner||lifecycle.revision!==stamp)throw new Error('stale session business candidate');ticket.assertCurrent();};
+      const assertOwner=()=>{if(lifecycle.closed||lifecycle.presentation!==owner||lifecycle.revision!==stamp)throw new Error('stale session business candidate');};
+      const assertCurrent=()=>{assertOwner();ticket.assertCurrent();};
       let render=null;
       const publish=callback=>{
-        assertCurrent();
+        assertOwner();
         render?.assertCurrent();
         if(reservation)owner.scene.assertCandidate(reservation);
         ticket.publish(callback);

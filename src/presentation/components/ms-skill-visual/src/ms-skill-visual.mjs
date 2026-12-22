@@ -14,17 +14,32 @@ function placement(frame, facing, sourceFacing) {
   return { left, top: -originY, width: frame.width, height: frame.height, mirror };
 }
 
+// Reserve at most 512 KiB of RGBA pixels for a shared clip size. Very small
+// frames keep their own size instead of clearing a mostly empty large surface.
+const MAX_REUSABLE_PIXELS = 128 * 1024;
+function clipSurface(clip) {
+  if (!clip || clip.particles || clip.frames.length < 2) return null;
+  let width = 0, height = 0;
+  for (const frame of clip.frames) {
+    width = Math.max(width, frame.width);
+    height = Math.max(height, frame.height);
+  }
+  return width * height <= MAX_REUSABLE_PIXELS ? { width, height } : null;
+}
+
 // Resizing resets both the backing store and transform. Reused surfaces
 // instead need an explicit reset, including after a mirrored atlas frame.
-function prepareSurface(canvas, width, height) {
+function prepareSurface(canvas, width, height, replace = false) {
   const reuse = canvas.width === width && canvas.height === height;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (reuse) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    if (!replace) ctx.clearRect(0, 0, width, height);
   }
+  // "copy" clears even the transparent padding in the same draw operation.
+  ctx.globalCompositeOperation = replace ? "copy" : "source-over";
   ctx.imageSmoothingEnabled = false;
   return ctx;
 }
@@ -69,7 +84,6 @@ class SkillSprite extends HTMLElementBase {
       this._style = style;
       style.textContent = ":host{display:block;position:absolute;width:0;height:0;overflow:visible;pointer-events:none}canvas{position:absolute;image-rendering:pixelated}";
       this._canvas = document.createElement("canvas");
-      this._stage = document.createElement("canvas");
       shadow.append(style, this._canvas);
     }
   }
@@ -116,7 +130,7 @@ class SkillSprite extends HTMLElementBase {
     this._hasPaint = false;
     this._effectPreparation = null;
     if (this._kind === "effect") {
-      for (const canvas of [this._canvas, this._stage]) if (canvas) canvas.width = canvas.height = 0;
+      if (this._canvas) this._canvas.width = this._canvas.height = 0;
     }
   }
 
@@ -130,6 +144,7 @@ class SkillSprite extends HTMLElementBase {
   receiveRenderData(data) {
     try {
       this._data = this._kind === "morph" ? validateMorphData(data) : validateEffectData(data);
+      this._surface = clipSurface(data.clip);
       this._particleBox = data.clip?.particles ? particleBounds(data.clip) : null;
       this._nextParticleMs = 0;
       this._retainResources();
@@ -336,19 +351,20 @@ class SkillSprite extends HTMLElementBase {
       return;
     }
     const box = placement(selection.frame, selection.facing, selection.sourceFacing);
-    const stage = this._stage;
-    const staging = prepareSurface(stage, box.width, box.height);
-    if (box.mirror) {
-      staging.translate(box.width, 0);
-      staging.scale(-1, 1);
+    const {sourceX = 0, sourceY = 0, width, height} = selection.frame;
+    // A closed or missing bitmap must not resize away the last good frame.
+    if (!bitmap || bitmap.width < sourceX + width || bitmap.height < sourceY + height) {
+      throw new TypeError("unavailable effect bitmap");
     }
-    const {sourceX, sourceY, width, height} = selection.frame;
-    if (sourceX === undefined) staging.drawImage(bitmap, 0, 0);
-    else staging.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
-    const canvas = this._canvas;
-    const context = prepareSurface(canvas, box.width, box.height);
+    const size = this._surface;
+    if (size && size.width * size.height <= 4 * width * height) {
+      box.width = size.width;
+      box.height = size.height;
+    }
+    const context = prepareSurface(this._canvas, box.width, box.height, true);
+    if (box.mirror) context.setTransform(-1, 0, 0, 1, width, 0);
+    context.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
     this._placeCanvas(box);
-    context.drawImage(stage, 0, 0);
   }
 
   _placeCanvas(box) {

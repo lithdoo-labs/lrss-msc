@@ -562,14 +562,21 @@ function resourcePool(client) {
   let pool = resourcePools.get(client);
   if (pool !== undefined) return pool;
   pool = { active: 0, priorityActive: 0, queue: [], entries: new Map(), bytes: 0, reads: 0, readsByNamespace: {},
-    maxBytes: 64 * 1024 * 1024, idleTtlMs: 60_000, timer: null };
+    maxBytes: 64 * 1024 * 1024, idleTtlMs: 60_000, timer: null, nextSweep: Infinity };
   resourcePools.set(client, pool);
   return pool;
 }
 
 const PRIORITY_READ_CONCURRENCY = 2;
 
+function scheduleResourceSweep(pool, deadline) {
+  pool.nextSweep = deadline;
+  pool.timer = setTimeout(() => sweepResourceReads(pool), Math.max(1, Math.ceil(deadline - performance.now())));
+  pool.timer.unref?.();
+}
+
 function sweepResourceReads(pool) {
+  pool.nextSweep = Infinity;
   clearTimeout(pool.timer);
   pool.timer = null;
   const now = performance.now();
@@ -582,10 +589,7 @@ function sweepResourceReads(pool) {
       pool.bytes -= entry.bytes;
     } else next = Math.min(next, remaining);
   }
-  if (next !== Infinity) {
-    pool.timer = setTimeout(() => sweepResourceReads(pool), Math.max(1, Math.ceil(next)));
-    pool.timer.unref?.();
-  }
+  if (next !== Infinity) scheduleResourceSweep(pool, now + next);
 }
 
 function configureResourceReads(client, { maxBytes, idleTtlMs }) {
@@ -669,7 +673,7 @@ function readSharedResource(client, namespace, key, contentVersion, signal, prio
     return Promise.reject(Object.assign(new Error("missing resource client"), { code: "CONTENT_UNAVAILABLE" }));
   }
   const pool = resourcePool(client);
-  sweepResourceReads(pool);
+  if (performance.now() >= pool.nextSweep) sweepResourceReads(pool);
   const identity = `${ADVENTURE_DATABASE_PATH}\0${namespace}\0${key}\0${contentVersion}`;
   let entry = pool.entries.get(identity);
   if (entry === undefined) {
@@ -695,7 +699,8 @@ function readSharedResource(client, namespace, key, contentVersion, signal, prio
           entry.settledAt = performance.now();
           pool.bytes += entry.bytes;
           resolveEntry(result);
-          sweepResourceReads(pool);
+          if (pool.bytes > pool.maxBytes || !pool.idleTtlMs || entry.settledAt >= pool.nextSweep) sweepResourceReads(pool);
+          else if (pool.timer === null) scheduleResourceSweep(pool, entry.settledAt + pool.idleTtlMs);
         } catch (error) {
           if (pool.entries.get(identity) === entry) pool.entries.delete(identity);
           rejectEntry(error);
@@ -783,7 +788,7 @@ class RenderResourceService {
   }
 
   acquire(resource, options = {}) {
-    this.sweep();
+    if (performance.now() >= this.nextSweep) this.sweep();
     const key = `${resource.namespace}\0${resource.key}\0${resource.contentVersion}`;
     let entry = this.records.get(key);
     if (!entry) {
@@ -821,8 +826,11 @@ class RenderResourceService {
         entry.refs--;
         if (entry.refs === 0) {
           if (!entry.settled || entry.removed) this._remove(entry);
-          else entry.idleAt = performance.now();
-          this.sweep();
+          else {
+            entry.idleAt = performance.now();
+            if (!this.config.idleTtlMs || this.bytes > this.config.maxDecodedBytes) this._remove(entry);
+            else if (this.timer === null) this._scheduleSweep(entry.idleAt + this.config.idleTtlMs);
+          }
         }
       },
     };
@@ -874,6 +882,7 @@ class RenderResourceService {
   }
 
   _reserve(bytes) {
+    if (this.bytes + bytes <= this.config.maxDecodedBytes) return;
     const idle = [...this.records.values()].filter((entry) => entry.refs === 0 && entry.settled)
       .sort((a, b) => a.idleAt - b.idleAt);
     for (const entry of idle) {
@@ -925,8 +934,17 @@ class RenderResourceService {
     entry.bytes = 0;
   }
 
+  // Releases use a single TTL, so later releases cannot move the first
+  // deadline earlier. Reconfiguration always rebuilds it via sweep().
+  _scheduleSweep(deadline) {
+    this.nextSweep = deadline;
+    this.timer = setTimeout(() => this.sweep(), Math.max(1, Math.ceil(deadline - performance.now())));
+    this.timer.unref?.();
+  }
+
   sweep() {
     clearTimeout(this.timer);
+    this.nextSweep = Infinity;
     this.timer = null;
     const now = performance.now();
     let next = Infinity;
@@ -937,10 +955,7 @@ class RenderResourceService {
       else next = Math.min(next, remaining);
     }
     try { this._reserve(0); } catch { /* Active leases may exceed a reduced runtime budget. */ }
-    if (next !== Infinity) {
-      this.timer = setTimeout(() => this.sweep(), Math.max(1, Math.ceil(next)));
-      this.timer.unref?.();
-    }
+    if (next !== Infinity) this._scheduleSweep(now + next);
   }
 
   diagnostics() {

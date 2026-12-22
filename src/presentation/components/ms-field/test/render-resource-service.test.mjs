@@ -24,6 +24,31 @@ function fixture(options = {}) {
   return { client, service, hint, images, reads: () => reads };
 }
 
+test("warm acquisitions and releases avoid full sweeps until expiry or a budget change", async () => {
+  const { service, hint, images, client, reads } = fixture();
+  const sweep = service.sweep.bind(service);
+  let scans = 0;
+  service.sweep = () => { scans++; sweep(); };
+  const a = service.acquire(ref("a"), hint);
+  await a.ready;
+  a.release();
+  for (let i = 0; i < 40; i++) {
+    const lease = service.acquire(ref("a"), hint);
+    assert.equal(await lease.ready, images[0]);
+    lease.release();
+  }
+  assert.equal(scans, 0);
+  assert.equal(reads(), 1);
+  const held = service.acquire(ref("a"), hint);
+  service.configure({ maxDecodedBytes: 0, idleTtlMs: 0 });
+  assert.equal(scans, 1);
+  assert.equal(images[0].closed, 0);
+  assert.equal(resourceReadDiagnostics(client).bytes, 0);
+  held.release();
+  assert.equal(images[0].closed, 1);
+  assert.equal(service.diagnostics().entries, 0);
+});
+
 test("cross-component leases and map borrows share one bitmap; returning to a map is warm", async () => {
   const f = fixture();
   const a = f.service.acquire(ref("a"), f.hint);

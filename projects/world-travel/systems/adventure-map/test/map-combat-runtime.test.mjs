@@ -51,6 +51,44 @@ function args(w,extra={}){const input={ready:true,ordinaryPrepared:true,travelPe
 function tick(w,extra={}){const result=w.owner.step(args(w,extra));advancePresentation(w.presentation,{deltaMs:20});return result;}
 function engage(w){w.mob.ai.target={...w.runtime.combatContext};w.mob.ai.aggroRemainingMs=12000;}
 
+test('game session reuses only checked frozen frames, rejecting stale bases and failed publications', () => {
+  const w = setup({ implementation: {
+    createMapSession: config => createMapSession(config, { reuseCombatFrames: true }),
+    createMapCombatRuntime, createContactRandomSequence, createContactRandom,
+  } });
+  const original = w.runtime.mobs;
+  const first = w.owner.prepareTick(args(w));
+  assert.throws(() => first.publish(() => { throw Error('reject frame'); }), /reject frame/);
+  assert.equal(w.runtime.mobs, original);
+  first.commit();
+  assert.equal(w.runtime.mobs, first.runtime.mobs);
+  assert.equal(w.runtime.combatContext, first.runtime.combatContext);
+  assert.ok(Object.isFrozen(w.runtime.mobs[0].motion));
+  const frames = [];
+  const batch = w.owner.prepareTicks(2, () => args(w), (_, frame) => { frames.push(frame); });
+  assert.notEqual(frames[0].mobs, frames[1].mobs);
+  assert.notEqual(first.runtime.mobs, frames[0].mobs);
+  for (const key of ['mobs','attackRngState','combatContext','simulationTimeMs','instanceGeneration']) {
+    const old = w.runtime[key];
+    w.runtime[key] = typeof old === 'number' ? old + 1 : structuredClone(old);
+    assert.throws(() => batch.publish(() => assert.fail('published stale frame')), /stale/);
+    w.runtime[key] = old;
+  }
+  batch.commit();
+  assert.equal(w.runtime.mobs, frames[1].mobs);
+  assert.equal(w.runtime.simulationTimeMs, 60);
+  const transition = w.owner.prepareTransition({ kind:'teleport' });
+  w.owner.publishTransition(transition, () => {});
+  assert.notEqual(w.runtime.mobs, frames[1].mobs);
+  assert.equal(first.runtime.combatContext.contextRevision, 0);
+  assert.equal(w.runtime.combatContext.contextRevision, 1);
+  tick(w);
+  const last = w.runtime.mobs;
+  w.owner.close();
+  assert.notEqual(last, w.runtime.mobs);
+  assert.equal(w.runtime.combatContext, null);
+});
+
 test('bound combat consumes private Avatar queries once and preserves rollback, input checks and residency validity',()=>{
   const w=setup({bindAvatar:true}),other=setup({plan:plans[1]});
   const raw=args(w),before=JSON.stringify(w.runtime),incoming=w.owner.state;

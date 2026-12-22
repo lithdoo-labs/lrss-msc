@@ -27,14 +27,21 @@ function resourcePool(client) {
   let pool = resourcePools.get(client);
   if (pool !== undefined) return pool;
   pool = { active: 0, priorityActive: 0, queue: [], entries: new Map(), bytes: 0, reads: 0, readsByNamespace: {},
-    maxBytes: 64 * 1024 * 1024, idleTtlMs: 60_000, timer: null };
+    maxBytes: 64 * 1024 * 1024, idleTtlMs: 60_000, timer: null, nextSweep: Infinity };
   resourcePools.set(client, pool);
   return pool;
 }
 
 const PRIORITY_READ_CONCURRENCY = 2;
 
+function scheduleResourceSweep(pool, deadline) {
+  pool.nextSweep = deadline;
+  pool.timer = setTimeout(() => sweepResourceReads(pool), Math.max(1, Math.ceil(deadline - performance.now())));
+  pool.timer.unref?.();
+}
+
 function sweepResourceReads(pool) {
+  pool.nextSweep = Infinity;
   clearTimeout(pool.timer);
   pool.timer = null;
   const now = performance.now();
@@ -47,10 +54,7 @@ function sweepResourceReads(pool) {
       pool.bytes -= entry.bytes;
     } else next = Math.min(next, remaining);
   }
-  if (next !== Infinity) {
-    pool.timer = setTimeout(() => sweepResourceReads(pool), Math.max(1, Math.ceil(next)));
-    pool.timer.unref?.();
-  }
+  if (next !== Infinity) scheduleResourceSweep(pool, now + next);
 }
 
 function configureResourceReads(client, { maxBytes, idleTtlMs }) {
@@ -134,7 +138,7 @@ function readSharedResource(client, namespace, key, contentVersion, signal, prio
     return Promise.reject(Object.assign(new Error("missing resource client"), { code: "CONTENT_UNAVAILABLE" }));
   }
   const pool = resourcePool(client);
-  sweepResourceReads(pool);
+  if (performance.now() >= pool.nextSweep) sweepResourceReads(pool);
   const identity = `${ADVENTURE_DATABASE_PATH}\0${namespace}\0${key}\0${contentVersion}`;
   let entry = pool.entries.get(identity);
   if (entry === undefined) {
@@ -160,7 +164,8 @@ function readSharedResource(client, namespace, key, contentVersion, signal, prio
           entry.settledAt = performance.now();
           pool.bytes += entry.bytes;
           resolveEntry(result);
-          sweepResourceReads(pool);
+          if (pool.bytes > pool.maxBytes || !pool.idleTtlMs || entry.settledAt >= pool.nextSweep) sweepResourceReads(pool);
+          else if (pool.timer === null) scheduleResourceSweep(pool, entry.settledAt + pool.idleTtlMs);
         } catch (error) {
           if (pool.entries.get(identity) === entry) pool.entries.delete(identity);
           rejectEntry(error);
@@ -248,7 +253,7 @@ class RenderResourceService {
   }
 
   acquire(resource, options = {}) {
-    this.sweep();
+    if (performance.now() >= this.nextSweep) this.sweep();
     const key = `${resource.namespace}\0${resource.key}\0${resource.contentVersion}`;
     let entry = this.records.get(key);
     if (!entry) {
@@ -286,8 +291,11 @@ class RenderResourceService {
         entry.refs--;
         if (entry.refs === 0) {
           if (!entry.settled || entry.removed) this._remove(entry);
-          else entry.idleAt = performance.now();
-          this.sweep();
+          else {
+            entry.idleAt = performance.now();
+            if (!this.config.idleTtlMs || this.bytes > this.config.maxDecodedBytes) this._remove(entry);
+            else if (this.timer === null) this._scheduleSweep(entry.idleAt + this.config.idleTtlMs);
+          }
         }
       },
     };
@@ -339,6 +347,7 @@ class RenderResourceService {
   }
 
   _reserve(bytes) {
+    if (this.bytes + bytes <= this.config.maxDecodedBytes) return;
     const idle = [...this.records.values()].filter((entry) => entry.refs === 0 && entry.settled)
       .sort((a, b) => a.idleAt - b.idleAt);
     for (const entry of idle) {
@@ -390,8 +399,17 @@ class RenderResourceService {
     entry.bytes = 0;
   }
 
+  // Releases use a single TTL, so later releases cannot move the first
+  // deadline earlier. Reconfiguration always rebuilds it via sweep().
+  _scheduleSweep(deadline) {
+    this.nextSweep = deadline;
+    this.timer = setTimeout(() => this.sweep(), Math.max(1, Math.ceil(deadline - performance.now())));
+    this.timer.unref?.();
+  }
+
   sweep() {
     clearTimeout(this.timer);
+    this.nextSweep = Infinity;
     this.timer = null;
     const now = performance.now();
     let next = Infinity;
@@ -402,10 +420,7 @@ class RenderResourceService {
       else next = Math.min(next, remaining);
     }
     try { this._reserve(0); } catch { /* Active leases may exceed a reduced runtime budget. */ }
-    if (next !== Infinity) {
-      this.timer = setTimeout(() => this.sweep(), Math.max(1, Math.ceil(next)));
-      this.timer.unref?.();
-    }
+    if (next !== Infinity) this._scheduleSweep(now + next);
   }
 
   diagnostics() {
@@ -2154,17 +2169,32 @@ function placement(frame, facing, sourceFacing) {
   return { left, top: -originY, width: frame.width, height: frame.height, mirror };
 }
 
+// Reserve at most 512 KiB of RGBA pixels for a shared clip size. Very small
+// frames keep their own size instead of clearing a mostly empty large surface.
+const MAX_REUSABLE_PIXELS = 128 * 1024;
+function clipSurface(clip) {
+  if (!clip || clip.particles || clip.frames.length < 2) return null;
+  let width = 0, height = 0;
+  for (const frame of clip.frames) {
+    width = Math.max(width, frame.width);
+    height = Math.max(height, frame.height);
+  }
+  return width * height <= MAX_REUSABLE_PIXELS ? { width, height } : null;
+}
+
 // Resizing resets both the backing store and transform. Reused surfaces
 // instead need an explicit reset, including after a mirrored atlas frame.
-function prepareSurface(canvas, width, height) {
+function prepareSurface(canvas, width, height, replace = false) {
   const reuse = canvas.width === width && canvas.height === height;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (reuse) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    if (!replace) ctx.clearRect(0, 0, width, height);
   }
+  // "copy" clears even the transparent padding in the same draw operation.
+  ctx.globalCompositeOperation = replace ? "copy" : "source-over";
   ctx.imageSmoothingEnabled = false;
   return ctx;
 }
@@ -2209,7 +2239,6 @@ class SkillSprite extends HTMLElementBase {
       this._style = style;
       style.textContent = ":host{display:block;position:absolute;width:0;height:0;overflow:visible;pointer-events:none}canvas{position:absolute;image-rendering:pixelated}";
       this._canvas = document.createElement("canvas");
-      this._stage = document.createElement("canvas");
       shadow.append(style, this._canvas);
     }
   }
@@ -2256,7 +2285,7 @@ class SkillSprite extends HTMLElementBase {
     this._hasPaint = false;
     this._effectPreparation = null;
     if (this._kind === "effect") {
-      for (const canvas of [this._canvas, this._stage]) if (canvas) canvas.width = canvas.height = 0;
+      if (this._canvas) this._canvas.width = this._canvas.height = 0;
     }
   }
 
@@ -2270,6 +2299,7 @@ class SkillSprite extends HTMLElementBase {
   receiveRenderData(data) {
     try {
       this._data = this._kind === "morph" ? validateMorphData(data) : validateEffectData(data);
+      this._surface = clipSurface(data.clip);
       this._particleBox = data.clip?.particles ? particleBounds(data.clip) : null;
       this._nextParticleMs = 0;
       this._retainResources();
@@ -2476,19 +2506,20 @@ class SkillSprite extends HTMLElementBase {
       return;
     }
     const box = placement(selection.frame, selection.facing, selection.sourceFacing);
-    const stage = this._stage;
-    const staging = prepareSurface(stage, box.width, box.height);
-    if (box.mirror) {
-      staging.translate(box.width, 0);
-      staging.scale(-1, 1);
+    const {sourceX = 0, sourceY = 0, width, height} = selection.frame;
+    // A closed or missing bitmap must not resize away the last good frame.
+    if (!bitmap || bitmap.width < sourceX + width || bitmap.height < sourceY + height) {
+      throw new TypeError("unavailable effect bitmap");
     }
-    const {sourceX, sourceY, width, height} = selection.frame;
-    if (sourceX === undefined) staging.drawImage(bitmap, 0, 0);
-    else staging.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
-    const canvas = this._canvas;
-    const context = prepareSurface(canvas, box.width, box.height);
+    const size = this._surface;
+    if (size && size.width * size.height <= 4 * width * height) {
+      box.width = size.width;
+      box.height = size.height;
+    }
+    const context = prepareSurface(this._canvas, box.width, box.height, true);
+    if (box.mirror) context.setTransform(-1, 0, 0, 1, width, 0);
+    context.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
     this._placeCanvas(box);
-    context.drawImage(stage, 0, 0);
   }
 
   _placeCanvas(box) {
@@ -2570,12 +2601,19 @@ class MsDamageNumber extends DamageNumberHTMLElement {
       this._update();
     } catch (error) { this._data = null; this._fail(error); }
   }
-  attributeChangedCallback() { this._update(); }
+  attributeChangedCallback(name, previous, next) {
+    if (!this._connected || previous === next || this._updateQueued) return;
+    // The renderer writes one patch synchronously. Validate its final values once.
+    this._updateQueued = true;
+    queueMicrotask(() => { if (this._updateQueued) this._update(); });
+  }
   getRenderPreparation() {
+    if (this._updateQueued) this._update();
     return {state:this.getAttribute('data-render-state'), resources:collectRenderResources(this._data), error:this.getAttribute('data-render-error')};
   }
   cancelRenderPreparation({suspend = false, token} = {}) {
     if (suspend) this._renderSuspension = token;
+    this._updateQueued = false;
     this._generation++; this._lease?.close(); this._lease = null; this._pending = null; this._painted = null;
     if (this._canvas) this._canvas.hidden = true;
   }
@@ -2585,11 +2623,17 @@ class MsDamageNumber extends DamageNumberHTMLElement {
     this.setAttribute('data-render-state','error'); this.setAttribute('data-render-error',error.message);
   }
   _update() {
+    this._updateQueued = false;
     if (!this._connected || !this._context || !this._data || renderPreparationSuspended(this)) return;
     // Framework sets attrs one by one before data/connection; wait for a complete set.
-    if (DAMAGE_NUMBER_ATTRS.some(name => !this.hasAttribute(name))) return;
+    const values = {};
+    for (const name of DAMAGE_NUMBER_ATTRS) {
+      const value = this.getAttribute(name);
+      if (value === null) return;
+      values[name] = value;
+    }
     try {
-      const attrs = validateDamageNumberAttrs(Object.fromEntries(DAMAGE_NUMBER_ATTRS.map(name=>[name,this.getAttribute(name)])));
+      const attrs = validateDamageNumberAttrs(values);
       const motion = damageNumberMotion(Number(attrs['elapsed-ms']));
       const style = this._style.sheet.cssRules[0].style;
       const left = `${attrs['world-x']}px`, top = `${Number(attrs['world-y'])+motion.offsetY}px`;

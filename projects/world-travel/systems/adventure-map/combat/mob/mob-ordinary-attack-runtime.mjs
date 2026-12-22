@@ -225,8 +225,10 @@ export function advanceMobIncomingDraft(draft,state,input) {
     mainRect:input.player.frame.mainRect},protectionActive:baseState.protectionRemainingMs>0});
   const ordinary=advanceOrdinaryAttacks(draft,{context:input.context,tick:input.tick,geometryRevision:input.geometryRevision,
     player:input.player,ready:input.ready,ordinaryPrepared:input.ordinaryPrepared,travelPending:input.travelPending});
+  const byInstance = new Map();
+  for (const mob of draft.mobs) byInstance.set(mob.instanceId, mob);
   const contacts=input.candidates.map(c=>{
-    const mob=draft.mobs.find(m=>m.instanceId===c.instanceId);if(!mob)return c;
+    const mob=byInstance.get(c.instanceId);if(!mob)return c;
     const current=xy(combatMobPosition(draft.plan,mob));
     return {...c,active:c.active&&mob.combat.life==='alive',frame:selectMobContactFrame(draft.plan,mob),
       motion:{...c.motion,current,previous:c.motion.discontinuous?current:c.motion.previous}};

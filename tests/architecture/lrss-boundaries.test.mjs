@@ -4,12 +4,12 @@ import { createMapRuntimeRegistry, TickDriver, MapLifecycle, CommittedState, cre
 
 // An unrelated schema verifies that the extracted mechanics need no Adventure
 // plan, Mob policy, 20 ms clock, presentation object or gameplay constants.
-function world() {
+function world(onBaseCheck = () => {}) {
   const get = createMapRuntimeRegistry({
     assert: (condition, message) => assert.ok(condition, message),
     validate: value => assert.ok(Number.isSafeInteger(value.clock)),
     captureBase: value => JSON.stringify(value),
-    matchesBase: (value, base) => JSON.stringify(value) === base,
+    matchesBase(value, base) { onBaseCheck(); return JSON.stringify(value) === base; },
     fork: structuredClone,
     freeze: value => Object.freeze(value),
     prepareInstall: (value, draft) => { const clock = draft.clock; return () => { value.clock = clock; }; },
@@ -99,7 +99,8 @@ test('map candidates isolate execution ownership and survive rejected publicatio
 });
 
 test('tick driver commits a stopped private batch once and rejects edited inputs, changed owners and close', () => {
-  const { runtime, map } = world(), driver = new TickDriver();
+  let baseChecks = 0;
+  const { runtime, map } = world(() => baseChecks++), driver = new TickDriver();
   let state = { steps: 0 };
   const ports = { assertActive() {}, assert: (ok, message) => assert.ok(ok, message), maxTicks: 4,
     prepare: work => map.prepare(work), readState: () => state,
@@ -109,6 +110,7 @@ test('tick driver commits a stopped private batch once and rejects edited inputs
   const pending = driver.prepareTicks(4, prior => { assert.equal(prior.steps, 0); return input; }, () => false, ports);
   assert.equal(pending.executed, 1); assert.equal(runtime.clock, 0);
   assert.throws(() => pending.publish(() => { throw Error('reject'); }), /reject/);
+  assert.equal(baseChecks, 1, 'only the map publisher should check the map base during publish');
   input.delta = 9; assert.throws(() => pending.commit(), /stale/); input.delta = 7;
   pending.commit(); assert.equal(runtime.clock, 7); assert.equal(state.steps, 1);
   const stale = driver.prepareTicks(1, () => input, null, ports); driver.invalidate();

@@ -103,6 +103,7 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
     },
     close(){
       if(driver.closed)return;const controlsCleared=state.preparePatch({slow:null,stun:null,seal:null,playerEffects:[]});driver.close();state.install(controlsCleared);
+      if (Object.isFrozen(runtime.mobs)) runtime.mobs = structuredClone(runtime.mobs);
       for(const mob of runtime.mobs)disengageMobCombat(runtime.plan,mob);
       runtime.combatContext=null;state.install(state.preparePatch({ordinary:clearMobOrdinaryFeedback(state.current.ordinary),state:null,attack:null,pursuitIntents:[]}));
     },

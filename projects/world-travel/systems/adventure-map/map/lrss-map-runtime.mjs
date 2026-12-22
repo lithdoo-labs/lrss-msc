@@ -1,8 +1,9 @@
+import { restoreAttackRandom } from '../combat/player/player-attack-random.mjs';
 import {mapDefinitions} from '../hosts/logical-definitions.mjs';
 /** World Travel schema adapter. Product snapshots and fixed population remain unchanged. */
 import { createMapRuntimeRegistry } from '../../../../../src/simulation/map/map-runtime.mjs';
 import { requireMob, freezeDeep } from '../combat/mob/mob-contract.mjs';
-import { validateMapRuntime } from './map-runtime-state.mjs';
+import { isSealedCombatPopulation, validateMapRuntime } from './map-runtime-state.mjs';
 
 const fingerprint = runtime => JSON.stringify({ mobs: runtime.mobs, time: runtime.simulationTimeMs,
   rng: runtime.attackRngState, context: runtime.combatContext });
@@ -12,14 +13,23 @@ export const mapRuntimeFor = createMapRuntimeRegistry({
   validate: validateMapRuntime,
   freeze: freezeDeep,
   captureBase: runtime => ({ plan: runtime.plan, generation: runtime.instanceGeneration,
-    skillRandom: runtime.skillRandom, fingerprint: fingerprint(runtime) }),
+    skillRandom: runtime.skillRandom,
+    ...(isSealedCombatPopulation(runtime) && restoreAttackRandom(runtime.attackRngState) === runtime.attackRngState
+      ? { mobs: runtime.mobs, context: runtime.combatContext, time: runtime.simulationTimeMs, rng: runtime.attackRngState }
+      : { fingerprint: fingerprint(runtime) }) }),
   matchesBase: (runtime, base) => runtime.plan === base.plan && runtime.instanceGeneration === base.generation
-    && runtime.skillRandom === base.skillRandom && fingerprint(runtime) === base.fingerprint,
+    && runtime.skillRandom === base.skillRandom && (base.mobs
+      ? runtime.mobs === base.mobs && runtime.combatContext === base.context &&
+        runtime.simulationTimeMs === base.time && runtime.attackRngState === base.rng
+      : fingerprint(runtime) === base.fingerprint),
   fork: runtime => ({ ...runtime, mobs: structuredClone(runtime.mobs),
     ...(runtime.combatContext ? { combatContext: { ...runtime.combatContext } } : {}) }),
-  prepareInstall(runtime, draft) {
-    const skillRandom = runtime.skillRandom, mobs = structuredClone(draft.mobs);
-    const context = draft.combatContext ? { ...draft.combatContext } : undefined;
+  prepareInstall(runtime, draft, { reuseCombatFrames = false } = {}) {
+    // Only the game session owns its committed population exclusively. Mutable
+    // clients and non-combat transitions still get a detached writable copy.
+    const reuse = reuseCombatFrames && isSealedCombatPopulation(draft);
+    const skillRandom = runtime.skillRandom, mobs = reuse ? draft.mobs : structuredClone(draft.mobs);
+    const context = reuse ? draft.combatContext : draft.combatContext ? { ...draft.combatContext } : undefined;
     return () => {
       runtime.mobs = mobs;
       runtime.simulationTimeMs = draft.simulationTimeMs;

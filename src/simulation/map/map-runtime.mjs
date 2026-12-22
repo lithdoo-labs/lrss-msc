@@ -33,7 +33,7 @@ class MapRuntime {
   get slots() {
     return Object.freeze(this.#adapter.slots(this.runtime).map(slot => Object.freeze(slot)));
   }
-  prepare(work) {
+  prepare(work, options) {
     const runtime = this.runtime, adapter = this.#adapter;
     adapter.validate(runtime);
     const base = adapter.captureBase(runtime), owner = this.#executionOwner;
@@ -43,7 +43,7 @@ class MapRuntime {
     adapter.validate(draft);
     const nextOwner = draftMap.executionOwner;
     // Allocate the install payload before publication; installation is synchronous.
-    const install = adapter.prepareInstall(runtime, draft);
+    const install = adapter.prepareInstall(runtime, draft, options);
     adapter.freeze(draft);
     let consumed = false, status = 'prepared';
     const assertCurrent = () => adapter.assert(

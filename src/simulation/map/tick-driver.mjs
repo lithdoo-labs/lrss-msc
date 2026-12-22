@@ -28,15 +28,16 @@ export class TickDriver {
     });
     const nextState = prepareState ? prepareState(candidate.result) : candidate.result;
     let consumed = false;
-    const assertCurrent = () => {
+    const assertInputs = () => {
       assertActive();
       assert(!this.#closed, 'combat runtime closed');
       assert(!consumed && this.#revision === stamp && inputs.every(([args, base]) => fingerprint(args) === base),
         'stale combat tick');
-      candidate.assertCurrent();
     };
+    const assertCurrent = () => { assertInputs(); candidate.assertCurrent(); };
     const publish = callback => {
-      assertCurrent();
+      // The nested publisher checks its own base immediately before publication.
+      assertInputs();
       candidate.publish(callback);
       install(nextState);
       this.invalidate();

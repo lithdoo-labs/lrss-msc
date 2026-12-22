@@ -68,7 +68,7 @@ test('Chromium paints six complete digits with repeated PNGs in red and violet',
   await page.waitForFunction(() => document.querySelector('ms-skill-resources').getAttribute('data-resource-state') !== 'loading');
   assert.equal(await page.locator('ms-skill-resources').getAttribute('data-resource-state'), 'ready');
   for (const row of data) {
-    const result = await page.evaluate(({ row, attrs }) => {
+    const result = await page.evaluate(async ({ row, attrs }) => {
       const node = document.createElement('ms-damage-number');
       for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
       node.receiveRenderContext(window.renderContext);
@@ -80,14 +80,60 @@ test('Chromium paints six complete digits with repeated PNGs in red and violet',
       const painted = [16, 40, 62, 84, 106, 130].map(x =>
         ctx.getImageData(x, 0, 5, canvas.height).data.some((v, i) => i % 4 === 3 && v > 0));
       const result = { width: canvas.width, visible: !canvas.hidden, painted };
+      let updates = 0;
+      const update = node._update.bind(node);
+      node._update = () => { updates++; update(); };
+      node.setAttribute('world-x', '301');
+      node.setAttribute('world-y', '160');
+      node.setAttribute('elapsed-ms', '500');
+      await Promise.resolve();
+      const style = node.shadowRoot.querySelector('style').sheet.cssRules[0].style;
+      result.position = [style.left, style.top];
+      node.setAttribute('elapsed-ms', '1000');
+      node.getRenderPreparation();
+      result.retired = canvas.hidden;
+      node.setAttribute('visible', 'false');
       node.remove();
-      return result;
+      await Promise.resolve();
+      return { ...result, updates };
     }, { row, attrs });
-    assert.deepEqual(result, { width: 145, visible: true, painted: Array(6).fill(true) });
+    assert.deepEqual(result, { width: 145, visible: true, painted: Array(6).fill(true), position:['301px','145px'], retired:true, updates:2 });
   }
 });
 
-test('effect surface reuse resets mirrors and transparency, retaining the visible frame on staging failure', async t => {
+test('ordinary effects reuse bounded surfaces without scaling or retaining pixels outside the frame', async t => {
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: await readFile(new URL('../browser/ms-skill-visual.browser.js', import.meta.url), 'utf8') });
+  const result = await page.evaluate(() => {
+    const el = document.createElement('ms-effect');
+    const resource = {namespace:'resource.Skill', key:'sample', contentVersion:'sha256:'+'1'.repeat(64)};
+    const frame = width => ({ width, height:2, durationMs:60, origin:[1,1], resource });
+    const set = frames => el.receiveRenderData({clip:{frames, sourceFacing:'left', playback:{mode:'loop'}}});
+    const bitmap = document.createElement('canvas');
+    bitmap.width = 6;
+    bitmap.height = 2;
+    bitmap.getContext('2d').fillRect(0, 0, 6, 2);
+    const draw = width => el._draw({frame:frame(width), facing:'right', sourceFacing:'left'}, bitmap);
+    set([frame(6), frame(4)]);
+    draw(6);
+    const c = el._canvas, ctx = c.getContext('2d');
+    const observer = new MutationObserver(() => {});
+    observer.observe(c, {attributes:true, attributeFilter:['width','height']});
+    const sources = [], original = ctx.drawImage.bind(ctx);
+    ctx.drawImage = (source, ...args) => { sources.push(source === bitmap); original(source, ...args); };
+    draw(4);
+    const alpha = [...ctx.getImageData(0,0,6,1).data].filter((_,i) => i%4 === 3);
+    const reused = [observer.takeRecords().length, c.width, c.style.width, c.style.left, ...sources];
+    set([frame(4), {...frame(512),height:512}]);
+    draw(4);
+    return { alpha, reused, oversized:c.width };
+  });
+  assert.deepEqual(result, {alpha:[255,255,255,255,0,0], reused:[0,6,'6px','-3px',true], oversized:4});
+});
+
+test('effect surface reuse resets mirrors and transparency, retaining the visible frame on missing bitmap', async t => {
   const browser = await launchChromium();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -105,9 +151,7 @@ test('effect surface reuse resets mirrors and transparency, retaining the visibl
     draw('right');
     const mirrored = pixels();
     const observer = new MutationObserver(() => {});
-    for (const canvas of [effect._canvas, effect._stage]) {
-      observer.observe(canvas, {attributes:true, attributeFilter:['width','height']});
-    }
+    observer.observe(effect._canvas, {attributes:true, attributeFilter:['width','height']});
     draw('left');
     const plain = pixels(), resized = observer.takeRecords().length;
     let failed = false;

@@ -22,14 +22,21 @@ function resourcePool(client) {
   let pool = resourcePools.get(client);
   if (pool !== undefined) return pool;
   pool = { active: 0, priorityActive: 0, queue: [], entries: new Map(), bytes: 0, reads: 0, readsByNamespace: {},
-    maxBytes: 64 * 1024 * 1024, idleTtlMs: 60_000, timer: null };
+    maxBytes: 64 * 1024 * 1024, idleTtlMs: 60_000, timer: null, nextSweep: Infinity };
   resourcePools.set(client, pool);
   return pool;
 }
 
 const PRIORITY_READ_CONCURRENCY = 2;
 
+function scheduleResourceSweep(pool, deadline) {
+  pool.nextSweep = deadline;
+  pool.timer = setTimeout(() => sweepResourceReads(pool), Math.max(1, Math.ceil(deadline - performance.now())));
+  pool.timer.unref?.();
+}
+
 function sweepResourceReads(pool) {
+  pool.nextSweep = Infinity;
   clearTimeout(pool.timer);
   pool.timer = null;
   const now = performance.now();
@@ -42,10 +49,7 @@ function sweepResourceReads(pool) {
       pool.bytes -= entry.bytes;
     } else next = Math.min(next, remaining);
   }
-  if (next !== Infinity) {
-    pool.timer = setTimeout(() => sweepResourceReads(pool), Math.max(1, Math.ceil(next)));
-    pool.timer.unref?.();
-  }
+  if (next !== Infinity) scheduleResourceSweep(pool, now + next);
 }
 
 export function configureResourceReads(client, { maxBytes, idleTtlMs }) {
@@ -129,7 +133,7 @@ export function readSharedResource(client, namespace, key, contentVersion, signa
     return Promise.reject(Object.assign(new Error("missing resource client"), { code: "CONTENT_UNAVAILABLE" }));
   }
   const pool = resourcePool(client);
-  sweepResourceReads(pool);
+  if (performance.now() >= pool.nextSweep) sweepResourceReads(pool);
   const identity = `${ADVENTURE_DATABASE_PATH}\0${namespace}\0${key}\0${contentVersion}`;
   let entry = pool.entries.get(identity);
   if (entry === undefined) {
@@ -155,7 +159,8 @@ export function readSharedResource(client, namespace, key, contentVersion, signa
           entry.settledAt = performance.now();
           pool.bytes += entry.bytes;
           resolveEntry(result);
-          sweepResourceReads(pool);
+          if (pool.bytes > pool.maxBytes || !pool.idleTtlMs || entry.settledAt >= pool.nextSweep) sweepResourceReads(pool);
+          else if (pool.timer === null) scheduleResourceSweep(pool, entry.settledAt + pool.idleTtlMs);
         } catch (error) {
           if (pool.entries.get(identity) === entry) pool.entries.delete(identity);
           rejectEntry(error);

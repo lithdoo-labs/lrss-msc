@@ -321,7 +321,7 @@ export default defineSubsystem((scope) => ({
       let renderRoot = projectInitialMovementRoot(projection.root, fieldState, cam0);
       let initialMapCandidate = null;
       if (activePlan.mobPlan) {
-        lrss.maps = createMapSession(frame.params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG);
+        lrss.maps = createMapSession(frame.params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG, { reuseCombatFrames: true });
         const skillSeed = activePlan.mobPlan.formatVersion === 5 ? await lrss.maps.prepareSkillSeed(activePlan.mobPlan) : undefined;
         initialMapCandidate = lrss.maps.prepare(activePlan, renderRoot, fieldState.player, sceneEpoch, performance.now(), undefined,
           hasOrdinaryCombat(activePlan.mobPlan) ? {playerId:PLAYER_WORLD_ITEM_KEY,playerSessionToken,sceneEpoch,contextRevision:0}:undefined, skillSeed);

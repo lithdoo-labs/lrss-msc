@@ -50,6 +50,11 @@ function checkCombat(mob, template, placement) {
 // Only the sealed population is reusable. Header fields (including both RNGs)
 // and mutable or restored populations always pass their own checks.
 const checkedPopulations = new WeakMap();
+export function isSealedCombatPopulation(runtime, plan = runtime.plan) {
+  const checked = checkedPopulations.get(runtime.mobs);
+  return !!checked && checked.plan === plan && checked.generation === runtime.instanceGeneration &&
+    checked.context === runtime.combatContext && checked.time === runtime.simulationTimeMs;
+}
 export function sealCombatFrame(draft) {
   const frame = {...draft};
   validateMapRuntime(frame);
@@ -75,9 +80,7 @@ function checkSnapshot(plan, snapshot, { active = false } = {}) {
   }
   number(snapshot.instanceGeneration, 1, Number.MAX_SAFE_INTEGER, true); number(snapshot.simulationTimeMs);
   restoreAttackRandom(snapshot.attackRngState);
-  const checked = active && checkedPopulations.get(snapshot.mobs);
-  if (checked && checked.plan === plan && checked.generation === snapshot.instanceGeneration &&
-      checked.context === snapshot.combatContext && checked.time === snapshot.simulationTimeMs) return;
+  if (active && isSealedCombatPopulation(snapshot, plan)) return;
   list(snapshot.mobs,128);
   const summons=snapshot.mobs.filter(m=>m?.summon);
   const slots=new Set(), ownerCounts=new Map();
