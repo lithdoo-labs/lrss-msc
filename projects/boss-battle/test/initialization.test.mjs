@@ -159,6 +159,17 @@ test('MG6 authored selectors, density and flight clock remain separate from diff
   assert.deepEqual([250*1000/speed,250*1.5],[312.5,375]);
 });
 
+test('062 mage casts cannot start during a land jump', () => {
+  for (const role of ['fire-poison','ice-lightning']) {
+    const entry = payload.content.find(e=>e.namespace==='struct.BossBattleLoadouts' && e.key===role);
+    const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
+    for (const id of [set.buttons.leftBumper,set.buttons.rightBumper,set.buttons.north]) {
+      const initial = initialSkills();
+      assert.equal(admitSkill(initial,set.definitions[id],{mode:'jump',grounded:false},0),initial,id);
+    }
+  }
+});
+
 test('MG6 fixed zones settle live boss parts once per pulse through the configured evaluator', () => {
   for (const [role,id,atMs,chance] of [['fire-poison','2111003',1000,70],['blaze-wizard','12111005',1260,80]]) {
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === role);
@@ -186,7 +197,7 @@ test('MG6 fixed zones settle live boss parts once per pulse through the configur
         for (const target of request.targets) assert.deepEqual(target.damage,[4123]);
         return state;
       });
-      if (t >= atMs) assert.equal(skills.areas.zone.origin.worldX,0);
+      if (t >= atMs) assert.equal(skills.areas.zones[0].origin.worldX,0);
     }
     assert.deepEqual(hits,[[3500,20],[4500,20]]);
     assert.ok(!initialSkills(null,skills).areas);

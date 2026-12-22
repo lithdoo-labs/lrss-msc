@@ -25,16 +25,24 @@ export function stepAreas(previous, {receivers, placement, impacts = [], roll = 
   if (delta !== 20 && delta !== 0) throw new RangeError('expected one 20 ms simulation step');
   if (!delta) return {state:previous, pulses:[]};
   const live = new Map(receivers.map(t => [t.key, t]));
-  let zone = previous?.zone;
-  if (zone) zone = {...zone, ageMs:zone.ageMs + delta};
-  if (zone?.ageMs >= zone?.spec.durationMs) zone = null;
-  if (placement) zone = {...placement, ageMs:0, nextCheck:FIRST_CHECK};
+  const zones = [];
+  for (const zone of previous?.zones ?? []) {
+    const ageMs = zone.ageMs + delta;
+    if (ageMs < zone.spec.durationMs) zones.push({...zone, ageMs});
+  }
+  if (placement) {
+    // Preserve each live instance's presentation lane across unrelated expiries.
+    const used = new Set(zones.map(z => z.lane));
+    let lane = 0;
+    while (used.has(lane)) lane++;
+    zones.push({...placement, lane, ageMs:0, nextCheck:FIRST_CHECK});
+  }
 
   const statuses = new Map(), batches = new Map();
   const index = (id, key) => id + ':' + key;
   for (const old of previous?.statuses ?? []) {
     const {id, key, spawnedAt, serial} = old, target = live.get(key);
-    if (!target || target.spawnedAt !== spawnedAt || (old.fromZone && serial !== zone?.serial)) continue;
+    if (!target || target.spawnedAt !== spawnedAt || (old.fromZone && !zones.some(z => z.serial === serial && z.id === id))) continue;
     const status = {...old, ageMs:old.ageMs + delta, remainingMs:old.remainingMs - delta};
     if (status.ageMs % PERIOD === 0 && eligible(target, id)) {
       const batch = batches.get(serial) ?? {id, serial, facing:old.facing, origin:old.origin, targets:[]};
@@ -49,11 +57,16 @@ export function stepAreas(previous, {receivers, placement, impacts = [], roll = 
     const slot = index(id,target.key);
     const current = statuses.get(slot);
     const remainingMs = fromZone ? STATUS_MS : spec.durationMs;
-    if (current) current.remainingMs = remainingMs;
+    if (current) {
+      current.remainingMs = remainingMs;
+      // Overlapping sources refresh a single status without restarting its damage clock.
+      if (fromZone) Object.assign(current, {serial, origin, facing});
+    }
     else statuses.set(slot, {id, serial, origin, facing, fromZone, key:target.key,
       spawnedAt:target.spawnedAt, ageMs:0, remainingMs});
   }
-  if (zone && zone.ageMs === zone.nextCheck) {
+  for (const zone of zones) {
+    if (zone.ageMs !== zone.nextCheck) continue;
     for (const target of live.values()) if (intersects(zone,target)) apply(zone,target,zone.ageMs,true);
     zone.nextCheck += CHECK_INTERVAL;
   }
@@ -62,5 +75,5 @@ export function stepAreas(previous, {receivers, placement, impacts = [], roll = 
     if (target && target.spawnedAt === hit.spawnedAt) apply(hit,target,0,false);
   }
   const active = [...statuses.values()].filter(s => s.remainingMs > 0);
-  return {state:zone || active.length ? {zone:zone ?? null, statuses:active} : null, pulses:[...batches.values()]};
+  return {state:zones.length || active.length ? {zones, statuses:active} : null, pulses:[...batches.values()]};
 }

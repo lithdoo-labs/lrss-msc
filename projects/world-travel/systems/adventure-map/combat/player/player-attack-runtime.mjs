@@ -2,12 +2,19 @@ const business=new WeakMap();
 export const attackBusiness=result=>business.get(result);
 /** Formal attack owner: called once after MapSession.tick and before incoming contact. */
 import { createMapAttackState, prepareMapAttackCancellation } from "../map-attack-runtime.mjs";
-import { beginPlayerAttack, cancelPlayerAttack } from "./player-attack-state.mjs";
-import { createAttackFeedback, advanceAttackFeedback, commitAttackFeedback, clearAttackFeedback, attackFeedbackSlots } from "./attack-feedback.mjs";
+import { beginPlayerAttack, cancelPlayerAttack, retainFieldEffects } from "./player-attack-state.mjs";
+import { createAttackFeedback, advanceAttackFeedback, commitAttackFeedback, clearAttackFeedback, attackFeedbackSlots, retainFieldFeedback } from "./attack-feedback.mjs";
 
 export function createPlayerAttackRuntime(runtime, options) {
   return { state: createMapAttackState(runtime, options),
     feedback: createAttackFeedback({ ...options, runtime }) };
+}
+
+export function resumeFieldAttack(next, previous) {
+  if (!previous.state.companion && !previous.state.areas) return next;
+  const state = retainFieldEffects(next.state, previous.state);
+  return {...next, state, feedback:retainFieldFeedback(next.feedback, state),
+    ...(previous.bodyKey && {bodyKey:previous.bodyKey})};
 }
 
 export function admitPlayerAttack(owner, activeCast, admission) {

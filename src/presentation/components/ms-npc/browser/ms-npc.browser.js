@@ -230,7 +230,7 @@
     if (Number.isSafeInteger(hint.width) && hint.width > 0 && Number.isSafeInteger(hint.height) && hint.height > 0) return hint.width * hint.height * 4;
     throw renderResourceError("CONTENT_INVALID", "image dimensions unavailable before decode");
   }
-  async function decodeMobSprite(blob) {
+  async function decodeSharedSprite(blob) {
     const image = new Image();
     const url = URL.createObjectURL(blob);
     image.close = () => URL.revokeObjectURL(url);
@@ -357,9 +357,10 @@
           this.decodes++;
           const namespace = entry.resource.namespace;
           this.decodesByNamespace[namespace] = (this.decodesByNamespace[namespace] ?? 0) + 1;
-          const shared = namespace === "resource.Mob" && mime === "image/png" && bytes >= 64 * 1024 && bytes <= 512 * 1024 && typeof Image !== "undefined" && typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
+          const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 || namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+          const shared = shareable && mime === "image/png" && bytes <= 512 * 1024 && typeof Image !== "undefined" && typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
           const blob = new Blob([resolved.bytes], { type: mime });
-          bitmap = shared ? await decodeMobSprite(blob) : await (options.decodeBitmap ?? ((source) => createImageBitmap(source)))(blob);
+          bitmap = shared ? await decodeSharedSprite(blob) : await (options.decodeBitmap ?? ((source) => createImageBitmap(source)))(blob);
         } finally {
           this.active--;
           this._pump();

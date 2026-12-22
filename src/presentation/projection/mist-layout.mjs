@@ -50,16 +50,13 @@ export function mistLayout(frames, {lt, rb, columns}, serial, origin) {
   return sprites;
 }
 
-// Projections are rebuilt every tick. Retain one layout per immutable source
-// clip, keyed by placement rather than elapsed time or the combat RNG.
-const last = new WeakMap();
+// A placement keeps its origin by identity until expiry. No strong cache of retired zones.
+const layouts = new WeakMap();
 export function mistClip(clip, spec, {serial, origin}) {
-  const cached = last.get(clip);
-  const {worldX, worldY} = origin;
-  if (cached && cached.spec === spec && cached.serial === serial &&
-      cached.x === worldX && cached.y === worldY) return cached.value;
+  const cached = layouts.get(origin);
+  if (cached && cached.clip === clip && cached.spec === spec && cached.serial === serial) return cached.value;
   const sprites = mistLayout(clip.frames, spec, serial, origin);
   const value = {...clip, particles:{serial, mist:true, sprites}};
-  last.set(clip,{spec, serial, x:worldX, y:worldY, value});
+  layouts.set(origin,{clip, spec, serial, value});
   return value;
 }

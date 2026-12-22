@@ -143,4 +143,9 @@ export function clearAttackFeedback(state, { numbers = false } = {}) {
   return own({ ...rest, hits: [], markers: [], numbers: numbers ? [] : state.numbers });
 }
 
+export function retainFieldFeedback(state, {areas, companion}) {
+  check(state);
+  return own({...state, ...(areas && {areas}), ...(companion && {companion})});
+}
+
 export function attackFeedbackSlots(state) { check(state); return Math.max(0, 8 - state.numbers.length); }

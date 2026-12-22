@@ -11,7 +11,7 @@ import { createIncomingHitState, incomingHitContext, resetIncomingHitContext } f
 import { prepareMapBusinessCandidate } from './map-attack-runtime.mjs';
 import { prepareMapRuntimeDeparture } from '../map/map-runtime-state.mjs';
 import { disengageMobCombat, sameMobTargetContext, validateMobTargetContext } from './mob/mob-combat-state.mjs';
-import { createPlayerAttackRuntime, admitPlayerAttack, cancelPlayerAttackRuntime } from './player/player-attack-runtime.mjs';
+import { createPlayerAttackRuntime, admitPlayerAttack, cancelPlayerAttackRuntime, resumeFieldAttack } from './player/player-attack-runtime.mjs';
 import { createMobOrdinaryFeedback, clearMobOrdinaryFeedback, pruneMobOrdinaryFeedback } from './mob/mob-ordinary-feedback.mjs';
 
 export function nextCombatContext(context,sceneEpoch=context.sceneEpoch) {
@@ -80,8 +80,8 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
         if(kind==='teleport'){
           const old=draft.combatContext;draft.combatContext={...context};
           for(const mob of draft.mobs)if(sameMobTargetContext(mob.ai.target,old))mob.ai.target={...context};
-          nextAttack=createPlayerAttackRuntime(draft,{contentPlan,sceneEpoch:context.sceneEpoch,atMs:attack.state.atMs,
-            eventSequence:sequence,lastCastSerial:attack.state.lastCastSerial});
+          nextAttack=resumeFieldAttack(createPlayerAttackRuntime(draft,{contentPlan,sceneEpoch:context.sceneEpoch,atMs:attack.state.atMs,
+            eventSequence:sequence,lastCastSerial:attack.state.lastCastSerial}),attack);
           nextOrdinary=createMobOrdinaryFeedback(draft);
         }
         return {attack:nextAttack,ordinary:nextOrdinary};

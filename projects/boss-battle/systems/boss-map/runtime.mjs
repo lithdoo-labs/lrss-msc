@@ -52,9 +52,9 @@ export function worldRanks(field, movement, companion) {
     ? {...player, layer: field.arrivalLayer} : player);
   const dynamics = [...field.npcOrderKeys, {key: player.nodeKey, orderKey: owner}];
   const foreground = [];
-  const attach = (key, orderKey, componentIndex, behind = false) => {
+  const attach = (key, orderKey, componentIndex, behind = false, explosionSparks = false) => {
     dynamics.push({key, orderKey: attachedEffectOrderKey(orderKey, {
-      relation: behind ? 'before' : 'after', castSerial: 0, componentIndex,
+      relation: behind ? 'before' : 'after', castSerial: 0, componentIndex, explosionSparks,
     })});
   };
   for (const slot of field.boss?.slots ?? []) {
@@ -68,9 +68,9 @@ export function worldRanks(field, movement, companion) {
   const tracks = field.skillSet?.tracks ?? [];
   if (tracks.length) {
     const hosts = field.root.children.filter(n => n.tag === 'ms-effect' && n.key.startsWith('use:'));
-    tracks.forEach(({behind,summon}, i) => {
+    tracks.forEach(({id,behind,summon,particle}, i) => {
       if (summon && companion) dynamics.push({key:hosts[i].key,orderKey:summonOrderKey(companion,i)});
-      else attach(hosts[i].key,owner,i,behind);
+      else attach(hosts[i].key,owner,i,behind,id === '2111002' && !!particle);
     });
   }
   let status = tracks.length;

@@ -332,6 +332,12 @@ function verifyPreset({plan, avatar}, base, map, field) {
   }
   for (const [button,id] of Object.entries(plan.forms.normal.bindings)) {
     if (!id || id === plan.teleport?.id) continue;
+    if (['2111002','2111003','2111006','2211002','2211003','2121005'].includes(id)) {
+      for (const locomotion of ['jump','fall']) {
+        const admission = admitSkill(createPresentationState(1),{plan,button,locomotion,facing:'right'});
+        assert.equal(admission.accepted,false,id);
+      }
+    }
     const runtime = createMapRuntime(map, createMapInstanceAllocator(), {skillSeed:1,
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
       attackRngState:createAttackRandomSequence(Array(64).fill(42))});
@@ -352,6 +358,13 @@ function verifyPreset({plan, avatar}, base, map, field) {
         const first = host.inspect().attack;
         assert.equal(first.state.error,null);
         assert.equal(first.feedback.companion.action,'summoned');
+        const sameMap = {fieldState:field.fieldState, movementState:host.inspect().movement};
+        assert.throws(()=>host.prepareTeleport(sameMap).publish(()=>{throw new Error('reject gate');}),/reject gate/);
+        assert.deepEqual(host.inspect().attack,first);
+        host.prepareTeleport(sameMap).publish(()=>{});
+        const carried = host.inspect().attack;
+        assert.deepEqual(carried.state.companion,first.state.companion);
+        assert.deepEqual(carried.feedback.companion,first.feedback.companion);
         for (let i=0;i<12;i++) host.prepareTicks(8).commit();
         assert.ok(host.admit({button:'leftBumper'}));
         assert.ok(host.admit({button}));
@@ -387,8 +400,8 @@ function verifyPreset({plan, avatar}, base, map, field) {
       const {attack,body,movement:after} = host.inspect();
       assert.equal(attack.state.error,null);
       if (zone) {
-        assert.equal(attack.state.areas.zone.id,id);
-        assert.equal(attack.feedback.areas.zone.ageMs,attack.state.areas.zone.ageMs);
+        assert.equal(attack.state.areas.zones[0].id,id);
+        assert.equal(attack.feedback.areas.zones[0].ageMs,attack.state.areas.zones[0].ageMs);
         assert.ok(outcomes.every(o=>o.committedAtMs === plan.specs[id].nodes[0]+3500));
         const tracks = areaTracks(attack.feedback,runtime,1);
         const tiles = tracks.filter(t=>!t.owner);
@@ -415,8 +428,8 @@ function verifyPreset({plan, avatar}, base, map, field) {
       assert.equal(outcomes.length,targets.size * (id === '1311001' ? 3 : 1));
       assert.equal(runtime.mobs.filter(m=>m.combat.skillHitCount===1).length,targets.size);
       if (zone) {
-        assert.deepEqual(attack.state.areas.zone.origin,{worldX:movement.worldX,worldY:movement.worldY});
-        assert.ok(Math.abs(after.worldY-attack.state.areas.zone.origin.worldY) > 250);
+        assert.deepEqual(attack.state.areas.zones[0].origin,{worldX:movement.worldX,worldY:movement.worldY});
+        assert.ok(Math.abs(after.worldY-attack.state.areas.zones[0].origin.worldY) > 250);
       }
       if (id === '1321003') {
         assert.equal(after.worldX-movement.worldX,179);

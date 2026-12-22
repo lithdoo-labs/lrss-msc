@@ -50,7 +50,7 @@ export function playerStackRankPlan(children, player, effect = null, minimumCapa
   const owner = playerWorldOrderKey({ layer: player.layer ?? 0, zM: player.zM ?? 0, controllerFlag: player.controllerFlag });
   const dynamics = [{ key: PLAYER_WORLD_ITEM_KEY, orderKey: owner }, ...effects.map((item) => ({
     key: item.key, orderKey: attachedEffectOrderKey(owner, { relation: item.relation,
-      castSerial: item.orderSerial, componentIndex: item.componentIndex ?? 0 }),
+      castSerial: item.orderSerial, explosionSparks: item.skillId === '2111002' && !!item.clip?.particles, componentIndex: item.componentIndex ?? 0 }),
   })), ...numbers];
   const plan = planWorldRanks({ staticUnits, dynamics, minimumCapacity });
   return Object.freeze(Object.assign(plan.orderedKeys.map((key) => Object.freeze({ key, rank: plan.ranks[key] })), { capacity: plan.capacity }));

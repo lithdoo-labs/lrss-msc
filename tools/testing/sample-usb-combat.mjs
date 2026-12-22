@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { sampleCombatFrames, summarizeCombatFrames } from './combat-frames.mjs';
 
 const [url, output, duration = '12000'] = process.argv.slice(2);
-if (!output || !/^http:\/\/127\.0\.0\.1:\d+\/pwa\/(boss-battle|world-travel)\/$/.test(url)) {
+if (!output || !/^http:\/\/127\.0\.0\.1:\d+\/pwa\/v2\/(boss-battle|world-travel)\/$/.test(url)) {
   throw Error('Expected local game URL, output JSON path and optional duration in ms');
 }
 const port = Number(process.env.CDP_PORT ?? 9222);

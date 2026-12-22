@@ -653,7 +653,7 @@ function renderImageBytes(resolved, hint) {
 
 // A decoded PNG can back multiple independent DOM sprites. Keep the Blob URL on
 // the existing versioned lease and release it with that entry, including aborts.
-async function decodeMobSprite(blob) {
+async function decodeSharedSprite(blob) {
   const image = new Image();
   const url = URL.createObjectURL(blob);
   image.close = () => URL.revokeObjectURL(url);
@@ -765,11 +765,15 @@ class RenderResourceService {
         this.decodes++;
         const namespace = entry.resource.namespace;
         this.decodesByNamespace[namespace] = (this.decodesByNamespace[namespace] ?? 0) + 1;
-        const shared = namespace === "resource.Mob" && mime === "image/png" &&
-          bytes >= 64 * 1024 && bytes <= 512 * 1024 && typeof Image !== "undefined" &&
+        // Several targets can display the same hit PNG in one frame. Share its
+        // decoded source without merging their ranks, positions or opacity.
+        const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 ||
+          namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+        const shared = shareable && mime === "image/png" &&
+          bytes <= 512 * 1024 && typeof Image !== "undefined" &&
           typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
         const blob = new Blob([resolved.bytes], { type: mime });
-        bitmap = shared ? await decodeMobSprite(blob) :
+        bitmap = shared ? await decodeSharedSprite(blob) :
           await (options.decodeBitmap ?? (source => createImageBitmap(source)))(blob);
       } finally {
         this.active--;

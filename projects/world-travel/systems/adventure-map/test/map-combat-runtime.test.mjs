@@ -93,7 +93,7 @@ test('bound combat consumes private Avatar queries once and preserves rollback, 
   const w=setup({bindAvatar:true}),other=setup({plan:plans[1]});
   const raw=args(w),before=JSON.stringify(w.runtime),incoming=w.owner.state;
   const attack=avatarCombatQueries(raw).attack();
-  assert.deepEqual(Object.keys(attack.player),['worldX','worldY']);
+  assert.deepEqual(Object.keys(attack.player),['worldX','worldY','facing']);
   assert.equal('activeCast' in attack.presentation,false);assert.equal('avatar' in attack,false);
   assert.throws(()=>w.owner.prepareTick({...raw,avatarQueries:undefined}),/requires Avatar queries/);
   const failed=avatarCombatQueries(raw);failed.contact=()=>{throw Error('contact projection failed');};

@@ -1,3 +1,4 @@
+import {canStartMagic} from '../../../../../src/simulation/skills/cast-admission.mjs';
 /** World Travel logical body/action rules. No Renderer, MSC or paint readiness.
  * Identity strings, skill IDs, timers and adoption rules remain product policy.
  */
@@ -175,7 +176,8 @@ export function admitSkill(state, request) {
   if (!command && (state.activeBody.kind !== "morph" || state.activeBody.morphId !== "1001")) return reject("requires-super-transform");
   if (climbing) return reject("climb");
   const spec = (command ? request.plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[skillId];
-  const airborne = command && !spec.groundOnly && spec.form === 'normal' && ['jump','fall'].includes(request.locomotion);
+  const airborne = command && !spec.groundOnly && spec.form === 'normal' && ['jump','fall'].includes(request.locomotion)
+    && canStartMagic(skillId, false);
   if (!airborne && !["stand", "walk", "prone"].includes(request.locomotion)) return reject("ground-only");
   if ((skillId === "5121005" || skillId === "1321003") && (request.fieldLimit & 2)) return reject("field-limit");
   const clip = activeForm(request.plan,state.activeBody)?.actions?.[spec.action];

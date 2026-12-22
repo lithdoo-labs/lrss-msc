@@ -23,7 +23,7 @@ export function mapSessionDynamicKeys(active, player, effects, numbers = []) {
     return { key: active.bindings[mob.instanceId].hostKey, orderKey: mobWorldOrderKey(placement, anchor) };
   }), ...npcSessionKeys(active.npc), ...effects.map((e) => ({ key: e.key, orderKey: e.summonOrder ?? attachedEffectOrderKey(
     effectOwnerOrderKey(active.runtime, e.owner, owner),
-    { relation: e.relation, castSerial: e.orderSerial, componentIndex: e.componentIndex ?? 0 }) })), ...numbers];
+    { relation: e.relation, castSerial: e.orderSerial, explosionSparks: e.skillId === '2111002' && !!e.clip?.particles, componentIndex: e.componentIndex ?? 0 }) })), ...numbers];
 }
 // A plan is owned by the committed session. Cache immutable ordering inputs
 // with the plan so a failed tick cannot install a new rank baseline.

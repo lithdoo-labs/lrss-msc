@@ -160,7 +160,8 @@ class SkillSprite extends HTMLElementBase {
       const clip = this._data.clip;
       this._surface = clipSurface(clip);
       this._segments = clip && !clip.particles && !clip.fixedSurface &&
-        clip.frames[0]?.resource.key.startsWith("mob/") ? planSurfaces(clip.frames) : null;
+        (clip.frames[0]?.resource.key.startsWith("mob/") || clip.frames[0]?.resource.key.includes("/hit/"))
+        ? planSurfaces(clip.frames) : null;
       this._particleBox = data.clip?.particles ? particleBounds(data.clip) : null;
       this._nextParticleMs = 0;
       this._retainResources();

@@ -217,7 +217,7 @@ function runArea(ms, options = {}) {
   return {state,pulses};
 }
 
-test('MG6 first check, simultaneous expiry and refresh, independent poison and area replacement', () => {
+test('MG6 first check, simultaneous expiry and refresh, independent poison and concurrent areas', () => {
   assert.equal(runArea(2480).state.statuses.length,0);
   const first = runArea(2500).state;
   assert.equal(first.statuses[0].remainingMs,2000);
@@ -227,11 +227,12 @@ test('MG6 first check, simultaneous expiry and refresh, independent poison and a
   assert.equal(mixed.statuses.length,2);
   assert.deepEqual(runArea(1000,{initial:mixed}).pulses,[[980,fog.id,1],[1000,poison.id,1]]);
   const replaced = stepAreas(mixed,{receivers:[target],placement:{...fog,serial:3}}).state;
-  assert.deepEqual(replaced.statuses.map(s=>s.id),[poison.id]);
+  assert.deepEqual(replaced.statuses.map(s=>s.id),[fog.id,poison.id]);
+  assert.deepEqual(replaced.zones.map(z=>[z.serial,z.ageMs,z.lane]),[[fog.serial,2540,0],[3,0,1]]);
   const refreshed = stepAreas(replaced,{receivers:[target],impacts:[{...poison,serial:4}],roll:()=>0}).state;
-  assert.equal(refreshed.statuses.length,1);
-  assert.equal(refreshed.statuses[0].ageMs,40);
-  assert.equal(refreshed.statuses[0].remainingMs,40000);
+  assert.equal(refreshed.statuses.length,2);
+  assert.equal(refreshed.statuses[1].ageMs,40);
+  assert.equal(refreshed.statuses[1].remainingMs,40000);
   const closed = runArea(40000);
   assert.equal(closed.state,null);
   assert.equal(closed.pulses.at(-1)[0],39500);
@@ -687,4 +688,47 @@ test('R5 renewal failure pays the old pulse and removes only the expiring source
   assert.equal(mob.freezeMs,20);
   advanceFreeze(mob,20);
   assert.equal(advanceFreeze(mob,2000),false);
+});
+
+import {canStartMagic} from '../../src/simulation/skills/cast-admission.mjs';
+import {attachedEffectOrderKey, playerWorldOrderKey, compareWorldOrder, staticWorldOrderKey} from '../../src/content/map/world-order.mjs';
+import {tileSortKey} from '../../src/content/map/depth.mjs';
+
+test('062 spell starts require support, including charge and summon, without limiting teleport', () => {
+  for (const id of ['2111002','2111003','2111006','2211002','2211003','2121005']) {
+    assert.equal(canStartMagic(id,true),true);
+    assert.equal(canStartMagic(id,false),false);
+    assert.equal(canStartMagic(id,false,true),id !== '2121005');
+  }
+  for (const id of ['2101002','2201002','12101001']) assert.equal(canStartMagic(id,false),true);
+});
+
+test('Explosion sparks clear upper-layer tiles with the 062 depth, ordinary casts stay attached', () => {
+  const player = playerWorldOrderKey({layer:0,zM:0});
+  const tile = staticWorldOrderKey({sortKey:tileSortKey(0,7,0),sourceOrder:0,tieKey:0,stableId:'tile'});
+  const options = {castSerial:1,relation:'after'};
+  const sparks = attachedEffectOrderKey(player,{...options,explosionSparks:true});
+  assert.equal(sparks.primary >>> 0,0xc00614a4);
+  assert.ok(compareWorldOrder(sparks,tile)>0);
+  assert.ok(compareWorldOrder(attachedEffectOrderKey(player,options),tile)<0);
+});
+
+test('each persistent cast has a stable lane and clock, without double ticking overlapping targets', () => {
+  for (const id of ['2111003','12111005']) {
+    const first = {...fog,id};
+    const second = {...first,serial:2,origin:{worldX:100,worldY:0}};
+    const initial = stepAreas(null,{receivers:[],placement:first}).state;
+    const before = runArea(980,{initial}).state;
+    const two = stepAreas(before,{receivers:[],placement:second}).state;
+    const live = runArea(4500,{initial:two});
+    assert.deepEqual(live.pulses,[[2500,id,1],[3500,id,1],[4500,id,1]]);
+    assert.deepEqual(areaEffects(live.state).filter(x=>!x.target).map(r=>[r.lane,r.ageMs,r.origin.worldX]),
+      [[0,5500,0],[1,4500,100]]);
+    const tail = runArea(39000,{initial:two}).state;
+    assert.deepEqual(tail.zones.map(z=>[z.serial,z.ageMs,z.lane]),[[2,39000,1]]);
+    assert.equal(runArea(1000,{initial:tail}).state,null);
+    const slots = effectSlots({id:'tile'+id+'/0',slots:1},{[id]:{zone:first.spec,body:{durationMs:900}}});
+    assert.equal(slots.length,45);
+    assert.equal(slots.at(-1).lane,44);
+  }
 });

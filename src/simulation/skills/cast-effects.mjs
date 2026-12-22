@@ -85,7 +85,10 @@ export function effectSlots(track, definitions) {
   const skill = definitions[hit ? track.id.slice(3) : track.id];
   const independent = skill && !skill.zone && !skill.summon && !skill.form && !skill.targetsAt;
   const copies = independent ? effectCopies(track.endMs - track.startMs, skill.body.durationMs) : 1;
-  const lanes = track.slots ?? 1;
+  // Static hosts must cover every possible simultaneous placement. One cast
+  // occupies the body until its final tick and identical casts place at the same offset.
+  const area = track.id.startsWith('tile') && definitions[track.id.slice(4).split('/')[0]];
+  const lanes = area?.zone ? Math.ceil(area.zone.durationMs / area.body.durationMs) : track.slots ?? 1;
   return Array.from({length:lanes * copies}, (_,i) => ({
     ...track, ...(track.slots && {lane:i % lanes}),
     ...((copies > 1 || track.particle) && {copy:Math.floor(i / lanes)}),

@@ -5,6 +5,7 @@
  * with unmodified staging scripts, worker, Service Worker, Content, and clock.
  */
 import assert from "node:assert/strict";
+import {prefix as travelScope} from "../scripts/test-hub/serve.mjs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -187,7 +188,7 @@ test("Free Market hub PWA installs under its Service Worker, renders 6 NPCs, and
   assert.equal(startup.productState, "ready", JSON.stringify({ startup, diagnostics }));
   assert.equal(startup.presentationState, "ready", JSON.stringify({ startup, diagnostics }));
   assert.equal(startup.controlled, true, JSON.stringify({ startup, diagnostics }));
-  assert.match(startup.controllerScript, /\/pwa\/world-travel\/service-worker\.js$/);
+  assert.equal(startup.controllerScript, new URL(travelScope + "service-worker.js", page.url()).href);
   assert.equal(startup.failure, null);
   assert.equal(startup.map, "910000000");
   assert.equal(startup.npcs.length, 6);

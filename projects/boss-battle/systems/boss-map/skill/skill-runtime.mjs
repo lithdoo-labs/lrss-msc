@@ -1,3 +1,4 @@
+import {canStartMagic} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {advanceEffect, castSnapshot} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {stepSummon} from '../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../src/simulation/skills/area-status.mjs';
@@ -62,6 +63,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   if (skill.form && (skill.form !== state.form || state.reuse[skill.id] > 0 ||
       (skill.form !== 'normal' && !movement.grounded) ||
       (skill.id === '5121005' && (fieldLimit & 2)))) return state;
+  if (!canStartMagic(skill.id, movement.grounded, movement.medium === 'water')) return state;
   if (skill.id === '1311006' && !movement.grounded) return state;
   if (skill.id === '1321003' && (!movement.grounded || (fieldLimit & 2) ||
       movement.simulationTimeMs < state.rushReadyMs)) return state;

@@ -39,11 +39,14 @@ export function npcWorldOrderKey(p) {
 export function playerWorldOrderKey(player) {
   return make(avatarSortKey(player.layer, player.zM, player.controllerFlag), 1, 0, 0, "player:adventure");
 }
-export function attachedEffectOrderKey(owner, { relation, castSerial, componentIndex = 0 }) {
+// GMS062 00430D51 gives Explosion sparks their own world depth.
+// Keep the preparation, player-bound casts and map portals at their usual ranks.
+export function attachedEffectOrderKey(owner, { relation, castSerial, componentIndex = 0, explosionSparks = false }) {
   validateWorldOrderKey(owner);
   if ((owner.partition ?? 0) !== 0 || owner.attachmentOrder !== 0 || owner.effectOrder.some((n) => n !== 0)
     || !["before", "after"].includes(relation)) throw new TypeError("effect requires a body owner and explicit relation");
-  return make(owner.primary, owner.lane, owner.sourceOrder, owner.kindOrder, owner.stableOwnerId,
+  const primary = explosionSparks ? -0x3ff9eb5c : owner.primary;
+  return make(primary, owner.lane, owner.sourceOrder, owner.kindOrder, owner.stableOwnerId,
     relation === "before" ? -1 : 1, [castSerial, componentIndex]);
 }
 

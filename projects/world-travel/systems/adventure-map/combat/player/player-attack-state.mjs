@@ -109,6 +109,15 @@ export function beginPlayerAttack(state, activeCast, { ready, crossMapPreparing,
   return Object.freeze({ accepted: true, reason: "registered", state: ownState({ ...state, lastCastSerial: activeCast.serial, cast }, context) });
 }
 
+// Only same-field teleports retain placed effects and the player's summon.
+export function retainFieldEffects(state, previous) {
+  const context = contextOf(state);
+  requireMob(previous.sceneEpoch === state.sceneEpoch && previous.mapGeneration === state.mapGeneration &&
+    contextOf(previous).map.plan === context.map.plan, 'foreign field effects');
+  const {areas, companion} = previous;
+  return ownState({...state, ...(areas && {areas}), ...(companion && {companion})}, context);
+}
+
 export function cancelPlayerAttack(state) {
   const context = contextOf(state);
   requireMob(!state.cast?.targetSummaries.length, "positive cast requires transactional settlement");

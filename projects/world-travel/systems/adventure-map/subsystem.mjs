@@ -93,7 +93,6 @@ import {
 } from "./presentation/field/viewport-frame.mjs";
 import { movementIntentDuringSkillBody, movementIntentFromHeld } from "../../../../src/simulation/movement/movement-intent.mjs";
 import {
-  applyCrossMapPortalRenderReplace,
   PortalRenderPublicationError,
 } from "./portal/host/portal-cross-map-commit.mjs";
 import {BUSINESS_TICK_MS} from "../../../../src/simulation/movement/movement-sim.mjs";
@@ -734,19 +733,21 @@ export default defineSubsystem((scope) => ({
         portalExecutionWrites(contactRuntime,attackOwner,()=>lrss.maps.active.runtime),writes=>{
         const combat=lrss.combat;
         const ticket=writes.write('transition',combat?{kind:'teleport',context:nextCombatContext(combat.context)}:{kind:'teleport'});
-        const nextAttack=combat?ticket.attack:writes.write('cancel');
+        const nextAttack=combat?ticket.attack:writes.write('cancel',{sameMap:true});
         const staged=stagePresentation(commit.fieldState,ticket.state,commit.camera,
           combat?ticket.attack.feedback:nextAttack?.feedback,combat?ticket.runtime:nextAttack?.ticket.runtime,
           combat?ticket.ordinary:undefined,combat?{playerEffects:ticket.playerEffects}:undefined);
+        if(!combat)nextAttack?.ticket.assertCurrent();
+        // Keep the installed scene, its transition gate and decoded resources on an intra-field move.
+        try {
+          (combat ?? contactRuntime).publishTransition(ticket,()=>{
+            try { staged.publish(); } catch (cause) { throw new PortalRenderPublicationError(cause); }
+            staged.commit();
+          });
+        } catch(error) { if(error instanceof PortalRenderPublicationError)return;throw error; }
         if(combat){
-          try{combat.publishTransition(ticket,()=>{
-            applyCrossMapPortalRenderReplace({renderRoot:staged.root,sound},domain,sceneGate.binding);staged.commit();
-          });}catch(error){if(error instanceof PortalRenderPublicationError)return;throw error;}
           attackOwner=combat.attack;eventSequence=combat.eventSequence;
         }else{
-          nextAttack?.ticket.assertCurrent();
-          contactRuntime.publishTransition(ticket,()=>domain.replace({zIndex:0,roots:sceneRoots(staged.root,sceneGate.binding,transition.data,sound)}));
-          staged.commit();
           nextAttack?.ticket.commit();
           attackOwner=nextAttack;
         }
