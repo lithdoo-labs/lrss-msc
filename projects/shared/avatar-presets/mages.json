@@ -16,9 +16,9 @@
     "attack": "2211003",
     "teleport": "2201002",
     "reserved": [
-      "2211002",
       "2121005"
-    ]
+    ],
+    "secondary": "2211002"
   },
   {
     "id": "fire-poison",
@@ -39,9 +39,9 @@
     "attack": "2111002",
     "teleport": "2101002",
     "reserved": [
-      "2111006",
       "2111003"
-    ]
+    ],
+    "secondary": "2111006"
   },
   {
     "id": "blaze-wizard",
@@ -62,8 +62,8 @@
     "attack": "12101006",
     "teleport": "12101003",
     "reserved": [
-      "12111006",
       "12111005"
-    ]
+    ],
+    "secondary": "12111006"
   }
 ]

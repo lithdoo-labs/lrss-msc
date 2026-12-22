@@ -52,10 +52,13 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await page.waitForFunction(() => document.documentElement.dataset.loomrealmOffline === 'confirmed');
   await page.evaluate(() => {
     localStorage.setItem('adventure-island:boss-battle:settings:v1', 'untouched');
+  });
+  const attachPad = () => page.evaluate(() => {
     const pad = {connected: true, mapping: 'standard', index: 0, id: 'Travel', axes: [0,0,0,0],
       buttons: Array.from({length: 17}, () => ({pressed: false, touched: false, value: 0}))};
     Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
   });
+  await attachPad();
   await page.waitForTimeout(200);
   await button(9);
   await panel.locator('ms-avatar[data-render-state=ready]').waitFor({state: 'attached'});
@@ -145,6 +148,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await ready(market);
   await page.context().setOffline(true);
   await page.reload();
+  await attachPad();
   await ready(market);
   await action('stand2');
   await open();
@@ -164,7 +168,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
         for (let i=0; i<n; i++) el.shadowRoot.querySelector('section .next').click();
       },offset);
       assert.equal((await state()).values.loadout,id);
-      assert.equal(await panel.locator('.skill canvas').count(),poses[id] ? 2 : id==='brawler' ? 8 : 4);
+      assert.equal(await panel.locator('.skill canvas').count(),poses[id] ? 3 : id==='brawler' ? 8 : 4);
       await close();
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');
@@ -180,6 +184,20 @@ test('installed Travel pauses for Start, equips five roles only in the market an
           return sprites.length === 78 && new Set(sprites.map(s => s.y)).size > 1 &&
             canvas.width > 300 && canvas.offsetWidth === canvas.width && canvas.offsetHeight === canvas.height;
         }, null, {timeout:3000});
+        await action('stand1');
+        const [secondary,path] = {'ice-lightning':['magic2','2211002/effect'], 'fire-poison':['shoot6','2111006/ball'],
+          'blaze-wizard':['firestrike','12111006/ball']}[id];
+        // Keep the shot clear of the market's foreground sign on the left.
+        if (id === 'blaze-wizard') {
+          await page.keyboard.press('ArrowRight',{delay:320});
+          await action('stand1');
+        }
+        await button(5);
+        await action(secondary);
+        await page.waitForFunction(path=>[...document.querySelectorAll('ms-effect[visible=true]')]
+          .some(e=>e._data?.clip?.frames[0].resource.key.startsWith('skill/'+path+'/')),path,{timeout:3500});
+        await page.waitForTimeout(125);
+        await page.screenshot({path:resolve(sourceRoot,'.work/settings',id+'-secondary.png')});
         await action('stand1');
         const [from] = await pos();
         const direction = from > 500 ? 'ArrowLeft' : 'ArrowRight';

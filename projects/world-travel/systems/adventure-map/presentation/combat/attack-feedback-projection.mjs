@@ -1,3 +1,4 @@
+import {projectileFrame} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
 import { mobPlacement } from "../../combat/mob/mob-placement.mjs";
 /** Shared attack projection/publication boundary, consumed by the formal scene owner. */
@@ -126,4 +127,11 @@ export function createFeedbackRenderPublisher(projection) {
     // Retain the bounded published key set until the next successful publication removes it.
     clear() { revision++; projection.clear(); },
   };
+}
+
+export function projectileTrack(shot, content, epoch) {
+  const {clip,durationMs} = content.skills[shot.id].effects.ball;
+  const origin = projectileFrame(shot,durationMs);
+  return {key:'player:adventure:ball:e'+epoch+':'+shot.serial, clip, origin, facing:shot.facing,
+    timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial:shot.serial, componentIndex:1, relation:'after'};
 }

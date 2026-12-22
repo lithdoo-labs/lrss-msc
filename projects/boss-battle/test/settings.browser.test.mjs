@@ -122,7 +122,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }, frame, {timeout: 4000});
     assert.deepEqual(await panel.locator('.skill span').allTextContents(), names);
     assert.deepEqual(await panel.locator('.skill kbd').allTextContents(),
-      names.length === 2 ? ['LB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
+      names.length === 3 ? ['LB', 'RB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
     await page.screenshot({path: resolve(output, file)});
   };
   const brawlerRefs = () => panel.evaluate(el => {
@@ -153,10 +153,10 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.setViewportSize({width: 360, height: 640});
     await preview('stand1', brawler, 'brawler-mobile.png');
     assert.ok(await panel.locator('form').evaluate(el => el.scrollWidth === el.clientWidth));
-    for (const [label, attack, file] of [['冰雷巫师','落雷枪','ice'],['火毒巫师','末日烈焰','poison'],['炎术士','火柱','blaze']]) {
+    for (const [label, attack, secondary, file] of [['冰雷巫师','落雷枪','冰咆哮','ice'],['火毒巫师','末日烈焰','火毒合击','poison'],['炎术士','火柱','火风暴','blaze']]) {
       await arrow.click();
       await selected(label);
-      await preview('stand1', [attack, '快速移动'], file + '-mobile.png');
+      await preview('stand1', [attack, secondary, '快速移动'], file + '-mobile.png');
     }
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
@@ -324,7 +324,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'dragon-knight', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 12});
-    for (const [direction, expected] of [[14, 'blaze-wizard'], [14, 'fire-poison'], [15, 'blaze-wizard'], [15, 'dragon-knight']]) {
+    for (const [direction, expected] of [[14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'dragon-knight']]) {
       await pad(direction);
       await pad(9);
       await waitClose();
@@ -333,9 +333,20 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
       if (expected !== 'dragon-knight') {
         await page.waitForFunction(prefix => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]
           .some(e => e._data?.clip.frames[0].resource.key.startsWith(prefix)),
-          expected === 'fire-poison' ? 'skill/2111002/special/' : 'skill/12101006/');
+          expected === 'fire-poison' ? 'skill/2111002/special/' : expected === 'ice-lightning' ? 'skill/2211003/' : 'skill/12101006/');
       }
       await ready('910000000');
+      if (expected !== 'dragon-knight') {
+        const [action,path] = {'ice-lightning':['magic2','2211002/effect'], 'fire-poison':['shoot6','2111006/ball'],
+          'blaze-wizard':['firestrike','12111006/ball']}[expected];
+        await pad(5);
+        await pose(action);
+        await page.waitForFunction(path=>[...document.querySelectorAll('ms-effect[visible=true]')]
+          .some(e=>e._data?.clip?.frames[0].resource.key.startsWith('skill/'+path+'/')),path,{timeout:3500});
+        await page.waitForTimeout(125);
+        await page.screenshot({path:resolve(output,expected+'-secondary.png')});
+        await pose('stand1');
+      }
       if (expected === 'fire-poison') {
         await page.keyboard.down('q');
         try {

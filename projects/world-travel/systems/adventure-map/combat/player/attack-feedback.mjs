@@ -48,7 +48,7 @@ export function advanceAttackFeedback(state, runtime, atMs) {
 }
 
 /** Pure node candidate: preflight before its owner's final synchronous commit. No partial feedback on error. */
-export function commitAttackFeedback(state, runtime, { outcomes, reactions, settlements = [] }) {
+export function commitAttackFeedback(state, runtime, { outcomes, reactions, settlements = [], state:attack }) {
   check(state); assertMap(state, runtime);
   requireMob(Array.isArray(outcomes) && outcomes.length <= 15 && Array.isArray(reactions), "invalid feedback node");
   const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m])), requests = new Map(reactions.filter(r => !r.terminal).map(r => [r.eventId, r]));
@@ -100,7 +100,8 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
   }
   const settledTargets = new Set();
   const settledSerial = settlements[0]?.castSerial ?? state.lastSettledCastSerial;
-  if (settlements.length) number(settledSerial, state.lastSettledCastSerial + 1, Number.MAX_SAFE_INTEGER, true);
+  const inFlight = state.projectile?.serial === settledSerial;
+  if (settlements.length) number(settledSerial, state.lastSettledCastSerial + (inFlight ? 0 : 1), Number.MAX_SAFE_INTEGER, true);
   for (const settled of settlements) {
     requireMob(settled.castSerial === settledSerial, "mixed cast settlements");
     const mob = mobs.get(settled.targetInstanceId);
@@ -124,13 +125,16 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     for (const queue of [hits,markers]) if (queue.length > 8) queue.splice(0,queue.length-8);
   }
   requireMob(numbers.length <= limit && hits.length <= 8 && markers.length <= 8, "attack feedback capacity exceeded");
-  return own({ ...state, lastEventSequence: sequence, lastSettledCastSerial: settledSerial, numbers, hits, markers });
+  const {projectile, ...rest} = state;
+  return own({ ...rest, lastEventSequence: sequence, lastSettledCastSerial: settledSerial,
+    ...(attack?.projectile && {projectile:attack.projectile}), numbers, hits, markers });
 }
 
 /** Morph clears targets only; successful portal/close also clear numbers. Never reset event deduplication. */
 export function clearAttackFeedback(state, { numbers = false } = {}) {
   check(state); oneOf(numbers, [true, false]);
-  return own({ ...state, hits: [], markers: [], numbers: numbers ? [] : state.numbers });
+  const {projectile, ...rest} = state;
+  return own({ ...rest, hits: [], markers: [], numbers: numbers ? [] : state.numbers });
 }
 
 export function attackFeedbackSlots(state) { check(state); return Math.max(0, 8 - state.numbers.length); }

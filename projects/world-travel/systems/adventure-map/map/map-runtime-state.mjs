@@ -246,6 +246,7 @@ export function prepareMapRuntimeDeparture(runtime) {
   validateMapRuntime(runtime);
   const draft = { ...runtime, combatContext: runtime.combatContext ? { ...runtime.combatContext } : null, mobs: structuredClone(runtime.mobs) };
   for (const mob of draft.mobs) {
+    delete mob.combat.freezeMs;
     finishMobSkill(plan,mob);
     if (mob.skill?.mist) delete mob.skill.mist;
     if (mob.summon) mob.summon.bornMs=null;

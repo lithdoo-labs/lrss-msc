@@ -141,6 +141,10 @@ export async function verifyFormSkills(payload) {
 // Each admitted spell consumes at most one of the three hits on each target.
 // Use stationary targets so reactions from the first cast cannot move later casts out of range.
 function verifyMageHits(plan, attacks, map) {
+  for (const button of ['leftBumper','rightBumper']) verifyMageButton(plan, attacks, map, button);
+}
+
+function verifyMageButton(plan, attacks, map, button) {
   const player = {worldX:0,worldY:0};
   for (const facing of ['left','right']) {
     let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
@@ -150,7 +154,7 @@ function verifyMageHits(plan, attacks, map) {
     for (let count=0; count<=3; count++) {
       const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:(facing==='left'?-1:1)*(count ? 60 : 600),
         worldY:0,facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
-      const admission = admitSkill(body,{plan,button:'leftBumper',locomotion:'stand',facing});
+      const admission = admitSkill(body,{plan,button,locomotion:'stand',facing});
       assert.equal(admission.accepted,true);
       applyAdmission(body,admission,plan,{locomotion:'stand',facing});
       const selection = planPlayerAttack(state,view,body.activeCast,player,targets);
@@ -159,15 +163,31 @@ function verifyMageHits(plan, attacks, map) {
       assert.equal(begin.accepted,true);
       state = begin.state;
       let outcomes = 0;
-      const limit = state.atMs + body.activeCast.body.durationMs + 20;
-      while (state.cast && state.atMs < limit) {
-        const step = stepPlayerAttackTick(state,view,{sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,
-          player,targets,cancel:null,eventSequence:sequence,numberSlots:0});
+      const limit = state.atMs + body.activeCast.body.durationMs + 520;
+      while ((state.cast || state.projectile) && state.atMs < limit) {
+        const input = {sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,
+          player,targets,cancel:null,eventSequence:sequence,numberSlots:0};
+        if (state.projectile?.elapsedMs === 0) {
+          // Speculate a departure. Aborting it must leave this exact shot replayable.
+          const departed = stepPlayerAttackTick(state,view,{...input,cancel:'scene-committed'});
+          assert.equal(departed.kind,'stepped');
+          assert.ok(!departed.state.projectile);
+          assert.equal(departed.outcomes.length,0);
+          assert.equal(stepPlayerAttackTick(state,view,{...input,sceneEpoch:2}).kind,'stale');
+        }
+        const step = stepPlayerAttackTick(state,view,input);
+        if (state.projectile && step.outcomes.length) {
+          const replay = stepPlayerAttackTick(state,view,input);
+          assert.deepEqual(replay.outcomes,step.outcomes);
+          assert.deepEqual(replay.settlements,step.settlements);
+          assert.equal(step.outcomes[0].castSerial,state.projectile.serial);
+        }
         assert.equal(step.kind,'stepped',JSON.stringify(step.state.error));
         state=step.state; view=step.map; sequence=step.eventSequence;
         outcomes += step.outcomes.length;
       }
       assert.equal(state.cast,null);
+      assert.ok(!state.projectile);
       assert.equal(outcomes,selection.targets.length);
       for (const mob of view.mobs) {
         const hits = selection.targets.includes(mob.instanceId) ? count : 0;
@@ -209,6 +229,8 @@ function verifyPreset({plan, avatar}, base, map, field) {
       const {attack,body,movement:after} = host.inspect();
       assert.ok(outcomes.length, id);
       assert.equal(attack.state.cast, null);
+      assert.ok(!attack.state.projectile);
+      if (id === '2211002') assert.ok(runtime.mobs.some(m=>m.combat.freezeMs > 0));
       const targets = new Set(outcomes.map(o=>o.targetInstanceId));
       assert.equal(outcomes.length,targets.size * (id === '1311001' ? 3 : 1));
       assert.equal(runtime.mobs.filter(m=>m.combat.skillHitCount===1).length,targets.size);

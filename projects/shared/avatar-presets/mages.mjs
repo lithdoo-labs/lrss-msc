@@ -20,7 +20,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
   const data = JSON.parse(execFileSync(process.env.PYTHON ?? 'python', args, {maxBuffer: 16 << 20}));
   const presets = {}, preview = {}, resources = [];
   const pages = new Map();
-  for (const {id, attack, teleport, parts} of specs) {
+  for (const {id, attack, secondary, teleport, parts} of specs) {
     const assets = await buildSkillContent(resolve(out, id), data[id], player);
     const {sounds, evidence, clips} = assets;
     const avatar = structuredClone(assets.avatar);
@@ -47,16 +47,28 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       if (prior) assert.equal(prior.body,entry.body);
       else resources.push({...entry,key:frame.resource.key});
     }
-    const {action, rank, level} = evidence.skills[attack];
-    const rows = evidence.bodyFrames[action];
-    const atMs = rows.reduce((ms, row) => ms + Math.max(0, -row.delay), 0);
-    const durationMs = actionDuration(avatar.children.find(n => n.attrs.name === action).data.clip);
-    assert.ok(atMs > 0 && atMs < durationMs, action);
+    const definitions = {};
+    for (const key of [attack, secondary]) {
+      const {action, rank, level} = evidence.skills[key];
+      const rows = evidence.bodyFrames[action];
+      const atMs = rows.reduce((ms, row) => ms + Math.max(0, -row.delay), 0);
+      const durationMs = actionDuration(avatar.children.find(n => n.attrs.name === action).data.clip);
+      assert.ok(atMs > 0 && atMs < durationMs, action);
+      const area = level.lt ? {lt:level.lt, rb:level.rb} : {lt:[-300,-28], rb:[0,-28], ray:true};
+      const projectile = clips[key + '/ball'] && {
+        mode:area.ray ? 'locked' : 'piercing', range:Math.abs(area.lt[0]), speed:800,
+        top:area.lt[1], bottom:area.rb[1], limit:level.mobCount ?? 1
+      };
+      definitions[key] = {version:1, revision:'cms079-' + key + '-' + rank, id:key, rank, action,
+        area, level:{mobCount:level.mobCount ?? 1}, nodes:[{atMs, operation:'release'}], body:{durationMs},
+        ...(projectile && {projectile}), ...(key === '2211002' && {freezeMs:level.time * 1000})};
+    }
     const tracks = [];
     let particles;
     for (const [key, clip] of Object.entries(clips)) {
       const [owner, branch, variant] = key.split('/');
       const hit = branch === 'hit';
+      const {level} = evidence.skills[owner];
       const source = evidence.skills[owner].data[branch];
       if (branch === 'special') {
         const {start, interval, count, duration} = source;
@@ -64,25 +76,32 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
         particles.clips[Number(variant)] = clip;
         continue;
       }
-      const startMs = branch === 'effect' && evidence.skills[owner].data.prepare ? atMs : 0;
+      const startMs = branch === 'effect' && evidence.skills[owner].data.prepare ? definitions[owner].nodes[0].atMs : 0;
       const props = variant ? source[variant] : source;
       const z = props.z ?? 0;
       const alpha = clip.frames.map((_, i) => {
         const {a0, a1} = props[i];
         return a0 === undefined && a1 === undefined ? null : {a0, a1};
       });
-      tracks.push({id: hit ? 'hit' + owner : owner, clip, behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
+      tracks.push({id: hit ? 'hit' + owner : branch === 'ball' ? 'ball' + owner : owner, clip, behind: z < 0, ...(alpha.some(Boolean) && {alpha}),
         startMs, endMs: startMs + actionDuration(clip),
         ...(hit ? {slots:level.mobCount ?? 1} : {})});
     }
-    const effectEndMs = Math.max(...skillTracks({tracks, particles}).filter(t => t.id === attack).map(t => t.endMs));
+    // One flight slot per mage. Even the fastest follow-up cannot reach its
+    // release node before the previous projectile expires on the 20 ms clock.
+    for (const def of Object.values(definitions)) {
+      if (def.projectile) {
+        const lifetime = Math.ceil(def.projectile.range * 1000 / def.projectile.speed / 20) * 20;
+        const recovery = def.body.durationMs - def.nodes[0].atMs;
+        assert.ok(Object.values(definitions).every(other => recovery + other.nodes[0].atMs > lifetime),
+          'overlapping projectile releases require additional slots');
+      }
+      def.effectEndMs = Math.max(...skillTracks({tracks, particles}).filter(t => t.id === def.id).map(t => t.endMs));
+    }
     const move = evidence.skills[teleport];
-    const buttons = {leftBumper:attack, rightBumper:null, north:null, east:teleport};
-    const area = level.lt ? {lt:level.lt, rb:level.rb} : {lt:[-300,-28], rb:[0,-28], ray:true};
+    const buttons = {leftBumper:attack, rightBumper:secondary, north:null, east:teleport};
     const set = versionSkillSet(id, {sounds, buttons, tracks, ...(particles && {particles}),
-      teleport:{id:teleport, range:move.level.range, rank:move.rank},
-      definitions:{[attack]:{version:1, revision:'cms079-' + attack + '-' + rank, id:attack, rank, action,
-        area, level:{mobCount:level.mobCount ?? 1}, nodes:[{atMs, operation:'release'}], body:{durationMs}, effectEndMs}}});
+      teleport:{id:teleport, range:move.level.range, rank:move.rank}, definitions});
     const locomotionActions = {...assets.locomotion, sit:'sit'};
     const equipment = equipmentReference(id, avatar, locomotionActions);
     const preset = presets[id] = {avatar, set, equipment, locomotionActions};

@@ -11,7 +11,7 @@ import { freezeDeep, list, number, oneOf, record, requireMob } from '../mob/mob-
 import { contactWorldRect, contactRectsIntersect, validateContactPoint } from '../contact/contact-geometry.mjs';
 import { drawOutcome201, attackNumberJitter } from './player-attack-random.mjs';
 /** Visible-frame facts are taken after motion, before this tick's incoming contact. */
-function targetViews(context, map, rows) {
+export function targetViews(context, map, rows) {
   list(rows, 128);
   const population = new Map(map.mobs.map(m => [m.instanceId, m])), views = new Map();
   for (const row of rows) {
@@ -106,6 +106,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
       if (amount !== 0) {
         const first = !nextCast.targetSummaries.some(s => s.targetInstanceId === view.mob.instanceId);
         const control = {};
+        if (skill.freezeMs) control.freezeMs = skill.freezeMs;
         if (cast.skillId === '1321003' && ['ground','free'].includes(view.placement.kind) &&
             !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
           const distance = Math.max(0, 250 - Math.abs(view.worldX - origin.worldX));
@@ -123,7 +124,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
         nextCast.targetSummaries.push({ targetInstanceId: view.mob.instanceId, hasPositive: true, eventId, amount, direction: cast.facing === "left" ? -1 : 1 });
         reactions.push(freezeDeep({ eventId, targetInstanceId: view.mob.instanceId, action: "hit1",
           ...control, restart: true, direction: cast.facing === "left" ? -1 : 1,
-          recoil: cast.skillId === '1321003' ? 'clear' : amount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
+          recoil: control.freezeMs ? 'preserve' : cast.skillId === '1321003' ? 'clear' : amount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
       }
     }
     nextCast.nextNodeIndex++;

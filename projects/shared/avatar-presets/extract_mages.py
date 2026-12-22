@@ -1,4 +1,4 @@
-"""Audit all twelve bindings. Export only the MG0-MG4 playable resources."""
+"""Audit all twelve bindings. Export only the MG0-MG5 playable resources."""
 import argparse
 import json
 from contextlib import ExitStack, redirect_stdout
@@ -41,8 +41,8 @@ def extract(root):
             role = spec["id"]
             dest = root / role if root else None
             parts = spec["parts"]
-            images, skills = {}, {}
-            for key in [spec["attack"], spec["teleport"], *spec["reserved"]]:
+            images, skills, poses = {}, {}, {}
+            for key in [spec["attack"], spec["secondary"], spec["teleport"], *spec["reserved"]]:
                 require(key.isdecimal() and len(key) in (7, 8) and key not in audit, key)
                 book = key[:-4] + ".img"
                 node = books[book].parse().get("skill").get(key)
@@ -74,13 +74,12 @@ def extract(root):
                     images.update(canvases)
                     skills[key] = dict(data=data, level=level, rank=rank, name=name, useSound=sound["Use"],
                                        hitSound=sound.get("Hit"), action=actions[0] if actions else None)
-                if key == spec["attack"]:
-                    poses = frames
+                    poses.update(frames)
             if dest:
                 with redirect_stdout(sys.stderr):
                     extract_avatar(source.WZ, dest, poses, parts)
             presets[role] = dict(images=images, skills=skills, body=parts["body"], weaponId=parts["weapon"],
-                                 actions=[skills[spec["attack"]]["action"]], bodyFrames=poses)
+                                 actions=[v["action"] for v in skills.values() if v["action"]], bodyFrames=poses)
     return dict(hashes=hashes, skills=audit), presets
 
 

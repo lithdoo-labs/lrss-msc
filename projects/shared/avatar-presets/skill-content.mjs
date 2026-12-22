@@ -19,12 +19,13 @@ function reference(entry, bytes) {
 export async function buildSkillContent(root, evidence, player = {nodeKey: 'player:preview'}) {
   const resources = [], clips = {}, sounds = {};
   for (const [path, {size: [width, height]}] of Object.entries(evidence.images)) {
+    const [id, ...parts] = path.split('/');
+    if (parts[0] === 'mob' && evidence.skills[id]?.data?.ball) continue; // MG6 poison marker
     const bytes = await readFile(resolve(root, path + '.png'));
     assert.equal(bytes.readUInt32BE(16), width);
     assert.equal(bytes.readUInt32BE(20), height);
     const entry = resourceEntry('resource.Skill', 'skill/' + path, 'image/png', bytes);
     resources.push(entry);
-    const [id, ...parts] = path.split('/');
     if (parts[0].startsWith('icon')) continue;
     const properties = parts.reduce((node, key) => node[key], evidence.skills[id].data);
     const clipKey = path.slice(0, path.lastIndexOf('/'));

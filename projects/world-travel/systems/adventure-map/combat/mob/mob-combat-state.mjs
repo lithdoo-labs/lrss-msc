@@ -1,3 +1,4 @@
+import {applyFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
 import { actionDuration as duration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { contactWorldRect } from '../contact/contact-geometry.mjs';
 import { mobPlacement } from "./mob-placement.mjs";
@@ -95,7 +96,7 @@ export function beginMobOrdinaryOccupancy(plan, mob, actionIndex, facing, areas)
 export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   validateMobTargetContext(context);
   requireMob(hasOrdinaryCombat(plan) && mob?.combat.life === 'alive', 'reaction requires a living source on a combat-enabled map');
-  record(reaction, ['eventId', 'targetInstanceId', 'action', 'restart', 'direction', 'recoil', 'terminal', 'clearTargetEffects'], ['stunMs','motion']);
+  record(reaction, ['eventId', 'targetInstanceId', 'action', 'restart', 'direction', 'recoil', 'terminal', 'clearTargetEffects'], ['stunMs','motion','freezeMs']);
   id(reaction.eventId); oneOf(reaction.restart, [true]); oneOf(reaction.terminal, [true, false]);
   oneOf(reaction.direction, [-1, 1]); oneOf(reaction.recoil, ['replace', 'preserve', 'clear']);
   oneOf(reaction.clearTargetEffects, [reaction.terminal]);
@@ -107,6 +108,10 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   c.recoil = reaction.recoil === 'replace' ? { direction: reaction.direction, elapsedMs: 0 } : reaction.recoil === 'clear' ? null : c.recoil;
   if (mob.motion.kind === 'free') mob.motion.velocityX = mob.motion.velocityY = 0;
   if (reaction.motion) c.recoil = ['ground','free'].includes(mob.motion.kind) ? {...reaction.motion} : null;
+  if (reaction.freezeMs) {
+    tickValue(reaction.freezeMs,2000);
+    applyFreeze(c,reaction.freezeMs,template.diagnostics?.includes('boss-behavior-disabled'));
+  }
   if (reaction.stunMs) {
     tickValue(reaction.stunMs,1000);
     c.stunMs = reaction.stunMs;
@@ -115,6 +120,7 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   }
   if (reaction.terminal) {
     delete c.stunMs;
+    delete c.freezeMs;
     if (c.recoil?.kind) c.recoil = null;
     if(mob.skill)mob.skill.cast=null;
     if (mob.skill?.selfBuffMs) mob.skill.selfBuffMs=0;
@@ -143,11 +149,15 @@ export function validateMobAiState(ai, template, { snapshot = false } = {}) {
 
 export function validateMobCombatState(plan, mob, template, placement, { snapshot = false, context } = {}) {
   const c = mob.combat;
-  record(c, ['life', 'skillHitCount', 'pose', 'reactionFacing', 'recoil', 'reactionRemainingMs'], ['stunMs']);
+  record(c, ['life', 'skillHitCount', 'pose', 'reactionFacing', 'recoil', 'reactionRemainingMs'], ['stunMs','freezeMs']);
   validateMobAiState(mob.ai, template, { snapshot });
   oneOf(c.life, ['alive', 'dying', 'retired']); number(c.skillHitCount, 0, 3, true);
   requireMob(c.life === 'alive' ? c.skillHitCount < 3 : c.skillHitCount === 3, 'inconsistent life/count');
   number(c.reactionRemainingMs, 0, duration(template.actions.hit1), true);
+  if (c.freezeMs !== undefined) {
+    tickValue(c.freezeMs,2000);
+    requireMob(c.freezeMs > 0 && c.life === 'alive','invalid freeze');
+  }
   if (c.stunMs !== undefined) {
     tickValue(c.stunMs,1000);
     requireMob(c.stunMs > 0 && c.life === 'alive' && c.pose === 'hit','invalid stun occupancy');

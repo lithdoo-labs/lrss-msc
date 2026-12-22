@@ -89,6 +89,39 @@ test('three mage spells use one configured hit, including overlapping boss boxes
   }
 });
 
+test('MG5 release locks, piercing order and delayed hits use configured damage only', () => {
+  for (const [role,id,atMs,limit] of [['ice-lightning','2211002',350,6],['fire-poison','2111006',640,1],['blaze-wizard','12111006',540,6]]) {
+    const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === role);
+    const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
+    assert.equal(set.buttons.rightBumper,id);
+    const spell = set.definitions[id];
+    const movement = {worldX:0,worldY:0,facing:'right',grounded:true,simulationTimeMs:0};
+    const receivers = Array.from({length:7},(_,i)=>{
+      const worldX = 41+23*i;
+      const body = {left:worldX-1,right:worldX+1,top:-60,bottom:0};
+      return {key:'mob'+i,active:true,alive:true,worldX,body,hitBoxes:[body,body],spawnedAt:1};
+    });
+    for (const [stale,immune] of [[true,false],[false,false],[false,true]]) {
+      let skills = admitSkill(initialSkills(),spell,movement,0,receivers);
+      const requests = [];
+      for (let t=0;t<1500;t+=20) {
+        const current = stale && t>=atMs && limit===1 ? [{...receivers[0],spawnedAt:2},...receivers.slice(1)] : receivers;
+        skills = stepSkills(skills,{...movement,simulationTimeMs:t},1,20,requests,{receivers:current,evaluate:()=>immune ? 0 : 4123});
+        if (t+20<atMs || (spell.projectile && t+20===atMs)) assert.equal(requests.length,0);
+      }
+      const targets = requests.flatMap(r=>r.targets);
+      assert.deepEqual(targets.map(t=>t.key),receivers.slice(0,stale && limit===1 ? 0 : limit).map(t=>t.key));
+      for (const [i,t] of targets.entries()) {
+        assert.equal(t.targetIndex,i);
+        assert.deepEqual(t.damage,[immune ? 0 : 4123]);
+        assert.equal(t.hit,!immune);
+      }
+      if (!spell.projectile) assert.equal(requests[0].freezeMs,2000);
+      assert.ok(!skills.projectile);
+    }
+  }
+});
+
 test('original hub physics and four level 30 skills on five maps with configurable encounters', async () => {
   for (const key of ['footholdCollisionPlan', 'ropeCollisionPlan', 'movementConfig', 'mapEnvironment']) assert.deepEqual(field[key], original[key]);
   assert.equal(field.mapId, '910000000');
@@ -132,7 +165,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 21);
+  assert.equal(cues.length, 25);
   assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],

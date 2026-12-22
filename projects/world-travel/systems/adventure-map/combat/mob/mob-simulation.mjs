@@ -1,3 +1,4 @@
+import {advanceFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
 import {mobDefinition} from '../../hosts/logical-definitions.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { mobPlacement } from "./mob-placement.mjs";
@@ -137,6 +138,7 @@ export function advanceCombatMotion(runtime, intents) {
     mob.ai.aggroRemainingMs = Math.max(0, mob.ai.aggroRemainingMs - 20);
     mob.ai.cooldownRemainingMs = Math.max(0, mob.ai.cooldownRemainingMs - 20);
     if (c.life === 'dying') { stepReaction(plan, mob, t, idx, 20); continue; }
+    const frozen = advanceFreeze(c,20);
     const wasHit = c.pose === 'hit'; c.reactionRemainingMs = Math.max(0, c.reactionRemainingMs - 20);
     if (c.stunMs) {
       c.stunMs -= 20;
@@ -147,7 +149,7 @@ export function advanceCombatMotion(runtime, intents) {
     if (c.recoil) {
       stepRecoil(plan, mob, p, idx.routes, 20);
       if (m.kind === 'free') m.velocityX = m.velocityY = 0;
-    } else if (c.pose === 'patrol') {
+    } else if (!frozen && c.pose === 'patrol') {
       if (m.kind === 'ground') {
         const length = idx.routes.get(m.routeId).lengthPx;
         if (!mob.ai.target) patrolGround(m, length, speed, .02);

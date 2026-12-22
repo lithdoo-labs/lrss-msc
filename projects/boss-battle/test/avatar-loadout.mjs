@@ -102,7 +102,11 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     }
     for (let i = 0; i < 10 && next.host.state.skills.activeCast; i++) next.host.publish({viewport, ticks: 8}, () => {});
     if (mage) {
-      for (const key of ['north','rightBumper']) assert.equal(combat.bindings.command('normal',key).kind,'blocked');
+      assert.equal(combat.bindings.command('normal','north').kind,'blocked');
+      const secondary = combat.bindings.command('normal','rightBumper');
+      assert.equal(secondary.kind,'attack');
+      assert.equal(secondary.skillId,next.field.skillSet.buttons.rightBumper);
+      assert.ok(combat.bodyFor(result.skills).geometry[secondary.definition.action][0].mainRect);
       const before = next.host.state.movement;
       const direction = before.worldX > 450 ? 'left' : 'right';
       const input = {viewport, ticks:1, held:[direction,'east'], presses:['east']};

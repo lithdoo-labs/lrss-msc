@@ -1,3 +1,4 @@
+import {projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
 import {bindAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
@@ -452,7 +453,9 @@ export default defineSubsystem((scope) => ({
         const player = {...placed,attrs:{...placed.attrs,...hostAttrs},
           data:placed.data.presentation?.bodyKey === body.key ? placed.data :
             {...placed.data,presentation:{sceneEpoch,bodyKey:body.key}},children:[body]};
-        const effects = phase.effects.map(effect=>effectRenderNode({key:effect.key,
+        const playerTracks = outgoing?.projectile
+          ? [...phase.effects, projectileTrack(outgoing.projectile, outgoing.contentPlan, sceneEpoch)] : phase.effects;
+        const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
           worldY:effect.origin?.worldY ?? nextField.player.worldY,rank:'1',
           facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,alpha:effect.alpha,
@@ -462,7 +465,7 @@ export default defineSubsystem((scope) => ({
           projectControlFeedback(slot,attackRuntime.combatContext,body.key,contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,nextField.player));
         effects.push(...skillEffects.map(entry => entry.node));
         const transient = [player,...effects,...numbers.nodes,...attack.nodes,...ordinary.nodes];
-        const renderCandidate = prepareMobRender?.(nextField.player,[...phase.effects,...ordinary.effects,...skillEffects.map(entry => entry.effect)],[...numbers.dynamics,...attack.dynamics],attackRuntime,mobViewBounds(camera, logicalViewport));
+        const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...ordinary.effects,...skillEffects.map(entry => entry.effect)],[...numbers.dynamics,...attack.dynamics],attackRuntime,mobViewBounds(camera, logicalViewport));
         let children, capacity;
         if (renderCandidate && renderCandidate.ranks === committedRanks) {
           // Same membership and depth. Update only live body/effect slots.

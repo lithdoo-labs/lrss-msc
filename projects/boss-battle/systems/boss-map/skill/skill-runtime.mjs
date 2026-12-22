@@ -1,3 +1,4 @@
+import {launchProjectile,advanceProjectile} from '../../../../../src/simulation/skills/projectile.mjs';
 import {lockTargets,resolveTargets} from './attack-targets.mjs';
 import {startRush} from './rush-motion.mjs';
 import {PlayerSkillRegistry} from '../../../../../src/simulation/skills/skill-registry.mjs';
@@ -96,6 +97,20 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
     state = {...state, reuse, fadeMs: Math.max(0, state.fadeMs - delta)};
   }
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
+  if (state.projectile) {
+    const shot = state.projectile;
+    const candidates = (combat?.receivers ?? []).filter(t => t.active && t.alive && !t.invincible && !t.fault &&
+      (!t.allowedSkills?.length || t.allowedSkills.includes(shot.id)));
+    const {next, impacts} = advanceProjectile(shot, delta, candidates);
+    if (impacts.length) {
+      const request = {id:shot.id, serial:shot.serial, epoch, nodeIndex:0, facing:shot.facing, lines:1,
+        originX:shot.originX, originY:shot.originY, range:shot.spec.range, atMs:movement.simulationTimeMs + delta};
+      const targets = resolveTargets(request, candidates, combat.evaluate, impacts);
+      for (const target of targets) target.targetIndex = impacts[target.targetIndex].lane;
+      requests.push({...request, targets});
+    }
+    state = {...state, projectile:next};
+  }
   if (!state.activeCast && !state.effects.length) return state;
   const cast = state.activeCast && {...state.activeCast};
   while (cast && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
@@ -103,6 +118,14 @@ export function stepSkills(state, movement, epoch, delta, requests, combat) {
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
     const {targetsAt, nodes} = cast.skill;
     if (combat && !cast.locked) cast.locked = lockTargets(request, combat.receivers);
+    if (cast.skill.projectile) {
+      const projectile = launchProjectile(cast.skill.projectile, request.id, request.serial, cast.facing,
+        cast.origin, cast.locked?.[0]);
+      state = {...state, projectile};
+      cast.nodeIndex++;
+      continue;
+    }
+    if (cast.skill.freezeMs) request.freezeMs = cast.skill.freezeMs;
     const locked = targetsAt ? cast.locked?.filter((_, i) => targetsAt[i] === nodes[cast.nodeIndex].atMs) : cast.locked;
     const targets = combat ? resolveTargets(request, combat.receivers, combat.evaluate, locked) : [];
     if (targetsAt) for (const t of targets) t.targetIndex = cast.locked.findIndex(item => item.key === t.key);

@@ -1,3 +1,4 @@
+import {projectileFrame} from '../../../../../src/simulation/skills/projectile.mjs';
 import {particleClip} from '../../../../../src/simulation/skills/skill-particles.mjs';
 import {effectOpacity} from '../../../../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
@@ -19,6 +20,12 @@ export function hitEffects(state, set, request, boss) {
 export function projectTracks(tracks, hosts, state, movement, add, boss, scene) {
   tracks.forEach((track, i) => {
     const {key, data} = hosts[i];
+    if (state.projectile && track.id === 'ball' + state.projectile.id) {
+      const {worldX, worldY, facing, elapsedMs} = projectileFrame(state.projectile, track.endMs);
+      const {frameIndex} = seekClipPresentation(data.clip, elapsedMs);
+      return add({key, attrs:{set:{visible:'true', facing, 'world-x':String(worldX), 'world-y':String(worldY),
+        'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
+    }
     const matches = effect => effect.id === track.id && effect.lane === track.lane &&
       (!track.column || effect.columns > track.column) &&
       effect.elapsedMs >= track.startMs && effect.elapsedMs < track.endMs;

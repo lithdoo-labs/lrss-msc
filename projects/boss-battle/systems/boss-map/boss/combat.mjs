@@ -1,3 +1,4 @@
+import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {impactOffset} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
@@ -183,9 +184,10 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
     m.hitTimes = m.hitTimes.slice(1);
     if (!m.part || !/^(attack|skill)/.test(m.action)) setAction(m,'hit1');
   }
+  const frozen = advanceFreeze(m,20);
   const pushing = m.push && m.part === 'summon';
   if (pushing) advanceSummonPush(m,field,idle);
-  if (!pushing && !(m.stunnedUntil > state.time) && (m.action === idle || m.action === 'move')) {
+  if (!pushing && !frozen && !(m.stunnedUntil > state.time) && (m.action === idle || m.action === 'move')) {
     if (idle === 'fly') fly(m, state, field, movement, info);
     if (m.part === 'summon' && idle === 'stand') {
       const old = m.worldX;
@@ -302,6 +304,7 @@ export function settle(state, request, field) {
       m.hp = Math.max(0, m.hp - amount);
     });
     stacks.push(stack);
+    if (m.hp && result.hit && request.freezeMs) applyFreeze(m,request.freezeMs,m.part !== 'summon');
     // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
     if (m.hp && result.hit && m.part === 'summon') {
       if (request.punch) m.push = {remaining: request.punch, age: 0, duration: 20};
@@ -317,6 +320,7 @@ export function settle(state, request, field) {
     }
     if (m.hp && result.pushX && m.part === 'summon') m.push = {remaining:result.pushX,age:0};
     if (!m.hp) {
+      delete m.freezeMs;
       setAction(m, 'die1');
       m.ball = null;
       if (m.part) {

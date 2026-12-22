@@ -22,10 +22,10 @@ test('CMS079 book, ranks and clocks come from each reviewed skill', () => {
   assert.equal(Object.keys(skills).length,12);
   assert.equal(skills['2211003'].book,'221.img');
   assert.equal(skills['12111006'].book,'1211.img');
-  for (const {attack,teleport,reserved} of read('mages')) {
+  for (const {attack,secondary,teleport,reserved} of read('mages')) {
     assert.equal(skills[teleport].rank,20);
     assert.equal(skills[teleport].level.range,150);
-    for (const key of [attack,teleport,...reserved]) {
+    for (const key of [attack,secondary,teleport,...reserved]) {
       assert.ok(skills[key].sounds.Use.sha256 && skills[key].images > 0);
       if (key.startsWith('121') && key !== teleport) assert.ok(skills[key].sounds.Hit);
     }
@@ -136,4 +136,55 @@ test('lightning ray uses the nearest intersected edge of a receiver once, in eit
   assert.equal(cast(box(-30,-5),box(301,330),box(1,3,-27)),Infinity);
   assert.equal(cast(box(300,330)),300);
   assert.equal(rayDistance(0,-28,'left',300,[box(-60,-30),box(5,15)]),30);
+});
+
+import {launchProjectile, advanceProjectile, projectileFrame} from '../../src/simulation/skills/projectile.mjs';
+
+test('MG5 swept fireball preserves travel order across ticks, overlapping boxes and the sixth receiver', () => {
+  const spec = {mode:'piercing',limit:6,range:400,speed:800,top:-60,bottom:0};
+  for (const dir of [1,-1]) {
+    const origin = {worldX:9,worldY:90}, facing = dir===1 ? 'right' : 'left';
+    const launch = launchProjectile(spec,'12111006',2,facing,origin);
+    const pool = Array.from({length:7}, (_,i) => {
+      const left = 9 + dir * (13 + 21*i);
+      const rect = {left,right:left+1,top:45,bottom:51};
+      return {key:i,hitBoxes:[rect,rect]};
+    }).reverse();
+    const first = advanceProjectile(launch,20,pool);
+    assert.deepEqual(first.impacts.map(i=>i.key),[0]);
+    assert.deepEqual(advanceProjectile(launch,20,pool),first);
+    const frame = projectileFrame(first.next,720);
+    assert.deepEqual(frame,{worldX:9+dir*16,worldY:60,facing,elapsedMs:20});
+    const last = advanceProjectile(first.next,220,pool);
+    assert.deepEqual(last.impacts.map(i=>i.key),[1,2,3,4,5]);
+    assert.equal(last.next,null);
+    assert.equal(advanceProjectile(launch,500,[]).next,null);
+    assert.equal(advanceProjectile(launch,499,[]).next.distance,399.2);
+  }
+});
+
+test('MG5 single locked shot ignores a replacement spawn and cannot extend its range', () => {
+  const spec = {mode:'locked',limit:1,range:300,speed:800,top:-28,bottom:-28};
+  const shot = launchProjectile(spec,'2111006',3,'right',{worldX:0,worldY:0},{key:'a',spawnedAt:1});
+  const target = {key:'a',spawnedAt:1,body:{left:281,right:282,top:-30,bottom:-10}};
+  const step = advanceProjectile(shot,300,[target]);
+  assert.equal(projectileFrame(step.next,300).elapsedMs,0);
+  assert.equal(advanceProjectile(step.next,100,[target]).impacts.length,1);
+  for (const other of [{...target,key:'b'},{...target,spawnedAt:2},{...target,body:{...target.body,left:301,right:311}}]) {
+    assert.deepEqual(advanceProjectile(step.next,100,[other]),{next:null,impacts:[]});
+  }
+});
+
+import {advanceFreeze,applyFreeze} from '../../src/simulation/skills/freeze.mjs';
+
+test('MG5 freezes refresh on a positive hit, leave other clocks alone and exclude bosses',()=>{
+  const receiver = {stunMs:400};
+  applyFreeze(receiver,2000,true);
+  assert.equal(advanceFreeze(receiver,20),false);
+  applyFreeze(receiver,2000,false);
+  assert.equal(advanceFreeze(receiver,1500),true);
+  applyFreeze(receiver,2000,false);
+  assert.deepEqual(receiver,{stunMs:400,freezeMs:2000});
+  assert.equal(advanceFreeze(receiver,2000),true);
+  assert.deepEqual(receiver,{stunMs:400});
 });

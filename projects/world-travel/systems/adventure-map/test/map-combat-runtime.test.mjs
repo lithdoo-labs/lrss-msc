@@ -1201,3 +1201,34 @@ test('sealed combat populations are isolated across catch-up steps and never aut
   w.owner.close();
   w.session.close(0);
 });
+
+test('Ice Strike refreshes only freeze and preserves a separate stun deadline and death',async()=>{
+  const {applyMobCombatReaction}=await import('../combat/mob/mob-combat-state.mjs');
+  const {advanceCombatMotion}=await import('../combat/mob/mob-simulation.mjs');
+  const {runtime,mob,owner}=setup();
+  const hit={eventId:'freeze',targetInstanceId:mob.instanceId,action:'hit1',restart:true,direction:1,
+    recoil:'preserve',terminal:false,clearTargetEffects:false};
+  const apply=extra=>applyMobCombatReaction(runtime.plan,mob,{...hit,...extra},extra.terminal?3:1,ctx());
+  const step=count=>{for(let i=0;i<count;i++)advanceCombatMotion(runtime,[]);};
+  const start=mobPosition(runtime.plan,mob);
+  apply({stunMs:1000});
+  apply({freezeMs:2000});
+  step(25);
+  assert.equal(mob.combat.freezeMs,1500);
+  const snapshot = captureSnapshot(runtime);
+  assert.ok(snapshot.mobs.every(m=>!m.combat.freezeMs));
+  assert.equal(mob.combat.freezeMs,1500);
+  apply({freezeMs:2000});
+  assert.equal(mob.combat.stunMs,500);
+  step(99);
+  assert.equal(mob.combat.freezeMs,20);
+  assert.equal(mob.combat.stunMs,undefined);
+  assert.deepEqual(mobPosition(runtime.plan,mob),start);
+  step(1);
+  assert.equal(mob.combat.freezeMs,undefined);
+  apply({freezeMs:2000});
+  apply({action:'die1',terminal:true,clearTargetEffects:true});
+  assert.equal(mob.combat.freezeMs,undefined);
+  assert.equal(mob.combat.life,'dying');
+  owner.close();
+});

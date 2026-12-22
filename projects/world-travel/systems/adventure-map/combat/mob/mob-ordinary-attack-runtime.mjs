@@ -95,7 +95,7 @@ function advanceOrdinaryAttacks(runtime,input) {
       continue;
     }
     if (!mob.ordinaryAttack && !oldBall && ai.cooldownRemainingMs===0 && mob.combat.pose==='patrol'
-      && mob.combat.reactionRemainingMs===0 && !mob.combat.recoil && input.ready && !input.travelPending && worldRect!==null) {
+      && !mob.combat.freezeMs && mob.combat.reactionRemainingMs===0 && !mob.combat.recoil && input.ready && !input.travelPending && worldRect!==null) {
       const p=placements.get(mob.placementId), px=input.player.motion.current.worldX;
       const facing=px<source.worldX?'left':px>source.worldX?'right':mob.motion.kind==='free'?mob.motion.facing:p.facing;
       const bindings=template.skillBindings ?? [];
