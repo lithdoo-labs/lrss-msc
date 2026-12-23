@@ -1,3 +1,5 @@
+import {createFeedbackSlots} from '../../../../src/presentation/projection/feedback-slots.mjs';
+import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {summonTrack, areaTracks, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
@@ -422,6 +424,7 @@ export default defineSubsystem((scope) => ({
       };
 
       let committedRanks, slots;
+      let prepareFeedback = createFeedbackSlots(sceneEpoch);
       const rankedNode = (node, rank) => node.attrs['stack-rank'] === rank ? node :
         {...node, attrs:{...node.attrs, 'stack-rank':rank}};
 
@@ -465,8 +468,9 @@ export default defineSubsystem((scope) => ({
         for (const slot of [seal, stun, slow, ...playerEffects]) if (slot) skillEffects.push(
           projectControlFeedback(slot,attackRuntime.combatContext,body.key,contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,nextField.player));
         effects.push(...skillEffects.map(entry => entry.node));
-        const transient = [player,...effects,...numbers.nodes,...attack.nodes,...ordinary.nodes];
-        const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...ordinary.effects,...skillEffects.map(entry => entry.effect)],[...numbers.dynamics,...attack.dynamics],attackRuntime,mobViewBounds(camera, logicalViewport));
+        const feedback = prepareFeedback([...numbers.nodes,...attack.nodes], [...numbers.dynamics,...attack.dynamics]);
+        const transient = [player,...effects,...feedback.nodes,...ordinary.nodes];
+        const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...ordinary.effects,...skillEffects.map(entry => entry.effect)],feedback.dynamics,attackRuntime,mobViewBounds(camera, logicalViewport));
         let children, capacity;
         if (renderCandidate && renderCandidate.ranks === committedRanks) {
           // Same membership and depth. Update only live body/effect slots.
@@ -505,6 +509,7 @@ export default defineSubsystem((scope) => ({
         return {root:batch.root, publish:() => publishSceneChanges(domain,batch), commit() {
           renderCandidate?.commit?.();numberTicket.commit();attackTicket?.commit();ordinaryTicket?.commit();
           batch.commit();
+          feedback.commit();
           if (capacity !== undefined) {
             currentRankCapacity = capacity;
             committedRanks = renderCandidate?.ranks;
@@ -789,6 +794,7 @@ export default defineSubsystem((scope) => ({
             sceneRootKey = next.sceneRootKey;
             committedRanks = slots = undefined;
             scene = createSceneProjection(next.renderRoot);
+            prepareFeedback = createFeedbackSlots(sceneEpoch);
             viewUpdates = createFieldView(scene);
             if (committedViewport && typeof committedViewport === "object") {
               projectedViewportWidth = committedViewport.width;
@@ -968,7 +974,7 @@ export default defineSubsystem((scope) => ({
               if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
                 repeatBody = presentation.activeBody.key;
                 repeatButton = repeatAttack(null,[event.button],heldButtons,
-                  key => resolveSkillCommand(skillPlan,presentation.activeBody,key)?.kind === 'attack');
+                  key => canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key)));
               }
               return;
             }

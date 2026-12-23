@@ -105,3 +105,15 @@ export function effectInstance(track, effects) {
   }
   return track.copy === undefined ? last : undefined;
 }
+
+// A release commits exactly one payload. Both products keep the admitted
+// anchor for delayed placements, and supply only their own target views.
+export function areaPlacement(id, serial, facing, origin, spec) {
+  return {id, serial, facing, origin:{worldX:origin.worldX, worldY:origin.worldY}, spec};
+}
+
+// A local portal may replace the combat context. Never carry a pending hit,
+// projectile or actor lock across that boundary.
+export function retainedFieldEffects({areas, companion}) {
+  return {...(areas && {areas}), ...(companion && {companion})};
+}

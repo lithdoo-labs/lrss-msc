@@ -163,6 +163,7 @@ class SkillSprite extends HTMLElementBase {
         (clip.frames[0]?.resource.key.startsWith("mob/") || clip.frames[0]?.resource.key.includes("/hit/"))
         ? planSurfaces(clip.frames) : null;
       this._particleBox = data.clip?.particles ? particleBounds(data.clip) : null;
+      this._particleFrames = this._particleBox ? new Array(clip.frames.length) : null;
       this._nextParticleMs = 0;
       this._retainResources();
       this.removeAttribute("data-render-error");
@@ -368,10 +369,17 @@ class SkillSprite extends HTMLElementBase {
   _draw(selection, bitmap) {
     if (this._particleBox) {
       const box = this._particleBox, clip = this._data.clip;
-      const bitmaps = clip.frames.map(frame => this._owner.cache.get(this._owner.resourceKey(frame.resource)).bitmap);
+      const bitmaps = this._particleFrames;
+      for (let i = 0; i < bitmaps.length; i++) {
+        bitmaps[i] = this._owner.cache.get(this._owner.resourceKey(clip.frames[i].resource)).bitmap;
+      }
       const canvas = this._canvas;
       const context = prepareSurface(canvas, box.width, box.height);
-      this._nextParticleMs = drawParticles(context, clip, box, Number(this.getAttribute("elapsed-ms")), bitmaps);
+      try {
+        this._nextParticleMs = drawParticles(context, clip, box, Number(this.getAttribute("elapsed-ms")), bitmaps);
+      } finally {
+        bitmaps.fill(null);
+      }
       this._placeCanvas(box);
       return;
     }

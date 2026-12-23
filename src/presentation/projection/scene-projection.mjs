@@ -1,3 +1,4 @@
+import {visualAttrs} from './visual-delta.mjs';
 // Scene nodes and their JSON payloads are immutable inputs. Compare by reference
 // first, including clip tables. Small regenerated records (e.g. presentation
 // bindings) can also match by their immediate members without walking assets.
@@ -54,7 +55,7 @@ function mergeSets(updates) {
  * tree, key index and all data references available for a deterministic retry.
  * Reordering is local to a sibling list. New branches use fresh domain keys.
  */
-export function createSceneProjection(initial) {
+export function createSceneProjection(initial, {probe = null} = {}) {
   const index = new Map();
   let root = initial, revision = 0;
   function register(node, parent) {
@@ -129,7 +130,7 @@ export function createSceneProjection(initial) {
       }
       const change = changes.get(key);
       changes.delete(key);
-      const attrs = applyDelta(node.attrs, change?.attrs);
+      let attrs = applyDelta(node.attrs, change?.attrs);
       const data = applyDelta(node.data, change?.data);
       let next;
       if (!old) {
@@ -141,7 +142,9 @@ export function createSceneProjection(initial) {
         next = {...node, attrs, data, children: nested};
       } else {
         const nested = reconcile(key, old.children, node.children);
-        const attrDelta = difference(old.attrs, attrs), dataDelta = difference(old.data, data);
+        const dataDelta = difference(old.data, data);
+        if (!dataDelta) attrs = visualAttrs(old, attrs, old.data);
+        const attrDelta = difference(old.attrs, attrs);
         if (!attrDelta && !dataDelta && nested === old.children) return old;
         if (attrDelta || dataDelta) nodes.push({key, ...(attrDelta && {attrs: attrDelta}), ...(dataDelta && {data: dataDelta})});
         next = {...old, attrs: attrDelta ? attrs : old.attrs, data: dataDelta ? data : old.data, children: nested};
@@ -158,6 +161,8 @@ export function createSceneProjection(initial) {
       for (const [key, entry] of writes) index.set(key, entry);
       root = next;
       revision++;
+      // Report only committed transactions. A probe must never break publication.
+      if (probe) probe.record(root, revision, edits, nodes);
     }};
   }
   return {prepare, get root() { return root; }, get: key => index.get(key)?.node};

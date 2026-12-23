@@ -1,5 +1,6 @@
 import { layoutDamageGlyphs } from '../../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
-import { damageNumberMotion, validateDamageNumberAttrs } from '../../../../../../src/presentation/components/ms-skill-visual/src/damage-number-contract.mjs';
+import { stackedNumberY } from '../../../../../../src/presentation/projection/feedback-slots.mjs';
+import { validateDamageNumberAttrs } from '../../../../../../src/presentation/components/ms-skill-visual/src/damage-number-contract.mjs';
 import { damageNumberWorldOrderKey } from '../../../../../../src/content/map/world-order.mjs';
 import { freezeDeep } from '../../combat/mob/mob-contract.mjs';
 import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
@@ -27,14 +28,8 @@ export function createDamageNumberProjection(glyphPlan, {stackTargets=false, lim
       if (entry && entry.outcome !== outcome) throw new TypeError('damage event identity reused');
       entry ??= {outcome,data:layoutDamageNumber(outcome,glyphPlan)}; next.set(key,entry);
       const anchor = outcome.numberAnchor;
-      let y = anchor.worldY;
-      if (stackTargets && outcome.targetInstanceId) {
-        const {top,height} = entry.data.bounds;
-        const rise = damageNumberMotion(ageMs).offsetY;
-        const below = tops.get(outcome.targetInstanceId);
-        if (below !== undefined) y = Math.min(y,below-3-top-height-rise);
-        tops.set(outcome.targetInstanceId,y+top+rise);
-      }
+      const y = stackedNumberY(tops, stackTargets && outcome.targetInstanceId,
+        anchor.worldY, entry.data.bounds, ageMs);
       const attrs = validateDamageNumberAttrs({'world-x':mobDecimalAttr(anchor.worldX),'world-y':mobDecimalAttr(y),'stack-rank':'1',visible:'true','elapsed-ms':String(ageMs)});
       nodes.push(Object.freeze({key,tag:'ms-damage-number',attrs:Object.freeze(attrs),data:entry.data,children:Object.freeze([])}));
       dynamics.push({key,orderKey:damageNumberWorldOrderKey(outcome)});

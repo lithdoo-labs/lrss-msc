@@ -148,3 +148,17 @@ test("122 paired FieldPlans preserve validation, all authored Portal arrival dep
   assert.equal(population, 2133);
 
 });
+
+test('frozen depth indexes and mutable inputs produce identical interleaved ranks', () => {
+  const raw = [10,30,50,80].map(n => unit(drawable(n,n)));
+  const fixed = Object.freeze(raw.map(u => Object.freeze({...u})));
+  const dynamics = [100,12,55,1,15].map(n => ({key:'fx:'+n,orderKey:staticKey(drawable(n,n))}));
+  const first = planWorldRanks({staticUnits:fixed,dynamics});
+  assert.deepEqual(first.orderedKeys, ['fx:1','static:10','fx:12','fx:15','static:30','static:50','fx:55','static:80','fx:100']);
+  assert.equal(first.signature,JSON.stringify({staticUnits:raw,dynamics}));
+  assert.equal(planWorldRanks({staticUnits:fixed,dynamics,previous:first}),first);
+  assert.deepEqual(planWorldRanks({staticUnits:raw,dynamics}),first);
+  raw[1].lastOrderKey = staticKey(drawable(70,70));
+  assert.throws(()=>planWorldRanks({staticUnits:raw,dynamics}),/static intervals/);
+  assert.equal(planWorldRanks({staticUnits:fixed,dynamics,previous:first}),first);
+});

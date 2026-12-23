@@ -4,11 +4,14 @@ import { FIELD_INPUT_LIMITS } from "../components/ms-field/src/limits.mjs";
 import { number, record, id, list, requireMob, uniqueBy, freezeDeep } from "../../simulation/contact/mob-contract.mjs";
 const rankPlans = new WeakSet();
 
-export function planWorldRanks({ staticUnits, dynamics, previous = null, minimumCapacity = 0 }) {
-  requireMob(previous === null || rankPlans.has(previous), "previous must be a generated rank plan");
-  number(minimumCapacity, 0, FIELD_INPUT_LIMITS.stackRankMax, true);
-  requireMob(minimumCapacity === 0 || (minimumCapacity >= 4 && Number.isInteger(Math.log2(minimumCapacity))), "rank capacity must be zero or a power of two");
-  list(staticUnits, 8192); list(dynamics, 1024); uniqueBy(staticUnits, "key"); uniqueBy(dynamics, "key");
+// The frozen field plan is reused by every dynamic rank change. Mutable
+// adapter inputs still go through all validation on every call.
+const staticIndexes = new WeakMap();
+const fixedKey = k => Object.isFrozen(k) && Object.isFrozen(k.effectOrder);
+function staticIndex(staticUnits) {
+  const cached = staticIndexes.get(staticUnits);
+  if (cached) return cached;
+  list(staticUnits, 8192); uniqueBy(staticUnits, "key");
   const allIds = new Set();
   for (const unit of staticUnits) {
     record(unit, ["key", "firstOrderKey", "lastOrderKey"]); id(unit.key);
@@ -16,31 +19,70 @@ export function planWorldRanks({ staticUnits, dynamics, previous = null, minimum
     requireMob(compareWorldOrder(unit.firstOrderKey, unit.lastOrderKey) <= 0, "reversed static interval"); allIds.add(unit.key);
   }
   for (let i = 1; i < staticUnits.length; i++) requireMob(compareWorldOrder(staticUnits[i - 1].lastOrderKey, staticUnits[i].firstOrderKey) < 0, "static intervals must be disjoint and ordered");
+  const index = {ids:allIds, json:JSON.stringify(staticUnits)};
+  if (Object.isFrozen(staticUnits) && staticUnits.every(u => Object.isFrozen(u) &&
+      fixedKey(u.firstOrderKey) && fixedKey(u.lastOrderKey))) staticIndexes.set(staticUnits,index);
+  return index;
+}
+
+// Retain feasible old anchors. Between them leave room for future attachments.
+// A saturated interval falls back to consecutive integers, never to equal ranks.
+function assignBucket(keys, base, width, prior, ranks) {
+  let start = 0, low = base;
+  for (let i = 0; i <= keys.length; i++) {
+    const end = i === keys.length;
+    const high = end ? base + width : Number(prior?.[keys[i]]);
+    if (!end && (!Number.isSafeInteger(high) || high - low <= i - start ||
+        base + width - high < keys.length - i)) continue;
+    for (let j = start; j < i; j++) {
+      ranks[keys[j]] = String(low + Math.floor((high-low) * (j-start+1) / (i-start+1)));
+    }
+    if (!end) ranks[keys[i]] = String(high);
+    low = high;
+    start = i + 1;
+  }
+}
+
+export function planWorldRanks({ staticUnits, dynamics, previous = null, minimumCapacity = 0, sparse = false }) {
+  requireMob(previous === null || rankPlans.has(previous), "previous must be a generated rank plan");
+  number(minimumCapacity, 0, FIELD_INPUT_LIMITS.stackRankMax, true);
+  requireMob(minimumCapacity === 0 || (minimumCapacity >= 4 && Number.isInteger(Math.log2(minimumCapacity))), "rank capacity must be zero or a power of two");
+  const index = staticIndex(staticUnits);
+  list(dynamics, 1024); uniqueBy(dynamics, "key");
   for (const dynamic of dynamics) {
     record(dynamic, ["key", "orderKey"]); id(dynamic.key); validateWorldOrderKey(dynamic.orderKey);
-    requireMob(!allIds.has(dynamic.key), "duplicate dynamic/static node key"); allIds.add(dynamic.key);
+    requireMob(!index.ids.has(dynamic.key), "duplicate dynamic/static node key");
   }
-  const signature = JSON.stringify({ staticUnits, dynamics });
+  const signature = (sparse ? 's:' : '') + '{"staticUnits":' + index.json + ',"dynamics":' + JSON.stringify(dynamics) + '}';
   if (previous?.signature === signature && minimumCapacity <= previous.capacity) return previous;
   const prior = Math.max(previous?.capacity ?? 0, minimumCapacity);
   number(prior, 0, FIELD_INPUT_LIMITS.stackRankMax, true);
   requireMob(prior === 0 || (prior >= 4 && Number.isInteger(Math.log2(prior))), "rank capacity must be zero or a power of two");
   let capacity = Math.max(4, prior);
   while (capacity < dynamics.length) capacity *= 2;
+  // Only reserve gaps when the authored map fits the CSS rank budget.
+  if (sparse && !previous) {
+    const desired = Math.max(32, dynamics.length * 4);
+    while (capacity < desired && (capacity * 2 + 1) * (staticUnits.length + 1) - 1 <= FIELD_INPUT_LIMITS.stackRankMax) capacity *= 2;
+  }
   const width = capacity + 1;
   requireMob(width * (staticUnits.length + 1) - 1 <= FIELD_INPUT_LIMITS.stackRankMax, "CSS stack rank capacity exceeded");
   const ordered = [...dynamics].sort((a, b) => compareWorldOrder(a.orderKey, b.orderKey));
   for (let i = 1; i < ordered.length; i++) requireMob(compareWorldOrder(ordered[i - 1].orderKey, ordered[i].orderKey) !== 0, "dynamic order keys must be unique");
   const ranks = {}, buckets = Array.from({ length: staticUnits.length + 1 }, () => []);
+  // Both inputs are sorted, so no later dynamic can move back a bucket.
+  let bucket = 0;
   for (const d of ordered) {
-    let bucket = 0;
     while (bucket < staticUnits.length && compareWorldOrder(staticUnits[bucket].lastOrderKey, d.orderKey) < 0) bucket++;
     if (bucket < staticUnits.length) requireMob(compareWorldOrder(d.orderKey, staticUnits[bucket].firstOrderKey) < 0, "dynamic depth lies inside an unsplit static unit");
     buckets[bucket].push(d.key);
   }
   const orderedKeys = [];
   for (let j = 0; j < buckets.length; j++) {
-    buckets[j].forEach((key, i) => { ranks[key] = String(width * j + i + 1); orderedKeys.push(key); });
+    const keys = buckets[j];
+    if (sparse) assignBucket(keys, width * j, width, previous?.capacity === capacity ? previous.ranks : null, ranks);
+    else keys.forEach((key, i) => { ranks[key] = String(width * j + i + 1); });
+    orderedKeys.push(...keys);
     if (j < staticUnits.length) { const key = staticUnits[j].key; ranks[key] = String(width * (j + 1)); orderedKeys.push(key); }
   }
   const result = freezeDeep({ capacity, signature, ranks, orderedKeys }); rankPlans.add(result); return result;

@@ -31,7 +31,14 @@ function world(reference,options={}) {
   const deps={
     SKILL_BY_BUTTON:{c:'5121003',x:'5121004',v:'5121005'},
     projectAvatarLocomotionAttrs:field=>({facing:field.player.facing}),
-    admitSkill(presentation,input){record('admit',presentation,input);return {accepted:!options.reject,skillId:input.button};},
+    admitSkill(presentation,input){
+      // The old trace predates physical support. Check that new input by
+      // identity against the live handler before comparing all original fields.
+      const {movement,...legacy} = input;
+      if (!reference) assert.equal(movement,handler.movement);
+      record('admit',presentation,legacy);
+      return {accepted:!options.reject,skillId:input.button};
+    },
     applyAdmission(presentation,admission,plan,input){record('apply',admission,plan,input);presentation.activeCast={serial:1,skillId:admission.skillId};
       if(admission.skillId==='c'||options.changeBody)presentation.activeBody={key:'changed',kind:'avatar'};},
     admitPlayerAttack(owner,cast,input){record('legacyAttack',owner,cast,input);return {state:{error:null,serial:cast.serial}};},

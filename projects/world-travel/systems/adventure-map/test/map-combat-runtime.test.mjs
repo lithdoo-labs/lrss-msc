@@ -457,7 +457,22 @@ test('fixed baseline differential: four original maps, combat ticks, rejected ba
     const worlds=[setup({plan,implementation:reference,words:Array(1000).fill(200)}),setup({plan,bindAvatar:true,words:Array(1000).fill(200)})];
     worlds.forEach(engage);
     const digest=createHash('sha256');let comparisons=0;
-    function compare(label){const before=state(worlds[0]),after=state(worlds[1]);assert.deepEqual(after,before,plan.mapId+' '+label);
+    function compare(label){
+      const before=state(worlds[0]),after=state(worlds[1]);
+      // The pinned build packed CSS integers. Verify the complete ordering on
+      // both sides while keeping exact snapshot equality for rejected commits.
+      for(const snapshot of [before,after]) if(snapshot.ranks){
+        const {orderedKeys,ranks}=snapshot.ranks;
+        assert.equal(Object.keys(ranks).length,orderedKeys.length);
+        let last=0;
+        for(const key of orderedKeys){
+          const rank=Number(ranks[key]);
+          assert.ok(Number.isSafeInteger(rank)&&rank>last,plan.mapId+' '+label+' '+key);
+          last=rank;
+        }
+        snapshot.ranks=orderedKeys;
+      }
+      assert.deepEqual(after,before,plan.mapId+' '+label);
       digest.update(JSON.stringify(after));comparisons++;}
     compare('initial');
     for(let i=0;i<320;i++){

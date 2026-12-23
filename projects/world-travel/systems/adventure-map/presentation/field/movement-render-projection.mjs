@@ -1,6 +1,6 @@
 import {decimalAttr} from '../render-attribute.mjs';
 /** Pure Movement -> RenderNode projection helpers (no simulation or DOM). */
-import { staticWorldOrderKey, playerWorldOrderKey, attachedEffectOrderKey } from "../../../../../../src/content/map/world-order.mjs";
+import { staticWorldOrderKey, playerWorldOrderKey, projectedEffectOrderKey } from "../../../../../../src/content/map/world-order.mjs";
 import { planWorldRanks } from "./world-rank-plan.mjs";
 import { applyProjectionPatches } from "../render-node-patches.mjs";
 import { projectFieldViewUpdates } from "../../../../../../src/presentation/projection/field-view.mjs";
@@ -49,8 +49,7 @@ export function playerStackRankPlan(children, player, effect = null, minimumCapa
   if (inferred >= 4 && Number.isInteger(Math.log2(inferred))) minimumCapacity = Math.max(minimumCapacity, inferred);
   const owner = playerWorldOrderKey({ layer: player.layer ?? 0, zM: player.zM ?? 0, controllerFlag: player.controllerFlag });
   const dynamics = [{ key: PLAYER_WORLD_ITEM_KEY, orderKey: owner }, ...effects.map((item) => ({
-    key: item.key, orderKey: attachedEffectOrderKey(owner, { relation: item.relation,
-      castSerial: item.orderSerial, explosionSparks: item.skillId === '2111002' && !!item.clip?.particles, componentIndex: item.componentIndex ?? 0 }),
+    key: item.key, orderKey: projectedEffectOrderKey(owner, item),
   })), ...numbers];
   const plan = planWorldRanks({ staticUnits, dynamics, minimumCapacity });
   return Object.freeze(Object.assign(plan.orderedKeys.map((key) => Object.freeze({ key, rank: plan.ranks[key] })), { capacity: plan.capacity }));

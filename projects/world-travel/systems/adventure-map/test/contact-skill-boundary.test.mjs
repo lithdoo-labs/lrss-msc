@@ -68,7 +68,11 @@ test('locked X/V input still integrates hit velocity next tick and advances skil
     const effect = presentation.effects[0], deadline = presentation.reuseDeadlineBySkill[active.skillId];
     advancePresentation(presentation, { deltaMs: 20 }); tickMorph(presentation, 20, { plan, locomotion: next.locomotion });
     assert.equal(presentation.activeCast, active); assert.equal(active.elapsedMs, 20);
-    assert.equal(presentation.effects[0], effect); assert.equal(effect.elapsedMs, 20);
+    // The committed row advances immutably. A speculative step must leave
+    // the old effect untouched, including the clip and the cast's identity.
+    assert.equal(effect.elapsedMs, 0);
+    assert.deepEqual(presentation.effects[0], {...effect, elapsedMs:20});
+    assert.equal(presentation.effects[0].clip, effect.clip);
     assert.equal(presentation.reuseDeadlineBySkill[active.skillId], deadline);
     assert.equal(presentation.morphRemainingMs, 119980);
     assert.equal(presentationPhase(presentation, { plan, locomotion: next.locomotion }).action, active.body.action);

@@ -8,8 +8,15 @@
 export const BITMAP_CACHE_LIMITS = Object.freeze({ maxEntries: 64 });
 export const MAX_CONCURRENT_DECODES = 8;
 
+// Sprite frames share immutable resource descriptors across paints. Keep
+// only their lookup string, never a bitmap or lease beyond its owner.
+const immutableResourceKeys = new WeakMap();
 function resourceKey(resource) {
-  return `${resource.namespace}\u0000${resource.key}\u0000${resource.contentVersion}`;
+  const cached = immutableResourceKeys.get(resource);
+  if (cached !== undefined) return cached;
+  const key = `${resource.namespace}\u0000${resource.key}\u0000${resource.contentVersion}`;
+  if (Object.isFrozen(resource)) immutableResourceKeys.set(resource, key);
+  return key;
 }
 
 export class DecodedResourceOwner {

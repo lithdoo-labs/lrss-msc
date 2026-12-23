@@ -34,12 +34,12 @@ export function mergeContactImpulse(movement, request) {
     locomotion: water ? 'swim' : 'jump' });
 }
 
-/** null means no accepted event. MISS preserves the exact Movement object.
+/** Null means no admitted impulse, including MISS.
  * This pure consumer does not maintain a second event-deduplication history;
  * the owner consumes only new outcomes from contact-session.commit().
  */
-export function applyContactOutcomeToMovement(movement, outcome) {
-  if (outcome === null) return movement;
+export function admittedContactImpulse(outcome) {
+  if (outcome === null) return null;
   requireMob([CONTACT_RULES_VERSION, INCOMING_RULES_VERSION].includes(outcome?.rulesVersion), 'unknown contact rules');
   if (outcome.rulesVersion === INCOMING_RULES_VERSION) {
     oneOf(outcome.sourceKind, ['contact', 'ordinary', 'mob-mist']);
@@ -48,10 +48,16 @@ export function applyContactOutcomeToMovement(movement, outcome) {
   oneOf(outcome.kind, ['miss', 'damage']);
   if (outcome.kind === 'miss') {
     requireMob(outcome.amount === 0 && outcome.impulseRequest === null, 'invalid MISS outcome');
-    return movement;
+    return null;
   }
   number(outcome.amount, 1, 200, true);
   requireMob(outcome.impulseRequest?.velocityY === -270
     && [-270, 270].includes(outcome.impulseRequest?.velocityX), 'invalid damage impulse request');
-  return mergeContactImpulse(movement, outcome.impulseRequest);
+  return outcome.impulseRequest;
+}
+
+// Only an admitted impulse detaches a rope. No extra local resistance roll.
+export function applyContactOutcomeToMovement(movement, outcome) {
+  const request = admittedContactImpulse(outcome);
+  return request ? mergeContactImpulse(movement, request) : movement;
 }

@@ -3,18 +3,26 @@ import {footholdYAtX} from './foothold-collision-plan.mjs';
 import {physicalBoundsFromFootholds} from './movement-dynamics.mjs';
 
 // No swept contacts, portal offsets or momentum survive an instantaneous landing.
-export function teleport(state, intent, range, {footholdCollisionPlan, mapEnvironment = {}}, readyAt = 0) {
+export function teleport(state, intent, range, field, readyAt = 0) {
+  const result = resolveTeleport(state, intent, range, field, readyAt);
+  return result.reason ? null : result;
+}
+
+// Callers publish movement, lock and flash only after the same successful query.
+export function resolveTeleport(state, intent, range, {footholdCollisionPlan, mapEnvironment = {}}, readyAt = 0) {
   const now = state.simulationTimeMs ?? 0;
-  if (now < readyAt) return null;
-  if (!state.grounded || state.seat || state.ropeContact || !['stand','walk','prone'].includes(state.mode) ||
-      mapEnvironment.swim || (mapEnvironment.fieldLimit & 2) || !Number.isSafeInteger(range) || range <= 0) return null;
+  if (now < readyAt) return {reason:'reuse'};
+  if (!state.grounded || state.seat || state.ropeContact || !['stand','walk','prone'].includes(state.mode))
+    return {reason:'unsupported'};
+  if (mapEnvironment.swim || (mapEnvironment.fieldLimit & 2)) return {reason:'field-limit'};
+  if (!Number.isSafeInteger(range) || range <= 0) return {reason:'invalid-range'};
   const dx = Number(!!intent.right) - Number(!!intent.left);
   const dy = dx ? 0 : Number(!!intent.down) - Number(!!intent.up);
-  if (!dx && !dy) return null;
+  if (!dx && !dy) return {reason:'no-direction'};
   const {segments} = footholdCollisionPlan;
   const bounds = physicalBoundsFromFootholds(segments);
   const x = state.worldX + dx * range;
-  if (!bounds || x < bounds.left || x > bounds.right) return null;
+  if (!bounds || x < bounds.left || x > bounds.right) return {reason:'no-landing'};
   let best, below;
   for (const segment of segments) {
     if (segment.x1 >= segment.x2) continue;
@@ -37,7 +45,7 @@ export function teleport(state, intent, range, {footholdCollisionPlan, mapEnviro
       best = {segment, y, distance};
   }
   best ??= below;
-  if (!best) return null;
+  if (!best) return {reason:'no-landing'};
   const {layer, platform, id:footholdId} = best.segment;
   const movement = {...state, worldX:x, worldY:best.y, layer, platform, velocityX:0, velocityY:0,
     facing:dx ? dx > 0 ? 'right' : 'left' : state.facing, mode:'stand', locomotion:'stand',

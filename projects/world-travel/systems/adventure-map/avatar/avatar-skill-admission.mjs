@@ -48,7 +48,7 @@ export function createAvatarSkillAdmission(host) {
     if (!command && (host.combat?.stun || host.combat?.seal) && (attacking || presentation.activeBody.kind !== 'morph')) return true;
     if (!command && attacking && (!host.sceneGate.ready || fieldState.portalTravel?.phase === 'preparing' || host.attackOwner?.state.error || host.attackOwner?.dispelledCast)) return true;
     const admission=admitSkill(presentation, {
-      button:event.button,repeat:false,...avatarBodyContext(fieldState),plan:skillPlan,
+      button:event.button,repeat:false,movement:host.movement,...avatarBodyContext(fieldState),plan:skillPlan,
       fieldLimit:activePlan.mapEnvironment?.fieldLimit ?? 0,
     });
     if (!admission.accepted) return Boolean(command);

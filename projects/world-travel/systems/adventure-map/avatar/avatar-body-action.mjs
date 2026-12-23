@@ -1,4 +1,4 @@
-import {canStartMagic} from '../../../../../src/simulation/skills/cast-admission.mjs';
+import {magicStartDenied, skillOperation} from '../../../../../src/simulation/skills/cast-admission.mjs';
 /** World Travel logical body/action rules. No Renderer, MSC or paint readiness.
  * Identity strings, skill IDs, timers and adoption rules remain product policy.
  */
@@ -161,7 +161,7 @@ export function admitSkill(state, request) {
   const skillId = request.plan?.forms ? command?.skillId : SKILL_BY_BUTTON[request.button];
   if (!skillId) return reject("unbound");
   if (!request.plan) return reject("missing-plan");
-  if (command?.kind === 'summon' && state.summon) return Object.freeze({accepted:true,kind:'dismiss',skillId});
+  if (skillOperation(command, state.summon) === 'dismiss') return Object.freeze({accepted:true,kind:'dismiss',skillId});
   const climbing = request.locomotion === "climb";
   if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
   if (state.activeCast) return reject("busy");
@@ -176,9 +176,10 @@ export function admitSkill(state, request) {
   if (!command && (state.activeBody.kind !== "morph" || state.activeBody.morphId !== "1001")) return reject("requires-super-transform");
   if (climbing) return reject("climb");
   const spec = (command ? request.plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[skillId];
-  const airborne = command && !spec.groundOnly && spec.form === 'normal' && ['jump','fall'].includes(request.locomotion)
-    && canStartMagic(skillId, false);
-  if (!airborne && !["stand", "walk", "prone"].includes(request.locomotion)) return reject("ground-only");
+  const canUseAirPose = command && !spec.groundOnly && spec.form === 'normal';
+  if (!canUseAirPose && ['jump','fall'].includes(request.locomotion)) return reject('ground-only');
+  const denied = magicStartDenied(skillId, request.movement, request.locomotion ?? 'unknown');
+  if (denied) return reject(denied);
   if ((skillId === "5121005" || skillId === "1321003") && (request.fieldLimit & 2)) return reject("field-limit");
   const clip = activeForm(request.plan,state.activeBody)?.actions?.[spec.action];
   if ((!command && request.plan.morph?.id !== "1001") || !(clipDuration(clip) > 0)

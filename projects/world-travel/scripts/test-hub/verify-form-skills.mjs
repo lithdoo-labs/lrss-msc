@@ -332,10 +332,10 @@ function verifyPreset({plan, avatar}, base, map, field) {
   }
   for (const [button,id] of Object.entries(plan.forms.normal.bindings)) {
     if (!id || id === plan.teleport?.id) continue;
-    if (['2111002','2111003','2111006','2211002','2211003','2121005'].includes(id)) {
+    if (plan.teleport) {
       for (const locomotion of ['jump','fall']) {
         const admission = admitSkill(createPresentationState(1),{plan,button,locomotion,facing:'right'});
-        assert.equal(admission.accepted,false,id);
+        assert.equal(admission.accepted,['12101006','12111006'].includes(id),id);
       }
     }
     const runtime = createMapRuntime(map, createMapInstanceAllocator(), {skillSeed:1,

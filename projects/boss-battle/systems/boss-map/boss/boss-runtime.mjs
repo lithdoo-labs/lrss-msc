@@ -2,7 +2,7 @@ import {seekClipPresentation} from '../../../../../src/presentation/components/m
 import {coreAction} from './core-action.mjs';
 import {encounterFor} from './encounter.mjs';
 import {bodyElapsed, createMonster, stepMonster} from './combat.mjs';
-import {damageNumberMotion} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-contract.mjs';
+import {stackedNumberY} from '../../../../../src/presentation/projection/feedback-slots.mjs';
 
 export function createBoss(field) {
   if (!field.boss) return null;
@@ -101,12 +101,7 @@ export function projectBoss(state, field, nodes, add, previous) {
   // Older strikes float above newer ones on the same receiver, including different glyph heights.
   const tops = new Map(), positions = new Map();
   for (const row of state.numbers.filter(n => n?.target && n.at <= state.time).sort((a,b) => b.at - a.at)) {
-    const {top, height} = row.data.bounds;
-    const rise = damageNumberMotion(state.time - row.at).offsetY;
-    const below = tops.get(row.target) ?? Infinity;
-    const y = Math.min(row.y, Math.floor(below - 3 - top - height - rise));
-    tops.set(row.target, y + top + rise);
-    positions.set(row, y);
+    positions.set(row, stackedNumberY(tops, row.target, row.y, row.data.bounds, state.time - row.at, true));
   }
   numbers.forEach((key, i) => {
     const row = state.numbers[i];

@@ -6,7 +6,7 @@ import { captureSnapshot, mobPosition, activeMobs } from '../../map/map-runtime-
 import { createMobVisualAllocator } from './mob-visual-identity.mjs';
 import { buildMobProjection } from './mob-render-projection.mjs';
 import { bindStaticDepthUnits, playerDynamicOrderKey } from './world-depth-plan.mjs';
-import { compareWorldOrder, mobWorldOrderKey, attachedEffectOrderKey } from '../../../../../../src/content/map/world-order.mjs';
+import { compareWorldOrder, mobWorldOrderKey, projectedEffectOrderKey } from '../../../../../../src/content/map/world-order.mjs';
 import { planWorldRanks, applyWorldRankPlan } from './world-rank-plan.mjs';
 import { validateFieldTree } from '../../../../../../src/presentation/components/ms-field/src/validate.mjs';
 import { effectOwnerOrderKey } from '../../combat/mob/mob-ordinary-feedback.mjs';
@@ -21,9 +21,7 @@ export function mapSessionDynamicKeys(active, player, effects, numbers = []) {
     const placement = mobPlacement(plan,mob);
     const anchor = mob.motion.kind === "ground" ? active.supports.get(mobPosition(plan, mob).supportId) : placement.depthAnchor;
     return { key: active.bindings[mob.instanceId].hostKey, orderKey: mobWorldOrderKey(placement, anchor) };
-  }), ...npcSessionKeys(active.npc), ...effects.map((e) => ({ key: e.key, orderKey: e.summonOrder ?? attachedEffectOrderKey(
-    effectOwnerOrderKey(active.runtime, e.owner, owner),
-    { relation: e.relation, castSerial: e.orderSerial, explosionSparks: e.skillId === '2111002' && !!e.clip?.particles, componentIndex: e.componentIndex ?? 0 }) })), ...numbers];
+  }), ...npcSessionKeys(active.npc), ...effects.map((e) => ({ key: e.key, orderKey: projectedEffectOrderKey(effectOwnerOrderKey(active.runtime, e.owner, owner), e) })), ...numbers];
 }
 // A plan is owned by the committed session. Cache immutable ordering inputs
 // with the plan so a failed tick cannot install a new rank baseline.
@@ -34,7 +32,7 @@ export function ranksFor(active, player, effects = [], numbers = []) {
   if (previous?.staticUnits === active.staticUnits && previous.dynamics.length === dynamics.length &&
       dynamics.every(({key, orderKey}, i) => key === previous.dynamics[i].key &&
         compareWorldOrder(orderKey, previous.dynamics[i].orderKey) === 0)) return active.ranks;
-  const plan = planWorldRanks({ staticUnits: active.staticUnits, dynamics, previous: active.ranks });
+  const plan = planWorldRanks({ staticUnits: active.staticUnits, dynamics, sparse:true, previous: active.ranks });
   rankInputs.set(plan, {staticUnits: active.staticUnits, dynamics});
   return plan;
 }

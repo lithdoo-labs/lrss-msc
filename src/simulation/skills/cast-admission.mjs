@@ -1,7 +1,73 @@
-// GMS062 007AB174 (ordinary magic), 007BAE63 (charge start) and
-// 007BB5EB (summon). Dismissal and the release of a charge are not starts.
-const groundedMagic = new Set(['2111002','2111003','2111006','2211002','2211003']);
+// Evidence applies to manual starts, never charge release or an active toggle.
+// OpenMS skill-world-controller.js 215 is an explicit compatibility decision.
+const rules = new Map();
+function bind(role, button, id, kind, start, source) {
+  rules.set(id, Object.freeze({role, button, kind, start, source}));
+}
+bind('ice-lightning','leftBumper','2211003','attack','support','062:007AB37E');
+bind('ice-lightning','rightBumper','2211002','attack','support','062:007AB37E');
+bind('ice-lightning','north','2121005','summon','ground','062:007BB613');
+bind('ice-lightning','east','2201002','teleport','landing','062:007ACE9C');
+bind('fire-poison','leftBumper','2111002','attack','support','062:007BAF24');
+bind('fire-poison','rightBumper','2111006','attack','support','062:007AB37E');
+bind('fire-poison','north','2111003','attack','support','062:007AB37E');
+bind('fire-poison','east','2101002','teleport','landing','062:007ACE9C');
+bind('blaze-wizard','leftBumper','12101006','attack','free','unverified');
+bind('blaze-wizard','rightBumper','12111006','attack','free','unverified');
+bind('blaze-wizard','north','12111005','attack','ground','OpenMS:area');
+bind('blaze-wizard','east','12101003','teleport','landing','shared:teleport');
+
+export const mageRule = id => rules.get(id);
+
+// Validate actual resolved content, including teleport which has no attack node.
+export function validateMageBindings(commands) {
+  const mage = [...commands.values()].map(c => rules.get(c.skillId)).find(Boolean);
+  if (!mage) throw new TypeError('Unrecognized mage controls');
+  if (commands.size !== 4) throw new TypeError('Incomplete mage controls');
+  for (const [button, command] of commands) {
+    const rule = rules.get(command.skillId);
+    if (rule?.role !== mage.role || rule.button !== button || rule.kind !== command.kind)
+      throw new TypeError('Invalid mage binding: ' + button + ' / ' + command.skillId);
+  }
+}
+
 export function canStartMagic(id, grounded, swimming = false) {
-  if (id === '2121005') return grounded;
-  return grounded || swimming || !groundedMagic.has(id);
+  const start = mageRule(id)?.start;
+  // Other jobs have their own form and movement checks.
+  if (!start || start === 'free') return true;
+  if (start === 'landing') return !!grounded && !swimming;
+  return !!grounded || (start === 'support' && swimming);
+}
+
+// WT receives a presentation pose, BB receives a physical movement snapshot.
+// Keep their existing water and seat policies until the special contact is known.
+export function magicStartDenied(id, movement, pose) {
+  if (pose !== undefined) {
+    if (pose === 'climb') return 'climb';
+    if (!['stand','walk','prone','jump','fall'].includes(pose)) return 'ground-only';
+    const supported = pose !== 'jump' && pose !== 'fall';
+    // The new placement rule needs both the pose and physical support.
+    const rule = mageRule(id);
+    if (rule?.kind === 'attack' && rule.start === 'ground' && movement?.grounded === false) return 'ground-only';
+    return canStartMagic(id, supported) ? null : 'ground-only';
+  }
+  if (movement.mode === 'climb') return 'climb';
+  return canStartMagic(id, movement.grounded, movement.medium === 'water') ? null : 'ground-only';
+}
+
+export function skillOperation(command, summon) {
+  return command?.kind === 'summon' && summon ? 'dismiss' : command?.kind;
+}
+
+// Explicit compatibility switches preserve the two products' seal/dismiss
+// order without bypassing input readiness or arming toggles for repetition.
+export function controlDenial(command, canCast, {summon, dismissWhenSealed = false} = {}) {
+  const operation = skillOperation(command, summon);
+  if (!operation || operation === 'blocked') return 'unbound';
+  if (operation === 'cancel' || (operation === 'dismiss' && dismissWhenSealed)) return null;
+  return canCast ? null : 'control';
+}
+
+export function canRepeatCommand(command) {
+  return skillOperation(command) === 'attack';
 }

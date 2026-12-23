@@ -1,6 +1,6 @@
 // The caller supplies one uninterrupted, same-depth run of slots from a
 // single track. Other actors, ranks and source clips are never reordered.
-export function batchEffectSlots(patches, frames) {
+export function batchEffectSlots(patches, frames, start = 0, end = patches.length) {
   let group = [];
   function commit() {
     // CSS applies opacity after compositing, which would change overlaps.
@@ -17,7 +17,9 @@ export function batchEffectSlots(patches, frames) {
     first.instances = JSON.stringify(offsets);
     for (let i=1;i<group.length;i++) group[i].visible = 'false';
   }
-  for (const {attrs:{set:a}} of patches) {
+  for (let i = start; i < end; i++) {
+    if (!patches[i]) continue;
+    const a = patches[i].attrs.set;
     if (a.visible !== 'true') continue;
     a.instances = '[]';
     const last = group.at(-1);
@@ -31,7 +33,8 @@ export function batchEffectSlots(patches, frames) {
   commit();
   // Do not publish redundant per-target time, frame or coordinate changes.
   // A newly visible slot receives the complete set including its offsets.
-  for (const patch of patches) {
-    if (patch.attrs.set.visible === 'false') patch.attrs.set = {visible:'false'};
+  for (let i = start; i < end; i++) {
+    const patch = patches[i];
+    if (patch?.attrs.set.visible === 'false') patch.attrs.set = {visible:'false'};
   }
 }

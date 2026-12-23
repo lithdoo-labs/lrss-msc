@@ -1,3 +1,4 @@
+import {validateMageBindings} from './cast-admission.mjs';
 import {CONTRACT_VERSION, identity, requireContract} from '../contracts/definitions.mjs';
 
 const bound = new WeakSet();
@@ -75,6 +76,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
         }
       }
     }
+    if (name === 'normal' && teleport && buttons.length === 4) validateMageBindings(row);
     commands.set(name, row);
   }
   requireContract(used.size === definitions.size + entries.size + Number(!!teleport), 'UNBOUND_SKILL');

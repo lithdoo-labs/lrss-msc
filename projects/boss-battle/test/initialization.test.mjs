@@ -159,13 +159,16 @@ test('MG6 authored selectors, density and flight clock remain separate from diff
   assert.deepEqual([250*1000/speed,250*1.5],[312.5,375]);
 });
 
-test('062 mage casts cannot start during a land jump', () => {
-  for (const role of ['fire-poison','ice-lightning']) {
+test('062 mage and OpenMS area starts use the real loadout and movement state', () => {
+  for (const role of ['fire-poison','ice-lightning','blaze-wizard']) {
     const entry = payload.content.find(e=>e.namespace==='struct.BossBattleLoadouts' && e.key===role);
     const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
     for (const id of [set.buttons.leftBumper,set.buttons.rightBumper,set.buttons.north]) {
       const initial = initialSkills();
-      assert.equal(admitSkill(initial,set.definitions[id],{mode:'jump',grounded:false},0),initial,id);
+      for (const mode of ['jump','fall']) {
+        const next = admitSkill(initial,set.definitions[id],{mode,grounded:false,facing:'right',worldX:0,worldY:0,simulationTimeMs:0},0);
+        assert.equal(next !== initial,['12101006','12111006'].includes(id),id);
+      }
     }
   }
 });

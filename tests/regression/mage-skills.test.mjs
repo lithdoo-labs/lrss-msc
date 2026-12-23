@@ -9,7 +9,7 @@ import {areaEffects, STATUS_SLOTS} from '../../src/presentation/projection/area-
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {teleport} from '../../src/simulation/movement/teleport.mjs';
+import {resolveTeleport, teleport} from '../../src/simulation/movement/teleport.mjs';
 import {MsEffect,drawParticles} from '../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
 import {particleClip, skillTracks} from '../../src/simulation/skills/skill-particles.mjs';
 import {effectOpacity} from '../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
@@ -690,7 +690,7 @@ test('R5 renewal failure pays the old pulse and removes only the expiring source
   assert.equal(advanceFreeze(mob,2000),false);
 });
 
-import {canStartMagic} from '../../src/simulation/skills/cast-admission.mjs';
+import {canStartMagic, mageRule, magicStartDenied, validateMageBindings, canRepeatCommand, controlDenial, skillOperation} from '../../src/simulation/skills/cast-admission.mjs';
 import {attachedEffectOrderKey, playerWorldOrderKey, compareWorldOrder, staticWorldOrderKey} from '../../src/content/map/world-order.mjs';
 import {tileSortKey} from '../../src/content/map/depth.mjs';
 
@@ -700,15 +700,55 @@ test('062 spell starts require support, including charge and summon, without lim
     assert.equal(canStartMagic(id,false),false);
     assert.equal(canStartMagic(id,false,true),id !== '2121005');
   }
-  for (const id of ['2101002','2201002','12101001']) assert.equal(canStartMagic(id,false),true);
+  for (const id of ['12101006','12111006']) assert.equal(canStartMagic(id,false),true);
+});
+
+test('OpenMS area start requires physical support, including the held key path', () => {
+  for (const pose of ['jump','fall','climb','swim']) {
+    const state = {mode:pose,grounded:false,medium:pose==='swim'?'water':'land'};
+    assert.ok(magicStartDenied('12111005',state));
+    assert.ok(magicStartDenied('12111005',state,pose));
+  }
+  assert.ok(magicStartDenied('12111005',{grounded:false},'stand'));
+  assert.equal(magicStartDenied('12111005',start,'stand'),null);
+  assert.equal(magicStartDenied('12111005',start),null);
+});
+
+test('all twelve controls resolve their recorded family and the three manual teleport paths', () => {
+  const controls = JSON.parse(readFileSync(new URL('../../projects/shared/avatar-presets/mages.json',import.meta.url)));
+  const ids = ['2201002','2101002','12101003'];
+  const field = {footholdCollisionPlan:{segments:[floor(1,0)]}};
+  assert.deepEqual(controls.map(x=>x.teleport).sort(),ids.sort());
+  for (const role of controls) {
+    const commands = new Map([
+      ['leftBumper',{kind:'attack',skillId:role.attack}], ['rightBumper',{kind:'attack',skillId:role.secondary}],
+      ['north',{kind:role.summon?'summon':'attack',skillId:role.summon ?? role.zone}],
+      ['east',{kind:'teleport',skillId:role.teleport}],
+    ]);
+    validateMageBindings(commands);
+    for (const cmd of commands.values()) assert.equal(mageRule(cmd.skillId).role, role.id);
+    assert.equal(mageRule(role.teleport).start,'landing');
+    const airborne = {...start,mode:'jump',grounded:false};
+    const right = {right:true};
+    assert.equal(resolveTeleport(airborne,right,150,field).reason,'unsupported');
+    assert.equal(teleport(airborne,right,150,field),null);
+    assert.equal(resolveTeleport(start,{},150,field).reason,'no-direction');
+    assert.equal(resolveTeleport(start,right,150,field,10).reason,'reuse');
+    assert.equal(resolveTeleport(start,right,150,{...field,mapEnvironment:{fieldLimit:2}}).reason,'field-limit');
+    assert.equal(teleport(start,right,150,field).movement.worldX,150);
+    commands.set('east',{kind:'teleport',skillId:'12101001'});
+    assert.throws(()=>validateMageBindings(commands),/Invalid mage binding/);
+  }
 });
 
 test('Explosion sparks clear upper-layer tiles with the 062 depth, ordinary casts stay attached', () => {
   const player = playerWorldOrderKey({layer:0,zM:0});
   const tile = staticWorldOrderKey({sortKey:tileSortKey(0,7,0),sourceOrder:0,tieKey:0,stableId:'tile'});
   const options = {castSerial:1,relation:'after'};
-  const sparks = attachedEffectOrderKey(player,{...options,explosionSparks:true});
+  const sparks = attachedEffectOrderKey(player,{...options,skillId:'2111002',particle:true});
   assert.equal(sparks.primary >>> 0,0xc00614a4);
+  assert.equal(attachedEffectOrderKey(player,{...options,skillId:'2111002'}).primary,player.primary);
+  assert.equal(attachedEffectOrderKey(player,{...options,skillId:'2111003',particle:true}).primary,player.primary);
   assert.ok(compareWorldOrder(sparks,tile)>0);
   assert.ok(compareWorldOrder(attachedEffectOrderKey(player,options),tile)<0);
 });
@@ -731,4 +771,30 @@ test('each persistent cast has a stable lane and clock, without double ticking o
     assert.equal(slots.length,45);
     assert.equal(slots.at(-1).lane,44);
   }
+});
+
+test('manual summon cancellation, repeated attacks and control compatibility remain distinct', () => {
+  const summon = {kind:'summon',skillId:'2121005'};
+  const live = {id:'2121005',serial:1};
+  assert.equal(skillOperation(summon,null),'summon');
+  assert.equal(skillOperation(summon,live),'dismiss');
+  assert.equal(controlDenial(summon,false,{summon:live}),'control');
+  assert.equal(controlDenial(summon,false,{summon:live,dismissWhenSealed:true}),null);
+  assert.equal(controlDenial(summon,false,{dismissWhenSealed:true}),'control');
+  assert.equal(canRepeatCommand(summon),false);
+  assert.equal(canRepeatCommand({kind:'teleport'}),false);
+  assert.equal(canRepeatCommand({kind:'attack',skillId:'12111005'}),true);
+  assert.equal(magicStartDenied('12101006',{mode:'swim',medium:'water',grounded:false},'swim'),'ground-only');
+  assert.equal(magicStartDenied('12101006',{mode:'swim',medium:'water',grounded:false}),null);
+});
+
+test('sparse effect batches skip hidden slots without crossing a track boundary', () => {
+  const row = x => ({attrs:{set:{visible:'true',opacity:'255',facing:'left',
+    'world-x':String(x),'world-y':'5','frame-index':'0'}}});
+  const patches = [row(1),row(12),null,row(30),row(50)];
+  batchEffectSlots(patches,[{width:16,height:16}],1,4);
+  assert.deepEqual(JSON.parse(patches[1].attrs.set.instances),[[0,0],[18,0]]);
+  assert.deepEqual(patches[3].attrs.set,{visible:'false'});
+  assert.deepEqual(patches[0],row(1));
+  assert.deepEqual(patches[4],row(50));
 });

@@ -1,4 +1,4 @@
-import {castSnapshot} from '../../../../../../src/simulation/skills/cast-effects.mjs';
+import {areaPlacement, castSnapshot, retainedFieldEffects} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {playerDefinitions} from '../../hosts/logical-definitions.mjs';
 import {stepSummon} from '../../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../../src/simulation/skills/area-status.mjs';
@@ -114,8 +114,7 @@ export function retainFieldEffects(state, previous) {
   const context = contextOf(state);
   requireMob(previous.sceneEpoch === state.sceneEpoch && previous.mapGeneration === state.mapGeneration &&
     contextOf(previous).map.plan === context.map.plan, 'foreign field effects');
-  const {areas, companion} = previous;
-  return ownState({...state, ...(areas && {areas}), ...(companion && {companion})}, context);
+  return ownState({...state, ...retainedFieldEffects(previous)}, context);
 }
 
 export function cancelPlayerAttack(state) {
@@ -179,7 +178,7 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       const {projectile:spec, zone} = context.content.skills[cast.skillId];
       if (zone) {
         const origin = cast.selection ? {worldX:cast.selection.originX,worldY:cast.selection.originY} : input.player;
-        placement = {id:cast.skillId, serial:cast.castSerial, spec:zone, origin, facing:cast.facing};
+        placement = areaPlacement(cast.skillId, cast.castSerial, cast.facing, origin, zone);
         return result('stepped', ownState({...base,cast:null},context), map, input.eventSequence);
       }
       if (spec) {

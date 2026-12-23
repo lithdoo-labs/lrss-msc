@@ -1,5 +1,5 @@
-import {canStartMagic} from '../../../../../src/simulation/skills/cast-admission.mjs';
-import {advanceEffect, castSnapshot} from '../../../../../src/simulation/skills/cast-effects.mjs';
+import {controlDenial, magicStartDenied} from '../../../../../src/simulation/skills/cast-admission.mjs';
+import {advanceEffect, areaPlacement, castSnapshot} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {stepSummon} from '../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../src/simulation/skills/area-status.mjs';
 import {lockProjectile,launchProjectile,advanceProjectile} from '../../../../../src/simulation/skills/projectile.mjs';
@@ -44,8 +44,8 @@ function changeBody(state, form, movement) {
 
 export function admitCommand(state, command, movement, {field, receivers, canCast}) {
   if (state.activeCast || movement.mode === 'climb') return state;
+  if (controlDenial(command, canCast)) return state;
   if (command.kind === 'cancel') return changeBody(state, 'normal', movement);
-  if (!canCast) return state;
   if (command.kind === 'enter') {
     return changeBody(state, command.target, movement);
   }
@@ -59,11 +59,10 @@ export function admitCommand(state, command, movement, {field, receivers, canCas
 }
 
 export function admitSkill(state, skill, movement, fieldLimit, receivers, segments) {
-  if (state.activeCast || state.selfStunMs > 0 || movement.mode === 'climb') return state;
+  if (state.activeCast || state.selfStunMs > 0 || magicStartDenied(skill.id, movement)) return state;
   if (skill.form && (skill.form !== state.form || state.reuse[skill.id] > 0 ||
       (skill.form !== 'normal' && !movement.grounded) ||
       (skill.id === '5121005' && (fieldLimit & 2)))) return state;
-  if (!canStartMagic(skill.id, movement.grounded, movement.medium === 'water')) return state;
   if (skill.id === '1311006' && !movement.grounded) return state;
   if (skill.id === '1321003' && (!movement.grounded || (fieldLimit & 2) ||
       movement.simulationTimeMs < state.rushReadyMs)) return state;
@@ -144,8 +143,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
     const {targetsAt, nodes} = cast.skill;
     if (cast.skill.zone) {
-      state = {...state, placement:{id:request.id, serial:request.serial, origin:cast.origin,
-        facing:cast.facing, spec:cast.skill.zone}};
+      state = {...state, placement:areaPlacement(request.id, request.serial, cast.facing, cast.origin, cast.skill.zone)};
       cast.nodeIndex++;
       continue;
     }

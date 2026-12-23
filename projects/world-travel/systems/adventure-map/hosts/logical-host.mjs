@@ -84,7 +84,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       const attacking = command ? command.kind === 'attack' : request.button!=='west';
       if(!command&&(combat.stun||combat.seal)&&(attacking||body.activeBody.kind!=='morph'))return false;
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
-      const admission=admitSkill(body,{...request,...bodyContext(field),plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
+      const admission=admitSkill(body,{...request,movement:handler.movement,...bodyContext(field),plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
       if(!admission.accepted)return false;
       if (command?.kind === 'teleport') {
         const result = teleport(handler.movement, request.intent ?? {}, command.range, fieldPlan, body.teleportReadyAt);

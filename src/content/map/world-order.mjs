@@ -2,7 +2,10 @@
 import { DEPTH_BASE, avatarSortKey } from "./depth.mjs";
 
 const fields = ["primary", "lane", "sourceOrder", "kindOrder", "stableOwnerId", "attachmentOrder", "effectOrder"];
+const sortFields = fields.slice(0, -1);
+const validated = new WeakSet();
 export function validateWorldOrderKey(key) {
+  if (validated.has(key)) return key;
   if (!key || Object.keys(key).length !== fields.length + (Object.hasOwn(key, "partition") ? 1 : 0) || !fields.every((f) => Object.hasOwn(key, f))) throw new TypeError("invalid world order fields");
   for (const f of ["primary", "sourceOrder"]) if (!Number.isSafeInteger(key[f])) throw new TypeError(`invalid world order ${f}`);
   if (![0, 1].includes(Object.hasOwn(key, "partition") ? key.partition : 0) || key.sourceOrder < 0 || ![0, 1].includes(key.lane) || ![0, 1].includes(key.kindOrder)
@@ -13,12 +16,14 @@ export function validateWorldOrderKey(key) {
   return key;
 }
 function make(primary, lane, sourceOrder, kindOrder, stableOwnerId, attachmentOrder = 0, effectOrder = [0, 0], partition = 0) {
-  return Object.freeze(validateWorldOrderKey({ ...(partition ? { partition } : {}), primary, lane, sourceOrder, kindOrder, stableOwnerId,
-    attachmentOrder, effectOrder: Object.freeze([...effectOrder]) }));
+  const key = Object.freeze(validateWorldOrderKey({ ...(partition ? { partition } : {}), primary, lane, sourceOrder, kindOrder, stableOwnerId,
+    attachmentOrder, effectOrder: Object.freeze(effectOrder) }));
+  validated.add(key);
+  return key;
 }
 export function compareWorldOrder(a, b) {
   if ((a.partition ?? 0) !== (b.partition ?? 0)) return (a.partition ?? 0) < (b.partition ?? 0) ? -1 : 1;
-  for (const field of fields.slice(0, -1)) {
+  for (const field of sortFields) {
     if (a[field] !== b[field]) return a[field] < b[field] ? -1 : 1;
   }
   for (let i = 0; i < 2; i++) if (a.effectOrder[i] !== b.effectOrder[i]) return a.effectOrder[i] < b.effectOrder[i] ? -1 : 1;
@@ -39,13 +44,28 @@ export function npcWorldOrderKey(p) {
 export function playerWorldOrderKey(player) {
   return make(avatarSortKey(player.layer, player.zM, player.controllerFlag), 1, 0, 0, "player:adventure");
 }
-// GMS062 00430D51 gives Explosion sparks their own world depth.
-// Keep the preparation, player-bound casts and map portals at their usual ranks.
-export function attachedEffectOrderKey(owner, { relation, castSerial, componentIndex = 0, explosionSparks = false }) {
+// WT projects the same tracks both in a session and during isolated movement.
+export function projectedEffectOrderKey(owner, effect) {
+  return effect.summonOrder ?? attachedEffectOrderKey(owner, {
+    relation:effect.relation, castSerial:effect.orderSerial, componentIndex:effect.componentIndex,
+    skillId:effect.skillId, branch:effect.branch, particle:effect.clip?.particles, clip:effect.clip,
+  });
+}
+
+// OpenMS 07994de native-skill-presentation.js EFFECT_LAYER. Only Explosion's
+// prepare/effect opt into this layer. Sparks already use this depth in GMS062.
+// Position and facing remain independent of the ordering owner.
+function explosionLayer(skillId, branch, particle, clip) {
+  if (skillId !== '2111002') return false;
+  const path = clip?.frames?.[0]?.resource?.key;
+  return !!particle || branch === 'prepare' || branch === 'effect' ||
+    (!branch && /^skill\/2111002\/(prepare|effect)\//.test(path));
+}
+export function attachedEffectOrderKey(owner, { relation, castSerial, componentIndex = 0, skillId, branch, particle, clip }) {
   validateWorldOrderKey(owner);
   if ((owner.partition ?? 0) !== 0 || owner.attachmentOrder !== 0 || owner.effectOrder.some((n) => n !== 0)
     || !["before", "after"].includes(relation)) throw new TypeError("effect requires a body owner and explicit relation");
-  const primary = explosionSparks ? -0x3ff9eb5c : owner.primary;
+  const primary = explosionLayer(skillId, branch, particle, clip) ? DEPTH_BASE + 398500 : owner.primary;
   return make(primary, owner.lane, owner.sourceOrder, owner.kindOrder, owner.stableOwnerId,
     relation === "before" ? -1 : 1, [castSerial, componentIndex]);
 }

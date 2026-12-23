@@ -1,3 +1,4 @@
+import {canRepeatCommand, controlDenial, skillOperation} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {castPose} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {summonOrderKey} from '../../../../src/presentation/projection/player-summon.mjs';
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
@@ -52,9 +53,9 @@ export function worldRanks(field, movement, companion) {
     ? {...player, layer: field.arrivalLayer} : player);
   const dynamics = [...field.npcOrderKeys, {key: player.nodeKey, orderKey: owner}];
   const foreground = [];
-  const attach = (key, orderKey, componentIndex, behind = false, explosionSparks = false) => {
+  const attach = (key, orderKey, componentIndex, behind = false, skillId, particle, branch, clip) => {
     dynamics.push({key, orderKey: attachedEffectOrderKey(orderKey, {
-      relation: behind ? 'before' : 'after', castSerial: 0, componentIndex, explosionSparks,
+      relation: behind ? 'before' : 'after', castSerial: 0, componentIndex, skillId, particle, branch, clip,
     })});
   };
   for (const slot of field.boss?.slots ?? []) {
@@ -68,9 +69,9 @@ export function worldRanks(field, movement, companion) {
   const tracks = field.skillSet?.tracks ?? [];
   if (tracks.length) {
     const hosts = field.root.children.filter(n => n.tag === 'ms-effect' && n.key.startsWith('use:'));
-    tracks.forEach(({id,behind,summon,particle}, i) => {
+    tracks.forEach(({id,behind,summon,particle,branch}, i) => {
       if (summon && companion) dynamics.push({key:hosts[i].key,orderKey:summonOrderKey(companion,i)});
-      else attach(hosts[i].key,owner,i,behind,id === '2111002' && !!particle);
+      else attach(hosts[i].key,owner,i,behind,id,particle,branch,hosts[i].data.clip);
     });
   }
   let status = tracks.length;
@@ -152,7 +153,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     // Only a fresh skill press in this map can start repeating. Never inherit a held key on entry.
     if (set && ticks) {
       repeatButton = repeatAttack(repeatButton, presses, held,
-        key => bindings.command(skills.form ?? 'normal', key)?.kind === 'attack');
+        key => canRepeatCommand(bindings.command(skills.form ?? 'normal', key)));
     }
     for (let i = 0; i < ticks; i++) {
       let previous = movement;
@@ -162,16 +163,19 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       const policy = skills?.selfStunMs > 0
         ? {...external, stunned: true, canCast: false, canJump: false} : external;
       const intent = ailmentIntent(policy, rawIntent);
-      const dismiss = i === 0 && skills?.summon && presses.some(key =>
-        bindings.command(skills.form ?? 'normal',key)?.kind === 'summon');
+      const dismiss = i === 0 && skills?.summon && presses.some(key => {
+        const command = bindings.command(skills.form ?? 'normal',key);
+        return skillOperation(command,skills.summon) === 'dismiss' &&
+          !controlDenial(command,policy.canCast,{summon:skills.summon,dismissWhenSealed:true});
+      });
       if (dismiss) skills = {...skills,summon:null};
       if (set && !dismiss && !skills.activeCast) {
         const buttons = i === 0 ? presses : [];
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
           const command = bindings.command(skills.form ?? 'normal', button);
-          if (!command || command.kind === 'blocked') continue;
+          if (!command) continue;
           if (command.kind === 'teleport') {
-            if (!policy.canCast || skills.rush) continue;
+            if (skills.rush || controlDenial(command, policy.canCast)) continue;
             const landing = teleport(movement, intent, command.range, field, skills.teleportReadyAt);
             if (!landing) continue;
             previous = movement = landing.movement;

@@ -28,6 +28,8 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
   const byLane = new Map();
   for (const row of areas) byLane.set(row.id + ':' + row.lane, row);
   const mobs = new Map(boss?.mobs?.map(m=>[m.key,m]));
+  // Keep indices aligned with the fixed host table, but do not allocate
+  // patches for already hidden slots (up to 40 seconds of zone capacity).
   const patches = [];
   const add = patch => patches.push(patch);
   tracks.forEach((track, i) => {
@@ -38,9 +40,9 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
       return add({key, attrs:{set:{visible:'true', facing, 'world-x':String(worldX), 'world-y':String(worldY),
         'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
     }
-    const area = byLane.get(track.id + ':' + track.lane);
+    const area = areas.length && track.lane !== undefined && byLane.get(track.id + ':' + track.lane);
     const active = companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : effectInstance(track, state.effects);
-    if (!active) return add({key, attrs: {set: {visible: 'false'}}});
+    if (!active) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
     const elapsed = visibleAge(track, active.elapsedMs);
     const {particle} = track;
     const clip = data.clip;
@@ -52,7 +54,7 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
     let {worldX, worldY} = origin;
     if (active.target) {
       const mob = mobs.get(active.target);
-      if (!mob?.body || mob.retired || mob.spawnedAt !== active.spawnedAt) return add({key, attrs: {set: {visible: 'false'}}});
+      if (!mob?.body || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
       const point = impactAnchor(mob.body, area ? 'status' : 'hit');
       worldX = Math.round(point.x);
       worldY = Math.round(point.y);
@@ -69,9 +71,13 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
     let end = i+1;
     if (first.lane === 0 && /^(mob|hit)/.test(first.id)) {
       while (end < tracks.length && tracks[end].id === first.id && tracks[end].lane === end-i) end++;
-      if (end > i+1) batchEffectSlots(patches.slice(i,end),hosts[i].data.clip.frames);
+      if (end > i+1) batchEffectSlots(patches,hosts[i].data.clip.frames,i,end);
     }
     i = end;
   }
-  for (const patch of patches) emit(patch);
+  for (const patch of patches) {
+    if (!patch) continue;
+    if (patch.attrs.set.visible === 'false' && scene.get(patch.key).attrs.visible === 'false') continue;
+    emit(patch);
+  }
 }

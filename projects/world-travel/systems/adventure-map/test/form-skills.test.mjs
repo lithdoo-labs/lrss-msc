@@ -218,11 +218,9 @@ test('speculative wave ticks reuse only deeply frozen clips and isolate mutable 
     .map((e,i)=>effectRenderNode({...e,worldX:12,worldY:23,rank:i+1}));
   const scene=createSceneProjection({key:'root',attrs:{},data:{},children:children(state)});
   const patch=scene.prepare({children:children(next)});
-  assert.equal(patch.nodes.length,6);
-  for(const node of patch.nodes){
-    assert.deepEqual(node.attrs.set,{'elapsed-ms':'20'});
-    assert.equal(node.data,undefined);
-  }
+  assert.equal(children(next).length,6);
+  assert.ok(children(next).every(node=>node.attrs['elapsed-ms']==='20'));
+  assert.deepEqual(patch.nodes,[], 'unchanged frame pixels do not publish six clock-only patches');
   assert.equal(next.activeCast.body.clip,state.activeCast.body.clip);
   assert.equal(next.transformEffect.clip,state.transformEffect.clip);
   assert.equal(next.effects.length,5);

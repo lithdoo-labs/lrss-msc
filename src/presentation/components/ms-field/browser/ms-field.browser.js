@@ -2042,8 +2042,15 @@ class MsAction extends (globalThis.HTMLElement ?? class {}) {
 const BITMAP_CACHE_LIMITS = Object.freeze({ maxEntries: 64 });
 const MAX_CONCURRENT_DECODES = 8;
 
+// Sprite frames share immutable resource descriptors across paints. Keep
+// only their lookup string, never a bitmap or lease beyond its owner.
+const immutableResourceKeys = new WeakMap();
 function resourceKey(resource) {
-  return `${resource.namespace}\u0000${resource.key}\u0000${resource.contentVersion}`;
+  const cached = immutableResourceKeys.get(resource);
+  if (cached !== undefined) return cached;
+  const key = `${resource.namespace}\u0000${resource.key}\u0000${resource.contentVersion}`;
+  if (Object.isFrozen(resource)) immutableResourceKeys.set(resource, key);
+  return key;
 }
 
 class DecodedResourceOwner {
@@ -2561,6 +2568,7 @@ class MsAvatar extends HTMLElementBase {
   }
 
   disconnectedCallback() {
+    this._paintedPose = null;
     this._connected = false;
     if (this._leaseHost) {
       const snapshot = this.getAttribute('data-render-state') === 'ready' ? {canvas: this._canvas} : null;
@@ -3026,6 +3034,17 @@ class MsAvatar extends HTMLElementBase {
     this._paintPending = true;
     this._paintRounds += 1;
     const { actionName, frame } = current;
+    const facing = this.getAttribute("facing");
+    const prior = this._paintedPose;
+    if (this._subsystemClock && prior?.frame === frame && prior.plan === this._plan &&
+        prior.expression === this._expressionFrameIndex && prior.facing === facing &&
+        prior.actionName === actionName && prior.index === this._frameIndex &&
+        prior.lease === this._leaseToken && prior.context === this._context && prior.binding === this._parentData &&
+        this.getAttribute("data-render-state") === "ready" && this._canvas.width && this._canvas.height) {
+      this._paintPending = false;
+      this._ensureAnimationLoop(current.action, frame);
+      return;
+    }
     const entries = [];
     try {
       // Acquire one by one: `_getBitmapEntry` can throw synchronously (e.g. a
@@ -3052,7 +3071,10 @@ class MsAvatar extends HTMLElementBase {
       // A newer paint round, a data update or a disconnect invalidates this
       // round: stale results must never overwrite the newer action.
       if (!this._connected || !this._paintCoordinator.matches(epoch)) return;
+      this._paintedPose = null;
       this._drawFrame(frame, layers.map((layer, index) => ({ layer, bitmap: bitmaps[index] })), expressionLayers);
+      this._paintedPose = {frame, plan:this._plan, expression:this._expressionFrameIndex, facing,
+        actionName, index:this._frameIndex, lease:this._leaseToken, context:this._context, binding:this._parentData};
       this.setAttribute("data-render-state", "ready");
       this._leaseHost?.commitBodyVisualLease(this._leaseToken);
       publishBodyReady(this, this._parentData?.presentation);
@@ -3309,6 +3331,7 @@ class MsAvatar extends HTMLElementBase {
   }
 
   _clearCanvas() {
+    this._paintedPose = null;
     if (!this._canvas) return;
     const context = this._canvas.getContext?.("2d");
     context?.clearRect(0, 0, this._canvas.width, this._canvas.height);

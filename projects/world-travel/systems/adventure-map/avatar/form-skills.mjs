@@ -1,3 +1,4 @@
+import {controlDenial} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {impactOffset} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {PlayerSkillRegistry} from '../../../../../src/simulation/skills/skill-registry.mjs';
 
@@ -54,9 +55,7 @@ export function activeForm(plan, body) {
 }
 
 export function canUseFormCommand(command, {ready,travelPending,combat,attack}) {
-  if (!ready || travelPending || !command || command.kind === 'blocked') return false;
-  if (command.kind === 'cancel') return true;
-  if (combat?.stun || combat?.seal) return false;
+  if (!ready || travelPending || controlDenial(command, !combat?.stun && !combat?.seal)) return false;
   if (command.kind !== 'attack') return true;
   return !attack?.state.error && !attack?.dispelledCast && !attack?.state.cast;
 }
