@@ -343,7 +343,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
           expected === 'fire-poison' ? 'skill/2111002/special/' : expected === 'ice-lightning' ? 'skill/2211003/' : 'skill/12101006/');
       }
       await ready('910000000');
-      if (direction === 14) await checkMageButtons(page, pad, pose, output, expected);
+      const priorZones = direction === 14 ? await checkMageButtons(page, pad, pose, output, expected) : 0;
       if (direction === 14 && expected === 'blaze-wizard') {
         // The 960ms animation outlives its 840ms body. Retain both generations.
         const hold = pressed => page.evaluate(pressed => {
@@ -403,7 +403,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
           await pose(fog ? 'alert3' : 'flamegear');
           await page.waitForFunction(([path,count]) => [...document.querySelectorAll('ms-effect[visible=true]')]
             .filter(e=>e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith(path)).length === count,
-            fog ? ['skill/2111003/tile/',1] : ['skill/12111005/tile/',1], {timeout:5000});
+            [fog ? 'skill/2111003/tile/' : 'skill/12111005/tile/', priorZones + 1], {timeout:5000});
           await pose('stand1');
           await page.waitForTimeout(250);
           await page.screenshot({path:resolve(output,expected+'-zone.png')});
@@ -422,18 +422,19 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
             await page.screenshot({path:resolve(output,'explosion-prepare.png')});
           }
           // The next preparation overlaps only the tail of the previous sparks.
-          await page.waitForFunction(() => {
+          // The latest pad cast coexists with both earlier controller casts, if any.
+          await page.waitForFunction(expectedMist => {
             const particles = [...document.querySelectorAll('ms-effect[visible=true]')]
               .filter(e => e._data?.clip.particles);
             const hosts = particles.filter(e => e._data.clip.frames[0].resource.key.startsWith('skill/2111002/special/'));
             const mist = particles.filter(e => e._data.clip.particles.mist && e.dataset.renderState === 'ready');
             return document.querySelector('ms-avatar')?.getAttribute('action') === 'alert5' &&
-              mist.length === 1 && hosts.length === 1 && hosts.every(e => {
+              mist.length === expectedMist && hosts.length === 1 && hosts.every(e => {
               const canvas = e.shadowRoot.querySelector('canvas');
               return e._data.clip.particles.sprites.length === 78 && canvas.width > 300 &&
                 canvas.offsetWidth === canvas.width && canvas.offsetHeight === canvas.height;
             });
-          }, null, {timeout:5000});
+          }, priorZones + 1, {timeout:5000});
         } finally { await page.keyboard.up('q'); }
         await pose('stand1');
       }

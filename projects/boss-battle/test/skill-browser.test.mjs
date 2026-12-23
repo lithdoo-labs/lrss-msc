@@ -43,7 +43,6 @@ test('MSC renders every spear pose and independent effect frame facing both ways
   // Select source frames directly. These checks never simulate cast admission or attack timing.
   const render = async (tag, key, name, frames) => page.evaluate(async ({tag, key, name, frames}) => {
     const el = document.querySelector(tag);
-    const canvas = el.shadowRoot.querySelector('canvas');
     const paint = () => new Promise(resolve => requestAnimationFrame(resolve));
     for (const facing of ['left', 'right']) {
       for (const [i, frame] of frames.entries()) {
@@ -54,19 +53,41 @@ test('MSC renders every spear pose and independent effect frame facing both ways
         await paint();
         for (let n = 0; n < 120 && el.getAttribute('data-render-state') !== 'ready'; n++) await paint();
         const label = name + '/' + facing + '/' + i;
-        if (getComputedStyle(canvas).visibility !== 'visible') throw Error('hidden ' + label);
         if (el.getAttribute('data-render-state') !== 'ready') throw Error(label + ': ' + el.getAttribute('data-render-error'));
+        const image = el.shadowRoot.querySelector('img');
+        const surface = image ?? el.shadowRoot.querySelector('canvas');
+        const style = getComputedStyle(surface);
+        if (style.visibility !== 'visible' || style.display === 'none') throw Error('hidden ' + label);
         if (tag === 'ms-avatar') {
           if (el.dataset.action !== name || el.dataset.frame !== String(i)) throw Error('stale pose ' + label);
+          const canvas = surface;
           const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
           if (!pixels.some((v, idx) => idx % 4 === 3 && v)) throw Error('empty pose ' + label);
         } else {
           const mirror = facing !== el._data.clip.sourceFacing;
           const {width, height, origin, sourceX = 0, sourceY = 0} = frame;
-          if (canvas.width < width || canvas.height < height || canvas.width * canvas.height > 4 * width * height ||
-              canvas.offsetWidth !== canvas.width || canvas.offsetHeight !== canvas.height ||
-              canvas.style.left !== (mirror ? origin[0] - width : -origin[0]) + 'px' ||
-              canvas.style.top !== -origin[1] + 'px') throw Error('wrong effect bounds ' + label);
+          if (image) await image.decode();
+          if (surface.width < width || surface.height < height || surface.width * surface.height > 4 * width * height ||
+              surface.offsetWidth !== surface.width || surface.offsetHeight !== surface.height ||
+              surface.style.left !== (mirror ? origin[0] - width : -origin[0]) + 'px' ||
+              surface.style.top !== -origin[1] + 'px') throw Error('wrong effect bounds ' + label);
+          // Standalone sprites use an image mirrored by CSS. Read that actual
+          // source with its displayed transform, never the hidden canvas.
+          let canvas = surface;
+          if (image) {
+            if (image.naturalWidth !== width || image.naturalHeight !== height ||
+                image.width !== width || image.height !== height) throw Error('wrong sprite size ' + label);
+            canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const draw = canvas.getContext('2d');
+            draw.translate(width / 2, height / 2);
+            if (style.transform !== 'none') {
+              const {a,b,c,d,e,f} = new DOMMatrix(style.transform);
+              draw.transform(a,b,c,d,e,f);
+            }
+            draw.drawImage(image, -width / 2, -height / 2);
+          }
           // The clip can reuse a larger backing store. Verify the painted frame and all transparent margins.
           const ref = document.createElement('canvas');
           ref.width = canvas.width;

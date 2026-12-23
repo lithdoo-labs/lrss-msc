@@ -64,7 +64,9 @@ export async function prepareMarketChange(content, source, state, signal, settin
   const guard = player?.guard();
   const {value} = await content.record('adventure', 'struct.BossBattleField', 'bootstrap', {signal});
   guard?.();
-  return prepareScene(content, source, value, state.movement, signal, state.incoming, settings, undefined, player);
+  // The field template predates live NPC updates. A loop can show the same
+  // frame again, so seed visual deltas from the last committed scene.
+  return prepareScene(content, {...source, root:state.root}, value, state.movement, signal, state.incoming, settings, undefined, player);
 }
 
 export function prepareStartup(content, field, settings, signal, player) {

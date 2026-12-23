@@ -764,6 +764,25 @@ test('MSC4 carries morph and cooldown only across the same skill set revision', 
   }
 });
 
+test('market outfit changes retain the last published NPC sequences across a complete animation loop', async t => {
+  const host = createMapHost(field);
+  t.after(() => host.close());
+  const npcs = root => root.children.flatMap(n => n.children.filter(child => child.tag === 'ms-npc'));
+  const npc = npcs(field.root).find(n => n.data.bodyClip.frames.length > 1 && !n.data.screenPlan);
+  const loop = npc.data.bodyClip.durationMs;
+  for (let tick = 0; tick < Math.ceil(loop / 20); tick++) host.publish({viewport, ticks:1}, () => {});
+  const before = npcs(host.state.root);
+  const visual = n => JSON.parse(n.attrs['visual-state']);
+  const current = visual(before.find(n => n.key === npc.key));
+  assert.equal(current.bodyFrame, visual(npc).bodyFrame);
+  assert.ok(current.sequence > visual(npc).sequence);
+  const settings = {...createSettings(field.settings).active, loadout:'brawler'};
+  const change = await prepareMarketChange(content, field, host.state, signal, settings);
+  t.after(() => change.host.close());
+  const after = change.host.publish({viewport}, () => {});
+  assert.deepEqual(npcs(after.root).map(visual), before.map(visual));
+});
+
 test('brawler switches in place, keeps a live form across portals and resets it on a loadout change', async t => {
   const settings = {...createSettings(field.settings).active, loadout: 'brawler', speed: 130, jump: 110};
   const original = createMapHost(field);

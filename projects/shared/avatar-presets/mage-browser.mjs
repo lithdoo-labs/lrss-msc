@@ -14,6 +14,7 @@ export async function checkMageButtons(page, button, stand, output, id) {
   const x = () => page.evaluate(() => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')));
   const initial = await x() > 500 ? 'left' : 'right';
   const directions = [initial, initial === 'left' ? 'right' : 'left'];
+  const placements = [];
   // Photograph both directions before persistent areas can obscure the other casts.
   for (const persistent of [false, true]) for (const facing of directions) {
     const arrow = facing === 'left' ? 'ArrowLeft' : 'ArrowRight';
@@ -23,41 +24,61 @@ export async function checkMageButtons(page, button, stand, output, id) {
     await page.waitForFunction(last => document.querySelector('ms-avatar')?.getAttribute('elapsed-ms') !== last, elapsed);
     await page.keyboard.down(arrow);
     try {
-      await page.waitForFunction(direction => {
+      await page.waitForFunction(({direction, firstX}) => {
         const avatar = document.querySelector('ms-avatar');
-        return avatar?.getAttribute('facing') === direction && avatar.getAttribute('action').startsWith('walk');
-      }, facing, {timeout:5000});
+        if (avatar?.getAttribute('facing') !== direction || !avatar.getAttribute('action').startsWith('walk')) return false;
+        // Separate the two casts even on a fast machine that turns in one tick.
+        return firstX == null || Math.abs(Number(avatar.parentElement.getAttribute('world-x')) - firstX) >= 48;
+      }, {direction:facing, firstX:placements[0]?.[0]}, {timeout:5000});
     } finally {
       await page.keyboard.up(arrow);
     }
     await stand('stand1');
-    const capture = async (key, path, count = 1, from = null, previous = null) => {
-      await page.waitForFunction(({path, facing, count, from, previous}) => {
+    const capture = async (key, path, from = null) => {
+      const zone = key === 'N' && !summon;
+      const result = await page.waitForFunction(({path, facing, from, placements, zone}) => {
         const actor = document.querySelector('ms-avatar');
         if (actor.getAttribute('facing') !== facing) return false;
         const effects = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e =>
           e._data?.clip?.frames[0].resource.key.startsWith('skill/' + path));
-        if (effects.length !== count || effects.some(e => e.dataset.renderState !== 'ready')) return false;
-        if (path === '2111003/tile/') {
-          const fog = effects[0]._data.clip.particles;
-          const canvas = effects[0].shadowRoot.querySelector('canvas');
+        if (effects.length !== (zone ? placements.length + 1 : 1) ||
+            effects.some(e => e.dataset.renderState !== 'ready')) return false;
+        if (path === '2111003/tile/') for (const effect of effects) {
+          const fog = effect._data.clip.particles;
+          const canvas = effect.shadowRoot.querySelector('canvas');
           if (!fog?.mist || !fog.sprites.length || !canvas.width ||
               !canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4===3 && v)) return false;
         }
-        if (previous !== null && previous === effects[0].getAttribute('world-x')) return false;
-        if (from === null) return true;
         const host = actor.parentElement;
+        if (zone) {
+          // Match prior placements exactly, independent of DOM order. Only the
+          // new anchor uses pixel precision against the separately sampled actor.
+          const remaining = effects.slice();
+          for (const [x,y] of placements) {
+            const index = remaining.findIndex(e => e.getAttribute('world-x') === x && e.getAttribute('world-y') === y);
+            if (index < 0) return false;
+            remaining.splice(index, 1);
+          }
+          const [x,y] = ['world-x','world-y'].map(k => remaining[0].getAttribute(k));
+          if (!x || !y || !Number.isFinite(+x) || !Number.isFinite(+y) ||
+              Math.abs(x - host.getAttribute('world-x')) >= 1 || y !== host.getAttribute('world-y') ||
+              placements.some(([oldX]) => oldX === x)) return false;
+          return [x,y];
+        }
+        if (from === null) return true;
         return (Number(host.getAttribute('world-x')) - from) * (facing === 'left' ? -1 : 1) > 125 &&
           ['world-x','world-y'].every(k => Number(host.getAttribute(k)) === Number(effects[0].getAttribute(k)));
-      }, {path, facing, count, from, previous}, {timeout:6000}).catch(async error => {
+      }, {path, facing, from, placements, zone}, {timeout:6000}).catch(async error => {
         const state = await page.evaluate(() => ({
           action:document.querySelector('ms-avatar')?.getAttribute('action'),
           facing:document.querySelector('ms-avatar')?.getAttribute('facing'),
-          effects:[...new Set([...document.querySelectorAll('ms-effect[visible=true]')]
-            .map(e => e._data?.clip?.frames[0].resource.key + ' ' + e.dataset.renderState))],
+          effects:[...document.querySelectorAll('ms-effect[visible=true]')].map(e => [
+            e._data?.clip?.frames[0].resource.key, e.dataset.renderState, e.getAttribute('world-x'), e.getAttribute('world-y')]),
         }));
-        throw new Error([id, facing, key, path, JSON.stringify(state)].join(' '), {cause:error});
+        throw new Error([id, facing, key, path, JSON.stringify({placements,...state})].join(' '), {cause:error});
       });
+      if (zone) placements.push(await result.jsonValue());
+      await result.dispose();
       // Allow the primary spell to develop beyond its first wind-up frame.
       if (key === 'LB') await page.waitForTimeout(180);
       await page.screenshot({path:resolve(output, [id, facing, key].join('-') + '.png')});
@@ -89,19 +110,27 @@ export async function checkMageButtons(page, button, stand, output, id) {
           await page.keyboard.up(arrow);
         }
       };
-      await Promise.all([capture('E', 'Teleport/', 1, from), teleport()]);
+      await Promise.all([capture('E', 'Teleport/', from), teleport()]);
       await stand('stand1');
       assert.ok(Math.abs(await x() - from) > 125);
       continue;
     }
-    const previous = summon ? null : await page.evaluate(path => [...document.querySelectorAll('ms-effect[visible=true]')]
-      .find(e => e._data?.clip?.frames[0].resource.key.startsWith('skill/' + path))?.getAttribute('world-x') ?? null, area);
+    if (!summon) {
+      // The standing pose can start before braking has finished. Require the
+      // same position across several ticks, including the controller poll.
+      await page.waitForFunction(async () => {
+        const actor = document.querySelector('ms-avatar'), host = actor.parentElement;
+        const x = host.getAttribute('world-x'), elapsed = actor.getAttribute('elapsed-ms');
+        await new Promise(resolve => setTimeout(resolve, 160));
+        return actor.getAttribute('elapsed-ms') !== elapsed && host.getAttribute('world-x') === x;
+      }, null, {timeout:5000});
+    }
     await button(3);
     if (!summon) {
       await stand(id === 'fire-poison' ? 'alert3' : 'flamegear');
       await stand('stand1');
     }
-    await capture('N', area, 1, null, previous);
+    await capture('N', area);
     if (summon) {
       await stand('stand1');
       await button(3);
@@ -110,4 +139,5 @@ export async function checkMageButtons(page, button, stand, output, id) {
       await stand('stand1');
     }
   }
+  return placements.length;
 }
