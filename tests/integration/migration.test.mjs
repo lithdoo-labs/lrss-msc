@@ -69,6 +69,20 @@ test('all 122 original maps retain tick-for-tick movement under the original con
       assert.deepEqual(owner.avatar.movement,before,`${f.mapId} tick ${tick}`);
     }
     owner.close();
+    if (f.mapId === '230030101') {
+      // Jump while walking uphill. A synthetic time-zero contact cancels tick 51.
+      const start={...input,worldX:-251,worldY:37};
+      let actual=createMovementStateForMap(start), expected=original.createMovementStateForMap(start);
+      for (let tick=1;tick<=61;tick++) {
+        const args=[movementIntentFromHeld(['right']),f.footholdCollisionPlan,f.ropeCollisionPlan,
+          f.movementConfig,f.mapEnvironment,{jumpPressed:tick===51}];
+        actual=stepMovementForMap(actual,...args);
+        expected=original.stepMovementForMap(expected,...args);
+        assert.deepEqual(actual,expected,`uphill jump tick ${tick}`);
+        if (tick===50) assert.equal(actual.contact.footholdId,19);
+        if (tick>=51) assert.equal(actual.mode,'jump');
+      }
+    }
   }
 });
 

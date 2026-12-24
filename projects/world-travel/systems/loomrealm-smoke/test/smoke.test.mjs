@@ -356,20 +356,33 @@ test("the legacy smoke game and executable satisfy the real generic PWA payload 
     new URL("apps/pwa/scripts/build-bundle.mjs", loomRealmRoot).href
   );
   const source = await readText(sharedSubsystemUrl);
+  const presentation = JSON.parse(await readText(new URL("presentation.json", repoRoot)));
+  const { CONTENT_SCRIPT_SOURCE_BINDINGS } = await import("../../../scripts/pwa/build-installation-bundle.mjs");
+  const content = await Promise.all(presentation.scripts.map(async ({databasePath, namespace, key}) => {
+    const resource = "resource." + namespace;
+    const file = CONTENT_SCRIPT_SOURCE_BINDINGS[["resource", resource, key].join("\0")];
+    assert.ok(file, key);
+    const bytes = await readFile(new URL(file, repoRoot));
+    assert.ok(bytes.length, key);
+    return { databasePath, kind: "resource", namespace: resource, key,
+      mime: "text/javascript; charset=utf-8", encoding: "base64", body: bytes.toString("base64") };
+  }));
   const payload = {
     formatVersion: 1,
     gameEntryText,
     launchManifestText,
-    presentation: JSON.parse(await readText(new URL("presentation.json", repoRoot))),
+    presentation,
     executables: [{
       logicalModule: "subsystems/smoke.mjs",
       mime: "text/javascript",
       source,
       contentVersion: "sha256:" + createHash("sha256").update(source).digest("hex"),
     }],
-    content: [],
+    content,
   };
   assert.equal(validatePwaBundlePayload(payload), payload);
+  assert.throws(() => validatePwaBundlePayload({...payload, content: content.slice(1)}),
+    /Missing or invalid PWA presentation resource/);
 });
 
 test("the pinned loom-realm APIs this scaffold depends on are present in the submodule", async () => {

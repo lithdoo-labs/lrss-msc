@@ -214,21 +214,35 @@ test('Chromium classic components draw the prepared PNGs and share leases across
           const clip=effect?e._data.clip:e._data.actions[action],f=clip.frames[+e.getAttribute('frame-index')];
           const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(images[f.resource.key].bytes),c=>c.charCodeAt(0))],{type:'image/png'}));
           const mirror=(effect||e._data.mirroring==='directional')&&e.getAttribute('facing')!==clip.sourceFacing;
-          const canvas=e.shadowRoot.querySelector('canvas');
-          const ref=document.createElement('canvas');
-          // Only effects reuse a clip-sized surface. Mirror around the source frame,
-          // and compare every pixel including the cleared region outside that frame.
-          ref.width=effect ? canvas.width : bitmap.width;
-          ref.height=effect ? canvas.height : bitmap.height;
+          const canvas=e.shadowRoot.querySelector('canvas'), image=e.shadowRoot.querySelector('img');
+          const surface=image ?? canvas, ref=document.createElement('canvas');
+          let painted=canvas;
+          if(image){
+            await image.decode();
+            if(canvas.style.visibility!=='hidden' || image.style.transform!==(mirror?'scaleX(-1)':'') ||
+              image.naturalWidth!==f.width || image.naturalHeight!==f.height)throw Error('invalid shared image '+f.resource.key);
+            painted=document.createElement('canvas');
+            painted.width=image.width;painted.height=image.height;
+            const draw=painted.getContext('2d');
+            if(image.style.transform){draw.translate(image.width,0);draw.scale(-1,1);}
+            draw.drawImage(image,0,0);
+          }
+          // Both renderers reuse backing stores. Mirror about the original PNG
+          // and compare every pixel, including the transparent padding.
+          const fits=bitmap.width===f.width && bitmap.height===f.height &&
+            painted.width>=f.width && painted.height>=f.height &&
+            (painted.width===f.width && painted.height===f.height || (!image &&
+              painted.width*painted.height<=Math.min(128*1024,(effect?4:6)*f.width*f.height)));
+          ref.width=painted.width;
+          ref.height=painted.height;
           const ctx=ref.getContext('2d');
           if(mirror){ctx.translate(bitmap.width,0);ctx.scale(-1,1);}ctx.drawImage(bitmap,0,0);bitmap.close();
-          const actual=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+          const actual=painted.getContext('2d').getImageData(0,0,painted.width,painted.height).data;
           const want=ctx.getImageData(0,0,ref.width,ref.height).data;
-          out.push({key:f.resource.key,mirror,ok:canvas.width===ref.width && canvas.height===ref.height &&
-            (!effect || (canvas.width>=f.width && canvas.height>=f.height && canvas.width*canvas.height<=4*f.width*f.height &&
-              canvas.style.width===canvas.width+'px' && canvas.style.height===canvas.height+'px')) &&
-            canvas.style.left===(mirror?f.origin[0]-f.width:-f.origin[0])+'px' && canvas.style.top===-f.origin[1]+'px' &&
-            Math.abs(Number(canvas.style.opacity)-Number(e.getAttribute('opacity'))/255)<0.000001 &&
+          out.push({key:f.resource.key,mirror,ok:fits && surface.style.visibility!=='hidden' && surface.style.display!=='none' &&
+            (!effect || image || (canvas.style.width===canvas.width+'px' && canvas.style.height===canvas.height+'px')) &&
+            surface.style.left===(mirror?f.origin[0]-f.width:-f.origin[0])+'px' && surface.style.top===-f.origin[1]+'px' &&
+            Math.abs(Number(surface.style.opacity)-Number(e.getAttribute('opacity'))/255)<0.000001 &&
             actual.length===want.length && want.every((v,i)=>v===actual[i])});
         }
         return out;
@@ -266,6 +280,17 @@ test('Chromium classic components draw the prepared PNGs and share leases across
   for(const s of [immune,mist,summon,ban,stun,slow,dispel,carried]){
     await page.evaluate(id=>probe.prepare(id),s.owner.state.mapId);
     const pixels=await paint(s);
+    if(s===immune){
+      const opacity=await page.evaluate(async()=>{
+        const mob=document.querySelector('ms-mob[action=skill1]'), img=mob.shadowRoot.querySelector('img');
+        const previous=mob.getAttribute('opacity');
+        mob.setAttribute('opacity','102');await Promise.resolve();
+        const faded=img.style.opacity;
+        mob.setAttribute('opacity',previous);await Promise.resolve();
+        return [faded,img.style.opacity,img===mob.shadowRoot.querySelector('img')];
+      });
+      assert.deepEqual(opacity,['0.4','1',true],'opacity-only updates reach the retained image');
+    }
     const branch=s===immune?'/mob/':s===mist?'/tile/':s===summon?'reference/Summon/':'/affected/';
     assert.ok(pixels.some(f=>f.key.includes(branch)),branch);
     if(s===slow) assert.equal(await page.evaluate(()=>{

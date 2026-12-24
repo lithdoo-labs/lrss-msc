@@ -105,6 +105,11 @@ import { projectControlFeedback, projectCasterEffects } from "./presentation/com
 import { prepareSkillField, hasOrdinaryCombat } from "./combat/mob/mob-skill-content.mjs";
 import { prepareAdventureField } from './map/prepare-field-content.mjs';
 const npcFrameOwners=new WeakMap();
+const frameSnapshots = new WeakMap();
+// Read on demand so diagnostics never sample or copy state in the tick loop.
+export function mapFrameSnapshot(frame) {
+  return frameSnapshots.get(frame)?.() ?? null;
+}
 export function replaceNpcDisplayBatch(frame,batch){const session=npcFrameOwners.get(frame);if(!session)throw new TypeError('NPC Frame is not active');return session.replaceNpcDisplayBatch(batch);}
 export function npcFrameDiagnostics(frame){return npcFrameOwners.get(frame)?.diagnostics()??null;}
 import { planSchedulerDrain } from "../../../../src/simulation/movement/simulation-scheduler.mjs";
@@ -415,6 +420,15 @@ export default defineSubsystem((scope) => ({
       if (initialMapCandidate) lrss.maps.publish(initialMapCandidate, () => {});
       initialArrival.install();
       if(lrss.maps?.active.npc)npcFrameOwners.set(frame,lrss.maps);
+      frameSnapshots.set(frame, () => {
+        const feedback = attackOwner?.feedback;
+        return structuredClone({
+          player: fieldState.player, cameraX, cameraY, movement: lrss.movement,
+          contact: contactRuntime.state, context: lrss.combat?.context, eventSequence,
+          numbers: feedback?.numbers, markers: feedback?.markers, hits: feedback?.hits,
+          ordinary: lrss.combat?.ordinary,
+        });
+      });
 
       const adoptLogicalViewport = size => {
         if (!size || (size.width === logicalViewport?.width && size.height === logicalViewport?.height)) return;
@@ -1017,6 +1031,7 @@ export default defineSubsystem((scope) => ({
         message: failureMessage("field scene initialization failed", cause),
       });
     } finally {
+      frameSnapshots.delete(frame);
       npcFrameOwners.delete(frame);
       closed = true;
       lrss.transfers.cancel();

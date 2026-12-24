@@ -12,7 +12,7 @@ import {enterIncoming, playerContact, receive, projectIncoming} from './boss/inc
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
 import {playerBodies, projectBody} from './skill/loadout.mjs';
 import {projectContactFeedbackAttrs} from '../../../../src/presentation/projection/contact/contact-feedback-projection.mjs';
-import {deckDropLimit} from './deck.mjs';
+import {createFallRecovery, deckDropLimit} from './deck.mjs';
 import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
@@ -111,6 +111,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   if (!prepared) handler.movement = start;
   let pending = prepared?.change;
   const movementConfig = createPlayerMovementConfig();
+  const recoverFall = createFallRecovery(field);
   // A market outfit change retains the scene's incoming-hit context and clocks.
   const contact = prepared?.sameMarket ? priorIncoming : enterIncoming(field, priorIncoming);
   const bodyFor = prepared?.combat.bodyFor ?? playerBodies(field);
@@ -146,6 +147,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     assertActive();
     if (!Number.isInteger(ticks) || ticks < 0 || ticks > 8) throw new TypeError('invalid tick drain');
     let {movement, action, elapsedMs, skills, boss, incoming, repeatButton} = current;
+    let relocated = false;
     const requests = [], sounds = [];
     const rawIntent = movementIntentFromHeldForState(held);
     const config = pending?.result ?? handler.avatar.configuration;
@@ -211,13 +213,20 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         const stride = casting.facing === 'left' ? -14 : 14;
         movement = advanceOnGround(movement, field.footholdCollisionPlan.segments, stride, 14) ?? movement;
       }
+      const recovery = recoverFall(movement);
+      if (recovery) {
+        movement = recovery;
+        relocated = true;
+        if (skills?.rush) skills = {...skills, rush: null};
+      }
       const before = boss;
       let player;
       if (incoming) {
         const pose = casting?.skill.action ?? actionFor(movement, body.locomotion);
         const age = casting?.elapsedMs ?? (pose === action ? elapsedMs : 0);
         const {bodyAttrs} = appearance(incoming, movement, skills, pose, age);
-        player = playerContact(incoming, previous, movement, bodyAttrs, body.visual, body.geometry);
+        // A recovery must not sweep the player's hitbox across the field.
+        player = playerContact(incoming, recovery ?? previous, movement, bodyAttrs, body.visual, body.geometry);
       }
       if (boss) {
         boss = stepBoss(boss, field, bossNodes, movement, player, readyAction);
@@ -283,7 +292,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       action = nextAction;
       if (movement.mode !== 'climb' || previous.mode === 'climb' && previous.worldY !== movement.worldY) elapsedMs += 20;
     }
-    const follow = stepCameraFollow(current.follow, movement, movement.simulationTimeMs);
+    const follow = stepCameraFollow(relocated ? null : current.follow, movement, movement.simulationTimeMs);
     const camera = cameraForViewport({worldX: follow.x, worldY: follow.y}, viewport, field.root.data.bounds);
     const root = scene.root;
     const updates = [], add = patch => updates.push(patch);

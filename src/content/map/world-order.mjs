@@ -52,10 +52,11 @@ export function projectedEffectOrderKey(owner, effect) {
   });
 }
 
-// OpenMS 07994de native-skill-presentation.js EFFECT_LAYER. Only Explosion's
-// prepare/effect opt into this layer. Sparks already use this depth in GMS062.
-// Position and facing remain independent of the ordering owner.
-function explosionLayer(skillId, branch, particle, clip) {
+// OpenMS 07994de EFFECT_LAYER. Flame Gear's stationary tile uses this depth
+// independently of the caster's current platform. BB passes the track id,
+// WT passes the skill id. Cast, status and hit tracks keep their owners.
+function usesEffectLayer(skillId, branch, particle, clip) {
+  if (branch === 'tile') return skillId === '12111005' || skillId === 'tile12111005/0';
   if (skillId !== '2111002') return false;
   const path = clip?.frames?.[0]?.resource?.key;
   return !!particle || branch === 'prepare' || branch === 'effect' ||
@@ -65,7 +66,7 @@ export function attachedEffectOrderKey(owner, { relation, castSerial, componentI
   validateWorldOrderKey(owner);
   if ((owner.partition ?? 0) !== 0 || owner.attachmentOrder !== 0 || owner.effectOrder.some((n) => n !== 0)
     || !["before", "after"].includes(relation)) throw new TypeError("effect requires a body owner and explicit relation");
-  const primary = explosionLayer(skillId, branch, particle, clip) ? DEPTH_BASE + 398500 : owner.primary;
+  const primary = usesEffectLayer(skillId, branch, particle, clip) ? DEPTH_BASE + 398500 : owner.primary;
   return make(primary, owner.lane, owner.sourceOrder, owner.kindOrder, owner.stableOwnerId,
     relation === "before" ? -1 : 1, [castSerial, componentIndex]);
 }

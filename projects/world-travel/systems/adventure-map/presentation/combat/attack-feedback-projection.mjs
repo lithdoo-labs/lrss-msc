@@ -155,6 +155,7 @@ export function areaTracks(state, runtime, epoch) {
     }
     const component = row.target ? row.target + ':' + (state.atMs-row.ageMs) : row.lane;
     return [{key:'player:adventure:area:e' + epoch + ':' + row.serial + ':' + row.id + ':' + component,
+      skillId:row.skillId, branch:row.target ? 'mob' : 'tile',
       clip, alpha, origin, owner, facing:'left', timing:presentationTimingAttrs(clip,row.ageMs % durationMs),
       orderSerial:row.serial, componentIndex:100+i, relation:'after'}];
   });

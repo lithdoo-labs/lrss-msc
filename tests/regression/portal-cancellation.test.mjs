@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {Handler} from '../../src/simulation/orchestration/handler.mjs';
+import {resumeFieldAttack} from '../../projects/world-travel/systems/adventure-map/combat/player/player-attack-runtime.mjs';
 import {root,baselineCommit} from '../helpers/baseline-map-runtime.mjs';
 const path='projects/world-travel/systems/adventure-map/subsystem.mjs';
 const original=execFileSync('git',['show',`${baselineCommit}:${path}`],{cwd:root,encoding:'utf8'});
@@ -17,7 +18,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 class PublicationError extends Error {}
 function run(reference,{legacy=false,fail}={}){
   const events=[],hit=(name,...args)=>{events.push([name,...plain(args)]);if(name===fail)throw name==='render'?new PublicationError('render'):Error(name);};
-  const state={fieldState:{player:{worldX:1,worldY:2}},attackOwner:{id:'source'},eventSequence:0,
+  const state={fieldState:{player:{worldX:1,worldY:2}},attackOwner:{id:'source',state:{}},eventSequence:0,
     cameraX:'0',cameraY:'0'};
   const ticket={playerEffects:[],state:{id:'incoming'},runtime:{id:'private'},attack:{feedback:{id:'feedback'}},ordinary:{id:'ordinary'}};
   const contact={context:{sceneEpoch:1},attack:{id:'next'},eventSequence:4,
@@ -30,10 +31,16 @@ function run(reference,{legacy=false,fail}={}){
   const deps={sound:undefined,sceneRoots:(tree,binding)=>[{tree,binding}],transition:{data:null},lrss,contactRuntime:contact,nextCombatContext:c=>({...c,contextRevision:1}),sceneGate:{binding:{epoch:1}},portalIndex:{mapId:'source'},
     cancelPlayerAttackRuntime:(owner,options)=>{hit('cancel',owner,options);return {feedback:{id:'cancelled'},ticket:{runtime:{id:'cancel-draft'},
       assertCurrent(){hit('assert-cancel');},commit(){hit('install-cancel');}}};},
+    resumeFieldAttack,
     stagePresentation(field,incoming,camera,feedback,runtime,ordinary,options){hit('stage',field,incoming,camera,feedback,runtime,ordinary??null,options??null);
-      return {root:{id:'render'},commit(){hit('stage-install');}};},
-    applyCrossMapPortalRenderReplace:(...args)=>hit('render',...args),PortalRenderPublicationError:PublicationError,
-    domain:{replace:tree=>hit('render',tree)},wrapSceneWithViewportFrame:(tree,binding)=>({tree,binding}),
+      return {root:{id:'render'},publish(){assert.ok(!reference);hit('render');},commit(){hit('stage-install');}};},
+    applyCrossMapPortalRenderReplace:(commit,domain,binding)=>{
+      assert.ok(reference);assert.deepEqual(plain(commit),{renderRoot:{id:'render'}});
+      assert.equal(domain,deps.domain);assert.equal(binding,deps.sceneGate.binding);hit('render');
+    },PortalRenderPublicationError:PublicationError,
+    domain:{replace:tree=>{
+      assert.ok(reference);assert.deepEqual(plain(tree),{zIndex:0,roots:[{tree:{id:'render'},binding:{epoch:1}}]});hit('render');
+    }},wrapSceneWithViewportFrame:(tree,binding)=>({tree,binding}),
     ordinaryProjection:{clear:()=>hit('clear-ordinary')},automaticPortalGate:{arrive:(...args)=>hit('arrive',...args)},decimalAttr:String};
   deps.portalExecutionWrites=runInNewContext(moduleCode+'\nportalExecutionWrites',deps);
   for(const key of Object.keys(state))Object.defineProperty(deps,key,{get:()=>state[key],set:value=>{hit('set:'+key,value);state[key]=value;},enumerable:true});
@@ -42,14 +49,38 @@ function run(reference,{legacy=false,fail}={}){
   try{apply({fieldState:{player:{worldX:20,worldY:30}},movementState:{worldX:20,worldY:30,velocityX:0,velocityY:0},camera:{cameraX:2,cameraY:3}});}catch(e){error={name:e.name,message:e.message};}
   handler.close();return plain({events,state,movement,error});
 }
-test('pinned same-map cancellation preserves formal/legacy publication and installation failure order',async()=>{
+// The pinned legacy protocol installs the source first. Assert each protocol
+// independently, including the exact prefix left behind at each failure.
+function assertLegacyTrace(pinned, actual, fail) {
+  const prefix=['prepare','cancel','stage','assert-cancel','publish','render'];
+  const suffix=['install-cancel','set:attackOwner','set:fieldState','movement','arrive','set:cameraX','set:cameraY'];
+  const check=(trace, installs, retryable)=>{
+    const sequence=[...prefix,...installs,...suffix];
+    const stop=fail===undefined ? sequence.length : sequence.indexOf(fail)+1;
+    assert.ok(stop>0);
+    assert.deepEqual(trace.events.map(([name])=>name),sequence.slice(0,stop));
+    assert.deepEqual(trace.error,fail && !(retryable && fail==='render') ? {name:'Error',message:fail} : undefined);
+    for (const name of installs) {
+      if (sequence.indexOf(name)<stop) assert.deepEqual(trace.events[sequence.indexOf(name)],[name]);
+    }
+  };
+  check(pinned,['source-install','stage-install'],false);
+  check(actual,['stage-install','source-install'],true);
+  assert.deepEqual(actual.state,pinned.state);
+  assert.deepEqual(actual.movement,pinned.movement);
+  // Both install events are argument-free. Compare all remaining payloads verbatim.
+  const commands=trace=>trace.events.filter(([name])=>name!=='stage-install' && name!=='source-install');
+  assert.deepEqual(commands(actual),commands(pinned));
+}
+test('pinned same-map cancellation and staged formal/legacy installation failure order',async()=>{
   const rows=[];
-  for(const legacy of [false,true])for(const fail of [undefined,'prepare','stage','publish','render','source-install','set:attackOwner','movement','arrive',...(legacy?['cancel','assert-cancel','install-cancel']:['clear-ordinary'])]){
+  for(const legacy of [false,true])for(const fail of [undefined,'prepare','stage','publish','render','stage-install','source-install','set:attackOwner','set:fieldState','movement','arrive','set:cameraX','set:cameraY',...(legacy?['cancel','assert-cancel','install-cancel']:['clear-ordinary','set:eventSequence'])]){
     const options={legacy,fail},expected=run(true,options),actual=run(false,options);
-    assert.deepEqual(actual,expected,JSON.stringify(options));
+    if(legacy)assertLegacyTrace(expected,actual,fail);
+    else assert.deepEqual(actual,expected,JSON.stringify(options));
     rows.push({legacy,fail:fail??null,traceSha256:createHash('sha256').update(JSON.stringify(actual)).digest('hex'),events:actual.events});
   }
   const out=resolve(root,'.work/lrss-execution');await mkdir(out,{recursive:true});
   await writeFile(resolve(out,'portal-cancellation-comparison.json'),JSON.stringify({status:'passed',baselineCommit,rows,
-    scope:'Verbatim pinned and current same-map host code, actual product cancellation command adapter, controlled product/publication ports; compares partial effects and errors, not gameplay.'},null,2)+'\n');
+    scope:'Verbatim pinned and current same-map host code, actual product cancellation command adapter, controlled publication ports, legacy staging before source install and retryable render rejection.'},null,2)+'\n');
 });

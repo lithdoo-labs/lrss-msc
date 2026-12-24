@@ -1,4 +1,5 @@
 import {createSceneProjection} from '../../src/presentation/projection/scene-projection.mjs';
+import {createFeedbackSlots} from '../../src/presentation/projection/feedback-slots.mjs';
 import {createFieldView} from '../../src/presentation/projection/field-view.mjs';
 import {Actor} from '../../src/simulation/actor/actor.mjs';
 import {installBodyCarrier} from '../../projects/world-travel/systems/adventure-map/avatar/body-carrier.mjs';
@@ -92,7 +93,7 @@ function run(reference,options={}) {
     applyCrossMapPortalRenderReplace:(...args)=>{hit('render');note('render-input',...args);},domain:{id:'domain'},
   };
   deps.portalExecutionWrites=runInNewContext(executionCode+'\nportalExecutionWrites',deps);
-  const sandbox={...deps,createSceneProjection,createFieldView,menu:null,transition:null,audioPlan:null,prepareAudio:()=>undefined};
+  const sandbox={...deps,createSceneProjection,createFeedbackSlots,createFieldView,menu:null,transition:null,audioPlan:null,prepareAudio:()=>undefined};
   for(const key of Object.keys(state))Object.defineProperty(sandbox,key,{get:()=>state[key],set:value=>{note('set:'+key,value);state[key]=value;},enumerable:true});
   if(!reference)sandbox.preparePortalHandoff=runInNewContext(moduleCode+'\npreparePortalHandoff',deps);
   const apply=runInNewContext(extract(reference?original:current)+'\napplyCrossMapPortalCommit',sandbox);
@@ -103,6 +104,8 @@ function run(reference,options={}) {
     assert.equal(sandbox.scene.get('player').children[0].key, 'avatar:new');
     assert.equal(sandbox.scene.root.key, scene.key);
     assert.equal(typeof sandbox.viewUpdates, 'function');
+    const feedback=sandbox.prepareFeedback([{key:'hit'}],[{key:'hit'}]);
+    assert.equal(feedback.nodes[0].key,'msc:feedback:'+commit.sceneEpoch+':0');
   }
   return plain({events,error,state,movement:ownedMovement,active,combat});
 }

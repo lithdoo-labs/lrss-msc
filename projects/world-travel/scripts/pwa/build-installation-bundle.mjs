@@ -980,6 +980,9 @@ export async function bundleExecutableSource(game, entryPoint, label) {
     target: "chrome140",
     minify: true,
     keepNames: true,
+    // The map worker embeds NPC text. Its UTF-8 transport can carry those
+    // literals directly without expanding them into Unicode escape sequences.
+    charset: label === "subsystems/adventure-map.mjs" ? "utf8" : "ascii",
     sourcemap: false,
     write: false,
   });

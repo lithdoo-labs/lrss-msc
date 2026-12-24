@@ -1221,7 +1221,7 @@
                 mobDecimalAttr(this.getAttribute("elapsed-ms"));
                 return;
               }
-              this._canvas.style.opacity = String(this._selection().attrs.opacity / 255);
+              this._setOpacity(this._selection().attrs.opacity);
             } catch (error) {
               this._fail(error, "invalid");
             }
@@ -1258,6 +1258,11 @@
     }
     diagnostics() {
       return { state: this.getAttribute("data-render-state"), paints: this._paints, resizes: this._resizes, views: this._views, requests: this._coordinator.requests };
+    }
+    _setOpacity(opacity) {
+      const canvas = this._canvas;
+      canvas.style.opacity = String(opacity / 255);
+      if (canvas._spriteImage) canvas._spriteImage.style.opacity = canvas.style.opacity;
     }
     _clear() {
       if (this._canvas) {
@@ -1300,8 +1305,7 @@
       let lease;
       try {
         const { attrs, frame, mirror } = this._selection();
-        this._canvas.style.opacity = String(attrs.opacity / 255);
-        if (this._canvas._spriteImage) this._canvas._spriteImage.style.opacity = this._canvas.style.opacity;
+        this._setOpacity(attrs.opacity);
         const previous = this._painted;
         const host = this.parentElement;
         const scene = host?.parentElement;

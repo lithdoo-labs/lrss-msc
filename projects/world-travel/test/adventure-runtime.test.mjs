@@ -34,6 +34,8 @@ import {seekClipPresentation} from '../../../src/presentation/components/ms-avat
 import assert from "node:assert/strict";
 import { COVER_MS } from "../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs";
 import { TickDriver } from "../../../src/simulation/map/tick-driver.mjs";
+import { Handler } from "../../../src/simulation/index.mjs";
+import { npcFrameAt } from "../systems/adventure-map/npc/npc-plan.mjs";
 import test from "node:test";
 
 import baseSubsystem from "../systems/base/subsystem.mjs";
@@ -110,9 +112,81 @@ function controlledBusinessClock(t) {
 function currentField(h) {
   return h.domain().state.roots[0].children[0];
 }
-const outgoingNumbers = root => root.children.filter(n=>n.tag==='ms-damage-number' && n.data.glyphs[0].resource.key.includes('NoRed'));
-const incomingNumbers = root => root.children.filter(n=>n.tag==='ms-damage-number' && n.data.glyphs[0].resource.key.includes('NoViolet'));
-const targetEffects = root => root.children.filter(n=>n.key.startsWith('attack:'));
+// A feedback host survives retirement and can be rebound to another event.
+function visibleNumbers(root, glyph) {
+  const nodes=root.children.filter(n=>n.tag==='ms-damage-number' && n.attrs.visible!=='false' &&
+    n.data.glyphs[0].resource.key.includes(glyph));
+  const ids=nodes.map(n=>n.data.presentation.eventId);
+  assert.ok(ids.every(Boolean));
+  assert.equal(new Set(ids).size,nodes.length,'one visible number per event');
+  return nodes;
+}
+const outgoingNumbers = root => visibleNumbers(root,'NoRed');
+const incomingNumbers = root => visibleNumbers(root,'NoViolet');
+function targetEffects(root) {
+  const effects=root.children.filter(n=>n.tag==='ms-effect' && n.attrs.visible!=='false' &&
+    n.data.presentation.effectKey.startsWith('attack:'));
+  assert.equal(new Set(effects.map(n=>n.data.presentation.effectKey)).size,effects.length);
+  return effects;
+}
+const playerX = root => Number(root.children.find(n=>n.key===PLAYER_WORLD_ITEM_KEY).attrs['world-x']);
+const playerMoves = ops => ops.filter(op=>op.key===PLAYER_WORLD_ITEM_KEY && op.attrs?.set?.['world-x']!==undefined)
+  .map(op=>Number(op.attrs.set['world-x']));
+
+// Reject just the arrival publication. Nothing may reach the receiver until retry.
+function rejectArrival(domain, method, destinationX) {
+  const publish=domain[method], rejected=[];
+  domain[method]=value=>{
+    if (!playerMoves(value.ops ?? value.nodes).includes(destinationX)) return publish(value);
+    rejected.push(value);
+    throw Error('controlled same-map publication rejection');
+  };
+  return {rejected, restore(){domain[method]=publish;}};
+}
+// Observe the real owner through the test's scoped call history. The render
+// receiver can retain an older sample even as the accepted clock advances.
+function observeHandler(t) {
+  const arrival=t.mock.method(Handler.prototype,'prepareArrival');
+  return ()=>arrival.mock.calls.at(-1).this;
+}
+
+function sourceSnapshot(h, owner) {
+  const frame=mapFrameSnapshot(h.frame);
+  assert.ok(frame);
+  return {frame, map:structuredClone({time:owner.map.simulationTimeMs, mobs:owner.map.mobs})};
+}
+
+function assertEffectSample(node, ageMs, timeline=node.data.clip, retainedMs) {
+  const clip=node.data.clip, sample=Number(node.attrs['elapsed-ms']);
+  assert.equal(node.tag,'ms-effect');
+  assert.equal(node.attrs.visible,'true');
+  assert.ok(!clip.particles && Number.isSafeInteger(sample) && sample>=0);
+  if (retainedMs===undefined) assert.ok(sample<=ageMs);
+  else assert.equal(sample,retainedMs);
+  const {frameIndex,elapsedWithinFrame}=seekClipPresentation(clip,ageMs);
+  assert.equal(Number(node.attrs['frame-index']),frameIndex,node.key);
+  assert.equal(seekClipPresentation(clip,sample).frameIndex,frameIndex,node.key);
+  const frame=timeline.frames[frameIndex], alpha=frame.alpha;
+  const opacity=alpha?Math.floor(alpha.a0+(alpha.a1-alpha.a0)*elapsedWithinFrame/frame.durationMs):255;
+  assert.equal(Number(node.attrs.opacity ?? 255),opacity,node.key);
+}
+
+// Only substitute a verified clock for the particular sampled sprites. Every
+// other attribute (including continuous damage number ages) still compares exactly.
+function withEffectAges(root, records) {
+  const ages=new Map(records.map(r=>[r.key,r]));
+  assert.equal(ages.size,records.length);
+  const children=root.children.map(node=>{
+    const key=node.data?.presentation?.effectKey, record=ages.get(key);
+    if (!record) return node;
+    assertEffectSample(node,record.ageMs,record.clip,record.retainedMs);
+    ages.delete(key);
+    return {...node,attrs:{...node.attrs,'elapsed-ms':String(record.ageMs)}};
+  });
+  assert.equal(ages.size,0,'all logical effects have a visible host');
+  return {...root,children};
+}
+
 const firstMob = root => root.children.find(n=>n.children?.[0]?.tag==='ms-mob' && Number(n.attrs['world-x'])>=-712 && Number(n.attrs['world-x'])<=-668);
 function contactMissSeed(t, skillSeed, seed=0) {
   while(drawContactAmount(createContactRandom({id:'probe',seed})).amount!==0)seed++;
@@ -220,24 +294,51 @@ test('M8.4 formal clock: same-map busy rejection preserves feedback; successful 
 });
 
 test('M8.4 formal clock: failed same-map publication retains the last published outgoing number and source scene',async t=>{
+  const handler=observeHandler(t);
   const plan=await stationaryContactPlan();plan.fieldState.player.worldX=-699;
   contactMissSeed(t);
   const clock=controlledBusinessClock(t),h=startMapFrame({content:createContentHarness({fieldPlan:plan})});t.after(()=>h.frame.abort());
   await waitFor(()=>h.domain(),'M84 scene');openContactGate(h);pressDirection(h,'west',[]);pressDirection(h,'north',[]);
   clock.advance(1000,160);const before=currentField(h);assert.equal(outgoingNumbers(before).length,3);
-  h.domain().replace=()=>{throw Error('M84 same-map publication rejected');};pressDirection(h,'up',[]);
-  await waitFor(()=>h.domain().closed,'same-map rejection');
-  assert.equal((await h.outcome).type,'failed');assert.deepEqual(currentField(h),before);
+  const owner=handler(), source=sourceSnapshot(h,owner);
+  const failure=rejectArrival(h.domain(),'update',-680);
+  pressDirection(h,'up',[]);
+  assert.equal(failure.rejected.length,1);
+  assert.equal(h.domain().closed,false);assert.deepEqual(currentField(h),before);
+  assert.deepEqual(sourceSnapshot(h,owner),source);
+  failure.restore();pressDirection(h,'up',[]);
+  assert.deepEqual(h.domain().updates.at(-1),failure.rejected[0]);
+  assert.equal(playerX(currentField(h)),-680);
+  assert.equal(outgoingNumbers(currentField(h)).length,0);
+  h.frame.abort();assert.deepEqual(await h.outcome,{type:'cancelled'});
 });
 
 test('M8.4 formal clock: 16 business ticks in two capped drains equal sixteen single-tick drains',async t=>{
   const plan=await stationaryContactPlan();plan.fieldState.player.worldX=-780;
-  const clock=controlledBusinessClock(t),roots=[];contactMissSeed(t);
+  const handler=observeHandler(t),clock=controlledBusinessClock(t),roots=[];contactMissSeed(t);
   for(const batch of [20,160]) {
     const h=startMapFrame({content:createContentHarness({fieldPlan:plan})});t.after(()=>h.frame.abort());
     await waitFor(()=>h.domain(),'M84 scene');openContactGate(h);pressDirection(h,'west',[]);pressDirection(h,'east',[]);
-    clock.advance(500);clock.advance(320,batch);roots.push(currentField(h));
-    assert.equal(outgoingNumbers(roots.at(-1)).length,2);
+    clock.advance(500);clock.advance(320,batch);
+    assert.equal(handler().map.simulationTimeMs,820);
+    const root=currentField(h), numbers=outgoingNumbers(root);
+    assert.equal(numbers.length,2);
+    const marker=targetEffects(root).find(n=>n.data.clip.playback.mode==='loop');
+    // Each hit refreshes this target's marker, while the hit clip continues.
+    const ages=numbers.map(n=>Number(n.attrs['elapsed-ms']));
+    assert.deepEqual(ages,[280,100]);
+    // At 660 ms the first drain sampled frame 1. The second hit at 720 ms
+    // restarts the clock but selects that same frame again at 820 ms.
+    const key=marker.data.presentation.effectKey;
+    const markerAge=()=>mapFrameSnapshot(h.frame).markers.find(m=>m.key===key).ageMs;
+    assert.equal(markerAge(),100);
+    roots.push(withEffectAges(root,[{key,ageMs:markerAge(),retainedMs:batch===160 ? 120 : 100}]));
+    for (const age of [120,140,160,0,20,40,60,80,100]) {
+      clock.advance(20);
+      assert.equal(markerAge(),age);
+      const visible=targetEffects(currentField(h)).find(n=>n.data.presentation.effectKey===key);
+      assertEffectSample(visible,age);
+    }
     h.frame.abort();assert.deepEqual(await h.outcome,{type:'cancelled'});
   }
   assert.deepEqual(roots[0],roots[1]);
@@ -749,8 +850,13 @@ test('M8.3 live handshake admits one real contact; loading freezes the published
   assert.equal(h.domain().replacements.length,0);
   const ops=h.domain().patches.flatMap(p=>p.ops);
   assert.equal(ops.filter(op=>op.op==='insert'&&op.node.key===number.key).length,1);
-  assert.equal(ops.filter(op=>op.op==='remove'&&op.key===number.key).length,1);
+  assert.equal(ops.filter(op=>op.op==='remove'&&op.key===number.key).length,0);
+  const retired=currentField(h).children.find(n=>n.key===number.key);
+  assert.equal(retired.attrs.visible,'false');
+  assert.equal(retired.data.presentation.eventId,number.data.presentation.eventId);
   const numberPatches=h.domain().updates.flatMap(u=>u.nodes).filter(n=>n.key===number.key);
+  assert.equal(numberPatches.filter(n=>n.attrs.set.visible==='false').length,1);
+  assert.equal(numberPatches.at(-1).attrs.set.visible,'false');
   assert.ok(numberPatches.some(n=>Number(n.attrs.set['elapsed-ms'])>20));
   assert.ok(numberPatches.every(n=>!('world-x' in n.attrs.set)&&!('world-y' in n.attrs.set)));
   assert.ok(Number(anchor.y)<-265);h.frame.abort();assert.deepEqual(await h.outcome,{type:'cancelled'});
@@ -758,6 +864,7 @@ test('M8.3 live handshake admits one real contact; loading freezes the published
 });
 
 test('M8.3 same-map publication clears numbers only on success and carries remaining hit feedback',async t=>{
+  const handler=observeHandler(t);
   let seed=0;while(drawContactAmount(createContactRandom({id:'probe',seed})).amount!==200)seed++;
   t.mock.method(globalThis.crypto,'getRandomValues',array=>{array[0]=seed;array[1]=7;return array;});
   const plan=await stationaryContactPlan();
@@ -769,18 +876,23 @@ test('M8.3 same-map publication clears numbers only on success and carries remai
     pressDirection(h,'up',['up']);
     assert.equal(currentField(h),hit,'loading blocks same-map travel');
     closeGate.ready();
-    if(fail)h.domain().replace=()=>{throw Error('same-map publication failed');};
+    const owner=handler(), source=sourceSnapshot(h,owner);
+    const failure=fail && rejectArrival(h.domain(),'update',-680);
     pressDirection(h,'up',['up']);
     if(fail) {
-      await waitFor(()=>h.domain().closed,'failed same-map publication');
-      const result=await h.outcome;assert.equal(result.type,'failed');assert.match(result.error.message,/same-map publication failed/);
+      assert.equal(failure.rejected.length,1);
+      assert.equal(h.domain().closed,false);
       assert.equal(currentField(h),hit);
-    } else {
-      const arrived=h.domain().replacements.at(-1).roots[0].children[0];
-      assert.ok(arrived.children.every(n=>n.tag!=='ms-damage-number'));
-      assert.equal(arrived.children.find(n=>n.key===PLAYER_WORLD_ITEM_KEY).children[0].attrs.expression,'hit');
-      h.frame.abort();assert.deepEqual(await h.outcome,{type:'cancelled'});
+      assert.deepEqual(sourceSnapshot(h,owner),source);
+      failure.restore();pressDirection(h,'up',[]);pressDirection(h,'up',['up']);
+      assert.deepEqual(h.domain().updates.at(-1),failure.rejected[0]);
     }
+    const arrived=currentField(h);
+    assert.equal(h.domain().replacements.length,0);
+    assert.equal(playerX(arrived),-680);
+    assert.ok(arrived.children.every(n=>n.tag!=='ms-damage-number'||n.attrs.visible==='false'));
+    assert.equal(arrived.children.find(n=>n.key===PLAYER_WORLD_ITEM_KEY).children[0].attrs.expression,'hit');
+    h.frame.abort();assert.deepEqual(await h.outcome,{type:'cancelled'});
   }
 });
 
@@ -1473,9 +1585,11 @@ test('pt3 same-map runtime commits once and suppresses reciprocal arrival overla
     entries:[entry,{...entry,sourceOrder:1,name:'back',x:player.worldX+200,targetName:'auto'}]}};
   const h=startMapFrame({content:createContentHarness({fieldPlan:plan,targetFieldPlan:plan})});t.after(()=>h.frame.abort());
   await waitFor(()=>h.domain(),'same map automatic source');openContactGate(h);
-  await waitFor(()=>h.domain().replacements.length,'automatic same map commit');
-  await waitForBusinessTicks();assert.equal(h.domain().replacements.length,1);
-  const root=h.domain().replacements[0].roots[0].children[0];
+  await waitFor(()=>playerX(currentField(h))===entry.x+200,'automatic same map commit');
+  await waitForBusinessTicks();assert.equal(h.domain().replacements.length,0);
+  const moves=h.domain().publications.flatMap(({patch,update})=>playerMoves(patch?.ops ?? update.nodes));
+  assert.deepEqual(moves,[entry.x+200],'no second jump while the reciprocal portal overlaps');
+  const root=currentField(h);
   assert.equal(root.data.mapId,plan.mapId);
   assert.equal(Number(root.children.find(n=>n.key===PLAYER_WORLD_ITEM_KEY).attrs['world-x']),entry.x+200);
 });
@@ -1654,40 +1768,54 @@ test('M8.5 formal target content failure keeps the source effect and actor ident
 });
 
 test('M8.5 formal Portal publication rejection preserves source state and permits a fresh retry, for same/cross map',async t=>{
+  const handler=observeHandler(t);
   contactMissSeed(t);
   for(const cross of [false,true]){
     const fixture=await m85FormalFixture({cross}),clock=controlledBusinessClock(t),h=startMapFrame({content:fixture.content});t.after(()=>h.frame.abort());
     await waitFor(()=>h.domain(),'M85 rejected publication');startM85PlayerHit(h,clock);const source=untilM85Source(h,clock);
-    const replace=h.domain().replace;let rejected=0;
-    h.domain().replace=state=>{
-      if(state.roots[0].children[0].data.mapId===fixture.target.mapId) {
-        rejected++;
-        throw Error('controlled Portal replace rejection');
-      }
-      return replace(state);
+    const before=currentField(h), domain=h.domain(), replace=domain.replace;
+    const owner=handler(), snapshot=!cross && sourceSnapshot(h,owner);
+    const failure=!cross && rejectArrival(domain,'patch',-950);
+    const rejected=cross?[]:failure.rejected;
+    if(cross)domain.replace=state=>{
+      if(state.roots[0].children[0].data.mapId!==fixture.target.mapId)return replace(state);
+      rejected.push(state);throw Error('controlled Portal replace rejection');
     };
     pressDirection(h,'up',['up']);if(cross)clock.advance(180);
-    await waitFor(()=>rejected>0,cross?'rejected cross-map publication':'rejected same-map publication');
-    await settle();assert.equal(rejected,1);
+    await waitFor(()=>rejected.length>0,cross?'rejected cross-map publication':'rejected same-map publication');
+    await settle();assert.equal(rejected.length,1);
+    if(!cross){
+      assert.deepEqual(currentField(h),before);
+      assert.deepEqual(sourceSnapshot(h,owner),snapshot);
+    }
     assert.equal(h.domain().closed,false);assert.equal(currentField(h).data.mapId,fixture.plan.mapId);
     assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key),'rejection leaves the accepted cast/effect present');
-    h.domain().replace=replace;pressDirection(h,'up',[]);pressDirection(h,'up',['up']);
+    if(cross)domain.replace=replace;else failure.restore();
+    pressDirection(h,'up',[]);pressDirection(h,'up',['up']);
     if(cross){clock.advance(180);await waitFor(()=>h.domain().closed||currentField(h).data.mapId===fixture.target.mapId,'successful retry');}
+    else {assert.equal(playerX(currentField(h)),-950);assert.deepEqual(domain.patches.at(-1),rejected[0]);}
     assert.equal(h.domain().closed,false);assert.equal(ordinaryNodes(currentField(h)).length,0);
     h.frame.abort();await h.outcome;assert.equal(clock.timers,0);
   }
 });
 
 test('M8.5 formal scheduler drain of eight ticks equals eight 20ms wakeups during an accepted ordinary cast',async t=>{
-  const results=[],clock=controlledBusinessClock(t);
+  const handler=observeHandler(t),results=[],clock=controlledBusinessClock(t);
   contactMissSeed(t);
   for(const batch of [20,160]){
     const fixture=await m85FormalFixture();
     const h=startMapFrame({content:fixture.content});t.after(()=>h.frame.abort());await waitFor(()=>h.domain(),'M85 batched clock');
-    startM85PlayerHit(h,clock);untilM85Source(h,clock);clock.advance(160,batch);
-    assert.equal(h.domain().closed,false);const root=currentField(h);
+    startM85PlayerHit(h,clock);untilM85Source(h,clock);
+    const owner=handler(), start=owner.map.simulationTimeMs;
+    clock.advance(160,batch);
+    assert.equal(h.domain().closed,false);
+    assert.equal(owner.map.simulationTimeMs,start+160);
+    const {effects,balls}=owner.combat.ordinary;
+    assert.deepEqual(balls.map(b=>b.ageMs),[160]);
+    assert.deepEqual(effects.map(e=>e.ageMs).sort((a,b)=>a-b),[40,160,160]);
+    const root=withEffectAges(currentField(h),[...effects,...balls]);
     results.push(root.children.filter(n=>n.key===PLAYER_WORLD_ITEM_KEY||n.children?.[0]?.tag==='ms-mob'||n.tag==='ms-effect'||n.tag==='ms-damage-number')
-      .map(n=>({key:n.key,attrs:n.attrs,body:n.children?.[0]?.attrs,resources:n.data.glyphs?.map(g=>g.resource.key)})));
+      .map(n=>({key:n.key,attrs:n.attrs,body:n.children?.[0]?.attrs,resources:n.data.glyphs?.map(g=>g.resource.key),clip:n.data.clip})));
     h.frame.abort();await h.outcome;
   }
   assert.deepEqual(results[0],results[1]);
@@ -1748,11 +1876,20 @@ test('M8.6 formal automatic Portal survives rejected source motion and carries t
   assert.equal(domain.closed,false);
 });
 
+// Keep only immutable encoded records across Frames. Every read still decodes
+// a fresh object, so a fixture edit in one scenario cannot affect another.
+function encodedRecords(entries) {
+  return Object.freeze(entries.map(({namespace,key,body})=>Object.freeze({namespace,key,body})));
+}
+let skillRecords;
 async function reviewedSkillRecords() {
-  const {readFile}=await import('node:fs/promises');
-  const archive=JSON.parse(await readFile(process.env.M86_COMPLETE_CANDIDATE,'utf8'));
-  const record=(ns,key,entries=archive.entries)=>JSON.parse(Buffer.from(entries.find(e=>e.namespace===ns && e.key===key).body,'base64'));
-  return {record,baseline:archive.inputs.base.baseline.entries};
+  if (!skillRecords) {
+    const {readFile}=await import('node:fs/promises');
+    const archive=JSON.parse(await readFile(process.env.M86_COMPLETE_CANDIDATE,'utf8'));
+    skillRecords={entries:encodedRecords(archive.entries),baseline:encodedRecords(archive.inputs.base.baseline.entries)};
+  }
+  const record=(ns,key,entries=skillRecords.entries)=>JSON.parse(Buffer.from(entries.find(e=>e.namespace===ns && e.key===key).body,'base64'));
+  return {record,baseline:skillRecords.baseline};
 }
 
 test('DR-07 isolated packaged worker waits for target readiness and rolls back both portal directions', {
@@ -1971,7 +2108,6 @@ async function startCombinationRoute(t,clock,fields,record,baseline) {
   let gate=clock.controlMobAdmission(h);
   const player=()=>currentField(h).children.find(n=>n.key===PLAYER_WORLD_ITEM_KEY);
   const slot=family=>currentField(h).children.find(n=>n.key.startsWith('m86:'+family+':'));
-  const age=family=>Number(slot(family).attrs['elapsed-ms']);
   const x=()=>Number(player().attrs['world-x']);
   function establishAggro() {
     if (player().children[0].tag==='ms-avatar') pressDirection(h,'west',[]);
@@ -1987,7 +2123,7 @@ async function startCombinationRoute(t,clock,fields,record,baseline) {
     h.eventsHarness.dispatch('controls.state','input.state',{down:[]});
     gate=clock.controlMobAdmission(h);
   }
-  return {h,player,slot,age,x,establishAggro,travel,closeGate:()=>gate(),readyGate:()=>gate.ready()};
+  return {h,player,slot,x,establishAggro,travel,closeGate:()=>gate(),readyGate:()=>gate.ready()};
 }
 
 test('M8.6 formal combination carries slow and seal into cached stun, rolls back release and expires each slot', reviewedCandidate, async t=>{
@@ -1999,7 +2135,15 @@ test('M8.6 formal combination carries slow and seal into cached stun, rolls back
   ]);
   const clock=controlledBusinessClock(t);
   contactMissSeed(t,5);
-  const {h,player,slot,age,x,establishAggro,travel,closeGate,readyGate}=await startCombinationRoute(t,clock,fields,record,baseline);
+  const handler=observeHandler(t);
+  const {h,player,slot,x,establishAggro,travel,closeGate,readyGate}=await startCombinationRoute(t,clock,fields,record,baseline);
+  function age(family) {
+    const logical=handler().combat[family], node=slot(family);
+    const duration=node.data.clip.frames.reduce((ms,f)=>ms+f.durationMs,0);
+    assert.equal(logical.elapsedMs+logical.remainingMs,{slow:10000,seal:30000,stun:5000}[family]);
+    assertEffectSample(node,logical.elapsedMs % duration,logical.affected);
+    return logical.elapsedMs;
+  }
   establishAggro();
   await travel('222010100');
   establishAggro();
@@ -2010,7 +2154,7 @@ test('M8.6 formal combination carries slow and seal into cached stun, rolls back
   establishAggro();
   clock.advance(40);
   assert.equal(age('seal'),0);
-  const slowAtDeparture=age('slow');
+  const slowAtDeparture=age('slow');assert.equal(slowAtDeparture,1080);
   await travel('200020000');
   assert.equal(age('slow'),slowAtDeparture);
   assert.equal(age('seal'),0);
@@ -2034,7 +2178,7 @@ test('M8.6 formal combination carries slow and seal into cached stun, rolls back
   const actors=['seal','stun','slow'].map(slot);
   assert.equal(new Set(actors.map(n=>n.key)).size,3);
   assert.deepEqual(actors.map(n=>Number(n.attrs['world-x'])-x()),[-16,0,16]);
-  assert.deepEqual(actors.map(n=>Number(n.attrs['elapsed-ms'])),[40,0,slowAtDeparture+40]);
+  assert.deepEqual(['seal','stun','slow'].map(age),[40,0,slowAtDeparture+40]);
   assert.equal(validateFieldTree(currentField(h)).ok,true);
   closeGate();
   const initialX=x();
@@ -2418,6 +2562,7 @@ async function startSealCast(t, seed, { testExit=false, rejectStart=false }={}) 
 }
 
 test('M8.6 formal 120/1 seal blocks new casts for 30 seconds and permits walking and jumping', reviewedCandidate, async t=>{
+  const handler=observeHandler(t);
   const {h,clock,gate,player,caster,seal,source}=await startSealCast(t,0);
   clock.advance(20);
   assert.equal(seal()?.data.clip.frames.length,10);
@@ -2432,7 +2577,10 @@ test('M8.6 formal 120/1 seal blocks new casts for 30 seconds and permits walking
   h.eventsHarness.dispatch('controls.state','input.state',{down:[]});
   gate();clock.advance(720,80);
   assert.equal(caster().attrs['frame-index'],'7');
-  assert.equal(caster().attrs['elapsed-ms'],'780');
+  const casting=handler().map.mobs.filter(m=>m.skill?.cast);
+  assert.equal(casting.length,1);
+  assert.equal(casting[0].skill.cast.ageMs,780);
+  assertEffectSample(caster(),780);
   clock.advance(20);
   assert.equal(caster(),undefined,'800 ms retires the caster clip');
   assert.equal(source().children[0].attrs.action,'skill1','body continues until 900 ms');
@@ -2446,8 +2594,10 @@ test('M8.6 formal 120/1 seal blocks new casts for 30 seconds and permits walking
   assert.equal(player().children[0].tag,'ms-avatar','fresh C is blocked');
   gate();clock.advance(27000,160);
   assert.ok(seal(),'active at 29980 ms');
+  assert.equal(handler().combat.seal.elapsedMs,29980);
   clock.advance(20);
   assert.equal(seal(),undefined,'expires at 30000 ms');
+  assert.equal(handler().combat.seal,null);
   gate.ready();pressDirection(h,'west',[]);pressDirection(h,'east',[]);
   assert.equal(player().children[0].attrs.action,'demolition','C and X recover on a new input');
   assert.equal(validateFieldTree(currentField(h)).ok,true);
@@ -2719,6 +2869,7 @@ test('M8.6 formal 140/4 preserves X/V numbers, recoil and three-cast retirement'
 });
 
 test('M8.6 formal 127/3 dispels C while accepted X completes on the avatar',reviewedCandidate,async t=>{
+  const handler=observeHandler(t);
   const {clock,effect,player,h}=await startWaterSupportCast(t,'8150100');
   pressDirection(h,'east',[]);
   assert.equal(player().children[0].attrs.action,'demolition');
@@ -2729,8 +2880,11 @@ test('M8.6 formal 127/3 dispels C while accepted X completes on the avatar',revi
   assert.equal(burst.attrs['elapsed-ms'],'0');
   assert.equal(validateFieldTree(currentField(h)).ok,true);
   clock.advance(80);
-  assert.equal(effect('dispel').attrs['elapsed-ms'],'80');
-  clock.advance(20);assert.equal(effect('dispel'),undefined);
+  const dispel=()=>handler().combat.playerEffects.find(e=>e.family==='dispel');
+  assert.equal(dispel().elapsedMs,80);
+  assert.equal(dispel().remainingMs,20);
+  assertEffectSample(effect('dispel'),80,dispel().affected);
+  clock.advance(20);assert.equal(effect('dispel'),undefined);assert.equal(dispel(),undefined);
   clock.advance(420,60);
   assert.ok(outgoingNumbers(currentField(h)).some(n=>n.attrs['elapsed-ms']==='0'),'first accepted X node after dispel');
   clock.advance(1260,60);
@@ -2890,13 +3044,21 @@ test('M8.6 formal remaining summoned population retires with its caster on a rea
 
 
 // M87 uses the actual Frame owner and clock; NPC input has no Controls/DOM channel.
-import {replaceNpcDisplayBatch,npcFrameDiagnostics} from '../systems/adventure-map/subsystem.mjs';
-let m87Archive;
+import {replaceNpcDisplayBatch,npcFrameDiagnostics,mapFrameSnapshot} from '../systems/adventure-map/subsystem.mjs';
+let m87Records;
 async function m87FormalContent(){
-  const {readFile}=await import('node:fs/promises');
-  m87Archive??=JSON.parse(await readFile(process.env.M87_DR02_CANDIDATE,'utf8'));
-  const base=JSON.parse(m87Archive.inputs.baselineText),all=new Map([...base.content,...m87Archive.entries].map(e=>[e.namespace+'/'+e.key,e]));
-  const value=(ns,key)=>{const e=all.get(ns+'/'+key);if(!e)throw Error('missing M87 record '+ns+'/'+key);return JSON.parse(Buffer.from(e.body,'base64'));};
+  if (!m87Records) {
+    const {readFile}=await import('node:fs/promises');
+    const archive=JSON.parse(await readFile(process.env.M87_DR02_CANDIDATE,'utf8'));
+    const base=JSON.parse(archive.inputs.baselineText);
+    // Keep the original overlay order, without retaining both full archives.
+    m87Records=new Map([...base.content,...archive.entries].map(e=>[e.namespace+'/'+e.key,e.body]));
+  }
+  const value=(ns,key)=>{
+    const body=m87Records.get(ns+'/'+key);
+    if(!body)throw Error('missing M87 record '+ns+'/'+key);
+    return JSON.parse(Buffer.from(body,'base64'));
+  };
   const plan=value(FIELD_PLAN_NAMESPACE,'bootstrap');
   return {plan,content:{...contactContent,record:async(_db,ns,key)=>({value:ns===FIELD_PLAN_NAMESPACE&&key==='bootstrap'?plan:value(ns,key)})}};
 }
@@ -2915,8 +3077,15 @@ test('M8.7 formal Frame advances NPC on accepted combat ticks, consumes bounded 
   gate();gate.error();clock.advance(160,160);assert.equal(find().bodyPhaseMs,age);
   gate();gate.ready();clock.advance(20);assert.notEqual(find().bodyPhaseMs,age);
   const body=currentField(h).children.find(n=>n.children?.[0]?.data.templateId==='2071000').children[0];
-  assert.equal(JSON.parse(body.attrs['visual-state']).bodyPhaseMs,find().bodyPhaseMs);
-  assert.equal(JSON.parse(body.attrs['visual-state']).markerSemantic,'ready');
+  const visual=JSON.parse(body.attrs['visual-state']), logical=find();
+  assert.equal(logical.bodyPhaseMs,(age+20)%body.data.bodyClip.durationMs);
+  assert.equal(visual.markerSemantic,'ready');
+  for (const [part,clip] of [['body',body.data.bodyClip],['marker',body.data.markerClips.ready],['media',body.data.screenPlan?.media]]) {
+    const frame=part+'Frame', phase=part+'PhaseMs';
+    if (!clip) {assert.equal(visual[frame],null);continue;}
+    assert.equal(visual[frame],npcFrameAt(clip,logical[phase]));
+    assert.equal(visual[frame],npcFrameAt(clip,visual[phase]));
+  }
   assert.throws(()=>replaceNpcDisplayBatch(h.frame,{...input,changes:[{...input.changes[0],markerCandidates:[]}]}));
   h.frame.abort();assert.deepEqual(await h.outcome,{type:'cancelled'});assert.equal(npcFrameDiagnostics(h.frame),null);assert.throws(()=>replaceNpcDisplayBatch(h.frame,input));
 });

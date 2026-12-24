@@ -18,6 +18,35 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const current = { createMapSession, prepareSkillMap, stepMobSimulation, captureSnapshot, restoreSnapshot, prepareNpcSession, createNpcVisualAllocator, captureNpcSnapshot };
 const outputDirectory = resolve(root, '.work/lrss-map-lifecycle');
 
+// Compare the actual painted order. Sparse ranks leave gaps for future inserts,
+// but every published rank must still agree with its owner's rank plan.
+function comparableRanks(state, result) {
+  if (!state.ranks) return {state, result};
+  const {orderedKeys, ranks, signature, capacity} = state.ranks;
+  const inputs = JSON.parse(signature.replace(/^s:/, ''));
+  assert.ok(capacity >= inputs.dynamics.length && capacity >= 4 && Number.isInteger(Math.log2(capacity)));
+  assert.deepEqual(Object.keys(ranks).sort(), [...orderedKeys].sort());
+  let previous = 0;
+  for (const key of orderedKeys) {
+    const value = Number(ranks[key]);
+    assert.ok(Number.isSafeInteger(value) && value > previous, 'invalid or inverted rank for ' + key);
+    previous = value;
+  }
+  const attrsFor = (key, attrs) => {
+    if (!Object.hasOwn(ranks, key)) return attrs;
+    assert.equal(attrs['stack-rank'], ranks[key], key);
+    const {'stack-rank': rank, ...rest} = attrs;
+    return rest;
+  };
+  const attrs = state.attrs.map(([key, value]) => [key, attrsFor(key, value)]);
+  if (result?.root) {
+    const children = result.root.children.map(n => ({...n, attrs:attrsFor(n.key, n.attrs)}));
+    assert.deepEqual(children.filter(n => Object.hasOwn(ranks,n.key)).map(n => n.key).sort(), [...orderedKeys].sort());
+    result = {...result, root:{...result.root, children}};
+  }
+  return {state:{...state, attrs, ranks:{inputs, orderedKeys}}, result};
+}
+
 test('fixed baseline lifecycle differential: original M8.7 maps, pending sidecars, cache return and incompatibility', async () => {
   const bytes = await readFile(resolve(root, 'tests/fixtures/original-runtime-records.json.gz'));
   const manifest = JSON.parse(await readFile(resolve(root, 'tests/fixtures/original-runtime-records.manifest.json')));
@@ -40,8 +69,10 @@ test('fixed baseline lifecycle differential: original M8.7 maps, pending sidecar
       sequence: w.session.active.npc.sequence, contextRevision: w.session.active.npc.contextRevision },
     bindings: w.session.active?.bindings, ranks: w.session.active?.ranks, attrs: [...(w.session.active?.attrs ?? [])] });
   function compare(label, results) {
-    const a = state(worlds[0]), b = state(worlds[1]); assert.deepEqual(b, a, label);
-    if (results) assert.deepEqual(plain(results[1]), plain(results[0]), label + ' projection');
+    const a = state(worlds[0]), b = state(worlds[1]);
+    const expected = comparableRanks(a, results && plain(results[0]));
+    const actual = comparableRanks(b, results && plain(results[1]));
+    assert.deepEqual(actual, expected, label);
     digest.update(JSON.stringify(a)); rows.push(label);
   }
   async function prepare(w, plan, now) {
@@ -58,6 +89,40 @@ test('fixed baseline lifecycle differential: original M8.7 maps, pending sidecar
     }
     return results;
   }
+  // Exercise the real presentation session separately, leaving both historical
+  // lifecycle traces untouched by the extra commits and animation tick.
+  const probe = { ...worlds[1], session: createMapSession({ maxInactiveMaps: 2, inactiveTtlMs: 1000 }) };
+  const plan = probe.plans[0], player = plan.fieldState.player;
+  const session = probe.session;
+  try {
+    session.publish(await prepare(probe, plan, 0), () => {});
+    const initial = session.active.ranks;
+    assert.equal(initial.capacity, 256);
+    const index = initial.orderedKeys.indexOf('player:adventure');
+    assert.ok(index >= 0);
+    const rankWrites = render => render.nodes.filter(n => n.attrs?.set?.['stack-rank'] !== undefined);
+    const effect = {key:'probe:effect', orderSerial:1, componentIndex:1, relation:'after'};
+    const attached = session.prepareRender(player, [effect]);
+    const ranks = attached.ranks;
+    assert.equal(ranks.capacity, initial.capacity);
+    assert.equal(ranks.orderedKeys[index+1], effect.key);
+    assert.ok(Number(ranks.ranks[effect.key]) > Number(initial.ranks['player:adventure'])+1);
+    for (const key of initial.orderedKeys) assert.equal(ranks.ranks[key], initial.ranks[key], key);
+    assert.deepEqual(rankWrites(attached), [{key:effect.key,attrs:{set:{'stack-rank':ranks.ranks[effect.key]}}}]);
+    assert.equal(session.active.ranks, initial);
+    attached.commit();
+    session.tick();
+    const animated = session.prepareRender(player, [effect]);
+    assert.equal(animated.ranks, ranks);
+    assert.deepEqual(rankWrites(animated), []);
+    animated.commit();
+    const removed = session.prepareRender(player);
+    assert.deepEqual(removed.ranks, initial);
+    assert.deepEqual(rankWrites(removed), []);
+    removed.commit();
+    assert.equal(session.active.ranks, removed.ranks);
+  } finally { session.close(20); }
+
   compare('initial', await arrive(0, 0));
   for (const w of worlds) for (let i = 0; i < 13; i++) w.session.tick();
   compare('NPC and logical clocks advance');
@@ -124,5 +189,5 @@ test('fixed baseline lifecycle differential: original M8.7 maps, pending sidecar
   compare('cleanup and close invalidate pending targets');
   await writeFile(resolve(outputDirectory, 'lifecycle-comparison.json'), JSON.stringify({ status: 'passed', baselineCommit,
     maps: worlds[0].plans.map(p => p.mapId), comparisons: rows, traceSha256: digest.digest('hex'),
-    scope: 'Original M8.7 definitions and deterministic seed; one explicit copied-sidecar incompatibility fixture; state and RenderNode equality.' }, null, 2) + '\n');
+    scope: 'Original M8.7 definitions and deterministic seed, copied-sidecar incompatibility, state and RenderNode equality by verified paint order.' }, null, 2) + '\n');
 });

@@ -19,7 +19,11 @@ import {bossHudRoot, bossHudPatch, bossHudTransition} from '../presentation/boss
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
 import {mistLayout} from '../../../src/presentation/projection/mist-layout.mjs';
 import {advanceBossAreas, admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
-import {playerBodies} from '../systems/boss-map/skill/loadout.mjs';
+import {equipLoadout, playerBodies} from '../systems/boss-map/skill/loadout.mjs';
+import {createFallRecovery} from '../systems/boss-map/deck.mjs';
+import * as originalMovement from '../../../tests/fixtures/original-movement.mjs';
+import {mergeContactImpulse} from '../../../src/simulation/contact/contact-impulse.mjs';
+import {physicalBoundsFromFootholds} from '../../../src/simulation/movement/movement-dynamics.mjs';
 import {advanceSummonPush} from '../systems/boss-map/boss/motion.mjs';
 import {resolveTargets} from '../systems/boss-map/skill/attack-targets.mjs';
 import {bodyElapsed, createMonster, stepMonster, receivers, settle} from '../systems/boss-map/boss/combat.mjs';
@@ -486,6 +490,149 @@ const content = {
 };
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
+
+test('ship knockback follows the frozen sweep until bottom recovery returns the player to the deck', () => {
+  const ship = records.get('map200090010');
+  const {footholdCollisionPlan:plan, ropeCollisionPlan:ropes, movementConfig:config, mapEnvironment} = ship;
+  const slope = plan.segments.find(s => s.id === 3);
+  for (const worldX of [-271.47, ...Array.from({length:69}, (_, i) => slope.x1 + i + 1)]) {
+    const worldY = slope.y1 + (worldX-slope.x1)*(slope.y2-slope.y1)/(slope.x2-slope.x1);
+    const start = createMovementStateForMap({worldX,worldY,mapEnvironment,segments:plan.segments});
+    assert.equal(start.contact.footholdId,3);
+    for (const velocityX of [-270,270]) {
+      let expected = mergeContactImpulse(start,{velocityX,velocityY:-270});
+      const host = createMapHost(ship,expected);
+      const {bottom} = physicalBoundsFromFootholds(plan.segments);
+      try {
+        let returned = false;
+        for (let tick=1; tick<=80; tick++) {
+          expected = originalMovement.stepMovementForMap(expected,{},plan,ropes,config,mapEnvironment);
+          const {movement} = host.publish({ticks:1,viewport},()=>{});
+          if (expected.worldY > bottom || expected.contact?.footholdId === 19) {
+            assert.deepEqual([movement.worldX,movement.velocityX,movement.velocityY,movement.tickIndex],[-2,0,0,tick]);
+            returned = true;
+            break;
+          }
+          assert.deepEqual(movement,expected,`x=${worldX} vx=${velocityX} tick=${tick}`);
+          if (movement.grounded) break;
+        }
+        if (worldX === -271.47 && velocityX === -270) {
+          assert.ok(returned);
+          assert.deepEqual([expected.tickIndex,expected.worldX,expected.worldY],[54,-452,498.793]);
+        }
+        if (returned) host.publish({ticks:8,viewport},()=>{});
+        const landed = host.state.movement;
+        assert.ok(landed.grounded && landed.worldY <= 166, 'knockback at '+worldX+' with vx='+velocityX);
+        if (returned) assert.equal(landed.contact.footholdId,18);
+      } finally { host.close(); }
+    }
+  }
+});
+
+test('fall recovery picks the nearest enabled safe door, preserving time and clearing motion', () => {
+  for (const map of records.values()) {
+    const {footholdCollisionPlan:plan, mapEnvironment} = map;
+    const {bottom} = physicalBoundsFromFootholds(plan.segments);
+    const recover = createFallRecovery(map);
+    for (const portal of map.portals) {
+      const fallen = {worldX:portal.x, worldY:bottom, grounded:false, velocityY:670, facing:'left',
+        tickIndex:87,simulationTimeMs:1740};
+      assert.equal(recover(fallen),null);
+      let m = recover({...fallen,worldY:bottom+1});
+      assert.deepEqual([m.worldX,m.facing,m.velocityX,m.velocityY,m.tickIndex,m.simulationTimeMs],
+        [portal.x,'left',0,0,87,1740]);
+      for (let i=0; i<20 && !m.grounded; i++) {
+        m = stepMovementForMap(m,{},plan,map.ropeCollisionPlan,map.movementConfig,mapEnvironment);
+        assert.equal(recover(m),null);
+      }
+      assert.ok(m.grounded, map.mapId+' '+portal.name);
+    }
+  }
+  const ship = records.get('map200090010');
+  const recover = createFallRecovery({...ship,portals:[{name:'under00',x:12,y:477},...ship.portals]});
+  assert.equal(recover({worldX:-452,worldY:499,grounded:false}).worldX,-2);
+});
+
+test('ship recovery runs inside a drain, preserves the encounter and rolls back with publication', () => {
+  const ship = configureEncounter(structuredClone(records.get('map200090010')),{balrogCount:1});
+  ship.boss.event.spawnMs = 20;
+  // Between the out-of-bounds point and in00. A swept teleport would hit this mob.
+  Object.assign(ship.boss.slots[0],{x:-250,y:400});
+  for (const [worldX,worldY] of [[-452,470],[12,450]]) {
+    const start = createMovementStateForMap({worldX,worldY,segments:[],mapEnvironment:ship.mapEnvironment});
+    const host = createMapHost(ship,{...start,velocityY:670});
+    try {
+      const original = host.publish({ticks:1,viewport},()=>{});
+      original.boss.mobs[0].hp = 2345;
+      const frame = {ticks:8,viewport};
+      assert.throws(()=>host.publish(frame,()=>{throw new Error('reject recovery');}),/reject recovery/);
+      assert.equal(host.state,original);
+      const {movement:m,boss} = host.publish(frame,()=>{});
+      assert.deepEqual([m.worldX,m.worldY,m.contact.footholdId],[-2,166,18]);
+      assert.deepEqual([m.tickIndex,m.simulationTimeMs,boss.time],[9,180,180]);
+      assert.deepEqual([boss.hits,boss.mobs[0].hp],[0,2345]);
+      assert.equal(host.publish({ticks:1,viewport,jumpPressed:true},()=>{}).movement.grounded,false);
+    } finally { host.close(); }
+  }
+});
+
+test('two live Flame Gear barriers stay above both Zakum cores and poses across platform and stage changes', async () => {
+  const {value} = await content.record(null,'struct.BossBattleLoadouts','blaze-wizard');
+  const arena = equipLoadout(ordinaryAltar(),value);
+  for (const t of Object.values(arena.boss.templates)) t.info.bodyAttack = 0;
+  const start = createMovementStateForMap({worldX:-35,worldY:-230,segments:arena.footholdCollisionPlan.segments,
+    mapEnvironment:arena.mapEnvironment});
+  const host = createMapHost(arena,start);
+  function run(ticks, held=[], presses=[]) {
+    while (ticks>0) {
+      host.publish({viewport,ticks:Math.min(8,ticks),held,presses},()=>{});
+      ticks-=8;
+      presses=[];
+    }
+  }
+  function check(floor) {
+    const {root,skills,movement} = host.state;
+    assert.equal(movement.contact.footholdId,floor);
+    assert.deepEqual(skills.areas.zones.map(z=>[z.serial,z.lane,z.origin.worldX]),[[1,0,-35],[2,1,-35]]);
+    const nodes = new Map(root.children.map(n=>[n.key,n]));
+    const rank = key => Number(nodes.get(key).attrs['stack-rank']);
+    const tiles = root.children.filter(n=>n.attrs.visible==='true' &&
+      n.data.clip?.frames[0].resource.key.startsWith('skill/12111005/tile/'));
+    assert.equal(tiles.length,2);
+    for (const tile of tiles) {
+      assert.equal(tile.attrs['world-x'],'-35');
+      for (const slot of arena.boss.slots.slice(9,11)) {
+        assert.ok(rank(tile.key)>rank(slot.key));
+        for (const [id,key] of Object.entries(slot.effects)) {
+          assert.ok(id.endsWith(':pose') ? rank(tile.key)>rank(key) : rank(tile.key)<rank(key));
+        }
+      }
+      assert.ok(rank(tile.key)<rank(arena.boss.numbers[0]));
+    }
+  }
+  try {
+    run(1);
+    const boss = host.state.boss;
+    for (const m of boss.mobs.slice(0,9)) Object.assign(m,{retired:true,hidden:true,hp:0});
+    Object.assign(boss,{phase:'core-dying',stage:1});
+    run(1);
+    assert.equal(host.state.boss.stage,2);
+    run(75,[],['north']);
+    run(75,[],['north']);
+    check(167);
+    run(140,['right']);
+    check(48);
+    run(1,['up'],['east']);
+    check(139);
+    host.state.boss.mobs[9].hp = 1;
+    for (let i=0; i<500 && host.state.boss.stage===2; i++) run(1);
+    assert.equal(host.state.boss.stage,3);
+    check(139);
+    run(30);
+    run(1,['down'],['east']);
+    check(48);
+  } finally { host.close(); }
+});
 
 test('MSC6 map worker carries exactly the reviewed NPC plans used by the five packaged scenes', () => {
   const source = payload.executables.find(e => e.logicalModule === 'subsystems/boss-map.mjs').source;
