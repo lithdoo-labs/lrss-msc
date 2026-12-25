@@ -399,6 +399,17 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
           await pose('stand1');
         } else {
           const fog = expected === 'fire-poison';
+          if (priorZones) {
+            // Test coexistence at a third distinct anchor. A stationary recast
+            // can be fully covered and must not require an extra visible tile.
+            const [from] = await snapshot();
+            await page.keyboard.down('ArrowRight');
+            try {
+              await page.waitForFunction(x => Number(document.querySelector('ms-avatar')
+                .parentElement.getAttribute('world-x')) >= x + 80, Number(from), {timeout:5000});
+            } finally { await page.keyboard.up('ArrowRight'); }
+            await pose('stand1');
+          }
           await pad(3);
           await pose(fog ? 'alert3' : 'flamegear');
           await page.waitForFunction(([path,count]) => [...document.querySelectorAll('ms-effect[visible=true]')]

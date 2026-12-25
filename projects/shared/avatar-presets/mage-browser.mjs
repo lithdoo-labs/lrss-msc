@@ -16,7 +16,8 @@ export async function checkMageButtons(page, button, stand, output, id) {
   const directions = [initial, initial === 'left' ? 'right' : 'left'];
   const placements = [];
   // Photograph both directions before persistent areas can obscure the other casts.
-  for (const persistent of [false, true]) for (const facing of directions) {
+  // Finish the two ground casts moving right, away from the market's left ledge.
+  for (const persistent of [false, true]) for (const facing of (persistent && !summon ? ['left','right'] : directions)) {
     const arrow = facing === 'left' ? 'ArrowLeft' : 'ArrowRight';
     // A newly equipped character can have the same idle pose as its predecessor.
     // Wait for the resumed simulation and an actual turn before admitting a cast.
@@ -27,8 +28,9 @@ export async function checkMageButtons(page, button, stand, output, id) {
       await page.waitForFunction(({direction, firstX}) => {
         const avatar = document.querySelector('ms-avatar');
         if (avatar?.getAttribute('facing') !== direction || !avatar.getAttribute('action').startsWith('walk')) return false;
-        // Separate the two casts even on a fast machine that turns in one tick.
-        return firstX == null || Math.abs(Number(avatar.parentElement.getAttribute('world-x')) - firstX) >= 48;
+        // Separate the two casts by more than one mist column (400 / 6 px)
+        // so the second cast always has uncovered particles.
+        return firstX == null || Math.abs(Number(avatar.parentElement.getAttribute('world-x')) - firstX) >= 80;
       }, {direction:facing, firstX:placements[0]?.[0]}, {timeout:5000});
     } finally {
       await page.keyboard.up(arrow);
