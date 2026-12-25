@@ -50,13 +50,41 @@ export function mistLayout(frames, {lt, rb, columns}, serial, origin) {
   return sprites;
 }
 
-// A placement keeps its origin by identity until expiry. No strong cache of retired zones.
+// Test the actual point first. For the 6 x 4 layout also require coverage
+// on the world grid. Otherwise a trail of casts a few pixels apart would
+// each hide the next one's leading edge, leaving only the first cast drawn.
+function coveredAxis(offset, current, older, low, high, cells) {
+  const point = offset + current - older;
+  if (point < low || point >= high) return false;
+  if (!cells) return true;
+  const step = (high - low) / cells;
+  const snapped = offset + (Math.round(current / step) - Math.round(older / step)) * step;
+  return snapped >= low && snapped < high;
+}
+
+// stepAreas keeps placements in cast order, even when an expired lane is reused.
+// Older mist owns the overlap. A surviving cast can only gain sprites, so a
+// fully covered cast needs no render host until its first uncovered point.
+function covered(sprite, origin, zone, columns) {
+  const {lt, rb} = zone.spec;
+  return coveredAxis(sprite.x, origin.worldX, zone.origin.worldX, lt[0], rb[0], columns ? 0 : 6) &&
+    coveredAxis(sprite.y, origin.worldY, zone.origin.worldY, lt[1], rb[1], columns ? 0 : 4);
+}
+
+// Placement origins and bounds survive clock updates. Reuse the projection
+// until an older placement expires, including a cached fully covered result.
 const layouts = new WeakMap();
-export function mistClip(clip, spec, {serial, origin}) {
+export function mistClip(clip, spec, {serial, origin, id, skillId = id}, zones = []) {
+  const index = zones.findIndex(z => z.serial === serial && z.id === skillId);
+  const count = Math.max(0, index);
   const cached = layouts.get(origin);
-  if (cached && cached.clip === clip && cached.spec === spec && cached.serial === serial) return cached.value;
-  const sprites = mistLayout(clip.frames, spec, serial, origin);
-  const value = {...clip, particles:{serial, mist:true, sprites}};
-  layouts.set(origin,{clip, spec, serial, value});
+  if (cached && cached.clip === clip && cached.spec === spec && cached.serial === serial &&
+      cached.older.length === count && cached.older.every((z,i) =>
+        z.origin === zones[i].origin && z.spec === zones[i].spec && z.id === zones[i].id)) return cached.value;
+  const older = zones.slice(0, count);
+  const sprites = mistLayout(clip.frames, spec, serial, origin)
+    .filter(sprite => !older.some(z => z.id === skillId && covered(sprite, origin, z, spec.columns)));
+  const value = sprites.length ? {...clip, particles:{serial, mist:true, sprites}} : null;
+  layouts.set(origin,{clip, spec, serial, older, value});
   return value;
 }

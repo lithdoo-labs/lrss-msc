@@ -3,8 +3,18 @@ export const STATUS_SLOTS = 16;
 
 export function areaEffects({zones, statuses}) {
   const rows = [];
+  let barriers;
   for (const zone of zones) {
     const {id, serial, origin, ageMs} = zone;
+    // Both products draw all Flame Gear tiles on one player-relative plane,
+    // facing left. Keep the oldest live cast at each exact world anchor.
+    // A later cast gets its own lane and current clock on first exposure.
+    if (id === '12111005') {
+      barriers ??= new Set();
+      const anchor = origin.worldX + ',' + origin.worldY;
+      if (barriers.has(anchor)) continue;
+      barriers.add(anchor);
+    }
     rows.push({id:'tile'+id+'/0', skillId:id, serial, origin, lane:zone.lane, ageMs});
   }
   const totals = new Map();

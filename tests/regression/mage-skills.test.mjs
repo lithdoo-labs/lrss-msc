@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {resolveTeleport, teleport} from '../../src/simulation/movement/teleport.mjs';
-import {MsEffect,drawParticles} from '../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
+import {MsEffect,drawParticles,effectBounds} from '../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
 import {particleClip, skillTracks} from '../../src/simulation/skills/skill-particles.mjs';
 import {effectOpacity} from '../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
 import {rayDistance} from '../../src/simulation/skills/ray.mjs';
@@ -406,6 +406,119 @@ test('Mist batch preserves independent opacity envelopes, geometry and clip iden
   const invalid = structuredClone(clip);
   invalid.particles.sprites[0].phaseMs = -1;
   assert.throws(()=>validateEffectData({clip:invalid}), /mist phase/);
+});
+
+test('Mist uses cast order across lanes and restores the original particles when coverage expires',()=>{
+  const zone = (serial,lane,worldX,worldY) => ({...fog,serial,lane,origin:{worldX,worldY},ageMs:20});
+  const a = zone(8,4,0,0), b = zone(9,0,200,0), c = zone(10,1,200,0);
+  const project = zones => areaEffects({zones,statuses:[]}).map(row=>mistClip(fogSource,fog.spec,row,zones));
+  const [full,half,hidden] = project([a,b,c]);
+  assert.equal(full.particles.sprites.length,22);
+  assert.equal(hidden,null);
+  assert.deepEqual(half.particles.sprites,full.particles.sprites.filter(p=>p.x>=0));
+  assert.equal(project([a,b,c].map(z=>({...z,ageMs:40})))[1],half);
+  const [restored,stillHidden] = project([b,c]);
+  assert.deepEqual(restored.particles.sprites,full.particles.sprites);
+  assert.equal(stillHidden,null);
+  assert.equal(project([c])[0].particles.serial,10);
+  assert.equal(project([a,zone(11,0,0,150)])[1].particles.sprites.length,11);
+  assert.equal(project([a,zone(12,0,0,-300)])[1].particles.sprites.length,22);
+  assert.equal(project([a,zone(13,0,400,0)])[1].particles.sprites.length,22);
+  assert.equal(project([{...a,id:'12111005'},c])[1].particles.sprites.length,22);
+  const trail = Array.from({length:21},(_,i)=>zone(i,i,i*20,0));
+  const points = project(trail).flatMap((clip,i)=>clip?.particles.sprites.map(p=>p.x+i*20) ?? []);
+  assert.ok(Math.max(...points)>500, 'small steps must not hide the entire leading edge');
+});
+
+test('Flame Gear shares only exact anchors and retains the oldest live lane, independent of lane order',()=>{
+  const zone = (serial,lane,worldX,worldY) => ({id:'12111005',serial,lane,origin:{worldX,worldY},ageMs:5000-serial*100});
+  const a=zone(10,5,-12,30), b=zone(11,0,-12,30), c=zone(12,1,-11,30), d=zone(13,2,-12,31);
+  const zones=[a,b,c,d,{...b,id:'2111003',serial:14}];
+  const project = zones=>areaEffects({zones,statuses:[{id:b.id,serial:b.serial,key:'mob',ageMs:200}]})
+    .map(r=>[r.serial,r.lane,r.ageMs,r.target]);
+  assert.deepEqual(project(zones),[[10,5,4000,undefined],[12,1,3800,undefined],[13,2,3700,undefined],
+    [14,0,3900,undefined],[11,0,200,'mob']]);
+  assert.deepEqual(project(zones.slice(1))[0],[11,0,3900,undefined]);
+});
+
+test('effect observation includes every frame origin, facing and batch offset',()=>{
+  const clip = {sourceFacing:'left',frames:[
+    {origin:[2,8],width:10,height:12},{origin:[5,3],width:6,height:10}
+  ]};
+  assert.deepEqual(effectBounds(clip,'left'),{left:-5,top:-8,width:13,height:15});
+  assert.deepEqual(effectBounds(clip,'right',[[0,20],[30,0]]),{left:-8,top:-8,width:43,height:35});
+});
+
+test('effects skip offscreen ticks, resize the probe and resume at the current clock',async()=>{
+  const previous = globalThis.IntersectionObserver;
+  let callback, observed;
+  globalThis.IntersectionObserver = class {
+    constructor(fn) { callback = fn; }
+    observe(probe) { observed = probe; }
+    unobserve(probe) { assert.equal(observed,probe); observed = null; }
+  };
+  try {
+    const attrs = {'elapsed-ms':'20','frame-index':'0','world-x':'0','world-y':'0','stack-rank':'1',visible:'true',facing:'left'};
+    const painted = [];
+    const node = Object.assign(new MsEffect(),{
+      _connected:true, _canvas:{style:{}},
+      ownerDocument:{createElement:()=>({style:{},getRootNode:()=>({host:node}),remove(){}})}, shadowRoot:{append(){}},
+      _resources:{acquire:()=>({bitmap:{}}),unpin(){},close(){}},
+      _owner:{cache:new Map(fogFrames.map(f=>[f.resource,{bitmap:{}}])),resourceKey:r=>r},
+      getAttribute:k=>attrs[k]??null, setAttribute:(k,v)=>{attrs[k]=v}, removeAttribute:k=>delete attrs[k],
+      _draw:()=>painted.push(attrs['elapsed-ms']),
+    });
+    const clip = mistClip(fogSource,fog.spec,fog);
+    node.receiveRenderData({clip:{...clip,particles:{...clip.particles,sprites:clip.particles.sprites.slice(0,1)}}});
+    await Promise.resolve();
+    const target=observed;
+    assert.equal(attrs['data-render-state'],'ready',attrs['data-render-error']);
+    callback([{target,isIntersecting:false}]);
+    attrs['elapsed-ms']='10200';
+    node.attributeChangedCallback('elapsed-ms','20','10200');
+    attrs['frame-index']='3';
+    node.attributeChangedCallback('frame-index','0','3');
+    node.receiveRenderData({clip});
+    await Promise.resolve();
+    assert.deepEqual(painted,['20']);
+    assert.ok(observed.style.cssText.includes('width:'+particleBounds(clip).width+'px'));
+    callback([{target,isIntersecting:false},{target,isIntersecting:true}]);
+    await Promise.resolve();
+    assert.deepEqual(painted,['20','10200']);
+    node.receiveRenderData({clip:fogSource});
+    await Promise.resolve();
+    callback([{target,isIntersecting:false}]);
+    attrs['elapsed-ms']='10500';
+    attrs['frame-index']='4';
+    node.attributeChangedCallback('frame-index','3','4');
+    await Promise.resolve();
+    assert.equal(painted.length,3);
+    callback([{target,isIntersecting:true}]);
+    await Promise.resolve();
+    assert.deepEqual(painted,['20','10200','10200','10500']);
+    callback([{target,isIntersecting:false}]);
+    node.receiveRenderData({clip:fogSource,presentation:{sceneEpoch:2,effectKey:'next'}});
+    await Promise.resolve();
+    assert.equal(painted.length,5,'prepare the first frame of a new binding');
+    assert.notEqual(observed,target);
+    callback([{target,isIntersecting:false}]);
+    assert.equal(node._offscreen,false,'ignore a retired probe');
+    attrs.visible='false';
+    node.attributeChangedCallback('visible','true','false');
+    assert.equal(observed,null);
+    attrs.visible='true';
+    node.attributeChangedCallback('visible','false','true');
+    await Promise.resolve();
+    assert.ok(observed);
+    const last=observed;
+    node.disconnectedCallback();
+    assert.equal(observed,null);
+    callback([{target:last,isIntersecting:false}]);
+    assert.equal(node._offscreen,false);
+  } finally {
+    if (previous === undefined) delete globalThis.IntersectionObserver;
+    else globalThis.IntersectionObserver = previous;
+  }
 });
 
 test('062 column reconstruction is deterministic and accepts only explicit positive factors',()=>{

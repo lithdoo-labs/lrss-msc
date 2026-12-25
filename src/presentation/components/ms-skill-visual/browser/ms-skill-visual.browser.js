@@ -2302,6 +2302,39 @@ function placement(frame, facing, sourceFacing) {
   return { left, top: -originY, width: frame.width, height: frame.height, mirror };
 }
 
+// A small frame can leave the viewport before the next, larger frame enters.
+// Observe the union of the clip's painted pixels, including every batch offset.
+// The host itself has zero size and the renderer can switch between img and canvas.
+function effectBounds(clip, facing, instances) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const frame of clip.frames) {
+    const box = placement(frame, facing, clip.sourceFacing);
+    left = Math.min(left, box.left);
+    top = Math.min(top, box.top);
+    right = Math.max(right, box.left + box.width);
+    bottom = Math.max(bottom, box.top + box.height);
+  }
+  if (instances?.length) {
+    const xs = instances.map(p => p[0]), ys = instances.map(p => p[1]);
+    left += Math.min(...xs);
+    top += Math.min(...ys);
+    right += Math.max(...xs);
+    bottom += Math.max(...ys);
+  }
+  return {left, top, width:right-left, height:bottom-top};
+}
+
+let effectObserver;
+function effectIntersections(entries) {
+  for (const {target, isIntersecting} of entries) {
+    const host = target.getRootNode().host;
+    if (host?._effectProbe !== target) continue;
+    const resume = host._offscreen && isIntersecting;
+    host._offscreen = !isIntersecting;
+    if (resume) host._schedule();
+  }
+}
+
 // Reserve at most 512 KiB of RGBA pixels for a shared clip size. Very small
 // frames keep their own size instead of clearing a mostly empty large surface.
 function clipSurface(clip) {
@@ -2416,6 +2449,7 @@ class SkillSprite extends HTMLElementBase {
 
   disconnectedCallback() {
     this._connected = false;
+    this._stopObservingEffect();
     this._coordinator.invalidate();
     if (this._kind === "morph" && this._leaseToken !== null) {
       const snapshot = this._hasPaint ? { canvas: this._canvas, facing: this.getAttribute("facing") } : null;
@@ -2443,6 +2477,7 @@ class SkillSprite extends HTMLElementBase {
 
   receiveRenderData(data) {
     try {
+      const previous = this._data;
       this._data = this._kind === "morph" ? validateMorphData(data) : validateEffectData(data);
       const clip = this._data.clip;
       this._surface = clipSurface(clip);
@@ -2452,6 +2487,13 @@ class SkillSprite extends HTMLElementBase {
       this._particleBox = data.clip?.particles ? particleBounds(data.clip) : null;
       this._particleFrames = this._particleBox ? new Array(clip.frames.length) : null;
       this._nextParticleMs = 0;
+      if (this._kind === "effect") {
+        this._boundsDirty = true;
+        // Reused hosts must prepare and acknowledge a new binding even if
+        // the previous occupant ended its animation outside the viewport.
+        if (previous?.presentation?.effectKey !== data.presentation?.effectKey ||
+            previous?.presentation?.sceneEpoch !== data.presentation?.sceneEpoch) this._stopObservingEffect();
+      }
       this._retainResources();
       this.removeAttribute("data-render-error");
       this._schedule();
@@ -2461,6 +2503,7 @@ class SkillSprite extends HTMLElementBase {
   }
 
   _invalidData(error) {
+    this._stopObservingEffect();
     this._coordinator.invalidate();
     this._data = null;
     this._resources?.close();
@@ -2496,8 +2539,13 @@ class SkillSprite extends HTMLElementBase {
     }
     if (name === "world-x" || name === "world-y" || name === "stack-rank" || name === "visible") {
       this._placeHost(name);
+      if (name === "visible") {
+        if (newValue === "false") this._stopObservingEffect();
+        else this._schedule();
+      }
       return;
     }
+    if (name === "instances" || name === "facing") this._boundsDirty = true;
     this._coordinator.invalidate();
     this._schedule();
   }
@@ -2561,9 +2609,32 @@ class SkillSprite extends HTMLElementBase {
     if (this._canvas._spriteImage) this._canvas._spriteImage.style.opacity = this._canvas.style.opacity;
   }
 
+  _observeEffect(selection) {
+    if (this._effectProbe && !this._boundsDirty) return;
+    this._boundsDirty = false;
+    if (typeof IntersectionObserver !== "function" || this.getAttribute("visible") === "false") return;
+    const box = this._particleBox ?? effectBounds(this._data.clip, selection.facing, selection.instances);
+    const probe = this._effectProbe ?? this.ownerDocument.createElement("span");
+    probe.style.cssText = `position:absolute;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;pointer-events:none`;
+    if (this._effectProbe) return;
+    this._effectProbe = probe;
+    this.shadowRoot.append(probe);
+    effectObserver ??= new IntersectionObserver(effectIntersections);
+    effectObserver.observe(probe);
+  }
+
+  _stopObservingEffect() {
+    if (!this._effectProbe) return;
+    effectObserver.unobserve(this._effectProbe);
+    this._effectProbe.remove();
+    this._effectProbe = null;
+    this._offscreen = false;
+  }
+
   _schedule() {
     if (renderPreparationSuspended(this)) return;
     if (!this._connected) return;
+    if (this._offscreen && !this._boundsDirty && this.getAttribute("data-render-state") === "ready") return;
     this._coordinator.request(this._paintFrame ??= (epoch) => this._paint(epoch));
   }
 
@@ -2610,6 +2681,10 @@ class SkillSprite extends HTMLElementBase {
       return;
     }
     if (this._kind === "morph") this._ensureLease();
+    else {
+      this._observeEffect(selection);
+      if (this._offscreen && this.getAttribute("data-render-state") === "ready") return;
+    }
     const resources = this._resources;
     const commit = (bitmap) => {
       if (!this._coordinator.matches(epoch) || !this._connected) return;

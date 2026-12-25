@@ -18,6 +18,7 @@ import {collectRenderResources} from '../../../src/presentation/rendering/render
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../presentation/boss-hud.mjs';
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
 import {mistLayout} from '../../../src/presentation/projection/mist-layout.mjs';
+import {projectTracks} from '../systems/boss-map/skill/skill-presentation.mjs';
 import {advanceBossAreas, admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
 import {equipLoadout, playerBodies} from '../systems/boss-map/skill/loadout.mjs';
 import {createFallRecovery} from '../systems/boss-map/deck.mjs';
@@ -135,6 +136,37 @@ test('MG5 release locks, piercing order and delayed hits use configured damage o
       assert.ok(!skills.projectile);
     }
   }
+});
+
+test('Poison Mist reuses fixed lanes and exposes covered points at the surviving cast age', () => {
+  const {set} = JSON.parse(Buffer.from(payload.content.find(e =>
+    e.namespace === 'struct.BossBattleLoadouts' && e.key === 'fire-poison').body,'base64'));
+  const {clip,...mist} = set.tracks.find(t=>t.mist);
+  const tracks = [0,1,2].map(lane=>({...mist,lane}));
+  const hosts = tracks.map(t=>({key:'mist'+t.lane,data:{clip},attrs:{visible:'false'}}));
+  const scene = new Map(hosts.map(h=>[h.key,h]));
+  const zone = (serial,lane,worldX) => ({serial,lane,origin:{worldX,worldY:0},ageMs:200,
+    id:'2111003',spec:set.definitions['2111003'].zone});
+  const a = zone(7,2,0), b = zone(8,0,200), c = zone(9,1,200);
+  function publish(zones) {
+    const changed = [];
+    projectTracks(tracks,hosts,{areas:{zones,statuses:[]},effects:[]},{},p=>{
+      const node = scene.get(p.key);
+      if (p.data) changed.push(p.key);
+      scene.set(p.key,{...node,data:{...node.data,...p.data?.set},attrs:{...node.attrs,...p.attrs.set}});
+    },null,scene);
+    return changed;
+  }
+  assert.deepEqual(publish([a,b,c]),['mist0','mist2']);
+  assert.equal(scene.get('mist0').data.clip.particles.sprites.length,12);
+  assert.equal(scene.get('mist1').attrs.visible,'false');
+  assert.deepEqual(publish([a,b,c]),[]);
+  assert.deepEqual(publish([{...b,ageMs:720},c]),['mist0']);
+  assert.equal(scene.get('mist0').data.clip.particles.sprites.length,22);
+  assert.equal(scene.get('mist0').attrs['elapsed-ms'],'720');
+  assert.equal(scene.get('mist2').attrs.visible,'false');
+  assert.deepEqual(publish([c]),['mist1']);
+  assert.equal(scene.get('mist1').attrs.visible,'true');
 });
 
 test('MG6 authored selectors, density and flight clock remain separate from differential probes', () => {
@@ -576,7 +608,7 @@ test('ship recovery runs inside a drain, preserves the encounter and rolls back 
   }
 });
 
-test('two live Flame Gear barriers stay above both Zakum cores and poses across platform and stage changes', async () => {
+test('two coincident Flame Gear casts share one barrier above both Zakum cores and poses across platform and stage changes', async () => {
   const {value} = await content.record(null,'struct.BossBattleLoadouts','blaze-wizard');
   const arena = equipLoadout(ordinaryAltar(),value);
   for (const t of Object.values(arena.boss.templates)) t.info.bodyAttack = 0;
@@ -598,7 +630,8 @@ test('two live Flame Gear barriers stay above both Zakum cores and poses across 
     const rank = key => Number(nodes.get(key).attrs['stack-rank']);
     const tiles = root.children.filter(n=>n.attrs.visible==='true' &&
       n.data.clip?.frames[0].resource.key.startsWith('skill/12111005/tile/'));
-    assert.equal(tiles.length,2);
+    assert.equal(skills.areas.zones[0].origin.worldY,skills.areas.zones[1].origin.worldY);
+    assert.equal(tiles.length,1);
     for (const tile of tiles) {
       assert.equal(tile.attrs['world-x'],'-35');
       for (const slot of arena.boss.slots.slice(9,11)) {

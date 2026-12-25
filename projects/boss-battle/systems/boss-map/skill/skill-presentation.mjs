@@ -42,12 +42,16 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
     }
     const area = areas.length && track.lane !== undefined && byLane.get(track.id + ':' + track.lane);
     const active = companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : effectInstance(track, state.effects);
-    if (!active) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
+    const mist = active && track.mist && mistClip(data.clip, track.mist, active, state.areas.zones);
+    if (!active || (track.mist && !mist)) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
     const elapsed = visibleAge(track, active.elapsedMs);
     const {particle} = track;
     const clip = data.clip;
-    const change = (particle || track.mist) && scene.get(key).data.clip.particles?.serial !== active.serial;
-    const replacement = change && (track.mist ? mistClip(clip,track.mist,active) : particleClip(clip,particle,active.serial));
+    const previous = (particle || mist) && scene.get(key).data.clip.particles;
+    // Older zones can only expire. The same cast only gains uncovered points.
+    const change = (particle || mist) && (previous?.serial !== active.serial ||
+      (mist && previous.sprites.length !== mist.particles.sprites.length));
+    const replacement = change && (mist || particleClip(clip,particle,active.serial));
     const {frameIndex} = seekClipPresentation(clip, elapsed);
     const opacity = effectOpacity(clip, track.alpha, elapsed);
     const {origin, facing} = castPlacement(track, active, movement);

@@ -1,6 +1,6 @@
 import {createFeedbackSlots} from '../../../../src/presentation/projection/feedback-slots.mjs';
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
-import {summonTrack, areaTracks, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
+import {summonTrack, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
 import {bindAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
@@ -472,7 +472,7 @@ export default defineSubsystem((scope) => ({
         let playerTracks = outgoing?.projectile
           ? [...phase.effects, projectileTrack(outgoing.projectile, outgoing.contentPlan, sceneEpoch)] : phase.effects;
         if (outgoing?.companion) playerTracks = [...playerTracks,summonTrack(outgoing,sceneEpoch)];
-        if (outgoing?.areas) playerTracks = [...playerTracks, ...areaTracks(outgoing,attackRuntime,sceneEpoch)];
+        if (attack.tiles) playerTracks = [...playerTracks, ...attack.tiles];
         const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
           worldY:effect.origin?.worldY ?? nextField.player.worldY,rank:'1',

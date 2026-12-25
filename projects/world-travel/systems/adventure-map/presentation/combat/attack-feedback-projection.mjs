@@ -8,7 +8,8 @@ import { createDamageNumberProjection } from "./damage-number-projection.mjs";
 import { validatePlayerAttackContentPlan } from "../../combat/player/player-attack-content-plan.mjs";
 import { effectRenderNode } from "./skill-presentation.mjs";
 import { presentationTimingAttrs } from "../../../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs";
-import { mobWorldOrderKey, attachedEffectOrderKey } from "../../../../../../src/content/map/world-order.mjs";
+import { mobWorldOrderKey, attachedEffectOrderKey, projectedEffectOrderKey } from "../../../../../../src/content/map/world-order.mjs";
+import { effectOwnerOrderKey } from "../../combat/mob/mob-ordinary-feedback.mjs";
 import { mobPosition } from "../../map/map-runtime-state.mjs";
 import { mobDecimalAttr } from "../field/mob-render-projection.mjs";
 import { applyProjectionPatches } from "../render-node-patches.mjs";
@@ -63,6 +64,22 @@ export function createAttackFeedbackProjection(inputContent) {
       projected.nodes.push(Object.freeze({ ...node, data }));
       projected.dynamics.push({ key, orderKey: attachedEffectOrderKey(owner,
         { relation: "after", castSerial: record.castSerial, componentIndex: targetComponentBase + componentIndex }) });
+    }
+    if (state.areas) {
+      projected.tiles = [];
+      for (const track of areaTracks(state,runtime,state.sceneEpoch)) {
+        if (!track.owner) {
+          projected.tiles.push(track);
+          continue;
+        }
+        // Status markers can leave the visible page and return. Route them
+        // through the scene's reusable feedback slots, just like hit effects.
+        const {key,origin} = track;
+        projected.nodes.push(effectRenderNode({...track,worldX:origin.worldX,worldY:origin.worldY,rank:1,
+          presentation:{sceneEpoch:state.sceneEpoch,effectKey:key}}));
+        const owner = effectOwnerOrderKey(runtime,track.owner);
+        projected.dynamics.push({key,orderKey:projectedEffectOrderKey(owner,track)});
+      }
     }
     return {output:projected,commit(){numbers.commit();effectData=next;}};
   }
@@ -144,7 +161,8 @@ export function areaTracks(state, runtime, epoch) {
   return areaEffects(state.areas).flatMap((row,i) => {
     const effects = state.contentPlan.skills[row.skillId].effects;
     const {clip:source, durationMs, alpha, mist} = row.target ? effects.status : effects[row.id];
-    const clip = mist ? mistClip(source, mist, row) : source;
+    const clip = mist ? mistClip(source, mist, row, state.areas.zones) : source;
+    if (!clip) return [];
     let origin = row.origin, owner;
     if (row.target) {
       const mob = runtime.mobs.find(m => m.instanceId === row.target);
@@ -153,8 +171,11 @@ export function areaTracks(state, runtime, epoch) {
       origin = attackAnchor(runtime,mob,'status',null);
       if (!origin) return [];
     }
-    const component = row.target ? row.target + ':' + (state.atMs-row.ageMs) : row.lane;
-    return [{key:'player:adventure:area:e' + epoch + ':' + row.serial + ':' + row.id + ':' + component,
+    // A refresh may change the source cast while the same status clock runs.
+    const identity = row.target
+      ? row.id + ':' + row.target + ':' + row.spawnedAt + ':' + (state.atMs-row.ageMs)
+      : row.serial + ':' + row.id + ':' + row.lane;
+    return [{key:'player:adventure:area:e' + epoch + ':' + identity,
       skillId:row.skillId, branch:row.target ? 'mob' : 'tile',
       clip, alpha, origin, owner, facing:'left', timing:presentationTimingAttrs(clip,row.ageMs % durationMs),
       orderSerial:row.serial, componentIndex:100+i, relation:'after'}];

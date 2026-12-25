@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { content } from "../../../test/m84-feedback-fixture.mjs";
+import { content, feedbackWorld } from "../../../test/m84-feedback-fixture.mjs";
+import { stepAreas } from "../../../../../src/simulation/skills/area-status.mjs";
+import { STATUS_SLOTS } from "../../../../../src/presentation/projection/area-effects.mjs";
+import { createFeedbackSlots } from "../../../../../src/presentation/projection/feedback-slots.mjs";
+import { createSceneProjection, publishSceneChanges } from "../../../../../src/presentation/projection/scene-projection.mjs";
 import { createMapSession } from "../map/map-session.mjs";
 import { createAttackRenderPublisher, createAttackFeedbackProjection } from "../presentation/combat/attack-feedback-projection.mjs";
 import { createAttackFeedback, advanceAttackFeedback, commitAttackFeedback, clearAttackFeedback } from "../combat/player/attack-feedback.mjs";
@@ -36,6 +40,132 @@ function until(w, time) {
 }
 const prepare = w => w.publisher.prepare({ session: w.session, root: w.root, player: plan.fieldState.player, feedback: w.feedback });
 const publish = w => { const c = prepare(w); c.publish(root => { w.root = root; }); return c; };
+
+function areaScene(id, count) {
+  const {runtime, feedback} = feedbackWorld(undefined, count);
+  const clip = {frames:[{durationMs:100}]};
+  const effect = {clip, durationMs:100};
+  const tile = id === '2111003' ? {mist:{lt:[-200,-150],rb:[200,150]},durationMs:40000,
+    clip:{frames:Array(11).fill({durationMs:800})}} : id === '12111005'
+    ? {durationMs:720,clip:{frames:Array(12).fill({durationMs:60})}} : effect;
+  const skills = {[id]:{effects:{status:effect, ['tile'+id+'/0']:tile}}};
+  const contentPlan = {...content, skills};
+  const projection = createAttackFeedbackProjection(content);
+  const slots = createFeedbackSlots(0);
+  const scene = createSceneProjection({key:'root',tag:'ms-scene-view',attrs:{},data:{},children:[]});
+  const consumed = new Set();
+  const receivers = runtime.mobs.map(m => ({key:m.instanceId, spawnedAt:0, body:{left:0,right:10,top:0,bottom:20}}));
+  function prepare(areas, atMs) {
+    const ticket = projection.prepare({...feedback, contentPlan, areas, atMs}, runtime);
+    const {nodes,dynamics,tiles} = ticket.output;
+    const hosts = slots(nodes,dynamics);
+    const batch = scene.prepare({children:hosts.nodes});
+    return {nodes,tiles,hosts,batch,commit() {
+      publishSceneChanges({update(){},patch({ops}) {
+        for (const op of ops) if (op.op === 'insert') {
+          assert.ok(!consumed.has(op.node.key), 'retired render key was inserted again');
+          consumed.add(op.node.key);
+        }
+      }},batch);
+      batch.commit(); hosts.commit(); ticket.commit();
+    }};
+  }
+  return {prepare, receivers, consumed};
+}
+
+const persistentAreas = [
+  ['12111005', 'Flame Gear', {lt:[-200,-250], rb:[200,30], chance:80, durationMs:40000}],
+  ['2111003', 'Poison Mist', {lt:[-200,-150], rb:[200,150], chance:70, durationMs:40000}],
+];
+
+for (const [id, name, spec] of persistentAreas) test(`overlapping ${name} refreshes change the damage source but keep the monster status host`, () => {
+  const {prepare,receivers,consumed} = areaScene(id,1);
+  let areas, identity;
+  const sources = [], pulses = [];
+  for (let t=0; t<=6000; t+=20) {
+    const serial = t===0 ? 13 : t===1500 ? 14 : null;
+    const placement = serial && {id,serial,spec,origin:{worldX:serial===13 ? 0 : 100,worldY:0}};
+    const result = stepAreas(areas, {receivers,placement,roll:()=>0});
+    areas = result.state;
+    for (const pulse of result.pulses) pulses.push([t,pulse.serial]);
+    if (![2500,4000,4500,6000].includes(t)) continue;
+    const frame = prepare(areas,t);
+    assert.equal(frame.nodes.length,1);
+    assert.equal(new Set(frame.tiles.map(tile=>tile.key)).size,2);
+    identity ??= frame.nodes[0].data.presentation.effectKey;
+    assert.equal(frame.nodes[0].data.presentation.effectKey,identity);
+    sources.push(frame.hosts.dynamics[0].orderKey.effectOrder[0]);
+    frame.commit();
+  }
+  assert.deepEqual(sources,[13,14,13,14]);
+  assert.deepEqual(pulses,[[3500,13],[4500,14],[5500,13]]);
+  assert.equal(consumed.size,1);
+});
+
+for (const [id,name,spec] of persistentAreas) test(`fully covered ${name} still applies its status and is first published at its live clock`,()=>{
+  const {prepare,receivers} = areaScene(id,1);
+  const zone = (serial,lane,ageMs) => ({id,serial,lane,spec,ageMs,nextCheck:2500,origin:{worldX:0,worldY:0}});
+  const first = stepAreas({zones:[zone(1,0,39960),zone(2,1,2480)],statuses:[]},{receivers,roll:()=>0}).state;
+  const before = prepare(first,39980);
+  assert.deepEqual(before.tiles.map(t=>t.orderSerial),[1]);
+  assert.equal(first.statuses[0].serial,2);
+  before.commit();
+  const after = prepare(stepAreas(first,{receivers}).state,40000);
+  assert.deepEqual(after.tiles.map(t=>t.orderSerial),[2]);
+  assert.equal(after.tiles[0].timing['elapsed-ms'],String(id==='2111003' ? 2520 : 2520 % 720));
+  if (id==='2111003') assert.equal(after.tiles[0].clip.particles.sprites.length,22);
+  after.commit();
+});
+
+test('Fire Poison Combination retains the original impact across refreshes and recycles paged markers', () => {
+  const id = '2111006', {prepare,receivers,consumed} = areaScene(id,STATUS_SLOTS+1);
+  const spec = {chance:70, durationMs:40000};
+  const impact = ({key,spawnedAt},i) => ({id,key,spawnedAt,serial:i+1,spec});
+  // Synthetic crowd for the page boundary. Each target has a distinct projectile source.
+  let areas;
+  const pages = [];
+  for (let t=0; t<=1000; t+=20) {
+    const impacts = t === 0 ? receivers.map(impact) : t === 200 ? [impact(receivers[0],100)] : [];
+    const result = stepAreas(areas,{receivers,impacts,roll:()=>0});
+    areas = result.state;
+    if (t === 1000) {
+      assert.equal(result.pulses.find(p=>p.targets[0].key===receivers[0].key).serial,1);
+      assert.equal(areas.statuses[0].remainingMs,39200);
+    }
+    if (t % 400) continue;
+    const frame = prepare(areas,t);
+    assert.equal(frame.tiles.length,0);
+    pages.push(frame.nodes.map(n=>n.data.presentation.effectKey));
+    frame.commit();
+  }
+  assert.equal(pages[0].length,STATUS_SLOTS);
+  assert.equal(pages[1].length,1);
+  assert.deepEqual(pages[2],pages[0]);
+  assert.equal(consumed.size,STATUS_SLOTS);
+});
+
+test('paged area markers can disappear, return, retry publication and rebind after respawn', () => {
+  const id='2111003', {prepare,receivers,consumed}=areaScene(id,STATUS_SLOTS+1);
+  const frame = (ageMs,spawnedAt=0) => prepare({zones:[],statuses:receivers.map(({key}) =>
+    ({id,key,serial:1,ageMs,spawnedAt}))},2500+ageMs);
+  const first=frame(0);
+  assert.equal(first.nodes.length,STATUS_SLOTS);
+  first.commit();
+  const page=frame(400);
+  assert.equal(page.nodes.length,1);
+  assert.equal(page.hosts.nodes.filter(n=>n.attrs.visible==='true').length,1);
+  page.commit();
+  const rejected=frame(800);
+  assert.throws(()=>publishSceneChanges({update(){throw Error('reject page');}},rejected.batch),/reject page/);
+  const retry=frame(800);
+  assert.deepEqual(retry.batch.nodes,rejected.batch.nodes);
+  retry.commit();
+  assert.throws(()=>rejected.hosts.commit(),/stale/);
+  const respawn=frame(800,1);
+  assert.notEqual(respawn.nodes[0].data.presentation.effectKey,first.nodes[0].data.presentation.effectKey);
+  respawn.commit();
+  assert.equal(consumed.size,STATUS_SLOTS);
+});
 
 test("one scene candidate merges target attachments, foreground numbers and death/retirement; failed publication is retryable", () => {
   const w = setup(); until(w, 540);
