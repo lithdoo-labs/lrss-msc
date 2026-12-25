@@ -86,6 +86,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await ready(market);
   await open();
   assert.deepEqual(await state(), {market: true, active: maximum, values: maximum});
+  assert.equal(await panel.locator('header .notice').isVisible(), false);
   await close();
 
   for (const [key, pose, id] of [[4,'swingP1',1311003], [5,'burster2',1311001], [1,'rush',1321003], [3,'alert3',1311006]]) {
@@ -124,7 +125,9 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await panel.locator('dialog[open]').waitFor();
   await panel.locator('section').first().locator('.next').click();
   await panel.locator('section').nth(1).locator('.prev').click();
-  assert.match(await panel.locator('.notice').textContent(), /返回自由市场后生效/);
+  const notice = panel.locator('header h2 + .notice');
+  assert.equal(await notice.textContent(), '已调整 · 返回自由市场后生效');
+  assert.equal(await notice.evaluate(el => getComputedStyle(el).fontWeight), '700');
   await close();
   const pending = {...maximum, loadout:'brawler', speed: 130};
   await action('stand2');

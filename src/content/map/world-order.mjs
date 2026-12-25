@@ -52,11 +52,11 @@ export function projectedEffectOrderKey(owner, effect) {
   });
 }
 
-// OpenMS 07994de EFFECT_LAYER. Flame Gear's stationary tile uses this depth
-// independently of the caster's current platform. BB passes the track id,
-// WT passes the skill id. Cast, status and hit tracks keep their owners.
+// Keep stationary areas on the same EFFECT_LAYER as Flame Gear (OpenMS 07994de)
+// when the caster changes platforms. WT passes the skill id, BB the track id.
+const fixedAreaTiles = new Set(['12111005', 'tile12111005/0', '2111003', 'tile2111003/0']);
 function usesEffectLayer(skillId, branch, particle, clip) {
-  if (branch === 'tile') return skillId === '12111005' || skillId === 'tile12111005/0';
+  if (branch === 'tile') return fixedAreaTiles.has(skillId);
   if (skillId !== '2111002') return false;
   const path = clip?.frames?.[0]?.resource?.key;
   return !!particle || branch === 'prepare' || branch === 'effect' ||

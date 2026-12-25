@@ -23,12 +23,14 @@ template.innerHTML = `
     dialog[open]{display:flex;flex-direction:column}
     dialog::backdrop{background:#040810c2;backdrop-filter:blur(6px)}
     header,footer,.line,.title,.selector,.keys{display:flex;align-items:center}
-    header,footer,.line{justify-content:space-between}
-    header{padding:17px 17px 8px 24px}
-    h2{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:650;margin:0}
+    footer,.line{justify-content:space-between}
+    header{padding:17px 17px 8px 24px;gap:10px}
+    h2{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:650;margin:0;flex:none}
     h2 svg,.selected .line{color:#74e6c9}
     small{font-size:12px;font-weight:400;color:#acb9cb;margin-left:6px}
-    header button{color:#b3bdd1}
+    .notice{color:#74e6c9;font-size:14px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+    .notice:empty{display:none}
+    header button{color:#b3bdd1;margin-left:auto;flex:none}
     form{padding:0 22px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#435169 transparent}
     section+section,footer{border-top:1px solid #303946}
     .line{min-height:62px;font-size:16px;font-weight:600}
@@ -51,10 +53,8 @@ template.innerHTML = `
     footer{margin:0 22px;padding:14px 0 17px;color:#acb9cb;font-size:13px;flex-wrap:wrap;gap:6px 12px}
     .keys{gap:5px}
     kbd{font:600 12px/1.5 system-ui;color:#e5edf7;padding:1px 6px;background:#293243;border-radius:5px}
-    .notice{width:100%;color:#74e6c9}
-    .notice:empty{display:none}
     @media(max-height:450px),(max-width:375px){
-      header{padding:6px 8px 2px 14px} h2{font-size:18px}
+      header{padding:6px 8px 2px 14px} h2{font-size:18px} .notice{font-size:12px}
       form{padding:0 12px} footer{margin:0 12px;padding:7px 0;font-size:12px;gap:3px 6px}
       .line{min-height:46px;font-size:15px} p{margin:0 0 10px 22px;font-size:13px}
       .value{min-width:3.6em} .title{gap:3px}
@@ -66,13 +66,13 @@ template.innerHTML = `
   <dialog aria-labelledby="heading" aria-modal="true">
     <header>
       <h2 id="heading">${sliders}游戏配置</h2>
+      <span class="notice" role="status"></span>
       <button type="button" tabindex="-1" aria-label="关闭并保存"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
     </header>
     <form></form>
     <footer>
       <span class="keys"><kbd>↑ ↓</kbd>选择 <kbd>← →</kbd>调整</span>
       <span class="keys"><kbd>Start</kbd><span class="action"></span></span>
-      <span class="notice" role="status"></span>
     </footer>
   </dialog>`;
 

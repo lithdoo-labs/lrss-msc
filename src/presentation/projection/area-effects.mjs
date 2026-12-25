@@ -6,7 +6,7 @@ export function areaEffects({zones, statuses}) {
   let barriers;
   for (const zone of zones) {
     const {id, serial, origin, ageMs} = zone;
-    // Both products draw all Flame Gear tiles on one player-relative plane,
+    // Both products draw all Flame Gear tiles on one fixed effect layer,
     // facing left. Keep the oldest live cast at each exact world anchor.
     // A later cast gets its own lane and current clock on first exposure.
     if (id === '12111005') {

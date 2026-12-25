@@ -280,7 +280,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.equal(await panel.count(), 0);
     await presentation('ready');
     await waitOpen();
-    assert.match(await panel.locator('footer').textContent(), /返回自由市场后生效/);
+    assert.equal(await panel.locator('header h2 + .notice').textContent(), '返回自由市场后生效');
     await panel.locator('.title').last().click();
     // Spend more than the invasion delay in the menu. No simulation time should elapse.
     await page.waitForTimeout(process.env.BB_RELEASE === '1' ? 60000 : 5100);

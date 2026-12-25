@@ -26,20 +26,21 @@ test('OpenMS Explosion raises only named cast layers, independent of support and
   assert.equal(attachedEffectOrderKey(body,{...opts,particle:true}).primary,body.primary+398500-29992);
 });
 
-test('BB and World Travel keep only the Flame Gear tile on the fixed effect layer', () => {
+test('BB and World Travel keep Flame Gear and Poison Mist tiles fixed when the caster changes floors', () => {
+  const expected = -0x40000000 + 398500;
   for (const skillId of ['12111005','2111003']) {
     const id = 'tile'+skillId+'/0';
     const clip = {frames:[{durationMs:60}]};
     const skills = {[skillId]:{effects:{[id]:{clip,durationMs:60}}}};
     const zones = [{id:skillId, serial:1, origin:{worldX:0,worldY:0}, lane:0, ageMs:20}];
     const [tile] = areaTracks({contentPlan:{skills},areas:{zones,statuses:[]}}, {}, 1);
-    for (const [layer,zM] of [[6,1],[5,0],[5,4],[3,12]]) {
+    // Free Market ladder at x=933 connects footholds 61 and 45.
+    for (const [layer,zM] of [[4,2],[3,25],[6,1],[5,0],[5,4],[3,12]]) {
       const owner = playerWorldOrderKey({layer,zM,controllerFlag:1});
-      const expected = skillId === '12111005' ? -0x40000000 + 398500 : owner.primary;
       assert.equal(projectedEffectOrderKey(owner,tile).primary,expected);
       const opts = {skillId:id,branch:'tile',relation:'after',castSerial:0};
       assert.equal(attachedEffectOrderKey(owner,opts).primary,expected);
-      for (const branch of ['effect','mob','hit']) {
+      for (const branch of ['prepare','effect','mob','hit']) {
         assert.equal(attachedEffectOrderKey(owner,{...opts,skillId,branch}).primary,owner.primary);
       }
     }
