@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createAvatarSkillAdmission} from '../avatar/avatar-skill-admission.mjs';
+import {applyMovementToFieldState} from '../avatar/movement-field-projection.mjs';
+import {evaluatePortalOnUpEdge} from '../portal/logic/portal-decision.mjs';
+import {createMovementState,stepMovement} from '../../../../../src/simulation/movement/movement-sim.mjs';
 import {FORM_ATTACKS,validateFormConfig,bindTravelSkills,resolveSkillCommand,canUseFormCommand} from '../avatar/form-skills.mjs';
 import {createBodyActionState,prepareBodyArrival,advanceBodyAction,admitSkill,applyAdmission,tickMorph,endMorph} from '../avatar/avatar-body-action.mjs';
 import {freezeDeep} from '../combat/mob/mob-contract.mjs';
@@ -88,6 +92,48 @@ test('all three forms resolve bumpers, consume forbidden swaps and only cancel o
       }
     }
   }
+});
+
+test('Blaze Wizard teleport keeps its original 600ms cooldown across a same-map portal',()=>{
+  // Omega Sector h002 -> h003, with just the two stretches of floor used here.
+  const mapId='221000000';
+  const portalIndex={mapId,entries:[
+    {name:'h002',type:10,x:1413,y:156,enabled:true,targetMap:221000000,targetName:'h003'},
+    {name:'h003',type:10,x:4822,y:151,enabled:true,targetMap:221000000,targetName:'h002'},
+  ]};
+  const segments=[1170,4590].map((x1,id)=>({id:id+1,layer:5,platform:0,x1,x2:x1+450,y1:158,y2:158}));
+  const activePlan={mapId,footholdCollisionPlan:{segments}};
+  const physics={walkSpeed:125,gravityAcc:2000,fallSpeed:670,jumpSpeed:555};
+  const bindings={east:'12101003',north:'12111005',leftBumper:'12101006',rightBumper:'12111006'};
+  const spec={form:'normal',action:'magic',nodes:[360]};
+  const skillPlan={forms:{normal:{bindings,actions:{magic:{}}}},teleport:{id:bindings.east,range:150,rank:20},
+    specs:{[bindings.north]:spec,[bindings.leftBumper]:spec,[bindings.rightBumper]:spec}};
+  const presentation=createPresentationState();
+  const host={activePlan,skillPlan,presentation,sceneGate:{ready:true},fatalCode:null,onWallClock(){},
+    intent:{right:true},movement:createMovementState({worldX:1263,worldY:158,segments}),
+    land({movement,readyAt}){this.movement=movement;presentation.teleportReadyAt=readyAt;}};
+  const admit=createAvatarSkillAdmission(host);
+  function advance(ticks) {
+    for(let i=0;i<ticks;i++) {
+      host.movement=stepMovement(host.movement,{},activePlan.footholdCollisionPlan,physics);
+      advancePresentation(presentation,{deltaMs:20});
+    }
+    host.fieldState=applyMovementToFieldState({player:{}},host.movement);
+  }
+  advance(500);
+  admit({action:'down',button:'east'});
+  assert.equal(host.movement.worldX,1413);
+  advance(10);
+  const decision=evaluatePortalOnUpEdge({activePlan,portalIndex,fieldState:host.fieldState,movementState:host.movement});
+  assert.equal(decision.type,'same-map');
+  host.movement=decision.commit.movementState;
+  advance(19);
+  assert.equal(host.movement.grounded,true);
+  admit({action:'down',button:'east'});
+  assert.equal(host.movement.worldX,4822,'still cooling down at 580ms');
+  advance(1);
+  admit({action:'down',button:'east'});
+  assert.equal(host.movement.worldX,4972,'ready at 600ms without changing maps');
 });
 
 test('cross-map arrivals preserve manual form and cooldown, never a previous cast',()=>{

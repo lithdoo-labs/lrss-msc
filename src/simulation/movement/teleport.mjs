@@ -3,14 +3,15 @@ import {footholdYAtX} from './foothold-collision-plan.mjs';
 import {physicalBoundsFromFootholds} from './movement-dynamics.mjs';
 
 // No swept contacts, portal offsets or momentum survive an instantaneous landing.
-export function teleport(state, intent, range, field, readyAt = 0) {
-  const result = resolveTeleport(state, intent, range, field, readyAt);
+export function teleport(state, intent, range, field, readyAt = 0, now) {
+  const result = resolveTeleport(state, intent, range, field, readyAt, now);
   return result.reason ? null : result;
 }
 
 // Callers publish movement, lock and flash only after the same successful query.
-export function resolveTeleport(state, intent, range, {footholdCollisionPlan, mapEnvironment = {}}, readyAt = 0) {
-  const now = state.simulationTimeMs ?? 0;
+// Use the owner's clock when a portal can rebuild movement during a cooldown.
+export function resolveTeleport(state, intent, range, {footholdCollisionPlan, mapEnvironment = {}},
+  readyAt = 0, now = state.simulationTimeMs ?? 0) {
   if (now < readyAt) return {reason:'reuse'};
   if (!state.grounded || state.seat || state.ropeContact || !['stand','walk','prone'].includes(state.mode))
     return {reason:'unsupported'};

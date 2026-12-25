@@ -87,7 +87,8 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       const admission=admitSkill(body,{...request,movement:handler.movement,...bodyContext(field),plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
       if(!admission.accepted)return false;
       if (command?.kind === 'teleport') {
-        const result = teleport(handler.movement, request.intent ?? {}, command.range, fieldPlan, body.teleportReadyAt);
+        const result = teleport(handler.movement, request.intent ?? {}, command.range, fieldPlan,
+          body.teleportReadyAt, body.elapsedMs);
         if (!result) return false;
         field = applyMovementToFieldState(field, result.movement);
         handler.movement = result.movement;

@@ -53,7 +53,8 @@ export function createAvatarSkillAdmission(host) {
     });
     if (!admission.accepted) return Boolean(command);
     if (command?.kind === 'teleport') {
-      const landing = teleport(host.movement, host.intent, command.range, activePlan, presentation.teleportReadyAt);
+      const landing = teleport(host.movement, host.intent, command.range, activePlan,
+        presentation.teleportReadyAt, presentation.elapsedMs);
       if (landing) {
         host.land(landing, command.skillId);
         host.skillAccepted?.(command.skillId, presentation.effectSerial);
