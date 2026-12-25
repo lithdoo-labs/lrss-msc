@@ -31,7 +31,7 @@ export function prepareAudio(plan, field, epoch) {
   try {
     const children = [], players = new Map();
     const track = plan.resources[plan.maps[field.mapId]];
-    if (track) children.push(trackPlayer({key: 'audio:bgm', track, followScene: true}));
+    if (track) children.push(trackPlayer({key: 'audio:bgm', track}));
     function bind(group, id, entries) {
       const clips = {};
       for (const [name, hash] of entries) if (plan.resources[hash]) clips[name] = plan.resources[hash];

@@ -17,6 +17,17 @@ test('shared worker nodes keep player identities and mixer channels distinct', (
   assert.throws(() => playCue({targetKey:'cue',clip:'Jump',eventId:''}));
 });
 
+test('only background music follows scene visibility by default and tracks can override it', () => {
+  const track = {key:'Bgm/One'};
+  const data = options => trackPlayer({key:'song', track, ...options}).data;
+  assert.deepEqual(data({}), {track, followScene:true});
+  assert.deepEqual(data({group:'bgm', loop:false}), {track, followScene:true});
+  assert.deepEqual(data({followScene:false}), {track});
+  assert.deepEqual(data({group:'ambient'}), {track});
+  assert.deepEqual(data({group:'ambient', followScene:true}), {track, followScene:true});
+  assert.deepEqual(clipPlayer({key:'cue', group:'effects', clips:{}}).data, {clips:{}});
+});
+
 test('combat attenuation uses Euclidean distance and the original centibel curve', () => {
   const listener={worldX:0,worldY:0};
   for (const [worldX,worldY,expected] of [[0,0,1],[249,0,1],[250,0,.99],[300,400,.79],[1001,0,.4]]) {

@@ -4,7 +4,7 @@ function player(key, group, data, attrs = {}) {
   return {key, tag: 'ms-audio', attrs: {group, ...attrs}, data, children: []};
 }
 
-export function trackPlayer({key, group = 'bgm', track, loop = true, followScene = false}) {
+export function trackPlayer({key, group = 'bgm', track, loop = true, followScene = group === 'bgm'}) {
   if (!track) throw new TypeError('Missing audio track');
   return player(key, group, followScene ? {track, followScene} : {track}, {loop: String(loop)});
 }

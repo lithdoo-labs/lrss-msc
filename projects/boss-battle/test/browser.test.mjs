@@ -6,12 +6,13 @@ import {resolve} from 'node:path';
 import {createServer} from 'node:http';
 import {createGameServer, prefix} from '../scripts/serve.mjs';
 import {assertFirstFieldFrame} from '../../../tests/helpers/field-first-frame.mjs';
+import {watchSceneMusic, assertSceneMusic} from '../../../tests/helpers/scene-music.mjs';
 import {stats, project, threshold} from './altar-config.mjs';
 import {projectRoot} from '../scripts/content.mjs';
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
 
 const fullFight = process.env.BB_FULL_FIGHT === '1';
-test('PWA install, skills, four portal trips, ship invasion and all altar stages', {timeout: fullFight ? 720000 : 210000}, async () => {
+test('PWA install, skills, four portal trips, ship invasion and all altar stages', {timeout: fullFight ? 720000 : 210000}, async t => {
   const game = createGameServer(), serve = game.listeners('request')[0];
   const server = createServer((req, res) => {
     if (req.url === '/legacy.html') return res.writeHead(200, {'content-type': 'text/html'}).end('<!doctype html><title>Prior product</title>');
@@ -70,6 +71,7 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
     });
     await page.reload();
     assert.equal(await page.evaluate(() => navigator.serviceWorker.controller.scriptURL), origin + '/service-worker.js');
+    await watchSceneMusic(page);
     await page.goto(`http://127.0.0.1:${server.address().port}${prefix}`);
     await ready();
     snapshots.push(await snapshot('cold install'));
@@ -111,7 +113,7 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
       await page.waitForFunction(key => {
         const player = document.querySelector('ms-audio[group=bgm]');
         return player?.dataset.track === key && player.dataset.state === 'playing' && player.music.currentTime > 0 &&
-          player.mixer.audio.state === 'running';
+          player.mixer.audio.state === 'running' && player.output.gain.value === 1;
       }, track, {timeout: 5000});
       assert.equal(await page.locator('ms-audio-mixer').count(), 1);
       assert.equal(await page.locator('ms-audio[group=bgm]').count(), 1);
@@ -572,6 +574,7 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
         assert.equal(await page.locator('ms-mob').count(), 0);
       }
     }
+    await assertSceneMusic(page, t);
     assert.deepEqual(errors, []);
   } finally {
     try {

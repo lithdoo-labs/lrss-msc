@@ -20,7 +20,7 @@ domain.emit({targetKey: 'player:e1', name: 'play', data: {clip: 'use', eventId: 
 
 `src/scene-audio.mjs` 的 `audioMixer`、`trackPlayer` 和 `clipPlayer` 只创建节点。用 `src/audio-event.mjs` 的 `playCue` 创建事件，业务提交后投递。两款产品共用 `src/spatial-gain.mjs` 的距离衰减。播放器身份和音频触发时机由产品决定。
 
-World Travel 的背景音乐通过 `trackPlayer({key, track, followScene: true})` 跟随同一渲染域内的 `ms-viewport-frame`。混音器与视口应为同级节点。视口用 `ms-scene-visibility` 发布画面可见比例，播放器将它乘到原音量上。全黑、加载或加载失败时暂停，画面淡入时恢复。同一曲目保留播放位置。未启用此选项的曲目和短音效不受影响。
+World Travel 和 Boss Battle 都使用 `trackPlayer({key, track})` 创建背景音乐。默认的 `bgm` 分组会跟随同一渲染域内的 `ms-viewport-frame`。混音器与视口应为同级节点。视口用 `ms-scene-visibility` 发布画面可见比例，播放器将它乘到原音量上。全黑、加载或加载失败时暂停，画面淡入时恢复。复用同一播放器和曲目时保留播放位置。没有视口或需要独立播放时，传入 `followScene: false`。其他曲目分组可用 `followScene: true` 开启跟随。短音效不受影响。
 
 长曲目可在 track 引用中提供有序的 `parts` 数组。每一段都是独立的普通声音引用，须按原曲字节顺序切分。播放器拼回整曲并验证外层 contentVersion 后才交给媒体元素。各段不能独立解码或再次分段。
 

@@ -14,6 +14,7 @@ import { installedStage } from "../scripts/m10/scope.mjs";
 import { waitForPwaInstallation } from "./pwa-installation.mjs";
 import { readServedInstallation, trackInstallationTransfer } from "../scripts/test-hub/installation-transfer.mjs";
 import { assertFirstFieldFrame } from "../../../tests/helpers/field-first-frame.mjs";
+import { watchSceneMusic, assertSceneMusic } from "../../../tests/helpers/scene-music.mjs";
 
 const requireFromFramework = createRequire(new URL("../../../frameworks/loom-realm/apps/pwa/package.json", import.meta.url));
 const { chromium } = requireFromFramework("playwright");
@@ -131,28 +132,7 @@ test("Free Market hub PWA installs under its Service Worker, renders 6 NPCs, and
     }
   }
 
-  // Sample real player gain against the curtain, including first load and both directions.
-  await page.addInitScript(() => {
-    const result = window.musicSamples = { cover: 0, hold: 0, reveal: 0, mismatch: null };
-    function sample() {
-      const frame = document.querySelector("ms-viewport-frame");
-      const player = document.querySelector("ms-audio[group=bgm]");
-      if (frame?.diagnostics && player?.music && player.output) {
-        const { phase, alpha } = frame.diagnostics().transition;
-        const gain = player.output.gain.value;
-        const paused = player.music.paused;
-        if (alpha === 1) result.hold++;
-        if (alpha > 0 && alpha < 1 && gain > 0 && gain < 1 &&
-            (phase === "cover" || phase === "reveal")) result[phase]++;
-        // The Web Audio clock smooths each target over 8 ms. Check the target exactly,
-        // sample actual intermediate gains above, and require immediate pause at black.
-        if (player.sceneGain !== 1 - alpha || (alpha === 1 && !paused))
-          result.mismatch ??= { phase, alpha, gain, target: player.sceneGain, paused, track: player.dataset.track };
-      }
-      requestAnimationFrame(sample);
-    }
-    requestAnimationFrame(sample);
-  });
+  await watchSceneMusic(page);
   const response = await page.goto(url, { waitUntil: "domcontentloaded" });
   assert.equal(response?.status(), 200, `index.html response: ${response?.status()}`);
   await waitForPwaInstallation(page, t);
@@ -247,10 +227,7 @@ test("Free Market hub PWA installs under its Service Worker, renders 6 NPCs, and
 
   if (record.audio) {
     await music("Bgm00/FloralLife");
-    const samples = await page.evaluate(() => window.musicSamples);
-    t.diagnostic(JSON.stringify(samples));
-    assert.equal(samples.mismatch, null);
-    assert.ok(samples.cover && samples.hold && samples.reveal, "missing music transition samples");
+    await assertSceneMusic(page, t);
   }
 
   // Removed left exit (`out00`) cannot leave the hub.
