@@ -78,37 +78,38 @@ const persistentAreas = [
   ['2111003', 'Poison Mist', {lt:[-200,-150], rb:[200,150], chance:70, durationMs:40000}],
 ];
 
-for (const [id, name, spec] of persistentAreas) test(`overlapping ${name} refreshes change the damage source but keep the monster status host`, () => {
+for (const [id, name, spec] of persistentAreas) test(`overlapping ${name} keeps one clock and status host through source expiry`, () => {
   const {prepare,receivers,consumed} = areaScene(id,1);
   let areas, identity;
   const sources = [], pulses = [];
-  for (let t=0; t<=6000; t+=20) {
+  for (let t=0; t<=40500; t+=20) {
     const serial = t===0 ? 13 : t===1500 ? 14 : null;
     const placement = serial && {id,serial,spec,origin:{worldX:serial===13 ? 0 : 100,worldY:0}};
     const result = stepAreas(areas, {receivers,placement,roll:()=>0});
     areas = result.state;
     for (const pulse of result.pulses) pulses.push([t,pulse.serial]);
-    if (![2500,4000,4500,6000].includes(t)) continue;
+    if (![2500,4000,4500,6000,40000,40500].includes(t)) continue;
     const frame = prepare(areas,t);
     assert.equal(frame.nodes.length,1);
-    assert.equal(new Set(frame.tiles.map(tile=>tile.key)).size,2);
+    assert.equal(new Set(frame.tiles.map(tile=>tile.key)).size,t<40000?2:1);
     identity ??= frame.nodes[0].data.presentation.effectKey;
     assert.equal(frame.nodes[0].data.presentation.effectKey,identity);
     sources.push(frame.hosts.dynamics[0].orderKey.effectOrder[0]);
     frame.commit();
   }
-  assert.deepEqual(sources,[13,14,13,14]);
-  assert.deepEqual(pulses,[[3500,13],[4500,14],[5500,13]]);
+  assert.deepEqual(sources,[13,13,13,13,14,14]);
+  assert.deepEqual(pulses,Array.from({length:38},(_,i)=>[3500+i*1000,i===37?14:13]));
   assert.equal(consumed.size,1);
 });
 
-for (const [id,name,spec] of persistentAreas) test(`fully covered ${name} still applies its status and is first published at its live clock`,()=>{
+for (const [id,name,spec] of persistentAreas) test(`fully covered ${name} cannot roll early and is first published at its live clock`,()=>{
   const {prepare,receivers} = areaScene(id,1);
   const zone = (serial,lane,ageMs) => ({id,serial,lane,spec,ageMs,nextCheck:2500,origin:{worldX:0,worldY:0}});
-  const first = stepAreas({zones:[zone(1,0,39960),zone(2,1,2480)],statuses:[]},{receivers,roll:()=>0}).state;
+  const first = stepAreas({zones:[zone(1,0,39960),zone(2,1,2480)],statuses:[]},
+    {receivers,roll:()=>assert.fail('duplicate area rolled')}).state;
   const before = prepare(first,39980);
   assert.deepEqual(before.tiles.map(t=>t.orderSerial),[1]);
-  assert.equal(first.statuses[0].serial,2);
+  assert.equal(first.statuses.length,0);
   before.commit();
   const after = prepare(stepAreas(first,{receivers}).state,40000);
   assert.deepEqual(after.tiles.map(t=>t.orderSerial),[2]);

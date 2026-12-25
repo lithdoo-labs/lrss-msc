@@ -866,6 +866,71 @@ test('Explosion sparks clear upper-layer tiles with the 062 depth, ordinary cast
   assert.ok(compareWorldOrder(attachedEffectOrderKey(player,options),tile)<0);
 });
 
+for (const [id,chance,interval] of [['12111005',80,1440],['2111003',70,1500]]) {
+  const skill = {...fog,id,spec:{...fog.spec,chance,lt:[-200,id==='2111003'?-150:-250],rb:[200,id==='2111003'?150:30]}};
+  const place = (serial,worldX=0,worldY=0)=>({...skill,serial,origin:{worldX,worldY}});
+
+  test(id+' staggered casts reproduce the single-area checks, misses and damage sequence',()=>{
+    const replay = (copies,offset)=>{
+      const checks=[],hits=[];
+      // World Travel keys include the incarnation, Boss Battle supplies spawnedAt.
+      const receivers=[target,{key:'travel',body:target.body}];
+      let state;
+      for(let ms=0;ms<40000;ms+=20) {
+        const i=ms/interval;
+        const placement=Number.isInteger(i)&&i<copies ? place(i+1,i*offset) : null;
+        const tick=stepAreas(state,{receivers,placement,roll:(z,t,age)=>{
+          checks.push([ms,t.key,z.serial,age]);
+          return ms===2500 ? 99 : areaRoll(z,t,age);
+        }});
+        state=tick.state;
+        for(const batch of tick.pulses) hits.push([ms,batch.serial,batch.targets.map(t=>t.key)]);
+      }
+      return {checks,hits};
+    };
+    const single=replay(1,0);
+    assert.equal(single.checks.length,38);
+    assert.deepEqual(replay(20,0),single);
+    assert.deepEqual(replay(20,1),single);
+  });
+
+  test(id+' shares failed checks across movement and permits a new incarnation on its own schedule',()=>{
+    const checks=[],hits=[];
+    let state;
+    for(let ms=0;ms<=6500;ms+=20) {
+      const x=ms<3000?0:ms<3500?800:300;
+      const body={...target.body,left:x-10,right:x+10};
+      const receivers=[{...target,hitBoxes:[body,body]},
+        {...target,key:'respawn',spawnedAt:ms<3000?1:2,body},
+        {...target,key:'other',body:{...target.body,left:310,right:330}}];
+      const placement=ms===0?place(1):ms===1000?place(2,300):null;
+      const tick=stepAreas(state,{receivers,placement,roll:(z,t)=>{
+        checks.push([ms,t.key,z.serial]);
+        return ms===2500 ? 99 : 0;
+      }});
+      state=tick.state;
+      for(const b of tick.pulses) for(const t of b.targets) if(t.key===target.key)hits.push([ms,b.serial]);
+    }
+    assert.deepEqual(checks.filter(c=>c[1]==='arm'),[[2500,'arm',1],[4500,'arm',2],[6500,'arm',2]]);
+    for(const key of ['respawn','other'])assert.deepEqual(checks.filter(c=>c[1]===key&&c[0]>2500),
+      [[3500,key,2],[5500,key,2]]);
+    assert.deepEqual(hits,[[5500,2],[6500,2]]);
+  });
+
+  test(id+' overlapping floors keep independent targets and one shared check per monster',()=>{
+    const checks=[];
+    let state;
+    const upper={left:0,right:10,top:-310,bottom:-300},lower={...upper,top:0,bottom:10};
+    const receivers=[{key:'up',body:upper},{key:'down',body:lower},{key:'both',hitBoxes:[upper,lower]}];
+    for(let ms=0;ms<=5500;ms+=20) {
+      const placement=ms===0?place(1):ms===1000?place(2,0,-300):null;
+      state=stepAreas(state,{receivers,placement,roll:(z,t)=>{checks.push([ms,t.key]);return 0}}).state;
+    }
+    for(const key of ['up','down','both'])assert.deepEqual(checks.filter(c=>c[1]===key).map(c=>c[0]),
+      key==='up'?[3500,5500]:[2500,4500]);
+  });
+}
+
 test('each persistent cast has a stable lane and clock, without double ticking overlapping targets', () => {
   for (const id of ['2111003','12111005']) {
     const first = {...fog,id};

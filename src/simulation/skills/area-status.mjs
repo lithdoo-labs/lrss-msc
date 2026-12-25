@@ -19,6 +19,60 @@ function intersects({origin, spec}, target) {
 
 const eligible = (t, id) => !t.invincible && !t.fault && (!t.allowedSkills?.length || t.allowedSkills.includes(id));
 
+const index = (id, key) => id + ':' + key;
+
+// Cast order is stable even when presentation lanes are recycled.
+function coveringZone(zones, id, target) {
+  return zones.find(z => z.id === id && intersects(z, target));
+}
+
+// Zone deadlines admit new targets. After the first attempt, the target owns
+// the cadence, including misses and handoffs between staggered placements.
+// Keep the pending checks in deadline order and reuse them between events.
+function checkAreas(zones, pending, now, live, apply) {
+  if (!zones.length) return [];
+  const due = [];
+  for (const zone of zones) {
+    if (zone.ageMs !== zone.nextCheck) continue;
+    zone.nextCheck += CHECK_INTERVAL;
+    // The same skill has fixed bounds. An identical older rectangle already
+    // covers every candidate, so this cast cannot admit any new targets.
+    const first = zones.find(z => z.id === zone.id && z.origin.worldX === zone.origin.worldX &&
+      z.origin.worldY === zone.origin.worldY);
+    if (zone === first) due.push(zone);
+  }
+  if (!due.length && pending[0]?.atMs !== now) return pending;
+
+  const next = new Map();
+  function attempt(zone, target, slot) {
+    // Reserve the next opportunity even when this roll fails.
+    next.set(slot, {id:zone.id, key:target.key, spawnedAt:target.spawnedAt, atMs:now + CHECK_INTERVAL});
+    apply(zone, target, zone.ageMs, true);
+  }
+  for (const check of pending) {
+    if (check.atMs > now) next.set(index(check.id, check.key), check);
+  }
+  for (const check of pending) {
+    if (check.atMs > now) break;
+    const target = live.get(check.key);
+    if (!target || target.spawnedAt !== check.spawnedAt || !eligible(target, check.id)) continue;
+    const zone = coveringZone(zones, check.id, target);
+    if (zone) attempt(zone, target, index(check.id, check.key));
+  }
+  for (const zone of due) {
+    for (const target of live.values()) {
+      if (!intersects(zone, target) || !eligible(target, zone.id)) continue;
+      const slot = index(zone.id, target.key);
+      const scheduled = next.get(slot);
+      if (scheduled && scheduled.spawnedAt === target.spawnedAt) continue;
+      if (coveringZone(zones, zone.id, target) !== zone) continue;
+      if (scheduled) next.delete(slot); // New incarnation goes at the end.
+      attempt(zone, target, slot);
+    }
+  }
+  return [...next.values()];
+}
+
 // Receivers are live instances. Projectiles enter only after a positive direct hit.
 // At a shared deadline, pay the old tick before refreshing or expiring a status.
 export function stepAreas(previous, {receivers, placement, impacts = [], roll = areaRoll, delta = 20}) {
@@ -26,10 +80,12 @@ export function stepAreas(previous, {receivers, placement, impacts = [], roll = 
   if (!delta) return {state:previous, pulses:[]};
   const live = new Map(receivers.map(t => [t.key, t]));
   const zones = [];
+  const now = (previous?.elapsedMs ?? 0) + delta;
   for (const zone of previous?.zones ?? []) {
     const ageMs = zone.ageMs + delta;
     if (ageMs < zone.spec.durationMs) zones.push({...zone, ageMs});
   }
+  const expired = zones.length < (previous?.zones.length ?? 0);
   if (placement) {
     // Preserve each live instance's presentation lane across unrelated expiries.
     const used = new Set(zones.map(z => z.lane));
@@ -38,42 +94,53 @@ export function stepAreas(previous, {receivers, placement, impacts = [], roll = 
     zones.push({...placement, lane, ageMs:0, nextCheck:FIRST_CHECK});
   }
 
-  const statuses = new Map(), batches = new Map();
-  const index = (id, key) => id + ':' + key;
+  // Most simulation ticks only advance clocks. Build a status lookup only
+  // when a zone or projectile actually applies a status on this tick.
+  const statuses = [], batches = new Map();
+  let byTarget;
   for (const old of previous?.statuses ?? []) {
-    const {id, key, spawnedAt, serial} = old, target = live.get(key);
-    if (!target || target.spawnedAt !== spawnedAt || (old.fromZone && !zones.some(z => z.serial === serial && z.id === id))) continue;
+    const {id, key, spawnedAt} = old, target = live.get(key);
+    if (!target || target.spawnedAt !== spawnedAt) continue;
     const status = {...old, ageMs:old.ageMs + delta, remainingMs:old.remainingMs - delta};
+    if (expired && old.fromZone && !zones.some(z => z.serial === old.serial && z.id === id)) {
+      const source = coveringZone(zones, id, target);
+      if (!source) continue;
+      status.serial = source.serial;
+      status.origin = source.origin;
+      status.facing = source.facing;
+    }
     if (status.ageMs % PERIOD === 0 && eligible(target, id)) {
-      const batch = batches.get(serial) ?? {id, serial, facing:old.facing, origin:old.origin, targets:[]};
+      const {serial, origin, facing} = status;
+      const batch = batches.get(serial) ?? {id, serial, facing, origin, targets:[]};
       batch.targets.push({key, spawnedAt, distance:0});
       batches.set(serial, batch);
     }
-    statuses.set(index(id,key), status);
+    statuses.push(status);
   }
   function apply(source, target, check, fromZone) {
     const {id, serial, origin, facing, spec} = source;
-    if (!eligible(target,id) || roll(source,target,check) >= spec.chance) return;
+    if (roll(source,target,check) >= spec.chance) return;
+    byTarget ??= new Map(statuses.map(s => [index(s.id,s.key), s]));
     const slot = index(id,target.key);
-    const current = statuses.get(slot);
+    const current = byTarget.get(slot);
     const remainingMs = fromZone ? STATUS_MS : spec.durationMs;
     if (current) {
       current.remainingMs = remainingMs;
-      // Overlapping sources refresh a single status without restarting its damage clock.
+      // Refresh without restarting the damage clock.
       if (fromZone) Object.assign(current, {serial, origin, facing});
+    } else {
+      const status = {id, serial, origin, facing, fromZone, key:target.key,
+        spawnedAt:target.spawnedAt, ageMs:0, remainingMs};
+      statuses.push(status);
+      byTarget.set(slot, status);
     }
-    else statuses.set(slot, {id, serial, origin, facing, fromZone, key:target.key,
-      spawnedAt:target.spawnedAt, ageMs:0, remainingMs});
   }
-  for (const zone of zones) {
-    if (zone.ageMs !== zone.nextCheck) continue;
-    for (const target of live.values()) if (intersects(zone,target)) apply(zone,target,zone.ageMs,true);
-    zone.nextCheck += CHECK_INTERVAL;
-  }
+  const checks = checkAreas(zones, previous?.checks ?? [], now, live, apply);
   for (const hit of impacts) {
     const target = live.get(hit.key);
-    if (target && target.spawnedAt === hit.spawnedAt) apply(hit,target,0,false);
+    if (target && target.spawnedAt === hit.spawnedAt && eligible(target,hit.id)) apply(hit,target,0,false);
   }
-  const active = [...statuses.values()].filter(s => s.remainingMs > 0);
-  return {state:zones.length || active.length ? {zones, statuses:active} : null, pulses:[...batches.values()]};
+  const active = statuses.filter(s => s.remainingMs > 0);
+  return {state:zones.length || active.length ? {zones, statuses:active, checks, elapsedMs:now} : null,
+    pulses:[...batches.values()]};
 }

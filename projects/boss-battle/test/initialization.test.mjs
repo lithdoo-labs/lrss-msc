@@ -243,6 +243,30 @@ test('MG6 fixed zones settle live boss parts once per pulse through the configur
   }
 });
 
+test('a staggered area cannot give a boss part a second chance after a missed roll',()=>{
+  const body={left:-20,right:20,top:-50,bottom:0};
+  const part={key:'arm',active:true,alive:true,worldX:0,hitBoxes:[body,body],spawnedAt:1};
+  const combat=()=>({receivers:[part],evaluate:()=>4123});
+  for (const [role,id] of [['fire-poison','2111003'],['blaze-wizard','12111005']]) {
+    const entry=payload.content.find(e=>e.namespace==='struct.BossBattleLoadouts' && e.key===role);
+    const {set:{definitions}}=JSON.parse(Buffer.from(entry.body,'base64'));
+    const hits=[];
+    let state=initialSkills();
+    for(let ms=0;ms<=5500;ms+=20) {
+      if(ms===0 || ms===1500) state={...state,placement:{id,serial:ms===0?1:2,
+        origin:{worldX:ms===0?0:100,worldY:0},facing:'left',spec:{...definitions[id].zone,chance:ms===0?0:100}}};
+      if(ms===3800) Object.assign(body,{left:240,right:260});
+      state=advanceBossAreas(state,definitions,[],combat,1,ms,(next,request)=>{
+        hits.push([request.atMs,request.serial,request.targets.length]);
+        return next;
+      });
+      if(ms===4000) assert.equal(state.areas.statuses.length,0);
+    }
+    assert.deepEqual(hits,[[5500,2,1]]);
+    Object.assign(body,{left:-20,right:20});
+  }
+});
+
 test('062 boss projectile stays on a moving part and the summon waits for its own clock', () => {
   const load = role => JSON.parse(Buffer.from(payload.content.find(e =>
     e.namespace==='struct.BossBattleLoadouts' && e.key===role).body,'base64')).set.definitions;
