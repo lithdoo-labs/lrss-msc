@@ -178,11 +178,11 @@ BB 默认龙骑士，先换成拳手，因而比 WT 多一次交接。BB 另通�
 
 ## WT1 World Travel 三项配置
 
-正式 PWA 进入自由市场后，按 Start、Enter 或点击右上角按钮打开配置。角色行展示拳手实际装备、待机动作和三种形态的 8 个技能。WT1 初版仅允许拳手，WT2 已开放两种职业。[产品配置](../../projects/world-travel/systems/game-settings/settings.mjs)同时约束界面、存档恢复和子系统提交。无效职业回退为拳手，合法的移速和跳跃档位逐项恢复。
+正式 PWA 进入自由市场后，按 Start 或 Enter 后选择「游戏配置」，也可点击右上角按钮直接打开配置。角色行展示拳手实际装备、待机动作和三种形态的 8 个技能。WT1 初版仅允许拳手，WT2 已开放两种职业。[产品配置](../../projects/world-travel/systems/game-settings/settings.mjs)同时约束界面、存档恢复和子系统提交。无效职业回退为拳手，合法的移速和跳跃档位逐项恢复。
 
 ### 运行时与存档
 
-- [地图宿主](../../projects/world-travel/systems/adventure-map/subsystem.mjs)复用现有 Common Controls 的 Start 按下事件。仅在场景可操作时调用 `game-settings`，拒绝重复按下、嵌套打开和传送途中的请求。鼠标入口只接收本地图启动按钮的自定义事件。
+- [地图宿主](../../projects/world-travel/systems/adventure-map/subsystem.mjs)复用现有 Common Controls 的 Start 按下事件。仅在场景可操作时暂停并返回，由 [Base](../../projects/world-travel/systems/base/subsystem.mjs) 调用 `game-settings`。拒绝重复按下、嵌套打开和传送途中的请求。鼠标入口只接收本地图启动按钮的自定义事件。
 - [配置宿主](../../projects/world-travel/systems/game-settings/host.mjs)在启动时读取 `adventure-island:world-travel:settings:v1`。等待超时或读取失败时使用默认值，后到的回复不能覆盖运行中的角色。对话框打开期间停掉地图模拟，清除方向、跳跃边沿、连发和累计时间，关闭时重新设置时钟。取消或退出游戏时丢弃未完成的编辑。
 - 保存后以本次编辑结果更新待生效值。在自由市场内立即调用 `Handler.prepareAvatarConfiguration` 提交移动属性。在其他地图继续沿用当前值，成功提交返回市场的传送后才应用最后一次保存的选择。传送失败不会提前应用。所有档位从地图原始参数计算，变身、跨图和重新打开面板都不叠加倍率。
 

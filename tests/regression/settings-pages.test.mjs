@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import {getEventListeners} from 'node:events';
 import test from 'node:test';
 import {setImmediate as nextTurn} from 'node:timers/promises';
-import {createSettingsSubsystem} from '../../src/presentation/settings/subsystem.mjs';
-import {gameSettingPage} from '../../src/presentation/settings/game-setting-page.mjs';
 import travel from '../../projects/world-travel/systems/game-settings/subsystem.mjs';
 import battle from '../../projects/boss-battle/systems/game-settings/subsystem.mjs';
 import {createSettings as travelSettings, settings as wt} from '../../projects/world-travel/systems/game-settings/settings.mjs';
@@ -114,7 +112,8 @@ for (const [factory, model, panel, count] of [[travel, wt, travelPanel, 3], [bat
 
   test(model.tag + ' rejects unknown, unregistered and malformed calls before reading a preview', async () => {
     const h = harness(factory);
-    for (const key of ['basic', 'map-router', 'toString', '__proto__', 1, null, 'game-settings']) {
+    const unsupported = model === bb ? ['basic', 'map-router'] : [];
+    for (const key of [...unsupported, 'toString', '__proto__', 1, null, 'game-settings']) {
       const result = await h.call({...panel, key}).result;
       assert.equal(result.type, 'failed');
       assert.equal(result.error.code, 'UNKNOWN_SETTINGS_PAGE');
@@ -139,23 +138,33 @@ test('BB legacy calls preserve the original Frame, raw save and cancel until its
   h.clean(cancel.frame);
 });
 
-test('only the registered configuration page requests a preview, even across consecutive calls', async () => {
-  const factory = createSettingsSubsystem({channel: wt.channel, pages: {
-    'game-setting': gameSettingPage(wt),
-    example: () => ({tag: 'test-page', data: {}, onInput() {}, onEvent: () => ({key: 'cancel'})}),
-  }});
-  const h = harness(factory);
-  const other = h.call({key: 'example'});
+test('only the configuration page reads previews, even across consecutive WT calls', async () => {
+  const h = harness(travel);
+  const basic = h.call({key: 'basic'});
   await nextTurn();
+  assert.equal(h.domains[0].root.tag, 'wt-basic-menu');
+  h.send(wt.channel, 'basic.choose', {key: 'save'});
+  h.send(wt.channel, 'basic.choose', {key: 'map-router'});
+  assert.deepEqual(await basic.result, complete({key: 'map-router'}));
+  const map = h.call({key: 'map-router', mapId: market});
+  await nextTurn();
+  assert.equal(h.domains[1].root.tag, 'wt-map-router');
+  const press = (button, repeat = false) => h.send('controls.event', 'input.event', {button, action: 'down', repeat});
+  for (const key of ['start', 'south', 'right', 'left']) press(key);
+  press('rightBumper', true);
+  h.send(wt.channel, 'map.select', {id: 'unknown'});
+  assert.equal(h.events.length, 0);
+  for (const key of ['leftBumper', 'rightBumper', 'rightBumper']) press(key);
+  assert.deepEqual(h.events.map(e => e.data.selected), ['WorldMap040', 'WorldMap020', 'WorldMap030']);
+  assert.equal(h.domains.length, 2);
   assert.equal(h.reads.length, 0);
-  assert.equal(h.domains[0].root.tag, 'test-page');
-  h.send(wt.channel, 'close');
-  assert.deepEqual(await other.result, complete({key: 'cancel'}));
+  press('east');
+  assert.deepEqual(await map.result, complete({key: 'cancel'}));
   const next = h.call(keyed(travelPanel));
   await nextTurn();
   assert.equal(h.reads.length, 1);
-  assert.equal(h.domains[1].root.tag, wt.tag);
-  assert.notEqual(h.domains[0].root.key, h.domains[1].root.key);
+  assert.equal(h.domains[2].root.tag, wt.tag);
+  assert.equal(new Set(h.domains.map(d => d.root.key)).size, 3);
   h.send(wt.channel, 'settings.cancel');
   assert.deepEqual(await next.result, complete({key: 'cancel'}));
   h.clean(next.frame);

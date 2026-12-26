@@ -1,6 +1,6 @@
 # Start 菜单与地图会话 · M1–M7 实施计划
 
-**状态**　M1–M4 已通过验收，M5–M7 待实施。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
+**状态**　M1–M5 已通过验收，M6–M7 待实施。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
 
 | 阶段 | 交付结果 | 通过后可以验证 |
 | --- | --- | --- |
@@ -144,11 +144,23 @@
 
 **验收**
 
-- [ ] Start 后游戏暂停。两个大按钮在中央水平排列，左侧默认选中。左右定向选择，South 确认，East 取消。长按、双击及反复 Start 不会打开多个页面。
-- [ ] 基础菜单在目标页出现前释放焦点并退出。任一时刻最多一个菜单对话框。先后两次调用 Settings 之间地图保持暂停。关闭任意功能页直接恢复游戏。
-- [ ] 导航每次默认冰峰雪域。按 RB 依次经过时间停止之湖、时间塔最底层、水下世界，下一次回到冰峰雪域。LB 反向循环。点击任一标签时选中态和内容名称一致。无层级、无额外标签、无地图图片读取或地图 Canvas。
-- [ ] 宽屏及窄屏横向均核对配置和导航窗口的外框尺寸、遮罩、关闭入口及标签可见性。Tab 不换行、不裁掉当前标签，切换不改变窗口高度。点击后仍可用键盘和手柄。与全屏控制面板互斥。
-- [ ] 在自由市场和外图各完成一次配置保存、基础菜单取消和地图关闭。后两条路径没有配置提交、存档写入、角色重建或换图。核对 `npm run test:settings:browser --workspace adventure-island` 与新增的 `node --test projects/world-travel/test/game-menu.browser.test.mjs`。
+- [x] Start 后游戏暂停。两个大按钮在中央水平排列，左侧默认选中。左右定向选择，South 确认，East 取消。长按、双击及反复 Start 不会打开多个页面。
+- [x] 基础菜单在目标页出现前释放焦点并退出。任一时刻最多一个菜单对话框。先后两次调用 Settings 之间地图保持暂停。关闭任意功能页直接恢复游戏。
+- [x] 导航每次默认冰峰雪域。按 RB 依次经过时间停止之湖、时间塔最底层、水下世界，下一次回到冰峰雪域。LB 反向循环。点击任一标签时选中态和内容名称一致。无层级、无额外标签、无地图图片读取或地图 Canvas。
+- [x] 宽屏及窄屏横向均核对配置和导航窗口的外框尺寸、遮罩、关闭入口及标签可见性。Tab 不换行、不裁掉当前标签，切换不改变窗口高度。点击后仍可用键盘和手柄。与全屏控制面板互斥。
+- [x] 在自由市场和外图各完成一次配置保存、基础菜单取消和地图关闭。后两条路径没有配置提交、存档写入、角色重建或换图。核对 `npm run test:settings:browser --workspace adventure-island` 与新增的 `node --test projects/world-travel/test/game-menu.browser.test.mjs`。
+
+**M5 实测记录**　[WT 路由](../../projects/world-travel/systems/base/routes.mjs)已切到基础菜单。三个页面使用同一个 Settings 子系统和浏览器脚本。[基础菜单](../../projects/world-travel/systems/game-settings/basic/page.mjs)只返回选择结果。[地图导航](../../projects/world-travel/systems/game-settings/map-router/page.mjs)按[固定目录](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs)切换。两页沿用[共享模态样式](../../src/presentation/settings/modal-style.mjs)。
+
+| 验收项 | 实测结果 |
+| --- | --- |
+| 安装包与调用栈 | `npm run test:settings:browser --workspace adventure-island` 通过。Start 依次调用两个独立的 Settings Frame，调用之间回到同一 Base。栈深最多为 2，空中暂停期间坐标不变，恢复后继续落地。右上角直接打开原表单。 |
+| 菜单与输入 | `node --test projects/world-travel/test/game-menu.browser.test.mjs` 通过。两张场景的常规操作共创建 14 个 Settings Frame 和 14 个对话框实例。覆盖长按、双击、重复 Start、手柄、键盘、鼠标、触控、双向循环与重新打开。全屏控制面板与菜单在两种打开顺序下均互斥。渲染器重新插入同一节点时，保留当前选项、焦点和模态状态。 |
+| 窗口与内容 | 1000 × 720 视口下两个窗口均为 472 × 491，375 × 270 下均为 351 × 246。关闭按钮位置、遮罩与圆角一致。四项保持单行，当前标签完整可见，内容只有选中名称。页面测试确认两页内容读取次数均为 0。 |
+| 恢复与存档 | 在自由市场 `910000000`、天空之城 `200000000` 分别保存移速 110%、120%。每次保存各写入一次。取消基础菜单、East 退出导航和点击关闭都没有额外提交或写入。场景、角色节点和地图 ID 保持不变。 |
+| 附加回归 | 变身交接 2 项、双产品共存 1 项、调度与配置 47 项、角色预设 4 项、入口 15 项、迁移 177 项、运行时 610 项通过。 |
+
+WT 重新编译当前三个子系统和浏览器组件，校验并重新打包已验证的资源数据，未从 WZ 全量重建。BB 重新构建安装包。浏览器使用模拟标准手柄，未连接实体手柄。
 
 ## M6　Boss Battle 接入同一调度协议
 

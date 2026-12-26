@@ -1,3 +1,4 @@
+import {travelControls} from './travel-controls.mjs';
 import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,21 +15,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   const browser = await launchChromium();
   t.after(() => browser.close());
   const page = await browser.newPage({viewport: {width: 1000, height: 700}});
-  // Observe the pinned renderer's actual authority snapshots without changing
-  // the session, installation or worker executables.
-  await page.addInitScript(() => {
-    window.frameStacks = [];
-    const start = MessagePort.prototype.start;
-    MessagePort.prototype.start = function() {
-      this.addEventListener('message', ({data}) => {
-        if (typeof data !== 'string' || !data.includes('"dataAuthorities"')) return;
-        const message = JSON.parse(data);
-        const snapshot = (message.params ?? message.result)?.snapshot;
-        if (snapshot?.stack) window.frameStacks.push(snapshot.stack);
-      });
-      return start.call(this);
-    };
-  });
+  const {ready, button, hold, attachPad} = await travelControls(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => {
@@ -37,23 +24,13 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   const action = name => page.waitForFunction(name => document.querySelector('ms-avatar')?.getAttribute('action') === name,
     name, {timeout:5000});
   const panel = page.locator('wt-settings');
-  const ready = (id,timeout = 120000) => page.waitForFunction(id => {
-    const frame = document.querySelector('ms-viewport-frame')?.diagnostics();
-    return frame?.presentation?.state === 'ready' && frame.transition?.phase === 'idle' &&
-      document.querySelector('ms-scene-view')?._data.mapId === id;
-  }, id, {timeout});
-  const button = i => page.evaluate(async i => {
-    const b = navigator.getGamepads()[0].buttons[i];
-    for (const pressed of [true, false]) {
-      Object.assign(b, {pressed, touched: pressed, value: Number(pressed)});
-      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-    }
-  }, i);
-  const hold = (indices, pressed) => page.evaluate(async ({indices, pressed}) => {
-    const buttons = navigator.getGamepads()[0].buttons;
-    for (const i of indices) Object.assign(buttons[i], {pressed, touched: pressed, value: Number(pressed)});
-    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-  }, {indices, pressed});
+  const basic = page.locator('wt-basic-menu');
+  const enterForm = async delay => {
+    await page.keyboard.press('Enter', {delay});
+    await basic.locator('dialog[open]').waitFor();
+    await page.keyboard.press('KeyZ', {delay: 35});
+    await panel.locator('dialog[open]').waitFor();
+  };
   const open = async () => {
     await page.locator('wt-settings-launcher button').click();
     await panel.locator('dialog[open]').waitFor();
@@ -78,14 +55,11 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await page.evaluate(() => {
     localStorage.setItem('adventure-island:boss-battle:settings:v1', 'untouched');
   });
-  const attachPad = () => page.evaluate(() => {
-    const pad = {connected: true, mapping: 'standard', index: 0, id: 'Travel', axes: [0,0,0,0],
-      buttons: Array.from({length: 17}, () => ({pressed: false, touched: false, value: 0}))};
-    Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
-  });
   await attachPad();
   await page.waitForTimeout(200);
   await button(9);
+  await basic.locator('dialog[open]').waitFor();
+  await button(0);
   await panel.locator('ms-avatar[data-render-state=ready]').waitFor({state: 'attached'});
   assert.equal(await panel.locator('.skill canvas').count(), 8);
   assert.equal(await panel.locator('section').count(), 3);
@@ -106,12 +80,14 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await ready(market);
   const stacks = await page.evaluate(() => window.frameStacks);
   const changes = stacks.filter((stack, i) => stack.length && stack.at(-1).frameId !== stacks[i-1]?.at(-1)?.frameId);
-  assert.deepEqual(changes.slice(-5).map(stack => stack.map(frame => frame.subsystemKey)), [
-    ['base', 'adventure-map'], ['base'], ['base', 'game-settings'], ['base'], ['base', 'adventure-map'],
+  assert.deepEqual(changes.slice(-7).map(stack => stack.map(frame => frame.subsystemKey)), [
+    ['base', 'adventure-map'], ['base'], ['base', 'game-settings'], ['base'],
+    ['base', 'game-settings'], ['base'], ['base', 'adventure-map'],
   ]);
   assert.ok(stacks.every(stack => stack.length <= 2));
-  assert.equal(changes.at(-5)[0].frameId, changes.at(-1)[0].frameId);
-  assert.notEqual(changes.at(-5)[1].frameId, changes.at(-1)[1].frameId);
+  assert.notEqual(changes.at(-5)[1].frameId, changes.at(-3)[1].frameId);
+  assert.equal(changes.at(-7)[0].frameId, changes.at(-1)[0].frameId);
+  assert.notEqual(changes.at(-7)[1].frameId, changes.at(-1)[1].frameId);
   await open();
   assert.deepEqual(await state(), {market: true, active: maximum, values: maximum});
   assert.equal(await panel.locator('header .notice').isVisible(), false);
@@ -134,7 +110,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   } finally { await hold(held, false); }
   const panels = await page.evaluate(() => window.frameStacks.flat()
     .filter(f => f.subsystemKey === 'game-settings').map(f => f.frameId));
-  assert.equal(new Set(panels).size, 3, 'one settings Frame per Start or launcher click');
+  assert.equal(new Set(panels).size, 4, 'one chooser, one form and two direct launcher calls');
 
   for (const [key, pose, id] of [[4,'swingP1',1311003], [5,'burster2',1311001], [1,'rush',1321003], [3,'alert3',1311006]]) {
     await button(key);
@@ -151,8 +127,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await button(0);
   await page.waitForFunction(y => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-y')) < y - 95,
     ground, {timeout: 5000});
-  await page.keyboard.press('Enter', {delay: 35});
-  await panel.locator('dialog[open]').waitFor();
+  await enterForm(35);
   const airborne = await pos();
   assert.ok(airborne[1] < ground);
   await page.waitForTimeout(850);
@@ -168,8 +143,7 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await page.keyboard.press('ArrowUp', {delay: 40});
   await ready('200000000');
   await action('stand2');
-  await page.keyboard.press('Enter', {delay: 50});
-  await panel.locator('dialog[open]').waitFor();
+  await enterForm(50);
   await panel.locator('section').first().locator('.next').click();
   await panel.locator('section').nth(1).locator('.prev').click();
   const notice = panel.locator('header h2 + .notice');

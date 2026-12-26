@@ -1,36 +1,19 @@
 import {previewStyle, showLoadout} from './loadout-preview.mjs';
 
-const controlsDialog = 'dialog[data-game-controls-fullscreen-overlay]';
-const chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-const sliders = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>';
-const base = `
-  :host{font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:#f5f7fc;user-select:none}
-  *{box-sizing:border-box}
-  svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  button{display:grid;place-items:center;color:inherit;background:transparent;border:0;padding:0;
-    width:36px;height:36px;border-radius:10px;cursor:pointer;touch-action:manipulation}
-  button:hover{color:#74e6c9;background:#74e6c91a}
-  button:active{background:#74e6c932}
-`;
+import {base, modalStyle, closeIcon, sliders, controlsDialog} from './modal-style.mjs';
 
+const chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const template = document.createElement('template');
 template.innerHTML = `
   <style>${base}
+    ${modalStyle}
     ${previewStyle}
-    dialog{width:min(472px,100% - 24px);max-width:none;max-height:calc(100dvh - 24px);padding:0;
-      background:#181e29;color:inherit;font:inherit;border:1px solid #343e50;border-radius:20px;
-      box-shadow:0 18px 60px #0006;color-scheme:dark;overflow:hidden}
-    dialog[open]{display:flex;flex-direction:column}
-    dialog::backdrop{background:#040810c2;backdrop-filter:blur(6px)}
-    header,footer,.line,.title,.selector,.keys{display:flex;align-items:center}
-    footer,.line{justify-content:space-between}
-    header{padding:17px 17px 8px 24px;gap:10px}
-    h2{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:650;margin:0;flex:none}
+    .line,.title,.selector{display:flex;align-items:center}
+    .line{justify-content:space-between}
     h2 svg,.selected .line{color:#74e6c9}
     small{font-size:12px;font-weight:400;color:#acb9cb;margin-left:6px}
     .notice{color:#74e6c9;font-size:14px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
     .notice:empty{display:none}
-    header button{color:#b3bdd1;margin-left:auto;flex:none}
     form{padding:0 22px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#435169 transparent}
     section+section,footer{border-top:1px solid #303946}
     .line{min-height:62px;font-size:16px;font-weight:600}
@@ -50,24 +33,21 @@ template.innerHTML = `
     dl:empty,small:empty{display:none}
     dt{color:#b5c1d4}
     dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-    footer{margin:0 22px;padding:14px 0 17px;color:#acb9cb;font-size:13px;flex-wrap:wrap;gap:6px 12px}
-    .keys{gap:5px}
-    kbd{font:600 12px/1.5 system-ui;color:#e5edf7;padding:1px 6px;background:#293243;border-radius:5px}
     @media(max-height:450px),(max-width:375px){
-      header{padding:6px 8px 2px 14px} h2{font-size:18px} .notice{font-size:12px}
-      form{padding:0 12px} footer{margin:0 12px;padding:7px 0;font-size:12px;gap:3px 6px}
+      .notice{font-size:12px}
+      form{padding:0 12px}
       .line{min-height:46px;font-size:15px} p{margin:0 0 10px 22px;font-size:13px}
       .value{min-width:3.6em} .title{gap:3px}
       dl{gap:2px 8px;margin:0 5px 10px 22px;font-size:13px}
     }
-    @media(max-height:240px){footer .keys:first-child{display:none} header{padding-block:0} footer{padding-block:2px}}
+    @media(max-height:240px){footer .keys:first-child{display:none}}
     @media(prefers-reduced-motion:reduce){.title svg,.details{transition:none}}
   </style>
   <dialog aria-labelledby="heading" aria-modal="true">
     <header>
       <h2 id="heading">${sliders}游戏配置</h2>
       <span class="notice" role="status"></span>
-      <button type="button" tabindex="-1" aria-label="关闭并保存"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+      <button type="button" tabindex="-1" aria-label="关闭并保存">${closeIcon}</button>
     </header>
     <form></form>
     <footer>
@@ -76,7 +56,8 @@ template.innerHTML = `
     </footer>
   </dialog>`;
 
-export function registerGameSettings({tag, channel, storageKey, knownSettings, validSettings}) {
+export function registerGameSettings({tag, channel, storageKey, knownSettings, validSettings},
+  {launcherTitle = '游戏配置 · Start / Enter'} = {}) {
   const routing = {broadcast: 'top-frame', channel};
   class SettingsLauncher extends HTMLElement {
     constructor() {
@@ -89,9 +70,10 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
           output:not(:empty){position:absolute;right:0;top:44px;width:max-content;max-width:80vw;
             background:#181e29;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px #0005}
         </style>
-        <button type="button" tabindex="-1" aria-label="游戏配置" title="游戏配置 · Start / Enter">${sliders}</button>
+        <button type="button" tabindex="-1" aria-label="游戏配置">${sliders}</button>
         <output role="status"></output>`;
       const button = this.shadowRoot.querySelector('button');
+      button.title = launcherTitle;
       button.onmousedown = event => event.preventDefault();
       button.onclick = () => {
         button.blur();

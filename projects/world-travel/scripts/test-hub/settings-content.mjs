@@ -97,6 +97,10 @@ export async function verifyTravelSettings(payload, root) {
   const {baseSource, source, body} = await compile(root);
   assert.equal(payload.executables.find(e => e.logicalModule === baseModule).source, baseSource);
   assert.equal(payload.executables.find(e => e.logicalModule === logicalModule).source, source);
+  const browser = Buffer.from(body, 'base64').toString('utf8');
+  for (const tag of [settings.tag, 'wt-basic-menu', 'wt-map-router']) {
+    assert.ok(source.includes(tag) && browser.includes(tag), 'Missing settings page or component ' + tag);
+  }
   assert.equal(payload.presentation.scripts.filter(s => s.key === script).length, 1);
   const index = new Map(payload.content.map(e => [e.namespace + '/' + e.key, e]));
   assert.equal(index.get('resource.Presentation/' + script).body, body);

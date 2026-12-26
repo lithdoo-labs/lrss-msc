@@ -1,6 +1,6 @@
 # 双产品游戏流程设计 · Start、地图暂停与菜单
 
-**状态**　M4 已完成 Settings 页面分发。WT 和 BB 当前只注册 `game-setting`。WT 由 Base 调度，BB 暂时兼容地图直接调用配置的旧协议。M5 再启用 WT 的 `basic` 与 `map-router`。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
+**状态**　M5 已完成。WT 由 Base 调度基础菜单、配置和地图导航，右上角按钮直达配置。BB 只注册 `game-setting`，M6 之前仍由地图直接调用配置。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
 
 World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下一次调用，地图子系统保留游戏世界，`game-settings` 每次只打开一个页面。**按 Start 后，地图先暂停，再结束当前 Frame。恢复时，新 Frame 接回原有游戏世界。**
 
@@ -11,7 +11,7 @@ World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下�
 | 设备与入口 | [WT Base](../../projects/world-travel/systems/base/subsystem.mjs) 已接入共享循环，[BB Base](../../projects/boss-battle/systems/base/subsystem.mjs) 仍调用一次地图后返回 | 每次游戏启动只创建一个 `game-controls-input`。Base 循环处理调用结果，游戏结束才释放输入组件 |
 | 地图 | [WT 地图](../../projects/world-travel/systems/adventure-map/subsystem.mjs) 跨 Frame 保留会话，[BB 地图](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 仍在 `frame()` 内创建世界并在 `finally` 中销毁 | 地图 Runtime 持有游戏会话。每次 `frame()` 仅绑定本次操作所需的资源 |
 | 配置 | [WT 配置宿主](../../projects/world-travel/systems/game-settings/host.mjs) 提供快照、保存和生效逻辑。BB 地图中的 `openSettings()` 仍直接调用配置页 | 地图提供配置快照，恢复时接收并校验修改。Base 负责调用页面 |
-| 窗口 | [共享配置子系统](../../src/presentation/settings/subsystem.mjs) 按产品注册表选择页面，当前只有[游戏配置页](../../src/presentation/settings/game-setting-page.mjs) | WT 增加基础菜单和地图导航。只有 `game-setting` 读取预览并提交配置 |
+| 窗口 | [共享配置子系统](../../src/presentation/settings/subsystem.mjs) 按产品注册表选择页面。WT 已注册三个页面，BB 只注册[游戏配置页](../../src/presentation/settings/game-setting-page.mjs) | 只有 `game-setting` 读取预览并提交配置 |
 
 正式调用栈只有两层。下表按时间从左向右列出各次栈顶调用。两次调用之间先回到同一个 Base Frame。
 
@@ -40,7 +40,7 @@ World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下�
 - `context` 只在一次暂停期间有效。`mapId` 沿用场景 ID 字符串。`context.settings` 携带 `market`、`values`、`active` 和产品附加数据，如 BB 的 `zakum`。`values` 是已保存值，`active` 反映当前实际生效值。只传可序列化的普通数据，Handler、资源、DOM 和回调全部留在原模块。
 - Base 根据**当前调用来源、产品和返回 key** 选择下一步。WT 的 `start` 进入 `basic`，BB 的 `start` 进入 `game-setting`。WT 基础菜单只将选中的页面名返回 Base，后者使用本次地图快照构造页面参数。Base 不把任意返回字符串直接当子系统名。
 - `save` 只允许来自配置页。Base 只转交一次 `values`。所有用户取消和导航关闭均走无配置的 `resume`。提交或取消后丢弃本次快照，下次 Start 重新获取。
-- 右上角现有配置按钮暂保留直达配置。建议在同一 `start` 结果的 `context` 上增加可选 `entry:'launcher'`，由 Base 识别来源。普通 Start 不传此字段。WT 纯触屏通过该快捷按钮仍只进入配置，是否改成统一菜单入口单独决定。
+- WT 右上角配置按钮直达配置。地图在 `start` 结果的 `context` 上附带 `entry:'launcher'`，由 Base 识别来源。普通 Start 不传此字段。
 
 ### 终止、错误与重入
 
@@ -96,9 +96,9 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 
 | 页面 | 表现组件 | 输入与显示 |
 | --- | --- | --- |
-| `basic`，仅 WT | 新增 `wt-basic-menu` | 屏幕中央并排两个大按钮。默认选中左侧「游戏配置」，右侧「地图导航」。左、右直接选择，South 确定，East 取消。点击按钮直接确认 |
+| `basic`，仅 WT | [`wt-basic-menu`](../../projects/world-travel/systems/game-settings/basic/basic-menu.browser.mjs) | 屏幕中央并排两个大按钮。默认选中左侧「游戏配置」，右侧「地图导航」。左、右直接选择，South 确定，East 取消。点击按钮直接确认 |
 | `game-setting`，两产品 | 复用 `wt-settings`、`bb-settings` | 保留预览、字段、焦点、保存提示及关闭行为。上下选项、左右调整、Start 保存并关闭。沿用原配置页的关闭按钮、遮罩及 Esc 语义 |
-| `map-router`，仅 WT | 新增 `wt-map-router` | 单行平级 Tab。LB 上一张，RB 下一张，首尾循环。点击切换，East 或关闭按钮直接恢复游戏。方向键和 South 预留 |
+| `map-router`，仅 WT | [`wt-map-router`](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) | 单行平级 Tab。LB 上一张，RB 下一张，首尾循环。点击切换，East 或关闭按钮直接恢复游戏。方向键和 South 预留 |
 
 基础菜单及导航忽略额外 Start 和按键重复。默认键盘对应 Enter、方向键、Z、X、Q、E，使用现有逻辑按键映射。新窗口遵循现有全屏控制面板互斥和焦点处理。注意原生按钮获得焦点可能让键盘采集暂停，实际验收需要混用点击和键盘。
 

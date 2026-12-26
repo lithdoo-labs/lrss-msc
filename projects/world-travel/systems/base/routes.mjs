@@ -8,8 +8,3 @@ export const routes = Object.freeze({
   validSettings: settings.validSettings,
   validDetails: details => Object.keys(details).length === 0,
 });
-
-// Until the chooser and map page ship, expose only the installed form.
-export const settingsRoutes = Object.freeze({
-  ...routes, start: 'game-setting', pages: Object.freeze(['game-setting']),
-});

@@ -640,7 +640,7 @@ test('two-subsystem packages never request a menu, even on Start', async t => {
   assert.ok(h.domains.every(d => d.closeCount === 1));
 });
 
-test('full WT Base keeps one producer while Start and launcher call the installed form', async () => {
+test('full WT Base keeps one producer while Start opens the chooser and launcher skips it', async () => {
   const render = createDomainHarness();
   const frame = createFrame({params: {settings: true, mapStateCache: {maxInactiveMaps: 2}}});
   const values = {loadout: 'brawler', speed: 100, jump: 100};
@@ -648,7 +648,7 @@ test('full WT Base keeps one producer while Start and launcher call the installe
   const context = {mapId: '222010001', settings};
   const saved = {...values, speed: 110};
   const calls = [], results = [
-    {key: 'start', context}, {key: 'save', values: saved},
+    {key: 'start', context}, {key: 'game-setting'}, {key: 'save', values: saved},
     {key: 'start', context: {...context, entry: 'launcher'}}, {key: 'cancel'},
   ];
   frame.call = async (key, params) => {
@@ -660,7 +660,7 @@ test('full WT Base keeps one producer while Start and launcher call the installe
   assert.deepEqual(await baseSubsystem(render).frame(frame), {type: 'cancelled'});
   const form = ['game-settings', {key: 'game-setting', ...settings}];
   assert.deepEqual(calls, [
-    ['adventure-map', {...frame.params, key: 'initial'}], form,
+    ['adventure-map', {...frame.params, key: 'initial'}], ['game-settings', {key: 'basic'}], form,
     ['adventure-map', {key: 'resume', settings: {values: saved}}], form,
     ['adventure-map', {key: 'resume'}],
   ]);
