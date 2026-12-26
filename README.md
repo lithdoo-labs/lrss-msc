@@ -27,7 +27,7 @@
 
 ## 构建与运行
 
-从仓库根目录执行。完整构建需要 Git LFS 中的 11 份 WZ、Python 依赖、zlib-ng 和固定版本的 wz-python 检出目录。`WZ_PYTHON_CHECKOUT` 指向该检出目录。具体版本、校验方法与环境变量见[双产品工作流](.github/workflows/pwa-ci.yml)。
+从仓库根目录执行。完整构建需要双产品工作流列出的 Git LFS WZ 文件、Python 依赖、zlib-ng 和固定版本的 wz-python 检出目录。`WZ_PYTHON_CHECKOUT` 指向该检出目录。具体版本、校验方法与环境变量见[双产品工作流](.github/workflows/pwa-ci.yml)。
 
 ```powershell
 npm ci
@@ -52,8 +52,12 @@ npm run test:presentation
 npm run test:simulation
 npm run test:host:traces
 npm run pwa:verify
+npm run test:products
+npm run test:menu:browser
 node tools/verification/compare-original-game.mjs
 ```
+
+正式包构建后，`npm run test:menu:browser` 验证 WT 菜单、BB 配置恢复以及两款游戏各 100 次暂停恢复。逐轮计数写入 `.work/pages/*-menu.json`。验收范围和实测结果见 [Start 菜单与地图会话](docs/acceptance/evidence/game-flow-m7.md)。
 
 最后一条会以相同原内容分别运行冻结的修复前代码和当前代码，执行真实浏览器安装、NPC、城市往返、Retry 和技能后保持方向键的对照。证据写入 `.work/original-new-comparison/`。原历史测试入口仍为 `npm test`。`npm run test:delivery` 用于 `design/lrss-msc` 分支的历史复验。当前分支的分项检查见[验证与回滚](docs/architecture/core-layout.md#验证与回滚)，DR-07 的原包输入与历史例外见[最终报告](lrss-msc/DELIVERY-ACCEPTANCE.md)。
 

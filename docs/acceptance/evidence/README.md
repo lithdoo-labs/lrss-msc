@@ -1,5 +1,7 @@
 # 验收证据索引
 
+[Start 菜单与地图会话 M7](game-flow-m7.md)记录双产品安装包、100 轮暂停恢复、暂停中退出和发布回归结果。
+
 [MG8 真机性能记录](../mg8-usb-performance.md)及[35 个 USB 采样窗口](mg8-usb-frames.csv)对应版本 `b8afbd68f`。
 
 本轮目录迁移的[最终验收记录](../m1-m8-acceptance.md)和[机器可读 CI 摘要](m1-m8-ci.json)记录提交身份、测试统计、补验及产物 SHA-256。

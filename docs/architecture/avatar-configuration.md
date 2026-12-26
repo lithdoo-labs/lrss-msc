@@ -41,7 +41,7 @@ speedOnly.cancel();
 
 World Travel 默认拳手，Boss Battle 默认龙骑士。两者使用相同的角色预设、移速 100/110/120/130/140 和跳跃 100/105/110/115/120/123，数值均为百分比。World Travel 只展示三项，独立存储于 `adventure-island:world-travel:settings:v1`。扎昆和蝙蝠魔参数保留在 BB。
 
-1. Start 打开配置子系统。沿用现有 controls 自定义事件，暂停模拟和输入，关闭时清理方向、跳跃、连发和时间累积。面板复用折叠、滚动、角色动画和技能图标预览。
+1. 按 Start 或 Enter 时，地图暂停并把当前配置快照交给 Base。World Travel 先显示基础菜单，在左侧选择「游戏配置」并按 South（Z）确认。Boss Battle 直接进入配置。两款游戏右上角按钮均直达配置。退出面板直接恢复原地图。详见[调用栈与会话](game-flow.md)。
 2. 关闭面板保存选择。当前在自由市场 `910000000` 时立即准备，否则在下次到达自由市场时准备。保存值属于游戏，当前生效值由 Avatar 提供。不要把离开旧地图前准备的候选带到新地图提交。
 3. 只改属性时从原始地图物理参数计算 walkSpeed 和 jumpSpeed，分别乘以 speed / 100 和 jump / 100。换图从新地图基值重算。临时减速、技能位移和特殊地形仍走原逻辑。PWA、逻辑宿主及查询使用同一计算。
 4. 切换角色时先准备外观、基础动作、碰撞、技能和攻击计划，再统一发布。准备失败保留原配置和角色，允许重试。成功时清理旧施法、变身和连发，保留当前地图、位置、朝向、NPC 和怪物。跨图使用当前预设，避免目标地图的默认角色覆盖玩家。
@@ -211,7 +211,7 @@ npm run test:avatar-presets --workspace adventure-island
 | [Boss Battle](../../projects/boss-battle/systems/game-settings/settings.mjs) | 龙骑士 | `bb-settings`，另加扎昆血量、蝙蝠魔数量 | `boss.settings` | `struct.BossBattleLoadouts/preview` |
 | [World Travel](../../projects/world-travel/systems/game-settings/settings.mjs) | 拳手 | `wt-settings`，仅三项 | `travel.settings` | `struct.AdventureLoadouts/preview` |
 
-两个产品分别注册[弹窗和启动按钮](../../src/presentation/settings/game-settings.browser.mjs)，使用各自的存档键。[子系统](../../src/presentation/settings/subsystem.mjs)通过 Common Controls 接收按下事件，过滤重复输入，再向面板发送 `navigate`。鼠标操作和手柄导航共用选项切换、折叠和滚动逻辑。面板失焦或关闭时释放[待机预览和图标](../../src/presentation/settings/loadout-preview.mjs)。地图的暂停、恢复和角色提交由各产品管理。
+两款游戏均由 Base 调用 `game-settings` 的 `game-setting` 页。只有该页读取职业预览并返回配置值。WT 取消基础菜单或关闭地图导航时不写入配置。两个产品分别注册[弹窗和启动按钮](../../src/presentation/settings/game-settings.browser.mjs)，使用各自的存档键。[子系统](../../src/presentation/settings/subsystem.mjs)通过 Common Controls 接收按下事件，过滤重复输入，再向面板发送 `navigate`。鼠标操作和手柄导航共用选项切换、折叠和滚动逻辑。面板失焦或关闭时释放[待机预览和图标](../../src/presentation/settings/loadout-preview.mjs)。地图的暂停、恢复和角色提交由各产品管理。
 
 ### 独立构建
 

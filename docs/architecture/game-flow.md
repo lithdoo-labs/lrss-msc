@@ -1,6 +1,6 @@
 # 双产品游戏流程设计 · Start、地图暂停与菜单
 
-**状态**　M6 已完成。两款产品都由 Base 调度地图和 Settings。WT 的 Start 打开基础菜单，右上角按钮直达配置。BB 只注册 `game-setting`，两个入口都直达配置。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
+**状态**　M1–M7 已完成[本地验收](../acceptance/evidence/game-flow-m7.md)。两款产品都由 Base 调度地图和 Settings。WT 的 Start 打开基础菜单，右上角按钮直达配置。BB 只注册 `game-setting`，两个入口都直达配置。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
 
 World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下一次调用，地图子系统保留游戏世界，`game-settings` 每次只打开一个页面。**按 Start 后，地图先暂停，再结束当前 Frame。恢复时，新 Frame 接回原有游戏世界。**
 

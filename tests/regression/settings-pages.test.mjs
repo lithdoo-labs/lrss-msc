@@ -208,3 +208,35 @@ for (const reason of ['abort', 'shutdown', 'failed']) {
     h.clean(run.frame);
   });
 }
+
+for (const [factory, model, panel] of [[battle, bb, battlePanel], [travel, wt, travelPanel]]) {
+  test(model.tag + ' releases page listeners, domains and preview leases across 100 pauses and shutdown', async t => {
+    const h = harness(factory);
+    async function page(params, event, data, expected) {
+      const run = h.call(params);
+      await nextTurn();
+      assert.equal(h.listeners.filter(l => !l.closes).length, 2);
+      assert.equal(h.domains.filter(d => !d.closes).length, 1);
+      h.send(model.channel, event, data);
+      assert.deepEqual(await run.result, complete(expected));
+      h.clean(run.frame);
+    }
+    for (let i = 0; i < 100; i++) {
+      const key = model === bb ? 'game-setting' : ['game-setting', 'map-router', 'cancel'][i % 3];
+      if (model === wt) {
+        await page({key: 'basic'}, key === 'cancel' ? 'settings.cancel' : 'basic.choose', {key}, {key});
+      }
+      if (key === 'game-setting') {
+        await page(keyed(panel), 'settings.save', {values: panel.values}, {key: 'save', values: panel.values});
+      } else if (key === 'map-router') {
+        await page({key, mapId: market}, 'settings.cancel', {}, {key: 'cancel'});
+      }
+    }
+    t.diagnostic(JSON.stringify({pages: h.domains.length, listenersClosed: h.listeners.length, reads: h.reads.length}));
+    const pending = h.call(keyed(panel));
+    await nextTurn();
+    h.session.abort();
+    assert.deepEqual(await pending.result, {type: 'cancelled'});
+    h.clean(pending.frame);
+  });
+}

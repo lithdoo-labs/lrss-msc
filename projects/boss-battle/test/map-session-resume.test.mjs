@@ -61,8 +61,16 @@ function harness(t, x = 520) {
       },
       async resource(db, namespace, key) { return resources.get(namespace + '/' + key); },
     },
-    viewport: {current: {width: 1000, height: 700}, subscribe(fn) { viewport = fn; return () => { viewport = null; }; }},
-    events: {subscribe(channels, fn) { receive = fn; return {close() { receive = null; }}; }},
+    viewport: {current: {width: 1000, height: 700}, subscribe(fn) {
+      assert.ok(!viewport, 'duplicate viewport subscription');
+      viewport = fn;
+      return () => { viewport = null; };
+    }},
+    events: {subscribe(channels, fn) {
+      assert.ok(!receive, 'duplicate scene subscription');
+      receive = fn;
+      return {close() { receive = null; }};
+    }},
     presentationEvents: {createListener() {
       const handlers = new Map();
       listeners.add(handlers);
@@ -164,6 +172,11 @@ function harness(t, x = 520) {
     assert.equal(getEventListeners(owner.signal, 'abort').length, 0);
   }
   return {enter, pause, press, advance, travel, shutdown, events, reads, call, owner,
+    counts: () => ({
+      consumers: [...listeners].filter(l => l.has('controls.event')).length,
+      listeners: listeners.size, subscriptions: Number(!!receive), viewport: Number(!!viewport),
+      domains: domains.filter(d => !d.closes).length, timers: timers.size,
+    }),
     delayRead(key) {
       pending = {key, started: Promise.withResolvers(), release: Promise.withResolvers()};
       return pending;
@@ -331,4 +344,23 @@ test('session shutdown cancels a post-resume portal read and ignores a late resu
   assert.equal(h.scene, original);
   assert.equal(h.arrivals, 1);
   await h.shutdown();
+});
+
+test('100 Battle resumes keep one map input and a fixed set of subscriptions and domains', async t => {
+  const h = harness(t);
+  let run = await h.enter();
+  const first = h.counts();
+  assert.equal(first.consumers, 1);
+  for (let i = 0; i < 100; i++) {
+    h.advance(20);
+    const before = h.state;
+    const {values} = await h.pause(run, MARKET);
+    run = await h.enter({...resume, settings: {values}});
+    assert.equal(h.state, before);
+    assert.deepEqual(h.counts(), first);
+  }
+  t.diagnostic(JSON.stringify({first, last: h.counts()}));
+  await h.pause(run, MARKET);
+  await h.shutdown();
+  assert.ok(Object.values(h.counts()).every(n => n === 0));
 });

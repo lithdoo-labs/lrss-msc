@@ -392,3 +392,32 @@ test('a fatal viewport error while paused is reported before attaching a new Fra
   assert.equal(h.viewport.unsubscribeCount, 1);
   await h.assertDisposed();
 });
+
+test('100 Travel resumes keep one map input and a fixed set of subscriptions and domains', async t => {
+  const h = harness(t);
+  let run = await h.enter();
+  openContactGate(h);
+  const counts = () => ({
+    consumers: h.eventsHarness.listeners.filter(l => !l.closed && l.channels.includes('controls.event')).length,
+    listeners: h.eventsHarness.listeners.filter(l => !l.closed).length,
+    subscriptions: h.sessionHarness.listeners.filter(l => !l.closed).length,
+    viewport: h.viewport.listenerCount,
+    domains: h.domains.filter(d => !d.closed).length,
+    timers: h.clock.timers,
+  });
+  const first = counts();
+  assert.equal(first.consumers, 1);
+  assert.equal(first.timers, 1);
+  for (let i = 0; i < 100; i++) {
+    h.clock.advance(20);
+    const before = await h.pause(run);
+    run = await h.enter(resume);
+    assert.deepEqual(mapFrameSnapshot(run.frame), before);
+    assert.deepEqual(counts(), first);
+  }
+  t.diagnostic(JSON.stringify({first, last: counts()}));
+  await h.pause(run);
+  h.scope.abort();
+  await h.assertDisposed();
+  assert.ok(Object.values(counts()).every(n => n === 0));
+});

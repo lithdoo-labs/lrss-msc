@@ -4,11 +4,11 @@
 
 2026-12-21 · 移动属性扩展基于 `main` 的 `ef98db90d`。BB5.1 至 BB5.5 已接入配置面板、Boss 参数、角色预览、拳手战斗和离线恢复。BB5.6 增加移动属性预览与保存，BB5.7 已接入角色运动。第 6 节说明保存与恢复规则，第 7 节记录计划和实测结果。
 
-**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。两套职业都可以挑战蝙蝠魔和扎昆。切换角色时同步更新待机动画、技能图标与按键，关闭面板后按所在地图决定何时换装。
+**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。五种职业共用面板和预览。切换角色时同步更新待机动画、技能图标与按键，关闭面板后按所在地图决定何时换装。
 
 ## 1. 玩家操作
 
-按 Start 暂停当前地图模拟，保留画面并打开配置。上下选择表单项，左右调整当前值。编辑期间只更新面板预览，关闭时保存选择。
+按 Start、Enter 或点击右上角按钮，直接打开原配置表单。BB 只注册 `game-setting` 页。上下选择表单项，左右调整当前值。编辑期间只更新面板预览。按 Start、Enter 或点击关闭按钮保存并返回原地图。与 World Travel 的入口差异见[双产品调用栈](game-flow.md)。
 
 **五项配置统一在自由市场（地图 `910000000`）生效。** 任何可操作的地图都能打开面板。只调整移动速度和跳跃力时，当前角色无需重新加载。
 

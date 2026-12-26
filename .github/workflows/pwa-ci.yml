@@ -186,6 +186,7 @@ jobs:
         run: |
           npm run check:components
           node --test tests/delivery/travel-cache.test.mjs tests/delivery/delivery-contracts.test.mjs
+          node --test projects/world-travel/test/map-session-resume.test.mjs projects/boss-battle/test/map-session-resume.test.mjs
           node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs tests/delivery/pages-assembly.test.mjs tests/delivery/source-test-proof.test.mjs
       - name: Shared structure, build inputs and public contracts
         if: env.FAST_DELIVERY != 'true'
@@ -302,6 +303,7 @@ jobs:
           node --test projects/boss-battle/test/browser.test.mjs
           node --test projects/boss-battle/test/settings.browser.test.mjs
           node --test projects/world-travel/test/settings.browser.test.mjs
+          npm run test:menu:browser
           node --test tests/integration/morph-handoff.browser.test.mjs
           node tools/testing/test-pwa.mjs
       - name: Dual-product isolation and installation retry
@@ -317,6 +319,7 @@ jobs:
           include-hidden-files: true
           path: |
             .work/pages/coexistence.json
+            .work/pages/*-menu.json
             .work/pages/*.png
             .work/pages/hub-soak.tap
             projects/boss-battle/.work/browser/

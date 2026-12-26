@@ -1,6 +1,6 @@
 # Start 菜单与地图会话 · M1–M7 实施计划
 
-**状态**　M1–M6 已通过验收，M7 待实施。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
+**状态**　M1–M7 已通过本地验收。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
 
 | 阶段 | 交付结果 | 通过后可以验证 |
 | --- | --- | --- |
@@ -203,10 +203,10 @@ BB 重新构建安装包。WT 复用已验证的资源，重新编译三个子�
 
 **验收**
 
-- [ ] 完整产品各三个注册项，WT 为 `base / adventure-map / game-settings`，BB 为 `base / boss-map / game-settings`。Game Entry、Launch Manifest 和实际 worker 模块一致。历史 WT 双子系统夹具仍可运行。
-- [ ] 两产品分别进行至少 100 次实际暂停恢复，WT 覆盖取消、导航、配置三条路径。比较第一轮和末轮正常游戏状态，设备生产者始终为 1，当前地图输入消费者为 1，菜单窗口和页面监听均回到 0。存活计时器、订阅、场景域与资源计数不随循环增长。暂停中退出后确认会话资源全部释放。
-- [ ] 通过冷启动、离线刷新、同源双产品交替使用、换图往返、变身后配置、长按退出及暂停期间终止测试。出现跳过或设备不可用时标为未验证，不能据此报告通过。
-- [ ] 按仓库 [README](../../README.md) 准备固定框架和构建依赖后，从仓库根目录执行下列回归。各阶段新增测试若尚未由下列命令覆盖，另行逐项执行。
+- [x] 完整产品各三个注册项，WT 为 `base / adventure-map / game-settings`，BB 为 `base / boss-map / game-settings`。Game Entry、Launch Manifest 和实际 worker 模块一致。历史 WT 双子系统夹具仍可运行。
+- [x] 两产品分别进行至少 100 次实际暂停恢复，WT 覆盖取消、导航、配置三条路径。比较第一轮和末轮正常游戏状态，设备生产者始终为 1，当前地图输入消费者为 1，菜单窗口和页面监听均回到 0。存活计时器、订阅、场景域与资源计数不随循环增长。暂停中退出后确认会话资源全部释放。
+- [x] 通过冷启动、离线刷新、同源双产品交替使用、换图往返、变身后配置、长按退出及暂停期间终止测试。出现跳过或设备不可用时标为未验证，不能据此报告通过。
+- [x] 按仓库 [README](../../README.md) 准备固定框架和构建依赖后，从仓库根目录执行下列回归。各阶段新增测试若尚未由下列命令覆盖，另行逐项执行。
 
 ```powershell
 npm run build:framework
@@ -217,9 +217,12 @@ npm run test:migration
 npm run test:runtime
 npm run test:settings:browser --workspace adventure-island
 npm run test:products
+npm run test:menu:browser
 node --test tests/integration/morph-handoff.browser.test.mjs
 npm run test:release-chromium
 node tools/verification/compare-original-game.mjs
 ```
+
+**M7 实测记录**　产品代码 `7414a3687`。两款正式包各注册三个子系统，历史 WT 双子系统对照通过。两款游戏各完成 100 轮暂停恢复，WT 分别进入配置 34 次、导航 33 次、取消 33 次。每轮恢复后均保留原场景，暂停中终止后活跃资源引用归零。根目录各组 Node 测试共 994 项通过，0 项跳过。构建、正式包校验和旧版对照均通过。详见[验收记录](../acceptance/evidence/game-flow-m7.md)与[逐轮计数](../acceptance/evidence/game-flow-m7.csv)。输入使用键盘、鼠标、模拟手柄和触控模拟，未验证实体手柄、Android 真机和远端 CI。
 
 **回退边界**　M2 无法原地恢复时先修复会话拆分，保留原入口。切换新协议后若出现黑屏、状态丢失、存档串用或无法返回，按产品一起回退 Base、Map 与 Settings 的调用边界和对应产物。不要混装两套调用协议，也不要用重新加载自由市场代替恢复。
