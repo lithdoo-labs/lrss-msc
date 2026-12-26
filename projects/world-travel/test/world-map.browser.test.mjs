@@ -10,15 +10,19 @@ import {decodePng} from '../../../src/presentation/components/ms-field/test/png-
 import {loadRelease} from '../../../tools/pwa/offline-release.mjs';
 import {productScope} from '../../../tools/pwa/product-scope.mjs';
 import {mapTabs} from '../systems/game-settings/map-router/map-tabs.mjs';
+import {mapRouterPage} from '../systems/game-settings/map-router/page.mjs';
+import {positionMarker} from '../systems/game-settings/map-router/world-map-layout.mjs';
 import {verifyFrames} from './world-map-frames.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-let browser, script, plan, resources, bundleId;
+let browser, script, plan, resources, bundleId, fields;
 
 before(async () => {
   const read = path => readFile(join(root, 'dist/staging/adventure-island', path));
   const {index, launch} = await loadRelease({read, appId: 'adventure-island', basePath: productScope('world-travel')});
   bundleId = launch.bundleId;
+  fields = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan' && e.key !== 'bootstrap')
+    .map(e => e.key.slice(3));
   resources = [];
   for (const entry of index.content) {
     if (!['struct.AdventureWorldMapPlan', 'resource.WorldMap'].includes(entry.namespace)) continue;
@@ -41,12 +45,16 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function mount(t, deviceScaleFactor = 1) {
+async function mount(t, deviceScaleFactor = 1, freeze = false) {
   const page = await browser.newPage({viewport: {width: 640, height: 470}, deviceScaleFactor});
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   await page.setContent('<style>body{margin:0}main{width:100vw;height:100vh}</style><main></main>');
+  if (freeze) {
+    await page.clock.install({time: new Date('2025-01-01T00:00:00Z')});
+    await page.clock.pauseAt(new Date('2025-01-01T00:00:10Z'));
+  }
   await page.addScriptTag({content: script});
   await page.evaluate(({plan, resources, tabs}) => {
     const client = {
@@ -83,15 +91,30 @@ async function mount(t, deviceScaleFactor = 1) {
     };
     const draw = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function(bitmap, ...args) {
-      if (this.canvas.getRootNode().host === view) draws.push([keys.get(bitmap), ...args]);
+      // The overlay is populated before it is attached to the surface.
+      if (keys.has(bitmap)) draws.push([keys.get(bitmap), ...args]);
       return draw.call(this, bitmap, ...args);
     };
-    function select(i, delay) {
+    // Track short frame timers separately from the resource cache's idle sweeps.
+    const timers = new Set();
+    const schedule = window.setTimeout, cancel = window.clearTimeout;
+    window.setTimeout = (callback, ms, ...args) => {
+      if (!(ms > 0 && ms <= 180)) return schedule(callback, ms, ...args);
+      const id = schedule(() => {
+        timers.delete(id);
+        wm.ticks++;
+        callback(...args);
+      }, ms);
+      timers.add(id);
+      return id;
+    };
+    window.clearTimeout = id => { timers.delete(id); cancel(id); };
+    function select(i, delay, mapId) {
       const tab = tabs[i];
       if (delay) gates.push({key: delay, ...Promise.withResolvers()});
-      view.receiveRenderData({tab, region: plan.regions[tab.id], mapImage: plan.mapImage});
+      view.receiveRenderData({tab, region: plan.regions[tab.id], mapImage: plan.mapImage, curPos: plan.curPos, mapId});
     }
-    window.wm = {view, host, client, draws, leases, gates, select, stats: () => pool.diagnostics()};
+    window.wm = {view, host, client, draws, leases, gates, select, timers, ticks: 0, stats: () => pool.diagnostics()};
     view.receiveRenderContext({resources: client});
     host.append(view);
   }, {plan, resources, tabs: mapTabs});
@@ -284,5 +307,192 @@ test('a missing region has a readable fallback and does not request a bitmap', a
   await page.evaluate(() => wm.select(3));
   await settled(page);
   assert.equal(await page.locator('canvas').getAttribute('aria-label'), '水下世界');
+  await assertReleased(page);
+});
+
+// Independent scan of the installed mapIds in the opposite direction from the
+// component's per-region lookup. A field can have two different spot IDs.
+function fieldSpots() {
+  const fieldsToSpots = new Map(fields.map(id => [id, {}]));
+  for (const {id} of mapTabs) {
+    for (const spot of plan.regions[id].spots) {
+      for (const field of spot.mapIds) fieldsToSpots.get(field)[id] = spot.id;
+    }
+  }
+  return fieldsToSpots;
+}
+
+test('installed field IDs leave the initial tab unchanged and resolve only within the displayed region', async () => {
+  const byField = fieldSpots();
+  assert.equal(byField.size, 271);
+  const counts = [0, 0, 0];
+  const content = {record: async () => ({value: plan})};
+  for (const [id, spots] of byField) {
+    const {data} = await mapRouterPage({params: {mapId: id}, content, signal: new AbortController().signal});
+    assert.equal(data.selected, 'WorldMap020');
+    assert.equal(data.mapId, id);
+    counts[Object.keys(spots).length]++;
+    for (const tab of mapTabs) {
+      const marker = positionMarker(plan.regions[tab.id], id, plan.curPos);
+      assert.equal(marker?.spotId, spots[tab.id], id + ' on ' + tab.id);
+    }
+  }
+  assert.deepEqual(counts, [34, 225, 12]);
+  for (const id of ['200000000', '200000001', '200000002']) assert.deepEqual(byField.get(id), {WorldMap020: '0'});
+  assert.deepEqual(byField.get('220050300'), {WorldMap030: '32', WorldMap031: '0'});
+  for (const id of ['910000000', '922200000']) assert.deepEqual(byField.get(id), {});
+});
+
+const markerReady = page => page.locator('wt-world-map canvas.marker').waitFor({state: 'attached', timeout: 3000});
+const markerState = page => page.evaluate(() => {
+  const markers = wm.view.shadowRoot.querySelectorAll('canvas.marker');
+  const marker = markers[0];
+  const transform = marker && new DOMMatrix(marker.style.transform);
+  return {
+    count: markers.length, timers: wm.timers.size,
+    xy: marker ? [transform.m41, transform.m42] : null,
+  };
+});
+
+test('all unmatched and shared fields render the correct overlay and only request it for a match', async t => {
+  const page = await mount(t, 1, true);
+  let views = 0, hits = 0;
+  for (const [id, spots] of fieldSpots()) {
+    if (Object.keys(spots).length === 1 && !['200000000', '200000001', '200000002'].includes(id)) continue;
+    for (const [i, tab] of mapTabs.entries()) {
+      const spot = plan.regions[tab.id].spots.find(s => s.id === spots[tab.id]);
+      await page.evaluate(([i, id]) => wm.select(i, null, id), [i, id]);
+      await settled(page);
+      if (spot) {
+        await markerReady(page);
+        hits++;
+      }
+      const xy = spot ? [311 + spot.position[0], 193 + spot.position[1]] : null;
+      assert.deepEqual(await markerState(page), {count: Number(!!spot), timers: Number(!!spot), xy}, id + '/' + tab.id);
+      assert.equal(await page.evaluate(() => wm.leases.filter(l => l.key === 'curPos/0').length), hits);
+      views++;
+    }
+  }
+  assert.deepEqual([views, hits], [196, 27]);
+  assert.equal(await page.evaluate(() => wm.stats().decodes), 9);
+  await assertReleased(page);
+  t.diagnostic(JSON.stringify({views, hits, unmatched: 34, shared: 12, city: 3}));
+});
+
+test('the installed city marker moves at exact boundaries without repainting or decoding', async t => {
+  const page = await mount(t, 1, true);
+  await page.evaluate(() => wm.select(0, null, '200000000'));
+  await markerReady(page);
+  const activity = () => page.evaluate(() => [
+    wm.draws.filter(([key]) => key !== 'curPos/0').length,
+    wm.draws.filter(([key]) => key === 'curPos/0').length,
+    wm.leases.length, wm.stats().decodes,
+  ]);
+  const before = await activity();
+  assert.deepEqual(before, [39, 1, 5, 5]);
+  assert.deepEqual(await page.locator('canvas.marker').evaluate(el => [
+    el.width, el.height, el.getAttribute('aria-hidden'), ...el.getContext('2d').getImageData(8, 24, 1, 1).data,
+  ]), [17, 35, 'true', 170, 0, 0, 255]);
+  await assertReleased(page);
+  let elapsed = 0;
+  for (const [ms, y] of [[0, 52], [179, 52], [180, 54], [359, 54], [360, 56], [539, 56], [540, 58], [719, 58], [720, 52]]) {
+    if (ms > elapsed) await page.clock.runFor(ms - elapsed);
+    elapsed = ms;
+    assert.deepEqual(await markerState(page), {count: 1, timers: 1, xy: [118, y]}, String(ms));
+  }
+  // A late browser task skips missed frames rather than extending the cycle.
+  await page.clock.fastForward(710);
+  assert.deepEqual((await markerState(page)).xy, [118, 58]);
+  await page.clock.runFor(10);
+  assert.deepEqual((await markerState(page)).xy, [118, 52]);
+  assert.deepEqual(await activity(), before);
+  const ticks = await page.evaluate(() => { wm.view.remove(); return wm.ticks; });
+  await page.clock.runFor(1440);
+  assert.equal(await page.evaluate(() => wm.ticks), ticks);
+  assert.deepEqual(await markerState(page), {count: 0, timers: 0, xy: null});
+  await assertReleased(page);
+});
+
+test('rotation, hiding and reconnect keep at most one scaled marker and timer', async t => {
+  const page = await mount(t, 2, true);
+  await page.evaluate(() => wm.select(0, null, '200000002'));
+  await markerReady(page);
+  const active = {count: 1, timers: 1, xy: [118, 52]};
+  const idle = {count: 0, timers: 0, xy: null};
+  for (const [width, height] of [[375, 760], [760, 375], [375, 270]]) {
+    await page.setViewportSize({width, height});
+    await page.waitForFunction(scale => {
+      const box = wm.view.shadowRoot.querySelector('canvas[role=img]').getBoundingClientRect();
+      const marker = wm.view.shadowRoot.querySelector('.marker').getBoundingClientRect();
+      const values = [marker.left - box.left, marker.top - box.top, marker.width, marker.height];
+      return [118, 52, 17, 35].every((v, i) => Math.abs(scale * v - values[i]) < 0.1);
+    }, Math.min(width / 640, height / 470), {timeout: 3000});
+    assert.deepEqual(await markerState(page), active);
+  }
+  assert.deepEqual(await page.evaluate(() => [wm.leases.length, wm.draws.length, wm.stats().decodes]), [5, 40, 5]);
+  await page.evaluate(() => { wm.host.hidden = true; });
+  await page.locator('canvas.marker').waitFor({state: 'detached'});
+  assert.deepEqual(await markerState(page), idle);
+  await page.evaluate(() => { wm.host.hidden = false; });
+  await markerReady(page);
+  assert.deepEqual(await markerState(page), active);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', {value: true, configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.deepEqual(await markerState(page), idle);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await markerReady(page);
+  assert.deepEqual(await markerState(page), active);
+  await page.evaluate(() => wm.host.append(wm.view));
+  await markerReady(page);
+  assert.deepEqual(await markerState(page), active);
+  await page.clock.runFor(180);
+  assert.deepEqual(await markerState(page), {...active, xy: [118, 54]});
+  await page.evaluate(() => wm.select(1, 'WorldMap030/base', '200000002'));
+  assert.deepEqual(await markerState(page), idle);
+  await page.evaluate(() => wm.gates[0].resolve());
+  await settled(page);
+  assert.deepEqual(await markerState(page), idle);
+  await page.evaluate(() => wm.select(0, null, '200000002'));
+  await markerReady(page);
+  assert.deepEqual(await markerState(page), active);
+  await page.evaluate(() => wm.view.remove());
+  assert.deepEqual(await markerState(page), idle);
+  await assertReleased(page);
+});
+
+test('missing and stale marker images leave the static map and next selection intact', async t => {
+  const page = await mount(t, 1, true);
+  const holdMarker = async i => {
+    await page.evaluate(i => wm.select(i, 'curPos/0', '220050300'), i);
+    await page.waitForFunction(() => wm.gates.at(-1).waiting, null, {timeout: 3000});
+    assert.equal(await page.evaluate(() => wm.view.dataset.renderState), 'ready');
+    assert.deepEqual(await markerState(page), {count: 0, timers: 0, xy: null});
+  };
+  await holdMarker(1);
+  await page.evaluate(() => wm.gates[0].reject(new Error('missing position bitmap')));
+  await assertReleased(page);
+  assert.ok(await page.getByRole('img', {name: '时间停止之湖'}).isVisible());
+  assert.equal(await page.evaluate(() => wm.view.dataset.renderState), 'ready');
+  assert.deepEqual(await markerState(page), {count: 0, timers: 0, xy: null});
+
+  await holdMarker(2);
+  await page.evaluate(() => wm.select(1, null, '220050300'));
+  await markerReady(page);
+  await page.evaluate(() => wm.gates[1].resolve());
+  assert.deepEqual(await markerState(page), {count: 1, timers: 1, xy: [309, 277]});
+  await holdMarker(2);
+  await page.evaluate(() => wm.view.remove());
+  await assertReleased(page);
+  await page.evaluate(() => wm.gates[2].resolve());
+  assert.deepEqual(await markerState(page), {count: 0, timers: 0, xy: null});
+  await page.evaluate(() => wm.host.append(wm.view));
+  await markerReady(page);
+  assert.deepEqual(await markerState(page), {count: 1, timers: 1, xy: [312, 32]});
+  await page.evaluate(() => wm.view.remove());
   await assertReleased(page);
 });

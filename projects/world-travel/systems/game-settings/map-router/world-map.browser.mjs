@@ -1,11 +1,12 @@
 import {getRenderResourceService} from '../../../../../src/presentation/resources/render-resource-service.mjs';
-import {fitWorldMap, frameRect, spotAnchor} from './world-map-layout.mjs';
+import {fitWorldMap, frameRect, markerFrameAt, positionMarker, spotAnchor} from './world-map-layout.mjs';
 
 const markup = `
   <style>
     :host {display:block;position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}
     .surface {position:absolute;left:0;top:0;transform-origin:0 0}
     canvas {display:block}
+    .marker {position:absolute;left:0;top:0;pointer-events:none}
     .message {position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:14px}
     .message:empty {display:none}
   </style>
@@ -19,14 +20,17 @@ class WorldMap extends HTMLElement {
     this.surface = this.shadowRoot.querySelector('.surface');
     this.canvas = this.surface.querySelector('canvas');
     this.message = this.shadowRoot.querySelector('.message');
-    this.resize = new ResizeObserver(() => this.update());
+    this.refresh = () => this.update();
+    this.resize = new ResizeObserver(this.refresh);
   }
 
   connectedCallback() {
+    document.addEventListener('visibilitychange', this.refresh);
     this.resize.observe(this);
   }
 
   disconnectedCallback() {
+    document.removeEventListener('visibilitychange', this.refresh);
     this.resize.disconnect();
     this.reset();
   }
@@ -38,8 +42,7 @@ class WorldMap extends HTMLElement {
     this.update();
   }
 
-  // The router owns the selection. Only the selected region and shared icon
-  // descriptors enter this component, never the live game scene.
+  // The router supplies the paused field ID. Never query the live game scene.
   receiveRenderData(data) {
     this.data = data;
     this.reset();
@@ -53,6 +56,7 @@ class WorldMap extends HTMLElement {
   }
 
   reset() {
+    this.stopMarker();
     this.release();
     this.dataset.renderState = 'idle';
     this.surface.hidden = true;
@@ -65,7 +69,8 @@ class WorldMap extends HTMLElement {
     // A tab can change in the same turn that its container is hidden, before
     // ResizeObserver reports the new size. Don't start a load with stale bounds.
     const width = this.clientWidth, height = this.clientHeight;
-    if (!width || !height) {
+    if (!width || !height || document.hidden) {
+      this.stopMarker();
       this.surface.hidden = true;
       return;
     }
@@ -74,6 +79,56 @@ class WorldMap extends HTMLElement {
     const {x, y, scale} = fitWorldMap(this.canvas, width, height);
     this.surface.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
     this.surface.hidden = false;
+    if (!this.marker) this.showMarker();
+  }
+
+  stopMarker() {
+    const marker = this.marker;
+    if (!marker) return;
+    this.marker = null;
+    clearTimeout(marker.timer);
+    marker.lease?.release();
+    marker.canvas.remove();
+  }
+
+  async showMarker() {
+    const {region, mapId, curPos} = this.data;
+    const position = positionMarker(region, mapId, curPos);
+    if (!position) return;
+
+    // All four origins reference one verified PNG. Copy it once, then move
+    // the overlay on frame boundaries without retaining a shared bitmap.
+    const canvas = document.createElement('canvas');
+    const marker = this.marker = {canvas};
+    try {
+      const {resource, width, height} = curPos[0];
+      const service = getRenderResourceService(this.context.resources);
+      marker.lease = service.acquire(resource, {width, height, exactSize: true, mime: 'image/png'});
+      const bitmap = await marker.lease.ready;
+      if (this.marker !== marker) return;
+      canvas.width = width;
+      canvas.height = height;
+      canvas.className = 'marker';
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      this.surface.append(canvas);
+      const start = performance.now();
+      const tick = () => {
+        if (this.marker !== marker) return;
+        const {frame, remainingMs} = markerFrameAt(position, performance.now() - start);
+        canvas.style.transform = `translate(${frame.x}px, ${frame.y}px)`;
+        marker.timer = setTimeout(tick, Math.ceil(remainingMs));
+      };
+      tick();
+    } catch {
+      // Keep the static map usable. Retry on the next selection, not on resize.
+      canvas.remove();
+    } finally {
+      if (this.marker === marker) {
+        marker.lease?.release();
+        marker.lease = null;
+      }
+    }
   }
 
   async draw() {

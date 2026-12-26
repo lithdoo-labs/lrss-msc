@@ -69,10 +69,11 @@ class MapRouter extends MenuDialog {
     for (const button of list.children) button.setAttribute('aria-selected', button.id === id);
     this.current = this.shadowRoot.getElementById(id);
     this.panel.setAttribute('aria-labelledby', id);
-    const {tabs, plan} = this.data;
+    const {tabs, plan, mapId} = this.data;
     this.map.receiveRenderContext(this.context);
     this.map.receiveRenderData({
       tab: tabs.find(tab => tab.id === id), region: plan?.regions?.[id], mapImage: plan?.mapImage,
+      mapId, curPos: plan?.curPos,
     });
     this.reveal();
   }

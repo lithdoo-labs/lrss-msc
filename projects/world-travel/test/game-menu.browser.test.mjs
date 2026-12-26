@@ -28,16 +28,18 @@ const samples = [
   {background: [136, 187, 187, 255], point: [320, 189]},
 ];
 
-async function checkMap(router, index) {
+async function checkMap(router, index, withMarker = false) {
   await router.locator('#' + ids[index] + '[aria-selected=true]').waitFor();
   await router.locator('wt-world-map[data-render-state=ready] canvas[aria-label="' + names[index] + '"]').waitFor();
+  if (withMarker) await router.locator('canvas.marker').waitFor({timeout: 3000});
   const state = await router.evaluate((dialog, point) => {
     const list = dialog.querySelector('[role=tablist]');
     const box = list.getBoundingClientRect();
     const current = list.querySelector('[aria-selected=true]').getBoundingClientRect();
     const panel = dialog.querySelector('[role=tabpanel]').getBoundingClientRect();
     const maps = dialog.querySelectorAll('[role=tabpanel] wt-world-map');
-    const canvases = maps[0].shadowRoot.querySelectorAll('canvas');
+    const canvases = maps[0].shadowRoot.querySelectorAll('canvas[role=img]');
+    const markers = maps[0].shadowRoot.querySelectorAll('canvas.marker');
     const canvas = canvases[0];
     const ctx = canvas.getContext('2d');
     const image = canvas.getBoundingClientRect();
@@ -47,7 +49,7 @@ async function checkMap(router, index) {
       rows: new Set(Array.from(list.children, el => el.getBoundingClientRect().top)).size,
       visible: current.left >= box.left - 1 && current.right <= box.right + 1,
       selected: list.querySelectorAll('[aria-selected=true]').length,
-      surfaces: [maps.length, canvases.length], size: [canvas.width, canvas.height],
+      surfaces: [maps.length, canvases.length, markers.length], size: [canvas.width, canvas.height],
       fitted: scale > 0 && Math.abs(image.width - scale * 640) < 1 && Math.abs(image.height - scale * 470) < 1 &&
         Math.abs(image.left + image.right - panel.left - panel.right) < 2 &&
         Math.abs(image.top + image.bottom - panel.top - panel.bottom) < 2 &&
@@ -56,7 +58,7 @@ async function checkMap(router, index) {
       spot: [...ctx.getImageData(...point, 1, 1).data],
     };
   }, samples[index].point);
-  assert.deepEqual(state, {names, rows: 1, visible: true, selected: 1, surfaces: [1, 1], size: [640, 470],
+  assert.deepEqual(state, {names, rows: 1, visible: true, selected: 1, surfaces: [1, 1, Number(withMarker)], size: [640, 470],
     fitted: true, background: samples[index].background, spot: index === 2 ? [255, 204, 51, 255] : [17, 170, 255, 255]});
 }
 
@@ -141,7 +143,6 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   const selected = index => basic.locator('button[aria-pressed=true]').and(basic.locator('button').nth(index)).waitFor();
   const position = () => page.evaluate(() => ['world-x', 'world-y'].map(k =>
     document.querySelector('ms-avatar').parentElement.getAttribute(k)));
-  const checkTab = index => checkMap(router, index);
   const reposition = async dialog => {
     await dialog.evaluate(el => document.body.insertBefore(el.getRootNode().host, null));
     assert.ok(await dialog.evaluate(el => el.matches(':modal') && el.matches(':focus-within')));
@@ -160,6 +161,7 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
 
   for (const [mapId, speed] of [['910000000', 110], ['200000000', 120]]) {
     const market = mapId === '910000000';
+    const checkTab = index => checkMap(router, index, !market && index === 0);
     if (!market) {
       await page.keyboard.down('ArrowRight');
       try {
@@ -221,7 +223,36 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await checkTab(0);
     assert.deepEqual(await router.evaluate(measure), size);
     if (process.env.WORLD_MAP_SCREENSHOTS) await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, mapId + '.png')});
-    if (market) await blockControls();
+    if (market) {
+      await blockControls();
+    } else {
+      // The position overlay has a browser clock. The paused field must not
+      // advance its simulation to produce any of these four positions.
+      const clock = () => page.locator('ms-avatar').first().getAttribute('elapsed-ms');
+      const elapsed = await clock();
+      assert.notEqual(elapsed, null);
+      const marker = await router.locator('canvas.marker').elementHandle();
+      await page.waitForFunction(el => {
+        const transform = new DOMMatrix(el.style.transform);
+        const steps = window.audit.markerSteps ??= new Set();
+        steps.add([transform.m41, transform.m42].join(','));
+        return steps.size >= 4;
+      }, marker, {timeout: 5000});
+      assert.deepEqual(await page.evaluate(() => [...window.audit.markerSteps].sort()),
+        ['118,52', '118,54', '118,56', '118,58']);
+      assert.equal(await clock(), elapsed);
+      assert.deepEqual(await position(), paused);
+      await page.setViewportSize({width: 1000, height: 720});
+      await reposition(router);
+      await checkTab(0);
+      if (process.env.WORLD_MAP_SCREENSHOTS) {
+        await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, 'sky-city.png')});
+      }
+      await page.setViewportSize({width: 375, height: 270});
+      await router.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await checkTab(0);
+      assert.deepEqual(await router.evaluate(measure), size);
+    }
     await key('Enter');
     await key('ArrowLeft');
     await button(0);
@@ -260,6 +291,14 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await key('KeyQ');
     await key('KeyQ');
     await checkTab(3);
+    if (!market) {
+      await page.evaluate(interceptImage, {key: 'curPos/0', mode: 'fail'});
+      await key('KeyE');
+      await page.waitForFunction(() => window.imageGate.released === 1, null, {timeout: 3000});
+      await checkMap(router, 0, false);
+      await key('KeyQ');
+      await checkTab(3);
+    }
     await key('KeyE');
     await checkTab(0);
     await router.locator('header button').click();
@@ -291,19 +330,19 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
 });
 
 // Exercise the installed renderer without changing the installation.
-// Intercept only the next 020 background, leaving every other lease intact.
-function interceptBackground(mode) {
+// Intercept one image, leaving every other lease intact.
+function interceptImage({key = 'WorldMap020/base', mode}) {
   const {resources} = document.querySelector('wt-settings-launcher').context;
   const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(resources);
   const acquire = pool.acquire;
-  const gate = window.background = {...Promise.withResolvers(), released: 0};
+  const gate = window.imageGate = {...Promise.withResolvers(), released: 0};
   pool.acquire = function(ref, options) {
     const lease = acquire.call(this, ref, options);
-    if (ref.namespace !== 'resource.WorldMap' || ref.key !== 'WorldMap020/base') return lease;
+    if (ref.namespace !== 'resource.WorldMap' || ref.key !== key) return lease;
     delete pool.acquire;
     return {
       ready: lease.ready.then(async bitmap => {
-        if (mode === 'fail') throw new Error('Unavailable background');
+        if (mode === 'fail') throw new Error('Unavailable image ' + key);
         gate.waiting = true;
         await gate.promise;
         return bitmap;
@@ -376,28 +415,28 @@ test('first navigation after offline restart fits portrait and recovers from mis
   await page.mouse.click(3, 3);
   await resumed();
 
-  await page.evaluate(interceptBackground, 'fail');
+  await page.evaluate(interceptImage, {mode: 'fail'});
   await open();
   await unavailable(0);
-  assert.equal(await page.evaluate(() => window.background.released), 1);
+  assert.equal(await page.evaluate(() => window.imageGate.released), 1);
   await key('KeyE');
   await checkMap(router, 1);
   await key('KeyX');
   await resumed();
 
-  await page.evaluate(interceptBackground, 'hold');
+  await page.evaluate(interceptImage, {mode: 'hold'});
   await open();
-  await page.waitForFunction(() => window.background.waiting);
+  await page.waitForFunction(() => window.imageGate.waiting);
   const pending = await router.locator('wt-world-map[data-render-state=loading]').elementHandle();
   await key('KeyX');
   await resumed();
-  assert.equal(await page.evaluate(() => window.background.released), 1);
+  assert.equal(await page.evaluate(() => window.imageGate.released), 1);
   // Resolve the old image only after a new navigation has selected another tab.
   await open();
   await checkMap(router, 0);
   for (const code of ['KeyE', 'KeyE', 'KeyE', 'KeyQ']) await key(code);
   await checkMap(router, 2);
-  await page.evaluate(() => window.background.resolve());
+  await page.evaluate(() => window.imageGate.resolve());
   assert.deepEqual(await pending.evaluate(el =>
     [el.isConnected, el.dataset.renderState, el.shadowRoot.querySelector('canvas').width]), [false, 'idle', 0]);
   await checkMap(router, 2);

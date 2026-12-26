@@ -1,6 +1,6 @@
 # World Travel 大地图绘制 · WM1–WM6 实施计划
 
-**状态**　WM1–WM4 已通过本地验收，WM5–WM6 待实施。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
+**状态**　WM1–WM5 已通过本地验收，WM6 待实施。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
 
 | 阶段 | 本阶段交付 | 验收边界 |
 | --- | --- | --- |
@@ -152,16 +152,36 @@ WM2 已验证从离线发布文件读取内容。游戏中仍显示原有区域�
 
 | 文件 | 工作 |
 | --- | --- |
-| `WT/systems/game-settings/map-router/world-map-layout.mjs` | 在选中区域按 `mapIds` 匹配当前场景。按帧原点求标记位置，按累计时间选帧，无匹配返回空 |
-| `WT/systems/game-settings/map-router/world-map.browser.mjs` | 增加与底图同坐标的独立标记层，匹配才申请位图和启动动画。切图、隐藏标记及断开时清理。重连后重新判定 |
-| `WT/test/world-map-layout.test.mjs`、`WT/test/world-map.browser.test.mjs`、[game-menu.browser.test.mjs](../../projects/world-travel/test/game-menu.browser.test.mjs) | 用可控时钟验证帧边界，用真实包的多图样本验证定位，在游戏内对照自由市场与天空之城 |
+| [map-router.browser.mjs](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) | 将 WM4 已获取的 `mapId` 与 `curPos` 帧传给子组件，不增加读取或页面 |
+| [world-map-layout.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map-layout.mjs) | 在选中区域按 `mapIds` 匹配当前场景。按帧原点求标记位置，按累计时间选帧，无匹配返回空 |
+| [world-map.browser.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map.browser.mjs) | 增加与底图同坐标的独立标记层，匹配才申请位图和启动动画。切图、隐藏标记及断开时清理。重连后重新判定 |
+| [world-map-layout.test.mjs](../../projects/world-travel/test/world-map-layout.test.mjs)、[world-map.browser.test.mjs](../../projects/world-travel/test/world-map.browser.test.mjs)、[game-menu.browser.test.mjs](../../projects/world-travel/test/game-menu.browser.test.mjs) | 用可控时钟验证帧边界，用真实包的多图样本验证定位，在游戏内对照自由市场与天空之城 |
 
 **验收**
 
-- [ ] 复跑 WM3 两项测试。`200000000 / 200000001 / 200000002` 都命中 `020/0`。`220050300` 在 `030/32` 和 `031/0` 各有一个标记，其他两图无标记。全部 12 个跨图场景分别核对。
-- [ ] 34 个无直接匹配场景均不启动动画、不请求位置图标。场景进入导航不会自动选中所属区域。`910000000` 和 `922200000` 仍可查看四张图。
-- [ ] 天空之城首帧左上角为 [118, 52]，后续三帧的 Y 依次为 54、56、58。核对 0、179、180、359、360、539、540、719、720 ms 的帧号，周期 720 ms。动画期间静态图绘制次数、位图解码数和地图模拟状态不变。
-- [ ] 重建后运行 `npm run test:menu:browser`。切换至不匹配的 Tab 时旧标记立即消失。切回、旋转、窗口重连后至多一个标记和一个动画调度。标记加载失败仍可查看静态地图，退出后无动画回调。
+- [x] 复跑 WM3 两项测试。`200000000 / 200000001 / 200000002` 都命中 `020/0`。`220050300` 在 `030/32` 和 `031/0` 各有一个标记，其他两图无标记。全部 12 个跨图场景分别核对。
+- [x] 34 个无直接匹配场景均不启动动画、不请求位置图标。场景进入导航不会自动选中所属区域。`910000000` 和 `922200000` 仍可查看四张图。
+- [x] 天空之城首帧左上角为 [118, 52]，后续三帧的 Y 依次为 54、56、58。核对 0、179、180、359、360、539、540、719、720 ms 的帧号，周期 720 ms。动画期间静态图绘制次数、位图解码数和地图模拟状态不变。
+- [x] 重建后运行 `npm run test:menu:browser`。切换至不匹配的 Tab 时旧标记立即消失。切回、旋转、窗口重连后至多一个标记和一个动画调度。标记加载失败仍可查看静态地图，退出后无动画回调。
+
+**WM5 实测记录**　2026-12-27，`f87eaae51` 上的工作区。沿用 WM4 的本地构建环境和 Chromium 159.0.4402.72。手柄、触摸及视口旋转由浏览器自动化模拟，未使用实体设备。
+
+- `npm run build` 重建全部 271 张 WT 场景，两次安装内容的 SHA-256 均为 `f5efede3a0393fcee2f67aa2b4f301874c2c1389c91fabd162290f106b278113`。从正式发布目录读取 WT 包 `loomrealm-pwa-v2-b5734b83520ec85d6619c1c2282213cc93d454afb1eb4dd5f57f00a61af595e7`。重编 Settings Worker 和浏览器脚本并逐项核对摘要。Worker 与 WM4 一致，地图导航沿用已有描述和 PNG，资源包增加 1,532 字节。
+- 运行 `node --test projects/world-travel/test/world-map-layout.test.mjs projects/world-travel/test/world-map.browser.test.mjs`，19/19 通过。逐一检查 271 个场景的初始 Tab 和 1,084 个场景与区域组合。225 个场景只匹配一张图，12 个匹配两张图，34 个无匹配。默认均打开冰峰雪域。
+- 在浏览器组件中实际绘制下表的 196 个组合。27 次命中各申请一次 `curPos/0`，余下 169 次没有申请标记位图或设置动画定时器。时间通道在 `030/32` 和 `031/0` 的标记首帧左上角分别为 `[309,277]` 和 `[312,32]`。
+
+| 样本 | 场景数 × 区域数 | 显示标记 | 无标记 |
+| --- | ---: | ---: | ---: |
+| 天空之城三个场景 | 3 × 4 | 3 | 9 |
+| 时间停止之湖与时间塔最底层的共有场景 | 12 × 4 | 24 | 24 |
+| 无直接点位的场景，含自由市场和隐藏地图 | 34 × 4 | 0 | 136 |
+
+- 使用可控时钟检查 `0、179、180、359、360、539、540、719、720` ms，帧号依次为 `0、0、1、1、2、2、3、3、0`。天空之城标记 X 固定为 118，Y 依次为 52、54、56、58。另模拟一次延迟 710 ms 的回调，10 ms 后仍按原周期回到首帧。冰峰雪域的 39 次静态绘制、1 次标记绘制及 5 次位图解码均未随动画增加。首轮测试漏计附加到 DOM 前的标记绘制，改为按实际位图来源分别统计。
+- 改变横竖屏尺寸、隐藏再显示、切图、重连时最多一个标记和一个定时器。标记失败或旧请求迟到时仍可看图。断开后推进 1,440 ms 未触发回调，资源均只释放一次。
+- 额外使用 DPR 2 的新浏览器上下文安装正式包，断网刷新并确认 `local` 模式后，从自由市场经传送门到天空之城，首次打开导航。实测标记显示四个 Y 坐标，期间原角色的 `elapsed-ms` 和世界坐标保持不变。按 X 关闭后恢复同一角色和场景，继续观察 1,500 ms 没有迟到的标记样式更新。
+- `npm run pwa:verify` 通过，1 条描述、9 张 PNG 和 237 个匹配场景与 WM4 一致。`node --test projects/world-travel/test/world-map-package.test.mjs` 13/13，含安装包异常数据和 BB 隔离检查。
+- 双产品构建完成后运行 `npm run test:menu:browser`，5/5 通过。自由市场无标记，天空之城仅在冰峰雪域显示标记。真实计时下观察到四个位置，角色计时和坐标不变。模拟位置图标失败后静态地图可见，切走再切回恢复。两款产品各完成 100 轮暂停恢复，栈深最大为 2。WT、BB 每轮恢复时活跃引用各为 1,328、1,114，退出后活跃引用、进行中和排队任务均为零。长循环沿用 WM4 的自由市场用例，标记播放中的压力测试留到 WM6。
+- 补充回归 `node --test projects/world-travel/test/map-session-resume.test.mjs` 12/12，`npm run test:migration` 226/226。最终各组均无失败、取消或跳过。
 
 ## WM6　长循环、离线发布与回归
 
