@@ -1,3 +1,4 @@
+import {SAVAGE_BLOW} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {impactAnchor, effectInstance, castPlacement, visibleAge} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {summonFrame} from '../../../../../src/presentation/projection/player-summon.mjs';
 import {batchEffectSlots} from '../../../../../src/presentation/projection/effect-batch.mjs';
@@ -16,8 +17,13 @@ export function hitEffects(state, set, request, boss) {
   for (const target of request.targets) {
     if (!target.hit) continue;
     const mob = boss.mobs.find(m => m.key === target.key);
-    effects.push({id, lane: target.targetIndex, facing: request.facing, elapsedMs: 0, endMs,
-      target: mob.key, spawnedAt: mob.spawnedAt});
+    const impact = {id, lane:target.targetIndex, facing:request.facing, elapsedMs:0, endMs,
+      target:mob.key, spawnedAt:mob.spawnedAt};
+    if (request.id === SAVAGE_BLOW.id) {
+      target.damage.forEach((amount,line) => {
+        if (amount > 0) effects.push({...impact,variant:line % 3,elapsedMs:-SAVAGE_BLOW.lineStepMs * line});
+      });
+    } else effects.push(impact);
   }
   return {...state, effects};
 }
@@ -28,6 +34,7 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
   const byLane = new Map();
   for (const row of areas) byLane.set(row.id + ':' + row.lane, row);
   const mobs = new Map(boss?.mobs?.map(m=>[m.key,m]));
+  const stunned = boss?.mobs?.filter(m => m.hp > 0 && m.assaultAt !== undefined && m.stunnedUntil > boss.time);
   // Keep indices aligned with the fixed host table, but do not allocate
   // patches for already hidden slots (up to 40 seconds of zone capacity).
   const patches = [];
@@ -41,7 +48,9 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
         'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
     }
     const area = areas.length && track.lane !== undefined && byLane.get(track.id + ':' + track.lane);
-    const active = companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : effectInstance(track, state.effects);
+    const status = track.id === 'mob4211002' && stunned?.[track.lane];
+    const active = status ? {target:status.key,spawnedAt:status.spawnedAt,facing:status.facing,
+      elapsedMs:(boss.time-status.assaultAt)%track.endMs} : companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : effectInstance(track, state.effects);
     const mist = active && track.mist && mistClip(data.clip, track.mist, active, state.areas.zones);
     if (!active || (track.mist && !mist)) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
     const elapsed = visibleAge(track, active.elapsedMs);
@@ -58,8 +67,8 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
     let {worldX, worldY} = origin;
     if (active.target) {
       const mob = mobs.get(active.target);
-      if (!mob?.body || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
-      const point = impactAnchor(mob.body, area ? 'status' : 'hit');
+      if (!mob?.body || (track.variant !== undefined && !mob.hp) || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
+      const point = impactAnchor(mob.body, area || status ? 'status' : 'hit');
       worldX = Math.round(point.x);
       worldY = Math.round(point.y);
     }

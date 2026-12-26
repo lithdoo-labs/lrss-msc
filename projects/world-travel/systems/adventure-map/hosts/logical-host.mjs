@@ -1,3 +1,4 @@
+import {assaultLanding} from '../../../../../src/simulation/skills/ground-motion.mjs';
 import {teleport} from '../../../../../src/simulation/movement/teleport.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
@@ -98,9 +99,16 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       }
       const selection=command && attacking ? planMapAttack(runtime,combat.attack.state,admission,field.player) : undefined;
       if(selection===null)return false;
+      const range = skillPlan.attacks?.[admission.skillId]?.assaultRange;
+      const landing = range && assaultLanding(handler.movement,fieldPlan,range);
+      if (range && !landing) return false;
       const old=body.activeBody.key;
       use(body,w=>w.write('admit',admission));
       if(attacking)combat.admit(body.activeCast,{selection,ready,crossMapPreparing:travelPending});
+      if (landing) {
+        handler.movement = landing;
+        field = applyMovementToFieldState(field,landing);
+      }
       if(old!==body.activeBody.key)combat.bodyChanged();
       revision++;return true;
     },

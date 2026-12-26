@@ -14,7 +14,7 @@ FOLDERS = {
     "head": "", "body": "", "hair": "Hair/", "face": "Face/",
     "weapon": "Weapon/", "cap": "Cap/", "cape": "Cape/", "coat": "Coat/", "glove": "Glove/",
     "longcoat": "Longcoat/", "shield": "Shield/",
-    "pants": "Pants/", "shoes": "Shoes/", "eyeAcc": "Accessory/", "earAcc": "Accessory/",
+    "pants": "Pants/", "shoes": "Shoes/", "faceAcc": "Accessory/", "eyeAcc": "Accessory/", "earAcc": "Accessory/",
 }
 
 
@@ -129,7 +129,7 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
     movement.update(additional_actions)
     keys = []
     for kind, (branch, stem, data) in looks.items():
-        actions = {"info", "default", "hit"} if kind == "face" else movement
+        actions = {"info", "default", "hit"} if kind in ("face", "faceAcc") else movement
         selected = {k: v for k, v in data.items() if k in actions}
         # Some original items contain dangling links in unrelated actions (e.g. 1082210/heal).
         # Never silently lose a canvas used by a playable pose.

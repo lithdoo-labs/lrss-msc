@@ -67,7 +67,8 @@ export function buildMapContactTickInput({state,runtime,previousMobs,player}) {
 }
 
 export function buildContactTickInput(args) {
-  return buildMapContactTickInput({...args,player:selectAvatarContactInput(args)});
+  const input = buildMapContactTickInput({...args,player:selectAvatarContactInput(args)});
+  return args.presentation.darkSightMs > 0 ? {...input,candidates:[]} : input;
 }
 
 export function createContactRuntime({sceneEpoch=0,resultRandom,jitterRandom}={}) {

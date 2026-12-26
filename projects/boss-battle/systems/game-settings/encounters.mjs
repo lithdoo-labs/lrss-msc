@@ -35,7 +35,7 @@ function ship(field, count, loadout) {
   // Prune before resource preparation, epoch binding, depth allocation and audio registration.
   const slots = boss.slots.slice(0, count);
   // Five gold-finger strikes can overlap during one second, even against a lone Balrog.
-  const numbers = boss.numbers.slice(0, Math.max(count * boss.linesPerSlot, loadout === 'brawler' ? 5 : 0));
+  const numbers = boss.numbers.slice(0, Math.max(count * boss.linesPerSlot, loadout === 'brawler' ? 5 : loadout === 'chief-bandit' ? 6 : 0));
   const unused = new Set(boss.numbers.slice(numbers.length));
   for (const slot of boss.slots.slice(count)) {
     unused.add(slot.key);

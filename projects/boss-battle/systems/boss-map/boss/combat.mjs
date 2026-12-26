@@ -1,6 +1,6 @@
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
-import {impactOffset} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {impactOffset,SAVAGE_BLOW} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
 import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/actor/ailments.mjs';
 import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentIntersection} from '../../../../../src/simulation/contact/contact-geometry.mjs';
@@ -285,10 +285,12 @@ export function receivers(state, plan) {
 export function settle(state, request, field) {
   const plan = field.boss;
   const stacks = [];
+  const savage = request.id === SAVAGE_BLOW.id, crusher = request.id === '1311001';
+  const lineStep = savage ? SAVAGE_BLOW.lineStepPx : 40;
   for (const result of request.targets) {
     const index = state.mobs.findIndex(m => m.key === result.key);
     const m = state.mobs[index];
-    if (!m?.hp || !result.damage.length || (!result.hit && !m.part)) continue;
+    if (!m?.hp || !result.damage.length || (!result.hit && !m.part && !savage)) continue;
     const template = plan.templates[m.templateId];
     const head = template.geometry[m.action][m.frameIndex].head;
     const x = m.worldX + (m.facing === 'left' ? head[0] : -head[0]), y = m.worldY + head[1];
@@ -298,15 +300,23 @@ export function settle(state, request, field) {
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
         eventId: m.key + ':' + request.serial + ':' + (request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
-      const delay = request.id === '1311001' ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
-      stack.push({x, y: y - 40 * line, at: state.time + delay, data,
-        ...(field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
+      const delay = savage ? line * SAVAGE_BLOW.lineStepMs :
+        crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
+      stack.push({x, y: y - lineStep * line, at: state.time + delay, data,
+        ...(savage && amount > 0 && {hitSkill: request.id}),
+        ...(!savage && field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
       m.hp = Math.max(0, m.hp - amount);
     });
     stacks.push(stack);
     if (m.hp && result.hit && request.freezeMs) applyFreeze(m,request.freezeMs,m.part !== 'summon',m.templateId);
     // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
     if (m.hp && result.hit && m.part === 'summon') {
+      if (request.stun && roll(state,100) < request.stun.chance) {
+        m.stunnedUntil = state.time + request.stun.durationMs;
+        m.assaultAt = state.time;
+        m.impact = null;
+        if (template.geometry.hit1) setAction(m,'hit1');
+      }
       if (request.punch) m.push = {remaining: request.punch, age: 0, duration: 20};
       if (['5121004', '5121005'].includes(request.id) && m.stunSerial !== request.serial) {
         m.stunSerial = request.serial;
@@ -330,7 +340,7 @@ export function settle(state, request, field) {
     } else if (template.geometry.hit1) {
       const impacts = stack.filter((_,line) => result.damage[line] > 0 && result.damage[line] >= template.info.pushed);
       if (impacts[0]?.at === state.time && (!m.part || !/^(attack|skill)/.test(m.action))) setAction(m,'hit1');
-      if (request.id === '1311001') m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
+      if (savage || crusher) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
     }
   }
   encounterFor(plan.event).afterDamage?.(state);

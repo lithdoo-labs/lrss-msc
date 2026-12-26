@@ -34,7 +34,7 @@ export function auditSkills(content) {
         const witness = {map:f.mapId, role, count};
         if (ship) {
           const actual = f.boss.numbers.length;
-          const expected = Math.min(field.boss.numbers.length, Math.max(count*f.boss.linesPerSlot, role === 'brawler' ? 5 : 0));
+          const expected = Math.min(field.boss.numbers.length, Math.max(count*f.boss.linesPerSlot, role === 'brawler' ? 5 : role === 'chief-bandit' ? 6 : 0));
           assert.equal(actual, expected);
           assert.equal(f.root.children.filter(n => field.boss.numbers.includes(n.key)).length, actual);
           (shipSlots[role] ??= {})[count] = actual;

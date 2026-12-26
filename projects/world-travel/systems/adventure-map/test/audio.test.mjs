@@ -43,6 +43,40 @@ test('combat filters misses and contact, replaces simultaneous damage with death
   assert.deepEqual(sent,batch);
 });
 
+test('Savage Blow sounds on each positive line at age zero, with no extra mob Damage', () => {
+  const sound = prepareAudio({...plan,skills:{4201005:'a',hit4201005:'b'}},field(1),7);
+  const listener = {worldX:0,worldY:0};
+  const mob = {instanceId:'a',placementId:'a',templateId:'100',motion:{kind:'free',...listener}};
+  const runtime = {mobs:[mob],plan:{placements:[mob]}};
+  const player = sound.mixer.children.find(n=>n.data.clips?.hit4201005);
+  assert.ok(player.data.maxVoices >= 6);
+  assert.notEqual(player.key,sound.cue('skill','player','4201005',1).targetKey);
+  const ids = new Set();
+  function strike(castSerial,amounts,lethal=false) {
+    const outcomes = amounts.map((amount,i)=>({skillId:'4201005',castSerial,nodeIndex:0,targetInstanceId:'a',
+      kind:amount ? 'damage' : 'miss',amount,eventId:'7:' + (6*castSerial+i)}));
+    const settlements = lethal ? [{...outcomes.at(-1),lethal}] : [];
+    const heard = [];
+    for (let ms=0;ms<=800;ms+=20) {
+      const numbers = outcomes.map((outcome,i)=>({outcome,ageMs:ms-120*i}));
+      const cues = [];
+      collectSounds(cues,sound,runtime,listener,{numbers,outgoing:ms===0 ? {outcomes,settlements} : undefined});
+      for (const {data} of cues) {
+        assert.ok(!ids.has(data.eventId));
+        ids.add(data.eventId);
+        heard.push([ms,data.clip]);
+      }
+    }
+    return heard;
+  }
+  const hit = 'hit4201005';
+  const all = [0,120,240,360,480,600].map(ms=>[ms,hit]);
+  assert.deepEqual(strike(1,Array(6).fill(10)),all);
+  assert.deepEqual(strike(2,[0,20,0,0,30,40]),[[120,hit],[480,hit],[600,hit]]);
+  assert.deepEqual(strike(3,Array(6).fill(0)),[]);
+  assert.deepEqual(strike(4,Array(6).fill(10),true),[all[0],[0,'Die'],...all.slice(1)]);
+});
+
 test('a monster skill sounds only on its first tick and only if the batch is published', () => {
   const mob = {instanceId:'a',templateId:'100',placementId:'a',motion:{kind:'free',worldX:0,worldY:0},
     action:'skill1',skill:{cast:{ageMs:0,serial:42}}};

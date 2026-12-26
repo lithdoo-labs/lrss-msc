@@ -342,13 +342,32 @@ function verifyPreset({plan, avatar}, base, map, field) {
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
       attackRngState:createAttackRandomSequence(Array(64).fill(42))});
     const placement = map.placements[0];
-    const movement = createMovementState({worldX:placement.worldX-100,worldY:placement.worldY+1,
+    const movement = createMovementState({worldX:placement.worldX-(id === '4201005' ? 50 : 100),worldY:placement.worldY+1,
       facing:'right',segments:field.footholdCollisionPlan.segments});
     const host = createWorldTravelLogicalHost({runtime,fieldPlan:{...field,mobPlan:map},movement,skillPlan:plan,
       avatar,visuals,contentPlan:attacks,resultRandom:createContactRandomSequence({id:'result',words:Array(1000).fill(200)}),
       jitterRandom:createContactRandom({id:'jitter',seed:7})});
     try {
       assert.equal(host.admit({button}),true,id);
+      if (id === '4211002') {
+        assert.equal(host.inspect().movement.worldX,movement.worldX+200);
+        assert.equal(host.inspect().attack.state.cast.selection.originX,movement.worldX);
+      }
+      if (id === plan.darkSight?.id) {
+        assert.equal(host.inspect().body.darkSightMs,200000);
+        assert.equal(host.inspect().attack.state.cast,null);
+        const tick = host.prepareTicks(6);
+        assert.throws(()=>tick.publish(()=>{throw Error('reject hidden tick');}),/reject hidden tick/);
+        assert.equal(host.inspect().body.darkSightMs,200000);
+        host.prepareTicks(6).commit();
+        assert.equal(host.inspect().body.darkSightMs,199880);
+        assert.equal(host.admit({button:'rightBumper'}),false);
+        assert.equal(host.admit({button,repeat:true}),false);
+        assert.equal(host.admit({button}),true);
+        assert.equal(host.inspect().body.darkSightMs,0);
+        assert.equal(host.admit({button:'north'}),false);
+        continue;
+      }
       if (attacks.skills[id].summon) {
         assert.equal(host.admit({button,repeat:true}),false);
         const birth = host.prepareTicks(1);
@@ -383,6 +402,27 @@ function verifyPreset({plan, avatar}, base, map, field) {
       for (let i=0;i<(zone ? 31 : 10);i++) {
         const tick=host.prepareTicks(8);
         tick.commit();
+        if (id === '4201005' && i === 1) {
+          const {feedback} = host.inspect().attack;
+          assert.deepEqual(feedback.numbers.map(row=>row.ageMs),[0,-120,-240,-360,-480,-600]);
+          assert.deepEqual(feedback.hits.map(row=>row.variant),[0,1,2,0,1,2]);
+          const {nodes} = createAttackFeedbackProjection(attacks).project(feedback,runtime);
+          assert.equal(nodes.filter(n=>n.tag==='ms-damage-number').length,1);
+          assert.equal(nodes.filter(n=>n.tag==='ms-effect').length,1);
+        }
+        if (id === '4201005' && i === 5) {
+          const {feedback} = host.inspect().attack;
+          const {nodes} = createAttackFeedbackProjection(attacks).project(feedback,runtime);
+          const rows = nodes.filter(n=>n.tag==='ms-damage-number');
+          const y = feedback.numbers[0].outcome.numberAnchor.worldY;
+          assert.deepEqual(rows.map(n=>Number(n.attrs['world-y'])),[y,y-30,y-60,y-90,y-120,y-150]);
+          assert.deepEqual(rows.map(n=>Number(n.attrs['elapsed-ms'])),[640,520,400,280,160,40]);
+        }
+        if (id === '4211002' && i === 3) {
+          const target = runtime.mobs.find(m=>m.combat.stunMs);
+          assert.equal(target?.combat.stunMs,3900);
+          assert.equal(host.inspect().attack.feedback.markers.length,1);
+        }
         if (aim && (i+1)*160 === plan.specs[id].nodes[0]) {
           const shot = host.inspect().attack.state.projectile;
           assert.deepEqual(shot.flight.trace.end,aim.aim.point);
@@ -425,7 +465,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
       assert.ok(!attack.state.projectile);
       if (id === '2211002') assert.ok(runtime.mobs.some(m=>m.combat.freezeMs > 0));
       const targets = new Set(outcomes.map(o=>o.targetInstanceId));
-      assert.equal(outcomes.length,targets.size * (id === '1311001' ? 3 : 1));
+      assert.equal(outcomes.length,targets.size * (id === '1311001' ? 3 : id === '4201005' ? 6 : 1));
       assert.equal(runtime.mobs.filter(m=>m.combat.skillHitCount===1).length,targets.size);
       if (zone) {
         assert.deepEqual(attack.state.areas.zones[0].origin,{worldX:movement.worldX,worldY:movement.worldY});

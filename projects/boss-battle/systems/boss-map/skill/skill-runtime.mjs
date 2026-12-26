@@ -8,7 +8,8 @@ import {startRush} from './rush-motion.mjs';
 import {PlayerSkillRegistry} from '../../../../../src/simulation/skills/skill-registry.mjs';
 import {advanceActionState} from '../../../../../src/simulation/execution/action-state.mjs';
 import {waveReach} from '../../../../../src/simulation/skills/wave-reach.mjs';
-import {skillLimit} from '../deck.mjs';
+import {assaultLanding} from '../../../../../src/simulation/skills/ground-motion.mjs';
+import {sealedWell,skillLimit} from '../deck.mjs';
 
 // See research/skills/BB2.3-REFERENCE-RUNTIME.md for sources and open CMS079 questions.
 export function bindBossSkills(set, bodyFor) {
@@ -21,12 +22,16 @@ export function bindBossSkills(set, bodyFor) {
   const actionsByForm = Object.fromEntries(Object.keys(forms).map(form =>
     [form, Object.keys(bodyFor({form}).actions)]));
   const {version, id, revision} = set;
-  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport},
+  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport, darkSight:set.darkSight},
     {buttons: ['east', 'north', 'leftBumper', 'rightBumper'], actionsByForm});
 }
 
 export function initialSkills(forms, previous) {
   const state = {activeCast: null, effects: [], serial: 0, rush: null, rushReadyMs: 0, selfStunMs: 0};
+  if (previous?.darkSightMs > 0) {
+    state.darkSightMs = previous.darkSightMs;
+    state.serial = previous.serial;
+  }
   if (previous?.summon) {
     state.summon = {...previous.summon};
     state.serial = previous.serial;
@@ -45,6 +50,14 @@ function changeBody(state, form, movement) {
 export function admitCommand(state, command, movement, {field, receivers, canCast}) {
   if (state.activeCast || movement.mode === 'climb') return state;
   if (controlDenial(command, canCast)) return state;
+  if (command.kind === 'darkSight') {
+    if (state.darkSightMs > 0) return {...state,darkSightMs:0};
+    const skill = field.skillSet.darkSight;
+    const serial = state.serial + 1, facing = movement.facing;
+    const activeCast = {skill, elapsedMs:0, body:skill.body, facing};
+    const smoke = {id:skill.id, facing, elapsedMs:0, endMs:skill.effectEndMs, serial};
+    return {...state,serial,activeCast,darkSightMs:skill.durationMs,effects:[...state.effects,smoke]};
+  }
   if (command.kind === 'cancel') return changeBody(state, 'normal', movement);
   if (command.kind === 'enter') {
     return changeBody(state, command.target, movement);
@@ -54,12 +67,16 @@ export function admitCommand(state, command, movement, {field, receivers, canCas
     return next === state ? state : {...next,summon:{id:command.skillId,serial:next.serial}};
   }
   if (command.kind !== 'attack') return state;
-  return admitSkill(state, command.definition, movement, skillLimit(field, command.skillId), receivers,
-    field.footholdCollisionPlan.segments);
+  const limit = skillLimit(field,command.skillId);
+  const next = admitSkill(state, command.definition, movement, limit, receivers, field.footholdCollisionPlan.segments);
+  if (next === state || command.skillId !== '4211002') return next;
+  const landing = assaultLanding(movement,field,Math.abs(command.definition.area.lt[0]),limit);
+  if (!landing || sealedWell(field,landing.contact.footholdId)) return state;
+  return {...next,landing};
 }
 
 export function admitSkill(state, skill, movement, fieldLimit, receivers, segments) {
-  if (state.activeCast || state.selfStunMs > 0 || magicStartDenied(skill.id, movement)) return state;
+  if (state.darkSightMs > 0 || state.activeCast || state.selfStunMs > 0 || magicStartDenied(skill.id, movement)) return state;
   if (skill.form && (skill.form !== state.form || state.reuse[skill.id] > 0 ||
       (skill.form !== 'normal' && !movement.grounded) ||
       (skill.id === '5121005' && (fieldLimit & 2)))) return state;
@@ -83,7 +100,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   if (skill.projectile?.mode === 'locked') {
     activeCast.projectileLock = lockProjectile(skill.projectile,activeCast.origin,facing,activeCast.locked?.[0],receivers);
   }
-  if (skill.id === '5121007' && !activeCast.locked?.length) return state;
+  if ((skill.id === '5121007' || skill.id === '4211002') && !activeCast.locked?.length) return state;
   if (skill.form) state = {...state, reuse: {...state.reuse, [skill.id]: skill.body.durationMs + skill.extraReuseMs}};
   return {...state, serial, activeCast, selfStunMs: skill.id === '1311006' ? skill.level.y * 1000 : 0,
     effects: skill.summon ? state.effects : [...state.effects, {id: skill.id, facing, elapsedMs: 0, ...(prepare && {prepare}), endMs: skill.effectEndMs,
@@ -112,6 +129,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     for (const [id, ms] of Object.entries(state.reuse)) if (ms > delta) reuse[id] = ms - delta;
     state = {...state, reuse, fadeMs: Math.max(0, state.fadeMs - delta)};
   }
+  if (state.darkSightMs > 0) state = {...state,darkSightMs:Math.max(0,state.darkSightMs-delta)};
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
   if (state.projectile) {
     const shot = state.projectile;
@@ -138,7 +156,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     const request = release(cast, cast.origin, state.serial, epoch, movement.simulationTimeMs);
     cast.locked = lockTargets(request, combat?.receivers ?? []);
   }
-  while (cast && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
+  while (cast && cast.skill.nodes && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
     const request = release(cast, cast.origin ?? movement, state.serial, epoch, movement.simulationTimeMs);
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
     const {targetsAt, nodes} = cast.skill;
@@ -155,6 +173,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
       cast.nodeIndex++;
       continue;
     }
+    if (cast.skill.stun) request.stun = cast.skill.stun;
     if (cast.skill.freezeMs) request.freezeMs = cast.skill.freezeMs;
     const locked = targetsAt ? cast.locked?.filter((_, i) => targetsAt[i] === nodes[cast.nodeIndex].atMs) : cast.locked;
     const targets = combat ? resolveTargets(request, combat.receivers, combat.evaluate, locked) : [];

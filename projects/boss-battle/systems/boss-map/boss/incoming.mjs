@@ -29,7 +29,7 @@ export function playerContact(state, before, movement, attrs, visual, geometry) 
 
 // Adapt only the encounter's roster and attack tracks. MSC owns candidate priority,
 // hit/MISS resolution, independent random streams, timers and impulse merging.
-export function receive(state, previous, boss, field, player, movement) {
+export function receive(state, previous, boss, field, player, movement, hidden = false) {
   const context = incomingHitContext(state);
   const {nextTick: tick, geometryRevision, sceneEpoch} = state;
   const candidates = [], ordinaryCandidates = [], sources = [];
@@ -59,7 +59,7 @@ export function receive(state, previous, boss, field, player, movement) {
     }
   }
   const result = stepIncomingHitTick(state, {tick, geometryRevision, sceneEpoch, player, context,
-    sources, candidates, ordinaryCandidates});
+    sources, candidates:hidden ? [] : candidates, ordinaryCandidates});
   const {outcome} = result;
   if (outcome) {
     boss.hits++;

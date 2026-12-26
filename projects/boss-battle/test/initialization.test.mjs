@@ -5,7 +5,7 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {projectRoot, sourceRoot} from '../scripts/content.mjs';
-import {incomingSound, combatVolume, sceneAudio} from '../systems/boss-map/audio.mjs';
+import {incomingSound, damageSounds, lineHitSounds, combatVolume, sceneAudio} from '../systems/boss-map/audio.mjs';
 import {projectBoss, stepBoss} from '../systems/boss-map/boss/boss-runtime.mjs';
 import {altarConfig, altarIds, areaEnabled, radiusEnabled, project, stats, threshold} from './altar-config.mjs';
 import {altarBalance, configureAltarAttacks} from '../scripts/altar.mjs';
@@ -52,7 +52,7 @@ import {createAvatarEquipmentLoader, projectAvatarBody} from '../../../src/prese
 import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.mjs';
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
-import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel} from './avatar-loadout.mjs';
+import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
@@ -63,6 +63,134 @@ const bootstrap = payload.content.find(e => e.namespace === 'struct.BossBattleFi
 const field = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
 const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub/free-market-field.json')));
 const viewport = {width: 1000, height: 700};
+
+test('Chief Bandit locks one target, leaves the afterimage behind and cancels Dark Sight explicitly', async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  assert.deepEqual(preset.set.buttons,{leftBumper:'4211002',rightBumper:'4201005',north:null,east:'4001003'});
+  const map = equipLoadout(field,preset);
+  const host = createMapHost(map);
+  t.after(() => host.close());
+  const send = (ticks,presses=[],held=presses,render=()=>{}) =>
+    host.publish({viewport,ticks,presses,held,combat},render);
+  const combat = {receivers:[],evaluate:()=>10};
+  for (let i=0; i<10 && !host.state.movement.grounded; i++) send(8);
+  const start = host.state.movement;
+  const dir = start.facing === 'left' ? -1 : 1;
+  const x = start.worldX, y = start.worldY;
+  assert.equal(send(1,['north']).skills.serial,0);
+  assert.equal(send(1,['leftBumper']).skills.serial,0);
+  for (const distance of [65,40]) {
+    const worldX = x+distance*dir;
+    combat.receivers.push({key:'mob'+distance,active:true,alive:true,worldX,spawnedAt:1,
+      body:{left:worldX-5,right:worldX+5,top:y-55,bottom:y}});
+  }
+  const cast = send(1,['rightBumper']);
+  assert.equal(cast.action,'savage');
+  assert.deepEqual(cast.skills.activeCast.locked.map(t=>t.key),['mob40']);
+  assert.equal(send(8).requests.length,0);
+  const hit = send(7).requests;
+  assert.equal(hit.length,1);
+  assert.deepEqual(hit[0].targets.map(t=>t.damage),[[10,10,10,10,10,10]]);
+  for (let i=0;i<4;i++) send(8);
+  const prior = host.state;
+  assert.throws(()=>send(1,['east'],[],()=>{throw Error('rollback');}),/rollback/);
+  assert.equal(host.state,prior);
+  const hidden = send(1,['east']);
+  assert.equal(hidden.action,'darksight');
+  assert.equal(hidden.skills.darkSightMs,199980);
+  const body = s => s.root.children.find(n=>n.key===map.player.nodeKey).children[0];
+  assert.equal(body(hidden).attrs.opacity,'128');
+  assert.equal(send(8,[],['east']).skills.darkSightMs,199820);
+  assert.equal(send(1,['rightBumper']).repeatButton,null);
+  assert.equal(send(1,['leftBumper']).skills.activeCast,null);
+  assert.equal(body(send(1,['east'])).attrs.opacity,'255');
+  assert.equal(send(1,[],['rightBumper']).skills.activeCast,null);
+});
+
+test('Chief Bandit uses the deck exception, rolls back on rejection and never retargets a stale lock', async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const ship = equipLoadout(configureEncounter(structuredClone(records.get('map200090010')),
+    {loadout:'chief-bandit',balrogCount:1}),preset);
+  assert.equal(ship.boss.numbers.length,6);
+  const start = buildArrivalMovementState({x:240,y:161},ship.footholdCollisionPlan,
+    {mapEnvironment:ship.mapEnvironment,facing:'right'});
+  const combat = {receivers:[{key:'a',active:true,alive:true,spawnedAt:1,worldX:300,
+    body:{left:290,right:310,top:100,bottom:162}}],evaluate:()=>10};
+  const host = createMapHost({...ship,boss:null},start);
+  t.after(()=>host.close());
+  const send = (ticks,presses=[],render=()=>{}) => host.publish({viewport,ticks,presses,combat},render);
+  for (let i=0;i<10 && !host.state.movement.grounded;i++) send(8);
+  const prior = host.state;
+  assert.throws(()=>send(1,['leftBumper'],()=>{throw Error('rollback');}),/rollback/);
+  assert.equal(host.state,prior);
+  const cast = send(1,['leftBumper']);
+  assert.equal(cast.action,'assaulter');
+  const originX = prior.movement.worldX;
+  // Ground friction on the sloping deck runs on the same tick as the landing.
+  assert.ok(Math.abs(cast.movement.worldX-originX-200) < 0.5);
+  assert.equal(cast.movement.contact.footholdId,10);
+  const effects = cast.root.children.filter(n=>n.tag==='ms-effect' && n.attrs.visible==='true');
+  const at = branch => Number(effects.find(n=>n.data.clip.frames[0].resource.key.includes('/'+branch+'/')).attrs['world-x']);
+  assert.equal(at('remain'),originX);
+  assert.equal(at('effect'),cast.movement.worldX);
+  combat.receivers[0].spawnedAt++;
+  for (let i=0;i<3;i++) assert.equal(send(8).requests.length,0);
+  const [released] = send(2).requests;
+  assert.equal(released.originX,originX);
+  assert.deepEqual(released.targets,[]);
+  const {boss} = ship;
+  const slot = boss.slots[0];
+  const mob = createMonster(slot,boss.templates[slot.templateId],5000,boss.event);
+  const state = {time:5000,mobs:[mob],numbers:[],seed:42};
+  const hp = mob.hp;
+  function strike(serial,damage) {
+    const request = {id:'4201005',serial,targets:[{key:mob.key,hit:damage.some(n=>n>0),damage}]};
+    settle(state,request,ship);
+    const cues = [];
+    damageSounds(cues,state,request,mob,boss,ship);
+    for (let offset=0;offset<=600;offset+=20) lineHitSounds(cues,{...state,time:state.time+offset},ship);
+    return cues.map(c=>c.data.clip);
+  }
+  assert.deepEqual(strike(1,[10,0,20,30,40,50]),Array(5).fill('hit4201005'));
+  assert.deepEqual(state.numbers.map(n=>state.numbers[0].y-n.y),[0,30,60,90,120,150]);
+  assert.equal(mob.hp,hp-150);
+  assert.deepEqual(state.numbers.map(n=>n.at),[5000,5120,5240,5360,5480,5600]);
+  state.time += 840;
+  assert.deepEqual(strike(2,Array(6).fill(0)),[]);
+  assert.equal(mob.hp,hp-150);
+  assert.deepEqual(state.numbers.map(n=>n.at),[5840,5960,6080,6200,6320,6440]);
+  settle(state,{...released,targets:[{key:mob.key,hit:true,damage:[10]}]},ship);
+  assert.equal(mob.stunnedUntil,undefined);
+  mob.hp = 15;
+  assert.deepEqual(strike(3,Array(6).fill(10)),['Die',...Array(6).fill('hit4201005')]);
+});
+
+test('Assaulter stuns only live summons on a successful roll and shows the marker until expiry',async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const altar = equipLoadout(ordinaryAltar(),preset);
+  const host = armHost(altar,-80);
+  t.after(()=>host.close());
+  const tick = () => host.publish({ticks:1,viewport},()=>{});
+  const {boss} = tick();
+  spawnBatch(boss,altar,['6130104','6130104'],boss.mobs[8]);
+  const summons = boss.mobs.filter(m => m.part === 'summon' && m.hp);
+  const strike = (mob,seed) => {
+    boss.seed = seed;
+    settle(boss,{id:'4211002',stun:preset.set.definitions['4211002'].stun,serial:seed,
+      targets:[{key:mob.key,hit:true,damage:[1]}]},altar);
+  };
+  // After the one-digit jitter draw, these seeds roll 8 and 91 respectively.
+  strike(summons[0],42);
+  strike(summons[1],7);
+  assert.equal(summons[0].stunnedUntil,boss.time+4000);
+  assert.ok(!summons[1].stunnedUntil);
+  const markers = result => result.root.children.filter(n=>n.tag==='ms-effect' && n.attrs.visible==='true' &&
+    n.data.clip.frames[0].resource.key.startsWith('skill/4211002/mob/'));
+  const after = tick();
+  assert.equal(markers(after).length,1);
+  after.boss.mobs.find(m=>m.key===summons[0].key).stunnedUntil = after.boss.time + 20;
+  assert.equal(markers(tick()).length,0);
+});
 
 test('three mage spells use one configured hit, including overlapping boss boxes and stale locks', () => {
   for (const [role, id, deadline, cap] of [['ice-lightning','2211003',900,1],['fire-poison','2111002',1200,6],['blaze-wizard','12101006',720,6]]) {
@@ -326,7 +454,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  assert.equal(payload.content.filter(e => e.kind === 'record').length, 10);
+  assert.equal(payload.content.filter(e => e.kind === 'record').length, 11);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -344,14 +472,14 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   const {peaks, shipSlots, scenes, market} = report.skillAudit;
-  assert.equal(scenes.length, 5 * (4 + 5));
+  assert.equal(scenes.length, 6 * (4 + 5));
   assert.equal(peaks.rgba.map, '280030000');
   assert.equal(peaks.rgba.actions.length, 2);
   assert.equal(peaks.rgba.rgba, report.skillCache.maxBytes);
   assert.equal(peaks.images.images, report.skillCache.maxResources);
   assert.ok(market.panel.rgba.rgba > 0 && market.swap.rgba.rgba > 0);
-  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler']) {
-    assert.deepEqual(shipSlots[role], {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
+  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','chief-bandit']) {
+    assert.deepEqual(shipSlots[role], {1:role === 'brawler' ? 5 : role === 'chief-bandit' ? 6 : 3, 2:6, 4:7, 8:7, 12:7});
   }
   assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 256});
   assert.ok(report.skillCache.maxBytes > SKILL_PRELOAD_LIMITS.maxBytes);
@@ -370,11 +498,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const brawler = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
   const cues = Object.values(JSON.parse(Buffer.from(brawler.body, 'base64')).set.sounds);
   assert.equal(cues.length, 14);
-  for (const id of ['ice-lightning','fire-poison','blaze-wizard']) {
+  for (const id of ['ice-lightning','fire-poison','blaze-wizard','chief-bandit']) {
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 29);
+  assert.equal(cues.length, 33);
   assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],
@@ -1090,6 +1218,45 @@ test('brawler attacks use authored deadlines, one damage line per strike and no 
   }
 });
 
+test('Savage Blow syncs each Hit cue to its number and effect, including after a rejected tick', async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const ship = structuredClone(equipLoadout(configureEncounter(structuredClone(records.get('map200090010')),
+    {loadout:'chief-bandit',balrogCount:1}),preset));
+  const plan = ship.boss;
+  plan.event.spawnMs = 20;
+  plan.event.attackIntervalMs = 60000;
+  Object.assign(plan.slots[0],{x:310,y:166});
+  plan.damage = {min:100,max:100};
+  const start = buildArrivalMovementState({x:240,y:161},ship.footholdCollisionPlan,
+    {mapEnvironment:ship.mapEnvironment,facing:'right'});
+  const host = createMapHost(ship,start);
+  t.after(()=>host.close());
+  const cues = [], heard = [], ids = new Set();
+  const tick = (presses=[], render=()=>{}) => host.publish({viewport,ticks:1,presses},render,c=>cues.push(c.data));
+  for (let i=0;i<10;i++) tick();
+  cues.length=0;
+  for (let i=1;i<=50;i++) {
+    if (i===22) {
+      const count = cues.length;
+      assert.throws(()=>tick([],()=>{throw Error('reject line');}),/reject line/);
+      assert.equal(cues.length,count);
+    }
+    const previous = cues.length;
+    const {boss,skills} = tick(i===1 ? ['rightBumper'] : []);
+    const hits = cues.slice(previous).filter(c=>c.clip==='hit4201005');
+    assert.equal(hits.length,boss.numbers.filter(n=>n?.at===boss.time).length);
+    assert.equal(hits.length,skills.effects.filter(e=>e.id==='hit4201005' && e.elapsedMs===0).length);
+    for (const hit of hits) {
+      ids.add(hit.eventId);
+      heard.push(i*20);
+    }
+  }
+  assert.deepEqual(heard,[320,440,560,680,800,920]);
+  assert.equal(ids.size,6);
+  assert.equal(cues.filter(c=>c.clip==='4201005').length,1);
+  assert.ok(!cues.some(c=>c.clip==='Damage'));
+});
+
 test('Demolition damages one Balrog eight times, stacks digits and respects physical immunity mid-cast', async t => {
   const target = await prepareTravel(content, field, field.portals[0], 'right', signal, null,
     {loadout:'brawler', balrogCount:1});
@@ -1607,6 +1774,13 @@ test('ordinary hits win over simultaneous contact and only positive outcomes att
     Object.assign(mobs[1], {action: 'attack2', castFacing: 'left', castSerial: 1,
       impact: {sourcePoint: current, action: 'attack2', castSerial: 1, sourceType: 0,
         intersection: {kind: 'ordinary-rectangle'}}});
+    const hidden = receive(state,previous,structuredClone({mobs,time:720,hits:0}),ship,player,movement,true);
+    assert.equal(hidden.outcome.sourceKind,'ordinary');
+    const contactOnly = {mobs:structuredClone(previous.mobs),time:720,hits:0};
+    const avoided = receive(state,previous,contactOnly,ship,player,movement,true);
+    assert.equal(avoided.incoming.numbers.length,0);
+    assert.equal(avoided.incoming.resultRandom.cursor,0);
+    assert.equal(receive(state,previous,contactOnly,ship,player,movement).outcome.sourceKind,'contact');
     const result = receive(state, previous, {mobs, time: 720, hits: 0}, ship, player, movement);
     const [{outcome}] = result.incoming.numbers;
     assert.equal(outcome.sourceKind, 'ordinary');
@@ -3293,6 +3467,9 @@ test('Rush moves living summons only and stops on unsupported ground',()=>{
     [{...target,key:'a',boss:true},{...target,key:'b',stationary:true},{...target,key:'c'}],()=>1);
   assert.deepEqual(result.map(t=>t.pushX),[0,0,110]);
 });
+
+test('Dark Sight transfers only its remaining time and ends on a role change',
+  t=>checkDarkSightTravel(t,field,content,viewport));
 
 test('MG7 summon toggle crosses portals, survives rollback and clears on role change',
   t=>checkSummonTravel(t,field,content,viewport));

@@ -75,6 +75,7 @@ export function createBodyActionState(sceneEpoch = 0) {
 // Transfer at final departure, never at the beginning of an asynchronous fetch.
 // The destination combat simulation starts at zero and owns a fresh cast sequence.
 export function prepareBodyArrival(previous, next) {
+  if (previous.darkSightMs > 0) next.darkSightMs = previous.darkSightMs;
   if (previous.summon) {
     next.summon = {...previous.summon};
     next.castSerial = Math.max(next.castSerial,previous.summon.serial);
@@ -165,6 +166,11 @@ export function admitSkill(state, request) {
   const climbing = request.locomotion === "climb";
   if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
   if (state.activeCast) return reject("busy");
+  if (command?.kind === 'attack' && state.darkSightMs > 0) return reject('hidden');
+  if (command?.kind === 'darkSight') {
+    if (climbing) return reject('climb');
+    return Object.freeze({accepted:true,kind:state.darkSightMs > 0 ? 'reveal' : 'darkSight',skillId,facing:request.facing});
+  }
   if (command && command.kind !== 'attack' && command.kind !== 'summon') {
     if (climbing) return reject('climb');
     return Object.freeze({accepted:true,...command});
@@ -180,7 +186,7 @@ export function admitSkill(state, request) {
   if (!canUseAirPose && ['jump','fall'].includes(request.locomotion)) return reject('ground-only');
   const denied = magicStartDenied(skillId, request.movement, request.locomotion ?? 'unknown');
   if (denied) return reject(denied);
-  if ((skillId === "5121005" || skillId === "1321003") && (request.fieldLimit & 2)) return reject("field-limit");
+  if ((skillId === "5121005" || skillId === "1321003" || skillId === "4211002") && (request.fieldLimit & 2)) return reject("field-limit");
   const clip = activeForm(request.plan,state.activeBody)?.actions?.[spec.action];
   if ((!command && request.plan.morph?.id !== "1001") || !(clipDuration(clip) > 0)
     || !(request.plan.effects?.[skillId]?.durationMs > 0)) return reject("missing-plan");
@@ -191,6 +197,11 @@ export function admitSkill(state, request) {
 
 export function applyAdmission(state, admission, plan, context = {}, changed, started) {
   if (!admission.accepted) return state;
+  if (admission.kind === 'reveal') {
+    state.darkSightMs = 0;
+    state.revision++;
+    return state;
+  }
   if (admission.kind === 'dismiss') {
     state.summon = null;
     state.revision++;
@@ -211,7 +222,8 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
     return state;
   }
   if (admission.skillId !== "5121003") {
-    const spec = (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
+    const hidden = admission.kind === 'darkSight';
+    const spec = hidden ? plan.darkSight : (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
     if (!spec) throw new TypeError("unknown admitted attack");
     const source = activeForm(plan,state.activeBody).actions[spec.action];
     const clip = plan.forms ? source : attackClipAtSpeed(source, admission.attackSpeed);
@@ -224,7 +236,8 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
       body: { action: spec.action, clip, durationMs, ...(spec.prepare && {prepare:{...spec.prepare, clip:plan.actions[spec.prepare.action]}}) },
     };
     if (admission.kind === 'summon') state.summon = {id:admission.skillId,serial:state.castSerial};
-    state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
+    if (hidden) state.darkSightMs = spec.durationMs;
+    else state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
     if (spec.selfStunMs) state.stunnedUntil = state.elapsedMs + spec.selfStunMs;
     started?.(state, admission, plan, context.player);
     state.revision += 1;
@@ -245,5 +258,6 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
 export function advanceBodyAction(state, {deltaMs=0,climbStepMs=0,climbing=false}={}) {
   const delta=Math.max(0,Math.floor(deltaMs));
   state.elapsedMs+=delta;
+  if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
   return advanceActionState(state,delta,Math.max(0,Math.floor(climbStepMs)),climbing);
 }

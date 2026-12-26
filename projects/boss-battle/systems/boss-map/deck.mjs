@@ -2,7 +2,7 @@ import {findDropTarget, findLandingSegment} from '../../../../src/simulation/mov
 import {physicalBoundsFromFootholds} from '../../../../src/simulation/movement/movement-dynamics.mjs';
 import {buildArrivalMovementState} from '../../../../src/simulation/map/portal.mjs';
 
-const sealedWell = (field, id) => field.mapId === '200090010' && id === 19;
+export const sealedWell = (field, id) => field.mapId === '200090010' && id === 19;
 
 // Use the enabled BB doors only. The original ship's under00 leads back
 // into the well. This is a local relocation, so keep the live session clock.
@@ -42,5 +42,5 @@ export function deckDropLimit(field, movement) {
 
 export function skillLimit(field, id) {
   const limit = field.mapEnvironment.fieldLimit ?? 0;
-  return field.mapId === '200090010' && (id === '1321003' || id === '5121005') ? limit & ~2 : limit;
+  return field.mapId === '200090010' && (id === '1321003' || id === '5121005' || id === '4211002') ? limit & ~2 : limit;
 }

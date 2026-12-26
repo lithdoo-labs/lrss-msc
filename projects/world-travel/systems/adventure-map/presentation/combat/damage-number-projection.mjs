@@ -1,3 +1,4 @@
+import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import { layoutDamageGlyphs } from '../../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
 import { stackedNumberY } from '../../../../../../src/presentation/projection/feedback-slots.mjs';
 import { validateDamageNumberAttrs } from '../../../../../../src/presentation/components/ms-skill-visual/src/damage-number-contract.mjs';
@@ -28,8 +29,9 @@ export function createDamageNumberProjection(glyphPlan, {stackTargets=false, lim
       if (entry && entry.outcome !== outcome) throw new TypeError('damage event identity reused');
       entry ??= {outcome,data:layoutDamageNumber(outcome,glyphPlan)}; next.set(key,entry);
       const anchor = outcome.numberAnchor;
-      const y = stackedNumberY(tops, stackTargets && outcome.targetInstanceId,
-        anchor.worldY, entry.data.bounds, ageMs);
+      // Savage Blow already has ordered anchors. Revealing a line must not move earlier ones.
+      const stack = stackTargets && outcome.skillId !== SAVAGE_BLOW.id;
+      const y = stackedNumberY(tops, stack && outcome.targetInstanceId, anchor.worldY, entry.data.bounds, ageMs);
       const attrs = validateDamageNumberAttrs({'world-x':mobDecimalAttr(anchor.worldX),'world-y':mobDecimalAttr(y),'stack-rank':'1',visible:'true','elapsed-ms':String(ageMs)});
       nodes.push(Object.freeze({key,tag:'ms-damage-number',attrs:Object.freeze(attrs),data:entry.data,children:Object.freeze([])}));
       dynamics.push({key,orderKey:damageNumberWorldOrderKey(outcome)});

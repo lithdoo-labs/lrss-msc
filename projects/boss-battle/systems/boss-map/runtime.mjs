@@ -7,7 +7,7 @@ import {repeatAttack} from '../../../../src/simulation/skills/skill-timing.mjs';
 import {advanceOnGround} from '../../../../src/simulation/skills/ground-motion.mjs';
 import {finishSpells, inflict, projectSpells} from './boss/spells.mjs';
 import {ailmentIntent, ailmentPolicy, stepAilments} from '../../../../src/simulation/actor/ailments.mjs';
-import {skillSound, attackSounds, damageSounds, incomingSound} from './audio.mjs';
+import {skillSound, attackSounds, damageSounds, lineHitSounds, incomingSound} from './audio.mjs';
 import {enterIncoming, playerContact, receive, projectIncoming} from './boss/incoming.mjs';
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
 import {playerBodies, projectBody} from './skill/loadout.mjs';
@@ -122,6 +122,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     ({action, elapsedMs} = castPose(action, elapsedMs, cast?.body.prepare));
     const bodyAttrs = {action, facing: cast?.facing ?? movement.facing, ...presentationTimingAttrs(actions[action], elapsedMs)};
     if (skills?.form) bodyAttrs.opacity = String(Math.round(255 * (1 - skills.fadeMs / 500)));
+    if (set?.darkSight) bodyAttrs.opacity = skills.darkSightMs > 0 ? '128' : '255';
     if (!incoming) return {bodyAttrs};
     return projectContactFeedbackAttrs(incoming, {bodyKind: node.tag === 'ms-morph' ? 'morph' : 'avatar', locomotion: movement.locomotion,
       skillActive: !!cast, bodyAttrs, actionClips: actions});
@@ -155,7 +156,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     // Only a fresh skill press in this map can start repeating. Never inherit a held key on entry.
     if (set && ticks) {
       repeatButton = repeatAttack(repeatButton, presses, held,
-        key => canRepeatCommand(bindings.command(skills.form ?? 'normal', key)));
+        key => !(skills.darkSightMs > 0) && canRepeatCommand(bindings.command(skills.form ?? 'normal', key)));
     }
     for (let i = 0; i < ticks; i++) {
       let previous = movement;
@@ -192,13 +193,19 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           const next = admitCommand(skills, command, movement, {field, canCast: policy.canCast,
             receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
           if (next === skills) continue;
-          if (command.kind !== 'cancel' && set.sounds?.[command.skillId]) sounds.push(skillSound(field, next, command.skillId));
+          if (command.kind === 'darkSight') repeatButton = null;
+          if (command.kind !== 'cancel' && (command.kind !== 'darkSight' || next.darkSightMs) && set.sounds?.[command.skillId]) sounds.push(skillSound(field, next, command.skillId));
           if (skills.form !== next.form) {
             repeatButton = null;
             elapsedMs = 0;
             if (incoming) incoming = resetIncomingHitContext(incoming, {kind: 'body'});
           }
-          skills = next;
+          if (next.landing) {
+            const {landing,...committed} = next;
+            previous = movement = landing;
+            skills = committed;
+            relocated = true;
+          } else skills = next;
           break;
         }
       }
@@ -251,10 +258,11 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             return hitEffects(state, set, request, boss);
           },field,movement);
       }
+      if (fighting) lineHitSounds(sounds, boss, field);
       // Match World Travel's simultaneous-hit order. A defeated mob cannot
       // deal contact or ordinary damage on its killing tick.
       if (incoming) {
-        const result = receive(incoming, before, fighting ? boss : null, field, player, movement);
+        const result = receive(incoming, before, fighting ? boss : null, field, player, movement, skills?.darkSightMs > 0);
         if (boss?.ailments) {
           finishSpells(boss, field, movement);
           const outcome = result.outcome;

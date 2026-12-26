@@ -1,3 +1,6 @@
+// Savage Blow resolves once. Its six lines appear in order above the first hit.
+export const SAVAGE_BLOW = Object.freeze({id:'4201005', lineStepMs:120, lineStepPx:30});
+
 // Each target has its own sequence. Targets at the cap share one deadline.
 export function impactOffset(targetIndex, lineIndex, {targetStepMs, targetCapMs, lineStepMs}) {
   return Math.min(targetIndex * targetStepMs, targetCapMs) + lineIndex * lineStepMs;

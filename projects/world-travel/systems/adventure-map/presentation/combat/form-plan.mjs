@@ -113,33 +113,39 @@ function prepareVariant(preset, preview, base, attacks) {
   for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing preset pose');
   const effects = {}, specs = {};
   let hitCapacity = 0;
-  const limits = {'ice-lightning':{'2211003':1,'2211002':6,'2121005':3},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},'blaze-wizard':{'12101006':6,'12111006':6,'12111005':1}}[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
+  const limits = {'chief-bandit':{'4211002':1,'4201005':1},'ice-lightning':{'2211003':1,'2211002':6,'2121005':3},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},'blaze-wizard':{'12101006':6,'12111006':6,'12111005':1}}[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
   if (set.teleport) {
     const move = set.tracks.find(t => t.id === set.teleport.id);
     requireMob(move && !move.slots && set.teleport.range === 150, 'invalid teleport');
     effects[set.teleport.id] = effect(move.clip.frames);
+  } else if (set.darkSight) {
+    const {id, action, body, effectEndMs} = set.darkSight;
+    const smoke = set.tracks.find(t => t.id === id);
+    requireMob(smoke && smoke.endMs === effectEndMs &&
+      actions[action]?.frames.reduce((ms,f) => ms + f.durationMs,0) === body.durationMs, 'invalid dark sight');
+    effects[id] = effect(smoke.clip.frames);
   } else requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
-    const {action, nodes, rank, level, area, body, projectile, freezeMs, zone, poison, summon} = set.definitions[id];
+    const {action, nodes, rank, level, area, body, stun, projectile, freezeMs, zone, poison, summon} = set.definitions[id];
     const lines = level.attackCount ?? 1;
     const {prepare} = body;
     const length = name => actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
     if (prepare) requireMob(length(prepare.action) === prepare.durationMs, 'invalid preparation ' + id);
     const duration = length(action) + (prepare?.durationMs ?? 0);
     requireMob(duration === body.durationMs && nodes.length === 1 && nodes[0].operation === (summon ? 'summon' : 'release') &&
-      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (id === '1311001' ? 3 : 1),
+      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (id === '1311001' ? 3 : id === '4201005' ? 6 : 1),
       'invalid preset skill ' + id);
     const tracks = [], impacts = {};
     skillTracks(set).forEach((track,i) => {
       const {id:owner, startMs, endMs, behind, anchor, particle, mist, alpha, clip:source} = track;
       if (summon && owner.startsWith('summon/')) impacts[owner] = {...effect(source.frames), ...(alpha && {alpha})};
-      if (owner === 'mob' + id) impacts.status = {...effect(source.frames), ...impactMetadata(track)};
+      if (owner === 'mob' + id) impacts[stun ? 'mob' : 'status'] = {...effect(source.frames), ...impactMetadata(track)};
       if (owner.startsWith('tile' + id + '/')) {
         validateEffectData({clip:source});
         impacts[owner] = {clip:source, durationMs:endMs, ...(mist && {mist}), ...(alpha && {alpha})};
       }
       if (owner === 'ball' + id) impacts.ball = effect(source.frames);
-      if (owner === 'hit' + id) impacts.hit = {...effect(source.frames), ...impactMetadata(track), ...(alpha && {alpha})};
+      if (owner === 'hit' + id) impacts[track.variant ? 'hit' + track.variant : 'hit'] = {...effect(source.frames), ...impactMetadata(track), ...(alpha && {alpha})};
       if (owner !== id) return;
       const clip = source ?? preset.effects[i].data.clip;
       validateEffectData({clip});
@@ -153,12 +159,13 @@ function prepareVariant(preset, preview, base, attacks) {
     effects[id] = {tracks, durationMs:summon ? duration : Math.max(...tracks.map(t => t.durationMs))};
     const times = [nodes[0].atMs];
     specs[id] = {action, ...(prepare && {prepare}), nodes:times, form:'normal', extraReuseMs:0,
-      groundOnly:id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
+      groundOnly:id === '4211002' || id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
     attacks[id] = {action, ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank, body:'avatar',
+      ...(stun && {stun, assaultRange:Math.abs(area.lt[0])}),
       sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
       ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
-  const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, transformEffects:{},
+  const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, darkSight:set.darkSight, transformEffects:{},
     forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

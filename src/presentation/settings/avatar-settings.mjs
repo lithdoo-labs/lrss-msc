@@ -23,6 +23,7 @@ const playerFields = (loadouts) => [
     {value: 'ice-lightning', label: '冰雷巫师', description: '落雷枪、瞬间移动'},
     {value: 'fire-poison', label: '火毒巫师', description: '末日烈焰、瞬间移动'},
     {value: 'blaze-wizard', label: '炎术士', description: '火柱、瞬间移动'},
+    {value: 'chief-bandit', label: '独行客', description: '短刀近战，使用落叶斩穿过敌人，回旋斩连续攻击，隐身术避开碰撞。'},
   ].filter(({value}) => !loadouts || loadouts.includes(value))},
   movementField('speed', '移动速度', SPEED_OPTIONS, '影响角色在地面行走和跳跃时的水平速度。拳手变身后沿用所选移速。'),
   movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，跳得越高。拳手变身后沿用所选跳跃力。'),

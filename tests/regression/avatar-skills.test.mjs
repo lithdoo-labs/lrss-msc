@@ -2,6 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Handler, PlayerSkillRegistry, createHost} from 'lrss-msc/simulation';
 
+import {assaultLanding} from '../../src/simulation/skills/ground-motion.mjs';
+
+test('Assaulter mirrors the landing, checks same-layer walls and rejects unsupported or restricted landings', () => {
+  const actor = {worldX:0,worldY:10,layer:1,platform:2,mode:'walk',facing:'right',velocityX:35,velocityY:0,grounded:true};
+  const segment = (id,x1,x2,y1,y2=y1) => ({id,x1,x2,y1,y2,layer:1,platform:id});
+  const start = segment(1,-100,100,10);
+  const floor = segment(2,-260,260,10);
+  const wall = segment(3,115,115,-20,30);
+  const land = (segments,change={},mapEnvironment={}) =>
+    assaultLanding({...actor,...change},{footholdCollisionPlan:{segments},mapEnvironment},200);
+  assert.equal(land([floor]).worldX,200);
+  assert.equal(land([floor],{facing:'left'}).worldX,-200);
+  assert.equal(land([floor]).velocityX,0);
+  assert.equal(land([start]),null);
+  assert.equal(land([floor,wall]),null);
+  assert.equal(land([floor,{...wall,layer:2}]).worldX,200);
+  assert.equal(land([floor],{grounded:false}),null);
+  assert.equal(land([floor],{},{fieldLimit:2}),null);
+  assert.equal(land([floor],{},{swim:true}),null);
+  const at = delta => segment(4,150,260,10+delta);
+  for (const dir of [1,-1]) {
+    assert.equal(land([start,at(80*dir)]),null);
+    assert.equal(land([start,at(79*dir)]).worldY,10+79*dir);
+  }
+  assert.equal(land([start,at(-30),at(30)]).worldY,40);
+  assert.equal(actor.velocityX,35);
+});
+
+test('Dark Sight binds a non-attack to East and rejects a wrong action, duration or button', () => {
+  const registry = new PlayerSkillRegistry();
+  const buttons = ['east','north'];
+  const darkSight = {id:'4001003',action:'darksight',rank:20,durationMs:200000,body:{durationMs:100},effectEndMs:480};
+  const bind = (patch={},bindings={east:'4001003',north:null}) => registry.bindSet({
+    version:1,id:'chief-bandit',revision:'one',attacks:[],forms:{normal:{bindings}},darkSight:{...darkSight,...patch},
+  },{buttons,actionsByForm:{normal:['darksight']}});
+  assert.deepEqual(bind().command('normal','east'),{kind:'darkSight',skillId:'4001003'});
+  assert.equal(bind().command('normal','north').kind,'blocked');
+  for (const patch of [{action:'savage'},{durationMs:200},{body:{durationMs:0}},{rank:30}])
+    assert.throws(()=>bind(patch),{code:'INVALID_DARK_SIGHT'});
+  assert.throws(()=>bind({},{east:null,north:'4001003'}),{code:'INVALID_DARK_SIGHT'});
+});
+
 const reference = {id: 'martial', revision: 'one'};
 const next = {...reference, revision: 'two'};
 function fixture() {

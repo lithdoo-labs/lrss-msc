@@ -98,7 +98,7 @@ export function effectSlots(track, definitions) {
 export function effectInstance(track, effects) {
   let index = 0, last;
   for (const row of effects) {
-    if (row.id !== track.id || row.lane !== track.lane ||
+    if (row.id !== track.id || row.lane !== track.lane || (row.variant !== undefined && track.variant !== row.variant) ||
         (track.column && !(row.columns > track.column)) || visibleAge(track,row.elapsedMs) === null) continue;
     if (track.copy !== undefined && index++ === track.copy) return row;
     last = row;

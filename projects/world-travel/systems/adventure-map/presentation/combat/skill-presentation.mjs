@@ -48,7 +48,8 @@ export function forkPresentation({activeCast, effects, transformEffect, ...state
 
 export function displayedBodyOpacity(state) {
   const fade = state.bodyFade;
-  return fade ? Math.round(fade.targetOpacity * fade.elapsedMs / fade.durationMs) : state.bodyOpacity;
+  const opacity = fade ? Math.round(fade.targetOpacity * fade.elapsedMs / fade.durationMs) : state.bodyOpacity;
+  return state.darkSightMs > 0 ? Math.round(opacity * 128 / 255) : opacity;
 }
 
 /** Reapplying the same form leaves its body, action and fade intact. */
@@ -117,6 +118,7 @@ export function advancePresentation(state, { player, deltaMs = 0, climbStepMs = 
   const delta = Math.max(0, Math.floor(deltaMs));
   const climbStep = Math.max(0, Math.floor(climbStepMs));
   state.elapsedMs += delta;
+  if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
   const effectReady = !state.transformEffect || state.transformEffect.ready;
   const bodyReady = !state.bodyFade || state.bodyFade.ready;
   if (state.transformEffect?.ready && bodyReady) {

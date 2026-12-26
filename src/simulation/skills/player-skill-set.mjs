@@ -9,7 +9,7 @@ export const isBoundPlayerSkillSet = value => bound.has(value);
 /** Resolve every attack once. Transforms are form transitions, not attack executions. */
 export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm}) {
   requireContract(manifest?.version === CONTRACT_VERSION, 'UNSUPPORTED_VERSION');
-  const {id, revision, forms, attacks, teleport} = manifest;
+  const {id, revision, forms, attacks, teleport, darkSight} = manifest;
   identity(id); identity(revision);
   requireContract(Array.isArray(buttons) && buttons.length > 0 && new Set(buttons.map(identity)).size === buttons.length,
     'INVALID_SKILL_BUTTONS');
@@ -50,6 +50,12 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
       !definitions.has(teleport.id) && Number.isSafeInteger(teleport.range) && teleport.range > 0 &&
       Number.isSafeInteger(teleport.rank) && teleport.rank > 0, 'INVALID_TELEPORT');
   }
+  if (darkSight !== undefined) {
+    requireContract(record(darkSight) && !teleport && !entries.has(darkSight.id) && !definitions.has(darkSight.id) &&
+      darkSight.id === '4001003' && darkSight.action === 'darksight' && actionsByForm.normal.includes(darkSight.action) &&
+      darkSight.rank === 20 && darkSight.durationMs === 200000 && darkSight.body?.durationMs === 100 &&
+      darkSight.effectEndMs === 480 && forms.normal.bindings.east === darkSight.id, 'INVALID_DARK_SIGHT');
+  }
   const commands = new Map(), used = new Set();
   for (const [name, form] of Object.entries(forms)) {
     const row = new Map();
@@ -66,6 +72,8 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
         if (teleport && teleport.id === skillId) {
           requireContract(name === 'normal', 'INVALID_SKILL_FORM');
           row.set(button, Object.freeze({kind: 'teleport', skillId, range: teleport.range}));
+        } else if (darkSight && darkSight.id === skillId) {
+          row.set(button, Object.freeze({kind:'darkSight', skillId}));
         } else if (entries.has(skillId)) {
           requireContract(name === 'normal', 'INVALID_SKILL_FORM');
           row.set(button, Object.freeze({kind: 'enter', skillId, target: entries.get(skillId)}));
@@ -79,7 +87,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
     if (name === 'normal' && teleport && buttons.length === 4) validateMageBindings(row);
     commands.set(name, row);
   }
-  requireContract(used.size === definitions.size + entries.size + Number(!!teleport), 'UNBOUND_SKILL');
+  requireContract(used.size === definitions.size + entries.size + Number(!!teleport) + Number(!!darkSight), 'UNBOUND_SKILL');
   const result = Object.freeze({
     version: CONTRACT_VERSION, id, revision,
     formForMorph: morphId => morphs.get(morphId),

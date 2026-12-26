@@ -1,0 +1,127 @@
+{
+  "dataset": "CMS079",
+  "parserRevision": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "sha256": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Effect.wz": "46702f06c45a3198c36d810aabc4241ad267ee30346f541b76d802b64078ad82",
+    "Map.wz": "9e0d2a0fcecac2c99ee3cb15b03c41b5617d7d0637b55fb132f0eeed27155f69"
+  },
+  "body": "Character.wz/00002000.img",
+  "skills": {
+    "4211002": {
+      "name": "落叶斩",
+      "path": "Skill.wz/421.img/skill/4211002",
+      "maxLevel": 30,
+      "atMaxLevel": {
+        "hs": "h30",
+        "lt": [-200, -120],
+        "rb": [0, 0],
+        "mobCount": 1,
+        "mpCon": 26,
+        "damage": 450,
+        "prop": 80,
+        "time": 4
+      },
+      "action": "assaulter",
+      "weapon": 33,
+      "bodyFrames": [{"action": "swingO1", "frame": 0, "delay": -600}, {"action": "swingOF", "frame": 3, "delay": 600}],
+      "visuals": {
+        "hit/0": {
+          "delayMs": [120, 130, 140, 150],
+          "origin": [[26, 16], [109, 20], [92, 22], [91, 23]],
+          "alpha": {"3": {"a0": 255, "a1": 0}}
+        },
+        "mob": {"delayMs": [100, 100, 100], "origin": [[33, 9], [29, 9], [28, 9]], "pos": 2, "repeat": 1},
+        "Effect.wz/BasicEff.img/Assaulter/remain": {
+          "delayMs": [100, 70, 70, 70, 70, 70, 70],
+          "origin": [[0, 0], [52, 61], [52, 74], [48, 75], [40, 75], [-37, 70], [-53, 65]]
+        },
+        "Effect.wz/BasicEff.img/Assaulter/effect": {
+          "delayMs": [100, 100, 100, 100, 100, 100],
+          "origin": [[48, 72], [46, 72], [45, 75], [42, 79], [40, 79], [45, 78]]
+        },
+        "Effect.wz/BasicEff.img/Assaulter/effect0": {
+          "delayMs": [100, 100, 100, 100, 100, 100],
+          "origin": [[45, 50], [50, 74], [39, 74], [26, 67], [-5, 65], [43, 61]]
+        }
+      },
+      "iconSize": [32, 32],
+      "canvasCount": 27,
+      "sounds": {"Use": {"sha256": "eb1a246617b26e7194ccb7569067d6fb850c6215034bb3d66ebbcb32e92009ef", "durationMs": 2098}}
+    },
+    "4201005": {
+      "name": "回旋斩",
+      "path": "Skill.wz/420.img/skill/4201005",
+      "maxLevel": 30,
+      "atMaxLevel": {"hs": "h30", "mpCon": 27, "damage": 80, "attackCount": 6},
+      "action": "savage",
+      "weapon": 33,
+      "attackCountChanges": {"1": 4, "11": 5, "21": 6},
+      "bodyFrames": [
+        {"action": "stabO1", "frame": 0, "delay": -120},
+        {"action": "swingOF", "frame": 3, "delay": -120},
+        {"action": "proneStab", "frame": 0, "delay": -120},
+        {"action": "swingO1", "frame": 2, "delay": 120},
+        {"action": "swingO2", "frame": 0, "delay": 120},
+        {"action": "stabOF", "frame": 2, "delay": 120},
+        {"action": "alert", "frame": 1, "delay": 120},
+        {"action": "swingO3", "frame": 2, "delay": 120}
+      ],
+      "visuals": {
+        "effect": {
+          "delayMs": [250, 90, 90, 90, 90, 90, 90, 300],
+          "origin": [[67, 90], [82, 90], [81, 90], [67, 90], [79, 90], [79, 90], [67, 90], [67, 90]],
+          "alpha": {"0": {"a0": 0, "a1": 255}, "7": {"a0": 255, "a1": 0}}
+        },
+        "hit/0": {"delayMs": [80], "origin": [[50, -3]]},
+        "hit/1": {"delayMs": [80], "origin": [[14, 23]]},
+        "hit/2": {"delayMs": [80], "origin": [[-14, 1]]}
+      },
+      "iconSize": [32, 32],
+      "canvasCount": 12,
+      "sounds": {
+        "Use": {"sha256": "8187ce52ff8132127890a1c4b8698a121e7c778f89adf5ff35d045a96fe1a9bb", "durationMs": 3282},
+        "Hit": {"sha256": "3413719a34479ca9bc2c082779c985bacd3b9b2499b52ef55da102e391295e3c", "durationMs": 471}
+      }
+    },
+    "4001003": {
+      "name": "隐身术",
+      "path": "Skill.wz/400.img/skill/4001003",
+      "maxLevel": 20,
+      "atMaxLevel": {"hs": "h20", "mpCon": 5, "time": 200, "speed": 0, "x": 1},
+      "action": "darksight",
+      "req": {"4001002": 3},
+      "bodyFrames": [{"action": "alert", "frame": 0, "delay": 100}],
+      "visuals": {"effect": {"delayMs": [null, null, null, null], "origin": [[29, 67], [36, 79], [38, 95], [37, 108]]}},
+      "iconSize": [32, 32],
+      "canvasCount": 5,
+      "sounds": {"Use": {"sha256": "78425cfaf3156552169b22dd0155759b46eb158ce6bbc5747458fea5bfcd52ef", "durationMs": 1268}}
+    }
+  },
+  "weapons": {
+    "1332027": {
+      "name": "飞羽刃",
+      "attack": 1,
+      "attackSpeed": 4,
+      "afterImage": "swordOS",
+      "hasSavageRect": false,
+      "samplePath": "Character.wz/Afterimage/swordOS.img/0/swingO1",
+      "lt": [-85, -51],
+      "rb": [-11, -11]
+    },
+    "1332000": {
+      "name": "三角刃",
+      "attack": 1,
+      "attackSpeed": 4,
+      "afterImage": "swordOL",
+      "hasSavageRect": false,
+      "samplePath": "Character.wz/Afterimage/swordOL.img/0/swingO1",
+      "lt": [-88, -62],
+      "rb": [-18, -6]
+    }
+  },
+  "fields": {"200090010": {"fieldLimit": 401530, "footholds": 29}, "280030000": {"fieldLimit": 74364, "footholds": 172}}
+}

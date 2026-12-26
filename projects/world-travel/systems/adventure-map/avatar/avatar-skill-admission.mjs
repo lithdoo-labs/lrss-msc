@@ -1,3 +1,4 @@
+import {assaultLanding} from '../../../../../src/simulation/skills/ground-motion.mjs';
 import {teleport} from '../../../../../src/simulation/movement/teleport.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
 import { FORM_BUTTONS, resolveSkillCommand, canUseFormCommand } from './form-skills.mjs';
@@ -10,7 +11,7 @@ export function avatarSkillWrites(host) {
   return {
     applyAdmission(admission) {
       const context = avatarBodyContext(host.fieldState);
-      if (host.skillPlan.effects?.[admission.skillId]?.tracks?.some(t => t.particle)) {
+      if (host.skillPlan.effects?.[admission.skillId]?.tracks?.some(t => t.particle || t.anchor === 'snapshot')) {
         const {worldX, worldY} = host.fieldState.player;
         context.player = {worldX, worldY};
       }
@@ -64,15 +65,19 @@ export function createAvatarSkillAdmission(host) {
     const selection = command && attacking && host.attackOwner
       ? planMapAttack(host.runtime,host.attackOwner.state,admission,fieldState.player) : undefined;
     if (selection === null) return true;
+    const range = skillPlan.attacks?.[admission.skillId]?.assaultRange;
+    const landing = range && selection?.targets?.length && assaultLanding(host.movement,activePlan,range);
+    if (range && !landing) return true;
     host.withWrites(writes => {
       const previousBodyKey=presentation.activeBody.key;
       writes.write('applyAdmission',selection?.waveSteps ? {...admission,wave:selection} : admission);
       if (attacking && host.attackOwner) writes.write('admitAttack',selection);
       if (previousBodyKey !== presentation.activeBody.key) writes.write('bodyChanged');
       writes.write('publish');
-    });
+    }, landing);
+    if (admission.kind === 'darkSight') host.skillAccepted?.(admission.skillId,host.presentation.castSerial);
     if (attacking || admission.kind === 'summon' || presentation.activeBody.kind === 'morph')
-      host.skillAccepted?.(admission.skillId, attacking || admission.kind === 'summon' ? presentation.activeCast.serial : presentation.bodySerial);
+      host.skillAccepted?.(admission.skillId, attacking || admission.kind === 'summon' ? host.presentation.activeCast.serial : presentation.bodySerial);
     return true;
   };
 }

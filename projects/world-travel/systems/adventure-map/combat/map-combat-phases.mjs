@@ -96,7 +96,7 @@ const driveCombatTick = createPhaseDriver({
       const {draft,args,avatar,baseIncoming,previousMobs,outgoing}=frame;
       const legacy=frame.legacy=buildMapContactTickInput({state:baseIncoming,runtime:draft,previousMobs,player:avatar.read('contact',baseIncoming)});
       frame.source=advanceMobIncomingDraft(draft,baseIncoming,{context:draft.combatContext,tick:legacy.tick,geometryRevision:legacy.geometryRevision,
-        player:legacy.player,candidates:legacy.candidates,ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,
+        player:legacy.player,candidates:args.hidden ? [] : legacy.candidates,ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,
         travelPending:args.travelPending??false,movement:avatar.read('movement'),eventSequence:outgoing.eventSequence});
     },
     function controls(frame) {
@@ -130,7 +130,7 @@ const driveCombatTick = createPhaseDriver({
  * the same projections without claiming a Handler residency they do not own. */
 export function reduceMapCombatTick(draft,prior,args,map) {
   const queries=args.avatarQueries ?? createActorQueries(map,avatarCombatQueries(args),()=>{});
-  const gates={bodyChanged:args.bodyChanged,morphExpired:args.morphExpired,ready:args.ready,
+  const gates={hidden:args.presentation?.darkSightMs > 0,bodyChanged:args.bodyChanged,morphExpired:args.morphExpired,ready:args.ready,
     ordinaryPrepared:args.ordinaryPrepared,travelPending:args.travelPending};
   // Combat owns the attack execution, not the Avatar body. Capture this private
   // draft/owner so commands cannot redirect the write to another execution.

@@ -1,3 +1,4 @@
+import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips five roles only in the market and restores offline', {timeout: 540000}, async t => {
+test('installed Travel pauses for Start, equips six roles only in the market and restores offline', {timeout: 540000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -162,29 +163,37 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await open();
   assert.deepEqual(await state(), {market: true, active: restored, values: restored});
   await close();
-  // With the network off, exercise each ordered pair once, returning to Dragon Knight
-  // after each cycle. Visit all three new actions on the first pass.
+  // Each pair of roles is visited in both directions, including all six
+  // presets even though 2 and 3 are not coprime to the menu length.
   const ids = settings.fields[0].options.map(o => o.value);
-  assert.equal(ids.length, 5);
+  assert.equal(ids.length, 6);
+  const visits = new Map();
+  let last = 0;
   const poses = {'ice-lightning':'magic1','fire-poison':'magic3','blaze-wizard':'magic5'};
-  for (let offset=1; offset<ids.length; offset++) {
-    for (let step=1; step<=ids.length; step++) {
-      const id = ids[step*offset%ids.length];
+  for (let from=1; from<ids.length; from++) {
+    const route = [from];
+    for (let j=from+1; j<ids.length; j++) route.push(j,from);
+    for (const index of [...route,0]) {
+      const id = ids[index];
+      const visit = (visits.get(id) ?? 0) + 1;
+      visits.set(id,visit);
       await open();
-      assert.equal((await state()).active.loadout, ids[(step-1)*offset%ids.length]);
+      assert.equal((await state()).active.loadout, ids[last]);
       await panel.evaluate((el,n) => {
         for (let i=0; i<n; i++) el.shadowRoot.querySelector('section .next').click();
-      },offset);
+      },(index-last+ids.length)%ids.length);
+      last = index;
       assert.equal((await state()).values.loadout,id);
-      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : 4);
+      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : id==='chief-bandit' ? 3 : 4);
       await close();
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');
-      if (offset===1 && poses[id]) {
+      if (visit===1 && id==='chief-bandit') await checkBanditButtons(page,button,action);
+      if (visit===1 && poses[id]) {
         await checkMageButtons(page, button, action, resolve(sourceRoot,'.work/settings'), id);
       }
       // Start the keyboard checks after re-equipping, with no previous area on the map.
-      if (offset===2 && poses[id]) {
+      if (visit===2 && poses[id]) {
         await page.keyboard.press('q', {delay:55});
         await action(poses[id]);
         if (id === 'fire-poison') await page.waitForFunction(() => {

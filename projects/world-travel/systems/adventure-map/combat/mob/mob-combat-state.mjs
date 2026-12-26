@@ -113,7 +113,7 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
     applyFreeze(c,reaction.freezeMs,template.diagnostics?.includes('boss-behavior-disabled'),mob.templateId);
   }
   if (reaction.stunMs) {
-    tickValue(reaction.stunMs,1000);
+    tickValue(reaction.stunMs,4000);
     c.stunMs = reaction.stunMs;
     mob.ordinaryAttack = null;
     if (mob.skill) mob.skill.cast = null;
@@ -159,7 +159,7 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     requireMob(c.freezeMs > 0 && c.life === 'alive','invalid freeze');
   }
   if (c.stunMs !== undefined) {
-    tickValue(c.stunMs,1000);
+    tickValue(c.stunMs,4000);
     requireMob(c.stunMs > 0 && c.life === 'alive' && c.pose === 'hit','invalid stun occupancy');
   }
   if (c.recoil?.kind === 'pull') {

@@ -2,6 +2,7 @@
  * positive-summary settlement. It returns facts; it never writes a live Map.
  * All original rules stay in World Travel, separate from execution scheduling.
  */
+import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import {rayDistance} from '../../../../../../src/simulation/skills/ray.mjs';
 import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
@@ -10,7 +11,7 @@ export { waveReach };
 import { hasOrdinaryCombat } from '../mob/mob-skill-content.mjs';
 import { freezeDeep, list, number, oneOf, record, requireMob } from '../mob/mob-contract.mjs';
 import { contactWorldRect, contactRectsIntersect, validateContactPoint } from '../contact/contact-geometry.mjs';
-import { drawOutcome201, attackNumberJitter } from './player-attack-random.mjs';
+import { drawAttackChance, drawOutcome201, attackNumberJitter } from './player-attack-random.mjs';
 /** Visible-frame facts are taken after motion, before this tick's incoming contact. */
 export function targetViews(context, map, rows) {
   list(rows, 128);
@@ -59,7 +60,7 @@ export function selectAttack(context,map,skillId,facing,player,targets) {
     .filter(v => v.eligible && (skill.ray ? Number.isFinite(distance(v)) : contactRectsIntersect(range,v.bounds)))
     .sort((a,b) => distance(a)-distance(b) || a.placement.sourceOrder-b.placement.sourceOrder)
     .slice(0,skill.maxTargets);
-  if (skillId === '5121007' && !selected.length) return null;
+  if ((skillId === '5121007' || skillId === '4211002') && !selected.length) return null;
   const ids = selected.map(v=>v.mob.instanceId);
   const projectileLock = skill.projectile?.mode === 'locked' && selected.length &&
     lockProjectile(skill.projectile,player,facing,{key:ids[0]},[projectileReceiver(selected[0])]);
@@ -102,6 +103,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
       .map(id => views.get(id)).filter(eligible);
     if (!forms) requireMob(input.numberSlots >= selected.length, "attack number capacity exceeded");
     const lines = skill.lines ?? 1;
+    const lineStep = cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
     requireMob(input.eventSequence <= Number.MAX_SAFE_INTEGER - selected.length * lines, "attack event sequence exhausted");
     requireMob(selected.length === 0 || map.revision < Number.MAX_SAFE_INTEGER, "attack map revision exhausted");
     let random = map.attackRngState, sequence = input.eventSequence;
@@ -113,11 +115,17 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
         castSerial: cast.castSerial, nodeIndex: cast.nextNodeIndex, targetInstanceId: view.mob.instanceId, skillId: cast.skillId,
         kind: amount === 0 ? "miss" : "damage", amount, committedAtMs: nextAtMs,
         numberAnchor: { worldX: (view.bounds.left + view.bounds.right) / 2,
-          worldY: view.bounds.top - 15 * (1 + line) - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
+          worldY: view.bounds.top - 15 - lineStep * line - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
         jitter: attackNumberJitter(eventId, amount) }));
       if (amount !== 0) {
         const first = !nextCast.targetSummaries.some(s => s.targetInstanceId === view.mob.instanceId);
         const control = {};
+        if (skill.stun && first && view.mob.skillHitCount < 2 &&
+            !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
+          const roll = drawAttackChance(random,skill.stun.chance);
+          random = roll.source;
+          if (roll.success) control.stunMs = skill.stun.durationMs;
+        }
         if (skill.freezeMs) control.freezeMs = skill.freezeMs;
         if (cast.skillId === '1321003' && ['ground','free'].includes(view.placement.kind) &&
             !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {

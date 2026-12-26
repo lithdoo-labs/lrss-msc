@@ -8,6 +8,35 @@ import { resolve } from 'node:path';
 import { Handler } from '../../src/simulation/index.mjs';
 import { root, baselineCommit } from '../helpers/baseline-map-runtime.mjs';
 
+import {createBodyActionState,prepareBodyArrival,advanceBodyAction}
+  from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
+import {drawAttackChance,createAttackRandomSequence}
+  from '../../projects/world-travel/systems/adventure-map/combat/player/player-attack-random.mjs';
+
+test('Dark Sight carries only remaining simulation time into a fresh World Travel scene', () => {
+  const body = createBodyActionState(1);
+  body.darkSightMs = 200000;
+  body.activeCast = {body:{durationMs:100},elapsedMs:0};
+  advanceBodyAction(body,{deltaMs:20});
+  const arrival = prepareBodyArrival(body,createBodyActionState(2));
+  assert.equal(arrival.darkSightMs,199980);
+  assert.equal(arrival.activeCast,null);
+  advanceBodyAction(arrival,{deltaMs:199960});
+  assert.equal(arrival.darkSightMs,20);
+  advanceBodyAction(arrival,{deltaMs:20});
+  assert.equal(arrival.darkSightMs,0);
+  assert.equal(body.darkSightMs,199980);
+});
+
+test('Assaulter stun accepts rolls below 80 and rejects biased uint32 tail values', () => {
+  const first = drawAttackChance(createAttackRandomSequence([0xffffffff,79,80]),80);
+  assert.equal(first.success,true);
+  assert.equal(first.source.cursor,2);
+  const second = drawAttackChance(first.source,80);
+  assert.equal(second.success,false);
+  assert.equal(second.source.cursor,3);
+});
+
 const sourcePath='projects/world-travel/systems/adventure-map/subsystem.mjs';
 const original=execFileSync('git',['show',`${baselineCommit}:${sourcePath}`],{cwd:root,encoding:'utf8'});
 const current=await readFile(resolve(root,sourcePath),'utf8');

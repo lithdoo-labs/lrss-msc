@@ -47,6 +47,7 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
       body.reuseDeadlineBySkill[cast.skillId] = cast.startedAtMs + 1770;
     }
     movement=result.movement;field=applyMovementToFieldState(field,movement);
+    if (result.dispelReleased && body.darkSightMs > 0) body = {...body,darkSightMs:0};
     if(result.dispelMorph){body=forkBody(body);use(body,write=>write.write('dispel',field));}
     if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body={...body,locomotionElapsedMs:0};
     return afterTick?.(result,{body,field,movement,stunned,runtime});

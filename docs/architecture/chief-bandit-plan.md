@@ -1,0 +1,107 @@
+# 独行客的三个技能
+
+World Travel（WT）和 Boss Battle（BB）已共用独行客预设。在自由市场按 Start 或 Enter 打开「游戏配置」，在「角色配置」中选择独行客并关闭面板。其他地图保存的职业在返回市场后生效。WT 默认拳手，BB 默认龙骑士。
+
+| 手柄 / 键盘 | 绑定 | CMS079 技能 | 首版行为 |
+|---|---|---|---|
+| LB / Q | `leftBumper` | 落叶斩 `4211002`，30 级 | 前方有目标且有落脚点才穿越，锁定一怪，单段斩击，有机会眩晕 |
+| RB / E | `rightBumper` | 回旋斩 `4201005`，30 级 | 近身锁定一怪，一次施放结算六段，伤害数字依次出现 |
+| East / X | `east` | 隐身术 `4001003`，20 级 | 按下隐身，再按解除。最多 200 秒，隐身时禁止攻击，免怪物碰撞伤害 |
+| North / V | `north` | 留空 | 显式绑定 `null`，无图标、动作、音效或连发 |
+
+[共享预设](../../projects/shared/avatar-presets/chief-bandit.mjs)只有普通形态。[正式装备](../../projects/shared/avatar-presets/chief-bandit.json)使用飞羽刃、黑飞影衣裤和鞋、黑忍者头巾、女忍者口罩、黑暗影手套及黑龙纹披风。两肩键沿用已有攻击连发。隐身术只认新按下事件。保留跳跃、BB 解除异常和用户已有的手柄映射。
+
+## 运行时与测试入口
+
+- 两款游戏的回旋斩共用[出字参数](../../src/simulation/skills/skill-timing.mjs)。从首行开始，每隔 120 ms 在上一行起点上方 30 px 处出字，各行独立上浮。每次施放播一次 `Use`。每段正伤害在出字时播一次 `Hit`，与存活目标的命中闪光同步。MISS 占用原段时间但不发声。回旋斩不叠加怪物 `Damage`，击杀时保留一次 `Die`。
+- [资源提取](../../projects/shared/avatar-presets/extract_bandit.py)从项目固定的 CMS079 WZ 构建三项技能。两项攻击在装备装配时按武器速度计算动作和释放时间。隐身术由[独立命令](../../src/simulation/skills/player-skill-set.mjs)切换，不加入攻击结算。
+- WT [起手](../../projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs)和 BB [技能执行](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)在出发点锁敌，共用[落点查询](../../src/simulation/skills/ground-motion.mjs)。BB 仅对飞船甲板解除落叶斩的地图限制，保留封闭船底检查。两款游戏的隐身均保留主动攻击受击判定，同职业同版本换图只带剩余时间。WT 另有驱散处理。
+- [WT 安装包验证](../../projects/world-travel/scripts/test-hub/verify-form-skills.mjs)检查真实地图的落点、眩晕、六段时间与隐身。[BB 地图测试](../../projects/boss-battle/test/initialization.test.mjs)检查甲板落点、出发残影、重生锁定、受击、换图和发布失败回滚。[键盘与模拟手柄检查](../../projects/shared/avatar-presets/bandit-browser.mjs)由两个产品的 Chromium 测试共用。
+
+## 本次安装包验证
+
+- WT 两次组包字节一致。资源审计覆盖 271 张地图与 36,856 种地图组合。BB 使用此次 WT 导出的自由市场输入。直接比对两个安装包里的独行客，装备版本、技能集、三个预览图标引用和按键均一致。
+- 在 Chromium 的两个安装包中保存独行客，分别从自由市场隐身进入天空之城和飞船甲板，确认角色不透明度为 128，再次按 X 恢复 255。甲板上实测落叶斩的起点残影位于 x = −2，落点人物和施放特效均位于 x = 198。回旋斩的六行数字可以同时出现。甲板上的船舷沿用地图原有前景遮挡规则。
+- WT 地图脚本构建时关闭了压缩后函数名保留，减少离线脚本体积。沿用原有大小上限。键盘、模拟手柄及移动尺寸浏览器已覆盖，未使用实体手柄或 Android 真机。
+
+下文保留基线 `4eede47a2` 的资料对照、设计取舍与接入前试验，区分参考行为和项目规则。
+
+## 依据与实测范围
+
+- **079 资源**　[本次提取记录](../acceptance/evidence/chief-bandit-cms079.json)保留来源、满级字段、动作重定向、有符号帧长、特效原点、音效摘要、短刀样本及地图限制。按[归档清单](../../source-assets/cms079/manifest.json)核对主工作区的完整 WZ，按[解析器清单](../../projects/world-travel/scripts/source-build/reviewed-pins.json)核对 23 个文件。JSON 中特效的相对路径从各技能根节点起算，声音位于 `Sound.wz/Skill.img/<ID>`，`null` 表示源字段缺失。
+- **079 行为**　[动作登记表](../../projects/world-travel/research/result/map/MOTION-SLOT-NAMES.csv)列出 `savage`、`assaulter`、`darksight`，槽号分别为 60、62、116。[客户端片段](../../projects/world-travel/research/result/stage-readiness/forensics/T088-FIELD-9E6CA4-CFG.txt#L543)出现隐身术 ID。[研究台账](../../projects/world-travel/research/source-of-truth/claims.csv)的 C-035、C-039 只覆盖攻击变体与随机输入，[G47、G48](../../projects/world-travel/research/source-of-truth/gaps.csv)仍有命中和状态缺口。未取得这三个技能的 079 实机轨迹。
+- **跨版本参考**　按[项目对齐规范](../../projects/world-travel/design/references/IMPLEMENTATION-ALIGNMENT-REFERENCE.md)核对干净检出 GMS062 `e7e4ca7` 和 OpenMS `07994de`。下文 062 地址只描述固定版本的指令与分支，含 RAW-draft 函数。涉及版本差异的取舍都可在预设或共享规则里调整。
+
+### 先确定短刀和时钟
+
+两项攻击均要求 `weapon=33`。建议先用 **飞羽刃 1332027**，三角刃 1332000 作为对照。两把都是 `attackSpeed=4`。试装借用[龙骑士外观](../../projects/shared/avatar-presets/dragon-knight/initial-avatar.json)的其他部件，只替换武器。两组均通过 [extract_avatar](../../projects/shared/avatar-presets/extract_avatar.py)、[技能内容装配](../../projects/shared/avatar-presets/skill-content.mjs)、[身体几何校验](../../src/presentation/appearance/avatar-equipment.mjs)和待机预览数据校验。隐身烟雾帧长按下文补齐后，每组包含 44 张技能画布（含 3 张图标）和 4 条音效。正式服饰仍可独立选择。
+
+依照[龙骑士编译器](../../projects/shared/avatar-presets/skill-plan.mjs)与[共享时钟](../../src/simulation/skills/cast-effects.mjs)，两项攻击逐帧计算 `trunc(abs(delay) × 14 / 16)`。负延时帧占原始总时长的比例决定释放时点。落叶斩占 1/2，回旋斩占 3/8。将比例乘以调速后的总时长，截去不足 1 ms 的部分。062 [近战入口](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L4956-L5000)的 `7A7D41`、`7A7DCD–7A7DD5` 也按比例计算。编译时只调速一次，运行时用现成动作与节点。
+
+| 动作 | 079 原始 delay（ms） | 计算出的释放 / 身体结束 | 20 ms 步进首次越过节点 / 结束 |
+|---|---|---|---|
+| `assaulter` | −600、600 | 525 / 1050 ms | 540 / 1060 ms |
+| `savage` | 前三帧 −120，后五帧 120 | 315 / 840 ms | 320 / 840 ms |
+| `darksight` | `alert` 第 0 帧，100 | 接受时生效，身体 100 ms | 0 / 100 ms |
+
+表中计时相对施放起点。隐身术保留原动作时长。受理、位移、伤害、身体恢复和特效结束分别记录。
+
+## 落叶斩
+
+**建议按朝向和地形确定落点。** [079 技能描述](../../projects/world-travel/research/result/task057-string-data.csv#L22133)与满级数据给出单体、左向范围 `(-200,-120) → (0,0)`、`prop=80`、`time=4`。在平地上，人物站在 x=0 向右，怪在 x=80。按 062 的候选算法会落在 x=200，按 OpenMS 则落在 x=110。建议优先采用前者，让玩家能在出刀前预测落点，也方便沿用项目现有的地形和锁敌检查。
+
+- 062 [7A73C3、7A7496–7A74C7](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L4211-L4286)在移动限制位上拒绝该 ID，并先调用 [7BCBCF](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001ef.c#L1078-L1224)。`7BCCC0–7BCD65` 取等级矩形首坐标，按朝向换算水平偏移，在该 X 上下各查 80 像素，取近者，等距优先下方。把 079 的 `lt.x` 代入得到 200 像素。
+- [7A79AA–7A79C0](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L4666-L4673)检查目标计数，零目标沿 `7A7C73 → 7A7D8E → 7A7D98` 退出并返回零。[7A8C14–7A8D90](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L6096-L6215)有两处特效调用，写入预先算好的坐标和本次起始时间。[7A5CC8](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L2374-L2420)到时消费坐标。该路径与龙骑士突进的 1770 ms 保护、分段推进分开。
+- OpenMS [要求地面](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-world-controller.js#L289-L298)，[正伤害回调](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-attack.js#L787-L823)后，[从目标 X 沿施放者朝向再延伸 30 像素](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-world-controller.js#L372-L380)。[地面位移函数](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/physics/skill-rush.js#L64-L87)的第三个参数 120 是允许的垂直落差，找到支撑后立即改坐标。另有 120 ms 的运动归属计时。首版优先复用项目已有的地形查询和起手锁敌顺序。
+
+**建议执行顺序**
+
+1. 地面起手，检查地图限制。用朝向镜像 079 矩形，在出发点锁定最近一个合法目标。同时求出前方 200 像素的落脚点。缺目标、越界、同层竖墙阻挡、落差绝对值 ≥80 或无支撑均拒绝，保留原位置，不播声音或消耗随机数。
+2. 准入成功时把出发坐标、朝向、目标实例与落点一起提交。复用[水平落点逻辑](../../src/simulation/movement/teleport.mjs)和[同层墙检查](../../src/simulation/skills/ground-motion.mjs)，用本项目支撑面高度停稳、速度归零。接触检测从新位置开始，可用[不连续接触位移](../../src/simulation/contact/contact-geometry.mjs)避免整段路径触发碰怪。攻击仍以出发点锁定结果为准。无须按方向键或沿用法师瞬移冷却。
+3. 525 ms 节点复查原目标的存活、代次和免疫。目标已失效时不换怪。MISS 或免疫保留已提交的位移。正伤害且目标仍存活、可控时，用战斗随机源抽一次，80% 眩晕 4000 ms。按 [OpenMS 状态规则](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/combat/mob-skill-status.js#L152-L220)排除 Boss，BB 沿用仅可控召唤物受控的规则。保留普通受击反应，不附加突进推怪。
+4. 施放特效在 `Effect.wz/BasicEff.img/Assaulter`。建议 `remain` 固定起点 520 ms，`effect` 随落地人物播放 600 ms。`effect0` 也长 600 ms，保留为待对照分支，先不叠画。两处 062 字符串索引尚未与 079 分支逐一对应。命中播 `Skill.wz` 的 `hit/0` 540 ms，成功眩晕才在怪物头顶循环 `mob` 300 ms，解除或死亡立即清除。
+
+**地图例外。** [甲板策略](../../projects/boss-battle/systems/boss-map/deck.mjs)目前仅给突进和索命解除 `fieldLimit & 2`。建议 BB 仅在 `200090010` 对落叶斩同样放开，禁止落入 19 号封闭船底。用 079 实际支撑线试算，9 号面 x=240 向右原判 `field-limit`，模拟放开后到 10 号面 x=440。18 号面 x=0 向左仍找不到落点。扎昆祭台无需例外，70 号面 x=−10 左右分别到 109 号面 x=−210、73 号面 x=190。这些是落点测试，实战还需有目标。
+
+## 回旋斩
+
+**判定框随短刀变化。** [079 技能描述](../../projects/world-travel/research/result/task057-string-data.csv#L22129)与等级表支持 1、11、21 级起分别为 4、5、6 段。满级 `attackCount=6`、`damage=80`，缺少 `mobCount` 和 `lt/rb`。062 的 [7B98AC](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001ee.c#L1982-L1990)和落叶斩的 [7B95E2](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001ee.c#L1831-L1834) 都通向 [7B9341](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001ee.c#L1688-L1692) 和 [7B9DF7 → 7A71F1](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001ee.c#L2350-L2396) 的近战路径，未能从该分派确定专用范围。
+
+建议沿用 OpenMS [装备框提取](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/tools/combat-data.js#L54-L86)、[动作表](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/combat/weapon-usage.js#L3-L6)和[缺框处理](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-rectangle.js#L14-L23)。身体始终播 `savage`。两把短刀的残影下均无同名框，按 `attack=1` 取 `Character.wz/Afterimage/<afterImage>.img/0/swingO1`。飞羽刃左向框为 `(-85,-51) → (-11,-11)`，三角刃为 `(-88,-62) → (-18,-6)`。向右镜像。编译时将单体写入派生定义，缺少备用框就拒绝该装备。
+
+**一次锁敌，一次释放，六个结果。** 建议普通站立、行走、跳跃和下落可起手，攀爬拒绝，允许空挥。起手锁定最近一个目标，315 ms 复查同一实例。使用一个 `release` 节点和六条独立伤害行。空挥只有动作和 Use，禁止中途补选。
+
+- WT [按目标汇总结算](../../projects/world-travel/systems/adventure-map/combat/player/player-attack-resolver.mjs)。六段至少一段正伤害才增加一次有效攻击计数，第三次有效攻击致死。BB [逐段判定](../../projects/boss-battle/systems/boss-map/skill/attack-targets.mjs)后同次提交 HP，保留免疫、黑暗和配置伤害区间。079 的倍率、MP 和学习前置保留在资料中，首版沿用两款游戏的战斗规则。
+- [OpenMS 默认出字间隔](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/combat/combat-presentation.js#L702-L717)与 BB 枪连击同为 120 ms。建议两边从释放起按 `0/120/240/360/480/600` ms 出字。命中闪光用 `hit/0、1、2` 三个各 80 ms 的变体，按段序循环，MISS 跳过闪光。施放播放一次 Use。参考 [062 的逐段入队](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L5718-L5759)和[到期选声](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_00172.c#L2222-L2248)，每段正伤害的 Hit 沿用该行数字的事件 ID 与时间，画面提交后发送。最后一行可晚于 840 ms 的身体恢复，1090 ms 的施放特效也可与下一次重叠。按施放序号保留两份施放特效的容量，无须延后下次攻击。
+- WT 当前[反馈记录](../../projects/world-travel/systems/adventure-map/combat/player/attack-feedback.mjs)按施放和目标合并命中特效，BB [hitEffects](../../projects/boss-battle/systems/boss-map/skill/skill-presentation.mjs)按目标分配特效。建议传入段序和命中结果，按显示时间选择变体。已结算的数字可以播完，目标死亡或重生后停止跟随特效。
+
+## 隐身术
+
+[079 描述](../../projects/world-travel/research/result/task057-string-data.csv#L22095)说隐身时不能攻击，也不受怪物攻击，满级 `time=200`、`speed=0`。原文未细分接触、远程和场地伤害。这里选飞侠 `4001003`，另一个同名技能 `14001003` 属于另一条职业线。
+
+| 问题 | 参考与首版建议 |
+|---|---|
+| 隐身时按 Q / E | 062 [7A6517–7A6537](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L3042-L3051)的状态检查只给 `4221001` 留例外，同一检查也出现在[引用 4001003 的路径](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e9.c#L2116-L2137)。OpenMS [攻击结算后取消隐身](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-attack.js#L599-L616)。建议按 079 描述阻止两种攻击，保持隐身。解除后要重新按攻击键，防止长按自动出刀。 |
+| 能躲什么 | 062 [7A368F](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001e8.c#L4955-L4972)在身体接触查询前有同一状态检查。OpenMS [受击来源判断](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/combat/offline-field.js#L1311-L1326)与[接触过滤](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-defenses.js#L242-L252)只屏蔽身体接触。建议仅过滤 `contact`，保留怪物主动攻击、飞弹、毒雾、Boss 技能和异常。暴露给主动攻击的身体框、已有仇恨和受击保护时钟维持原状。 |
+| 怎么显示 | 按 [OpenMS 透明度](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/server/src/combat-controller.js#L448-L450)将人物不透明度乘 `128/255`，与受击闪烁、换装淡入分别合成。烟雾四帧都缺 `delay`，只对 `4001003/effect/0..3` 按 [OpenMS 技能读取器](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/tools/skill-data.js#L174-L181)派生每帧 120 ms，总长 480 ms。保留共享内容校验。 |
+| 怎么结束 | 第一次有效按下立即生效，播放一次 Use。再次按 X 手动解除，不重复播放施放声。按 20 ms 模拟步累计 200 秒，暂停不扣时。相同职业及版本过图携带剩余时间，换职业、死亡、驱散或到期即清除。场景烟雾、目标及连发状态不跨图。 |
+
+## 建议实现顺序与验收
+
+1. **共享预设和按键。** 在[预设构建入口](../../projects/shared/avatar-presets/loadouts.mjs)增加独行客，复用[法师的分技能等级及轨道装配](../../projects/shared/avatar-presets/mages.mjs)和龙骑士的武器计时。更新[配置面板](../../src/presentation/settings/avatar-settings.mjs)和[五职业断言](../../tests/regression/avatar-settings.test.mjs)。[面板预览](../../src/presentation/settings/loadout-preview.mjs)已跳过空值。[技能绑定](../../src/simulation/skills/player-skill-set.mjs)要求四个字段齐全，支持 `north: null`。给隐身新增独立状态命令，同时更新[公开类型](../../src/simulation/index.d.ts)、[施放准入](../../src/simulation/skills/cast-admission.mjs)和两个产品的绑定入口，避免隐身进入攻击队列。建议在技能集增加独立的 `darkSight` 描述，检查技能 ID、等级、身体动作和时长。绑定时计入已用技能，命令返回 `kind: 'darkSight'`，不占攻击节点。
+2. **先接回旋斩。** WT [prepareVariant](../../projects/world-travel/systems/adventure-map/presentation/combat/form-plan.mjs)目前把未知职业按龙骑士验证，且多行只接受枪连击。为独行客显式声明两项攻击的目标和段数，分开处理状态与攻击轨道。BB [甲板裁剪](../../projects/boss-battle/systems/game-settings/encounters.mjs)和[预算检查](../../projects/boss-battle/scripts/skill-budget.mjs)按预设保证至少六个出字槽，保留[七个出伤、一个受伤的上限](../../projects/boss-battle/scripts/boss-plan.mjs#L217-L222)。覆盖单怪、两怪、连续施放、全 MISS、第三次击杀。
+3. **再接落叶斩。** WT [起手](../../projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs)和 BB [技能执行](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)调用同一个落点函数，先检查目标与落点，成功后原子提交。WT [怪物状态](../../projects/world-travel/systems/adventure-map/combat/mob/mob-combat-state.mjs)写入及校验都要支持 4000 ms，保留拳手原有 1000 ms。BB [结算](../../projects/boss-battle/systems/boss-map/boss/combat.mjs)沿用召唤物控制资格。验证左右镜像、无目标、平台边缘、墙、±80 边界、锁定目标退场、眩晕命中与未触发、Boss 免控及提交失败回滚。
+4. **最后接隐身与跨图。** WT [身体动作状态](../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs)和 BB [地图循环](../../projects/boss-battle/systems/boss-map/runtime.mjs)保存剩余时间。[共享受击选择](../../src/simulation/contact/incoming-hit-state.mjs)之前只清空身体接触候选，保留其他来源和模拟步。WT 在[传入受击判定](../../projects/world-travel/systems/adventure-map/combat/mob/mob-ordinary-attack-runtime.mjs)时区分两组候选，BB 在 [receive](../../projects/boss-battle/systems/boss-map/boss/incoming.mjs) 做同样处理。验证长按 X 只切换一次，接触与飞弹同拍仍受飞弹伤害，解除后恢复接触，换装和传送失败不修改旧状态。
+
+### 接入前的基线验证
+
+在接入独行客之前，使用只读 WZ、原有模块与临时输入做了以下检查。基线的 `avatar-skills`、`avatar-skill-admission`、`avatar-settings`、`mage-skills` 四组测试共 62 项通过。表中的两处限制已在本次实现中处理。
+
+| 检查 | 当前基线结果 |
+|---|---|
+| 双短刀试装 | 两组 `assaulter / savage / darksight` 的身体及接触帧分别为 2 / 8 / 1。原始烟雾帧在 `4001003/effect/0` 被拒绝，局部补 120 ms 后通过 |
+| WT 单体六段 | 调用 `selectAttack → resolveAttackNode → resolveAttackTermination`。两怪只选近者，六段全中 0→1，仅一段命中 1→2，全 MISS 1→1，已有两次再命中 2→3 并致死 |
+| WT 眩晕 | `applyMobCombatReaction` 接受 1000 ms，4000 ms 报 `number outside contract range` |
+| BB 单体六段 | 用测试目标调用 `configureEncounter → resolveTargets → settle`。甲板 1 / 2 / 4 / 8 / 12 怪对应 3 / 6 / 7 / 7 / 7 个出字槽。单怪报 `skill exceeds available damage lanes`，其余均可一次结算六段 |
+
+手工复测可按[技能测试计划](../acceptance/skill-test-plan.md)检查残影起点、落点、回旋斩末两行、隐身中受击和跨图清理。

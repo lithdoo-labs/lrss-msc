@@ -40,7 +40,7 @@ test('Travel preset compilation has no imports from Boss Battle', async () => {
 
 test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
   assert.equal(pack.source, source.steps.product.payloadSha256);
-  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'dragon-knight', 'fire-poison', 'ice-lightning']);
+  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'chief-bandit', 'dragon-knight', 'fire-poison', 'ice-lightning']);
   const {actor, forms, skills} = preview.brawler;
   assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
   assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
@@ -71,7 +71,7 @@ test('Travel presets extend the verified payload without replacing its native ou
   assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
 });
 
-test('Travel panel and subsystem build independently and preview all five outfits in Chromium', async t => {
+test('Travel panel and subsystem build independently and preview all six outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
     bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
@@ -123,6 +123,8 @@ test('Travel panel and subsystem build independently and preview all five outfit
     await checkPreview('stand1', 4);
   }
   await panel.locator('.next').first().click();
+  await checkPreview('stand1', 3);
+  await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);
   await panel.locator('.next').first().click();
   await checkPreview('stand1', 8);
@@ -145,12 +147,46 @@ test('Travel panel and subsystem build independently and preview all five outfit
   assert.deepEqual(errors, []);
 });
 
-test('Travel applies the installed dragon bindings, field restrictions and self-stun deadline', async () => {
+async function installedRoles() {
   const content = {async record(_, namespace, key) {
     return {value:decodeEntry(payload.content.find(e=>e.namespace===namespace && e.key===key))};
   }};
   const base = await loadFormPlan(content, null, skillStamp, avatar, {});
-  const roles = await loadTravelLoadouts(content, null, avatar, base);
+  return loadTravelLoadouts(content, null, avatar, base);
+}
+
+test('Travel keeps the dagger release times, leaves North unused and blocks attacks while hidden', async () => {
+  const {plan} = (await installedRoles())['chief-bandit'];
+  const menu = installedPreview['chief-bandit'];
+  assert.deepEqual(menu,preview['chief-bandit']);
+  assert.equal(menu.parts.weapon,1332027);
+  assert.deepEqual(menu.forms.normal.bindings,{leftBumper:'4211002',rightBumper:'4201005',north:null,east:'4001003'});
+  assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,30,30]);
+  assert.deepEqual(plan.attacks['4211002'].nodeTimesMs,[525]);
+  assert.deepEqual(plan.attacks['4211002'].stun,{chance:80,durationMs:4000});
+  assert.deepEqual(plan.attacks['4201005'].nodeTimesMs,[315]);
+  assert.equal(plan.attacks['4201005'].lines,6);
+  const body = createBodyActionState();
+  const press = (button, locomotion='stand', fieldLimit=0) => admitSkill(body,{plan,button,locomotion,fieldLimit,facing:'right'});
+  assert.equal(press('north').accepted,false);
+  assert.equal(press('leftBumper','stand',2).code,'field-limit');
+  for (const pose of ['jump','fall']) {
+    assert.equal(press('leftBumper',pose).code,'ground-only');
+    assert.equal(press('rightBumper',pose).accepted,true);
+  }
+  for (const button of ['leftBumper','rightBumper','east']) assert.equal(press(button,'climb').code,'climb');
+  applyAdmission(body,press('east'),plan);
+  advanceBodyAction(body,{deltaMs:100});
+  assert.equal(body.activeCast,null);
+  assert.equal(body.darkSightMs,199900);
+  for (const key of ['leftBumper','rightBumper']) assert.equal(press(key).code,'hidden');
+  applyAdmission(body,press('east'),plan);
+  assert.equal(body.darkSightMs,0);
+  assert.equal(press('rightBumper').accepted,true);
+});
+
+test('Travel applies the installed dragon bindings, field restrictions and self-stun deadline', async () => {
+  const roles = await installedRoles();
   const {plan} = roles['dragon-knight'];
   const body = createBodyActionState();
   const press = (button, locomotion='stand', fieldLimit=0) => admitSkill(body, {plan, button, locomotion, fieldLimit});

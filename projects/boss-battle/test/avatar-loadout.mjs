@@ -21,11 +21,13 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
   assert.deepEqual(value.equipment, equipmentReference('brawler', value.avatar, value.locomotionActions));
   const keys = new Set();
   let active;
-  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard'];
-  // For each nonzero offset modulo five, visit every source once and return to the start.
+  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','chief-bandit'];
+  // Visit every ordered pair even when the role count is composite.
   const route = [ids[0]];
-  for (let offset=1; offset<ids.length; offset++) {
-    for (let i=1; i<=ids.length; i++) route.push(ids[(i*offset)%ids.length]);
+  for (let i=1; i<ids.length; i++) {
+    route.push(ids[i]);
+    for (let j=i+1; j<ids.length; j++) route.push(ids[j],ids[i]);
+    route.push(ids[0]);
   }
   for (const id of route) {
     const preset = id === 'dragon-knight' ? field : (await content.record('adventure','struct.BossBattleLoadouts',id)).value;
@@ -81,7 +83,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     const mage = next.field.skillSet.teleport;
     const button = mage ? 'leftBumper' : 'rightBumper';
     const command = combat.bindings.command('normal', button);
-    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : '1311001');
+    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : id === 'chief-bandit' ? '4201005' : '1311001');
     assert.ok(combat.bodyFor(result.skills).geometry[command.definition.action][0].mainRect);
     const press = () => next.host.publish({viewport, ticks: 1, held: [button], presses: [button]}, () => {});
     const cast = press();
@@ -224,22 +226,49 @@ export async function checkSessionTravel(t, field, content, viewport) {
   assert.equal(altar.field.boss.event.hpDivisor, 3);
 }
 
-export async function checkSummonTravel(t,field,content,viewport) {
+async function setupSkillTravel(t,field,content,viewport,loadout) {
   const player = createBossPlayer(content);
   t.after(()=>player.close());
   const signal = new AbortController().signal;
-  const settings = createSettings(field.settings,{loadout:'ice-lightning',speed:140,jump:123,balrogCount:2,zakumHpDivisor:12});
+  const {saved} = createSettings(field.settings,{loadout,speed:140,jump:123,balrogCount:2,zakumHpDivisor:12});
   const publish = (scene,ticks=0,presses=[])=>scene.host.publish({viewport,ticks,presses},()=>{});
   const visit = async scene => {
     const next = await prepareTravel(content,scene.field,scene.field.portals[0],'left',signal,
-      scene.host.state.incoming,settings.saved,scene.host.state.skills,player);
+      scene.host.state.incoming,saved,scene.host.state.skills,player);
     t.after(()=>next.host.close());
     return next;
   };
-  const market = await prepareStartup(content,field,settings.saved,signal,player);
+  const market = await prepareStartup(content,field,saved,signal,player);
   t.after(()=>market.host.close());
   publish(market);
   for (let i=0;i<8;i++) publish(market,8);
+  return {publish,visit,market,saved,player,signal};
+}
+
+export async function checkDarkSightTravel(t,field,content,viewport) {
+  const {publish,visit,market,saved,player,signal} = await setupSkillTravel(t,field,content,viewport,'chief-bandit');
+  const hidden = publish(market,8,['east']);
+  assert.equal(hidden.skills.darkSightMs,199840);
+  assert.ok(hidden.skills.effects.length);
+  const cancelled = await visit(market);
+  assert.throws(()=>cancelled.host.publish({viewport},()=>{throw Error('rollback');}),/rollback/);
+  cancelled.host.close();
+  assert.equal(market.host.state.skills.darkSightMs,199840);
+  const ship = await visit(market);
+  const entry = publish(ship);
+  assert.equal(entry.skills.darkSightMs,199840);
+  assert.equal(entry.skills.effects.length,0);
+  publish(ship,8);
+  const back = await visit(ship);
+  assert.equal(publish(back).skills.darkSightMs,199680);
+  const changed = await prepareMarketChange(content,back.field,back.host.state,signal,
+    {...saved,loadout:'brawler'},player);
+  t.after(()=>changed.host.close());
+  assert.ok(!publish(changed).skills.darkSightMs);
+}
+
+export async function checkSummonTravel(t,field,content,viewport) {
+  const {publish,visit,market,saved,player,signal} = await setupSkillTravel(t,field,content,viewport,'ice-lightning');
   const first = publish(market,1,['north']);
   assert.equal(first.skills.summon.id,'2121005');
   for (let i=0;i<16;i++) publish(market,8);
@@ -263,7 +292,7 @@ export async function checkSummonTravel(t,field,content,viewport) {
   for (let i=0;i<8;i++) publish(back,8);
   assert.equal(back.host.state.skills.companion.action,'summoned');
   const switched = await prepareMarketChange(content,back.field,back.host.state,signal,
-    {...settings.saved,loadout:'fire-poison'},player);
+    {...saved,loadout:'fire-poison'},player);
   t.after(()=>switched.host.close());
   assert.ok(!publish(switched).skills.summon);
   assert.ok(!publish(switched,1).skills.companion);

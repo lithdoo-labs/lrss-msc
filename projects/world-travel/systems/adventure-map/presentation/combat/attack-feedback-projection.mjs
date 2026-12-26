@@ -43,13 +43,14 @@ export function createAttackFeedbackProjection(inputContent) {
   function prepare(state, runtime) {
     requireMob(state.contentPlan.compatibilityStamp === content.compatibilityStamp && state.mapId === runtime.plan.mapId
       && state.mapGeneration === runtime.instanceGeneration, "foreign feedback projection");
-    const numbers = numberProjection.prepare(state.numbers), projected = numbers.output, next = new Map();
+    const numbers = numberProjection.prepare(state.numbers.filter(row => row.ageMs >= 0)), projected = numbers.output, next = new Map();
     const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m]));
     const tracks = [['hit',state.hits],['mob',state.markers],['hit0',state.hits],['hit1',state.hits]];
     for (const [componentIndex,[type,records]] of tracks.entries()) for (const record of records) {
       const mob = mobs.get(record.targetInstanceId);
       if (!mob || mob.combat.life !== "alive" || type === "mob" && !attackFeedbackReactionActive(content, mob)) continue;
-      const track = content.skills[record.skillId].effects[type];
+      if (record.ageMs < 0 || (record.variant !== undefined && type !== 'hit')) continue;
+      const track = content.skills[record.skillId].effects[record.variant ? 'hit' + record.variant : type];
       if (!track || (type !== 'mob' && record.ageMs >= track.durationMs)) continue;
       const clip = track.clip, key = componentIndex < 2 ? record.key : record.key + ':' + type;
       const placement = mobPlacement(runtime.plan,mob);
@@ -60,7 +61,7 @@ export function createAttackFeedbackProjection(inputContent) {
         presentation: Object.freeze({ sceneEpoch: state.sceneEpoch, effectKey: key }) });
       next.set(key, data);
       const node = effectRenderNode({ key, worldX: mobDecimalAttr(record.anchor.worldX), worldY: mobDecimalAttr(record.anchor.worldY),
-        rank: 1, facing: record.facing, timing: presentationTimingAttrs(clip, record.ageMs), clip, alpha:track.alpha, presentation: data.presentation });
+        rank: 1, facing: record.facing, timing: presentationTimingAttrs(clip, type === 'mob' && track.repeat ? record.ageMs % track.durationMs : record.ageMs), clip, alpha:track.alpha, presentation: data.presentation });
       projected.nodes.push(Object.freeze({ ...node, data }));
       projected.dynamics.push({ key, orderKey: attachedEffectOrderKey(owner,
         { relation: "after", castSerial: record.castSerial, componentIndex: targetComponentBase + componentIndex }) });

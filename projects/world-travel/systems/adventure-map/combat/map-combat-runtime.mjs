@@ -34,10 +34,13 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
     get ordinary(){return state.current.ordinary;},get eventSequence(){return state.current.eventSequence;},
     get context(){return runtime.combatContext;},get slow(){return state.current.slow;},get stun(){return state.current.stun;},get seal(){return state.current.seal;},
     get playerEffects(){return state.current.playerEffects;},
-    admit(cast,admission){
-      active();const attack=admitPlayerAttack(state.current.attack,cast,admission);
-      state.install(state.preparePatch({attack}));driver.invalidate();return attack;
+    prepareAdmission(cast,admission){
+      active();
+      const attack=admitPlayerAttack(state.current.attack,cast,admission);
+      const patch=state.preparePatch({attack});
+      return () => {state.install(patch);driver.invalidate();return attack;};
     },
+    admit(cast,admission){return owner.prepareAdmission(cast,admission)();},
     bodyChanged(){
       active();const {state:incoming,attack,ordinary}=state.current,nextIncoming=resetIncomingHitContext(incoming,{kind:'body'});
       if (attack.dispelledCast) {state.install(state.preparePatch({state:nextIncoming}));driver.invalidate();return;}

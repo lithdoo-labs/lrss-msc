@@ -1,4 +1,5 @@
 /** Bounded business feedback. No DOM, ready callbacks, wall clock or random draws. */
+import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
@@ -40,7 +41,7 @@ export function advanceAttackFeedback(state, runtime, atMs) {
   const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m]));
   const update = (records, type) => records.flatMap(record => {
     const mob = mobs.get(record.targetInstanceId), ageMs = record.ageMs + 20;
-    if (!mob || mob.combat.life !== "alive" || (type === "mob" ? !attackFeedbackReactionActive(state.contentPlan, mob)
+    if (!mob || mob.combat.life !== "alive" || (type === "mob" ? (record.skillId === '4211002' ? !mob.combat.stunMs : !attackFeedbackReactionActive(state.contentPlan, mob))
       : ageMs >= Math.max(...Object.entries(state.contentPlan.skills[record.skillId].effects)
         .filter(([name])=>name.startsWith('hit')).map(([,effect])=>effect.durationMs)))) return [];
     return [{ ...record, ageMs, anchor: attackAnchor(runtime, mob, type, record.anchor) }];
@@ -74,7 +75,9 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     requireMob((periodic && skill.zone) || targets.size <= skill.maxTargets, 'feedback target limit exceeded');
     layoutDamageNumber(outcome, state.contentPlan.glyphs); // Validate frozen layout/identity before any record is installed.
     validateContactPoint(outcome.numberAnchor);
-    numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs: 0 });
+    const savage = outcome.skillId === SAVAGE_BLOW.id;
+    const ageMs = savage && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
+    numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs });
     const request = requests.get(outcome.eventId);
     if (outcome.kind === "miss") { requireMob(!request, "MISS cannot create effects"); continue; }
     requireMob(request && request.targetInstanceId === mob.instanceId && !request.terminal, "missing/mismatched reaction");
@@ -87,14 +90,14 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     requireMob(mob.combat.life === "alive" && attackFeedbackReactionActive(state.contentPlan, mob), "nonlethal feedback requires active reaction");
     if (!skill.effects.hit || (periodic && skill.poison)) continue;
     const facing = request.direction === -1 ? "left" : "right", targetInstanceId = mob.instanceId;
-    const base = { castSerial: outcome.castSerial, skillId: outcome.skillId, targetInstanceId, facing, ageMs: 0 };
-    const key = `attack:e${state.sceneEpoch}:c${outcome.castSerial}:${targetInstanceId}:hit` + (periodic ? ':' + outcome.eventId : '');
+    const base = { castSerial: outcome.castSerial, skillId: outcome.skillId, targetInstanceId, facing, ageMs, ...(savage && {variant:count % 3}) };
+    const key = `attack:e${state.sceneEpoch}:c${outcome.castSerial}:${targetInstanceId}:hit` + (periodic || savage ? ':' + outcome.eventId : '');
     const openingOnly = state.contentPlan.basePolicy && ['5121004','5121007'].includes(outcome.skillId);
     if ((!openingOnly || outcome.nodeIndex === 0) && !hits.some(e => e.key === key)) {
       const point = attackAnchor(runtime, mob, "hit", null); requireMob(point, "missing initial hit anchor");
       hits.push({ ...base, key, anchor: point });
     }
-    if (!skill.effects.mob) continue;
+    if (!skill.effects.mob || (skill.stun && !request.stunMs)) continue;
     const point = attackAnchor(runtime, mob, "mob", null); requireMob(point, "missing initial marker anchor");
     const markerKey = markers.find(e => e.targetInstanceId === targetInstanceId)?.key
       ?? `attack:e${state.sceneEpoch}:${targetInstanceId}:mob:${outcome.eventId}`;

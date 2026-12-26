@@ -43,6 +43,16 @@ const DARKNESS_PENALTY_ENABLED = true;
 const DARK_MISSES = 600;
 const DARK_BUCKETS = DARK_MISSES + 200;
 const DARK_LIMIT = Math.floor(0x100000000 / DARK_BUCKETS) * DARK_BUCKETS;
+export function drawAttackChance(input, chance) {
+  let source = restoreAttackRandom(input);
+  for (let i = 0; i < ATTACK_RANDOM_MAX_DRAWS; i++) {
+    const next = nextWord(source);
+    source = next.source;
+    if (next.word < 0x100000000 - 0x100000000 % 100) return {success:next.word % 100 < chance,source};
+  }
+  throw new TypeError("attack random rejection limit exceeded");
+}
+
 export function drawOutcome201(input, darkness = false) {
   let source = restoreAttackRandom(input);
   for (let i = 0; i < ATTACK_RANDOM_MAX_DRAWS; i++) {

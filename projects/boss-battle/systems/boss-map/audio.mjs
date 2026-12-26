@@ -1,3 +1,4 @@
+import {SAVAGE_BLOW} from '../../../../src/simulation/skills/skill-timing.mjs';
 import {impactBatch} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {audioMixer, trackPlayer, clipPlayer} from '../../../../src/presentation/components/ms-audio/src/scene-audio.mjs';
 import {playCue} from '../../../../src/presentation/components/ms-audio/src/audio-event.mjs';
@@ -45,15 +46,25 @@ export function attackSounds(events, before, boss, listener, plan) {
   }
 }
 
+// The number carries its own deadline and identity even after a lethal hit.
+export function lineHitSounds(events, boss, field) {
+  for (const row of boss.numbers) {
+    if (!row?.hitSkill || row.at !== boss.time) continue;
+    const clip = 'hit' + row.hitSkill;
+    if (field.skillSet?.sounds?.[clip]) events.push(play(skillKey(field), clip, row.data.presentation.eventId));
+  }
+}
+
 export function damageSounds(events, boss, request, listener, plan, field) {
+  const savage = request.id === SAVAGE_BLOW.id;
   const serial = impactBatch(request.serial, request.nodeIndex ?? 0);
   const hit = 'hit' + request.id;
-  if (field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit)) events.push(play(skillKey(field), hit, serial));
+  if (!savage && field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit)) events.push(play(skillKey(field), hit, serial));
   // One cue per target, independent of the number of displayed lines or the knockback threshold.
   for (const target of request.targets) {
     if (!target.hit || !target.damage.some(n => n > 0)) continue;
     const mob = boss.mobs.find(m => m.key === target.key);
-    if (!mob) continue;
+    if (!mob || (savage && mob.hp)) continue;
     const clip = mob.hp ? 'Damage' : 'Die';
     if (plan.templates[mob.templateId].sounds[clip]) {
       events.push(play(mobKey(mob), clip, serial, combatGain(mob, listener)));

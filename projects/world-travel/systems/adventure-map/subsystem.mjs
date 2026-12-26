@@ -598,7 +598,8 @@ export default defineSubsystem((scope) => ({
           avatar:avatarTemplate,skillPlan,visuals:contactVisuals,
           afterTick(result,{body,field,movement,stunned,runtime}){
             if (sound) collectSounds(cues, sound, runtime, field.player, {
-              outgoing: combatBusiness(result)?.outgoing, incoming: result.outcome, starts: result.source.starts, skills: true,
+              outgoing: combatBusiness(result)?.outgoing, numbers: result.attack.feedback.numbers,
+              incoming: result.outcome, starts: result.source.starts, skills: true,
             });
             clock+=BUSINESS_TICK_MS;
             portalDecision=automaticPortalDecision(gate,field,movement,body,stunned);
@@ -690,7 +691,8 @@ export default defineSubsystem((scope) => ({
           if (attackOwner) {
             const attack = stepPlayerAttackRuntime(lrss.maps, attackOwner, { presentation, player: fieldState.player, eventSequence,
               support:{footholdId:lrss.movement.contact?.footholdId,layer:lrss.movement.layer,facing:lrss.movement.facing} });
-            if (sound) collectSounds(cues, sound, lrss.maps.active.runtime, fieldState.player, {outgoing: attackBusiness(attack)});
+            if (sound) collectSounds(cues, sound, lrss.maps.active.runtime, fieldState.player,
+              {outgoing: attackBusiness(attack), numbers: attack.owner.feedback.numbers});
             if (attack.error && !attackOwner.state.error) {
               try { globalThis.console?.error?.('[adventure-map] attack settlement error', attack.error); }
               catch { /* Diagnostics cannot change an already settled business transaction. */ }
@@ -956,8 +958,40 @@ export default defineSubsystem((scope) => ({
         get runtime(){return lrss.maps?.active.runtime;},
         get contactRuntime(){return contactRuntime;},
         get attackOwner(){return attackOwner;},set attackOwner(value){attackOwner=value;},
-        withWrites(work){
-          return lrss.withAvatarWrites(avatarSkillWrites(skillAdmissionHost),work);
+        withWrites(work, landing){
+          const writes = avatarSkillWrites(skillAdmissionHost);
+          if (!skillPlan?.darkSight) return lrss.withAvatarWrites(writes,work);
+          // Publish the old-position lock, new position and cast as one change.
+          const prior = {presentation,fieldState,movement:lrss.movement};
+          presentation = forkPresentation(presentation);
+          let commitAttack;
+          const admit = writes.admitAttack;
+          writes.admitAttack = selection => {
+            if (!lrss.combat) {
+              commitAttack = () => admit(selection);
+              return;
+            }
+            const prepared = lrss.combat.prepareAdmission(presentation.activeCast,{
+              selection,ready:sceneGate.ready,crossMapPreparing:fieldState.portalTravel?.phase==='preparing'});
+            commitAttack = () => {attackOwner=prepared();};
+          };
+          writes.publish = () => {
+            if (landing) {
+              lrss.movement = landing;
+              fieldState = applyMovementToFieldState(fieldState,landing);
+            }
+            publishPresentation();
+          };
+          try {
+            lrss.withAvatarWrites(writes,work);
+            commitAttack?.();
+            if (landing) jumpLatch = false;
+            installBodyCarrier(lrss,presentation);
+          } catch (error) {
+            ({presentation,fieldState}=prior);
+            lrss.movement=prior.movement;
+            throw error;
+          }
         },
       };
       const admitAvatarSkill=createAvatarSkillAdmission(skillAdmissionHost);
@@ -988,7 +1022,7 @@ export default defineSubsystem((scope) => ({
               if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
                 repeatBody = presentation.activeBody.key;
                 repeatButton = repeatAttack(null,[event.button],heldButtons,
-                  key => canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key)));
+                  key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key)));
               }
               return;
             }

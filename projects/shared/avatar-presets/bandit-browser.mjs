@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+
+// The market has no monsters. Assaulter must not move the player there.
+export async function checkBanditButtons(page, pad, pose) {
+  const position = () => page.evaluate(() => document.querySelector('ms-avatar').parentElement.getAttribute('world-x'));
+  const opacity = value => page.waitForFunction(v =>
+    Number(document.querySelector('ms-avatar')?.getAttribute('opacity')) === v, value, {timeout:4000});
+  const x = await position();
+  await pad(4);
+  await pad(3);
+  await pose('stand1');
+  assert.equal(await position(),x);
+  await pad(5);
+  await pose('savage');
+  await page.waitForFunction(() => [...document.querySelectorAll('ms-effect[visible=true]')].some(e =>
+    e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith('skill/4201005/effect/')),
+    null,{timeout:2500});
+  await pose('stand1');
+  await pad(1);
+  await opacity(128);
+  await pose('stand1');
+  await page.keyboard.down('e');
+  try {
+    await page.waitForTimeout(150);
+    await opacity(128);
+    await page.keyboard.press('x',{delay:45});
+    await opacity(255);
+    await page.waitForTimeout(120);
+    assert.equal(await page.locator('ms-avatar').getAttribute('action'),'stand1');
+  } finally { await page.keyboard.up('e'); }
+  await page.keyboard.press('e',{delay:45});
+  await pose('savage');
+  await pose('stand1');
+}

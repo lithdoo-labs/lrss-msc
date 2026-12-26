@@ -78,7 +78,7 @@ export function bindTravelSkills(plan) {
     [name, raw && !form.actions
       ? Object.values(FORM_ATTACKS).filter(spec=>spec.form===name).map(spec=>spec.action)
       : Object.keys(form.actions ?? {})]));
-  const bound = registry.bindSet({version:1,id:FORM_KEY,revision,attacks,teleport:plan.teleport,forms:plan.forms},
+  const bound = registry.bindSet({version:1,id:FORM_KEY,revision,attacks,teleport:plan.teleport,darkSight:plan.darkSight,forms:plan.forms},
     {buttons:FORM_BUTTONS,actionsByForm});
   if (Object.isFrozen(plan)) bindings.set(plan,bound);
   return bound;
