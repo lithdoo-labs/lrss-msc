@@ -62,7 +62,11 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
     else if (ref.key === 'boss-hud/boss-hud.browser.js') script = await readFile(resolve(projectRoot, 'presentation/boss-hud.browser.js'));
     else if (['core-preload/core-preload.browser.js', 'game-settings/game-settings.browser.js'].includes(ref.key)) {
       const result = await build({absWorkingDir: projectRoot, entryPoints: ['presentation/' + ref.key.split('/')[0] + '.browser.mjs'],
-        bundle: true, format: 'iife', platform: 'browser', target: 'chrome140', write: false});
+        bundle: true, format: 'iife', platform: 'browser', target: 'chrome140', write: false, metafile: true});
+      for (const file of Object.keys(result.metafile.inputs)) {
+        const name = relative(root, resolve(projectRoot, file)).replaceAll('\\', '/');
+        assert.ok(!name.startsWith('projects/world-travel/'), 'browser must not import World Travel product code: ' + name);
+      }
       script = Buffer.from(result.outputFiles[0].contents);
     } else script = await readFile(resolve(root, 'src/presentation/components', ref.key.split('/')[0], 'browser', ref.key.split('/')[1]));
     content.push({databasePath: ref.databasePath, kind: 'resource', namespace: 'resource.Presentation', key: ref.key,

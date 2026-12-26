@@ -1,3 +1,4 @@
+import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
 import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,6 +64,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({viewport: {width: 960, height: 640}});
+  await observeFrameStacks(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => { if (msg.type() === 'error' || /Settings failed|Cannot open settings|Boss Battle portal failed/.test(msg.text())) errors.push(msg.text()); });
@@ -148,6 +150,8 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pad(9);
     await waitOpen();
     await selected('龙骑士');
+    assert.deepEqual(await page.evaluate(() => ['wt-basic-menu', 'wt-map-router']
+      .filter(tag => customElements.get(tag))), []);
     const before = await snapshot();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon.png');
     const arrow = panel.locator('.selected .next');
@@ -238,6 +242,13 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pose('stand1');
     await ready('910000000');
     assert.deepEqual((await snapshot()).slice(0,2), before.slice(0,2));
+    const stacks = await page.evaluate(() => window.frameStacks);
+    const calls = stacks.filter((stack, i) => stack.length && stack.at(-1).frameId !== stacks[i-1]?.at(-1)?.frameId);
+    assert.deepEqual(calls.slice(-5).map(stack => stack.map(f => f.subsystemKey)), [
+      ['base', 'boss-map'], ['base'], ['base', 'game-settings'], ['base'], ['base', 'boss-map'],
+    ]);
+    assert.equal(calls.at(-5)[0].frameId, calls.at(-1)[0].frameId);
+    assert.notEqual(calls.at(-5)[1].frameId, calls.at(-1)[1].frameId);
     await pad(4);
     await pose('somersault');
     await pose('stand1');
@@ -516,6 +527,24 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }));
     t.diagnostic('12 Balrogs, animation frame intervals (ms): ' + JSON.stringify(sample));
     assert.equal(sample.attacked, 12);
+    // A no-op pause during an active invasion retains every actor and the BGM player.
+    await pad(9);
+    await waitOpen();
+    const actors = await page.evaluateHandle(() => [...document.querySelectorAll('ms-scene-view,ms-avatar,ms-mob,ms-audio[group=bgm]')]);
+    const shipPose = () => actors.evaluate(nodes => nodes.map(el => [
+      el.isConnected, el.getAttribute('elapsed-ms'), el.getAttribute('action'),
+      el.parentElement.getAttribute('world-x'), el.parentElement.getAttribute('world-y'),
+    ]));
+    const invasion = await shipPose();
+    await page.waitForTimeout(550);
+    assert.deepEqual(await shipPose(), invasion);
+    await pad(9);
+    await waitClose();
+    await page.waitForTimeout(150);
+    assert.ok((await shipPose()).every(([connected]) => connected));
+    assert.notDeepEqual(await shipPose(), invasion);
+    assert.ok(await page.evaluate(() => window.frameStacks.every(stack => stack.length <= 2)));
+    await actors.dispose();
     await presentation('loading');
     await pad(5);
     await presentation('ready');

@@ -36,8 +36,16 @@ test('installed Travel pauses for Start, equips five roles only in the market an
     await panel.locator('dialog[open]').waitFor();
   };
   const close = async () => {
+    const frozen = await page.evaluate(() => document.querySelector('ms-avatar,ms-morph')?.getAttribute('elapsed-ms'));
     await panel.locator('header button').click();
     await panel.waitFor({state: 'detached'});
+    // Several outfits share stand1. Wait for a live map tick before sending the
+    // next input, even if the paused actor already matches the expected pose.
+    await page.waitForFunction(before => {
+      const current = document.querySelector('ms-avatar,ms-morph')?.getAttribute('elapsed-ms');
+      return window.frameStacks.at(-1)?.at(-1)?.subsystemKey === 'adventure-map' &&
+        current != null && current !== before;
+    }, frozen, {timeout: 5000});
   };
   const state = () => panel.evaluate(el => ({active: el.data.active, values: el.values, market: el.data.market}));
   const pos = () => page.evaluate(() => {

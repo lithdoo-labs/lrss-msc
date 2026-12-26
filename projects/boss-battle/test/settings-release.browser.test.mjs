@@ -88,6 +88,24 @@ test('pending settings survive offline restart, invalid values and storage failu
   await page.locator('ms-mob[action^=attack],ms-mob[action^=skill]').first().waitFor({state: 'attached', timeout: 20000});
   await open();
   const casting = await snapshot();
+  const encounter = await page.evaluateHandle(() => {
+    const elements = ['ms-scene-view', 'bb-altar-status', 'bb-core-preload', 'ms-audio[group=bgm]']
+      .map(selector => document.querySelector(selector));
+    const [, hud, preload, audio] = elements;
+    return {elements, hud, preload, audio, music: audio.music, task: preload.task,
+      phase: hud.dataset.phase, stage: hud.dataset.stage, status: hud.shadowRoot.querySelector('output').textContent};
+  });
+  const sameEncounter = () => encounter.evaluate(e => e.elements.every(el => el.isConnected) &&
+    e.audio.music === e.music && e.preload.task === e.task && e.hud.dataset.phase === e.phase &&
+    e.hud.dataset.stage === e.stage && e.hud.shadowRoot.querySelector('output').textContent === e.status);
+  assert.ok(await sameEncounter());
+  await page.waitForTimeout(400);
+  assert.deepEqual(await snapshot(), casting);
+  await close();
+  assert.ok(await sameEncounter());
+  assert.equal(await read(), null);
+  await open();
+  const pausedAgain = await snapshot();
   assert.ok(casting.some(([, , action]) => /^(attack|skill)/.test(action)));
   await press('ArrowRight');
   for (let i = 0; i < 4; i++) {
@@ -95,8 +113,10 @@ test('pending settings survive offline restart, invalid values and storage failu
     await press('ArrowRight');
   }
   await page.waitForTimeout(pauseMs);
-  assert.deepEqual(await snapshot(), casting);
+  assert.deepEqual(await snapshot(), pausedAgain);
   await close();
+  assert.ok(await sameEncounter());
+  await encounter.dispose();
   await page.waitForFunction(key => !!localStorage.getItem(key), SETTINGS_KEY);
   assert.deepEqual(JSON.parse(await read()), saved);
   const pending = await open();

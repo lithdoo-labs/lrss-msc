@@ -1,17 +1,20 @@
+import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
 import {movementIntentFromHeldForState} from '../../../../src/simulation/movement/movement-intent.mjs';
 
 // A visible scene can temporarily lose readiness while an effect loads. Keep a
 // single pending press per button, independent of how many render frames pass.
 export function createMapInput() {
-  let held = [], masked = new Set(), jump = false, start = false, portal = null;
+  let held = [], jump = false, start = false, launcher = false, portal = null;
   const presses = [];
-  function updateHeld(next, active) {
+  let active = false;
+  let session = createSessionInput(false, updateHeld);
+  function updateHeld(next) {
     if (active && movementIntentFromHeldForState(next).jump && !movementIntentFromHeldForState(held).jump) jump = true;
     held = next;
   }
   function clear() {
     presses.length = 0;
-    jump = start = false;
+    jump = start = launcher = false;
     portal = null;
   }
   return {
@@ -19,31 +22,27 @@ export function createMapInput() {
     get presses() { return presses; },
     get jump() { return jump; },
     get start() { return start; },
+    get launcher() { return launcher; },
     get portal() { return portal; },
     clear,
     pause() {
       clear();
       held = [];
-      masked = null;
+      session = createSessionInput(true, updateHeld);
     },
-    state(down, active) {
-      // Ignore keys inherited from the dialog until released or pressed anew.
-      masked ??= new Set(down);
-      for (const key of masked) if (!down.includes(key)) masked.delete(key);
-      const next = down.filter(key => !masked.has(key));
-      updateHeld(next, active);
+    state(down, enabled) {
+      active = enabled;
+      session.state(down);
     },
-    press(event, active, skill) {
+    press(event, enabled, skill) {
       const {button} = event;
-      // State precedes the edge. A genuine down can also be the first state
-      // received after the menu closed, in which case it was masked above.
-      const fresh = masked?.delete(button);
-      if (fresh) updateHeld([...held, button], active);
+      active = enabled;
+      if (event.action !== 'down' || event.repeat || !session.accept(event)) return;
       if (!active) return;
       if (button === 'start') start = true;
       else if (button === 'up') portal = event;
       else if (skill && !presses.includes(button)) presses.push(button);
     },
-    open() { start = true; },
+    open() { start = launcher = true; },
   };
 }

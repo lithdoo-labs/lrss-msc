@@ -44,7 +44,7 @@ export function defineAvatarSettings({tag, channel, namespace, storageKey, loado
     return Object.keys(knownSettings(values)).length === fields.length && Object.keys(values).length === fields.length;
   }
 
-  // The map frame outlives each arena and dialog. Only committed arrivals change the active set.
+  // The map session outlives each arena and dialog. Only committed arrivals change the active set.
   function createSettings(defaults, restored, details = {}) {
     let active = Object.freeze({loadout, speed: 100, jump: 100, ...defaults});
     if (!validSettings(active)) throw new TypeError('Invalid default game settings');

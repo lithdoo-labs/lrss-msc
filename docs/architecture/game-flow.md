@@ -1,16 +1,16 @@
 # 双产品游戏流程设计 · Start、地图暂停与菜单
 
-**状态**　M5 已完成。WT 由 Base 调度基础菜单、配置和地图导航，右上角按钮直达配置。BB 只注册 `game-setting`，M6 之前仍由地图直接调用配置。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
+**状态**　M6 已完成。两款产品都由 Base 调度地图和 Settings。WT 的 Start 打开基础菜单，右上角按钮直达配置。BB 只注册 `game-setting`，两个入口都直达配置。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
 
 World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下一次调用，地图子系统保留游戏世界，`game-settings` 每次只打开一个页面。**按 Start 后，地图先暂停，再结束当前 Frame。恢复时，新 Frame 接回原有游戏世界。**
 
-## 1. 现状与目标
+## 1. 产品分工与调用栈
 
-| 职责 | 当前代码 | 目标 |
+| 职责 | 当前代码 | 运行规则 |
 | --- | --- | --- |
-| 设备与入口 | [WT Base](../../projects/world-travel/systems/base/subsystem.mjs) 已接入共享循环，[BB Base](../../projects/boss-battle/systems/base/subsystem.mjs) 仍调用一次地图后返回 | 每次游戏启动只创建一个 `game-controls-input`。Base 循环处理调用结果，游戏结束才释放输入组件 |
-| 地图 | [WT 地图](../../projects/world-travel/systems/adventure-map/subsystem.mjs) 跨 Frame 保留会话，[BB 地图](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 仍在 `frame()` 内创建世界并在 `finally` 中销毁 | 地图 Runtime 持有游戏会话。每次 `frame()` 仅绑定本次操作所需的资源 |
-| 配置 | [WT 配置宿主](../../projects/world-travel/systems/game-settings/host.mjs) 提供快照、保存和生效逻辑。BB 地图中的 `openSettings()` 仍直接调用配置页 | 地图提供配置快照，恢复时接收并校验修改。Base 负责调用页面 |
+| 设备与入口 | [WT Base](../../projects/world-travel/systems/base/subsystem.mjs) 与 [BB Base](../../projects/boss-battle/systems/base/subsystem.mjs) 使用[共享循环](../../projects/shared/game-flow/base.mjs) | 每次游戏启动只创建一个 `game-controls-input`。Base 循环处理调用结果，游戏结束才释放输入组件 |
+| 地图 | [WT 地图](../../projects/world-travel/systems/adventure-map/subsystem.mjs) 和 [BB 地图](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 复用[地图会话生命周期](../../projects/shared/game-flow/map-session.mjs) | 地图 Runtime 持有游戏会话。每次 `frame()` 仅绑定本次操作所需的资源 |
+| 配置 | [WT 配置宿主](../../projects/world-travel/systems/game-settings/host.mjs) 与 [BB 游戏会话](../../projects/boss-battle/systems/boss-map/game-session.mjs) 管理配置快照、存档和生效时机 | 地图提供配置快照，恢复时接收并校验修改。Base 负责调用页面 |
 | 窗口 | [共享配置子系统](../../src/presentation/settings/subsystem.mjs) 按产品注册表选择页面。WT 已注册三个页面，BB 只注册[游戏配置页](../../src/presentation/settings/game-setting-page.mjs) | 只有 `game-setting` 读取预览并提交配置 |
 
 正式调用栈只有两层。下表按时间从左向右列出各次栈顶调用。两次调用之间先回到同一个 Base Frame。
@@ -77,11 +77,11 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 
 ### 暂停与恢复顺序
 
-1. 只在地图可操作且没有未完成的交接时接受首次 Start。立即锁定暂停，停止模拟推进，清理移动、跳跃、技能连发和待处理交互。地图不可操作期间的 Start 不排队。
+1. 只在地图可操作且没有未完成的交接时接受首次 Start。立即锁定暂停，停止模拟推进，清理移动、跳跃、技能连发和待处理交互。初始加载、换图遮罩和失败期间的 Start 不排队。BB 已显示的场景短暂加载战斗资源时，保留一次按键请求，就绪后先处理暂停。
 2. 生成快照，解除本帧监听，返回 `start`。不得执行原先销毁场景和角色的整段 `finally`。暂停中保留的订阅若发现致命错误，记录失败，恢复前检查并终止失效会话。
-3. WT [地图会话](../../projects/world-travel/systems/adventure-map/game-session.mjs)向[传送准备](../../projects/world-travel/systems/adventure-map/portal/host/portal-preparation.mjs)提供 `host.signal`，每次传送再派生单次读取信号。旧 Frame 正常返回后的中止不影响后续传送。BB 的 `travel()` 仍引用 `frame.signal`，在 M6 迁移。
+3. WT [地图会话](../../projects/world-travel/systems/adventure-map/game-session.mjs)向[传送准备](../../projects/world-travel/systems/adventure-map/portal/host/portal-preparation.mjs)提供 `host.signal`，每次传送再派生单次读取信号。旧 Frame 正常返回后的中止不影响后续传送。BB 的启动、换装和传送都使用游戏会话信号。
 4. 新 Frame 确认会话处于暂停状态。先校验并处理可选配置，再重绑当前帧输入、Launcher 和诊断查询。更新墙钟基准、清空累积时间，不把停留在菜单的时间补进模拟。进入可运行状态后才接受游戏操作。
-5. 继承的按住状态在松开或出现真实新按下前屏蔽。设备先发状态、再发按键边沿，首个真实按下不能被误吞。参考 [BB 现有输入处理](../../projects/boss-battle/systems/boss-map/map-input.mjs)。
+5. 继承的按住状态在松开或出现真实新按下前屏蔽。设备先发状态、再发按键边沿，首个真实按下不能被误吞。两产品共用[恢复输入过滤](../../projects/shared/game-flow/session-input.mjs)，[BB 地图输入](../../projects/boss-battle/systems/boss-map/map-input.mjs)负责暂存动作和传送请求。
 6. 游戏真正退出、初始化失败、运行失败或暂停期间终止时，统一清理计时器、订阅、传送、战斗、域和角色资源。区分正常暂停与强制中止，关闭操作幂等。
 
 ### 保存与生效
@@ -92,7 +92,7 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 
 共享 `createSettingsSubsystem` 根据 [WT 注册表](../../projects/world-travel/systems/game-settings/subsystem.mjs)或 [BB 注册表](../../projects/boss-battle/systems/game-settings/subsystem.mjs)选择页面。同一实例只允许一个活动页面。工厂在读取内容前拒绝未知 key 和并发调用，为每次打开分配独立的目标键，校验事件来源，并在结束时关闭窗口、输入消费者和监听器。
 
-页面准备函数接收 `{params, content, signal}`，返回组件 `tag`、渲染 `data` 和两个同步处理函数。手柄走 `onInput`，组件事件走 `onEvent`。处理函数可以调用 `emit(name, data)` 更新窗口，返回 `undefined` 继续等待，返回业务结果则完成本次调用。只有配置页读取角色预览。读取失败时保留配置字段和保存功能。BB 的旧调用仅在产品入口转换参数和返回值，M6 迁移时移除。
+页面准备函数接收 `{params, content, signal}`，返回组件 `tag`、渲染 `data` 和两个同步处理函数。手柄走 `onInput`，组件事件走 `onEvent`。处理函数可以调用 `emit(name, data)` 更新窗口，返回 `undefined` 继续等待，返回业务结果则完成本次调用。只有配置页读取角色预览。读取失败时保留配置字段和保存功能。两产品均要求传入页面 key，拒绝无 key 的配置调用。
 
 | 页面 | 表现组件 | 输入与显示 |
 | --- | --- | --- |

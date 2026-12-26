@@ -11,7 +11,8 @@ export function createSettingsSubsystem({channel, pages}) {
       active?.abort();
     }
 
-    async function frame(frame, params = frame.params) {
+    async function frame(frame) {
+      const {params} = frame;
       if (frame.signal.aborted || scope.signal?.aborted) return cancelled();
       const prepare = registry.get(params?.key);
       if (!prepare) return failed({code: 'UNKNOWN_SETTINGS_PAGE', message: 'Unknown settings page'});

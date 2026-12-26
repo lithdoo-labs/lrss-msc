@@ -124,18 +124,13 @@ for (const [factory, model, panel, count] of [[travel, wt, travelPanel, 3], [bat
   });
 }
 
-test('BB legacy calls preserve the original Frame, raw save and cancel until its Base switches', async () => {
-  const h = harness(battle);
-  const run = h.call(battlePanel);
-  await nextTurn();
-  assert.ok(h.listeners.every(l => l.frame === run.frame));
-  h.send(bb.channel, 'settings.save', {values: battlePanel.values});
-  assert.deepEqual(await run.result, complete(battlePanel.values));
-  const cancel = h.call(battlePanel);
-  await nextTurn();
-  h.send(bb.channel, 'settings.cancel');
-  assert.deepEqual(await cancel.result, {type: 'cancelled'});
-  h.clean(cancel.frame);
+test('neither product accepts legacy calls without a page key', async () => {
+  for (const [factory, panel] of [[battle, battlePanel], [travel, travelPanel]]) {
+    const h = harness(factory);
+    const result = await h.call(panel).result;
+    assert.equal(result.error.code, 'UNKNOWN_SETTINGS_PAGE');
+    assert.equal(h.reads.length, 0);
+  }
 });
 
 test('only the configuration page reads previews, even across consecutive WT calls', async () => {

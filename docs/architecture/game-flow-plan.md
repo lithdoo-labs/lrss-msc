@@ -1,6 +1,6 @@
 # Start 菜单与地图会话 · M1–M7 实施计划
 
-**状态**　M1–M5 已通过验收，M6–M7 待实施。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
+**状态**　M1–M6 已通过验收，M7 待实施。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
 
 | 阶段 | 交付结果 | 通过后可以验证 |
 | --- | --- | --- |
@@ -173,10 +173,25 @@ WT 重新编译当前三个子系统和浏览器组件，校验并重新打包�
 
 **验收**
 
-- [ ] Start 直达原 BB 配置表单，未注册 WT 的两个新组件。新旧帧之间没有重复启动或额外入场，最大栈深为 2。
-- [ ] 在自由市场、飞船和扎昆战斗中分别暂停恢复。无配置变化时角色运动、Boss 血量和阶段、HUD、预加载及音轨连续。暂停时间不进入战斗结算，恢复后传送可用。
-- [ ] 属性修改、角色切换、扎昆血量和蝙蝠魔数量仍遵循 BB 生效规则。验证市场换装失败重试、离线重启、存储不可写和旧存档。WT 存档保持原值。
-- [ ] 运行 `node --test projects/boss-battle/test/map-session-resume.test.mjs`、`npm run test:browser --workspace boss-battle` 和 `npm run test:products`。两个产品均已移除旧调用适配。
+- [x] Start 直达原 BB 配置表单，未注册 WT 的两个新组件。新旧帧之间没有重复启动或额外入场，最大栈深为 2。
+- [x] 在自由市场、飞船和扎昆战斗中分别暂停恢复。无配置变化时角色运动、Boss 血量和阶段、HUD、预加载及音轨连续。暂停时间不进入战斗结算，恢复后传送可用。
+- [x] 属性修改、角色切换、扎昆血量和蝙蝠魔数量仍遵循 BB 生效规则。验证市场换装失败重试、离线重启、存储不可写和旧存档。WT 存档保持原值。
+- [x] 运行 `node --test projects/boss-battle/test/map-session-resume.test.mjs`、`npm run test:browser --workspace boss-battle` 和 `npm run test:products`。两个产品均已移除旧调用适配。
+
+**M6 实测记录**　[BB Base](../../projects/boss-battle/systems/base/subsystem.mjs)使用 M1 已定义的[产品路由](../../projects/boss-battle/systems/base/routes.mjs)。从 WT 抽出[共享地图会话](../../projects/shared/game-flow/map-session.mjs)，支持恢复时等待异步换装完成。[BB 游戏会话](../../projects/boss-battle/systems/boss-map/game-session.mjs)持有场景与战斗状态。BB 只接受带 key 的地图入口。两产品均拒绝无页面 key 的 Settings 调用。历史 WT 双子系统包保留单次地图入口。
+
+| 验收项 | 实测结果 |
+| --- | --- |
+| 调用栈及安装包 | 安装包包含三个 worker。浏览器跟踪到同一 Base 先后调用 `boss-map → game-settings → boss-map`，两次地图 Frame ID 不同，最大栈深为 2。BB 配置脚本及 worker 均未包含 WT 菜单组件，浏览器也没有注册这两个元素。 |
+| 地图与战斗 | [地图会话测试](../../projects/boss-battle/test/map-session-resume.test.mjs) 8 项通过。受控时钟模拟暂停 60 秒，飞船和扎昆战斗恢复后，首步均只推进 20 毫秒。角色运动、Boss 状态和场景保持原对象，无额外入场。另用受伤的扎昆本体第一阶段夹具，在暂停期间送达预加载确认，恢复后只启动一次对应攻击。 |
+| 保存、重试与释放 | 市场换装失败保留原角色，同值重试成功，只写入一次。传送读取失败后，重新按方向键上可正常传送。暂停和运行中终止均释放角色、域、订阅、计时器与输入监听。旧帧退出后会话信号继续有效。会话结束时中止在途传送，迟到的读取结果没有触发入场。 |
+| 浏览器 | `npm run test:browser --workspace boss-battle` 8 项通过。覆盖市场、飞船 12 只蝙蝠魔、扎昆战斗的暂停和恢复。核对角色、音轨播放器、HUD、预加载、配置生效时机与 WT 存档隔离。离线重启、旧存档、损坏存档及写入受限均通过。预览打开前、打开后与关闭后的资源引用分别为 1,114、1,125、1,114。 |
+| 双产品 | `npm run test:products` 两组分别通过 116 项和 2 项，无跳过。覆盖初始内容、技能与战斗、传送、两款产品同源安装和刷新、BB 触控与手柄配置。 |
+| 附加回归 | 共享调度、页面及两产品配置合跑 54 项，WT 地图会话 11 项，WT 菜单与配置安装包各 1 项，入口 15 项、迁移 177 项通过。`npm run test:runtime` 610 项全部通过，DR-07 使用 M2 记录的本地历史安装包。各组有重叠，不累加。 |
+
+首轮浏览器回归发现已显示场景短暂加载时 Start 被丢弃。恢复 BB 原有的单次按键排队后重新构建并验证，初始加载和换图期间仍不排队。WT 配置回归曾在连续换装后等待法师动作超时。测试现等到地图重新入栈且角色动画恢复推进后再发按键，复验通过。
+
+BB 重新构建安装包。WT 复用已验证的资源，重新编译三个子系统与浏览器组件并重打包。浏览器验收使用模拟标准手柄、键盘、鼠标及触控，未连接实体手柄。
 
 ## M7　发布流程与双产品验收
 
