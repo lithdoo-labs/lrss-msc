@@ -27,6 +27,7 @@ async function compile(root) {
 // Only the full hub owns a dressed brawler and form skills. Leave historical
 // fixture manifests and hosts without the settings launch parameter unchanged.
 export async function installTravelSettings(payload, root, hub, {icons, dragon, mages}, record, worldMap) {
+  assert.equal(worldMap.plan.version, 2, 'World Travel requires destination data');
   const game = JSON.parse(payload.gameEntryText), launch = JSON.parse(payload.launchManifestText);
   game.initial.input = {...game.initial.input, settings: true};
   game.subsystems.push({key});

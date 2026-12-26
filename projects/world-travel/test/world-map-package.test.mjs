@@ -42,12 +42,25 @@ async function installed(name, appId, map) {
   assert.equal(worker.includes('wt-map-router'), travel);
   if (!travel) assert.doesNotMatch(browser + worker, /wt-world-map|wt-basic-menu|map-router|AdventureWorldMapPlan|resource\.WorldMap/);
 
+  const fields = [];
   const navigation = [];
+  if (travel) {
+    let current, data;
+    for (const entry of index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan')) {
+      if (current !== entry.pack) {
+        current = entry.pack;
+        data = await read(packPath(current));
+      }
+      const body = data.subarray(entry.offset, entry.offset + entry.size);
+      assert.equal('sha256:' + sha(body), entry.contentVersion);
+      fields.push({...entry, body: body.toString('base64')});
+    }
+  }
   for (const entry of index.content.filter(e => e.namespace === record || e.namespace === image)) {
     const {pack, offset, size, contentVersion, ...meta} = entry;
     navigation.push({...meta, encoding: 'base64', body: (await bytes(entry)).toString('base64')});
   }
-  return {navigation, index, bundleId: launch.bundleId, distribution};
+  return {navigation, fields, index, bundleId: launch.bundleId, distribution};
 }
 
 test('Battle retains its own three subsystems without Travel navigation', async t => {
@@ -57,8 +70,7 @@ test('Battle retains its own three subsystems without Travel navigation', async 
 });
 
 test('Travel offline world map records and PNGs match the CMS079 projection', async t => {
-  const {navigation, index, bundleId, distribution} = await installed('world-travel', 'adventure-island', 'adventure-map');
-  const fields = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
+  const {navigation, fields, index, bundleId, distribution} = await installed('world-travel', 'adventure-island', 'adventure-map');
   const ids = new Set(fields.filter(e => e.key !== 'bootstrap').map(e => e.key.slice(3)));
   assert.equal(ids.size, 271);
   assert.equal(navigation.length, 10);
@@ -66,6 +78,28 @@ test('Travel offline world map records and PNGs match the CMS079 projection', as
   const plan = JSON.parse(Buffer.from(navigation.find(e => e.namespace === record).body, 'base64'));
   const resources = navigation.filter(e => e.namespace === image);
   verifyFrames({plan, resources});
+  assert.equal(plan.version, 2);
+  assert.deepEqual(stats.destinations, {spawns: 762, multiple: 200, targets: 143});
+  const points = Object.values(plan.regions).flatMap(r => r.spots);
+  assert.equal(points.filter(p => p.mapIds.length === 1).length, 118);
+  assert.equal(points.filter(p => p.mapIds.length > 1 && p.action.kind === 'field').length, 25);
+  const city = plan.regions.WorldMap020.spots[0];
+  assert.deepEqual(city.mapIds, ['200000000', '200000001', '200000002']);
+  assert.equal(city.action.targetMapId, '200000000');
+  assert.equal(city.name, '天空之城');
+  assert.deepEqual(plan.regions.WorldMap030.spots.find(p => p.id === '32').action,
+    {kind: 'region', targetRegionId: 'WorldMap031'});
+  assert.equal(points.find(p => p.action.targetMapId === '211030000').action.spawnSourceOrder, 2);
+  for (const [name, change] of [
+    ['invalid kind', a => { a.kind = 'other'; }],
+    ['invalid primary', a => { a.targetMapId = '200000001'; }],
+    ['uninstalled', a => { a.targetMapId = '999999999'; }],
+    ['incorrect spawn', a => { a.spawnSourceOrder = 123; }],
+    ['mixed actions', a => { a.targetRegionId = 'WorldMap031'; }],
+  ]) await reject(name, (_, p) => change(p.regions.WorldMap020.spots[0].action), /Invalid destination/);
+  for (const id of ['WorldMap030', 'WorldMap021']) await reject('invalid region ' + id, (_, p) => {
+    p.regions.WorldMap030.spots.find(s => s.id === '32').action.targetRegionId = id;
+  }, /Invalid destination/);
   const digests = new Set(resources.map(e => 'sha256:' + sha(Buffer.from(e.body, 'base64'))));
   assert.ok(!index.content.some(e => e.namespace === 'resource.Map' && digests.has(e.contentVersion)));
 

@@ -40,6 +40,7 @@ export function evaluatePortalCandidate({ activePlan, portalIndex, fieldState, m
   const sameMap = String(candidate.targetMap) === activePlan.mapId;
 
   if (sameMap) {
+    if (candidate.kind === 'world-map') return Object.freeze({type: 'none'});
     const resolution = resolveTravelTarget(candidate, portalIndex);
     if (!resolution.ok) return Object.freeze({ type: "none" });
     const commit = sameMapPlanner({

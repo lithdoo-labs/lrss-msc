@@ -6,7 +6,9 @@
 
 [World Travel 音乐与音效改造计划](docs/architecture/world-travel-audio-plan.md) 说明与 Boss Battle 共享 MSC 音频组件的方式、离线安装预算、换图与战斗音效的提交时机及验收步骤。
 
-[Start 菜单与地图暂停设计](docs/architecture/game-flow.md)和[分阶段实施计划](docs/architecture/game-flow-plan.md)说明两款产品如何调度地图和配置页面，以及 World Travel 的四个地图标签。World Travel 按 Start 后可选择游戏配置或地图导航，右上角按钮直达游戏配置。关闭功能页后直接恢复原地图。Boss Battle 按 Start 仍直达游戏配置。
+[Start 菜单与地图暂停设计](docs/architecture/game-flow.md)和[分阶段实施计划](docs/architecture/game-flow-plan.md)说明两款产品如何调度地图和配置页面，以及 World Travel 的四个地图标签。World Travel 按 Start 后可选择游戏配置或地图导航，右上角按钮直达游戏配置。取消导航或关闭配置页后直接恢复原地图。Boss Battle 按 Start 仍直达游戏配置。
+
+World Travel 的[离线地图导航](docs/architecture/world-map.md)支持十字键选点、LB / RB 切图、长按 South（键盘 Z）600 毫秒传送。选中当前场景时保留窗口，子地图入口只切换标签。详见[传送设计](docs/architecture/world-map-travel.md)、[实施计划](docs/architecture/world-map-travel-plan.md)和[验收记录](docs/acceptance/evidence/world-map-travel-mt7.md)。
 
 ## 当前结构
 

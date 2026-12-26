@@ -24,6 +24,8 @@
     "test:world-map:content": "node --test projects/world-travel/test/world-map-content.test.mjs",
     "test:world-map:package": "node --test projects/world-travel/test/world-map-package.test.mjs",
     "test:world-map:browser": "node --test projects/world-travel/test/world-map-layout.test.mjs projects/world-travel/test/world-map.browser.test.mjs",
+    "test:world-map:travel": "node --test projects/world-travel/test/world-map-navigation.test.mjs projects/world-travel/test/world-map-hold.test.mjs projects/world-travel/test/world-map-travel.test.mjs",
+    "test:world-map:travel:browser": "node --test projects/world-travel/test/world-map-travel.browser.test.mjs",
     "test:mob-projection": "npm run test:mob-projection --workspace adventure-island --",
     "test:mob-state": "npm run test:mob-state --workspace adventure-island --",
     "test:mob-runtime": "npm run test:mob-runtime --workspace adventure-island --",

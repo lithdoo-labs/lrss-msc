@@ -3,6 +3,7 @@ import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission
 import {summonTrack, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
 import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
 import {createGameSession} from './game-session.mjs';
+import {worldMapCandidate} from './portal/logic/world-map-travel.mjs';
 import {createSettings} from '../game-settings/settings.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
@@ -835,6 +836,7 @@ export default defineSubsystem(scope => {
         return prepareCrossMap(decision);
       };
       const prepareCrossMap = createPortalPreparation({
+        travelFailed: () => menu?.travelFailed(),
         lifetime: lrss.transfers, scope, domain, transition, signal, bootstrapMapId: bootstrap.value.mapId,
         get transportMs() { return transportMs; },
         get fieldState() { return fieldState; }, set fieldState(value) { fieldState = value; },
@@ -958,6 +960,33 @@ export default defineSubsystem(scope => {
       };
       const admitAvatarSkill=createAvatarSkillAdmission(skillAdmissionHost);
 
+      // The map is still bound but paused during this read. The session runs
+      // the returned command once, before the first simulation or input.
+      async function bindTravel(frame) {
+        const source = activePlan;
+        let candidate;
+        try {
+          const record = await scope.content.record(ADVENTURE_DATABASE_PATH,
+            'struct.AdventureWorldMapPlan', 'default', {signal});
+          candidate = worldMapCandidate(record.value, frame.params.travel, source.mapId);
+        } catch (error) {
+          if (!signal.aborted) console.warn('World map destination unavailable', error);
+        }
+        return () => {
+          wallClockLast = performance.now();
+          if (session.frame !== frame || !session.running || signal.aborted) return;
+          if (candidate && activePlan === source && transition.playable && sceneGate.ready &&
+              !closed && fatalCode === null && fieldState.portalTravel?.phase !== 'preparing') {
+            const decision = evaluatePortalCandidate({activePlan, fieldState, candidate});
+            if (decision.type === 'cross-map') {
+              startCrossMapPortalPrepare(decision);
+              return;
+            }
+          }
+          menu?.travelFailed();
+        };
+      }
+
       function attach(frame, resume) {
         if (resume) {
           if (!menu && frame.params.settings !== undefined) throw new TypeError('Settings unavailable');
@@ -1019,6 +1048,7 @@ export default defineSubsystem(scope => {
             });
           },
         });
+        if (resume && frame.params.travel) return bindTravel(frame);
       }
 
       function detach(frame) {

@@ -35,8 +35,13 @@ export function resolveTravelTarget(sourcePortal, targetIndex) {
 }
 /** Original ordinary/banish destination resolution on an admitted target plan. */
 import {heliosLanding} from '../../transport/helios-elevator.mjs';
+import {worldMapLanding} from './world-map-travel.mjs';
 
 export function resolvePortalDestination(targetPlan,sourcePortal,banish) {
+  if (sourcePortal.kind === 'world-map' && !banish) {
+    const portal = worldMapLanding(targetPlan, sourcePortal);
+    return portal ? {ok: true, portal} : {ok: false, code: 'WORLD_MAP_LANDING_MISMATCH'};
+  }
   if (sourcePortal.elevator && !banish) {
     const portal = String(sourcePortal.targetMap) === targetPlan.mapId &&
       targetPlan.mapId === targetPlan.portalLogicalIndex.mapId && heliosLanding(targetPlan.portalLogicalIndex);

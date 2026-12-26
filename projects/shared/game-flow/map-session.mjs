@@ -2,7 +2,7 @@ import {cancelled, completed, failed} from '@loomrealm/subsystem';
 
 // A map Frame owns its input bindings. The subsystem instance owns the world
 // between a completed start and the next resume, including its cancellation signal.
-export function createMapSession(scope, initialize, {invalidState, failureCode, legacyInitial = false}) {
+export function createMapSession(scope, initialize, {invalidState, failureCode, legacyInitial = false, validTravel}) {
   const lifetime = new AbortController();
   let phase = 'new', world, current, failure;
 
@@ -44,7 +44,8 @@ export function createMapSession(scope, initialize, {invalidState, failureCode, 
     const initial = key === 'initial' || (legacyInitial && key === undefined);
     const resume = key === 'resume';
     const allowed = (initial && phase === 'new') || (resume && phase === 'paused');
-    if (!allowed) {
+    const travel = frame.params != null && Object.hasOwn(frame.params, 'travel');
+    if (!allowed || (travel && (!resume || Object.keys(frame.params).length !== 2 || !validTravel?.(frame.params.travel)))) {
       return failed({code: invalidState, message: 'Unexpected map call in ' + phase});
     }
     const binding = {frame, exit: Promise.withResolvers(), done: Promise.withResolvers()};
@@ -64,10 +65,16 @@ export function createMapSession(scope, initialize, {invalidState, failureCode, 
       if (failure) return failure;
       // Finish applying a saved configuration before accepting any input.
       const attached = world.attach(frame, resume);
-      if (attached) await attached;
+      const onRunning = attached && await attached;
       if (lifetime.signal.aborted) return cancelled();
       if (failure) return failure;
       phase = 'running';
+      // Only this binding owns the prepared request. A cancelled attach or
+      // a subsequent plain resume cannot run it again.
+      if (travel) {
+        if (typeof onRunning !== 'function') throw new TypeError('Missing travel binding');
+        onRunning();
+      }
       const outcome = await binding.exit.promise;
       if (lifetime.signal.aborted) return cancelled();
       if (failure) return failure;

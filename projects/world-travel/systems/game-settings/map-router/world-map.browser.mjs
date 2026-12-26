@@ -7,10 +7,13 @@ const markup = `
     .surface {position:absolute;left:0;top:0;transform-origin:0 0}
     canvas {display:block}
     .marker {position:absolute;left:0;top:0;pointer-events:none}
+    .cursor {position:absolute;width:30px;height:30px;border:4px solid #fff9ae;
+      box-shadow:0 0 0 2px #35210d, inset 0 0 0 2px #35210d,0 0 14px 3px #ffbf36;
+      transform:translate(-50%,-50%);box-sizing:border-box;border-radius:50%;pointer-events:none}
     .message {position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:14px}
     .message:empty {display:none}
   </style>
-  <div class="surface" hidden><canvas role="img"></canvas></div>
+  <div class="surface" hidden><canvas role="img"></canvas><div class="cursor" aria-hidden="true" hidden></div></div>
   <div class="message"></div>`;
 
 class WorldMap extends HTMLElement {
@@ -19,6 +22,7 @@ class WorldMap extends HTMLElement {
     this.attachShadow({mode: 'open'}).innerHTML = markup;
     this.surface = this.shadowRoot.querySelector('.surface');
     this.canvas = this.surface.querySelector('canvas');
+    this.cursor = this.surface.querySelector('.cursor');
     this.message = this.shadowRoot.querySelector('.message');
     this.refresh = () => this.update();
     this.resize = new ResizeObserver(this.refresh);
@@ -46,7 +50,26 @@ class WorldMap extends HTMLElement {
   receiveRenderData(data) {
     this.data = data;
     this.reset();
+    this.selectSpot(data.cursor?.spotId);
     this.update();
+  }
+
+  selectSpot(id) {
+    const region = this.data?.region;
+    const spot = region?.spots?.find(s => s.id === id);
+    this.cursor.hidden = !spot;
+    if (!spot) return;
+    const [x, y] = spotAnchor(region.background, spot);
+    this.cursor.style.left = x + 'px';
+    this.cursor.style.top = y + 'px';
+    this.cursor.dataset.spotId = id;
+  }
+
+  visible(value) {
+    this.surface.hidden = !value;
+    if (this.shown === value && value) return;
+    this.shown = value;
+    this.onVisibility?.(value);
   }
 
   release() {
@@ -59,7 +82,7 @@ class WorldMap extends HTMLElement {
     this.stopMarker();
     this.release();
     this.dataset.renderState = 'idle';
-    this.surface.hidden = true;
+    this.visible(false);
     this.canvas.width = 0;
     this.message.textContent = '';
   }
@@ -71,14 +94,14 @@ class WorldMap extends HTMLElement {
     const width = this.clientWidth, height = this.clientHeight;
     if (!width || !height || document.hidden) {
       this.stopMarker();
-      this.surface.hidden = true;
+      this.visible(false);
       return;
     }
     if (this.dataset.renderState === 'idle') return this.draw();
     if (this.dataset.renderState !== 'ready') return;
     const {x, y, scale} = fitWorldMap(this.canvas, width, height);
     this.surface.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
-    this.surface.hidden = false;
+    this.visible(true);
     if (!this.marker) this.showMarker();
   }
 

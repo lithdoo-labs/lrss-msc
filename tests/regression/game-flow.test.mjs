@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {getEventListeners} from 'node:events';
 import test from 'node:test';
 import {runGameFlow} from '../../projects/shared/game-flow/base.mjs';
-import {nextCall, pageCall} from '../../projects/shared/game-flow/protocol.mjs';
+import {initialCall, nextCall, pageCall} from '../../projects/shared/game-flow/protocol.mjs';
 import {routes as wt} from '../../projects/world-travel/systems/base/routes.mjs';
 import {routes as bb} from '../../projects/boss-battle/systems/base/routes.mjs';
 import {createSettings as travelSettings} from '../../projects/world-travel/systems/game-settings/settings.mjs';
@@ -224,4 +224,22 @@ test('Abort before launch or during a pending page discards late saves', {timeou
   await new Promise(done => setImmediate(done));
   assert.equal(trace.calls.length, 2);
   assert.equal(trace.closed, 1);
+});
+
+test('only WT navigation can resume with an exact, single-use point request', async () => {
+  const point = {regionId: 'WorldMap031', spotId: '0'};
+  const result = {key: 'travel', ...point};
+  const map = ['game-settings', {key: 'map-router', mapId: market.mapId}];
+  await check(wt, [initial, basic, map, ['adventure-map', {key: 'resume', travel: point}], basic, resume],
+    [start(market), navigate, completed(result), start(town), cancel, cancelled]);
+  for (const product of [wt, bb]) {
+    assert.throws(() => initialCall(product, {travel: point}), TypeError);
+    for (const key of ['basic', 'game-setting', ...(product === bb ? ['map-router'] : [])]) {
+      assert.throws(() => nextCall(product, {subsystem: 'game-settings', params: {key}}, result), TypeError);
+    }
+  }
+  for (const extra of [{regionId: 'WorldMap021'}, {spotId: 0}, {spotId: '01'}, {spotId: '-1'},
+    {spotId: '1.0'}, {regionId: null}, {x: 0}, {mapId: town.mapId}, {settings: {}}, {key: 'resume'}]) {
+    assert.throws(() => nextCall(wt, pageCall(wt, 'map-router', market), {...result, ...extra}), TypeError);
+  }
 });

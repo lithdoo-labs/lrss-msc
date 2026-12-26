@@ -249,7 +249,8 @@ test('market outfit failure keeps the old actor and retries the same save withou
 
 test('invalid entry, duplicate resume and malformed saves cannot create a second world', async t => {
   const app = bossMap({});
-  for (const params of [null, resume, {key: 'game-setting'}]) {
+  for (const params of [null, resume, {key: 'game-setting'},
+    {key: 'initial', travel: {regionId: 'WorldMap020', spotId: '0'}}]) {
     const result = await app.frame({params, signal: new AbortController().signal});
     assert.equal(result.error.code, 'BOSS_BATTLE_MAP_INVALID_STATE');
   }

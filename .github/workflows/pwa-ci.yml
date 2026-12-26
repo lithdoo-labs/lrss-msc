@@ -188,6 +188,7 @@ jobs:
         run: |
           npm run check:components
           npm run test:world-map:package
+          npm run test:world-map:travel
           node --test tests/delivery/travel-cache.test.mjs tests/delivery/delivery-contracts.test.mjs
           node --test projects/world-travel/test/map-session-resume.test.mjs projects/boss-battle/test/map-session-resume.test.mjs
           node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs tests/delivery/pages-assembly.test.mjs tests/delivery/source-test-proof.test.mjs
@@ -310,6 +311,7 @@ jobs:
           node --test projects/world-travel/test/settings.browser.test.mjs
           npm run test:world-map:browser
           npm run test:menu:browser
+          npm run test:world-map:travel:browser
           node --test tests/integration/morph-handoff.browser.test.mjs
           node tools/testing/test-pwa.mjs
       - name: Dual-product isolation and installation retry
@@ -326,6 +328,7 @@ jobs:
           path: |
             .work/pages/coexistence.json
             .work/pages/*-menu.json
+            .work/pages/world-map-roundtrips.json
             .work/pages/*.png
             .work/pages/hub-soak.tap
             projects/boss-battle/.work/browser/

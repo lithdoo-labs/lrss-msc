@@ -275,6 +275,24 @@ test('disconnect releases pending work and reconnect restores only the selected 
   await assertReleased(page);
 });
 
+test('moving the cursor leaves the static layer and position marker untouched', async t => {
+  const page = await mount(t);
+  await page.evaluate(() => wm.select(0));
+  await settled(page);
+  const state = await page.evaluate(() => {
+    const {view, draws, leases} = wm;
+    const size = [draws.length, leases.length];
+    for (const point of view.data.region.spots) view.selectSpot(point.id);
+    view.selectSpot('0');
+    return {size, after: [draws.length, leases.length], anchor: [view.cursor.style.left, view.cursor.style.top],
+      visible: !view.cursor.hidden};
+  });
+  assert.deepEqual(state.size, state.after);
+  assert.deepEqual(state.anchor, ['127px', '94px']);
+  assert.ok(state.visible);
+  await assertReleased(page);
+});
+
 test('disconnect cancels an in-flight Content read and permits a fresh request on reconnect', async t => {
   const page = await mount(t);
   await page.evaluate(() => {

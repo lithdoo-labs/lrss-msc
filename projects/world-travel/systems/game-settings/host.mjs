@@ -99,5 +99,8 @@ export function mountTravelSettings(scope, initialFrame, handler, {mapId, loadou
       if (!closed && !signal.aborted) state = createSettings(values);
     },
     arrived, resume, close, unbind, snapshot,
+    travelFailed() {
+      if (!closed && binding) launcher.emit({targetKey, name: 'settings.travel-failed', data: {}});
+    },
   };
 }

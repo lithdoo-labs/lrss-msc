@@ -96,6 +96,7 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
         try { localStorage.setItem(storageKey, JSON.stringify(data.values)); }
         catch { this.notify('无法写入本地存储，配置仅在本次游戏中保留。'); }
       }
+      if (name === 'settings.travel-failed') this.notify('传送失败，仍在原地图');
       if (name === 'settings.retry') this.notify(data.market
         ? '换装失败，已保留选择。请重新打开配置并关闭以重试。' : '返回自由市场失败，请重新进入传送门。');
     }

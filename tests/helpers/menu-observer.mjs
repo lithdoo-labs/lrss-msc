@@ -77,6 +77,8 @@ export function observeMenus(form) {
         music: document.querySelector('ms-audio[group=bgm]') === music && music.isConnected,
         listeners: listeners.get('beforetoggle').size + listeners.get('visibilitychange').size,
         markers: view()?.shadowRoot.querySelectorAll('.marker').length ?? 0,
+        cursors: view()?.shadowRoot.querySelectorAll('.cursor:not([hidden])').length ?? 0,
+        progress: document.querySelector('wt-map-router')?.progress.getAnimations().length ?? 0,
         timers: timers.size, ticks, refs, active, queued, entries, bytes,
         readActive: reads.active, readQueued: reads.queued, rawEntries: reads.entries, rawBytes: reads.bytes,
       };

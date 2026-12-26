@@ -22,7 +22,8 @@ const keyboard = page => code => page.keyboard.press(code, {delay: 45});
 
 async function install(t, {name, server: product, map}) {
   const id = map === 'boss-map' ? 'boss-battle' : 'adventure-island';
-  const {index, launch, generation} = await inspectStage('projects/' + name + '/dist/staging/' + id);
+  const override = map === 'adventure-map' ? process.env.GAME_STAGING_DIR : undefined;
+  const {index, launch, generation} = await inspectStage(override ?? 'projects/' + name + '/dist/staging/' + id);
   const entry = JSON.parse(index.gameEntryText);
   const keys = ['base', map, 'game-settings'];
   const bindings = keys.map(key => ({key, module: 'subsystems/' + key + '.mjs'}));
@@ -32,7 +33,7 @@ async function install(t, {name, server: product, map}) {
   assert.deepEqual(entry.subsystems.map(s => s.key), keys);
   assert.deepEqual(JSON.parse(index.launchManifestText).subsystems, bindings);
   assert.deepEqual(index.executables.map(e => e.logicalModule).sort(), bindings.map(b => b.module).sort());
-  const server = product.createGameServer();
+  const server = product.createGameServer(override);
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const browser = await launchChromium();
@@ -95,7 +96,7 @@ function assertClosed(state, exited = false) {
   assert.equal(state.producers, exited ? 0 : 1);
   assert.equal(state.scenes, exited ? 0 : 1);
   for (const key of ['avatar', 'scene', 'music']) assert.equal(state[key], !exited, key);
-  for (const key of ['menus', 'listeners', 'markers', 'timers', 'active', 'queued', 'readActive', 'readQueued']) {
+  for (const key of ['menus', 'listeners', 'markers', 'cursors', 'progress', 'timers', 'active', 'queued', 'readActive', 'readQueued']) {
     assert.equal(state[key], 0, key);
   }
   if (exited) assert.equal(state.refs, 0);
@@ -310,3 +311,35 @@ test('Travel pagehide releases a pending map before a delayed background returns
   assert.deepEqual(errors, []);
   await record(t, {name: 'world-map-pending', chromium, bundleId, cold, pending, exit, late});
 });
+test('World Travel pagehide cancels an active hold and a transfer before publication',
+  {timeout: 200000}, async t => {
+    const {page, errors, chromium, bundleId} = await install(t, products[0]);
+    const phases = [];
+    for (const phase of ['hold', 'cover']) {
+      if (phase === 'cover') {
+        await page.context().setOffline(true);
+        await page.reload();
+        await ready(page, '910000000', 'local');
+      }
+      await page.evaluate(observeMenus, 'wt-settings');
+      await menuDriver(page, 'wt-settings')('map-router');
+      await page.locator('wt-world-map .cursor:visible').waitFor({timeout: 6000});
+      const dialog = await page.locator('wt-map-router').elementHandle();
+      await page.keyboard.down('KeyZ');
+      await page.waitForFunction(() => window.menuAudit.sample().progress === 1, null, {timeout: 3000});
+      if (phase === 'cover') {
+        await page.waitForFunction(() => document.querySelector('ms-viewport-frame')
+          ?.diagnostics().transition.phase === 'cover', null, {timeout: 5000});
+      }
+      assert.equal(await page.evaluate(() => document.querySelector('ms-scene-view')._data.mapId), '910000000');
+      const exit = await shutdown(page);
+      await page.keyboard.up('KeyZ');
+      await page.waitForTimeout(750);
+      assert.deepEqual(await dialog.evaluate(d => [d.isConnected, d.progress.getAnimations().length]), [false, 0]);
+      const late = await sample(page);
+      assertClosed(late, true);
+      phases.push({phase, exit, late});
+    }
+    assert.deepEqual(errors, []);
+    await record(t, {name: 'world-map-travel-exit', chromium, bundleId, phases});
+  });

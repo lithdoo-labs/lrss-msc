@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {mapTabs} from '../../systems/game-settings/map-router/map-tabs.mjs';
 import {installedStage} from '../m10/scope.mjs';
+import {decodeEntry} from './field-codec.mjs';
+import {destinations, spawnChoices} from './world-map-destinations.mjs';
 
 const regionIds = mapTabs.map(tab => tab.id);
 const namespace = 'resource.WorldMap';
@@ -83,7 +85,7 @@ function filterSpots(region, source, background, mapImage, fields) {
   return {spots, removed};
 }
 
-export function buildWorldMapContent(source, fieldIds) {
+export function projectWorldMap(source, fieldIds) {
   const fields = new Set(fieldIds);
   for (const id of fields) assert.match(id, /^\d{9}$/u, 'Invalid World Travel field ID');
   assert.deepEqual(Object.keys(source.regions).sort(), [...regionIds].sort());
@@ -114,7 +116,20 @@ export function buildWorldMapContent(source, fieldIds) {
     shared: [...matches.keys()].filter(id => matches.get(id) > 1).sort(),
   };
   const resources = [...entries.keys()].sort().map(key => entries.get(key));
-  return {plan: {version: 1, regions, mapImage, curPos}, resources, report};
+  return {plan: {regions, mapImage, curPos}, resources, report};
+}
+
+function installDestinations(result, choices, source) {
+  result.report.destinations = destinations(result.plan.regions, choices, source);
+  result.plan.version = 2;
+  return result;
+}
+
+export function buildWorldMapContent(source, fields) {
+  const result = projectWorldMap(source, fields.map(f => f.mapId));
+  const unmatched = new Set(result.report.unmatched);
+  const choices = new Map(fields.filter(f => !unmatched.has(f.mapId)).map(f => [f.mapId, spawnChoices(f)]));
+  return installDestinations(result, choices, source);
 }
 
 // Restaging and the historical comparison can verify the installed records
@@ -130,7 +145,7 @@ export function verifyWorldMapContent(content, source) {
     key: 'default', mime: 'application/json; charset=utf-8', encoding: 'base64'});
   const bytes = Buffer.from(body, 'base64');
   const plan = JSON.parse(bytes);
-  assert.equal(plan.version, 1, 'Unknown world map plan version');
+  assert.equal(plan.version, 2, 'Unknown world map plan version');
   assert.deepEqual(Object.keys(plan.regions), regionIds);
 
   const images = new Map();
@@ -169,7 +184,8 @@ export function verifyWorldMapContent(content, source) {
     // intersection must not remove or normalize any published field ID.
     const raw = spots.map(spot => ({...spot, mapNo: spot.mapIds.map(Number)}));
     const filtered = filterSpots(id, raw, background, plan.mapImage, fields);
-    assert.deepEqual(spots, filtered.spots, 'Invalid world map field membership in ' + id);
+    assert.deepEqual(spots.map(({name, action, ...spot}) => spot), filtered.spots,
+      'Invalid world map field membership in ' + id);
     for (const spot of spots) for (const field of spot.mapIds) matched.add(field);
     counts[id] = spots.length;
   }
@@ -178,8 +194,20 @@ export function verifyWorldMapContent(content, source) {
     assert.deepEqual(Object.values(counts), [38, 72, 12, 22]);
     assert.equal(matched.size, 237);
   }
-  const expected = source && buildWorldMapContent(source, fields);
+  const choices = new Map();
+  for (const entry of content) {
+    if (entry.namespace !== 'struct.AdventureFieldPlan' || !matched.has(entry.key.slice(3))) continue;
+    const field = decodeEntry(entry);
+    assert.equal(entry.key, 'map' + field.mapId);
+    choices.set(field.mapId, spawnChoices(field));
+  }
+  const {points, ...summary} = destinations(plan.regions, choices);
+  if (stage === 4) {
+    assert.deepEqual(summary, {spawns: 762, multiple: 200, targets: 143});
+    assert.equal(new Set(points.filter(p => p.spawn).map(p => p.action.targetMapId)).size, 143);
+  }
+  const expected = source && installDestinations(projectWorldMap(source, fields), choices, source);
   if (expected) assert.deepEqual(plan, expected.plan, 'World map does not match CMS079 and installed fields');
   return {planBytes: bytes.length, images: images.size, pngBytes, spots: counts, matched: matched.size,
-    ...(expected && {coverage: expected.report})};
+    destinations: summary, ...(expected && {coverage: expected.report.regions})};
 }

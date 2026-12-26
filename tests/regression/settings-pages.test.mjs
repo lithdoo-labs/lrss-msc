@@ -177,6 +177,19 @@ test('each WT page reads only its own record and tab switches reuse the current 
   h.clean(next.frame);
 });
 
+test('navigation accepts V2, retains legacy browsing and rejects unknown versions', async () => {
+  for (const version of [1, 2, 3]) {
+    const value = {...plan, version};
+    const h = harness(travel, {worldMap: () => ({value})});
+    const run = h.call(navigation);
+    await nextTurn();
+    assert.equal(h.domains[0].root.data.plan, version === 3 ? null : value);
+    h.send(wt.channel, 'settings.cancel');
+    assert.deepEqual(await run.result, complete({key: 'cancel'}));
+    h.clean(run.frame);
+  }
+});
+
 test('a failed map read leaves tabs and cancel usable, and the next open retries from 020', async t => {
   const warn = t.mock.method(console, 'warn', () => {});
   let attempts = 0;
@@ -294,5 +307,89 @@ for (const [factory, model, panel] of [[battle, bb, battlePanel], [travel, wt, t
     h.session.abort();
     assert.deepEqual(await pending.result, {type: 'cancelled'});
     h.clean(pending.frame);
+  });
+}
+
+test('navigation accepts only visible current revisions and remembers each tab independently', async () => {
+  const point = (id, x) => ({id, position: [x, 0], mapIds: ['200000000'], name: '目标 ' + id,
+    action: {kind: 'field', targetMapId: '200000000', spawnSourceOrder: 0}});
+  const region = {spots: [point('0', 0), point('17', 20)]};
+  const value = {version: 2, regions: {WorldMap020: region, WorldMap030: region}};
+  const h = harness(travel, {worldMap: () => ({value})});
+  const run = h.call(navigation);
+  await nextTurn();
+  const ready = (revision, id = 'WorldMap020') => h.send(wt.channel, 'map.visibility', {id, revision, ready: true});
+  const press = (button, repeat = false) => h.send('controls.event', 'input.event', {button, action: 'down', repeat});
+  assert.equal(h.domains[0].root.data.cursor.spotId, '0');
+  press('right');
+  ready(0);
+  press('right', true);
+  assert.equal(h.events.length, 0);
+  press('right');
+  assert.equal(h.events.at(-1).data.spotId, '17');
+  press('rightBumper');
+  assert.equal(h.events.at(-1).data.cursor.spotId, '0');
+  ready(1, 'WorldMap030');
+  press('leftBumper');
+  assert.equal(h.events.at(-1).data.cursor.spotId, '17');
+  ready(0);
+  press('left');
+  assert.equal(h.events.length, 3);
+  ready(2);
+  press('left');
+  assert.equal(h.events.at(-1).data.spotId, '0');
+  press('east');
+  assert.deepEqual(await run.result, complete({key: 'cancel'}));
+  h.clean(run.frame);
+});
+
+for (const mode of ['complete', 'here', 'lost', 'changed', 'tab', 'hidden', 'cancel', 'abort', 'shutdown', 'region']) {
+  test('navigation hold has one owner and handles ' + mode, async t => {
+    t.mock.timers.enable({apis: ['Date', 'setTimeout'], now: 1000});
+    t.mock.method(performance, 'now', () => Date.now());
+    const id = 'WorldMap020', target = '200000000';
+    const action = mode === 'region' ? {kind: 'region', targetRegionId: 'WorldMap031'} :
+      {kind: 'field', targetMapId: target, spawnSourceOrder: 0};
+    const spot = {id: '0', position: [0, 0], name: 'Test', action, mapIds: [target]};
+    const value = {version: 2, regions: {[id]: {spots: [spot, {...spot, id: '2', position: [1, 0]}]}}};
+    const h = harness(travel, {worldMap: () => ({value})});
+    const run = h.call(mode === 'here' ? {...navigation, mapId: target} : navigation);
+    await nextTurn();
+    const state = (...down) => h.send('controls.state', 'input.state', {down});
+    const press = (button, repeat = false) => h.send('controls.event', 'input.event', {button, action: 'down', repeat});
+    const visible = ready => h.send(wt.channel, 'map.visibility', {id, ready, revision: 0});
+    visible(true);
+    state('south');
+    press('south', true);
+    t.mock.timers.tick(750);
+    assert.equal(h.events.length, 0);
+    state();
+    state('south');
+    press('south');
+    t.mock.timers.tick(599);
+    assert.equal(h.events.length, mode === 'here' ? 0 : 1);
+    if (mode === 'hidden') visible(false);
+    if (mode === 'changed') press('right');
+    if (mode === 'tab') press('leftBumper');
+    if (mode === 'lost') state();
+    if (mode === 'cancel') press('east');
+    if (mode === 'abort') run.abort();
+    if (mode === 'shutdown') h.app.shutdown();
+    t.mock.timers.tick(1500);
+    if (mode === 'region') {
+      assert.equal(h.events.at(-1).data.selected, 'WorldMap031');
+      assert.equal(h.events.filter(e => e.name === 'map.selected').length, 1);
+    }
+    if (mode === 'complete') {
+      press('east');
+      assert.deepEqual(await run.result, complete({key: 'travel', regionId: id, spotId: '0'}));
+    } else if (['abort', 'shutdown'].includes(mode)) {
+      assert.deepEqual(await run.result, {type: 'cancelled'});
+    } else {
+      assert.equal(h.domains[0].closes, 0);
+      press('east');
+      assert.deepEqual(await run.result, complete({key: 'cancel'}));
+    }
+    h.clean(run.frame);
   });
 }

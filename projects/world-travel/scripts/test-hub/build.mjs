@@ -133,7 +133,8 @@ export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-isla
     payload.content = [...content.values()].sort((a,b)=>a.namespace<b.namespace?-1:a.namespace>b.namespace?1:a.key<b.key?-1:a.key>b.key?1:0);
   }
   if (formSkills) {
-    const worldMap = buildWorldMapContent(worldMapSource, fields.map(field => field.mapId));
+    const worldMap = buildWorldMapContent(worldMapSource, fields);
+    if (reportDir) await writeFile(resolve(reportDir, 'world-map-destinations.json'), JSON.stringify(worldMap.report, null, 2));
     await installTravelSettings(payload, root, hub, formSkills, record, worldMap);
   }
   if (compress) {

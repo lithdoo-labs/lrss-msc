@@ -1,5 +1,7 @@
 # 验收证据索引
 
+[地图传送 MT1–MT7](world-map-travel-mt7.md)汇总目的地校验、调用与异常恢复、桌面和 USB 实测，附[143 个落点](world-map-travel-mt7.csv)、[逐次传送](world-map-travel-rounds.csv)和[暂停恢复采样](world-map-travel-pauses.csv)。
+
 [Start 与大地图 USB 真机回归](game-flow-usb.md)记录两款游戏的菜单、离线、九条市场路线、战斗和异常退出，附[逐轮计数](game-flow-usb.csv)。
 
 [大地图绘制 WM6](world-map-wm6.md)记录四图定位、离线导航和发布回归，附[双产品逐轮计数](world-map-wm6.csv)和[快速切图顺序](world-map-wm6-switches.csv)。

@@ -44,26 +44,47 @@ def region(root):
     return dict(background=canvas(root, "BaseImg/0"), spots=spots)
 
 
+def map_names(wz, ids):
+    names = {}
+    with closing(cms.open_package(wz, "String.wz")) as package:
+        strings = dict(package.root.walk_images())["Map.img"].parse()
+        for group in strings.children():
+            for entry in group.children():
+                if entry.name.isdecimal() and int(entry.name) in ids:
+                    key = entry.name.zfill(9)
+                    name = required(entry, "mapName").value.strip()
+                    if names.setdefault(key, name) != name:
+                        raise ValueError(f"Ambiguous scene name {key}")
+    return names
+
+
 def extract(parser, wz, out, region_ids):
     cms.load_dependencies(parser)
     manifest = json.loads((wz / "manifest.json").read_text(encoding="utf8"))
     if manifest["dataset"] != "CMS079":
         raise ValueError("Expected CMS079 archives")
-    archive, = (item for item in manifest["archives"] if item["path"] == "Map.wz")
-    with (wz / "Map.wz").open("rb") as stream:
-        if file_digest(stream, "sha256").hexdigest() != archive["sha256"]:
-            raise ValueError("Unexpected archive Map.wz")
+    for filename in ("Map.wz", "String.wz"):
+        archive, = (item for item in manifest["archives"] if item["path"] == filename)
+        with (wz / filename).open("rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != archive["sha256"]:
+                raise ValueError(f"Unexpected archive {filename}")
 
     with closing(cms.open_package(wz, "Map.wz")) as package:
         images = dict(package.root.walk_images())
-        regions = {key: region(images[f"WorldMap/{key}.img"].parse()) for key in region_ids}
+        maps = {key: images[f"WorldMap/{key}.img"].parse() for key in region_ids}
+        regions = {key: region(root) for key, root in maps.items()}
+        tower = dict(title=required(maps["WorldMap030"], "MapList/32/title").value,
+                     link=required(maps["WorldMap030"], "MapLink/0/link/linkMap").value,
+                     parent=required(maps["WorldMap031"], "info/parentMap").value)
         helper = required(images["MapHelper.img"].parse(), "worldMap")
         icons = [canvas(helper, f"mapImage/{i}") for i in range(4)]
         markers = [dict(canvas(helper, f"curPos/{i}"), delayMs=required(helper, f"curPos/{i}/delay").value)
                    for i in range(4)]
 
     # Keep all four independent marker frames until their images are compared.
-    source = dict(regions=regions, mapImage=icons, curPos=markers)
+    ids = {i for r in regions.values() for spot in r["spots"] for i in spot["mapNo"]}
+    source = dict(regions=regions, mapImage=icons, curPos=markers, tower=tower,
+                  names=map_names(wz, ids))
     (out / "world-map.json").write_bytes(json.dumps(source, separators=(",", ":")).encode("utf8"))
 
 

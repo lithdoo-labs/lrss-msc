@@ -5,7 +5,7 @@ import {createGameServer} from '../scripts/test-hub/serve.mjs';
 import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 import {settings} from '../systems/game-settings/settings.mjs';
-import {travelControls} from './travel-controls.mjs';
+import {travelControls, chooseSpot} from './travel-controls.mjs';
 import {interceptImage} from '../../../tests/helpers/menu-observer.mjs';
 
 const names = ['冰峰雪域', '时间停止之湖', '时间塔最底层', '水下世界'];
@@ -32,6 +32,7 @@ const samples = [
 async function checkMap(router, index, withMarker = false) {
   await router.locator('#' + ids[index] + '[aria-selected=true]').waitFor();
   await router.locator('wt-world-map[data-render-state=ready] canvas[aria-label="' + names[index] + '"]').waitFor();
+  await router.locator('.cursor:visible').waitFor({timeout: 6000});
   if (withMarker) await router.locator('canvas.marker').waitFor({timeout: 3000});
   const state = await router.evaluate((dialog, point) => {
     const list = dialog.querySelector('[role=tablist]');
@@ -219,8 +220,12 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await selected(1);
     await reposition(basic);
     await selected(1);
-    await key('KeyZ');
-    await router.waitFor();
+    await hold([0], true);
+    try {
+      await router.waitFor();
+      await page.waitForTimeout(730);
+      assert.equal(await router.isVisible(), true);
+    } finally { await hold([0], false); }
     await checkTab(0);
     assert.deepEqual(await router.evaluate(measure), size);
     if (process.env.WORLD_MAP_SCREENSHOTS) await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, mapId + '.png')});
@@ -254,6 +259,20 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
       await checkTab(0);
       assert.deepEqual(await router.evaluate(measure), size);
     }
+    const cursor = router.locator('.cursor');
+    await cursor.waitFor({state: 'visible'});
+    assert.equal(await cursor.getAttribute('data-spot-id'), '0');
+    assert.equal(await router.locator('.place').textContent(), '天空之城');
+    if (!market) assert.equal(await router.locator('.action').textContent(), '已在此地图');
+    await key('ArrowRight');
+    await router.locator('.cursor:not([data-spot-id="0"])').waitFor();
+    const chosen = await cursor.getAttribute('data-spot-id');
+    await key('KeyE');
+    await checkTab(1);
+    await key('KeyQ');
+    await checkTab(0);
+    assert.equal(await cursor.getAttribute('data-spot-id'), chosen);
+    assert.deepEqual(await position(), paused);
     await key('Enter');
     await key('ArrowLeft');
     await button(0);
@@ -271,10 +290,40 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
       else await tab.click();
       await checkTab(i);
     }
-    await reposition(router);
+    // A DOM move invalidates the in-flight hold even when the same instance
+    // is reconnected and immediately repainted from cache.
+    await hold([0], true);
+    try {
+      await page.waitForFunction(() => document.querySelector('wt-map-router')?.animation?.playState === 'running',
+        null, {timeout: 2000});
+      await reposition(router);
+      await page.waitForTimeout(750);
+      assert.ok(await router.isVisible());
+      assert.equal(await router.locator('.progress').evaluate(el => el.getAnimations().length), 0);
+    } finally { await hold([0], false); }
     await checkTab(2);
     await key('KeyQ');
     await checkTab(1);
+    await chooseSpot(page, '32');
+    const running = () => router.locator('.progress').evaluate(el => el.getAnimations().length);
+    await hold([0], true);
+    try {
+      await page.waitForTimeout(150);
+      assert.equal(await running(), 1);
+    } finally { await hold([0], false); }
+    await page.waitForTimeout(100);
+    assert.equal(await running(), 0);
+    await checkTab(1);
+    await hold([0], true);
+    try {
+      await checkTab(2);
+      await page.waitForTimeout(750);
+      await checkTab(2);
+      assert.equal(await running(), 0);
+    } finally { await hold([0], false); }
+    await key('KeyQ');
+    await checkTab(1);
+    assert.equal(await cursor.getAttribute('data-spot-id'), '32');
     await hold([5], true);
     try { await page.waitForTimeout(700); } finally { await hold([5], false); }
     await checkTab(2);
@@ -399,8 +448,14 @@ test('first navigation after offline restart fits portrait and recovers from mis
   assert.equal(await page.evaluate(() => window.imageGate.released), 1);
   await key('KeyE');
   await checkMap(router, 1);
-  await key('KeyX');
-  await resumed();
+  await page.keyboard.down('KeyZ');
+  try {
+    await page.waitForFunction(() => document.querySelector('wt-map-router')?.animation?.playState === 'running',
+      null, {timeout: 2000});
+    await page.mouse.click(3, 3);
+    await page.waitForTimeout(750);
+    await resumed();
+  } finally { await page.keyboard.up('KeyZ'); }
 
   await page.evaluate(interceptImage, {mode: 'hold'});
   await open();

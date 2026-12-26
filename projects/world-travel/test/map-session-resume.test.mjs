@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {getEventListeners} from 'node:events';
-import {setTimeout as delay} from 'node:timers/promises';
+import {setImmediate as nextTurn, setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 import {Handler} from '../../../src/simulation/index.mjs';
 import {nextCall} from '../../shared/game-flow/protocol.mjs';
 import {routes} from '../systems/base/routes.mjs';
+import {createGameSession} from '../systems/adventure-map/game-session.mjs';
 import mapSubsystem, {mapFrameSnapshot} from '../systems/adventure-map/subsystem.mjs';
 import {FIELD_PLAN_KEY, fieldPlanContentKey} from '../systems/adventure-map/map/field-plan-keys.mjs';
 import {buildCanonicalAdventureFieldPlanContent} from '../scripts/pwa/read-adventure-field-plan.mjs';
@@ -35,7 +36,7 @@ const launcher = {subsystemKey: 'adventure-map', targetKey: 'settings-launcher'}
 const initial = {key: 'initial', settings: true};
 const resume = {key: 'resume'};
 
-function harness(t, {failOnAttr, failDomain = false, waitForRestore = false, readTarget} = {}) {
+function harness(t, {failOnAttr, failDomain = false, waitForRestore = false, readTarget, readMap} = {}) {
   const clock = controlledBusinessClock(t);
   const arrivals = t.mock.method(Handler.prototype, 'prepareArrival');
   const closes = t.mock.method(Handler.prototype, 'close');
@@ -54,6 +55,7 @@ function harness(t, {failOnAttr, failDomain = false, waitForRestore = false, rea
       async record(database, namespace, key, {signal}) {
         reads.push({key, signal});
         signal.throwIfAborted();
+        if (namespace === 'struct.AdventureWorldMapPlan' && readMap) return readMap(signal);
         if (key === FIELD_PLAN_KEY) return {value: source};
         if (key === fieldPlanContentKey(target.mapId)) return readTarget ? readTarget(signal) : {value: target};
         if (namespace === 'struct.AdventureAudioPlan') return {value: audio};
@@ -248,6 +250,8 @@ test('invalid calls leave the existing world and current binding untouched', asy
   }
   await reject(resume);
   await reject({key: 'unknown'});
+  const point = {regionId: 'WorldMap031', spotId: '0'};
+  await reject({...initial, travel: point});
   assert.equal(h.reads.length, 0);
   const first = await h.enter({key: 'initial'});
   openContactGate(h);
@@ -255,6 +259,10 @@ test('invalid calls leave the existing world and current binding untouched', asy
   await reject(resume);
   const before = await h.pause(first);
   await reject(initial);
+  await reject({...resume, travel: point, settings: {values: {}}});
+  await reject({...resume, travel: {...point, x: 99}});
+  await reject({...resume, travel: {...point, spotId: 1}});
+  await reject({...resume, travel: null});
   const second = await h.enter(resume);
   await reject(resume);
   assert.deepEqual(mapFrameSnapshot(second.frame), before);
@@ -420,4 +428,156 @@ test('100 Travel resumes keep one map input and a fixed set of subscriptions and
   h.scope.abort();
   await h.assertDisposed();
   assert.ok(Object.values(counts()).every(n => n === 0));
+});
+
+test('prepared travel is consumed only once, after binding and before ordinary input', async () => {
+  for (const abort of [false, true]) {
+    const attached = Promise.withResolvers(), pending = Promise.withResolvers();
+    const calls = [];
+    let session;
+    const game = createGameSession({}, async active => {
+      session = active;
+      return {
+        attach(frame) {
+          if (!frame.params.travel) return;
+          assert.equal(session.running, false);
+          attached.resolve();
+          return pending.promise;
+        },
+        detach() {}, close() {},
+      };
+    });
+    const frame = (params, signal = new AbortController().signal) => game.frame({params, signal});
+    const first = frame({key: 'initial'});
+    await nextTurn();
+    session.pause({});
+    await first;
+    const controller = new AbortController();
+    const travel = {regionId: 'WorldMap020', spotId: '0'};
+    const run = frame({key: 'resume', travel}, controller.signal);
+    await attached.promise;
+    if (abort) controller.abort();
+    pending.resolve(() => {
+      assert.ok(session.running);
+      calls.push(travel);
+      session.pause({});
+    });
+    assert.equal((await run).type, abort ? 'cancelled' : 'completed');
+    if (!abort) {
+      const next = frame({key: 'resume'});
+      await nextTurn();
+      session.pause({});
+      await next;
+    }
+    assert.deepEqual(calls, abort ? [] : [travel]);
+    await game.shutdown();
+  }
+});
+
+const travelRequest = {key: 'resume', travel: {regionId: 'WorldMap030', spotId: '4'}};
+function destinationPlan() {
+  const spawn = target.portalLogicalIndex.entries.find(p => p.type === 0 && p.name === 'sp');
+  assert.ok(spawn);
+  const action = {kind: 'field', targetMapId: target.mapId, spawnSourceOrder: spawn.sourceOrder};
+  return {value: {version: 2, regions: {WorldMap030: {spots: [{id: '4', mapIds: [target.mapId], action}]}}}};
+}
+
+for (const error of ['read', 'landing', 'unpack', 'publication']) {
+  test('navigation recovers once from ' + error + ' and a fresh request succeeds', {timeout: 9000}, async t => {
+    let failing = true;
+    const h = harness(t, {
+      readMap() {
+        if (failing && error === 'read') throw new Error('injected world map read failure');
+        const result = destinationPlan();
+        if (failing && error === 'landing') result.value.regions.WorldMap030.spots[0].action.spawnSourceOrder = 999;
+        return result;
+      },
+      readTarget: () => ({value: failing && error === 'unpack' ? {format: 'invalid'} : target}),
+    });
+    const run = await h.enter();
+    openContactGate(h);
+    const notices = [];
+    h.domains.find(d => d.initialState.roots[0].key === launcher.targetKey).emit = e => notices.push(e.name);
+    const oldReplace = h.domain().replace;
+    if (error === 'publication') h.domain().replace = () => { throw new Error('reject'); };
+    await h.pause(run);
+    const failed = await h.enter(travelRequest);
+    await nextTurn();
+    if (error !== 'read') h.clock.cover();
+    await waitFor(() => notices.length, 'travel rejection');
+    assert.deepEqual(notices, ['settings.travel-failed']);
+    assert.equal(mapFrameSnapshot(failed.frame).mapId, source.mapId);
+    assert.equal(h.domain().replacements.length, 0);
+    h.domain().replace = oldReplace;
+    failing = false;
+    await h.pause(failed);
+    const retry = await h.enter(travelRequest);
+    await nextTurn();
+    h.clock.cover();
+    await waitFor(() => h.domain().replacements.length === 1, 'navigation publication');
+    const reload = openContactGate(h);
+    if (error === 'publication') {
+      // After a successful swap, presentation retries belong to that same
+      // scene. They must never submit the navigation request again.
+      const reads = h.reads.length;
+      reload();
+      reload.error();
+      await nextTurn();
+      reload();
+      reload.ready();
+      await nextTurn();
+      assert.equal(h.domain().replacements.length, 1);
+      assert.equal(h.reads.length, reads);
+    }
+    assert.equal(mapFrameSnapshot(retry.frame).mapId, target.mapId);
+    assert.equal(notices.length, 1);
+    await h.pause(retry);
+    h.scope.abort();
+    await h.assertDisposed();
+  });
+}
+
+test('stopping while binding a navigation request discards a delayed plan', async t => {
+  const pending = Promise.withResolvers();
+  let signal, targets = 0;
+  const h = harness(t, {
+    readMap(token) { signal = token; return pending.promise; },
+    readTarget() { targets++; return {value: target}; },
+  });
+  const first = await h.enter();
+  openContactGate(h);
+  await h.pause(first);
+  const second = h.call(travelRequest);
+  await waitFor(() => signal, 'navigation plan read');
+  h.scope.abort();
+  assert.equal(signal.aborted, true);
+  pending.resolve(destinationPlan());
+  assert.equal((await second.outcome).type, 'cancelled');
+  await nextTurn();
+  assert.equal(targets, 0);
+  assert.equal(h.domain().replacements.length, 0);
+  await h.assertDisposed();
+});
+
+test('stopping during a pending navigation target read aborts preparation and ignores late data', async t => {
+  const pending = Promise.withResolvers();
+  let transfer;
+  const h = harness(t, {readMap: destinationPlan, readTarget(signal) {
+    transfer = signal;
+    return pending.promise;
+  }});
+  const first = await h.enter();
+  openContactGate(h);
+  await h.pause(first);
+  const second = await h.enter(travelRequest);
+  await nextTurn();
+  h.clock.cover();
+  await waitFor(() => transfer, 'navigation target');
+  h.scope.abort();
+  assert.equal((await second.outcome).type, 'cancelled');
+  assert.equal(transfer.aborted, true);
+  pending.resolve({value: target});
+  await nextTurn();
+  assert.equal(h.domain().replacements.length, 0);
+  await h.assertDisposed();
 });

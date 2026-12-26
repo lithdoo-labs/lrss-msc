@@ -27,7 +27,7 @@ export function checkOutcome(outcome) {
 }
 
 export function initialCall(routes, options) {
-  if (options !== null && (!record(options) || Object.hasOwn(options, 'key') ||
+  if (options !== null && (!record(options) || Object.hasOwn(options, 'key') || Object.hasOwn(options, 'travel') ||
       (Object.hasOwn(options, 'settings') && typeof options.settings !== 'boolean'))) {
     throw new TypeError('Invalid game launch options');
   }
@@ -88,6 +88,10 @@ export function nextCall(routes, current, result) {
     throw new TypeError('Unexpected result source');
   }
   if (exact(result, 'key') && result.key === 'cancel') return resumeCall(routes);
+  if (page === 'map-router' && exact(result, 'key', 'regionId', 'spotId') && result.key === 'travel') {
+    const travel = {regionId: result.regionId, spotId: result.spotId};
+    if (routes.validTravel?.(travel)) return {subsystem: routes.map, params: {key: 'resume', travel}};
+  }
   if (page === 'basic' && exact(result, 'key') &&
       (result.key === 'game-setting' || result.key === 'map-router')) {
     return pageCall(routes, result.key, current.context);

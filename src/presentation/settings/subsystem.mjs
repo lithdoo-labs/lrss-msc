@@ -31,19 +31,24 @@ export function createSettingsSubsystem({channel, pages}) {
       }
       const abort = () => finish(cancelled());
       const fail = error => finish(failed({code: 'SETTINGS_PAGE_FAILED', message: String(error)}));
-      const emit = (name, data) => domain.emit({targetKey, name, data});
+      const emit = (name, data) => {
+        if (!done && !signal.aborted) domain.emit({targetKey, name, data});
+      };
+      const complete = value => {
+        if (!done && !signal.aborted) finish(completed(value));
+      };
       function handle(action, event) {
         if (done) return;
         try {
           const result = action(event, emit);
-          if (result !== undefined) finish(completed(result));
+          if (result !== undefined) complete(result);
         } catch (error) { fail(error); }
       }
 
       signal.addEventListener('abort', abort, {once: true});
       try {
         // Stop immediately even when a content provider ignores cancellation.
-        const page = await Promise.race([prepare({params, content: scope.content, signal}), outcome.promise]);
+        const page = await Promise.race([prepare({params, content: scope.content, signal, complete}), outcome.promise]);
         if (done) return await outcome.promise;
         listener = scope.presentationEvents.createListener({frame, channels: [channel]});
         listener.on(channel, event => {
@@ -56,6 +61,7 @@ export function createSettingsSubsystem({channel, pages}) {
         ]});
         if (!done) controls = createControlsConsumer(scope.presentationEvents, frame, {
           onEvent: event => handle(page.onInput, event),
+          ...(page.onState && {onState: state => handle(page.onState, state)}),
         });
         return await outcome.promise;
       } catch (error) {

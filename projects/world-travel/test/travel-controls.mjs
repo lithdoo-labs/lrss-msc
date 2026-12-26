@@ -1,3 +1,4 @@
+import {directionTable} from '../systems/game-settings/map-router/world-map-navigation.mjs';
 import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
 
 // Common Controls uses standard gamepad indices. Exercise the actual device
@@ -27,4 +28,25 @@ export async function travelControls(page) {
     Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]});
   });
   return {ready, button, hold, attachPad};
+}
+
+// Compute a route from the displayed graph, then drive each edge through
+// the real keyboard producer. No browser test writes the selected point.
+export async function chooseSpot(page, id) {
+  const view = page.locator('wt-world-map[data-render-state=ready]');
+  await view.locator('.cursor:visible').waitFor({timeout: 6000});
+  const {spots, start} = await view.evaluate(v => ({spots: v.data.region.spots, start: v.cursor.dataset.spotId}));
+  const table = directionTable(spots);
+  const paths = new Map([[start, []]]);
+  for (const [point, path] of paths) {
+    if (point === id) break;
+    for (const [dir, next] of Object.entries(table.get(point))) {
+      if (!paths.has(next)) paths.set(next, [...path, [dir, next]]);
+    }
+  }
+  if (!paths.has(id)) throw new Error('Cannot select point ' + id);
+  for (const [dir, next] of paths.get(id)) {
+    await page.keyboard.press('Arrow' + dir[0].toUpperCase() + dir.slice(1));
+    await view.locator('.cursor[data-spot-id="' + next + '"]').waitFor({timeout: 3000});
+  }
 }

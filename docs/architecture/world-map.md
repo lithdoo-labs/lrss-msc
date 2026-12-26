@@ -2,20 +2,24 @@
 
 **状态**　WM1–WM6 已通过[本地验收](../acceptance/evidence/world-map-wm6.md)。WT 正式包的导航窗口已可离线查看四张大地图、点位和当前位置标记。基线为 `5f13b3f92`。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
 
+**当前交互**　方向选点、长按 South、子地图切换和跨图传送见[选点与传送设计](world-map-travel.md)及 [MT1–MT7 实施计划](world-map-travel-plan.md)。WM6 的底图与标记继续复用，正式包已升级为 V2，V1 仅支持浏览。见 [MT7 验收记录](../acceptance/evidence/world-map-travel-mt7.md)。
+
 ## 1. 玩家看到的地图
 
-从 Start 基础菜单进入「地图导航」，在现有窗口内显示选中区域的底图和已收录场景的点位。当前场景在选中区域有匹配点位时，在点位上方显示浮动标记。每次打开先选「冰峰雪域」。当前位置只影响标记，不能改变初始选择、Tab 顺序或焦点。
+从 Start 基础菜单进入「地图导航」，在现有窗口内显示选中区域的底图和已收录场景的点位。当前场景在选中区域有匹配点位时，在点位上方显示浮动标记。每次打开先选「冰峰雪域」。当前位置影响标记和每张图的首次选点，不改变初始 Tab、标签顺序或焦点。
 
 | 操作 | 行为 |
 | --- | --- |
 | LB / RB 或键盘 Q / E | 上一张 / 下一张，首尾循环。只处理按下，忽略重复事件 |
 | 点击或触摸 Tab | 直接选择该图，横向滚动标签栏使当前标签可见 |
 | East、键盘 X、关闭按钮、Esc、点击遮罩 | 依照现有取消流程关闭导航，直接恢复原地图 |
-| 方向键、South、额外 Start | 保留现有行为，不选择点位、开启其他窗口或触发传送 |
+| 方向键 | 在当前图内按原始坐标选择相邻点，每次按下移动一步，边界不循环。各图在本次导航内分别记忆 |
+| South / Z | 按住 600 ms 执行一次。普通点请求传送，同场景保持窗口，`030/32` 只切到 `031`。松开再按才可再次确认 |
+| 额外 Start | 忽略 |
 
 四张图始终平级。即使某张底图上写有其他区域的地名或方向，也没有跳转热区。图上不重复印制地名。原画里的道路、地形、装饰和未开放地区的文字原样保留，额外绘制的点位按 World Travel（WT）收录范围过滤。
 
-首版不加入世界总览、其他地区或旅游地图，不绘制 `MapLink` 高亮和可选 `path`，不做层级导航、选点详情、自动切图、缩放手势、拖动、寻路或传送。暂不接入队伍、好友和 NPC 标记。Boss Battle（BB）保留现有配置入口。
+首版不加入世界总览、其他地区或旅游地图，不绘制 `MapLink` 高亮和可选 `path`，不增加层级标签、缩放手势、拖动或寻路。暂不接入队伍、好友和 NPC 标记。Boss Battle（BB）保留现有配置入口。
 
 ## 2. 子系统与组件
 
@@ -26,7 +30,7 @@ base
   ├─ adventure-map                         → start，携带当前 mapId 和配置快照
   ├─ game-settings {key: "basic"}          → map-router
   ├─ game-settings {key: "map-router", mapId}
-  │    └─ wt-map-router                   → cancel
+  │    └─ wt-map-router                   → cancel 或 travel {regionId, spotId}
   │         └─ wt-world-map
   └─ adventure-map {key: "resume", …}      → 接回原游戏会话
 ```
@@ -83,14 +87,16 @@ WM5 由 `wt-map-router` 额外转交暂停时的 `mapId` 和共享的 `curPos` �
 
 | 内容 | 约定 |
 | --- | --- |
-| `struct.AdventureWorldMapPlan/default` | 一个版本为 1 的 JSON 记录，含 `regions`、`mapImage`、`curPos` |
-| `regions[worldMapId]` | `background` 帧和按源键排列的 `spots`。每个点含字符串 `id`、数字 `type`、相对坐标 `position: [x,y]` 和非空 `mapIds` |
+| `struct.AdventureWorldMapPlan/default` | 一个版本为 2 的 JSON 记录，含 `regions`、`mapImage`、`curPos` |
+| `regions[worldMapId]` | `background` 帧和按源键排列的 `spots`。每个点含字符串 `id`、数字 `type`、相对坐标 `position: [x,y]`、非空 `mapIds`、`name` 和唯一 `action` |
 | `mapImage` | 按 `type` 索引的四种点位图标帧 |
 | `curPos` | 按序排列的四个位置帧。各自保留 `origin` 和 `delayMs` |
 | `resource.WorldMap` | PNG 资源，按区域区分底图，点位图标和位置图标跨区域复用 |
 | 帧 | `width`、`height`、`origin: [x,y]`、`resource: {namespace, key, contentVersion}`。版本为 `sha256:` 加 PNG 字节摘要，使用现有[资源遍历约定](../../src/presentation/rendering/render-preparation.mjs) |
 
 实测四帧 `curPos` 解码后像素相同，位置不同。保留四帧描述，共用一张位图。WM2 安装包包含 4 张底图、4 张点位图标和 1 张位置图标。9 张 PNG 共 1,062,955 字节，加上 13,217 字节的地图描述，资源包增加 1,076,172 字节，离线索引增加 3,329 字节。
+
+MT1 起，V2 描述占 27,522 字节，较 V1 增加 14,305 字节，9 张 PNG 不变。143 个普通点保存目标场景和出生点序号，1 个入口保存目标区域。浏览器只上报显示状态和选图事件。独立的选中层复用 `spotAnchor`，切点和进度更新均不重绘底图。
 
 独立使用 `resource.WorldMap`，保持[场景资源校验](../../projects/world-travel/scripts/test-hub/verify-flow-fields.mjs)对 `resource.Map` 的约束。安装前核对所有资源引用、内容摘要、图像尺寸和坐标，拒绝缺失、重复或未引用的导航条目。WT 全量构建与复验都必须执行校验。旧双子系统夹具与 BB 不引入这些数据。
 

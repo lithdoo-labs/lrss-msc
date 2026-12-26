@@ -18,6 +18,8 @@ export function createPortalPreparation(host, failureCode) {
     const operation = host.lifetime.begin(host.signal);
     const generation = operation.generation;
     const travelToken = cross.travelToken;
+    const navigation = cross.sourcePortal?.kind === 'world-map';
+    const source = host.activePlan;
     const sourceContext=host.combat?{...host.combat.context}:null;
 
     void (async () => {
@@ -104,7 +106,7 @@ export function createPortalPreparation(host, failureCode) {
             // replace failed before the authority commit. Preserve the
             // current source-map movement state and only clear travel.
             host.fieldState = idlePortalTravelAfterFailedPrepare(host.fieldState,undefined,host.transportMs);
-            if(host.combat&&cause instanceof PortalRenderPublicationError)return;
+            if((host.combat || navigation) && cause instanceof PortalRenderPublicationError)return;
             throw cause;
           }
         }, failureCode);
@@ -112,7 +114,7 @@ export function createPortalPreparation(host, failureCode) {
         if (host.closed || host.fatalCode !== null || host.signal.aborted) return;
         if (generation !== host.lifetime.generation) return;
         if (travelToken !== host.fieldState.portalTravel?.activeToken) return;
-        if (portalContentErrorCode(cause) === "CONTENT_CANCELLED" || operation.signal.aborted) {
+        if (navigation || portalContentErrorCode(cause) === "CONTENT_CANCELLED" || operation.signal.aborted) {
           host.applySafely(() => {
             host.fieldState = idlePortalTravelAfterFailedPrepare(host.fieldState,undefined,host.transportMs);
           });
@@ -130,6 +132,11 @@ export function createPortalPreparation(host, failureCode) {
             host.fieldState = idlePortalTravelAfterFailedPrepare(host.fieldState, undefined, host.transportMs);
           }
           transition.finish();
+          if (navigation && !host.closed && !host.signal.aborted && host.fatalCode === null &&
+              host.activePlan === source && generation === host.lifetime.generation &&
+              travelToken === host.fieldState.portalTravel?.activeToken && host.fieldState.portalTravel.phase === 'idle') {
+            host.travelFailed?.();
+          }
         }, failureCode);
       }
     })();

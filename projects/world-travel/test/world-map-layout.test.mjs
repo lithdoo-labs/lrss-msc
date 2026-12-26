@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {directionTable} from '../systems/game-settings/map-router/world-map-navigation.mjs';
 import {fitWorldMap, frameRect, markerFrameAt, positionMarker, spotAnchor} from '../systems/game-settings/map-router/world-map-layout.mjs';
 
 const background = {width: 640, height: 470, origin: [320, 235]};
@@ -58,4 +59,15 @@ test('fits the entire map into a width- or height-limited area without rounding'
 
 test('defers layout when either dimension is zero', () => {
   for (const [w, h] of [[0, 0], [0, 470], [640, 0]]) assert.equal(fitWorldMap(background, w, h), null);
+});
+
+test('selected points and marker share the original anchors under every surface scale', () => {
+  const others = [...city.spots, {id: '8', position: [-133, -137]}];
+  const expected = directionTable(others);
+  for (const scale of [0.5, 1, 2]) {
+    const fitted = others.map(spot => ({...spot, position: spotAnchor(background, spot).map(n => n * scale)}));
+    assert.deepEqual(directionTable(fitted), expected);
+    assert.equal(positionMarker(city, '200000001', curPos).spotId, '0');
+    assert.equal(expected.get('0').right, '8');
+  }
 });

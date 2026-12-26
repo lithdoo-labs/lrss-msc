@@ -11,7 +11,24 @@ import route from '../design/references/M9-HELIOS-ROUTE.json' with {type: 'json'
 import {installedStage, ordinaryMaps} from '../scripts/m10/scope.mjs';
 import {ensureParserView} from '../scripts/source-build/parser-view.mjs';
 import {loadReviewedPins} from '../scripts/source-build/source-view.mjs';
-import {buildWorldMapContent, extractWorldMapSource} from '../scripts/test-hub/world-map-content.mjs';
+import {projectWorldMap, extractWorldMapSource} from '../scripts/test-hub/world-map-content.mjs';
+
+import {selectDestination, spawnChoices} from '../scripts/test-hub/world-map-destinations.mjs';
+
+test('landing selection uses the shortest valid drop, source order and reviewed overrides', () => {
+  const valid = [{sourceOrder: 3, distance: 12}, {sourceOrder: 4, distance: 12}, {sourceOrder: 0, distance: 412}];
+  const choices = new Map([['000000003', {count: 3, valid}], ['000000001', {count: 1, valid: [valid[2]]}]]);
+  const select = override => selectDestination('sample/2', [...choices.keys()], choices, override).action;
+  assert.deepEqual(select(), {kind: 'field', targetMapId: '000000003', spawnSourceOrder: 3});
+  assert.equal(select({targetMapId: '000000001', reason: 'town'}).spawnSourceOrder, 0);
+  assert.equal(select({spawnSourceOrder: 4, reason: 'gate'}).spawnSourceOrder, 4);
+  assert.throws(() => select({targetMapId: '000000004', reason: 'outside'}), /Invalid target/);
+  assert.throws(() => select({spawnSourceOrder: 42, reason: 'bad'}), /No valid landing/);
+  choices.get('000000003').valid = [];
+  assert.throws(() => select(), /No valid landing/);
+  const p = {type: 0, name: 'sp', sourceOrder: 1};
+  assert.throws(() => spawnChoices({mapId: 'a', portalLogicalIndex: {mapId: 'a', entries: [p, p]}}), /duplicate spawn/);
+});
 
 const gameRoot = fileURLToPath(new URL('../', import.meta.url));
 const wzRoot = resolve(gameRoot, '../../source-assets/cms079');
@@ -44,13 +61,13 @@ function sample() {
 
 test('normalizes and deduplicates mapNo in source order without renumbering filtered points', () => {
   const raw = sample();
-  const first = buildWorldMapContent(raw, ['000000001', '000000003']);
+  const first = projectWorldMap(raw, ['000000001', '000000003']);
   assert.deepEqual(first.plan.regions.WorldMap020.spots,
     [{id: '0', type: 0, position: [0, 0], mapIds: ['000000003', '000000001']}]);
-  const next = buildWorldMapContent(raw, new Set(['000000002']));
+  const next = projectWorldMap(raw, new Set(['000000002']));
   assert.deepEqual(next.plan.regions.WorldMap020.spots,
     [{id: '2', type: 1, position: [-1, 0], mapIds: ['000000002']}]);
-  assert.throws(() => buildWorldMapContent(raw, ['2']), /Invalid World Travel field ID/);
+  assert.throws(() => projectWorldMap(raw, ['2']), /Invalid World Travel field ID/);
 });
 
 for (const [name, change, error] of [
@@ -69,7 +86,7 @@ for (const [name, change, error] of [
   test('rejects ' + name + ' even before filtering to a smaller scope', () => {
     const raw = sample();
     change(raw);
-    assert.throws(() => buildWorldMapContent(raw, ['000000002']), error);
+    assert.throws(() => projectWorldMap(raw, ['000000002']), error);
   });
 }
 
@@ -87,11 +104,13 @@ test('CMS079 extraction and M10.4 point coverage', async t => {
   const options = {gameRoot, parser: parser.directory, wzRoot, out};
   const fields = await travelFields();
   const source = await extractWorldMapSource(options);
-  const result = buildWorldMapContent(source, fields);
+  const result = projectWorldMap(source, fields);
   const {plan, resources, report} = result;
 
   await t.test('checks all twelve frame descriptors against nine decoded PNGs', () => {
-    assert.equal(plan.version, 1);
+    assert.deepEqual(source.tower, {title: '时间塔的隐秘场所', link: 'WorldMap031', parent: 'WorldMap030'});
+    assert.equal(source.names['200000000'], '天空之城');
+    for (const field of fields.filter(id => !report.unmatched.includes(id))) assert.ok(source.names[field]);
     assert.deepEqual(Object.keys(plan.regions), regions);
     verifyFrames(result);
   });
@@ -127,7 +146,7 @@ test('CMS079 extraction and M10.4 point coverage', async t => {
   });
 
   await t.test('rebuilds the same source for a smaller product scope', () => {
-    const small = buildWorldMapContent(source, ['200000001', '220050300', '910000000']);
+    const small = projectWorldMap(source, ['200000001', '220050300', '910000000']);
     const spots = regions.map(id => small.plan.regions[id].spots);
     assert.deepEqual(spots[0], [{id: '0', type: 0, position: [-193, -141], mapIds: ['200000001']}]);
     assert.deepEqual(spots.map(list => list.map(spot => spot.id)), [['0'], ['32'], ['0'], []]);
@@ -136,7 +155,7 @@ test('CMS079 extraction and M10.4 point coverage', async t => {
   });
 
   await t.test('repeated extraction preserves serialized plan, key order and content digests', async () => {
-    const again = buildWorldMapContent(await extractWorldMapSource(options), [...fields].reverse());
+    const again = projectWorldMap(await extractWorldMapSource(options), [...fields].reverse());
     const digests = entries => entries.map(e => [e.key, sha(Buffer.from(e.body, 'base64'))]);
     assert.equal(JSON.stringify(again.plan), JSON.stringify(plan));
     assert.deepEqual(digests(again.resources), digests(resources));

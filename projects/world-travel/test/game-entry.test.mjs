@@ -572,6 +572,7 @@ test("the root shims and the raw sources must never be published as PWA executab
         "./portal/host/portal-runtime-bridge.mjs",
         "./portal/host/portal-preparation.mjs",
         "./portal/logic/portal-trigger.mjs",
+        "./portal/logic/world-map-travel.mjs",
         "./map/prepare-field-content.mjs",
         "./presentation/render-attribute.mjs",
         "./presentation/scene-presentation-gate.mjs",
