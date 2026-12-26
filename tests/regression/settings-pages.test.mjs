@@ -8,6 +8,9 @@ import {createSettings as travelSettings, settings as wt} from '../../projects/w
 import {createSettings as battleSettings, settings as bb} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
 
 const market = '910000000';
+const navigation = {key: 'map-router', mapId: market};
+const mapNamespace = 'struct.AdventureWorldMapPlan';
+const plan = {version: 1, regions: {}, mapImage: {}};
 const zakum = [
   ...Array.from({length: 8}, () => ({part: 'arm', maxHP: 501})),
   ...[1000, 1500, 2000].map(maxHP => ({part: 'body', maxHP})),
@@ -18,7 +21,7 @@ const battlePanel = battleSettings({zakum, zakumHpDivisor: 500, balrogCount: 2},
 const keyed = panel => ({key: 'game-setting', ...panel});
 const complete = value => ({type: 'completed', value});
 
-function harness(factory, {preview, failAt} = {}) {
+function harness(factory, {preview, worldMap, failAt} = {}) {
   const reads = [], listeners = [], domains = [], events = [];
   const session = new AbortController();
   const app = factory({
@@ -26,7 +29,9 @@ function harness(factory, {preview, failAt} = {}) {
     content: {
       async record(database, namespace, key, {signal}) {
         reads.push({database, namespace, key, signal});
-        return preview ? preview(signal) : {value: {namespace}};
+        if (namespace === mapNamespace && key === 'default') return worldMap ? worldMap(signal) : {value: plan};
+        if (key === 'preview') return preview ? preview(signal) : {value: {namespace}};
+        throw new Error('Unexpected content record ' + namespace + '/' + key);
       },
     },
     presentationEvents: {
@@ -133,7 +138,7 @@ test('neither product accepts legacy calls without a page key', async () => {
   }
 });
 
-test('only the configuration page reads previews, even across consecutive WT calls', async () => {
+test('each WT page reads only its own record and tab switches reuse the current plan', async () => {
   const h = harness(travel);
   const basic = h.call({key: 'basic'});
   await nextTurn();
@@ -141,9 +146,15 @@ test('only the configuration page reads previews, even across consecutive WT cal
   h.send(wt.channel, 'basic.choose', {key: 'save'});
   h.send(wt.channel, 'basic.choose', {key: 'map-router'});
   assert.deepEqual(await basic.result, complete({key: 'map-router'}));
-  const map = h.call({key: 'map-router', mapId: market});
+  assert.equal(h.reads.length, 0);
+  const map = h.call(navigation);
   await nextTurn();
   assert.equal(h.domains[1].root.tag, 'wt-map-router');
+  const {data} = h.domains[1].root;
+  assert.equal(data.mapId, market);
+  assert.equal(data.selected, 'WorldMap020');
+  assert.equal(data.plan, plan);
+  assert.equal(h.reads[0].signal.aborted, false);
   const press = (button, repeat = false) => h.send('controls.event', 'input.event', {button, action: 'down', repeat});
   for (const key of ['start', 'south', 'right', 'left']) press(key);
   press('rightBumper', true);
@@ -152,17 +163,41 @@ test('only the configuration page reads previews, even across consecutive WT cal
   for (const key of ['leftBumper', 'rightBumper', 'rightBumper']) press(key);
   assert.deepEqual(h.events.map(e => e.data.selected), ['WorldMap040', 'WorldMap020', 'WorldMap030']);
   assert.equal(h.domains.length, 2);
-  assert.equal(h.reads.length, 0);
+  assert.deepEqual(h.reads.map(r => [r.database, r.namespace, r.key]), [['adventure', mapNamespace, 'default']]);
   press('east');
   assert.deepEqual(await map.result, complete({key: 'cancel'}));
+  h.clean(map.frame);
   const next = h.call(keyed(travelPanel));
   await nextTurn();
-  assert.equal(h.reads.length, 1);
+  assert.deepEqual(h.reads.map(r => r.key), ['default', 'preview']);
   assert.equal(h.domains[2].root.tag, wt.tag);
   assert.equal(new Set(h.domains.map(d => d.root.key)).size, 3);
   h.send(wt.channel, 'settings.cancel');
   assert.deepEqual(await next.result, complete({key: 'cancel'}));
   h.clean(next.frame);
+});
+
+test('a failed map read leaves tabs and cancel usable, and the next open retries from 020', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  let attempts = 0;
+  const h = harness(travel, {worldMap() {
+    if (++attempts === 1) throw new Error('missing plan');
+    return {value: plan};
+  }});
+  for (const expected of [null, plan]) {
+    const run = h.call(navigation);
+    await nextTurn();
+    const {data} = h.domains.at(-1).root;
+    assert.equal(data.plan, expected);
+    assert.equal(data.selected, 'WorldMap020');
+    h.send(wt.channel, 'map.select', {id: 'WorldMap031'});
+    assert.equal(h.events.at(-1).data.selected, 'WorldMap031');
+    h.send(wt.channel, 'settings.cancel');
+    assert.deepEqual(await run.result, complete({key: 'cancel'}));
+    h.clean(run.frame);
+  }
+  assert.equal(attempts, 2);
+  assert.equal(warn.mock.callCount(), 1);
 });
 
 test('preview failure leaves the form usable and framework abort releases the mounted window', async t => {
@@ -191,26 +226,29 @@ for (const failAt of ['domain', 'consumer']) {
   });
 }
 
-for (const reason of ['abort', 'shutdown', 'failed']) {
-  test(reason + ' during a pending preview prevents a late mount and rejects concurrent calls', async () => {
-    const pending = Promise.withResolvers();
-    const h = harness(travel, {preview: () => pending.promise});
-    const run = h.call(keyed(travelPanel));
-    const duplicate = await h.call(keyed(travelPanel)).result;
-    assert.equal(duplicate.error.code, 'SETTINGS_BUSY');
-    assert.equal(h.reads.length, 1);
-    if (reason === 'abort') run.abort();
-    else await h.app[reason]();
-    assert.deepEqual(await run.result, {type: 'cancelled'});
-    pending.resolve({value: {}});
-    await nextTurn();
-    assert.equal(h.listeners.length + h.domains.length, 0);
-    h.clean(run.frame);
-  });
+for (const [record, params] of [['preview', keyed(travelPanel)], ['worldMap', navigation]]) {
+  for (const reason of ['abort', 'shutdown', 'failed']) {
+    test(reason + ' during a pending ' + record + ' prevents a late mount and rejects concurrent calls', async () => {
+      const pending = Promise.withResolvers();
+      const h = harness(travel, {[record]: () => pending.promise});
+      const run = h.call(params);
+      const duplicate = await h.call(keyed(travelPanel)).result;
+      assert.equal(duplicate.error.code, 'SETTINGS_BUSY');
+      assert.equal(h.reads.length, 1);
+      if (reason === 'abort') run.abort();
+      else await h.app[reason]();
+      assert.deepEqual(await run.result, {type: 'cancelled'});
+      assert.equal(h.reads[0].signal.aborted, true);
+      pending.resolve({value: record === 'worldMap' ? plan : {}});
+      await nextTurn();
+      assert.equal(h.listeners.length + h.domains.length, 0);
+      h.clean(run.frame);
+    });
+  }
 }
 
 for (const [factory, model, panel] of [[battle, bb, battlePanel], [travel, wt, travelPanel]]) {
-  test(model.tag + ' releases page listeners, domains and preview leases across 100 pauses and shutdown', async t => {
+  test(model.tag + ' releases page listeners, domains and content reads across 100 pauses and shutdown', async t => {
     const h = harness(factory);
     async function page(params, event, data, expected) {
       const run = h.call(params);
@@ -232,6 +270,8 @@ for (const [factory, model, panel] of [[battle, bb, battlePanel], [travel, wt, t
         await page({key, mapId: market}, 'settings.cancel', {}, {key: 'cancel'});
       }
     }
+    assert.equal(h.reads.filter(r => r.key === 'preview').length, model === wt ? 34 : 100);
+    assert.equal(h.reads.filter(r => r.namespace === mapNamespace).length, model === wt ? 33 : 0);
     t.diagnostic(JSON.stringify({pages: h.domains.length, listenersClosed: h.listeners.length, reads: h.reads.length}));
     const pending = h.call(keyed(panel));
     await nextTurn();

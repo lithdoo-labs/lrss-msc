@@ -1,10 +1,10 @@
 # World Travel 地图导航 · 大地图绘制设计
 
-**状态**　WM1–WM3 已通过本地验收。独立静态组件已完成，WM4–WM6 待实施。基线为 `5f13b3f92`，当前发布包的导航内容区仍显示地图名。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
+**状态**　WM1–WM4 已通过本地验收。WT 正式包的导航窗口已可离线查看四张大地图和点位。当前位置标记和后续回归留到 WM5–WM6。基线为 `5f13b3f92`。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
 
 ## 1. 玩家看到的地图
 
-从 Start 基础菜单进入「地图导航」，在现有窗口内显示选中区域的底图、已收录场景的点位，以及玩家所在场景对应的浮动标记。每次打开先选「冰峰雪域」。当前位置只影响标记，不能改变初始选择、Tab 顺序或焦点。
+从 Start 基础菜单进入「地图导航」，在现有窗口内显示选中区域的底图、已收录场景的点位。WM5 将增加玩家所在场景对应的浮动标记。每次打开先选「冰峰雪域」。当前位置只影响标记，不能改变初始选择、Tab 顺序或焦点。
 
 | 操作 | 行为 |
 | --- | --- |
@@ -44,7 +44,7 @@ base
 
 WM3 的独立组件通过 `receiveRenderContext(context)` 取得 `context.resources`。每次选择调用 `receiveRenderData({tab, region, mapImage})`，其中 `tab` 来自产品清单，`region` 为 `plan.regions[tab.id]`，`mapImage` 为共享的 `plan.mapImage`。宿主可观察 `data-render-state` 的 `idle / loading / ready / error` 状态。显示尺寸为零时推迟首次加载，恢复可见后继续。
 
-WM4 接入时，新增浏览器组件由现有 WT Settings 浏览器入口打包。继续使用 `game-settings/game-settings.browser.js`，不增加独立启动脚本。两个新增模块都放在 `projects/world-travel/systems/game-settings/map-router/`。
+WM4 由 `wt-map-router` 在 Tab 内容区挂载一个 `wt-world-map`。导航页使用宿主的中止信号读取一次描述，连同 `mapId` 交给父组件。切换时复用描述和子组件，按选中的区域更新画布。地图描述缺失或版本不受支持时传入空描述，仍可换图和退出。浏览器入口沿用 `game-settings/game-settings.browser.js`，打包时检查子组件注册，Worker 只注册原有三个页面。
 
 ## 3. 构建输入与实测范围
 

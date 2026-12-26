@@ -20,61 +20,70 @@ function measure(dialog) {
     radius: getComputedStyle(dialog).borderRadius, mask: mask.backgroundColor, blur: mask.backdropFilter};
 }
 
-test('Travel Start menu, flat map tabs and return to the same field on both sides of the market portal',
-  {timeout: 480000}, async t => {
+// Opaque source pixels from the background and one retained spot on each map.
+const samples = [
+  {background: [51, 136, 255, 255], point: [128, 95]},
+  {background: [68, 119, 221, 255], point: [320, 122]},
+  {background: [221, 187, 170, 255], point: [322, 75]},
+  {background: [136, 187, 187, 255], point: [320, 189]},
+];
+
+async function checkMap(router, index) {
+  await router.locator('#' + ids[index] + '[aria-selected=true]').waitFor();
+  await router.locator('wt-world-map[data-render-state=ready] canvas[aria-label="' + names[index] + '"]').waitFor();
+  const state = await router.evaluate((dialog, point) => {
+    const list = dialog.querySelector('[role=tablist]');
+    const box = list.getBoundingClientRect();
+    const current = list.querySelector('[aria-selected=true]').getBoundingClientRect();
+    const panel = dialog.querySelector('[role=tabpanel]').getBoundingClientRect();
+    const maps = dialog.querySelectorAll('[role=tabpanel] wt-world-map');
+    const canvases = maps[0].shadowRoot.querySelectorAll('canvas');
+    const canvas = canvases[0];
+    const ctx = canvas.getContext('2d');
+    const image = canvas.getBoundingClientRect();
+    const scale = Math.min(panel.width / 640, panel.height / 470);
+    return {
+      names: Array.from(list.children, el => el.textContent),
+      rows: new Set(Array.from(list.children, el => el.getBoundingClientRect().top)).size,
+      visible: current.left >= box.left - 1 && current.right <= box.right + 1,
+      selected: list.querySelectorAll('[aria-selected=true]').length,
+      surfaces: [maps.length, canvases.length], size: [canvas.width, canvas.height],
+      fitted: scale > 0 && Math.abs(image.width - scale * 640) < 1 && Math.abs(image.height - scale * 470) < 1 &&
+        Math.abs(image.left + image.right - panel.left - panel.right) < 2 &&
+        Math.abs(image.top + image.bottom - panel.top - panel.bottom) < 2 &&
+        image.top >= box.bottom && image.bottom <= dialog.querySelector('footer').getBoundingClientRect().top,
+      background: [...ctx.getImageData(17, 20, 1, 1).data],
+      spot: [...ctx.getImageData(...point, 1, 1).data],
+    };
+  }, samples[index].point);
+  assert.deepEqual(state, {names, rows: 1, visible: true, selected: 1, surfaces: [1, 1], size: [640, 470],
+    fitted: true, background: samples[index].background, spot: index === 2 ? [255, 204, 51, 255] : [17, 170, 255, 255]});
+}
+
+async function install(t, viewport) {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const browser = await launchChromium();
   t.after(() => browser.close());
-  const page = await browser.newPage({viewport: {width: 1000, height: 720}, hasTouch: true});
-  const {ready, button, hold, attachPad} = await travelControls(page);
+  const page = await browser.newPage({viewport, hasTouch: true});
+  const controls = await travelControls(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const basic = page.locator('wt-basic-menu dialog[open]');
-  const form = page.locator('wt-settings dialog[open]');
-  const router = page.locator('wt-map-router dialog[open]');
-  const key = code => page.keyboard.press(code, {delay: 45});
-  const resumed = async () => {
-    await page.waitForFunction(() => window.frameStacks.at(-1)?.at(-1)?.subsystemKey === 'adventure-map');
-    assert.equal(await page.locator('wt-basic-menu,wt-map-router,wt-settings').count(), 0);
-  };
-  const selected = index => basic.locator('button[aria-pressed=true]').and(basic.locator('button').nth(index)).waitFor();
-  const position = () => page.evaluate(() => ['world-x', 'world-y'].map(k =>
-    document.querySelector('ms-avatar').parentElement.getAttribute(k)));
-  const checkTab = async index => {
-    await router.locator('#' + ids[index] + '[aria-selected=true]').waitFor();
-    const state = await router.evaluate(dialog => {
-      const list = dialog.querySelector('[role=tablist]');
-      const box = list.getBoundingClientRect();
-      const current = list.querySelector('[aria-selected=true]').getBoundingClientRect();
-      return {
-        names: Array.from(list.children, el => el.textContent),
-        rows: new Set(Array.from(list.children, el => el.getBoundingClientRect().top)).size,
-        visible: current.left >= box.left - 1 && current.right <= box.right + 1,
-        selected: list.querySelectorAll('[aria-selected=true]').length,
-        text: dialog.querySelector('[role=tabpanel]').textContent,
-        media: dialog.querySelectorAll('img,canvas').length,
-      };
-    });
-    assert.deepEqual(state, {names, rows: 1, visible: true, selected: 1, text: names[index], media: 0});
-  };
-  const reposition = async dialog => {
-    await dialog.evaluate(el => document.body.insertBefore(el.getRootNode().host, null));
-    assert.ok(await dialog.evaluate(el => el.matches(':modal') && el.matches(':focus-within')));
-  };
-  const blockControls = async () => {
-    await hold([8], true);
-    try { await page.waitForTimeout(1000); } finally { await hold([8], false); }
-    const overlay = page.locator('dialog[data-game-controls-fullscreen-overlay]');
-    assert.equal(await overlay.count(), 1);
-    assert.equal(await overlay.isVisible(), false);
-  };
-
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
-  await ready('910000000', 300000);
+  await controls.ready('910000000', 300000);
   await page.waitForFunction(() => document.documentElement.dataset.loomrealmOffline === 'confirmed');
-  await attachPad();
+  return {page, errors, ...controls};
+}
+
+async function measureForm(form) {
+  await form.locator('ms-avatar[data-render-state=ready]').waitFor({state: 'attached'});
+  await form.evaluate(el => Promise.all(el.getAnimations({subtree: true})
+    .filter(a => a instanceof CSSTransition).map(a => a.finished)));
+  return form.evaluate(measure);
+}
+
+async function observeMenus(page) {
   await page.evaluate(storageKey => {
     window.audit = {saves: 0, writes: 0, dialogs: [], overlaps: []};
     const seen = new WeakSet();
@@ -102,6 +111,51 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
       return show.call(this);
     };
   }, settings.storageKey);
+  return (reset = false) => page.evaluate(({key, reset}) => {
+    const scene = document.querySelector('ms-scene-view');
+    const avatar = document.querySelector('ms-avatar');
+    const music = document.querySelector('ms-audio[group=bgm]');
+    if (reset) window.original = {scene, avatar, music};
+    return {
+      same: scene === window.original.scene && avatar === window.original.avatar &&
+        music === window.original.music && music.isConnected,
+      mapId: scene._data.mapId,
+      position: ['world-x', 'world-y'].map(k => avatar.parentElement.getAttribute(k)),
+      menus: document.querySelectorAll('wt-basic-menu,wt-map-router,wt-settings').length,
+      saves: window.audit.saves, writes: window.audit.writes, stored: localStorage.getItem(key),
+    };
+  }, {key: settings.storageKey, reset});
+}
+
+test('Travel Start menu, flat map tabs and return to the same field on both sides of the market portal',
+  {timeout: 480000}, async t => {
+  const {page, errors, ready, button, hold, attachPad} = await install(t, {width: 1000, height: 720});
+  const basic = page.locator('wt-basic-menu dialog[open]');
+  const form = page.locator('wt-settings dialog[open]');
+  const router = page.locator('wt-map-router dialog[open]');
+  const key = code => page.keyboard.press(code, {delay: 45});
+  const resumed = async () => {
+    await page.waitForFunction(() => window.frameStacks.at(-1)?.at(-1)?.subsystemKey === 'adventure-map');
+    assert.equal(await page.locator('wt-basic-menu,wt-map-router,wt-settings').count(), 0);
+  };
+  const selected = index => basic.locator('button[aria-pressed=true]').and(basic.locator('button').nth(index)).waitFor();
+  const position = () => page.evaluate(() => ['world-x', 'world-y'].map(k =>
+    document.querySelector('ms-avatar').parentElement.getAttribute(k)));
+  const checkTab = index => checkMap(router, index);
+  const reposition = async dialog => {
+    await dialog.evaluate(el => document.body.insertBefore(el.getRootNode().host, null));
+    assert.ok(await dialog.evaluate(el => el.matches(':modal') && el.matches(':focus-within')));
+  };
+  const blockControls = async () => {
+    await hold([8], true);
+    try { await page.waitForTimeout(1000); } finally { await hold([8], false); }
+    const overlay = page.locator('dialog[data-game-controls-fullscreen-overlay]');
+    assert.equal(await overlay.count(), 1);
+    assert.equal(await overlay.isVisible(), false);
+  };
+
+  await attachPad();
+  const snapshot = await observeMenus(page);
   await page.waitForTimeout(200);
 
   for (const [mapId, speed] of [['910000000', 110], ['200000000', 120]]) {
@@ -130,10 +184,7 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await button(14);
     await selected(0);
     await button(0);
-    await form.locator('ms-avatar[data-render-state=ready]').waitFor({state: 'attached'});
-    await form.evaluate(el => Promise.all(el.getAnimations({subtree: true})
-      .filter(a => a instanceof CSSTransition).map(a => a.finished)));
-    const size = await form.evaluate(measure);
+    const size = await measureForm(form);
     t.diagnostic(JSON.stringify({mapId, size}));
     const next = form.locator('section').nth(1).locator('.next');
     await next.click();
@@ -142,16 +193,9 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await page.waitForFunction(({key, speed}) => JSON.parse(localStorage.getItem(key))?.speed === speed,
       {key: settings.storageKey, speed});
 
-    const snapshot = () => page.evaluate(key => {
-      const scene = document.querySelector('ms-scene-view');
-      const avatar = document.querySelector('ms-avatar');
-      window.original = window.original ?? {scene, avatar};
-      return {same: scene === window.original.scene && avatar === window.original.avatar,
-        mapId: scene._data.mapId, saves: window.audit.saves, writes: window.audit.writes, stored: localStorage.getItem(key)};
-    }, settings.storageKey);
-    await page.evaluate(() => { window.original = null; });
-    const baseline = await snapshot();
+    const baseline = await snapshot(true);
     assert.equal(baseline.mapId, mapId);
+    assert.ok(baseline.same);
     assert.equal(baseline.saves, market ? 1 : 2);
     assert.equal(baseline.writes, baseline.saves);
     await key('Enter');
@@ -176,6 +220,7 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await router.waitFor();
     await checkTab(0);
     assert.deepEqual(await router.evaluate(measure), size);
+    if (process.env.WORLD_MAP_SCREENSHOTS) await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, mapId + '.png')});
     if (market) await blockControls();
     await key('Enter');
     await key('ArrowLeft');
@@ -212,11 +257,17 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await checkTab(0);
     await key('KeyE');
     await checkTab(1);
+    await key('KeyQ');
+    await key('KeyQ');
+    await checkTab(3);
+    await key('KeyE');
+    await checkTab(0);
     await router.locator('header button').click();
     await resumed();
     assert.deepEqual(await snapshot(), baseline);
   }
-  const {dialogs, overlaps, frames} = await page.evaluate(() => ({
+  const {dialogs, overlaps, frames, depth} = await page.evaluate(() => ({
+    depth: Math.max(...window.frameStacks.map(stack => stack.length)),
     dialogs: window.audit.dialogs, overlaps: window.audit.overlaps,
     frames: new Set(window.frameStacks.flat().filter(f => f.subsystemKey === 'game-settings').map(f => f.frameId)).size,
   }));
@@ -224,6 +275,7 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   assert.deepEqual(dialogs, sequence.concat(sequence));
   assert.deepEqual(overlaps, []);
   assert.equal(frames, dialogs.length);
+  assert.equal(depth, 2);
   // Also exercise the reverse order with Controls already on top.
   await hold([8], true);
   const overlay = page.locator('dialog[data-game-controls-fullscreen-overlay][open]');
@@ -235,5 +287,127 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   await key('Escape');
   await overlay.waitFor({state: 'hidden'});
   await resumed();
+  assert.deepEqual(errors, []);
+});
+
+// Exercise the installed renderer without changing the installation.
+// Intercept only the next 020 background, leaving every other lease intact.
+function interceptBackground(mode) {
+  const {resources} = document.querySelector('wt-settings-launcher').context;
+  const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(resources);
+  const acquire = pool.acquire;
+  const gate = window.background = {...Promise.withResolvers(), released: 0};
+  pool.acquire = function(ref, options) {
+    const lease = acquire.call(this, ref, options);
+    if (ref.namespace !== 'resource.WorldMap' || ref.key !== 'WorldMap020/base') return lease;
+    delete pool.acquire;
+    return {
+      ready: lease.ready.then(async bitmap => {
+        if (mode === 'fail') throw new Error('Unavailable background');
+        gate.waiting = true;
+        await gate.promise;
+        return bitmap;
+      }),
+      release() { gate.released++; lease.release(); },
+    };
+  };
+}
+
+test('first navigation after offline restart fits portrait and recovers from missing or delayed content',
+  {timeout: 360000}, async t => {
+  const {page, ready, errors} = await install(t, {width: 375, height: 760});
+  await page.context().setOffline(true);
+  await page.reload();
+  await ready('910000000');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.loomrealmOffline), 'local');
+  const basic = page.locator('wt-basic-menu dialog[open]');
+  const router = page.locator('wt-map-router dialog[open]');
+  const key = code => page.keyboard.press(code, {delay: 45});
+  const open = async () => {
+    await key('Enter');
+    await basic.locator('[data-key=map-router]').click();
+    await router.locator('#WorldMap020[aria-selected=true]').waitFor();
+  };
+  const snapshot = await observeMenus(page);
+  const baseline = await snapshot(true);
+  assert.ok(baseline.same && !baseline.menus && !baseline.writes);
+  let visits = 0;
+  const resumed = async () => {
+    await page.waitForFunction(() => window.frameStacks.at(-1)?.at(-1)?.subsystemKey === 'adventure-map');
+    visits++;
+    assert.deepEqual(await snapshot(), baseline);
+    const counts = await page.evaluate(() => {
+      const frames = window.frameStacks.flat();
+      const count = key => new Set(frames.filter(f => f.subsystemKey === key).map(f => f.frameId)).size;
+      return {maps: count('adventure-map'), pages: count('game-settings'), overlaps: window.audit.overlaps};
+    });
+    assert.deepEqual(counts, {maps: visits + 1, pages: 2 * visits, overlaps: []});
+  };
+  await open();
+  const size = await router.evaluate(measure);
+  for (let i = 0; i < names.length; i++) {
+    if (i) await key('KeyE');
+    await checkMap(router, i);
+    assert.deepEqual(await router.evaluate(measure), size);
+    if (process.env.WORLD_MAP_SCREENSHOTS) await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, ids[i] + '.png')});
+  }
+  await key('Escape');
+  await resumed();
+
+  // The worker returns a null plan on a rejected content.record (covered in
+  // settings-pages). Supply that result at the renderer boundary for one call.
+  await page.evaluate(() => {
+    const proto = customElements.get('wt-map-router').prototype;
+    const receive = proto.receiveRenderData;
+    proto.receiveRenderData = function(data) {
+      delete proto.receiveRenderData;
+      receive.call(this, {...data, plan: null});
+    };
+  });
+  const unavailable = async index => {
+    const map = router.locator('wt-world-map[data-render-state=error]');
+    await map.getByText(names[index] + ' · 地图暂不可用').waitFor();
+    assert.equal(await map.locator('canvas').isVisible(), false);
+  };
+  await open();
+  await unavailable(0);
+  await key('KeyQ');
+  await unavailable(3);
+  await page.mouse.click(3, 3);
+  await resumed();
+
+  await page.evaluate(interceptBackground, 'fail');
+  await open();
+  await unavailable(0);
+  assert.equal(await page.evaluate(() => window.background.released), 1);
+  await key('KeyE');
+  await checkMap(router, 1);
+  await key('KeyX');
+  await resumed();
+
+  await page.evaluate(interceptBackground, 'hold');
+  await open();
+  await page.waitForFunction(() => window.background.waiting);
+  const pending = await router.locator('wt-world-map[data-render-state=loading]').elementHandle();
+  await key('KeyX');
+  await resumed();
+  assert.equal(await page.evaluate(() => window.background.released), 1);
+  // Resolve the old image only after a new navigation has selected another tab.
+  await open();
+  await checkMap(router, 0);
+  for (const code of ['KeyE', 'KeyE', 'KeyE', 'KeyQ']) await key(code);
+  await checkMap(router, 2);
+  await page.evaluate(() => window.background.resolve());
+  assert.deepEqual(await pending.evaluate(el =>
+    [el.isConnected, el.dataset.renderState, el.shadowRoot.querySelector('canvas').width]), [false, 'idle', 0]);
+  await checkMap(router, 2);
+  await key('KeyX');
+  await resumed();
+
+  await key('Enter');
+  await basic.locator('[data-key=game-setting]').click();
+  const form = page.locator('wt-settings dialog[open]');
+  assert.deepEqual(await measureForm(form), size);
+  t.diagnostic(JSON.stringify({offline: true, visits, size}));
   assert.deepEqual(errors, []);
 });

@@ -113,4 +113,4 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 
 M7 按 [WT M10.4 场景范围](../../projects/world-travel/scripts/m10/scope.mjs)与 CMS079 点位核对结果固定这四项。271 张场景中 237 张能直接匹配区域，34 张没有直接点位。时间塔最底层与时间停止之湖平级。世界总览、废矿区、自由市场和无匹配区域不单设 Tab。每次先选冰峰雪域，M7 的内容区仅显示选中名称。
 
-后续绘制沿用此调用栈和输入协议。四张底图、点位过滤和当前位置标记见[大地图绘制设计](world-map.md)，各阶段代码清单和验收条件见 [WM1–WM6 实施计划](world-map-plan.md)。
+WM4 沿用上述调用栈和输入协议。每次打开导航读取一次地图描述，`wt-map-router` 复用同一个 `wt-world-map` 显示当前区域的底图和点位。切图不重读描述。加载失败时保留标签和退出操作。当前位置标记留到 WM5。详见[大地图绘制设计](world-map.md)和 [WM1–WM6 实施计划](world-map-plan.md)。

@@ -87,8 +87,11 @@ for (const {name, server: product, map, form} of products) {
       }
       if (route === 'map-router') {
         await activePage('wt-map-router');
+        const canvas = page.locator('wt-map-router wt-world-map[data-render-state=ready] canvas');
+        await canvas.and(page.getByRole('img', {name: '冰峰雪域'})).waitFor({timeout: 6000});
         await key('KeyE');
         await page.locator('wt-map-router #WorldMap030[aria-selected=true]').waitFor({timeout: 6000});
+        await canvas.and(page.getByRole('img', {name: '时间停止之湖'})).waitFor({timeout: 6000});
       } else {
         await activePage(form);
         await page.locator(form + ' dialog[open] ms-avatar[data-render-state=ready]')
@@ -123,10 +126,11 @@ for (const {name, server: product, map, form} of products) {
       if (i) assert.equal(current.refs, samples[0].refs, name + ' round ' + (i + 1));
       samples.push(current);
     }
-    // Compare identical routes after the same preview has settled. The pool
-    // may evict unreferenced bitmaps, but should not accumulate new entries.
-    assert.ok(samples.at(-1).entries <= samples[0].entries);
-    assert.ok(samples.at(-1).bytes <= samples[0].bytes);
+    // WT's first full cycle also warms the two map tabs. Compare the same
+    // configuration route after warm-up, keeping the ref check from round 1.
+    const baseline = samples[map === 'boss-map' ? 0 : 3];
+    assert.ok(samples.at(-1).entries <= baseline.entries);
+    assert.ok(samples.at(-1).bytes <= baseline.bytes);
     const frames = await page.evaluate(map => {
       const stacks = window.frameStacks;
       const unique = key => new Set(stacks.flat().filter(f => f.subsystemKey === key).map(f => f.frameId)).size;
@@ -143,7 +147,7 @@ for (const {name, server: product, map, form} of products) {
     assert.ok(!exit.avatar && !exit.market && !exit.music);
     assert.equal(exit.menus + exit.scenes + exit.producers, 0);
     assert.deepEqual(errors, []);
-    const report = {name, chromium, bundleId: launch.bundleId, counts, frames, first: samples[0], last: samples.at(-1), exit};
+    const report = {name, chromium, bundleId: launch.bundleId, counts, frames, first: samples[0], baseline, last: samples.at(-1), exit};
     t.diagnostic(JSON.stringify(report));
     await mkdir('.work/pages', {recursive: true});
     await writeFile('.work/pages/' + name + '-menu.json', JSON.stringify({...report, samples}, null, 2));

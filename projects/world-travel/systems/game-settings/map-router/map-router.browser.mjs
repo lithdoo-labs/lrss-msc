@@ -1,5 +1,6 @@
 import {base, modalStyle, closeIcon} from '../../../../../src/presentation/settings/modal-style.mjs';
 import {mapIcon, MenuDialog} from '../menu-dialog.browser.mjs';
+import './world-map.browser.mjs';
 
 const markup = `
   <style>${base}${modalStyle}
@@ -13,13 +14,13 @@ const markup = `
       border-radius:9px 9px 0 0;touch-action:pan-x}
     [role=tab]:hover{color:#e5edf7}
     [role=tab][aria-selected=true]{color:#74e6c9;background:#74e6c915;box-shadow:inset 0 -2px #74e6c9}
-    [role=tabpanel]{display:grid;place-items:center;flex:1;min-height:0;
-      font-size:clamp(18px,4vw,24px);font-weight:600}
+    [role=tabpanel]{flex:1;min-width:0;min-height:0;margin:4px 18px}
     footer{border-top:1px solid #303946}
     @media(max-height:450px),(max-width:375px){
       dialog{height:409px}
       [role=tablist]{margin:4px 12px 0}
       [role=tab]{height:38px}
+      [role=tabpanel]{margin:4px 12px}
     }
     @media(max-width:330px){dialog{height:513px}}
   </style>
@@ -29,7 +30,7 @@ const markup = `
       <button type="button" tabindex="-1" aria-label="关闭">${closeIcon}</button>
     </header>
     <div role="tablist" aria-label="地图" tabindex="-1" autofocus></div>
-    <div role="tabpanel" id="region" aria-live="polite"></div>
+    <div role="tabpanel" id="region" aria-live="polite"><wt-world-map></wt-world-map></div>
     <footer>
       <span class="keys"><kbd>LB</kbd><kbd>RB</kbd>切换地图</span>
       <span class="keys"><kbd>East</kbd>关闭</span>
@@ -41,6 +42,7 @@ class MapRouter extends MenuDialog {
     super(markup);
     this.dialog.querySelector('header button').onclick = () => this.cancel();
     this.panel = this.dialog.querySelector('[role=tabpanel]');
+    this.map = this.panel.querySelector('wt-world-map');
     this.resize = new ResizeObserver(() => this.reveal());
   }
   disconnectedCallback() {
@@ -67,7 +69,11 @@ class MapRouter extends MenuDialog {
     for (const button of list.children) button.setAttribute('aria-selected', button.id === id);
     this.current = this.shadowRoot.getElementById(id);
     this.panel.setAttribute('aria-labelledby', id);
-    this.panel.textContent = this.current.textContent;
+    const {tabs, plan} = this.data;
+    this.map.receiveRenderContext(this.context);
+    this.map.receiveRenderData({
+      tab: tabs.find(tab => tab.id === id), region: plan?.regions?.[id], mapImage: plan?.mapImage,
+    });
     this.reveal();
   }
   reveal() {

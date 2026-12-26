@@ -105,6 +105,7 @@ export async function verifyTravelSettings(payload, root, worldMapSource) {
   for (const tag of [settings.tag, 'wt-basic-menu', 'wt-map-router']) {
     assert.ok(source.includes(tag) && browser.includes(tag), 'Missing settings page or component ' + tag);
   }
+  assert.match(browser, /customElements\.define\("wt-world-map",/, 'Missing world map component');
   assert.equal(payload.presentation.scripts.filter(s => s.key === script).length, 1);
   const index = new Map(payload.content.map(e => [e.namespace + '/' + e.key, e]));
   assert.equal(index.get('resource.Presentation/' + script).body, body);
