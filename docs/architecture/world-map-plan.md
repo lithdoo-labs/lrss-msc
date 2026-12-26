@@ -1,6 +1,6 @@
 # World Travel 大地图绘制 · WM1–WM6 实施计划
 
-**状态**　WM1、WM2 已通过本地验收，WM3–WM6 待实施。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
+**状态**　WM1–WM3 已通过本地验收，WM4–WM6 待实施。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
 
 | 阶段 | 本阶段交付 | 验收边界 |
 | --- | --- | --- |
@@ -83,16 +83,30 @@ WM2 已验证从离线发布文件读取内容。游戏中仍显示原有区域�
 
 | 文件 | 工作 |
 | --- | --- |
-| 新增 `WT/systems/game-settings/map-router/world-map-layout.mjs` | 实现原点投影、图标矩形、等比缩放和居中函数。将原始像素坐标与显示坐标分开 |
-| 新增 `WT/systems/game-settings/map-router/world-map.browser.mjs` | 实现 `wt-world-map`，使用[共享位图服务](../../src/presentation/resources/render-resource-service.mjs)按需加载，通过单个静态 Canvas 绘制。处理尺寸观察、过期请求、资源归还和错误提示 |
-| 新增 `WT/test/world-map-layout.test.mjs`、`WT/test/world-map.browser.test.mjs` | 纯函数测试覆盖坐标和适配，独立 Chromium 测试用 WM2 已验证内容挂载组件。用可控加载器测试错误与乱序，暂不接入正式窗口 |
+| [world-map-layout.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map-layout.mjs) | 实现原点投影、图标矩形、等比缩放和居中函数。将原始像素坐标与显示坐标分开 |
+| [world-map.browser.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map.browser.mjs) | 实现 `wt-world-map`，使用[共享位图服务](../../src/presentation/resources/render-resource-service.mjs)按需加载，通过单个静态 Canvas 绘制。处理尺寸观察、过期请求、资源归还和错误提示 |
+| [world-map-layout.test.mjs](../../projects/world-travel/test/world-map-layout.test.mjs)、[world-map.browser.test.mjs](../../projects/world-travel/test/world-map.browser.test.mjs) | 纯函数测试覆盖坐标和适配，独立 Chromium 测试用 WM2 已验证内容挂载组件。用可控加载器测试错误与乱序，暂不接入正式窗口 |
 
 **验收**
 
-- [ ] `node --test projects/world-travel/test/world-map-layout.test.mjs projects/world-travel/test/world-map.browser.test.mjs` 通过。四张图按原始尺寸清晰绘制，底图先于点位，每个保留点位仅绘制一次。用绘制记录与像素抽样核对各图，不能只验证 Canvas 存在。
-- [ ] `020/0` 的锚点为 [127, 94]，图标左上角为 [118, 85]。`030/32` 和 `031/0` 的锚点分别为 [318, 319]、[321, 74]。过滤点不额外绘制图标。
-- [ ] 覆盖宽度受限、高度受限、零尺寸转可见、横竖屏切换及不同像素密度。图面完整居中，宽高比为 640:470，显示边界误差不超过 1 个 CSS 像素。仅调整容器时不新增图像解码。
-- [ ] 切图时只加载所选底图及所需图标。模拟 A → B → A、迟到成功与失败、加载中断开和重连，最终只显示最后一次选择。失败可见、可重新选择，所有申请均有对应释放。
+- [x] `node --test projects/world-travel/test/world-map-layout.test.mjs projects/world-travel/test/world-map.browser.test.mjs` 通过。四张图按原始尺寸清晰绘制，底图先于点位，每个保留点位仅绘制一次。用绘制记录与像素抽样核对各图，不能只验证 Canvas 存在。
+- [x] `020/0` 的锚点为 [127, 94]，图标左上角为 [118, 85]。`030/32` 和 `031/0` 的锚点分别为 [318, 319]、[321, 74]。过滤点不额外绘制图标。
+- [x] 覆盖宽度受限、高度受限、零尺寸转可见、横竖屏切换及不同像素密度。图面完整居中，宽高比为 640:470，显示边界误差不超过 1 个 CSS 像素。仅调整容器时不新增图像解码。
+- [x] 切图时只加载所选底图及所需图标。模拟 A → B → A、迟到成功与失败、加载中断开和重连，最终只显示最后一次选择。失败可见、可重新选择，所有申请均有对应释放。
+
+**WM3 实测记录**　2026-12-27，基于 `94e48fac3` 的工作区。Windows、Node.js 24.19.0、Chromium 159.0.4402.72。上述命令 12/12 通过，含 4 项纯布局测试和 8 项独立浏览器测试。浏览器测试直接从 WM2 正式包读取并核对图像，单独打包挂载 `wt-world-map`。游戏中的导航仍显示文字占位。
+
+| 区域 | 底图绘制 | 点位绘制 | 像素采样 | 本次申请的位图 |
+| --- | ---: | ---: | ---: | ---: |
+| 冰峰雪域 | 1 | 38 | 41 | 4 |
+| 时间停止之湖 | 1 | 72 | 74 | 5 |
+| 时间塔最底层 | 1 | 12 | 15 | 2 |
+| 水下世界 | 1 | 22 | 25 | 3 |
+
+- 四图共检查 148 次绘制和 155 个像素，含 144 个点位、8 个底图样本和 3 个已过滤点的底色。四图连续查看共解码 8 张位图，未请求当前位置图标。分别核对了四张 640 × 470 的浏览器截图。底图自身的地名和区域指示保留原样。
+- DPR 1 和 2 下分别检查隐藏转可见及 640 × 470、351 × 121、255 × 380、434 × 325、800 × 600 五种容器尺寸。四边适配误差在 1 个 CSS 像素内，调整尺寸不增加解码、资源申请或绘制次数。
+- 首轮暴露隐藏与选择同一时刻发生时，旧尺寸可能导致提前加载。现从组件读取当前尺寸，避免等待尺寸观察通知期间误用旧值。错误提示断言也改为核对 Shadow DOM 中实际可见的文字。复验覆盖同一张图的新旧请求乱序、旧请求失败、图标和底图重试、描述缺失、读取中止及重连，申请均只释放一次，活跃引用、队列及执行中任务归零。
+- 额外执行 `node --test projects/world-travel/test/world-map-package.test.mjs` 13/13、`npm run test:migration` 222/222、`node --test projects/world-travel/test/game-menu.browser.test.mjs` 1/1。最终各组均无失败、取消或跳过。实际菜单内绘制、离线首次看图和当前位置动画留到 WM4、WM5。
 
 ## WM4　接入 Settings 地图导航
 

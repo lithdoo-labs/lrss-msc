@@ -1,6 +1,6 @@
 # World Travel 地图导航 · 大地图绘制设计
 
-**状态**　WM1 资源提取与 WM2 安装包集成已通过本地验收，WM3–WM6 待实施。基线为 `5f13b3f92`，当前发布包的导航内容区仍显示地图名。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
+**状态**　WM1–WM3 已通过本地验收。独立静态组件已完成，WM4–WM6 待实施。基线为 `5f13b3f92`，当前发布包的导航内容区仍显示地图名。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
 
 ## 1. 玩家看到的地图
 
@@ -39,10 +39,12 @@ base
 | [map-tabs.mjs](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs) | 固定 ID、中文名称和顺序。构建与页面共用这份清单 |
 | [page.mjs](../../projects/world-travel/systems/game-settings/map-router/page.mjs) | 准备导航描述和 `mapId`。保留同步输入处理、`map.select` 和 `map.selected` 事件及 `{key: "cancel"}` 返回值 |
 | [wt-map-router](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) | 管理模态、焦点、Tab 与单个地图子组件。沿用 [MenuDialog](../../projects/world-travel/systems/game-settings/menu-dialog.browser.mjs) |
-| 新增 `world-map.browser.mjs` | 定义 `wt-world-map`，管理绘制、按需加载、标记动画和清理 |
-| 新增 `world-map-layout.mjs` | 纯函数计算点位、图标原点、当前位置和等比适配。无 DOM、输入或资源读取 |
+| [world-map.browser.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map.browser.mjs) | 定义 `wt-world-map`，管理绘制、按需加载、标记动画和清理 |
+| [world-map-layout.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map-layout.mjs) | 纯函数计算点位、图标原点、当前位置和等比适配。无 DOM、输入或资源读取 |
 
-新增浏览器组件由现有 WT Settings 浏览器入口打包。继续使用 `game-settings/game-settings.browser.js`，不增加独立启动脚本。两个新增模块都放在 `projects/world-travel/systems/game-settings/map-router/`。
+WM3 的独立组件通过 `receiveRenderContext(context)` 取得 `context.resources`。每次选择调用 `receiveRenderData({tab, region, mapImage})`，其中 `tab` 来自产品清单，`region` 为 `plan.regions[tab.id]`，`mapImage` 为共享的 `plan.mapImage`。宿主可观察 `data-render-state` 的 `idle / loading / ready / error` 状态。显示尺寸为零时推迟首次加载，恢复可见后继续。
+
+WM4 接入时，新增浏览器组件由现有 WT Settings 浏览器入口打包。继续使用 `game-settings/game-settings.browser.js`，不增加独立启动脚本。两个新增模块都放在 `projects/world-travel/systems/game-settings/map-router/`。
 
 ## 3. 构建输入与实测范围
 
