@@ -1,6 +1,6 @@
 # 双产品游戏流程设计 · Start、地图暂停与菜单
 
-**状态**　M3 已接入 WT 的 Base 循环。完整产品使用 [settingsRoutes](../../projects/world-travel/systems/base/routes.mjs)，Start 和右上角按钮均直接进入 `game-setting`。M5 再启用包含 `basic` 与 `map-router` 的完整路由。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
+**状态**　M4 已完成 Settings 页面分发。WT 和 BB 当前只注册 `game-setting`。WT 由 Base 调度，BB 暂时兼容地图直接调用配置的旧协议。M5 再启用 WT 的 `basic` 与 `map-router`。历史双子系统夹具保留无 `key` 的单次调用。代码基线为 `4eede47a2`，LoomRealm 固定版本为 `64631a656ef753f27937b089770906d1a926bec0`。各阶段的代码清单、测试与通过条件见[实施计划](game-flow-plan.md)。
 
 World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下一次调用，地图子系统保留游戏世界，`game-settings` 每次只打开一个页面。**按 Start 后，地图先暂停，再结束当前 Frame。恢复时，新 Frame 接回原有游戏世界。**
 
@@ -11,7 +11,7 @@ World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下�
 | 设备与入口 | [WT Base](../../projects/world-travel/systems/base/subsystem.mjs) 已接入共享循环，[BB Base](../../projects/boss-battle/systems/base/subsystem.mjs) 仍调用一次地图后返回 | 每次游戏启动只创建一个 `game-controls-input`。Base 循环处理调用结果，游戏结束才释放输入组件 |
 | 地图 | [WT 地图](../../projects/world-travel/systems/adventure-map/subsystem.mjs) 跨 Frame 保留会话，[BB 地图](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 仍在 `frame()` 内创建世界并在 `finally` 中销毁 | 地图 Runtime 持有游戏会话。每次 `frame()` 仅绑定本次操作所需的资源 |
 | 配置 | [WT 配置宿主](../../projects/world-travel/systems/game-settings/host.mjs) 提供快照、保存和生效逻辑。BB 地图中的 `openSettings()` 仍直接调用配置页 | 地图提供配置快照，恢复时接收并校验修改。Base 负责调用页面 |
-| 窗口 | [共享配置子系统](../../src/presentation/settings/subsystem.mjs) 固定读取角色预览、挂载表单 | 按产品注册页面。只有 `game-setting` 读取预览并提交配置 |
+| 窗口 | [共享配置子系统](../../src/presentation/settings/subsystem.mjs) 按产品注册表选择页面，当前只有[游戏配置页](../../src/presentation/settings/game-setting-page.mjs) | WT 增加基础菜单和地图导航。只有 `game-setting` 读取预览并提交配置 |
 
 正式调用栈只有两层。下表按时间从左向右列出各次栈顶调用。两次调用之间先回到同一个 Base Frame。
 
@@ -90,7 +90,9 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 
 ## 4. Settings 页面和组件
 
-共享 `createSettingsSubsystem` 按产品注册表选择页面，同一时刻只运行一个页面。页面负责局部状态与输入，浏览器组件负责展示和上报操作。手柄和触屏走同一套状态转换。使用产品已有的浏览器脚本入口注册组件，保持每次调用独立的目标键，校验事件来源。
+共享 `createSettingsSubsystem` 根据 [WT 注册表](../../projects/world-travel/systems/game-settings/subsystem.mjs)或 [BB 注册表](../../projects/boss-battle/systems/game-settings/subsystem.mjs)选择页面。同一实例只允许一个活动页面。工厂在读取内容前拒绝未知 key 和并发调用，为每次打开分配独立的目标键，校验事件来源，并在结束时关闭窗口、输入消费者和监听器。
+
+页面准备函数接收 `{params, content, signal}`，返回组件 `tag`、渲染 `data` 和两个同步处理函数。手柄走 `onInput`，组件事件走 `onEvent`。处理函数可以调用 `emit(name, data)` 更新窗口，返回 `undefined` 继续等待，返回业务结果则完成本次调用。只有配置页读取角色预览。读取失败时保留配置字段和保存功能。BB 的旧调用仅在产品入口转换参数和返回值，M6 迁移时移除。
 
 | 页面 | 表现组件 | 输入与显示 |
 | --- | --- | --- |

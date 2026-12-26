@@ -1,6 +1,6 @@
 # Start 菜单与地图会话 · M1–M7 实施计划
 
-**状态**　M1–M3 已通过验收，M4–M7 待实施。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
+**状态**　M1–M4 已通过验收，M5–M7 待实施。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
 
 | 阶段 | 交付结果 | 通过后可以验证 |
 | --- | --- | --- |
@@ -111,9 +111,21 @@
 
 **验收**
 
-- [ ] 两产品配置页均可进入和保存。WT 仍有三项配置，BB 保留扎昆血量、蝙蝠魔数量及对应预览。旧存档仍可读取，两个产品互不写入对方的存档。
-- [ ] 每次调用只创建一个页面。错误来源不能提交配置，重复事件只提交一次。用户取消、框架中止、挂载失败后没有残留窗口、消费者、监听和预览。
-- [ ] 只有配置页请求角色预览。BB 拒绝 `basic` 和 `map-router`。运行 `node --test tests/regression/avatar-settings.test.mjs tests/regression/settings-pages.test.mjs`，以及 `npm run test:avatar-presets --workspace adventure-island`。
+- [x] 两产品配置页均可进入和保存。WT 仍有三项配置，BB 保留扎昆血量、蝙蝠魔数量及对应预览。旧存档仍可读取，两个产品互不写入对方的存档。
+- [x] 每次调用只创建一个页面。错误来源不能提交配置，重复事件只提交一次。用户取消、框架中止、挂载失败后没有残留窗口、消费者、监听和预览。
+- [x] 只有配置页请求角色预览。BB 拒绝 `basic` 和 `map-router`。运行 `node --test tests/regression/avatar-settings.test.mjs tests/regression/settings-pages.test.mjs`，以及 `npm run test:avatar-presets --workspace adventure-island`。
+
+**M4 实测记录**　[共享工厂](../../src/presentation/settings/subsystem.mjs)按注册表选择一个页面。两款产品只注册 [game-setting](../../src/presentation/settings/game-setting-page.mjs)。WT 直接使用带 key 的返回协议。BB 入口仍支持原地图的无 key 调用，传给事件监听器的 Frame 保持原对象。
+
+| 验收项 | 实测结果 |
+| --- | --- |
+| 配置与页面 | `node --test tests/regression/avatar-settings.test.mjs tests/regression/settings-pages.test.mjs` 16 项通过。WT 三项、BB 五项可保存。BB 验证了八臂合计、三阶段血量和蝙蝠魔数量选项。 |
+| 分发与清理 | 未注册页面和并发调用在读取预览前被拒绝。测试注册的非配置页没有读取预览。错误来源、旧目标和重复提交无效。预览失败仍可操作。取消、框架中止、挂载失败和预览未完成时退出均已验证清理。 |
+| 角色预设 | `npm run test:avatar-presets --workspace adventure-island` 4 项通过，包含 Chromium 五套职业预览。 |
+| 安装包浏览器回归 | [WT](../../projects/world-travel/test/settings.browser.test.mjs) 1 项、[BB 配置](../../projects/boss-battle/test/settings.browser.test.mjs)和[离线存档](../../projects/boss-battle/test/settings-release.browser.test.mjs)合计 3 项通过。两款产品分别验证保存后另一款存档不变。BB 从缺少移速和跳跃力的旧存档恢复，两项均补为 100%。预览打开前、打开后、关闭后的资源引用数依次为 1,114、1,125、1,114。 |
+| 附加回归 | `npm run test:entry` 15 项、`npm run test:migration` 177 项通过。共享调度和 BB 配置测试合跑 37 项通过。 |
+
+验收使用本机已有的 WT 源构建报告、通过摘要校验的资源包和解析器。角色预设与 BB 构建使用本地 Git LFS 中的 WZ。WT 浏览器验收重新编译当前版本的三个子系统和配置组件，复用已有资源数据，未从 WZ 全量重建 WT。
 
 ## M5　World Travel 基础菜单与地图导航
 

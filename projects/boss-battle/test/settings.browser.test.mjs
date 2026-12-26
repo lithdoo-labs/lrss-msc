@@ -17,6 +17,13 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
   t.after(() => browser.close());
   const landscape = {width: 548, height: 335};
   const page = await browser.newPage({viewport: landscape, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true});
+  await page.addInitScript(() => {
+    const key = 'adventure-island:boss-battle:settings:v1';
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, JSON.stringify({loadout: 'dragon-knight', zakumHpDivisor: 250, balrogCount: 4}));
+      localStorage.setItem('adventure-island:world-travel:settings:v1', 'untouched');
+    }
+  });
   const panel = page.locator('bb-settings');
   const open = async installation => {
     await page.waitForFunction(status => document.documentElement.dataset.loomrealmOffline === status &&
@@ -27,6 +34,8 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
   };
   await page.goto('http://127.0.0.1:' + server.address().port + prefix);
   await open('confirmed');
+  assert.deepEqual(await panel.evaluate(el => el.data.active),
+    {loadout: 'dragon-knight', speed: 100, jump: 100, zakumHpDivisor: 250, balrogCount: 4});
   await panel.getByRole('button', {name: '移动速度上一项'}).tap();
   assert.equal(await panel.locator('.selected .value').textContent(), '140%');
   await page.setViewportSize({width: 335, height: 548});
@@ -44,6 +53,7 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
   await page.reload();
   await open('local');
   assert.deepEqual(await panel.evaluate(el => [el.data.active.speed, el.data.active.jump]), [140, 123]);
+  assert.equal(await page.evaluate(() => localStorage.getItem('adventure-island:world-travel:settings:v1')), 'untouched');
 });
 
 test('Start pauses the map, shares controls with the mouse and applies saved choices on return', {timeout: 360000}, async t => {

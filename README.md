@@ -6,7 +6,7 @@
 
 [World Travel 音乐与音效改造计划](docs/architecture/world-travel-audio-plan.md) 说明与 Boss Battle 共享 MSC 音频组件的方式、离线安装预算、换图与战斗音效的提交时机及验收步骤。
 
-[Start 菜单与地图暂停设计](docs/architecture/game-flow.md)和[分阶段实施计划](docs/architecture/game-flow-plan.md)说明两款产品如何由 Base 调度地图和配置页面，以及 World Travel 的四个地图标签。M3 已接入 World Travel 的 Base 循环。Start 和右上角按钮均直接打开游戏配置，关闭后恢复原地图。基础菜单和地图导航计划在 M5 开放。
+[Start 菜单与地图暂停设计](docs/architecture/game-flow.md)和[分阶段实施计划](docs/architecture/game-flow-plan.md)说明两款产品如何调度地图和配置页面，以及 World Travel 的四个地图标签。M4 已将两款产品的游戏配置接入共享页面分发。Start 和右上角按钮仍直接打开游戏配置，关闭后恢复原地图。World Travel 的基础菜单和地图导航计划在 M5 开放。
 
 ## 当前结构
 

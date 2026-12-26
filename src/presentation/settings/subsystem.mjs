@@ -1,51 +1,75 @@
-import {cancelled, completed, defineSubsystem} from '@loomrealm/subsystem';
+import {cancelled, completed, defineSubsystem, failed} from '@loomrealm/subsystem';
 import {createControlsConsumer} from '@loomrealm-game/common-controls/subsystem';
 
-const targetKey = 'settings-panel';
+// A page prepares its render data and handles local actions. Only this host
+// owns the Frame bindings, the window and the single terminal outcome.
+export function createSettingsSubsystem({channel, pages}) {
+  const registry = new Map(Object.entries(pages));
+  return defineSubsystem(scope => {
+    let serial = 0, active;
+    function stop() {
+      active?.abort();
+    }
 
-export function createSettingsSubsystem({tag, channel, namespace, validSettings, fields}, panelFields = () => fields,
-  {save = completed, cancel = cancelled} = {}) {
-  return defineSubsystem(scope => ({
-    async frame(frame) {
-      let listener, controls, domain, finish;
-      const outcome = new Promise(resolve => { finish = resolve; });
+    async function frame(frame, params = frame.params) {
+      if (frame.signal.aborted || scope.signal?.aborted) return cancelled();
+      const prepare = registry.get(params?.key);
+      if (!prepare) return failed({code: 'UNKNOWN_SETTINGS_PAGE', message: 'Unknown settings page'});
+      if (active) return failed({code: 'SETTINGS_BUSY', message: 'Settings already open'});
+
+      const targetKey = 'settings-panel-' + ++serial;
+      const controller = new AbortController();
+      active = controller;
+      const signal = AbortSignal.any([frame.signal, controller.signal, ...(scope.signal ? [scope.signal] : [])]);
+      const outcome = Promise.withResolvers();
+      let listener, controls, domain, done = false;
+      function finish(result) {
+        if (done) return;
+        done = true;
+        outcome.resolve(result);
+      }
       const abort = () => finish(cancelled());
-      try {
-        if (frame.signal.aborted) return cancelled();
-        frame.signal.addEventListener('abort', abort, {once: true});
-        listener = scope.presentationEvents.createListener({frame, channels: [channel]});
-        listener.on(channel, ({name, source, data}) => {
-          if (source.subsystemKey !== 'game-settings' || source.targetKey !== targetKey) return;
-          if (name === 'settings.cancel') finish(cancel());
-          if (name === 'settings.save' && validSettings(data?.values)) finish(save(data.values));
-        });
-        const {market, values, active} = frame.params;
-        let loadouts = null;
+      const fail = error => finish(failed({code: 'SETTINGS_PAGE_FAILED', message: String(error)}));
+      const emit = (name, data) => domain.emit({targetKey, name, data});
+      function handle(action, event) {
+        if (done) return;
         try {
-          const record = await scope.content.record('adventure', namespace, 'preview',
-            {signal: frame.signal});
-          loadouts = record.value;
-        } catch (error) {
-          if (!frame.signal.aborted) console.warn('Loadout preview unavailable', error);
-        }
-        if (frame.signal.aborted) return cancelled();
-        domain = scope.createRenderDomain({zIndex: 10, roots: [
-          {key: targetKey, tag, attrs: {}, data: {market, values, active, fields: panelFields(frame.params), loadouts}, children: []},
-        ]});
-        controls = createControlsConsumer(scope.presentationEvents, frame, {
-          onEvent({button, action, repeat}) {
-            if (action === 'down' && !repeat && ['up', 'down', 'left', 'right', 'start'].includes(button)) {
-              domain.emit({targetKey, name: 'navigate', data: {button}});
-            }
-          },
+          const result = action(event, emit);
+          if (result !== undefined) finish(completed(result));
+        } catch (error) { fail(error); }
+      }
+
+      signal.addEventListener('abort', abort, {once: true});
+      try {
+        // Stop immediately even when a content provider ignores cancellation.
+        const page = await Promise.race([prepare({params, content: scope.content, signal}), outcome.promise]);
+        if (done) return await outcome.promise;
+        listener = scope.presentationEvents.createListener({frame, channels: [channel]});
+        listener.on(channel, event => {
+          const source = event.source;
+          if (source?.subsystemKey !== 'game-settings' || source.targetKey !== targetKey) return;
+          handle(page.onEvent, event);
         });
-        return await outcome;
+        domain = scope.createRenderDomain({zIndex: 10, roots: [
+          {key: targetKey, tag: page.tag, attrs: {}, data: page.data, children: []},
+        ]});
+        if (!done) controls = createControlsConsumer(scope.presentationEvents, frame, {
+          onEvent: event => handle(page.onInput, event),
+        });
+        return await outcome.promise;
+      } catch (error) {
+        fail(error);
+        return await outcome.promise;
       } finally {
-        frame.signal.removeEventListener('abort', abort);
+        signal.removeEventListener('abort', abort);
+        controller.abort();
         controls?.close();
         listener?.close();
         domain?.close();
+        active = undefined;
       }
-    },
-  }));
+    }
+
+    return {frame, shutdown: stop, failed: stop};
+  });
 }

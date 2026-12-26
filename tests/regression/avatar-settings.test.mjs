@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {setImmediate as nextTurn} from 'node:timers/promises';
 import {settings as battle} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
 import {createSettings, settings as travel} from '../../projects/world-travel/systems/game-settings/settings.mjs';
 import {Handler} from '../../src/simulation/index.mjs';
@@ -46,7 +47,7 @@ test('Travel forwards only fresh navigation events and accepts saves from its ow
   };
   const params = {key: 'game-setting', ...createSettings().panel('910000000')};
   const result = travelSubsystem(scope).frame({params, signal: new AbortController().signal});
-  await Promise.resolve();
+  await nextTurn();
   assert.equal(root.tag, 'wt-settings');
   assert.deepEqual(root.data.fields[0], travel.fields[0]);
   assert.deepEqual(root.data.fields.slice(1), travel.fields.slice(1));
@@ -137,27 +138,35 @@ test('Travel publishes saved movement through the Avatar only after market arriv
   handler.close(0);
 });
 
-test('WT form adapts save and user cancel while preserving framework abort and ignoring late saves', async () => {
+test('WT form distinguishes user cancel from framework abort and ignores late saves', async () => {
   const handlers = new Map();
+  let targetKey;
   const scope = {
     presentationEvents: {createListener: () => ({
       on: (key, listener) => handlers.set(key, listener),
       close() {},
     })},
     content: {async record() { return {value: {}}; }},
-    createRenderDomain() { return {close() {}}; },
+    createRenderDomain({roots}) {
+      targetKey = roots[0].key;
+      return {close() {}};
+    },
   };
   const form = travelSubsystem(scope);
   const params = {key: 'game-setting', ...createSettings().panel('910000000')};
-  const source = {subsystemKey: 'game-settings', targetKey: 'settings-panel'};
   const call = signal => form.frame({params, signal});
   const cancel = call(new AbortController().signal);
+  await nextTurn();
+  const source = {subsystemKey: 'game-settings', targetKey};
   const previous = handlers.get(travel.channel);
   previous({name: 'settings.cancel', source});
   assert.deepEqual(await cancel, {type: 'completed', value: {key: 'cancel'}});
   const save = call(new AbortController().signal);
+  await nextTurn();
+  assert.notEqual(targetKey, source.targetKey);
   previous({name: 'settings.save', source, data: {values: params.values}});
-  handlers.get(travel.channel)({name: 'settings.save', source, data: {values: choice}});
+  handlers.get(travel.channel)({name: 'settings.save', source, data: {values: params.values}});
+  handlers.get(travel.channel)({name: 'settings.save', source: {...source, targetKey}, data: {values: choice}});
   assert.deepEqual(await save, {type: 'completed', value: {key: 'save', values: choice}});
   const controller = new AbortController();
   const aborted = call(controller.signal);
