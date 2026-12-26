@@ -1,0 +1,350 @@
+import assert from 'node:assert/strict';
+import {getEventListeners} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import test from 'node:test';
+import {Handler} from '../../../src/simulation/index.mjs';
+import {nextCall} from '../../shared/game-flow/protocol.mjs';
+import {routes} from '../systems/base/routes.mjs';
+import mapSubsystem, {mapFrameSnapshot} from '../systems/adventure-map/subsystem.mjs';
+import {FIELD_PLAN_KEY, fieldPlanContentKey} from '../systems/adventure-map/map/field-plan-keys.mjs';
+import {buildCanonicalAdventureFieldPlanContent} from '../scripts/pwa/read-adventure-field-plan.mjs';
+import {buildCanonicalAdventureMapSimulationPlanContent} from '../scripts/pwa/read-adventure-map-simulation-plan.mjs';
+import {attackContentRecord, contactContent} from './contact-content-harness.mjs';
+import {
+  controlledBusinessClock, createDomainHarness, createViewportHarness, createPresentationEventsHarness,
+  createFrame, pressDirection, waitFor,
+} from './map-frame-harness.mjs';
+import {createSessionEventHarness, openContactGate} from './scene-presentation-harness.mjs';
+
+async function field(mapId) {
+  const {plan: mobPlan} = await buildCanonicalAdventureMapSimulationPlanContent({mapId});
+  return (await buildCanonicalAdventureFieldPlanContent({mapId, mobPlan})).plan;
+}
+
+// Spawn at the real under00 → top00 pair. Keep both portal indices and monster plans intact.
+const source = structuredClone(await field('222010001'));
+const target = await field('222010000');
+const portal = source.portalLogicalIndex.entries.find(p => p.name === 'under00');
+Object.assign(source.fieldState.player, {worldX: portal.x, worldY: portal.y});
+source.audio = true;
+const audio = {
+  formatVersion: 1, resources: {song: {key: 'track'}}, skills: {}, mobs: {},
+  maps: {[source.mapId]: 'song', [target.mapId]: 'song'},
+};
+const launcher = {subsystemKey: 'adventure-map', targetKey: 'settings-launcher'};
+const initial = {key: 'initial', settings: true};
+const resume = {key: 'resume'};
+
+function harness(t, {failOnAttr, failDomain = false, waitForRestore = false, readTarget} = {}) {
+  const clock = controlledBusinessClock(t);
+  const arrivals = t.mock.method(Handler.prototype, 'prepareArrival');
+  const closes = t.mock.method(Handler.prototype, 'close');
+  const scope = new AbortController();
+  const render = createDomainHarness({failOnAttr});
+  const viewport = createViewportHarness();
+  const eventsHarness = createPresentationEventsHarness();
+  const sessionHarness = createSessionEventHarness();
+  const reads = [];
+  const domain = () => render.domains.find(d => d.initialState.roots.some(r => r.tag === 'ms-viewport-frame'));
+  const instance = mapSubsystem({
+    signal: scope.signal, viewport: viewport.viewport,
+    presentationEvents: eventsHarness.client, events: sessionHarness.client,
+    content: {
+      ...contactContent,
+      async record(database, namespace, key, {signal}) {
+        reads.push({key, signal});
+        signal.throwIfAborted();
+        if (key === FIELD_PLAN_KEY) return {value: source};
+        if (key === fieldPlanContentKey(target.mapId)) return readTarget ? readTarget(signal) : {value: target};
+        if (namespace === 'struct.AdventureAudioPlan') return {value: audio};
+        const attack = attackContentRecord(namespace, key);
+        if (attack) return attack;
+        throw new Error('Unexpected record ' + namespace + '/' + key);
+      },
+    },
+    createRenderDomain(state) {
+      if (!waitForRestore && state.roots[0].key === launcher.targetKey) {
+        queueMicrotask(() => eventsHarness.dispatch('travel.settings', 'settings.loaded', {values: {speed: 120}}, launcher));
+      } else if (failDomain && state.roots.some(r => r.tag === 'ms-viewport-frame')) throw new Error('scene creation failed');
+      return render.createRenderDomain(state);
+    },
+  });
+  t.after(() => instance.shutdown());
+  let serial = 0;
+  function call(params) {
+    const frame = createFrame({params, id: 'frame-' + ++serial});
+    return {frame, outcome: instance.frame(frame)};
+  }
+  async function enter(params = initial) {
+    const run = call(params);
+    await Promise.race([
+      waitFor(() => clock.timers === 1, 'map timer'),
+      run.outcome.then(result => { throw new Error(JSON.stringify(result)); }),
+    ]);
+    assert.ok(mapFrameSnapshot(run.frame));
+    return run;
+  }
+  function press(button) {
+    pressDirection({eventsHarness}, button);
+    eventsHarness.dispatch('controls.state', 'input.state', {down: []});
+  }
+  async function pause(run, shortcut = false) {
+    const before = mapFrameSnapshot(run.frame);
+    if (shortcut) eventsHarness.dispatch('travel.settings', 'settings.open', {}, launcher);
+    else press('start');
+    const result = await run.outcome;
+    assert.equal(result.type, 'completed');
+    const next = nextCall(routes, {subsystem: routes.map, params: run.frame.params}, result.value);
+    assert.equal(next.params.key, shortcut ? 'game-setting' : 'basic');
+    assert.equal(result.value.context.mapId, before.mapId);
+    if (render.domains.some(d => d.initialState.roots[0].key === launcher.targetKey)) {
+      assert.equal(result.value.context.settings.values.speed, 120);
+      assert.equal(result.value.context.settings.active.speed, 100);
+    }
+    assert.equal(getEventListeners(run.frame.signal, 'abort').length, 0);
+    run.frame.abort();
+    assert.equal(mapFrameSnapshot(run.frame), null);
+    assert.ok(eventsHarness.listeners.every(l => l.closed));
+    assert.equal(clock.timers, 0);
+    assert.equal(viewport.listenerCount, 1);
+    assert.equal(closes.mock.callCount(), 0);
+    assert.ok(render.domains.every(d => !d.closed));
+    assert.equal(reads[0].signal.aborted, false);
+    return before;
+  }
+  function checkResources() {
+    assert.equal(closes.mock.callCount(), 1);
+    assert.ok(render.domains.every(d => d.closeCount === 1));
+    assert.ok(eventsHarness.listeners.every(l => l.closed));
+    assert.ok(sessionHarness.listeners.every(l => l.closed));
+    assert.equal(getEventListeners(scope.signal, 'abort').length, 0);
+    assert.equal(reads[0].signal.aborted, true);
+    assert.equal(viewport.listenerCount, 0);
+    assert.equal(clock.timers, 0);
+  }
+  async function assertDisposed() {
+    checkResources();
+    await instance.shutdown();
+    await instance.failed();
+    checkResources();
+  }
+  return {call, enter, press, pause, domain, clock, arrivals, reads, scope, instance, assertDisposed,
+    viewport, eventsHarness, sessionHarness, domains: render.domains, owner: () => arrivals.mock.calls.at(-1).this};
+}
+
+test('airborne start preserves the world for three seconds across an aborted Frame', async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  openContactGate(h);
+  h.clock.advance(60);
+  h.press('south');
+  h.clock.advance(40);
+  const owner = h.owner();
+  const scene = h.domain();
+  const roots = scene.state.roots;
+  const avatar = owner.avatar;
+  const map = owner.map;
+  const time = map.simulationTimeMs;
+  const mobs = structuredClone(map.mobs);
+  const publications = scene.publications.length;
+  const reads = h.reads.length;
+  const domains = h.domains.slice();
+  assert.equal(h.reads.filter(r => r.key === FIELD_PLAN_KEY).length, 1);
+  const before = await h.pause(first);
+  assert.equal(before.movement.mode, 'jump');
+  assert.ok(before.movement.velocityY < 0);
+  assert.ok(mobs.length > 0);
+  assert.equal(before.mapId, source.mapId);
+  assert.equal(roots[0].children[0].key, 'audio:bgm');
+  const start = process.hrtime.bigint();
+  await delay(3010);
+  assert.ok(process.hrtime.bigint() - start >= 3000000000n);
+  h.clock.advance(3010);
+  const second = await h.enter(resume);
+  assert.notEqual(first.frame.id, second.frame.id);
+  assert.equal(h.owner(), owner);
+  assert.equal(h.owner().map, map);
+  assert.equal(h.owner().avatar, avatar);
+  assert.equal(h.arrivals.mock.callCount(), 1);
+  assert.equal(h.reads.length, reads);
+  assert.equal(h.domains.length, domains.length);
+  domains.forEach((d, index) => assert.equal(h.domains[index], d));
+  assert.equal(h.domain().state.roots, roots);
+  assert.equal(scene.publications.length, publications);
+  assert.deepEqual(mapFrameSnapshot(second.frame), before);
+  assert.deepEqual(map.mobs, mobs);
+  assert.equal(map.simulationTimeMs, time);
+  h.clock.advance(20);
+  assert.equal(map.simulationTimeMs, time + 20);
+  assert.ok(mapFrameSnapshot(second.frame).player.worldY < before.player.worldY);
+  second.frame.abort();
+  assert.equal((await second.outcome).type, 'cancelled');
+  await h.assertDisposed();
+});
+
+test('active cooldowns and effects survive launcher pause', async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  openContactGate(h);
+  h.clock.advance(60);
+  h.press('west');
+  h.press('east');
+  h.clock.advance(20);
+  const before = await h.pause(first, true);
+  assert.ok(before.effects.some(fx => fx.elapsedMs > 0 && fx.durationMs > fx.elapsedMs));
+  assert.ok(Object.values(before.reuse).some(deadline => deadline > before.elapsedMs));
+  h.clock.advance(3000);
+  const second = await h.enter(resume);
+  assert.deepEqual(mapFrameSnapshot(second.frame), before);
+  h.clock.advance(20);
+  const after = mapFrameSnapshot(second.frame);
+  assert.equal(after.elapsedMs, before.elapsedMs + 20);
+  assert.deepEqual(after.reuse, before.reuse);
+  assert.equal(after.effects[0].elapsedMs, before.effects[0].elapsedMs + 20);
+  await h.instance.shutdown();
+  assert.equal((await second.outcome).type, 'cancelled');
+  await h.assertDisposed();
+});
+
+test('real portals work in both directions after resume and ignore Start during travel', async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  const oldGate = openContactGate(h);
+  h.clock.advance(60);
+  await h.pause(first);
+  const second = await h.enter(resume);
+  const publications = h.domain().publications.length;
+  h.viewport.notify({width: 1280, height: 480});
+  assert.ok(h.domain().publications.length > publications);
+  for (const [index, plan] of [target, source].entries()) {
+    h.press('up');
+    h.press('start');
+    h.clock.cover();
+    await Promise.resolve();
+    assert.equal(h.clock.timers, 1, 'Start must be ignored during transfer');
+    await waitFor(() => h.domain().replacements.length === index + 1, 'portal to ' + plan.mapId);
+    openContactGate(h);
+    oldGate();
+    const before = mapFrameSnapshot(second.frame);
+    assert.equal(before.mapId, plan.mapId);
+    assert.equal(before.sceneEpoch, index + 1);
+    h.clock.advance(60);
+    assert.ok(mapFrameSnapshot(second.frame).elapsedMs > before.elapsedMs);
+  }
+  const returned = await h.pause(second);
+  const third = await h.enter(resume);
+  assert.deepEqual(mapFrameSnapshot(third.frame), returned);
+  await h.pause(third, true);
+  h.scope.abort();
+  await h.assertDisposed();
+});
+
+test('invalid calls leave the existing world and current binding untouched', async t => {
+  const h = harness(t);
+  async function reject(params) {
+    const result = await h.call(params).outcome;
+    assert.equal(result.type, 'failed');
+    assert.equal(result.error.code, 'ADVENTURE_MAP_INVALID_STATE');
+  }
+  await reject(resume);
+  await reject({key: 'unknown'});
+  assert.equal(h.reads.length, 0);
+  const first = await h.enter({key: 'initial'});
+  openContactGate(h);
+  await reject(initial);
+  await reject(resume);
+  const before = await h.pause(first);
+  await reject(initial);
+  const second = await h.enter(resume);
+  await reject(resume);
+  assert.deepEqual(mapFrameSnapshot(second.frame), before);
+  assert.equal(h.clock.timers, 1);
+  assert.equal(h.arrivals.mock.callCount(), 1);
+  assert.equal(h.reads.filter(r => r.key === FIELD_PLAN_KEY).length, 1);
+  await h.instance.failed();
+  assert.equal((await second.outcome).type, 'cancelled');
+  await reject(resume);
+  await h.assertDisposed();
+});
+
+test('late controls and launcher callbacks cannot pause a later Frame or overwrite saved values', async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  openContactGate(h);
+  const handler = channel => h.eventsHarness.listeners.find(l => l.handlers.has(channel)).handlers.get(channel);
+  const staleStart = handler('controls.event');
+  const staleLauncher = handler('travel.settings');
+  const before = await h.pause(first);
+  const second = await h.enter(resume);
+  staleStart({channel: 'controls.event', name: 'input.event', data: {action: 'down', button: 'start', repeat: false}, source: {}});
+  staleLauncher({name: 'settings.loaded', data: {values: {speed: 140}}, source: launcher});
+  staleLauncher({name: 'settings.open', source: launcher});
+  h.clock.advance(20);
+  assert.equal(mapFrameSnapshot(second.frame).elapsedMs, before.elapsedMs + 20);
+  await h.pause(second, true);
+  await h.instance.shutdown();
+  assert.equal(h.viewport.unsubscribeCount, 1);
+  await h.assertDisposed();
+});
+
+test('partial initialization releases the launcher, skill domain, subscriptions and Handler once', async t => {
+  const h = harness(t, {failDomain: true});
+  const result = await h.call(initial).outcome;
+  assert.equal(result.type, 'failed');
+  assert.equal(result.error.code, 'ADVENTURE_MAP_INIT_FAILED');
+  assert.equal(h.domains.length, 2);
+  await h.assertDisposed();
+});
+
+test('aborting during the first settings restore cancels initialization without publishing a scene', async t => {
+  const h = harness(t, {waitForRestore: true});
+  const first = h.call(initial);
+  await waitFor(() => h.domains.length === 1, 'settings restore');
+  first.frame.abort();
+  assert.equal((await first.outcome).type, 'cancelled');
+  assert.equal(h.arrivals.mock.callCount(), 0);
+  assert.equal(h.domain(), undefined);
+  await h.assertDisposed();
+});
+
+test('a pending portal read after resume follows session cancellation', async t => {
+  const pending = Promise.withResolvers();
+  let transfer;
+  const h = harness(t, {readTarget(signal) {
+    transfer = signal;
+    return pending.promise;
+  }});
+  const first = await h.enter();
+  openContactGate(h);
+  await h.pause(first);
+  const second = await h.enter(resume);
+  h.press('up');
+  h.clock.cover();
+  await waitFor(() => transfer, 'target map read');
+  assert.equal(transfer.aborted, false);
+  h.press('start');
+  await Promise.resolve();
+  assert.equal(h.clock.timers, 1);
+  h.scope.abort();
+  assert.equal((await second.outcome).type, 'cancelled');
+  assert.equal(transfer.aborted, true);
+  pending.resolve({value: target});
+  await delay(0);
+  assert.equal(h.domain().replacements.length, 0);
+  await h.assertDisposed();
+});
+
+test('a fatal viewport error while paused is reported before attaching a new Frame', async t => {
+  const h = harness(t, {failOnAttr: 'camera-y'});
+  const first = await h.enter();
+  openContactGate(h);
+  await h.pause(first);
+  h.viewport.notify({width: 1280, height: 480});
+  const second = h.call(resume);
+  const result = await second.outcome;
+  assert.equal(result.type, 'failed');
+  assert.equal(result.error.code, 'ADVENTURE_VIEWPORT_PROJECTION_FAILED');
+  assert.equal(mapFrameSnapshot(second.frame), null);
+  assert.equal(h.viewport.unsubscribeCount, 1);
+  await h.assertDisposed();
+});

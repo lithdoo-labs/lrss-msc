@@ -27,7 +27,7 @@ export function createSessionEventHarness() {
 
 export function openContactGate(h) {
   const start=h.domain().updates.length;
-  const binding=(h.domain().replacements?.at(-1) ?? h.domain().initialState).roots[0].data.presentation;
+  const binding=(h.domain().replacements?.at(-1) ?? h.domain().initialState).roots.find(root=>root.tag==='ms-viewport-frame').data.presentation;
   const send=(type,data)=>h.sessionHarness.dispatch('adventure.scene',type,{domainId:'field',targetKey:'viewport:frame',data});
   send('scene.presentation.request',{...binding,requestId:'runtime-test'});
   const acknowledged=h.domain().updates.slice(start).flatMap(u=>u.nodes).filter(n=>n.data?.set?.presentation).at(-1)?.data.set.presentation;

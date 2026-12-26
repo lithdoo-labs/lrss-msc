@@ -33,7 +33,10 @@ import {seekClipPresentation} from '../../../src/presentation/components/ms-avat
 
 import assert from "node:assert/strict";
 import { COVER_MS } from "../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs";
-import { TickDriver } from "../../../src/simulation/map/tick-driver.mjs";
+import {
+  controlledBusinessClock, createDomainHarness, createViewportHarness, createPresentationEventsHarness,
+  createFrame, waitFor, pressDirection,
+} from './map-frame-harness.mjs';
 import { Handler } from "../../../src/simulation/index.mjs";
 import { npcFrameAt } from "../systems/adventure-map/npc/npc-plan.mjs";
 import test from "node:test";
@@ -58,56 +61,6 @@ const canonicalTargetFieldPlan = (await buildCanonicalAdventureFieldPlanContent(
   mapId: "222000001",
 })).plan;
 
-
-function controlledBusinessClock(t) {
-  let now=0,serial=0;const callbacks=new Map();
-  t.mock.method(performance,'now',()=>now);
-  t.mock.method(globalThis,'setInterval',(callback,ms)=>{assert.equal(ms,4);callbacks.set(++serial,callback);return serial;});
-  t.mock.method(globalThis,'clearInterval',id=>callbacks.delete(id));
-  // The status-effect fixtures need to isolate one monster release while other
-  // actors keep moving. Restrict only combat admission for the selected timer.
-  // Never emit scene loading to do that: real loading must stop the entire clock.
-  const suppressed = new Set(), timers = new Map();
-  const prepare = TickDriver.prototype.prepareTicks;
-  function runWithoutIncoming(callback) {
-    const mock = t.mock.method(TickDriver.prototype, 'prepareTicks', function(count, step, ...rest) {
-      const withoutIncoming = (...args) => ({ ...step(...args), ready: false, ordinaryPrepared: false });
-      return prepare.call(this, count, withoutIncoming, ...rest);
-    });
-    try { callback(); }
-    finally { mock.mock.restore(); mock.mock.resetCalls(); }
-  }
-  return {
-    get timers() { return callbacks.size; },
-    // One wake at full black. M8.4 separately covers ticks during the fade.
-    cover() { this.advance(COVER_MS, COVER_MS); },
-    controlMobAdmission(h) {
-      openContactGate(h);
-      if (!timers.has(h)) {
-        const claimed = new Set(timers.values());
-        const fresh = [...callbacks.values()].filter(callback => !claimed.has(callback));
-        assert.equal(fresh.length, 1, 'bind exactly one new map timer');
-        timers.set(h, fresh[0]);
-      }
-      const callback = timers.get(h);
-      const suspend = () => suppressed.add(callback);
-      suspend.ready = () => suppressed.delete(callback);
-      suspend.ready();
-      return suspend;
-    },
-    advance(ms, batch = 20) {
-      for (let rest = ms; rest > 0;) {
-        const delta = Math.min(rest, batch);
-        now += delta;
-        rest -= delta;
-        for (const callback of callbacks.values()) {
-          if (suppressed.has(callback)) runWithoutIncoming(callback);
-          else callback();
-        }
-      }
-    },
-  };
-}
 
 function currentField(h) {
   return h.domain().state.roots[0].children[0];
@@ -425,119 +378,6 @@ test('M8.4 formal clock: Morph deadline wins an X hit-node tie without a roll or
 });
 // --- Shared fakes -----------------------------------------------------------
 
-function createDomainHarness({ failOnAttr = null, failReplace = false } = {}) {
-  const domains = [];
-  const createRenderDomain = (state) => {
-    const keys=nodes=>new Set(nodes.flatMap(n=>[n.key,...keys(n.children ?? [])]));
-    let liveKeys=keys(state.roots);const consumed=new Set();
-    const domain = {
-      initialState: state, state, patches: [],
-      patch(patch) {
-        assert.equal(domain.closed, false);
-        const next = replayRenderOps(domain.state, patch.ops);
-        const nextKeys = keys(next.roots);
-        for (const key of nextKeys) assert.ok(liveKeys.has(key) || !consumed.has(key), 'consumed key ' + key);
-        for (const key of liveKeys) if (!nextKeys.has(key)) consumed.add(key);
-        liveKeys = nextKeys;
-        domain.state = next;
-        domain.patches.push(patch);
-        domain.publications.push({patch});
-      },
-      updates: [],
-      replacements: [],
-      publications: [],
-      closed: false,
-      update(update) {
-        if (domain.closed) throw new Error("update after close");
-        if (failOnAttr !== null && update.nodes?.some(n => Object.hasOwn(n.attrs?.set ?? {}, failOnAttr))) {
-          throw new Error(`projection failed while setting ${failOnAttr}`);
-        }
-        domain.state = replayRenderOps(domain.state, update.nodes ?? []);
-        domain.updates.push(update);
-        domain.publications.push({ update });
-      },
-      replace(state) {
-        if (domain.closed) throw new Error("replace after close");
-        if (failReplace) throw new Error("replace rejected");
-        const nextKeys=keys(state.roots);
-        for(const key of nextKeys)assert.ok(liveKeys.has(key)||!consumed.has(key),`consumed Render key reintroduced: ${key}`);
-        for(const key of liveKeys)if(!nextKeys.has(key))consumed.add(key);
-        liveKeys=nextKeys;
-        domain.state = state;
-        domain.replacements.push(state);
-        domain.publications.push({ state });
-      },
-      emit() {},
-      close() { domain.closed = true; },
-    };
-    domains.push(domain);
-    return domain;
-  };
-  return { domains, createRenderDomain };
-}
-
-function createViewportHarness(initial = { width: 800, height: 600 }) {
-  const listeners = new Set();
-  const unsubscribed = [];
-  const viewport = {
-    current: initial,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-        unsubscribed.push(true);
-      };
-    },
-  };
-  return {
-    viewport,
-    notify(value) {
-      viewport.current = value;
-      for (const listener of [...listeners]) listener(value);
-    },
-    get listenerCount() { return listeners.size; },
-    get unsubscribeCount() { return unsubscribed.length; },
-  };
-}
-
-/** Fake PresentationEventClient wired to the REAL pinned Controls consumer. */
-function createPresentationEventsHarness() {
-  const listeners = [];
-  const client = {
-    createListener({ channels }) {
-      const handlers = new Map();
-      const listener = {
-        channels: [...channels],
-        handlers,
-        closed: false,
-        on(channel, handler) {
-          handlers.set(channel, handler);
-          return () => handlers.delete(channel);
-        },
-        setChannels(next) { listener.channels = [...next]; },
-        close() {
-          listener.closed = true;
-          handlers.clear();
-        },
-      };
-      listeners.push(listener);
-      return listener;
-    },
-  };
-  return {
-    client,
-    listeners,
-    /** Dispatch one Presentation Event the way the projector would. */
-    dispatch(channel, name, data) {
-      for (const listener of listeners) {
-        if (listener.closed) continue;
-        const handler = listener.handlers.get(channel);
-        if (typeof handler === "function") handler({ channel, name, data, source: {} });
-      }
-    },
-  };
-}
-
 function createContentHarness({
   recordError = null,
   fieldPlan = canonicalFieldPlan,
@@ -564,17 +404,6 @@ function createContentHarness({
   return content;
 }
 
-function createFrame({ params = null } = {}) {
-  const controller = new AbortController();
-  return {
-    id: "test-frame",
-    params,
-    signal: controller.signal,
-    abort: () => controller.abort(),
-    call: async () => { throw new Error("unexpected frame.call"); },
-  };
-}
-
 function denyScopeExtra(capabilities) {
   const used = [];
   const deny = (capability) => () => {
@@ -597,16 +426,6 @@ function denyScopeExtra(capabilities) {
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const waitForBusinessTicks = () => new Promise((resolve) => setTimeout(resolve, 50));
-async function waitFor(check, label, timeoutMs = 2_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const value = check();
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  assert.fail(`timed out waiting for ${label}`);
-}
-
 function fieldPlanAtPortal(plan = canonicalFieldPlan) {
   return Object.freeze({
     ...plan,
@@ -790,9 +609,10 @@ function startMapFrame({ content, viewport, events, sessionEvents, domains, fail
       return domain;
     },
   });
+  const instance = subsystem(scope);
   return {
-    frame,
-    outcome: subsystem(scope).frame(frame),
+    frame, instance,
+    outcome: instance.frame(frame),
     domains: domainHarness.domains,
     domain: () => domainHarness.domains.find((domain) => domain.initialState.roots[0].tag === "ms-viewport-frame"),
     viewportHarness,
@@ -802,11 +622,27 @@ function startMapFrame({ content, viewport, events, sessionEvents, domains, fail
   };
 }
 
-/** Press a direction through the REAL consumer: fresh state + down event. */
-function pressDirection(harness, button, held) {
-  harness.eventsHarness.dispatch("controls.state", "input.state", { down: held ?? [button] });
-  harness.eventsHarness.dispatch("controls.event", "input.event", { action: "down", button, repeat: false });
-}
+test('unkeyed WT still opens settings in the running map Frame', async t => {
+  const clock = controlledBusinessClock(t);
+  const h = startMapFrame({params: {settings: true}});
+  t.after(() => h.frame.abort());
+  await waitFor(() => h.domains.some(d => d.initialState.roots[0].key === 'settings-launcher'), 'launcher');
+  h.eventsHarness.dispatch('travel.settings', 'settings.loaded', {values: {}},
+    {subsystemKey: 'adventure-map', targetKey: 'settings-launcher'});
+  const domain = await waitFor(h.domain, 'scene');
+  openContactGate(h);
+  const call = t.mock.method(h.frame, 'call', async () => ({type: 'cancelled'}));
+  pressDirection(h, 'start');
+  await Promise.resolve();
+  assert.equal(call.mock.callCount(), 1);
+  assert.equal(call.mock.calls[0].arguments[0], 'game-settings');
+  assert.equal(clock.timers, 1);
+  assert.equal(domain.closed, false);
+  h.frame.abort();
+  assert.equal((await h.outcome).type, 'cancelled');
+  assert.equal(clock.timers, 0);
+  assert.ok(h.domains.every(d => d.closeCount === 1));
+});
 
 async function stationaryContactPlan({singleTarget=false}={}) {
   const {buildCanonicalAdventureMapSimulationPlanContent:buildMob}=await import('../scripts/pwa/read-adventure-map-simulation-plan.mjs');
@@ -3062,6 +2898,37 @@ async function m87FormalContent(){
   const plan=value(FIELD_PLAN_NAMESPACE,'bootstrap');
   return {plan,content:{...contactContent,record:async(_db,ns,key)=>({value:ns===FIELD_PLAN_NAMESPACE&&key==='bootstrap'?plan:value(ns,key)})}};
 }
+test('NPC diagnostics move to the resume Frame without resetting the NPC phase', {
+  skip: !process.env.M87_DR02_CANDIDATE && 'requires the reviewed NPC archive',
+}, async t => {
+  const {content} = await m87FormalContent();
+  const clock = controlledBusinessClock(t);
+  const h = startMapFrame({content, params: {key: 'initial'}});
+  t.after(() => h.instance.shutdown());
+  await Promise.race([
+    waitFor(() => npcFrameDiagnostics(h.frame), 'NPC owner on first entry', 10_000),
+    h.outcome.then(result => assert.fail(JSON.stringify(result))),
+  ]);
+  openContactGate(h);
+  clock.advance(60);
+  const before = structuredClone(npcFrameDiagnostics(h.frame).npc);
+  assert.ok(before.state.demoPhaseMs > 0);
+  pressDirection(h, 'start');
+  assert.equal((await h.outcome).value.key, 'start');
+  h.frame.abort();
+  assert.equal(npcFrameDiagnostics(h.frame), null);
+  const next = createFrame({id: 'next', params: {key: 'resume'}});
+  const outcome = h.instance.frame(next);
+  await waitFor(() => npcFrameDiagnostics(next), 'NPC owner');
+  assert.deepEqual(npcFrameDiagnostics(next).npc, before);
+  assert.throws(() => replaceNpcDisplayBatch(h.frame, {}), /not active/);
+  clock.advance(20);
+  assert.equal(npcFrameDiagnostics(next).npc.state.demoPhaseMs, before.state.demoPhaseMs + 20);
+  next.abort();
+  assert.equal((await outcome).type, 'cancelled');
+  assert.equal(npcFrameDiagnostics(next), null);
+});
+
 test('M8.7 formal Frame advances NPC on accepted combat ticks, consumes bounded owner input, and keeps phase through loading/error',{
   skip:!process.env.M87_DR02_CANDIDATE&&'set M87_DR02_CANDIDATE to the reviewed NPC archive'
 },async t=>{

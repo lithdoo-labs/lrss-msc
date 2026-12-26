@@ -535,6 +535,8 @@ test("the root shims and the raw sources must never be published as PWA executab
         "./avatar/avatar-execution-writes.mjs",
         "./avatar/avatar-skill-admission.mjs",
         "../game-settings/host.mjs",
+        "../game-settings/settings.mjs",
+        "./game-session.mjs",
         "./avatar/body-carrier.mjs",
         "./avatar/form-skills.mjs",
         "./avatar/avatar-locomotion.mjs",

@@ -13,7 +13,7 @@ const original=execFileSync('git',['show',`${baselineCommit}:${sourcePath}`],{cw
 const current=await readFile(resolve(root,sourcePath),'utf8');
 const between=(text,a,b)=>{const start=text.indexOf(a),end=text.indexOf(b,start);assert.ok(start>=0&&end>start);return text.slice(start,end);};
 const baselineCode=between(original,'            if (event?.action === "down" && event.repeat !== true && SKILL_BY_BUTTON[event.button]) {','            if (presentation.activeCast) return;');
-const hostCode=between(current,'      const skillAdmissionHost=','      consumer = createControlsConsumer');
+const hostCode=between(current,'      const skillAdmissionHost=','      function attach(frame, resume)');
 const productSource=await readFile(resolve(root,'projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs'),'utf8');
 const executionSource=await readFile(resolve(root,'projects/world-travel/systems/adventure-map/avatar/avatar-execution-writes.mjs'),'utf8');
 const executionCode=executionSource.replace(/^import .*;\r?\n/gm,'').replaceAll('export function','function');
