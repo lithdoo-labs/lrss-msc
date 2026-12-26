@@ -1,5 +1,7 @@
 # 验收证据索引
 
+[大地图绘制 WM6](world-map-wm6.md)记录四图定位、离线导航和发布回归，附[双产品逐轮计数](world-map-wm6.csv)和[快速切图顺序](world-map-wm6-switches.csv)。
+
 [Start 菜单与地图会话 M7](game-flow-m7.md)记录双产品安装包、100 轮暂停恢复、暂停中退出和发布回归结果。
 
 [MG8 真机性能记录](../mg8-usb-performance.md)及[35 个 USB 采样窗口](mg8-usb-frames.csv)对应版本 `b8afbd68f`。

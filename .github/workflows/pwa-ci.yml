@@ -122,6 +122,8 @@ jobs:
       - uses: ./.github/actions/pwa-tools
       - name: Build shared MSC
         run: npm run build:components
+      - name: Check world map extraction against CMS079
+        run: LD_PRELOAD="$ZLIB_NG_LIB" npm run test:world-map:content
 
       - name: Compute Travel and WZ input identities
         if: env.FAST_DELIVERY == 'true'
@@ -185,6 +187,7 @@ jobs:
       - name: Product integrity, storage and release contracts
         run: |
           npm run check:components
+          npm run test:world-map:package
           node --test tests/delivery/travel-cache.test.mjs tests/delivery/delivery-contracts.test.mjs
           node --test projects/world-travel/test/map-session-resume.test.mjs projects/boss-battle/test/map-session-resume.test.mjs
           node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs tests/delivery/pages-assembly.test.mjs tests/delivery/source-test-proof.test.mjs
@@ -299,10 +302,13 @@ jobs:
         run: tar -xzf dist/qualified-products.tgz
       - name: Nine round trips and Travel soak
         if: matrix.suite == 'routes'
+        env:
+          WORLD_MAP_SCREENSHOTS: .work/pages
         run: |
           node --test projects/boss-battle/test/browser.test.mjs
           node --test projects/boss-battle/test/settings.browser.test.mjs
           node --test projects/world-travel/test/settings.browser.test.mjs
+          npm run test:world-map:browser
           npm run test:menu:browser
           node --test tests/integration/morph-handoff.browser.test.mjs
           node tools/testing/test-pwa.mjs

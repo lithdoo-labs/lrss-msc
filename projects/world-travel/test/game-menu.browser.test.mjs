@@ -6,6 +6,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 import {settings} from '../systems/game-settings/settings.mjs';
 import {travelControls} from './travel-controls.mjs';
+import {interceptImage} from '../../../tests/helpers/menu-observer.mjs';
 
 const names = ['冰峰雪域', '时间停止之湖', '时间塔最底层', '水下世界'];
 const ids = ['WorldMap020', 'WorldMap030', 'WorldMap031', 'WorldMap040'];
@@ -328,29 +329,6 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   await resumed();
   assert.deepEqual(errors, []);
 });
-
-// Exercise the installed renderer without changing the installation.
-// Intercept one image, leaving every other lease intact.
-function interceptImage({key = 'WorldMap020/base', mode}) {
-  const {resources} = document.querySelector('wt-settings-launcher').context;
-  const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(resources);
-  const acquire = pool.acquire;
-  const gate = window.imageGate = {...Promise.withResolvers(), released: 0};
-  pool.acquire = function(ref, options) {
-    const lease = acquire.call(this, ref, options);
-    if (ref.namespace !== 'resource.WorldMap' || ref.key !== key) return lease;
-    delete pool.acquire;
-    return {
-      ready: lease.ready.then(async bitmap => {
-        if (mode === 'fail') throw new Error('Unavailable image ' + key);
-        gate.waiting = true;
-        await gate.promise;
-        return bitmap;
-      }),
-      release() { gate.released++; lease.release(); },
-    };
-  };
-}
 
 test('first navigation after offline restart fits portrait and recovers from missing or delayed content',
   {timeout: 360000}, async t => {

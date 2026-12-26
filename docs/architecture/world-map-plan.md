@@ -1,6 +1,6 @@
 # World Travel 大地图绘制 · WM1–WM6 实施计划
 
-**状态**　WM1–WM5 已通过本地验收，WM6 待实施。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
+**状态**　WM1–WM6 已通过[本地验收](../acceptance/evidence/world-map-wm6.md)。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
 
 | 阶段 | 本阶段交付 | 验收边界 |
 | --- | --- | --- |
@@ -189,30 +189,36 @@ WM2 已验证从离线发布文件读取内容。游戏中仍显示原有区域�
 
 | 文件 | 工作 |
 | --- | --- |
-| [tests/integration/menu-lifecycle.browser.test.mjs](../../tests/integration/menu-lifecycle.browser.test.mjs) | 扩展 M7 的正式包循环。WT 导航覆盖全部四图、快速反向切换、绘制中关闭、标记播放中退出。保留 BB 对照和暂停中 `pagehide`。输出首末轮、逐轮及退出计数 |
+| [菜单长循环](../../tests/integration/menu-lifecycle.browser.test.mjs)、[浏览器观察工具](../../tests/helpers/menu-observer.mjs)、[游戏内导航](../../projects/world-travel/test/game-menu.browser.test.mjs) | 扩展 M7 的正式包循环。WT 导航覆盖全部四图、快速反向切换、绘制中关闭、标记播放中退出。保留 BB 对照和暂停中 `pagehide`。输出首末轮、逐轮及退出计数 |
 | [WT 地图会话测试](../../projects/world-travel/test/map-session-resume.test.mjs)、[Settings 测试](../../tests/regression/settings-pages.test.mjs) | 复用现有计时器、域、订阅和输入监听断言，按需补导航中止用例。浏览器资源与测试宿主监听分别记录 |
 | [package.json](../../package.json)、[PWA CI](../../.github/workflows/pwa-ci.yml) | 将新测试纳入根命令和对应 CI 任务。真实提取放到具备 WZ、Python 和解析器的构建环境，正式包测试在产物生成后运行。浏览器任务用已验收归档，不依赖本机构建缓存 |
 | [三子系统设计](game-flow.md)、本计划、[证据索引](../acceptance/evidence/README.md) | 通过后更新占位说明和勾选状态。新增 `docs/acceptance/evidence/world-map-wm6.md`，附四图、紧凑屏和标记样例的截图或绘制计数及逐轮记录 |
 
 **验收**
 
-- [ ] 两款产品各完成至少 100 次正常暂停恢复，预热轮另计。WT 保留配置、取消和导航三条路径，导航轮覆盖四图。另在有位置标记的场景连续快速切换至少 100 次，核对最后一次选中的图与标记，确认没有过期画面回写。
-- [ ] 每轮恢复后设备生产者和地图输入消费者各 1，场景 1，菜单、页面监听和标记动画各 0。栈深不超过 2，原场景、角色和音乐对象保持，游戏动画恢复。计时器、订阅和活跃域回到初始值。
-- [ ] 关闭后活跃引用回到进入前的游戏基线，排队及执行中的加载最终为 0。分别记录冷启动、同覆盖范围预热后首轮和末轮。对比相同场景、资源集合及缓存条件，末轮缓存项数和字节数不高于预热基线。保留逐轮检查，不用放宽上限掩盖增长。
-- [ ] 独立验证读取描述中止、位图未完成时关闭、标记播放中终止会话和离线首次看图。终止后设备、场景、菜单、活跃引用、加载队列、动画与相关监听归零，迟到结果无副作用。空闲缓存另列。
-- [ ] 完整回归通过。记录基线、被测提交与工作区差异、框架版本、两个包标识、浏览器及输入设备、资源增量、命令结果、失败复现和复验。未执行、跳过、模拟输入和真机验证分别标明，不把模拟结果记为真机通过。
+- [x] 两款产品各完成至少 100 次正常暂停恢复，预热轮另计。WT 保留配置、取消和导航三条路径，导航轮覆盖四图。另在有位置标记的场景连续快速切换至少 100 次，核对最后一次选中的图与标记，确认没有过期画面回写。
+- [x] 每轮恢复后设备生产者和地图输入消费者各 1，场景 1，菜单、页面监听和标记动画各 0。栈深不超过 2，原场景、角色和音乐对象保持，游戏动画恢复。计时器、订阅和活跃域回到初始值。
+- [x] 关闭后活跃引用回到进入前的游戏基线，排队及执行中的加载最终为 0。分别记录冷启动、同覆盖范围预热后首轮和末轮。对比相同场景、资源集合及缓存条件，末轮缓存项数和字节数不高于预热基线。保留逐轮检查，不用放宽上限掩盖增长。
+- [x] 独立验证读取描述中止、位图未完成时关闭、标记播放中终止会话和离线首次看图。终止后设备、场景、菜单、活跃引用、加载队列、动画与相关监听归零，迟到结果无副作用。空闲缓存另列。
+- [x] 完整回归通过。记录基线、被测提交与工作区差异、框架版本、两个包标识、浏览器及输入设备、资源增量、命令结果、失败复现和复验。未执行、跳过、模拟输入和真机验证分别标明，不把模拟结果记为真机通过。
 
-**根目录复验顺序**
+**WM6 实测记录**
 
-以下为本轮计划使用的完整检查。四个 `world-map*.test.mjs` 文件由 WM1–WM3 新增。实际接入根命令后可去掉已覆盖的单独调用，按测试文件核对覆盖范围，避免重复计数。
+- 两款游戏各完成 100 轮正常暂停恢复，另计 WT 3 轮、BB 1 轮预热。WT 正式轮包含 34 次配置、33 次四图导航和 33 次取消。两款游戏的栈深最大均为 2，活跃引用每轮分别回到 1,328 和 1,114，末轮两级缓存与预热结束时相同。详见[逐轮计数](../acceptance/evidence/world-map-wm6.csv)。
+- 在天空之城离线[连续切图 101 次](../acceptance/evidence/world-map-wm6-switches.csv)，最终显示冰峰雪域和一个位置标记。迟到的旧底图没有覆盖当前画面。加载中退出、标记播放中退出和配置页退出后，活跃引用、加载任务、菜单监听与动画定时器均归零。
+- 双产品构建、WT 发布校验和新旧版本对照通过。下列命令覆盖的 1,056 项测试全部通过，额外 8 项交付契约测试通过。版本、绘制与缓存计数、归档复验和未执行的真机项目见 [WM6 验收记录](../acceptance/evidence/world-map-wm6.md)。
+
+### 根目录复验顺序
+
+以下命令从根目录运行。`WZ_PYTHON_CHECKOUT` 必须指向前述固定版本的解析器。三个 `test:world-map:*` 命令覆盖提取、正式包、布局与浏览器组件四个测试文件。复跑同一文件不重复计数。
 
 ```powershell
 npm run build:framework
-node --test projects/world-travel/test/world-map-content.test.mjs
+npm run test:world-map:content
 npm run build
 npm run pwa:verify
-node --test projects/world-travel/test/world-map-package.test.mjs
-node --test projects/world-travel/test/world-map-layout.test.mjs projects/world-travel/test/world-map.browser.test.mjs
+npm run test:world-map:package
+npm run test:world-map:browser
 node --test tests/delivery/travel-cache.test.mjs
 npm run test:entry
 npm run test:migration
@@ -220,6 +226,7 @@ $env:M86_HANDOFF_BUNDLE = (Resolve-Path 'projects/world-travel/.work/source-buil
 npm run test:runtime
 npm run test:settings:browser --workspace adventure-island
 npm run test:products
+$env:WORLD_MAP_SCREENSHOTS = (New-Item -ItemType Directory -Force .work/pages).FullName
 npm run test:menu:browser
 node --test tests/integration/morph-handoff.browser.test.mjs
 npm run test:release-chromium

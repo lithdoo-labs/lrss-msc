@@ -1,6 +1,6 @@
 # World Travel 地图导航 · 大地图绘制设计
 
-**状态**　WM1–WM5 已通过本地验收。WT 正式包的导航窗口已可离线查看四张大地图、点位和当前位置标记。WM6 的长循环、离线发布与回归待实施。基线为 `5f13b3f92`。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
+**状态**　WM1–WM6 已通过[本地验收](../acceptance/evidence/world-map-wm6.md)。WT 正式包的导航窗口已可离线查看四张大地图、点位和当前位置标记。基线为 `5f13b3f92`。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
 
 ## 1. 玩家看到的地图
 

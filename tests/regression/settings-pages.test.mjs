@@ -227,7 +227,7 @@ for (const failAt of ['domain', 'consumer']) {
 }
 
 for (const [record, params] of [['preview', keyed(travelPanel)], ['worldMap', navigation]]) {
-  for (const reason of ['abort', 'shutdown', 'failed']) {
+  for (const reason of ['abort', 'shutdown', 'failed', 'session']) {
     test(reason + ' during a pending ' + record + ' prevents a late mount and rejects concurrent calls', async () => {
       const pending = Promise.withResolvers();
       const h = harness(travel, {[record]: () => pending.promise});
@@ -236,16 +236,32 @@ for (const [record, params] of [['preview', keyed(travelPanel)], ['worldMap', na
       assert.equal(duplicate.error.code, 'SETTINGS_BUSY');
       assert.equal(h.reads.length, 1);
       if (reason === 'abort') run.abort();
+      else if (reason === 'session') h.session.abort();
       else await h.app[reason]();
       assert.deepEqual(await run.result, {type: 'cancelled'});
       assert.equal(h.reads[0].signal.aborted, true);
-      pending.resolve({value: record === 'worldMap' ? plan : {}});
+      if (reason === 'session') pending.reject(new Error('late read failure'));
+      else pending.resolve({value: record === 'worldMap' ? plan : {}});
       await nextTurn();
       assert.equal(h.listeners.length + h.domains.length, 0);
       h.clean(run.frame);
     });
   }
 }
+
+test('session exit closes a mounted router and rejects queued tab and input events', async () => {
+  const h = harness(travel);
+  const run = h.call(navigation);
+  await nextTurn();
+  assert.equal(h.domains[0].root.tag, 'wt-map-router');
+  assert.equal(h.listeners.length, 2);
+  h.session.abort();
+  assert.deepEqual(await run.result, {type: 'cancelled'});
+  h.send(wt.channel, 'map.select', {id: 'WorldMap040'});
+  h.send('controls.event', 'input.event', {button: 'rightBumper', action: 'down', repeat: false});
+  assert.deepEqual(h.events, []);
+  h.clean(run.frame);
+});
 
 for (const [factory, model, panel] of [[battle, bb, battlePanel], [travel, wt, travelPanel]]) {
   test(model.tag + ' releases page listeners, domains and content reads across 100 pauses and shutdown', async t => {
