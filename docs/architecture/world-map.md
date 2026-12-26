@@ -1,6 +1,6 @@
 # World Travel 地图导航 · 大地图绘制设计
 
-**状态**　WM1 资源提取与场景过滤已通过本地验收，WM2–WM6 待实施。基线为 `5f13b3f92`，当前发布包的导航内容区仍显示地图名。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
+**状态**　WM1 资源提取与 WM2 安装包集成已通过本地验收，WM3–WM6 待实施。基线为 `5f13b3f92`，当前发布包的导航内容区仍显示地图名。工作拆分见 [WM1–WM6 实施计划](world-map-plan.md)，原有菜单协议及验收基准见[三子系统设计](game-flow.md)和 [M7 验收记录](../acceptance/evidence/game-flow-m7.md)。
 
 ## 1. 玩家看到的地图
 
@@ -86,7 +86,7 @@ base
 | `resource.WorldMap` | PNG 资源，按区域区分底图，点位图标和位置图标跨区域复用 |
 | 帧 | `width`、`height`、`origin: [x,y]`、`resource: {namespace, key, contentVersion}`。版本为 `sha256:` 加 PNG 字节摘要，使用现有[资源遍历约定](../../src/presentation/rendering/render-preparation.mjs) |
 
-实测四帧 `curPos` 解码后像素相同，位置不同。保留四帧描述，共用一张位图。当前输入预期发布 4 张底图、4 张点位图标和 1 张位置图标。只在核对像素相同后复用，不能丢掉帧偏移。原图初测 PNG 合计约 1.02 MiB，正式增量以重建后资源包和索引字节为准。
+实测四帧 `curPos` 解码后像素相同，位置不同。保留四帧描述，共用一张位图。WM2 安装包包含 4 张底图、4 张点位图标和 1 张位置图标。9 张 PNG 共 1,062,955 字节，加上 13,217 字节的地图描述，资源包增加 1,076,172 字节，离线索引增加 3,329 字节。
 
 独立使用 `resource.WorldMap`，保持[场景资源校验](../../projects/world-travel/scripts/test-hub/verify-flow-fields.mjs)对 `resource.Map` 的约束。安装前核对所有资源引用、内容摘要、图像尺寸和坐标，拒绝缺失、重复或未引用的导航条目。WT 全量构建与复验都必须执行校验。旧双子系统夹具与 BB 不引入这些数据。
 

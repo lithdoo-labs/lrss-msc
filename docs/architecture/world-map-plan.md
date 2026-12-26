@@ -1,6 +1,6 @@
 # World Travel 大地图绘制 · WM1–WM6 实施计划
 
-**状态**　WM1 已通过本地验收，WM2–WM6 待实施。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
+**状态**　WM1、WM2 已通过本地验收，WM3–WM6 待实施。起点为 M7 提交 `5f13b3f92`。资源格式、点位样例、坐标公式和输入规则以[大地图绘制设计](world-map.md)为准。下文 `WT/` 代表 `projects/world-travel/`，其余路径相对仓库根目录。命令从根目录运行，标为新增的文件和测试由对应阶段创建。
 
 | 阶段 | 本阶段交付 | 验收边界 |
 | --- | --- | --- |
@@ -50,16 +50,32 @@
 | --- | --- |
 | [WT/scripts/source-build/build.mjs](../../projects/world-travel/scripts/source-build/build.mjs) | 在固定源码视图中执行提取，向 `hubOptions` 传递结果。首次组装和确定性复建使用相同输入，记录地图统计与大小 |
 | [WT/scripts/test-hub/build.mjs](../../projects/world-travel/scripts/test-hub/build.mjs) | 等待走廊与 M10 场景合并完成，以最终 `fields` 的 ID 过滤。只在完整 WT 的 Settings 安装路径接入 |
-| `WT/scripts/test-hub/world-map-content.mjs`、[settings-content.mjs](../../projects/world-travel/scripts/test-hub/settings-content.mjs) | 安装 `struct.AdventureWorldMapPlan/default` 和 `resource.WorldMap`。让 `verifyTravelSettings` 从发布内容复核场景集合、引用、尺寸、版本、无冗余条目，复用 [verifyInstalledHub](../../projects/world-travel/scripts/test-hub/verify.mjs) 调用链 |
+| [world-map-content.mjs](../../projects/world-travel/scripts/test-hub/world-map-content.mjs)、[settings-content.mjs](../../projects/world-travel/scripts/test-hub/settings-content.mjs) | 安装 `struct.AdventureWorldMapPlan/default` 和 `resource.WorldMap`。让 `verifyTravelSettings` 从发布内容复核场景集合、引用、尺寸、版本、无冗余条目，由 [verifyInstalledHub](../../projects/world-travel/scripts/test-hub/verify.mjs) 传入源数据并汇总统计 |
 | [tools/verification/compare-original-game.mjs](../../tools/verification/compare-original-game.mjs) | 先验证当前完整包，仅在生成冻结版对照内容时去掉导航记录及专属资源。保留原有 123 张历史场景和 271 张当前场景的对照规则 |
-| 新增 `WT/test/world-map-package.test.mjs` | 对实际发布目录校验内容与离线索引，用内存副本构造丢条目、错摘要、越界点位和错误版本等反例，核对 BB 隔离 |
+| [world-map-package.test.mjs](../../projects/world-travel/test/world-map-package.test.mjs) | 对实际发布目录校验内容与离线索引，用内存副本构造丢条目、错摘要、越界点位和错误版本等反例，核对 BB 隔离 |
 
 **验收**
 
-- [ ] 依次执行 `npm run build:framework`、`npm run build`、`npm run pwa:verify` 和 `node --test projects/world-travel/test/world-map-package.test.mjs`。全量 WT 两次组包摘要一致，通过原有内容、场景与安装预算校验。
-- [ ] 从安装内容独立读取导航记录及每个引用的 PNG，确认九个图片键和一条记录均可解析，实际尺寸、MIME、SHA-256 和 WM1 结果一致。按 `struct.AdventureFieldPlan` 的正式场景重算交集，不把 `bootstrap` 计入场景数。负例均被校验器拒绝。
-- [ ] 记录索引和资源包的字节增量。新资源不进入 `resource.Map`。WT 和 BB 各三个子系统，BB 无导航记录、位图或导航组件，历史包仍为两个子系统。
-- [ ] 运行 `node tools/verification/compare-original-game.mjs` 与 `node --test tests/delivery/travel-cache.test.mjs`。检查[快速构建缓存](../../tools/pwa/travel-cache.mjs)和[源码视图](../../projects/world-travel/scripts/source-build/source-view.mjs)已覆盖新文件。打开导航的游戏内离线测试留到 WM4。
+- [x] 依次执行 `npm run build:framework`、`npm run build`、`npm run pwa:verify` 和 `node --test projects/world-travel/test/world-map-package.test.mjs`。全量 WT 两次组包摘要一致，通过原有内容、场景与安装预算校验。
+- [x] 从安装内容独立读取导航记录及每个引用的 PNG，确认九个图片键和一条记录均可解析，实际尺寸、MIME、SHA-256 和 WM1 结果一致。按 `struct.AdventureFieldPlan` 的正式场景重算交集，不把 `bootstrap` 计入场景数。负例均被校验器拒绝。
+- [x] 记录索引和资源包的字节增量。新资源不进入 `resource.Map`。WT 和 BB 各三个子系统，BB 无导航记录、位图或导航组件，历史包仍为两个子系统。
+- [x] 运行 `node tools/verification/compare-original-game.mjs` 与 `node --test tests/delivery/travel-cache.test.mjs`。检查[快速构建缓存](../../tools/pwa/travel-cache.mjs)和[源码视图](../../projects/world-travel/scripts/source-build/source-view.mjs)已覆盖新文件。打开导航的游戏内离线测试留到 WM4。
+
+**WM2 实测记录**　2026-12-27，`e0a6fb018` 上的工作区。沿用 WM1 的 Windows、Node.js、Python 和固定解析器，框架为 `64631a656ef753f27937b089770906d1a926bec0`。按上述顺序完成框架构建、双产品构建、PWA 复验和安装包专项测试。WT 的 content、stages 命中已校验的本机缓存，四张大地图从本轮隔离源码视图和 CMS079 重新提取。两次组装的 WT 安装内容 SHA-256 均为 `df2f7056f2c2976fec624982ce527da4da8cabe10ba84422ff259943d41831d4`。
+
+| WT 统计 | [M7 基线](../acceptance/evidence/game-flow-m7.md) | WM2 | 增量 |
+| --- | ---: | ---: | ---: |
+| 内容条目 | 12,363 | 12,373 | 10 |
+| 离线索引字节 | 4,001,088 | 4,004,417 | 3,329 |
+| 资源包字节 | 333,559,231 | 334,635,403 | 1,076,172 |
+
+WT 包为 `loomrealm-pwa-v2-ce95535e8bcaf3a0d5aa4918d7a6bfe969926e6fea9d4a460cb889fe1e60b797`。新增的 13,217 字节描述和 1,062,955 字节 PNG 正好对应资源包增量。与构建前保留的 M7 索引比对，原有内容条目和三个执行模块的摘要不变。BB 包标识及索引与 M7 一致，索引仍为 853,875 字节，资源包仍为 80,317,002 字节。
+
+- [安装包专项](../../projects/world-travel/test/world-map-package.test.mjs) 13/13。直接读取两个已封装的离线发布目录，复核每个 PNG 与 [WM1 像素基准](../../projects/world-travel/test/world-map-frames.mjs)，按正式场景检查 144 个点位、237 张匹配场景和 12 张跨图场景。11 个内存负例均被拒绝，未写入实际安装包。
+- `node tools/verification/compare-original-game.mjs` 通过。先验证当前包的全部导航内容，再从对照副本移除导航专属条目。历史包两个子系统、123 张场景，无导航资源。271 张当前场景均完成数据对照，浏览器冻结版 7 步、当前版 10 步通过。
+- `node --test tests/delivery/travel-cache.test.mjs` 3/3。已检查隔离源码视图包含提取器、地图数据模块及 Tab 清单。缓存回归覆盖三者的变更。额外回归中 WM1 专项 17/17、`npm run test:migration` 222/222、`node --test projects/world-travel/test/game-menu.browser.test.mjs` 1/1。以上测试均无失败、取消或跳过。
+
+WM2 已验证从离线发布文件读取内容。游戏中仍显示原有区域名占位，首次断网看图留到 WM4。
 
 ## WM3　独立静态绘制组件
 

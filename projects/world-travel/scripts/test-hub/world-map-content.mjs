@@ -5,9 +5,12 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {mapTabs} from '../../systems/game-settings/map-router/map-tabs.mjs';
+import {installedStage} from '../m10/scope.mjs';
 
 const regionIds = mapTabs.map(tab => tab.id);
 const namespace = 'resource.WorldMap';
+export const worldMapNamespace = 'struct.AdventureWorldMapPlan';
+export const isWorldMapEntry = entry => entry.namespace === worldMapNamespace || entry.namespace === namespace;
 
 // The source builder supplies the reviewed parser view. Neither this step nor
 // the pure filtering step below needs an installed product or a running game.
@@ -28,14 +31,18 @@ function vector(value, label) {
   return [...value];
 }
 
-function collectFrame(frame, key, entries) {
-  assert.ok(frame?.png, 'Missing canvas ' + key);
-  const {width, height, png} = frame;
-  const bytes = Buffer.from(png, 'base64');
+function checkPng(bytes, key, width, height) {
   assert.ok(bytes.length >= 33 && bytes.toString('hex', 0, 8) === '89504e470d0a1a0a' &&
     bytes.toString('ascii', 12, 16) === 'IHDR' && width > 0 && height > 0 &&
     bytes.readUInt32BE(16) === width && bytes.readUInt32BE(20) === height,
     'Invalid PNG dimensions for ' + key);
+  return 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+}
+
+function collectFrame(frame, key, entries) {
+  assert.ok(frame?.png, 'Missing canvas ' + key);
+  const {width, height, png} = frame;
+  const contentVersion = checkPng(Buffer.from(png, 'base64'), key, width, height);
   // CMS079 curPos has four different origins but byte-identical PNGs.
   if (entries.has(key)) {
     assert.ok(entries.get(key).body === png, 'Conflicting world map image ' + key);
@@ -43,7 +50,6 @@ function collectFrame(frame, key, entries) {
     entries.set(key, {databasePath: 'adventure', kind: 'resource', namespace, key,
       mime: 'image/png', encoding: 'base64', body: png});
   }
-  const contentVersion = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
   return {width, height, origin: vector(frame.origin, key), resource: {namespace, key, contentVersion}};
 }
 
@@ -109,4 +115,71 @@ export function buildWorldMapContent(source, fieldIds) {
   };
   const resources = [...entries.keys()].sort().map(key => entries.get(key));
   return {plan: {version: 1, regions, mapImage, curPos}, resources, report};
+}
+
+// Restaging and the historical comparison can verify the installed records
+// without the WZ checkout. A source build also checks the complete projection.
+export function verifyWorldMapContent(content, source) {
+  const keys = content.filter(e => e.namespace === 'struct.AdventureFieldPlan').map(e => e.key);
+  const stage = installedStage(keys);
+  const fields = new Set(keys.filter(key => key !== 'bootstrap').map(key => key.slice(3)));
+  const records = content.filter(e => e.namespace === worldMapNamespace);
+  assert.equal(records.length, 1, 'Expected one world map plan');
+  const {body, ...meta} = records[0];
+  assert.deepEqual(meta, {databasePath: 'adventure', kind: 'record', namespace: worldMapNamespace,
+    key: 'default', mime: 'application/json; charset=utf-8', encoding: 'base64'});
+  const bytes = Buffer.from(body, 'base64');
+  const plan = JSON.parse(bytes);
+  assert.equal(plan.version, 1, 'Unknown world map plan version');
+  assert.deepEqual(Object.keys(plan.regions), regionIds);
+
+  const images = new Map();
+  let pngBytes = 0;
+  for (const entry of content.filter(e => e.namespace === namespace)) {
+    const {key, body, ...imageMeta} = entry;
+    assert.deepEqual(imageMeta, {databasePath: 'adventure', kind: 'resource', namespace,
+      mime: 'image/png', encoding: 'base64'});
+    assert.ok(!images.has(key), 'Duplicate world map image ' + key);
+    const png = Buffer.from(body, 'base64');
+    pngBytes += png.length;
+    images.set(key, png);
+  }
+  const used = new Set();
+  function checkFrame(frame, key, width, height, origin, delayMs) {
+    const png = images.get(key);
+    assert.ok(png, 'Missing world map image ' + key);
+    const contentVersion = checkPng(png, key, width, height);
+    const expected = {width, height, origin, resource: {namespace, key, contentVersion}};
+    if (delayMs !== undefined) expected.delayMs = delayMs;
+    assert.deepEqual(frame, expected, 'Invalid world map frame ' + key);
+    used.add(key);
+  }
+  assert.equal(plan.mapImage.length, 4);
+  assert.equal(plan.curPos.length, 4);
+  for (const [i, size] of [20, 14, 20, 13].entries()) {
+    const offset = [9, 6, 9, 6][i];
+    checkFrame(plan.mapImage[i], 'mapImage/' + i, size, size, [offset, offset]);
+    checkFrame(plan.curPos[i], 'curPos/0', 17, 35, [9, 42 - i * 2], 180);
+  }
+  const matched = new Set(), counts = {};
+  for (const id of regionIds) {
+    const {background, spots} = plan.regions[id];
+    checkFrame(background, id + '/base', 640, 470, [320, 235]);
+    // Reuse the coordinate, ordering and ownership checks. A second
+    // intersection must not remove or normalize any published field ID.
+    const raw = spots.map(spot => ({...spot, mapNo: spot.mapIds.map(Number)}));
+    const filtered = filterSpots(id, raw, background, plan.mapImage, fields);
+    assert.deepEqual(spots, filtered.spots, 'Invalid world map field membership in ' + id);
+    for (const spot of spots) for (const field of spot.mapIds) matched.add(field);
+    counts[id] = spots.length;
+  }
+  assert.equal(images.size, used.size, 'Unreferenced world map image');
+  if (stage === 4) {
+    assert.deepEqual(Object.values(counts), [38, 72, 12, 22]);
+    assert.equal(matched.size, 237);
+  }
+  const expected = source && buildWorldMapContent(source, fields);
+  if (expected) assert.deepEqual(plan, expected.plan, 'World map does not match CMS079 and installed fields');
+  return {planBytes: bytes.length, images: images.size, pngBytes, spots: counts, matched: matched.size,
+    ...(expected && {coverage: expected.report})};
 }

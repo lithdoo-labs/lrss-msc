@@ -5,6 +5,7 @@ import {idleActor, skill} from '../../../shared/avatar-presets/preview.mjs';
 import {equipmentReference, sha256} from '../../../shared/avatar-presets/content.mjs';
 import {bundleExecutableSource, assertExecutableGraph} from '../pwa/build-installation-bundle.mjs';
 import {settings} from '../../systems/game-settings/settings.mjs';
+import {worldMapNamespace, verifyWorldMapContent} from './world-map-content.mjs';
 import {collectRenderResources} from '../../../../src/presentation/rendering/render-preparation.mjs';
 
 const key = 'game-settings';
@@ -25,7 +26,7 @@ async function compile(root) {
 
 // Only the full hub owns a dressed brawler and form skills. Leave historical
 // fixture manifests and hosts without the settings launch parameter unchanged.
-export async function installTravelSettings(payload, root, hub, {icons, dragon, mages}, record) {
+export async function installTravelSettings(payload, root, hub, {icons, dragon, mages}, record, worldMap) {
   const game = JSON.parse(payload.gameEntryText), launch = JSON.parse(payload.launchManifestText);
   game.initial.input = {...game.initial.input, settings: true};
   game.subsystems.push({key});
@@ -63,6 +64,8 @@ export async function installTravelSettings(payload, root, hub, {icons, dragon, 
   const preview = {brawler: {actor, equipment: equipmentReference('brawler', avatar, {...locomotionActions, sit:'sit'}), forms: config.forms, skills}, 'dragon-knight': dragon.preview, ...mages.preview};
   const presets = {'dragon-knight':dragon.dragon, ...mages.presets};
   add(record(settings.namespace, 'preview', preview));
+  add(record(worldMapNamespace, 'default', worldMap.plan));
+  for (const image of worldMap.resources) add(image);
   for (const [id,preset] of Object.entries(presets)) add(record(settings.namespace, id, preset));
   const assets = new Map([...dragon.resources, ...mages.resources].map(e => [e.namespace + '/' + e.key, e]));
   for (const {resource} of collectRenderResources([presets, preview])) {
@@ -89,7 +92,8 @@ export async function installTravelSettings(payload, root, hub, {icons, dragon, 
     a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 }
 
-export async function verifyTravelSettings(payload, root) {
+export async function verifyTravelSettings(payload, root, worldMapSource) {
+  const worldMap = verifyWorldMapContent(payload.content, worldMapSource);
   const game = JSON.parse(payload.gameEntryText), launch = JSON.parse(payload.launchManifestText);
   assert.equal(game.initial.input.settings, true);
   assert.deepEqual(game.subsystems.filter(s => s.key === key), [{key}]);
@@ -122,4 +126,5 @@ export async function verifyTravelSettings(payload, root) {
     const ref = index.get(resource.namespace + '/' + resource.key);
     assert.equal(version(Buffer.from(ref.body, 'base64')), resource.contentVersion);
   }
+  return worldMap;
 }
