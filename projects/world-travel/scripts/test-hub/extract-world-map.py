@@ -1,0 +1,71 @@
+"""Read only the Travel navigation regions and their shared CMS079 markers."""
+import base64
+import json
+import sys
+from contextlib import closing
+from hashlib import file_digest
+from io import BytesIO
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/wz_fsdb"))
+import convert_cms as cms
+from canvas_scale import decode_scaled_canvas
+
+
+def required(root, path):
+    node = root.get(path)
+    if node is None:
+        raise ValueError(f"Missing {root.name}/{path}")
+    return node
+
+
+def numbered(root):
+    return sorted(root.children(), key=lambda child: int(child.name))
+
+
+def canvas(root, path):
+    node = required(root, path)
+    if not isinstance(node, cms.WzCanvasProperty) or not node.has_pixels():
+        raise ValueError(f"Missing canvas {root.name}/{path}")
+    image = decode_scaled_canvas(node, cms.decode_canvas, region=cms.REGION).convert("RGBA")
+    data = BytesIO()
+    image.save(data, format="PNG")
+    return dict(width=image.width, height=image.height, origin=required(node, "origin").value,
+                png=base64.b64encode(data.getvalue()).decode("ascii"))
+
+
+def region(root):
+    spots = []
+    for node in numbered(required(root, "MapList")):
+        spots.append(dict(id=node.name, type=required(node, "type").value,
+                          position=required(node, "spot").value,
+                          mapNo=[n.value for n in numbered(required(node, "mapNo"))]))
+    return dict(background=canvas(root, "BaseImg/0"), spots=spots)
+
+
+def extract(parser, wz, out, region_ids):
+    cms.load_dependencies(parser)
+    manifest = json.loads((wz / "manifest.json").read_text(encoding="utf8"))
+    if manifest["dataset"] != "CMS079":
+        raise ValueError("Expected CMS079 archives")
+    archive, = (item for item in manifest["archives"] if item["path"] == "Map.wz")
+    with (wz / "Map.wz").open("rb") as stream:
+        if file_digest(stream, "sha256").hexdigest() != archive["sha256"]:
+            raise ValueError("Unexpected archive Map.wz")
+
+    with closing(cms.open_package(wz, "Map.wz")) as package:
+        images = dict(package.root.walk_images())
+        regions = {key: region(images[f"WorldMap/{key}.img"].parse()) for key in region_ids}
+        helper = required(images["MapHelper.img"].parse(), "worldMap")
+        icons = [canvas(helper, f"mapImage/{i}") for i in range(4)]
+        markers = [dict(canvas(helper, f"curPos/{i}"), delayMs=required(helper, f"curPos/{i}/delay").value)
+                   for i in range(4)]
+
+    # Keep all four independent marker frames until their images are compared.
+    source = dict(regions=regions, mapImage=icons, curPos=markers)
+    (out / "world-map.json").write_bytes(json.dumps(source, separators=(",", ":")).encode("utf8"))
+
+
+if __name__ == "__main__":
+    extract(*map(Path, sys.argv[1:4]), sys.argv[4:])

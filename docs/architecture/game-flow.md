@@ -111,4 +111,6 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 | 3 | 时间塔最底层 | `WorldMap031` |
 | 4 | 水下世界 | `WorldMap040` |
 
-本期按 [WT M10.4 场景范围](../../projects/world-travel/scripts/m10/scope.mjs)与 CMS079 点位核对结果固定这四项。271 张场景中 237 张能直接匹配区域，34 张没有直接点位。时间塔最底层与时间停止之湖平级。不显示世界总览、废矿区、自由市场或无匹配区域。每次先选冰峰雪域，内容区仅显示选中名称。暂不读取 WorldMap 图像、不创建地图 Canvas、不做自动定位、地图绘制、旅游、传送或动态生成标签。
+M7 按 [WT M10.4 场景范围](../../projects/world-travel/scripts/m10/scope.mjs)与 CMS079 点位核对结果固定这四项。271 张场景中 237 张能直接匹配区域，34 张没有直接点位。时间塔最底层与时间停止之湖平级。世界总览、废矿区、自由市场和无匹配区域不单设 Tab。每次先选冰峰雪域，M7 的内容区仅显示选中名称。
+
+后续绘制沿用此调用栈和输入协议。四张底图、点位过滤和当前位置标记见[大地图绘制设计](world-map.md)，各阶段代码清单和验收条件见 [WM1–WM6 实施计划](world-map-plan.md)。
