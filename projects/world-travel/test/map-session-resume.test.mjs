@@ -267,6 +267,50 @@ test('invalid calls leave the existing world and current binding untouched', asy
   await h.assertDisposed();
 });
 
+test('resume masks inherited states and repeats but accepts a genuine first down', async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  openContactGate(h);
+  h.clock.advance(60);
+  const before = await h.pause(first);
+  const second = await h.enter(resume);
+  const down = ['right', 'south', 'east', 'leftBumper', 'rightBumper', 'start'];
+  h.eventsHarness.dispatch('controls.state', 'input.state', {down});
+  for (const button of down) {
+    h.eventsHarness.dispatch('controls.event', 'input.event', {action: 'down', button, repeat: true});
+  }
+  h.clock.advance(100);
+  const still = mapFrameSnapshot(second.frame);
+  assert.equal(still.elapsedMs, before.elapsedMs + 100);
+  assert.equal(still.movement.worldX, before.movement.worldX);
+  assert.equal(still.movement.worldY, before.movement.worldY);
+  assert.deepEqual(still.effects, before.effects);
+  assert.deepEqual(still.reuse, before.reuse);
+  h.eventsHarness.dispatch('controls.state', 'input.state', {down: []});
+  await h.pause(second);
+  const third = await h.enter(resume);
+  h.press('south');
+  h.clock.advance(20);
+  assert.ok(mapFrameSnapshot(third.frame).movement.velocityY < 0);
+  third.frame.abort();
+  assert.equal((await third.outcome).type, 'cancelled');
+  await h.assertDisposed();
+});
+
+test('a malformed resume cannot publish or persist saved settings', async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  openContactGate(h);
+  await h.pause(first);
+  const launcherDomain = h.domains.find(d => d.initialState.roots[0].key === launcher.targetKey);
+  const emit = t.mock.method(launcherDomain, 'emit');
+  const second = h.call({...resume, settings: {values: {loadout: 'brawler', speed: 999, jump: 100}}});
+  assert.equal((await second.outcome).type, 'failed');
+  assert.equal(emit.mock.callCount(), 0);
+  assert.equal(mapFrameSnapshot(second.frame), null);
+  await h.assertDisposed();
+});
+
 test('late controls and launcher callbacks cannot pause a later Frame or overwrite saved values', async t => {
   const h = harness(t);
   const first = await h.enter();

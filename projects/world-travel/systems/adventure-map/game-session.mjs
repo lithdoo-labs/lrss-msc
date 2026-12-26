@@ -43,7 +43,8 @@ export function createGameSession(scope, initialize) {
     const key = frame.params?.key;
     const initial = key === undefined || key === 'initial';
     const resume = key === 'resume';
-    if (!((initial && phase === 'new') || (resume && phase === 'paused'))) {
+    const allowed = (initial && phase === 'new') || (resume && phase === 'paused');
+    if (!allowed) {
       return failed({code: 'ADVENTURE_MAP_INVALID_STATE', message: 'Unexpected map call in ' + phase});
     }
     const binding = {frame, exit: Promise.withResolvers(), done: Promise.withResolvers()};
@@ -61,6 +62,7 @@ export function createGameSession(scope, initialize) {
       }
       if (lifetime.signal.aborted) return cancelled();
       if (failure) return failure;
+      // Finish applying a saved configuration before accepting any input.
       world.attach(frame, resume);
       phase = 'running';
       const outcome = await binding.exit.promise;

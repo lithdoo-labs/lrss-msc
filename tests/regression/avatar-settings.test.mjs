@@ -44,7 +44,7 @@ test('Travel forwards only fresh navigation events and accepts saves from its ow
       return {emit: event => sent.push(event), close: () => { closed = true; }};
     },
   };
-  const params = createSettings().panel('910000000');
+  const params = {key: 'game-setting', ...createSettings().panel('910000000')};
   const result = travelSubsystem(scope).frame({params, signal: new AbortController().signal});
   await Promise.resolve();
   assert.equal(root.tag, 'wt-settings');
@@ -62,7 +62,7 @@ test('Travel forwards only fresh navigation events and accepts saves from its ow
   save('other', params.values);
   save(root.key, {...choice, balrogCount: 4});
   save(root.key, choice);
-  assert.deepEqual(await result, {type: 'completed', value: choice});
+  assert.deepEqual(await result, {type: 'completed', value: {key: 'save', values: choice}});
   assert.ok(closed);
   assert.equal(handlers.size, 0);
 });
@@ -72,7 +72,7 @@ test('Travel publishes saved movement through the Avatar only after market arriv
   const controller = new AbortController();
   const source = {subsystemKey: 'adventure-map', targetKey: 'settings-launcher'};
   const sent = [], calls = [];
-  let receive, resets = 0, closed = 0, playable = false, map = '910000000';
+  let receive, closed = 0, map = '910000000';
   const scope = {
     presentationEvents: {createListener: () => ({on(channel, listener) {
       assert.equal(channel, travel.channel);
@@ -83,36 +83,32 @@ test('Travel publishes saved movement through the Avatar only after market arriv
       return {emit: event => sent.push(event), close() { closed++; }};
     },
   };
-  const frame = {signal: controller.signal, call(key, params) {
-    assert.equal(key, 'game-settings');
-    const call = Promise.withResolvers();
-    calls.push({...call, params});
-    return call.promise;
-  }};
+  const frame = () => ({signal: new AbortController().signal});
+  const resume = values => menu.resume({...frame(), params: {key: 'resume',
+    ...(values ? {settings: {values}} : {})}});
   const installed = [];
-  const menu = mountTravelSettings(scope, frame, handler, {
+  const menu = mountTravelSettings(scope, frame(), handler, {
     loadoutFor: id => ({equipment:{id,revision:'eq'},skills:{id,revision:'skills'}}),
     install: role => installed.push(role.equipment.id),
-    mapId: () => map, canOpen: () => playable, resetInput: () => resets++,
+    mapId: () => map, signal: controller.signal, requestMenu: entry => calls.push(entry),
   });
   const restored = menu.restore();
   receive({name: 'settings.loaded', source, data: {values: {loadout: 'dragon-knight', speed: 110, jump: 124}}});
   await restored;
   menu.arrived();
   assert.deepEqual(handler.avatar.configuration.attributes, {speed: 110, jump: 100});
-  await menu.open();
-  assert.equal(calls.length, 0);
   map = '200000000';
-  playable = true;
-  const editing = menu.open();
-  assert.ok(menu.paused);
-  await menu.open();
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].params.market, false);
-  calls[0].resolve({type: 'completed', value: choice});
-  await editing;
-  assert.equal(menu.paused, false);
-  assert.equal(resets, 2);
+  const old = receive;
+  receive({name: 'settings.open', source});
+  assert.deepEqual(calls, ['launcher']);
+  assert.equal(menu.snapshot().market, false);
+  menu.unbind();
+  resume(choice);
+  old({name: 'settings.open', source});
+  old({name: 'settings.loaded', source, data: {values: {speed: 100}}});
+  assert.deepEqual(calls, ['launcher']);
+  assert.deepEqual(menu.snapshot().values, choice);
+  assert.equal(menu.snapshot().active.speed, 110);
   assert.deepEqual(sent, [{targetKey: 'settings-launcher', name: 'settings.persist', data: {values: choice}}]);
   menu.arrived();
   assert.equal(handler.movementConfiguration({walkSpeed: 125, jumpSpeed: 555}).walkSpeed, 137.5);
@@ -122,17 +118,49 @@ test('Travel publishes saved movement through the Avatar only after market arriv
   assert.deepEqual(installed, ['dragon-knight', 'brawler']);
   assert.equal(handler.avatar.configuration.skills.id, 'brawler');
   const before = handler.avatar.configuration;
-  const cancelled = menu.open();
-  calls[1].resolve({type: 'cancelled'});
-  await cancelled;
+  menu.unbind();
+  resume();
+  assert.equal(sent.length, 1, 'cancel must not persist');
   assert.equal(handler.avatar.configuration, before);
-  const late = menu.open();
-  controller.abort();
+  menu.unbind();
+  resume(choice);
+  assert.equal(sent.length, 1, 'unchanged save must not persist');
+  assert.equal(handler.avatar.configuration, before);
+  menu.unbind();
+  resume({...choice, speed: 100});
+  assert.equal(handler.avatar.configuration.attributes.speed, 100);
+  assert.equal(sent.length, 2);
   menu.close();
-  calls[2].resolve({type: 'completed', value: {...choice, speed: 100}});
-  await late;
-  assert.equal(sent.length, 1);
-  assert.equal(closed, 2);
-  assert.equal(handler.avatar.configuration, before);
+  receive({name: 'settings.open', source});
+  assert.deepEqual(calls, ['launcher']);
+  assert.equal(closed, 6);
   handler.close(0);
+});
+
+test('WT form adapts save and user cancel while preserving framework abort and ignoring late saves', async () => {
+  const handlers = new Map();
+  const scope = {
+    presentationEvents: {createListener: () => ({
+      on: (key, listener) => handlers.set(key, listener),
+      close() {},
+    })},
+    content: {async record() { return {value: {}}; }},
+    createRenderDomain() { return {close() {}}; },
+  };
+  const form = travelSubsystem(scope);
+  const params = {key: 'game-setting', ...createSettings().panel('910000000')};
+  const source = {subsystemKey: 'game-settings', targetKey: 'settings-panel'};
+  const call = signal => form.frame({params, signal});
+  const cancel = call(new AbortController().signal);
+  const previous = handlers.get(travel.channel);
+  previous({name: 'settings.cancel', source});
+  assert.deepEqual(await cancel, {type: 'completed', value: {key: 'cancel'}});
+  const save = call(new AbortController().signal);
+  previous({name: 'settings.save', source, data: {values: params.values}});
+  handlers.get(travel.channel)({name: 'settings.save', source, data: {values: choice}});
+  assert.deepEqual(await save, {type: 'completed', value: {key: 'save', values: choice}});
+  const controller = new AbortController();
+  const aborted = call(controller.signal);
+  controller.abort();
+  assert.deepEqual(await aborted, {type: 'cancelled'});
 });

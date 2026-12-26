@@ -1,6 +1,7 @@
 import {createFeedbackSlots} from '../../../../src/presentation/projection/feedback-slots.mjs';
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {summonTrack, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
+import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
 import {createGameSession} from './game-session.mjs';
 import {createSettings} from '../game-settings/settings.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
@@ -266,12 +267,11 @@ export default defineSubsystem(scope => {
     }
 
     try {
-      if (params?.settings === true) {
+      if (resumable && params.settings === true) {
         menu = mountTravelSettings(scope, session.frame, lrss, {
           mapId: () => activePlan.mapId,
           loadoutFor: id => loadouts[id], install: role => installLoadout(role),
-          canOpen: canPause, resetInput, signal,
-          requestMenu: resumable ? requestMenu : undefined,
+          signal, requestMenu,
         });
         await menu.restore();
         if (signal.aborted) return cancelled();
@@ -880,7 +880,7 @@ export default defineSubsystem(scope => {
       };
 
       const onWallClock = () => {
-        if (!session.running || closed || menu?.paused || fatalCode !== null) return;
+        if (!session.running || closed || fatalCode !== null) return;
         const now = performance.now();
         const elapsed = wallClockLast === null ? WALL_CLOCK_POLL_MS : Math.max(0, now - wallClockLast);
         wallClockLast = now;
@@ -959,29 +959,30 @@ export default defineSubsystem(scope => {
       const admitAvatarSkill=createAvatarSkillAdmission(skillAdmissionHost);
 
       function attach(frame, resume) {
-        if (resume) menu?.bind(frame);
+        if (resume) {
+          if (!menu && frame.params.settings !== undefined) throw new TypeError('Settings unavailable');
+          menu?.resume(frame);
+        }
         if (lrss.maps?.active.npc) npcFrameOwners.set(frame, lrss.maps);
         frameSnapshots.set(frame, snapshot);
         resetInput();
         wallClockHandle = globalThis.setInterval(onWallClock, WALL_CLOCK_POLL_MS);
-        const acceptsInput = () => session.running && session.frame === frame && !menu?.paused;
+        const acceptsInput = () => session.running && session.frame === frame;
+        const input = createSessionInput(resume, down => {
+          heldButtons = down;
+          if (!heldButtons.includes(repeatButton)) repeatButton = null;
+          const nextIntent = movementIntentFromHeldForState(down);
+          if (transition.playable && nextIntent.jump && !movementIntent.jump && !lrss.combat?.stun) jumpLatch = true;
+          movementIntent = nextIntent;
+        });
         consumer = createControlsConsumer(scope.presentationEvents, frame, {
           onState(state) {
-            if (!acceptsInput()) return;
-            applySafely(() => {
-              const down = Array.isArray(state?.down) ? state.down : [];
-              heldButtons = [...down];
-              if (!heldButtons.includes(repeatButton)) repeatButton = null;
-              const nextIntent = movementIntentFromHeldForState(down);
-              if (transition.playable && nextIntent.jump && !movementIntent.jump && !lrss.combat?.stun) jumpLatch = true;
-              movementIntent = nextIntent;
-            });
+            if (acceptsInput()) applySafely(() => input.state(state.down));
           },
           onEvent(event) {
-            if (!acceptsInput()) return;
-            if ((resumable || menu) && event.button === 'start' && event.action === 'down' && !event.repeat) {
-              if (resumable) requestMenu();
-              else void menu.open();
+            if (!acceptsInput() || !input.accept(event)) return;
+            if (event.button === 'start') {
+              if (resumable && event.action === 'down' && !event.repeat) requestMenu();
               return;
             }
             applySafely(() => {

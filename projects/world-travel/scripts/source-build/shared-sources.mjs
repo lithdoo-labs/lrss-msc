@@ -30,7 +30,7 @@ export async function listFiles(repoRoot, directory) {
 export async function collectSharedSources(gameRoot, files) {
   // A stale alias may also be a text file on a checkout with core.symlinks=false.
   // Do not materialize a second instance of a component or of Simulation.
-  for (const shared of ["msc", "src/simulation", "src/presentation", "src/content"]) {
+  for (const shared of ["msc", "src/simulation", "src/presentation", "src/content", "projects/shared/game-flow"]) {
     const root = resolve(gameRoot, "../..", shared);
     for (const name of await listFiles(root, ".")) {
       if (shared === "msc" && !name.startsWith("components/") && !name.startsWith("compat/")) continue;

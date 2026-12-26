@@ -33,6 +33,8 @@ test('migration worker matches the isolated source view and stays within the fro
   assert.deepEqual(await readFile(controls), repositoryBytes(await readFile(resolve(game, CONTROLS_SCRIPT_PATH)), CONTROLS_SCRIPT_PATH));
   const isolated = await bundle(view.directory);
   assert.equal(sha(isolated), sha(after), 'checkout and isolated M8.6 worker must be byte-identical');
+  const base = dir => bundleExecutableSource(dir, resolve(dir, 'systems/base/subsystem.mjs'), 'subsystems/base.mjs');
+  assert.equal(sha(await base(view.directory)), sha(await base(game)), 'isolated Base must include the shared routes and flow');
   // Migration overhead guard, separate from unchanged installer/object limits.
   assert.ok(Buffer.byteLength(after)<=Buffer.byteLength(before)+16*1024,'migration introduced more than 16 KiB of runtime code');
 });

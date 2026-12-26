@@ -17,12 +17,16 @@ async function callChild(frame, {subsystem, params}) {
   }
 }
 
-export async function runGameFlow(scope, frame, routes, reportPageFailure = console.warn) {
-  if (frame.signal.aborted) return cancelled;
-  const controls = scope.createRenderDomain({zIndex: 0, roots: [
+export function mountControls(scope) {
+  return scope.createRenderDomain({zIndex: 0, roots: [
     {key: 'game-controls-input', tag: 'game-controls-input', attrs: {'initial-gamepad-press': 'emit'},
       data: {}, children: []},
   ]});
+}
+
+export async function runGameFlow(scope, frame, routes, reportPageFailure = console.warn) {
+  if (frame.signal.aborted) return cancelled;
+  const controls = mountControls(scope);
   try {
     let current = initialCall(routes, frame.params);
     while (!frame.signal.aborted) {

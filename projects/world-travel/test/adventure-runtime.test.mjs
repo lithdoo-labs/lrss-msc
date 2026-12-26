@@ -622,26 +622,49 @@ function startMapFrame({ content, viewport, events, sessionEvents, domains, fail
   };
 }
 
-test('unkeyed WT still opens settings in the running map Frame', async t => {
+test('two-subsystem packages never request a menu, even on Start', async t => {
   const clock = controlledBusinessClock(t);
-  const h = startMapFrame({params: {settings: true}});
+  const h = startMapFrame();
   t.after(() => h.frame.abort());
-  await waitFor(() => h.domains.some(d => d.initialState.roots[0].key === 'settings-launcher'), 'launcher');
-  h.eventsHarness.dispatch('travel.settings', 'settings.loaded', {values: {}},
-    {subsystemKey: 'adventure-map', targetKey: 'settings-launcher'});
   const domain = await waitFor(h.domain, 'scene');
   openContactGate(h);
-  const call = t.mock.method(h.frame, 'call', async () => ({type: 'cancelled'}));
+  const call = t.mock.method(h.frame, 'call');
   pressDirection(h, 'start');
-  await Promise.resolve();
-  assert.equal(call.mock.callCount(), 1);
-  assert.equal(call.mock.calls[0].arguments[0], 'game-settings');
-  assert.equal(clock.timers, 1);
+  clock.advance(20);
+  assert.equal(call.mock.callCount(), 0);
+  assert.ok(!h.domains.some(d => d.initialState.roots[0].key === 'settings-launcher'));
   assert.equal(domain.closed, false);
   h.frame.abort();
   assert.equal((await h.outcome).type, 'cancelled');
   assert.equal(clock.timers, 0);
   assert.ok(h.domains.every(d => d.closeCount === 1));
+});
+
+test('full WT Base keeps one producer while Start and launcher call the installed form', async () => {
+  const render = createDomainHarness();
+  const frame = createFrame({params: {settings: true, mapStateCache: {maxInactiveMaps: 2}}});
+  const values = {loadout: 'brawler', speed: 100, jump: 100};
+  const settings = {market: false, values, active: values};
+  const context = {mapId: '222010001', settings};
+  const saved = {...values, speed: 110};
+  const calls = [], results = [
+    {key: 'start', context}, {key: 'save', values: saved},
+    {key: 'start', context: {...context, entry: 'launcher'}}, {key: 'cancel'},
+  ];
+  frame.call = async (key, params) => {
+    assert.equal(render.domains.length, 1);
+    assert.equal(render.domains[0].closed, false);
+    calls.push([key, params]);
+    return results.length ? {type: 'completed', value: results.shift()} : {type: 'cancelled'};
+  };
+  assert.deepEqual(await baseSubsystem(render).frame(frame), {type: 'cancelled'});
+  const form = ['game-settings', {key: 'game-setting', ...settings}];
+  assert.deepEqual(calls, [
+    ['adventure-map', {...frame.params, key: 'initial'}], form,
+    ['adventure-map', {key: 'resume', settings: {values: saved}}], form,
+    ['adventure-map', {key: 'resume'}],
+  ]);
+  assert.equal(render.domains[0].closeCount, 1);
 });
 
 async function stationaryContactPlan({singleTarget=false}={}) {

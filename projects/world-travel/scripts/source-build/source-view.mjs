@@ -182,6 +182,10 @@ export async function planSourceView(repoRoot, { content } = {}) {
   }
   for (const path of pinned.keys()) if (!files.has(path)) await put(path);
 
+  return { files, formalFiles, reviewed, extended, overlay, fromCommit, formalIdentity: identity, stamp: sourceViewStamp(files, formalFiles) };
+}
+
+export function sourceViewStamp(files, formalFiles) {
   const stamp = createHash("sha256");
   for (const path of [...files.keys()].sort(compareCodePoints)) {
     stamp.update(path).update("\0").update(sha256Hex(files.get(path))).update("\n");
@@ -189,7 +193,7 @@ export async function planSourceView(repoRoot, { content } = {}) {
   for (const name of [...formalFiles.keys()].sort(compareCodePoints)) {
     stamp.update("formal/[FSDB]adventure/").update(name).update("\0").update(sha256Hex(formalFiles.get(name))).update("\n");
   }
-  return { files, formalFiles, reviewed, extended, overlay, fromCommit, formalIdentity: identity, stamp: stamp.digest("hex") };
+  return stamp.digest("hex");
 }
 
 async function writeTree(root, prefix, files, concurrency = 64) {

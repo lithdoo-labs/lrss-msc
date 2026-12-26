@@ -14,6 +14,21 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   const browser = await launchChromium();
   t.after(() => browser.close());
   const page = await browser.newPage({viewport: {width: 1000, height: 700}});
+  // Observe the pinned renderer's actual authority snapshots without changing
+  // the session, installation or worker executables.
+  await page.addInitScript(() => {
+    window.frameStacks = [];
+    const start = MessagePort.prototype.start;
+    MessagePort.prototype.start = function() {
+      this.addEventListener('message', ({data}) => {
+        if (typeof data !== 'string' || !data.includes('"dataAuthorities"')) return;
+        const message = JSON.parse(data);
+        const snapshot = (message.params ?? message.result)?.snapshot;
+        if (snapshot?.stack) window.frameStacks.push(snapshot.stack);
+      });
+      return start.call(this);
+    };
+  });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => {
@@ -34,6 +49,11 @@ test('installed Travel pauses for Start, equips five roles only in the market an
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     }
   }, i);
+  const hold = (indices, pressed) => page.evaluate(async ({indices, pressed}) => {
+    const buttons = navigator.getGamepads()[0].buttons;
+    for (const i of indices) Object.assign(buttons[i], {pressed, touched: pressed, value: Number(pressed)});
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  }, {indices, pressed});
   const open = async () => {
     await page.locator('wt-settings-launcher button').click();
     await panel.locator('dialog[open]').waitFor();
@@ -84,10 +104,37 @@ test('installed Travel pauses for Start, equips five roles only in the market an
   await panel.waitFor({state: 'detached'});
   await action('stand2');
   await ready(market);
+  const stacks = await page.evaluate(() => window.frameStacks);
+  const changes = stacks.filter((stack, i) => stack.length && stack.at(-1).frameId !== stacks[i-1]?.at(-1)?.frameId);
+  assert.deepEqual(changes.slice(-5).map(stack => stack.map(frame => frame.subsystemKey)), [
+    ['base', 'adventure-map'], ['base'], ['base', 'game-settings'], ['base'], ['base', 'adventure-map'],
+  ]);
+  assert.ok(stacks.every(stack => stack.length <= 2));
+  assert.equal(changes.at(-5)[0].frameId, changes.at(-1)[0].frameId);
+  assert.notEqual(changes.at(-5)[1].frameId, changes.at(-1)[1].frameId);
   await open();
   assert.deepEqual(await state(), {market: true, active: maximum, values: maximum});
   assert.equal(await panel.locator('header .notice').isVisible(), false);
   await close();
+
+  // Hold Right, South, East and both shoulders across a launcher round trip.
+  // Undo the form navigation from Right before closing with the buttons held.
+  const held = [15, 0, 1, 4, 5];
+  const stationary = await pos();
+  await open();
+  try {
+    await hold(held, true);
+    await page.waitForFunction(() => document.querySelector('wt-settings').values.loadout === 'brawler');
+    await panel.locator('section').first().locator('.prev').click();
+    assert.deepEqual((await state()).values, maximum);
+    await close();
+    await page.waitForTimeout(500);
+    assert.deepEqual(await pos(), stationary);
+    assert.equal(await page.locator('ms-avatar').getAttribute('action'), 'stand2');
+  } finally { await hold(held, false); }
+  const panels = await page.evaluate(() => window.frameStacks.flat()
+    .filter(f => f.subsystemKey === 'game-settings').map(f => f.frameId));
+  assert.equal(new Set(panels).size, 3, 'one settings Frame per Start or launcher click');
 
   for (const [key, pose, id] of [[4,'swingP1',1311003], [5,'burster2',1311001], [1,'rush',1321003], [3,'alert3',1311006]]) {
     await button(key);

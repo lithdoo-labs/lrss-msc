@@ -30,6 +30,10 @@ export function catalogSource(catalog, {compact = false} = {}) {
         const frame = record(value, 'resource,width,height,origin,sourcePath,resolvedPath,sourceDelay,delayProvenance,delayMs');
         if (frame) return frame;
       }
+      if (Object.hasOwn(value, 'sourceName')) {
+        const label = record(value, 'sourceName,sourceFunc,hideName,fontPolicy,sizePx,color,backgroundAlpha,maxCanvas');
+        if (label) return label;
+      }
       return '{'+Object.entries(value).map(([key,child])=>JSON.stringify(key)+':'+encode(child)).join(',')+'}';
     }
     return JSON.stringify(value);

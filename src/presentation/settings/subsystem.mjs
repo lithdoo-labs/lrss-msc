@@ -3,7 +3,8 @@ import {createControlsConsumer} from '@loomrealm-game/common-controls/subsystem'
 
 const targetKey = 'settings-panel';
 
-export function createSettingsSubsystem({tag, channel, namespace, validSettings, fields}, panelFields = () => fields) {
+export function createSettingsSubsystem({tag, channel, namespace, validSettings, fields}, panelFields = () => fields,
+  {save = completed, cancel = cancelled} = {}) {
   return defineSubsystem(scope => ({
     async frame(frame) {
       let listener, controls, domain, finish;
@@ -15,8 +16,8 @@ export function createSettingsSubsystem({tag, channel, namespace, validSettings,
         listener = scope.presentationEvents.createListener({frame, channels: [channel]});
         listener.on(channel, ({name, source, data}) => {
           if (source.subsystemKey !== 'game-settings' || source.targetKey !== targetKey) return;
-          if (name === 'settings.cancel') abort();
-          if (name === 'settings.save' && validSettings(data?.values)) finish(completed(data.values));
+          if (name === 'settings.cancel') finish(cancel());
+          if (name === 'settings.save' && validSettings(data?.values)) finish(save(data.values));
         });
         const {market, values, active} = frame.params;
         let loadouts = null;
