@@ -1,5 +1,6 @@
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {releaseAreas} from './detonation.mjs';
+import {commitStarts} from './spells.mjs';
 import {coreAction} from './core-action.mjs';
 import {encounterFor} from './encounter.mjs';
 import {bodyElapsed, createMonster, stepMonster} from './combat.mjs';
@@ -35,14 +36,17 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
   if (active && !state.mobs.length) {
     state.mobs = slots.map(slot => createMonster(slot, templates[slot.templateId], state.time, event));
   } else {
+    const starts=event.parallel ? [] : null;
     for (const [index, mob] of state.mobs.entries()) {
       if (mob.hidden || mob.retired || state.phase === 'victory') continue;
       const actions = nodes.get(slots[index].bodyKey).data.actions;
       const request = coreAction(field.boss, mob);
       const legacyToken = typeof readyAction === 'string' ? readyAction : readyAction?.ready === true && readyAction.token;
       const canCast = mob.capabilities ? !mob.stopped : !request || (!request.casting && request.token === legacyToken);
-      stepMonster(state,mob,field,actions,player,target,canCast,mob.capabilities ? readyAction : request?.name);
+      const reply=readyAction instanceof Map ? readyAction.get(request?.token) : readyAction;
+      stepMonster(state,mob,field,actions,player,target,canCast,mob.capabilities ? reply : request?.name,starts);
     }
+    if (starts?.length) commitStarts(state,field.boss,starts,player);
   }
   controller.afterStep?.(field.boss, state);
   return state;

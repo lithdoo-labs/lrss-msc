@@ -1,4 +1,4 @@
-"""Extract one validation roster only. No unused side or unused binding is installed."""
+"""Extract the public pair or one isolated validation roster."""
 import argparse
 import json
 from pathlib import Path
@@ -27,8 +27,9 @@ def warning(dest, width, height, index):
 
 
 def extract(parser, out, side):
-    tid = {"right": "8510000", "left": "8520000"}[side]
-    result = extract_creatures(parser, out, STUDY, "pianus", [tid, "8510100"])
+    sides = {"right": "8510000", "left": "8520000"}
+    goals = list(sides.values()) if side == "both" else [sides[side]]
+    result = extract_creatures(parser, out, STUDY, "pianus", [*goals, "8510100"])
     dest = out / "content/[FSDB]adventure/[resource]Effect"
     result["marker"] = warning(dest, 160, 106, 0)
     result["lines"] = [warning(dest, width, 10, i+1) for i, width in enumerate([120, 46])]
@@ -39,6 +40,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--parser-root", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--side", required=True, choices=["left", "right"])
+    parser.add_argument("--side", required=True, choices=["left", "right", "both"])
     args = parser.parse_args()
     print(json.dumps(extract(args.parser_root, args.out, args.side), separators=(",", ":")))

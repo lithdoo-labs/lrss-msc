@@ -110,7 +110,7 @@ def extract_creatures(parser, out, study, folder_name, template_ids, *, music=No
                             tracks.append(tracks[0])
                         else:
                             tracks.append(checked_clip(group, ref["effect0"], tid, name+"/effect0/"+n, fx, shared))
-                    extras[name] = extra
+                    extras.setdefault(tid, {})[name] = extra
                 attacks[name] = attack
             clips = {}
             folder = audio_dir / tid

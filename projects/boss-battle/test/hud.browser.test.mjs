@@ -14,9 +14,13 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
     await page.addScriptTag({path: fileURLToPath(new URL('../presentation/boss-hud.browser.js', import.meta.url))});
     const hud = page.locator('bb-altar-status');
     for (const [width, height] of [[280, 640], [320, 568], [390, 844], [640, 360], [844, 390],
-      [640, 480], [1000, 700], [1280, 720], [1920, 1080], [3840, 2160]]) {
+      [596, 370], [640, 480], [768, 768], [820, 430], [1000, 700], [1280, 720], [1920, 1080], [3840, 2160]]) {
       await page.setViewportSize({width, height});
       for (const status of [
+        {phase:'active',parallel:true,stages:1,stage:1,label:'鱼王',elapsed:101,leftHP:96000,leftMax:96000,
+          rightHP:120000,rightMax:120000,leftShield:140,rightShield:141,leftSeconds:12,rightSeconds:11,cleanse:true},
+        {phase:'active',parallel:true,stages:1,stage:1,label:'鱼王',elapsed:166,leftHP:0,leftMax:96000,
+          rightHP:120000,rightMax:120000,rightShield:141,rightSeconds:10},
         {phase:'active',label:'挑战',stages:3,stage:2,elapsed:125,hp:230000,maxHP:230000,cleanse:true},
         {phase:'dying',label:'挑战',stages:3,stage:2,elapsed:132,hp:0,maxHP:230000},
         {phase: 'arms', stage: 0, cleanse: true, count: 5, total: 8},
@@ -28,6 +32,8 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
           host.receiveRenderData({status});
           const panel = host.shadowRoot.querySelector('section');
           const box = panel.getBoundingClientRect();
+          if (status.parallel && box.top<44 && box.right+9>innerWidth-92)
+            throw Error('Pickpocket overlap at '+innerWidth);
           if (status.phase === 'victory' && (Math.abs(box.left + box.width / 2 - innerWidth / 2) > 1 ||
               Math.abs(box.top + box.height / 2 - innerHeight * .32) > 1)) throw Error('victory position');
           host.setAttribute('departing', 'true');
@@ -39,7 +45,7 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
           if (hint.hidden === !!status.cleanse || hint.textContent !== '按 C 键解除异常' ||
               (status.cleanse && (rect.top < box.bottom || rect.bottom > innerHeight || rect.left < 0 || rect.right > innerWidth)))
             throw Error('invalid cleanse prompt');
-          const items = [...panel.querySelectorAll('b,small,output,.track,strong,span')]
+          const items = [...panel.querySelectorAll('b,small,output,.track,strong,span,time')]
             .map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
           return {
             fits: box.left >= 8 && box.right <= innerWidth - 8 && box.top >= 0 && box.bottom <= innerHeight &&
@@ -50,7 +56,7 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
             visible: items.length,
           };
         }, status);
-        assert.deepEqual(outcome, {fits: true, overlap: false, passthrough: true, visible: status.phase === 'victory' ? 3 : 4},
+        assert.deepEqual(outcome, {fits: true, overlap: false, passthrough: true, visible: status.parallel ? 9 : status.phase === 'victory' ? 3 : 4},
           width + 'x' + height + ' ' + status.phase);
       }
     }

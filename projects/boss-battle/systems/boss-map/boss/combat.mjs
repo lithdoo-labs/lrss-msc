@@ -115,7 +115,7 @@ function stepBall(m, attack, player) {
   } else m.ball = step * ball.age / 20 >= attack.range.r ? null : ball;
 }
 
-export function stepMonster(state, m, field, actions, movement, target, canCast = true, preparedName) {
+export function stepMonster(state, m, field, actions, movement, target, canCast = true, preparedName, starts) {
   if (m.retired || m.hidden) return;
   const {info, attacks, geometry, idle} = field.boss.templates[m.templateId];
   const clip = () => actions[m.action] ?? field.boss.templates[m.templateId].poseTiming?.[m.action] ??
@@ -183,10 +183,21 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
       if (m.action !== moving) setAction(m, moving);
     }
     if (canCast && !m.airborne && m.capabilities?.cast !== false && !m.ball && !m.impact && !m.pendingSpell && state.time >= m.readyAt) {
+      if (starts && m.capabilities.goal) {
+        starts.push({mob:m,reply:preparedName,commit() {
+          startAction(state,m,field,player,movement,preparedName);
+          refreshBody(m,clip(),geometry);
+        }});
+        return;
+      }
       startAction(state, m, field, player, movement, preparedName);
     }
   }
-  m.frameIndex = seekClipPresentation(clip(), bodyElapsed(m, clip())).frameIndex;
+  refreshBody(m,clip(),geometry);
+}
+
+function refreshBody(m,clip,geometry) {
+  m.frameIndex = seekClipPresentation(clip, bodyElapsed(m,clip)).frameIndex;
   const frame = geometry[m.action][m.frameIndex];
   m.previousBody = m.body;
   if (m.capabilities && m.body) {

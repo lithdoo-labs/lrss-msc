@@ -55,9 +55,11 @@ export function previewBatch(state,plan,rule,explain,caster,commit=false) {
     usedPoints.add(p.key);
     return true;
   });
+  const candidates=plan.slots.map((s,i)=>i).filter(i=>plan.slots[i].pool===rule.pool &&
+    vacant(state.mobs[i]) && !usedSlots.has(i));
+  if (plan.event?.parallel) candidates.sort((i,j)=>plan.slots[i].key.localeCompare(plan.slots[j].key,'en'));
   for (const templateId of wave) {
-    const index = plan.slots.findIndex((s,i)=>s.pool===rule.pool && s.templateId===templateId &&
-      vacant(state.mobs[i]) && !usedSlots.has(i));
+    const index = candidates.find(i=>plan.slots[i].templateId===templateId && !usedSlots.has(i)) ?? -1;
     const point = points[rows.length];
     if (index<0 || !point) {
       explain?.(index<0?'slots':'points');
@@ -83,6 +85,42 @@ export function previewBatch(state,plan,rule,explain,caster,commit=false) {
     }
   }
   return rows;
+}
+
+// All actors have advanced through the tick before either caster reserves a slot.
+// Compare only ready, still eligible requests. Never rotate on an input or asset failure.
+export function commitStarts(state,plan,starts,player) {
+  const rank=entry=>plan.event.sequence.indexOf(entry.mob.templateId);
+  starts.sort((a,b)=>rank(a)-rank(b));
+  const bids=starts.filter(({mob,reply})=>{
+    const request=mob.preparing;
+    return request?.key && reply?.ready===true && reply.token===request.token &&
+      plan.spells[request.key]?.pool && availableSpells(state,plan,mob,player)
+        .some(s=>s.key===request.key && s.name===request.name);
+  });
+  if (bids.length!==2) {
+    for (const entry of starts) entry.commit();
+    return;
+  }
+  const [first,second]=bids;
+  const rule=plan.spells[first.mob.preparing.key];
+  const other=plan.spells[second.mob.preparing.key];
+  // Both bindings in this pool have the same ten legal points. A non-random preview
+  // accounts for existing reservations without spending a summon draw.
+  const rows=previewBatch(state,plan,rule,null,first.mob);
+  const shadow={mobs:state.mobs.map(m=>m===first.mob ? {...m,pendingSpell:{batch:{rows}}}:m)};
+  let shortage;
+  if (previewBatch(shadow,plan,other,r=>{shortage=r;},second.mob)) {
+    first.commit();
+    second.commit();
+    return;
+  }
+  const [winner,loser]=state.summonPriority===second.mob.templateId ? [second,first] : [first,second];
+  winner.commit();
+  // Revalidate against the winning reservation. planAction can now choose a different group.
+  loser.commit();
+  state.summonPriority=loser.mob.templateId;
+  state.lastContest={at:state.time,winner:winner.mob.templateId,waiting:loser.mob.templateId,reason:shortage};
 }
 
 function spawnReserved(state,plan,parent,batch) {
@@ -169,7 +207,8 @@ export function finishSpells(state, field, player) {
     const show = (kind, lifetime, x = m.worldX, y = m.worldY) => {
       const track = rule.tracks[kind];
       if (!track) return;
-      state.visuals.push({tag: track.tag, x, y, at: now, until: now + (lifetime ?? track.duration),
+      const tag = track.perCaster ? track.tag+':'+m.templateId : track.tag;
+      state.visuals.push({tag, x, y, at: now, until: now + (lifetime ?? track.duration),
         ...(m.capabilities && {source:m.key,serial:m.castSerial}),
         ...(kind === 'mob' ? {owner: m.key} : {})});
     };
@@ -304,7 +343,8 @@ export function projectSpells(state, plan, nodes, add, movement, visual, bodyAtt
     if (!m.zone || !living(m)) continue;
     const attack = plan.templates[m.templateId].attacks[m.zone.name];
     if (!attack.clipped || state.time>=m.zone.at+attack.attackAfter) continue;
-    m.zone.areas.forEach(({rect},i)=>active.set('line:'+i+':'+(rect.right-rect.left),
+    const prefix=plan.event.parallel ? m.templateId+':' : '';
+    m.zone.areas.forEach(({rect},i)=>active.set(prefix+'line:'+i+':'+(rect.right-rect.left),
       {at:m.zone.at,x:(rect.left+rect.right)/2,y:rect.bottom}));
   }
   for (const area of state.pendingAreas ?? []) active.set('area:'+area.sourceOrder,

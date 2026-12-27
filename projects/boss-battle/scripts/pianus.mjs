@@ -20,16 +20,20 @@ const anchor = (layer,platform)=>({layer,platform});
 const order = (id,sourceOrder,depthAnchor)=>mobWorldOrderKey({
   placementId:'boss:'+id+':'+sourceOrder,sourceOrder,depthAnchor});
 
+function participants(side) {
+  return side==='both' ? [sides.right,sides.left] : [sides[side]];
+}
+
 function slots({side}) {
-  const {id,x,platform} = sides[side];
-  return [id,...Array(10).fill(eye)].map((templateId,i)=>{
-    const goal = !i, depthAnchor = goal ? anchor(3,platform) : anchor(4,0);
-    const capabilities = {initial:goal,goal,motion:'fixed',damage:true,contact:true,cast:true,aim:false,control:false};
+  const goals=participants(side);
+  return [...goals,...Array(10).fill({id:eye,x:0})].map(({id,x,platform},i)=>{
+    const goal=id!==eye, depthAnchor=goal ? anchor(3,platform) : anchor(4,0);
+    const capabilities={initial:goal,goal,motion:'fixed',damage:true,contact:true,cast:true,aim:false,control:false};
     if (goal) {
       capabilities.hpDivisor=250;
-      if (side==='right') capabilities.first='attack1';
+      if (id===sides.right.id) capabilities.first='attack1';
     }
-    return {templateId,x,y:138,depthAnchor,orderKey:order(templateId,i,depthAnchor),capabilities,
+    return {templateId:id,x,y:138,depthAnchor,orderKey:order(id,i,depthAnchor),capabilities,
       ...(!goal && {part:'summon',pool:'eye'})};
   });
 }
@@ -49,26 +53,39 @@ export function caveColumns(segments,bounds,x,y,range) {
 }
 
 async function compile({arena,map,placement:{side},slots,parserRoot,gameRoot,damage,resources}) {
-  const {id,x,fh,title}=sides[side], y=138;
-  const origin=map.life.find(m=>String(m.id)===id);
-  assert.deepEqual([origin.x,origin.cy,origin.fh,origin.f],[x,y,fh,0]);
+  const goals=participants(side), sequence=goals.map(g=>g.id);
   const segments=arena.footholdCollisionPlan.segments;
-  assert.equal(footholdYAtX(segments.find(s=>s.id===fh),x),y);
   const data=JSON.parse(execFileSync(process.env.PYTHON ?? 'python',['-B','-X','utf8',
     resolve(projectRoot,'scripts/extract_pianus.py'),'--parser-root',parserRoot,'--out',gameRoot,'--side',side],
     {encoding:'utf8',maxBuffer:8*1024**2}));
-  const {archives,templates:[fish,child],levels,extras:{attack1:extra},marker,lines}=data;
-  assert.deepEqual([fish.templateId,child.templateId,fish.info.skills.length,Object.keys(levels).length],[id,eye,7,7]);
-  assert.deepEqual([fish.info.noFlip,child.info.noFlip,child.info.zigzag,child.actions.stand.length],[1,1,1,4]);
-  assert.deepEqual([extra.effectDistance,extra.effectType,extra.randomPos,extra.tracks.length],[200,1,1,5]);
+  const {archives,templates,levels,extras,marker,lines}=data;
+  const parallel=goals.length===2;
+  assert.deepEqual(templates.map(t=>t.templateId),[...sequence,eye]);
+  assert.equal(Object.keys(levels).length,parallel?12:7);
+  const catalog=catalogOf(data);
+  const base=source=>({source,root:resolve(gameRoot,'pianus',source.templateId),idle:'stand'});
+  const inputs=goals.map(({id,x,fh},i)=>{
+    const y=138,origin=map.life.find(m=>String(m.id)===id);
+    assert.deepEqual([origin.x,origin.cy,origin.fh,origin.f],[x,y,fh,0]);
+    assert.equal(footholdYAtX(segments.find(s=>s.id===fh),x),y);
+    const fish=templates[i], extra=extras[id].attack1;
+    assert.deepEqual([fish.info.noFlip,fish.info.skills.length],[1,7]);
+    assert.deepEqual([extra.effectDistance,extra.effectType,extra.randomPos,extra.tracks.length],[200,1,1,5]);
+    const {attack1,attack2}=fish.attacks;
+    assert.equal(!!attack1.doFirst,id===sides.right.id);
+    attack2.ground=caveColumns(segments,arena.root.data.bounds.sourceBounds,x,y,attack2.range);
+    attack2.clipped=true;
+    const columns=effectColumns(segments.filter(s=>s.x1<s.x2),{left:x,right:x},extra.lt,extra.rb,extra.effectDistance);
+    return {...base(fish),allow:{empty:Array.from({length:9},(_,i)=>'die1/'+i)},
+      onDemand:Object.keys(fish.actions).filter(n=>/^(attack|skill)/.test(n)),
+      additional:{attack1:{after:attack1.effectAfter+extra.delay,tracks:extra.tracks,columns}}};
+  });
+  const child=templates.at(-1);
+  assert.deepEqual([child.info.noFlip,child.info.zigzag,child.actions.stand.length],[1,1,4]);
   assert.deepEqual([child.info.selfDestruction.action,child.info.selfDestruction.hp],[1,5000]);
-  const {attack1,attack2}=fish.attacks;
-  assert.equal(!!attack1.doFirst,side==='right');
-  attack2.ground=caveColumns(segments,arena.root.data.bounds.sourceBounds,x,y,attack2.range);
-  attack2.clipped=true;
-  const widths=new Set(attack2.ground.filter(Boolean).map(a=>a.rect.right-a.rect.left));
-  for (const width of widths) assert.ok(lines.some(f=>f.width===width));
-  for (const slot of slots.slice(1)) slot.capabilities.explosion={threshold:child.info.selfDestruction.hp,
+  child.actions.stand=[0,1,2,3,2,1].map(i=>child.actions.stand[i]);
+  inputs.push({...base(child),allow:{empty:['attack1/12','die1/7','die1/8']}});
+  for (const slot of slots.slice(goals.length)) slot.capabilities.explosion={threshold:child.info.selfDestruction.hp,
     delayMs:500,range:{lt:[-80,-106],rb:[80,0]},marker:[{...marker,delay:500}]};
   for (const [key,rule] of Object.entries(levels)) {
     if (key.startsWith('200/')) Object.assign(rule,{pool:'eye',placement:'spread',points});
@@ -77,18 +94,9 @@ async function compile({arena,map,placement:{side},slots,parserRoot,gameRoot,dam
       Object.assign(rule,{activeMs:12000,restMs:10000});
     }
   }
-  const catalog=catalogOf(data);
-  // Use the same zigzag for body frames, contact and damage geometry.
-  child.actions.stand=[0,1,2,3,2,1].map(i=>child.actions.stand[i]);
-  const base=source=>({source,root:resolve(gameRoot,'pianus',source.templateId),idle:'stand'});
-  const columns=effectColumns(segments.filter(s=>s.x1<s.x2),{left:x,right:x},extra.lt,extra.rb,extra.effectDistance);
-  const inputs=[{...base(fish),allow:{empty:Array.from({length:9},(_,i)=>'die1/'+i)},
-    onDemand:Object.keys(fish.actions).filter(n=>/^(attack|skill)/.test(n)),
-    additional:{attack1:{after:attack1.effectAfter+extra.delay,tracks:extra.tracks,columns}}},
-    {...base(child),allow:{empty:['attack1/12','die1/7','die1/8']}}];
-  const event={kind:'sequence',sequence:[id],side,title,spawnMs:2000,attackIntervalMs:2400,
-    cleanseDelayMs:1000,clearOnStage:true,damagePolicy:'pianus'};
-  await addEncounter(arena,event,inputs,slots,damage,resources,{catalog,levels,first:id,lines:lines.filter(f=>widths.has(f.width))});
+  const event={kind:'sequence',sequence,...(parallel?{parallel:true,title:'鱼王'}:{side,title:goals[0].title}),
+    spawnMs:2000,attackIntervalMs:2400,cleanseDelayMs:1000,clearOnStage:true,damagePolicy:'pianus'};
+  await addEncounter(arena,event,inputs,slots,damage,resources,{catalog,levels,first:sequence[0],lines});
   for (const rule of Object.values(arena.boss.spells)) if (rule.pool) {
     assert.equal(rule.points.length,10);
     assert.deepEqual(rule.points.slice(0,2).map(p=>p.platform),[11,12]);
@@ -98,10 +106,10 @@ async function compile({arena,map,placement:{side},slots,parserRoot,gameRoot,dam
   return archives;
 }
 
-// Only the dedicated validation builder supplies these placements. No market option.
+// The public route always uses both goals. Single sides have separate validation builds.
 export function pianusPlan(side,maps) {
-  assert.ok(Object.hasOwn(sides,side));
-  const insertionKeys=slots=>slots.flatMap(({orderKey,templateId},i)=>i===0 ? [orderKey] :
+  assert.ok(side==='both' || Object.hasOwn(sides,side));
+  const insertionKeys=slots=>slots.flatMap(({orderKey,templateId,capabilities},i)=>capabilities.goal ? [orderKey] :
     [orderKey,order(templateId,i,anchor(3,11)),order(templateId,i,anchor(3,12))]);
   const registry=new Map([['sequence',{slots,insertionKeys,compile}]]);
   return planEncounters([{kind:'sequence',mapId:cave,side}],maps,registry).get(cave);

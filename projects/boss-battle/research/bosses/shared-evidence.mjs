@@ -38,8 +38,8 @@ for (const installation of [travel,payload]) {
 }
 const {components,service,residency} = report.skillAudit;
 const peakResidency = Object.fromEntries([...new Set(residency.map(row=>row.role))].map(role=>{
-  const scenes = residency.filter(row=>row.role===role).flatMap(({map,count,base,singles,pairs})=>
-    [base,...singles,...pairs].map(usage=>({map,count,...usage})));
+  const scenes = residency.filter(row=>row.role===role).flatMap(({map,count,base,singles,pairs,parallel})=>
+    [base,...singles,...pairs,...(parallel?[parallel.rgba,parallel.raw]:[])].map(usage=>({map,count,...usage})));
   const max = kind=>scenes.reduce((best,item)=>item[kind]>best[kind] ? item : best);
   return [role,{rgba:max('rgba'),raw:max('raw')}];
 }));

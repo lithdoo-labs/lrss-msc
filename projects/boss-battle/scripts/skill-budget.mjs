@@ -23,6 +23,25 @@ export function sceneCosts(base,actions,measure,limit=RENDER_RESOURCE_DEFAULTS.m
   return {base:account(),singles,pairs};
 }
 
+// A playing group (including its effect) and one candidate per caster. Keep
+// witnesses for all three maxima without serializing 784 rows per loadout.
+function concurrentCosts(base,groups,measure,onGroup) {
+  const pairs=groups.map(group=>group.flatMap((a,i)=>group.slice(i).map(b=>({
+    actions:[a.name,b.name],keys:union(a.keys,b.keys)}))));
+  const result={combinations:0};
+  for (const a of pairs[0]) for (const b of pairs[1]) {
+    const keys=union(a.keys,b.keys), actions=[...a.actions,...b.actions];
+    const cost=measure(union(base,keys));
+    assert.ok(cost.rgba<=RENDER_RESOURCE_DEFAULTS.maxDecodedBytes,'parallel scene limit '+actions);
+    for (const metric of ['rgba','raw','images']) {
+      if (!result[metric] || result[metric][metric]<cost[metric]) result[metric]={actions,...cost};
+    }
+    result.combinations++;
+    onGroup(keys,actions);
+  }
+  return result;
+}
+
 export function auditComponents(field) {
   const counts={bodies:0,effects:0,actions:0};
   const validate=(key,check)=>{
@@ -100,7 +119,18 @@ export function auditSkills(content) {
         const world = f.root.children.filter(n=>n.key!==f.player.nodeKey && n.tag!=='ms-effect');
         const body = preset?.avatar ?? f.root.children.find(n=>n.key===f.player.nodeKey);
         const complete = union(resident,render([world,body]));
-        residency.push({...witness,...sceneCosts(complete,deferred.filter(a=>a.name),measure)});
+        const scene={...witness,...sceneCosts(complete,deferred.filter(a=>a.name),measure)};
+        residency.push(scene);
+        if (f.boss?.event.parallel) {
+          const groups=f.boss.event.sequence.map(id=>deferred.filter(a=>a.name.startsWith(id+'/')));
+          assert.equal(groups.length,2);
+          scene.parallel=concurrentCosts(complete,groups,measure,(keys,actions)=>{
+            const cost=measure(union(resident,keys));
+            recordPeaks(peaks,cost,{...witness,actions});
+            limits.maxBytes=Math.max(limits.maxBytes,cost.rgba);
+            limits.maxResources=Math.max(limits.maxResources,cost.images);
+          });
+        }
         for (let i = 0; i < deferred.length; i++) for (let j = i; j < deferred.length; j++) {
           const a = deferred[i], b = deferred[j];
           const cost = measure(union(resident, a.keys, b.keys));

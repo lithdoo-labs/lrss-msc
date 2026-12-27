@@ -5,6 +5,23 @@ export function altarStatus(plan, state) {
     const {phase,stage,mobs,time,victoryAt} = state;
     const label = plan.event.title ?? '挑战';
     const status = {phase,stage,label,stages:plan.event.sequence.length,elapsed:Math.floor((victoryAt ?? time)/1000)};
+    if (plan.event.parallel) {
+      status.parallel=true;
+      status.stages=1;
+      if (phase==='waiting' || phase==='victory') return status;
+      for (const m of mobs) {
+        if (!m.capabilities.goal) continue;
+        const side=m.templateId===plan.event.sequence[0] ? 'right' : 'left';
+        status[side+'HP']=m.hp;
+        status[side+'Max']=m.maxHP;
+        if (m.hp && m.immunity?.until>time) {
+          status[side+'Shield']=m.immunity.id;
+          status[side+'Seconds']=Math.ceil((m.immunity.until-time)/1000);
+        }
+      }
+      status.cleanse=ailmentPolicy(state.ailments,time).canCleanse;
+      return status;
+    }
     if (plan.event.side) status.side=plan.event.side;
     if (phase === 'waiting' || phase === 'victory') return status;
     const current = mobs.find(m=>m.capabilities.goal && !m.hidden && !m.retired);

@@ -91,7 +91,7 @@ function admitTemplate(entry, catalog, levels, ids) {
   return {...entry,source:admitted,defaults};
 }
 
-export function admitRoster(entries,{catalog,levels={},first,reactor,sequence=[]}) {
+export function admitRoster(entries,{catalog,levels={},first,reactor,sequence=[],parallel=false}) {
   const ids = new Set();
   for (const {source:{templateId:id}} of entries) {
     requireAt(/^\d+$/.test(id) && !ids.has(id),id+'/duplicate');
@@ -102,7 +102,7 @@ export function admitRoster(entries,{catalog,levels={},first,reactor,sequence=[]
     const visited = new Set();
     for (const [i,id] of sequence.entries()) {
       const source = entries.find(e=>e.source.templateId===id)?.source;
-      requireAt(source && !visited.has(id) && source.info.revive === sequence[i+1],id+'/revive');
+      requireAt(source && !visited.has(id) && source.info.revive === (parallel ? undefined : sequence[i+1]),id+'/revive');
       visited.add(id);
     }
   }

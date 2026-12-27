@@ -1,6 +1,11 @@
 """Build the arms and three core stages from the pinned CMS079 Mob and Sound archives."""
 import argparse
 import json
+import io
+import struct
+import zlib
+
+from PIL import Image
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -8,6 +13,33 @@ from extract_boss import clip
 from extract_skills import PRODUCT, cms, digest, fixed_source, load, properties, require
 
 STUDY = PRODUCT / "research/bosses/zakum"
+
+
+def compact_frame(dest, frame):
+    """Lossless filter selection for the largest RGBA frames, after source verification."""
+    path = dest / (frame["key"] + ".png")
+    original = path.read_bytes()
+    if len(original) < 4096:
+        return
+    with Image.open(io.BytesIO(original)) as img:
+        if img.mode != "RGBA":
+            return
+        raw = img.tobytes()
+        stride = img.width * 4
+        rows = b"".join(b"\0" + raw[i:i+stride] for i in range(0, len(raw), stride))
+        # Unfiltered scanlines keep runs of identical colours intact on sprite artwork.
+        chunk = b"IDAT" + zlib.compress(rows, 8)
+        plain = (original[:33] + struct.pack(">I", len(chunk)-4) + chunk +
+                 struct.pack(">I", zlib.crc32(chunk)) + original[-12:])
+        adaptive = io.BytesIO()
+        img.save(adaptive, format="PNG", compress_level=8)
+        best = min(original, plain, adaptive.getvalue(), key=len)
+    if best is not original:
+        with Image.open(io.BytesIO(best)) as candidate:
+            require(candidate.size == (frame["width"], frame["height"]) and
+                    digest(candidate.convert("RGBA").tobytes()) == frame["rgba"], frame["key"])
+        path.write_bytes(best)
+        frame["sha256"] = digest(best)
 
 
 def checked_clip(source, reviewed, tid, action, dest, artwork):
@@ -26,6 +58,8 @@ def checked_clip(source, reviewed, tid, action, dest, artwork):
             require(json.loads(json.dumps(frame.get(name))) == row.get(name), frame["key"] + "/" + name)
         rects = list(row.get("rect", {}).values())
         require(json.loads(json.dumps(frame.get("rect", []))) == rects, frame["key"] + "/rect")
+        if identity not in artwork:
+            compact_frame(dest, frame)
         # Preserve each logical frame even when it reuses an earlier image.
         frame["key"], frame["sha256"] = artwork.setdefault(identity, (frame["key"], frame["sha256"]))
     return frames

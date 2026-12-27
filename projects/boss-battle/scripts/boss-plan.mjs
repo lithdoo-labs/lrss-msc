@@ -128,9 +128,9 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     assert.ok(Number.isSafeInteger(event.spawnMs) && event.spawnMs >= 0, 'invalid activation time');
     const goals = spawns.filter(s=>s.capabilities?.goal);
     assert.deepEqual(goals.map(s=>s.templateId),event.sequence,'invalid goal roster');
-    assert.deepEqual(goals.map(s=>s.capabilities.initial),goals.map((_,i)=>i===0),'invalid initial goal');
+    assert.deepEqual(goals.map(s=>s.capabilities.initial),goals.map((_,i)=>event.parallel || i===0),'invalid initial goal');
   }
-  if (admission) inputs = admitRoster(inputs,{...admission,sequence:event.sequence ?? admission.sequence});
+  if (admission) inputs = admitRoster(inputs,{...admission,parallel:event.parallel,sequence:event.sequence ?? admission.sequence});
   assert.ok(!field.boss && spawns.length, 'expected a single populated encounter');
   assert.ok(Number.isSafeInteger(damage.min) && Number.isSafeInteger(damage.max) &&
     damage.min > 0 && damage.max >= damage.min && damage.max <= 999999);
@@ -314,9 +314,17 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     }
   }
   if (admission?.lines) {
-    const attack=templates[event.sequence[0]].attacks.attack2;
-    for (let i=0;i<attack.range.attackCount;i++) for (const f of admission.lines) {
-      addTrack('line:'+i+':'+f.width,[{...f,delay:attack.attackAfter}]);
+    for (const id of event.sequence) {
+      const attack=templates[id].attacks.attack2;
+      const widths=new Set(attack.ground.filter(Boolean).map(a=>a.rect.right-a.rect.left));
+      for (const width of widths) {
+        const line=admission.lines.find(f=>f.width===width);
+        assert.ok(line,'missing clipped warning '+width);
+        for (let i=0;i<attack.range.attackCount;i++) {
+          const prefix=event.parallel ? id+':' : '';
+          addTrack(prefix+'line:'+i+':'+width,[{...line,delay:attack.attackAfter}]);
+        }
+      }
     }
   }
   if (admission?.levels) {
@@ -330,7 +338,10 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
         spell.tracks[kind] = {tag,duration,...(kind==='affected' && {pos:affectedPos})};
         const add = suffix=>addTrack(tag+suffix,frames,kind==='mob' || (kind==='affected' && id!==127));
         if (kind==='mob' && id===100) slots.forEach((slot,i)=>add(':'+i));
-        else add('');
+        else if (event.parallel && (id===140 || id===141)) {
+          spell.tracks[kind].perCaster=true;
+          for (const target of event.sequence) add(':'+target);
+        } else add('');
       }
       if (rule.pool) {
         spell.points = rule.points.flatMap(({x,y})=>{

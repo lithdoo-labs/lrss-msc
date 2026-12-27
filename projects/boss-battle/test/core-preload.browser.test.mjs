@@ -59,8 +59,19 @@ test('core preloader retries, rejects corrupt resources and releases every lease
       load('next');
       await waitFor(() => events.length === 3);
       load('timeout');
+      // The other lane must complete while the first one holds a pending decode.
+      const peer=document.createElement('bb-core-preload'), replies=[];
+      peer.receiveRenderContext({resources:client,emitCustomEvent(name,data) {replies.push(data);}});
+      document.body.append(peer);
       const timeout = service.config.prepareTimeoutMs;
       const start = performance.now();
+      await waitFor(()=>pending.length>0);
+      peer.receiveRenderData({request:{token:'left',resources:[{
+        width:header.getUint32(16),height:header.getUint32(20),
+        resource:{namespace:'resource.Mob',key:'peer',contentVersion:'sha256:'+'a'.repeat(64)}
+      }]}});
+      await waitFor(()=>replies.length===1);
+      if (events.length!==3) throw Error('other lane waited for timeout');
       while (events.length < 4 && performance.now()-start < timeout*2+5000) {
         await new Promise(resolve=>setTimeout(resolve,50));
       }
@@ -68,12 +79,15 @@ test('core preloader retries, rejects corrupt resources and releases every lease
       for (const resolve of pending) resolve();
       await new Promise(resolve=>setTimeout(resolve,60));
       root.remove();
+      if (service.diagnostics().refs!==1) throw Error('timeout released peer lease');
+      peer.remove();
       refs.push(service.diagnostics().refs);
-      return {events,refs,reads,attempts,timeout,elapsed};
+      return {events,refs,reads,attempts,timeout,elapsed,replies};
     }, png);
     assert.equal(result.reads.retry, 2);
     assert.ok(result.elapsed >= result.timeout*2-50);
-    assert.deepEqual(result.attempts,{corrupt:2,next:1,timeout:2});
+    assert.deepEqual(result.attempts,{corrupt:2,next:1,timeout:2,peer:1});
+    assert.deepEqual(result.replies,[{token:'left',ready:true}]);
     assert.equal(result.reads.corrupt,1);
     assert.equal(result.timeout,30000);
     assert.deepEqual(result.events, [['action.prepared', 'retry', true, false],

@@ -73,8 +73,8 @@ const controllers = {
     },
     afterDamage(state,plan) {
       if (state.phase !== 'active') return;
-      const goal = state.mobs.find(m => m.capabilities.goal && !m.hidden && !m.retired);
-      if (goal && !goal.hp) {
+      const goals = state.mobs.filter(m => m.capabilities.goal && !m.hidden);
+      if (goals.length && goals.every(m => !m.hp)) {
         state.phase = 'dying';
         if (plan.event.clearOnStage) {
           state.pendingAreas = [];
@@ -89,10 +89,10 @@ const controllers = {
     },
     afterStep(plan,state) {
       if (state.phase !== 'dying') return;
-      const oldId = plan.event.sequence[state.stage-1];
-      const old = state.mobs.find(m => m.capabilities.goal && m.templateId === oldId);
-      if (!old.retired) return;
-      const nextId = plan.event.sequence[state.stage];
+      const goals = state.mobs.filter(m => m.capabilities.goal && !m.hidden);
+      if (goals.some(m=>!m.retired)) return;
+      const old = goals.find(m=>m.templateId===plan.event.sequence[state.stage-1]);
+      const nextId = !plan.event.parallel && plan.event.sequence[state.stage];
       if (!nextId) {
         state.phase = 'victory';
         state.victoryAt = state.time;

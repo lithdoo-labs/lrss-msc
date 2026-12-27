@@ -34,13 +34,26 @@ export async function measure(t,mapId,output,dir='../dist/') {
     return {...d,width,height};
   });
   const cost=group=>group.reduce((sum,d)=>sum+4*d.width*d.height,0);
-  const peakPair = cave && skillAudit.residency.find(s=>s.map===mapId).pairs.reduce((a,b)=>a.rgba>b.rgba?a:b);
-  const [a,b]=cave ? peakPair.actions.map(name=>actions.find(a=>a.name===name)) : clock ? ['attack1','skill2'].map(k=>actions.find(a=>a.name==='8500001/'+k)) :
-    actions.filter(x=>x.tail.length).sort((a,b)=>cost(b.resources)-cost(a.resources));
-  // The heaviest pair may list a pose first. Use the action with a real effect for travel.
-  const departure=a.tail.length ? a : b;
-  assert.ok(departure.tail.length);
-  for (const action of [a,b]) add(action.resources);
+  const audit=cave && skillAudit.residency.find(s=>s.map===mapId);
+  const overlap=audit?.parallel?.rgba ?? (cave && audit.pairs.reduce((a,b)=>a.rgba>b.rgba?a:b));
+  const selected=cave ? overlap.actions.map(name=>actions.find(a=>a.name===name)) :
+    clock ? ['attack1','skill2'].map(k=>actions.find(a=>a.name==='8500001/'+k)) :
+    actions.filter(x=>x.tail.length).sort((a,b)=>cost(b.resources)-cost(a.resources)).slice(0,2);
+  const departures=[];
+  for (let i=0;i<selected.length;i+=2) {
+    const lane=selected.slice(i,i+2);
+    const action=lane.find(a=>a.tail.length);
+    assert.ok(action);
+    departures.push(action);
+    for (const group of lane) add(group.resources);
+  }
+  // Carry a distinct older attack effect per side into the four-group witness.
+  const extra=audit?.parallel ? arena.boss.event.sequence.map(id=>{
+    const candidates=actions.filter(a=>a.name.startsWith(id+'/') && !selected.includes(a) && a.tail.length);
+    const action=candidates.sort((a,b)=>cost(b.tail)-cost(a.tail))[0];
+    add(action.tail);
+    return action;
+  }) : [];
   const rows=[{key:'dragon-knight'},...roles].map(entry=>{
     const preset=entry.body && decode(entry);
     const outfit=f=>preset?equipLoadout(f,preset):f;
@@ -48,11 +61,13 @@ export async function measure(t,mapId,output,dir='../dist/') {
     const world=f.root.children.filter(n=>n.tag!=='ms-effect' && n.key!==f.player.nodeKey);
     const base=add(images([f.root,preset?.set,f.boss.glyphs,f.boss.incomingGlyphs,f.drops?.clips]));
     const map=add(images(outfit(market).root.children.filter(n=>n.tag!=='ms-effect' && n.key!==market.player.nodeKey)));
-    return {role:entry.key,overlapTest:!clock && !cave,preflight:images(world),base,map};
+    const unique=new Map([...base,...selected.flatMap(a=>a.resources),...extra.flatMap(a=>a.tail)]
+      .map(d=>[key(d.resource),d]));
+    return {role:entry.key,withEarlier:cost([...unique.values()]),overlapTest:!clock && !cave,preflight:images(world),base,map};
   });
   assert.equal(rows.length,6);
   const browser=await chromium.launch();
-  const report={version:browser.version(),actions:[a.name,b.name],rows:[]};
+  const report={version:browser.version(),actions:selected.map(a=>a.name),older:extra.map(a=>a.name),rows:[]};
   try {
     const page=await browser.newPage();
     await page.addScriptTag({content:Buffer.from(script.body,'base64').toString()});
@@ -63,18 +78,24 @@ export async function measure(t,mapId,output,dir='../dist/') {
       for (const pair of batch) png.set(...pair);
     },bytes.slice(i,i+64));
     for (const row of rows) {
-      const results=await page.evaluate(async ({row,a,b})=>{
-        const departure=a.tail.length ? a : b;
+      const results=await page.evaluate(async ({row,selected,departures,extra})=>{
+        const slow=new Set(extra.flatMap(a=>a.tail.map(d=>d.resource.namespace+'/'+d.resource.key)));
+        let delayed=0;
         const client={async resource(db,ns,key,contentVersion) {
+          if(slow.has(ns+'/'+key)) {
+            delayed++;
+            await new Promise(resolve=>setTimeout(resolve,80));
+          }
           const bytes=Uint8Array.fromBase64(png.get(ns+'/'+key));
           return {bytes,mime:'image/png',contentVersion};
         }};
         const registry=()=>globalThis[Symbol.for('adventure-island.render-resources.v1')].clients.get(client);
-        const timeline=[], peak={active:0,queued:0,bytes:0,refs:0,inUse:0};
+        const timeline=[], peak={active:0,queued:0,bytes:0,refs:0,inUse:0,idleBytes:0,pendingBytes:0,raw:0};
         const sample=()=>{
-          const {bytes,refs,active,queued,entries,evictions,decodes}=registry().diagnostics();
+          const {bytes,refs,active,queued,entries,evictions,decodes,reads}=registry().diagnostics();
           const inUse=[...registry().records.values()].reduce((n,e)=>n+(e.refs?e.bytes:0),0);
-          const snapshot={bytes,refs,active,queued,entries,evictions,decodes,inUse};
+          const pendingBytes=[...registry().records.values()].reduce((n,e)=>n+(!e.bitmap?e.bytes:0),0);
+          const snapshot={bytes,raw:reads.bytes,refs,active,queued,entries,evictions,decodes,inUse,idleBytes:bytes-inUse,pendingBytes};
           for (const name in peak) peak[name]=Math.max(peak[name],snapshot[name]);
           return snapshot;
         };
@@ -93,6 +114,11 @@ export async function measure(t,mapId,output,dir='../dist/') {
           mark(token);
           return ()=>node.remove();
         };
+        const acquireAll=async (label,groups,part='resources')=>{
+          const held=await Promise.all(groups.map((a,i)=>a[part].length ?
+            hold(groups.length===1?label:label+'-'+i,a[part]) : ()=>{}));
+          return ()=>held.forEach(drop=>drop());
+        };
         const preflight=await hold('preflight',row.preflight);
         const timer=setInterval(sample,5);
         const service=registry(), acquire=service.acquire.bind(service);
@@ -106,20 +132,29 @@ export async function measure(t,mapId,output,dir='../dist/') {
           const base=await hold('base',row.base);
           preflight();
           mark('entered');
-          for (const [old,next] of [[a,b],[b,a]]) {
-            const current=await hold('playing',old.resources);
-            const tail=old.tail.length ? await hold('tail',old.tail) : ()=>{};
-            const candidate=await hold('candidate',next.resources);
+          for (let order=0;order<2;order++) {
+            const old=selected.filter((_,i)=>i%2===order);
+            const next=selected.filter((_,i)=>i%2!==order);
+            const current=await acquireAll('playing',old);
+            const tail=await acquireAll('tail',old,'tail');
+            const candidate=await acquireAll('candidate',next);
             mark('playing-and-ready');
             current();
-            const peer=await hold('peer',next.resources);
+            const peer=await acquireAll('peer',next);
             candidate();
             mark('adopted');
             peer();
             tail();
             mark('base-only');
           }
-          const pending=await hold('cancel',departure.resources);
+          if (extra.length) {
+            const tails=await acquireAll('older',extra,'tail');
+            const active=await acquireAll('both',selected);
+            mark('four-plus-two-tails');
+            active();
+            tails();
+          }
+          const pending=await acquireAll('cancel',departures);
           // Negative control. Decoding every target sprite before removing the
           // old scene would bypass travel's byte-only preflight and exhaust the service.
           if (row.overlapTest) {
@@ -136,7 +171,7 @@ export async function measure(t,mapId,output,dir='../dist/') {
           }
           // The installed route verifies bytes, replaces the old domain, then
           // decodes the target. Keep an in-use tail across the handoff.
-          const tail=await hold('leaving-tail',departure.tail);
+          const tail=await acquireAll('leaving-tail',departures,'tail');
           pending();
           base();
           const market=await hold('return',row.map);
@@ -144,21 +179,27 @@ export async function measure(t,mapId,output,dir='../dist/') {
           mark('departed');
           market();
           mark('idle');
-          return {role:row.role,config:registry().config,peak,timeline};
+          return {role:row.role,config:registry().config,peak,timeline,delayed};
         } finally {clearInterval(timer);}
-      },{row,a,b});
+      },{row,selected,departures,extra});
       assert.deepEqual(results.config,RENDER_RESOURCE_DEFAULTS);
       for (const snap of results.timeline) {
         if (snap.stage==='entered' || snap.stage==='base-only') assert.equal(snap.refs,row.base.length);
-        if (snap.stage==='return') assert.equal(snap.refs,row.map.length+departure.tail.length);
+        if (snap.stage==='return') assert.equal(snap.refs,row.map.length+departures.reduce((n,a)=>n+a.tail.length,0));
         if (snap.stage==='departed') assert.equal(snap.refs,row.map.length);
         if (snap.stage==='idle') assert.equal(snap.refs,0);
         if (snap.stage==='idle') assert.equal(snap.active+snap.queued,0);
       }
       if (clock || cave) {
         const audit=skillAudit.residency.find(s=>s.map===mapId && s.role===row.role);
-        const peak=Math.max(...audit.pairs.map(pair=>pair.rgba));
-        assert.equal(results.peak.inUse,peak);
+        const peak=audit.parallel?.rgba.rgba ?? Math.max(...audit.pairs.map(pair=>pair.rgba));
+        for(const s of results.timeline.filter(s=>s.stage==='playing-and-ready')) assert.equal(s.inUse,peak);
+        if(extra.length) {
+          assert.ok(results.delayed>0);
+          assert.equal(results.timeline.find(s=>s.stage==='four-plus-two-tails').inUse,row.withEarlier);
+        }
+        assert.equal(results.peak.inUse,extra.length?row.withEarlier:peak);
+        assert.ok(results.peak.raw<=results.config.maxRawBytes);
         assert.equal(results.timeline.at(-1).inUse,0);
       }
       assert.ok(results.peak.bytes<=results.config.maxDecodedBytes);

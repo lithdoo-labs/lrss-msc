@@ -481,6 +481,14 @@ async function finalRetirement(h,tower=false) {
   for (let i=0;i<25;i++) h.advance(20);
   if (tower) {
     for (let i=0;i<200 && !h.state.boss.mobs.length;i++) h.advance(20);
+    if (tower==='pair') {
+      const b=h.state.boss;
+      for (const goal of b.mobs.slice(0,2)) Object.assign(goal,{hp:0,action:'die1',elapsedMs:0,frameIndex:0,body:null});
+      b.phase='dying';
+      for (let ms=0;ms<1240;ms+=20) h.advance(20);
+      assert.equal(h.state.boss.phase,'dying');
+      return h.state.boss.time;
+    }
     // Place only the lethal events. Use the installed death clips, actual succession
     // controller and st00 for the ownership race, independent of the timed runs.
     for (const ms of [1200,1140]) {
@@ -500,13 +508,14 @@ async function finalRetirement(h,tower=false) {
   return boss.time;
 }
 
-for (const tower of [false,true]) for (const mode of ['read','reject','target','victory']) {
-  test((tower?'Time Tower':'T27')+' final retirement freezes before cover and preserves scene ownership on '+mode,async t=>{
-    const h=tower ? harness(t,827) : harness(t,520,sequenceShip);
+for (const tower of [false,true,'pair']) for (const mode of ['read','reject','target','victory']) {
+  test((tower==='pair'?'G7 double KO':tower?'Time Tower':'T27')+' final retirement freezes before cover and preserves scene ownership on '+mode,async t=>{
+    const h=tower==='pair' ? harness(t,1025) : tower ? harness(t,827) : harness(t,520,sequenceShip);
     const warn=t.mock.method(console,'warn',()=>{});
     await h.enter();
     const time=await finalRetirement(h,tower);
-    if (tower) assert.equal(time,3700+1200+1140);
+    if (tower==='pair') assert.equal(time,2000+1240);
+    else if (tower) assert.equal(time,3700+1200+1140);
     if (mode==='victory') h.advance(20);
     const old=h.state;
     if (mode==='read' || mode==='victory') h.failRead('bootstrap');
@@ -649,3 +658,34 @@ for (const gate of ['menu','return']) {
     await h.shutdown();
   });
 }
+
+test('G7 both terminal replies survive pause and a stale reply cannot claim a different lane',async t=>{
+  t.mock.method(Math,'random',()=>42/2**32);
+  const h=harness(t,1025);
+  const active=await h.enter();
+  for(let i=0;i<30;i++) h.advance(20);
+  await h.travel();
+  for (let i=0;i<220;i++) h.advance(20);
+  const before=h.state.boss;
+  const lanes=h.scene.filter(n=>n.tag==='bb-core-preload');
+  assert.equal(lanes.length,2);
+  const [r,l]=before.mobs.map(m=>m.preparing?.token);
+  assert.ok(r && l);
+  await h.pause(active,'230040420');
+  h.acknowledge(lanes[1].key,r,false);
+  h.acknowledge(lanes[1].key,l,true);
+  h.acknowledge(lanes[0].key,r,true);
+  h.acknowledge(lanes[0].key,r,false);
+  h.redraw();
+  await h.enter(resume);
+  assert.equal(h.state.boss.time,before.time);
+  h.advance(20);
+  assert.deepEqual(h.state.boss.mobs.slice(0,2).map(m=>m.castSerial),[1,1]);
+  await h.travel(2);
+  h.acknowledge(lanes[1].key,l,true);
+  for (let i=0;i<30;i++) h.advance(20);
+  await h.travel(3);
+  assert.equal(h.state.boss.phase,'waiting');
+  assert.equal(h.state.boss.time,0);
+  await h.shutdown();
+});

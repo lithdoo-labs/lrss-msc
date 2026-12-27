@@ -77,7 +77,7 @@ export async function addClock({arena,map,placement,slots,parserRoot,gameRoot,da
   const data = JSON.parse(execFileSync(process.env.PYTHON ?? 'python',[
     '-B','-X','utf8',resolve(projectRoot,'scripts/extract_clock.py'),'--parser-root',parserRoot,'--out',gameRoot,
   ],{encoding:'utf8',maxBuffer:8*1024**2}));
-  const {templates,levels,marker,archives,extras:{attack3}} = data;
+  const {templates,levels,marker,archives,extras:{8500001:{attack3}}} = data;
   const catalog = catalogOf(data);
   assert.deepEqual(templates.map(t=>t.templateId),[...placement.sequence,small,large]);
   const {effectDistance:step,tracks,delay:after} = attack3;

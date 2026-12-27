@@ -22,12 +22,12 @@ async function selectRole(page,role) {
   await page.waitForFunction(()=>document.querySelector('ms-avatar,ms-morph')?.getAttribute('action')==='stand1');
 }
 
-export async function playArena({role,out,stage,traceName},play) {
+export async function playArena({role,out,stage,traceName,context},play) {
   await mkdir(out,{recursive:true});
   const server = createGameServer(stage);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const browser = await chromium.launch();
-  const page = await browser.newPage({viewport:{width:1000,height:700}});
+  const page = await browser.newPage(context??{viewport:{width:1000,height:700}});
   const errors = [], report = {browser:browser.version(),errors};
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if (m.type()==='error' || /portal failed/.test(m.text())) errors.push(m.text());});

@@ -74,10 +74,11 @@ export function coreAction(plan, mob) {
   return {name, casting, token: mob.key + ':' + name + ':' + (mob.castSerial + (casting ? 0 : 1))};
 }
 
-export function requestedAction(plan, state) {
+export function requestedAction(plan, state, templateId) {
   if (!plan?.onDemand || !state) return null;
   if (plan.event?.kind === 'sequence') {
     for (const m of state.mobs) {
+      if (templateId && m.templateId!==templateId) continue;
       const request = coreAction(plan,m);
       if (request) return {...request,templateId:m.templateId};
     }

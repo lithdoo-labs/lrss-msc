@@ -24,6 +24,29 @@
       .stage1 i{background:linear-gradient(#fff694,#ffb015 35%,#e76b06)}
       .stage2 i{background:linear-gradient(#ffd498,#ff6845 35%,#dd3116)}
       .stage3 i{background:linear-gradient(#ffb9ae,#f64355 35%,#b51431)}
+      .duel{width:min(44em,100% - 28px);padding:.45em .95em .55em}
+      /* Keep the settings button and Pickpocket icon clear of both bars. */
+      @media(max-width:820px){
+        .duel{width:calc(100% - 122px);left:calc(50% - 45px)}
+      }
+      @media(max-width:595px){
+        .duel{top:54px;width:calc(100% - 28px);left:50%}
+      }
+      .pair{display:grid;grid-template-columns:1fr auto 1fr;gap:.9em;align-items:center}
+      .pair header{gap:.38em;align-items:center;margin:0 0 .3em}
+      .pair b{font-size:1em;letter-spacing:1px}
+      .pair small{font-size:.84em}
+      .pair time{font-variant-numeric:tabular-nums;color:#ffda89;letter-spacing:1px}
+      .pair [data-side=left] i{background:linear-gradient(#a5fcff,#49d7ed 42%,#2893d6)}
+      .pair [data-side=right] i{background:linear-gradient(#fff3a0,#ffab23 42%,#ec6218)}
+      .pair [data-shield="141"] small{color:#e3b3ff}
+      .pair [data-shield="140"] small{color:#ffe298}
+      .pair [data-down=true]{opacity:.72}
+      @media(max-width:620px){
+        .pair{gap:.5em}.pair header{display:grid;grid-template-columns:auto 1fr;gap:2px}
+        .pair small{text-align:right}.pair output{grid-column:span 2;margin:0;font-size:.85em}
+        .pair time{font-size:.88em}.pair b{font-size:.92em}
+      }
       .won{top:max(32%,4.6em);transform:translate(-50%,-50%);text-align:center;width:min(24.3em,100% - 28px);padding:1.35em .85em}
       .won strong{display:block;color:#ffd379;font-size:1.86em;letter-spacing:4px;margin:7px auto 10px}
       .won span{font-weight:500;font-size:.93em}
@@ -39,6 +62,7 @@
         <header><b>扎昆</b><small></small><output></output></header>
         <div class="track" role="progressbar" aria-valuemin="0"><i></i></div>
       </div>
+      <div class="pair" hidden><time></time></div>
       <div class="cleanse" role="status" hidden>按 C 键解除异常</div>
       <div class="result" hidden role="status">
         <small>扎 昆 的 祭 台</small><strong>挑战成功</strong><span></span>
@@ -48,6 +72,21 @@
     constructor() {
       super();
       this.attachShadow({mode: 'open'}).append(template.content.cloneNode(true));
+    }
+    createPair() {
+      const pair=this.shadowRoot.querySelector('.pair');
+      for (const side of ['left','right']) {
+        const item=this.shadowRoot.querySelector('.combat').cloneNode(true);
+        item.className='fish';
+        item.hidden=false;
+        item.querySelector('.track').hidden=false;
+        item.dataset.side=side;
+        const name=side==='left' ? '左鱼王' : '右鱼王';
+        item.querySelector('b').textContent=name;
+        item.querySelector('.track').setAttribute('aria-label',name);
+        if (side==='left') pair.prepend(item);
+        else pair.append(item);
+      }
     }
     receiveRenderData({status: data}) {
       const {phase, stage, hp, maxHP, count, total, elapsed} = data;
@@ -61,8 +100,31 @@
       el('section').hidden = !sequence && phase === 'waiting';
       el('.track').hidden = phase === 'waiting';
       el('.cleanse').hidden = !data.cleanse;
+      const duel=data.parallel && phase!=='waiting' && phase!=='victory';
+      el('.pair').hidden=!duel;
+      if (duel) {
+        if (!el('.fish')) this.createPair();
+        el('section').className='duel';
+        el('.combat').hidden=true;
+        el('.result').hidden=true;
+        el('time').textContent=elapsedLabel;
+        for (const item of this.shadowRoot.querySelectorAll('.fish')) {
+          const side=item.dataset.side, value=data[side+'HP'], max=data[side+'Max'];
+          const shield=data[side+'Shield'];
+          item.dataset.down=String(!value);
+          item.dataset.shield=shield || '';
+          item.querySelector('small').textContent=!value ? '已击败' : shield ?
+            (shield===140 ? '物免 ' : '魔免 ')+data[side+'Seconds']+'秒' : '';
+          item.querySelector('output').textContent=value.toLocaleString('en-US')+' / '+max.toLocaleString('en-US');
+          const track=item.querySelector('.track');
+          track.setAttribute('aria-valuenow',value);
+          track.setAttribute('aria-valuemax',max);
+          track.querySelector('i').style.width=100*value/max+'%';
+        }
+        return;
+      }
       if (phase === 'waiting') {
-        el('section').className = '';
+        el('section').className = data.parallel ? 'duel' : '';
         el('.combat').hidden = false;
         el('.result').hidden = true;
         el('header small').textContent = '准备中';
@@ -75,7 +137,7 @@
       el('.result').hidden = !won;
       if (won) {
         const clock = [Math.floor(elapsed / 60), elapsed % 60].map(n => String(n).padStart(2, '0')).join(':');
-        el('.result span').textContent = '用时 ' + clock + (data.side
+        el('.result span').textContent = '用时 ' + clock + (data.side || data.parallel
           ? '　·　前往中央光门按 ↑ 返回' : '　·　前往左侧光门按 ↑ 返回');
         return;
       }

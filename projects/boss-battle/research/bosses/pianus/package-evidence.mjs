@@ -35,13 +35,17 @@ for (const [folder,expected] of variants) {
   }
   assert.deepEqual([...fields.keys()].sort(),['200090010','220080001','230040420','280030000','910000000']);
   const {boss}=fields.get('230040420');
-  assert.deepEqual(Object.keys(boss?.templates??{}).sort(),expected?[expected,'8510100'].sort():[]);
+  assert.deepEqual(Object.keys(boss?.templates??{}).sort(),expected?[expected,'8510100'].sort():['8510000','8510100','8520000']);
+  const groups=report.skillAudit.residency.filter(r=>r.map==='230040420');
+  assert.equal(groups.length,6);
   if (expected) {
     assert.deepEqual(boss.event.sequence,[expected]);
     assert.equal(boss.event.side,folder.split('/').at(-1));
-    const groups=report.skillAudit.residency.filter(r=>r.map==='230040420');
-    assert.equal(groups.length,6);
     for (const r of groups) assert.deepEqual([r.singles.length,r.pairs.length],[7,28]);
+  } else {
+    assert.deepEqual(boss.event.sequence,['8510000','8520000']);
+    assert.equal(boss.event.parallel,true);
+    for (const r of groups) assert.equal(r.parallel.combinations,784);
   }
   comparison.push({folder,sha256:sha256(buf),fileBytes:buf.length,...budget,maxObject:Math.max(...sizes),
     nonAudioBytes,audioBytes,margin:temporaryWarningMiB*1024**2-nonAudioBytes,

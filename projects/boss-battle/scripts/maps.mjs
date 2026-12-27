@@ -38,6 +38,11 @@ export async function buildMaps(gameRoot, hub, original, writeCatalog = false, v
   assert.ok(config.mapIds.every(id => /^\d{9}$/u.test(id)));
   const source = await json(resolve(gameRoot, 'source.json'));
   const encounters = planEncounters(config.mapMonsters,source.maps);
+  if (!validatePianus) {
+    const cave=pianusPlan('both',source.maps);
+    assert.ok(!encounters.has(cave.placement.mapId));
+    encounters.set(cave.placement.mapId,cave);
+  }
   const variants = validatePianus ? ['right','left'].map(side=>pianusPlan(side,source.maps)) : [];
   const actors = await json(resolve(gameRoot, 'npc.json'));
   hub = {...hub, portals: []};
