@@ -1,0 +1,71 @@
+{
+  "head": "fc046e4672d4e7e64b6ba87212ca5a6aab3c06c1",
+  "pin": "64631a656ef753f27937b089770906d1a926bec0",
+  "node": "v24.19.0",
+  "playwright": "1.63.0",
+  "rootLock": "0aacdd3cfd36a6accb2baa3b05c0cacac0209a829ec8e7dcf66e9fb0d6d01170",
+  "loomLock": "7f5f2a8a4714c99623dab00d4bf7bda708b7cd794d5e20ea9baf9410bdcf3dd8",
+  "parser": {
+    "stamp": "06343c6783aae1c002daae2203d463038ecc7e9bf0f89b4eea4688ca24e60bbd",
+    "revision": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+    "files": 23
+  },
+  "sourceReport": "60ade28fb51fa8f3b7bdb7877ef960ecc6c264c9c03cb59ab89b686e797b2953",
+  "sourceView": "104050a2afeca9dd34f04c5938c5ec0598e8a2a2960abc682390e8c4e0780082",
+  "travel": {
+    "file": "dist/adventure-island-installation-bundle.json",
+    "sha256": "e5da54b37a71e554ec98acb939121e3d5d240352fd7429f1a57e99c5d99884e6",
+    "freeMarket": {
+      "formatVersion": 1,
+      "path": "dist/free-market-input.json",
+      "sha256": "dc412239617acddc30a4ab5a60efbc634c6f299ccaaaa265a22f37ad042b63cb",
+      "fieldSha256": "c36a349d9ecf55880b89481330e42942beddbe345f83eb5578083f0c1f80710d"
+    }
+  },
+  "battle": {
+    "sha256": "ff4e1beefb5cf8c800922d387b85dcf23a10ef77814fec034950aa3170bb5acb",
+    "bytes": 108530441,
+    "report": "cdced16db107daf8059b5dacd01b0441dd29ccb80191bcfb5455c1490553305f",
+    "content": 2771,
+    "worker": "subsystems/boss-map.mjs",
+    "version": "sha256:f865c686cfac8e04af2b2c4a9ad4a47aee51b3155b1d6e1847ab10f3b113c969",
+    "runtimeFiles": 183,
+    "runtimeDigest": "0ca4845e8883f3c7c59b6053e90eebb51e3b3ee21f7468f60104ccef89352448",
+    "maps": [
+      [
+        "910000000",
+        0
+      ],
+      [
+        "200090010",
+        12
+      ],
+      [
+        "280030000",
+        46
+      ],
+      [
+        "220080001",
+        0
+      ],
+      [
+        "230040420",
+        0
+      ]
+    ],
+    "cache": {
+      "maxBytes": 135442736,
+      "maxResources": 751
+    },
+    "installation": {
+      "audioBytes": 10670563,
+      "nonAudioBytes": 70558619,
+      "mobImageBytesByMap": {
+        "200090010": 585343,
+        "280030000": 35980590
+      },
+      "temporaryWarningMiB": 72,
+      "overWarning": false
+    }
+  }
+}

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1406" height="800" viewBox="-1040 -929 1406 800">
+<title>079 footholds and candidate receiver positions in world coordinates</title>
+<rect x="-1040" y="-929" width="1406" height="800" fill="#f8fafc"/>
+<g font-family="Consolas, monospace" font-size="17" fill="#36445b">
+<text x="-960" y="-884" font-size="24" font-weight="bold">CMS079 / 220080001   STAND 0   /   world px</text>
+<path d="M-900 -835 L-900 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-900" y="-207" text-anchor="middle">-900</text>
+<path d="M-800 -835 L-800 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-800" y="-207" text-anchor="middle">-800</text>
+<path d="M-700 -835 L-700 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-700" y="-207" text-anchor="middle">-700</text>
+<path d="M-600 -835 L-600 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-600" y="-207" text-anchor="middle">-600</text>
+<path d="M-500 -835 L-500 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-500" y="-207" text-anchor="middle">-500</text>
+<path d="M-400 -835 L-400 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-400" y="-207" text-anchor="middle">-400</text>
+<path d="M-300 -835 L-300 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-300" y="-207" text-anchor="middle">-300</text>
+<path d="M-200 -835 L-200 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-200" y="-207" text-anchor="middle">-200</text>
+<path d="M-100 -835 L-100 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="-100" y="-207" text-anchor="middle">-100</text>
+<path d="M0 -835 L0 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="0" y="-207" text-anchor="middle">0</text>
+<path d="M100 -835 L100 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="100" y="-207" text-anchor="middle">100</text>
+<path d="M200 -835 L200 -235" stroke="#dae2ec" stroke-width="1"/>
+<text x="200" y="-207" text-anchor="middle">200</text>
+<path d="M-960 -800 L286 -800" stroke="#dae2ec" stroke-width="1"/>
+<text x="-972" y="-795" text-anchor="end">-800</text>
+<path d="M-960 -700 L286 -700" stroke="#dae2ec" stroke-width="1"/>
+<text x="-972" y="-695" text-anchor="end">-700</text>
+<path d="M-960 -600 L286 -600" stroke="#dae2ec" stroke-width="1"/>
+<text x="-972" y="-595" text-anchor="end">-600</text>
+<path d="M-960 -500 L286 -500" stroke="#dae2ec" stroke-width="1"/>
+<text x="-972" y="-495" text-anchor="end">-500</text>
+<path d="M-960 -400 L286 -400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-972" y="-395" text-anchor="end">-400</text>
+<path d="M-960 -300 L286 -300" stroke="#dae2ec" stroke-width="1"/>
+<text x="-972" y="-295" text-anchor="end">-300</text>
+<path d="M-826 -557 L-797 -557" stroke="#253c55" stroke-width="4"/>
+<path d="M-797 -557 L-751 -557" stroke="#253c55" stroke-width="4"/>
+<path d="M-751 -557 L-733 -557" stroke="#253c55" stroke-width="4"/>
+<path d="M-634 -584 L-605 -584" stroke="#253c55" stroke-width="4"/>
+<path d="M-605 -584 L-560 -584" stroke="#253c55" stroke-width="4"/>
+<path d="M-560 -584 L-518 -584" stroke="#253c55" stroke-width="4"/>
+<path d="M-518 -584 L-500 -584" stroke="#253c55" stroke-width="4"/>
+<path d="M-319 -586 L-290 -586" stroke="#253c55" stroke-width="4"/>
+<path d="M-290 -586 L-245 -586" stroke="#253c55" stroke-width="4"/>
+<path d="M-245 -586 L-203 -586" stroke="#253c55" stroke-width="4"/>
+<path d="M-203 -586 L-185 -586" stroke="#253c55" stroke-width="4"/>
+<path d="M36 -504 L65 -504" stroke="#253c55" stroke-width="4"/>
+<path d="M65 -504 L87 -504" stroke="#253c55" stroke-width="4"/>
+<path d="M100 -452 L129 -452" stroke="#253c55" stroke-width="4"/>
+<path d="M129 -452 L151 -452" stroke="#253c55" stroke-width="4"/>
+<path d="M-129 -538 L-74 -538" stroke="#253c55" stroke-width="4"/>
+<path d="M-74 -538 L-32 -538" stroke="#253c55" stroke-width="4"/>
+<path d="M-32 -538 L-14 -538" stroke="#253c55" stroke-width="4"/>
+<path d="M-148 -538 L-129 -538" stroke="#253c55" stroke-width="4"/>
+<path d="M-661 -386 L-409 -386" stroke="#253c55" stroke-width="4"/>
+<path d="M-409 -386 L-157 -386" stroke="#253c55" stroke-width="4"/>
+<path d="M-157 -386 L95 -386" stroke="#253c55" stroke-width="4"/>
+<path d="M95 -386 L262 -386" stroke="#253c55" stroke-width="4"/>
+<path d="M-928 -835 L-928 -386" stroke="#253c55" stroke-width="4"/>
+<path d="M-928 -386 L-661 -386" stroke="#253c55" stroke-width="4"/>
+<path d="M262 -386 L262 -835" stroke="#253c55" stroke-width="4"/>
+<path d="M-678 -805 L-678 -456" stroke="#ae6e18" stroke-width="4"/>
+<circle cx="-855" cy="-386" r="6" fill="#be4615"/>
+<text x="-847" y="-400" fill="#be4615" font-weight="bold">st00</text>
+<rect x="-461" y="-661" width="103" height="101" fill="#087f78" fill-opacity=".13" stroke="#087f78" stroke-width="2"/>
+<text x="-409.5" y="-610.5" text-anchor="middle" fill="#075d56">8500000</text>
+<circle cx="-410" cy="-387" r="6" fill="#075d56"/>
+<text x="-458" y="-338" fill="#075d56" font-weight="bold">(-410,-387)</text>
+<circle cx="-524" cy="-584" r="6" fill="#1f5cb6"/>
+<text x="-564" y="-598" fill="#1f5cb6" font-weight="bold">FH6</text>
+<circle cx="-181" cy="-439" r="6" fill="#be4615"/>
+<text x="-173" y="-453" fill="#be4615" font-weight="bold">2201004</text>
+<rect x="-128" y="-558" width="8" height="35" fill="#be4615" fill-opacity=".13" stroke="#be4615" stroke-width="2"/>
+<text x="-960" y="-160">Navy: foothold    Gold: rope    Teal: main receiver    Blue: test case    Orange: map or sample point</text>
+</g>
+</svg>

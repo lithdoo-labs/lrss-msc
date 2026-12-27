@@ -181,9 +181,9 @@ function harness(t, x = 520) {
       pending = {key, started: Promise.withResolvers(), release: Promise.withResolvers()};
       return pending;
     },
-    acknowledge(targetKey, token) {
+    acknowledge(targetKey, token, ready = true) {
       receive({channel: 'boss.action', source: {subsystemKey: 'boss-map'}, type: 'action.prepared',
-        payload: {targetKey, domainId: 'scene', data: {ready: true, token}}});
+        payload: {targetKey, domainId: 'scene', data: {ready, token}}});
     },
     get state() { return world.state; }, get scene() { return scene; },
     get arrivals() { return arrivals.mock.callCount(); }, failRead(key) { failNext = key; }};
@@ -364,4 +364,47 @@ test('100 Battle resumes keep one map input and a fixed set of subscriptions and
   await h.pause(run, MARKET);
   await h.shutdown();
   assert.ok(Object.values(h.counts()).every(n => n === 0));
+});
+
+test('Zakum final load failure leaves contact active and the next stage can still cast', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  t.mock.method(Math, 'random', () => 42 / 2**32);
+  // Two consecutive contact misses keep the player over the core until Roar.
+  t.mock.method(globalThis.crypto, 'getRandomValues', words => words.fill(26415));
+  const h = harness(t, 673);
+  await h.enter();
+  const ticks = count => { for (let n = 0; n < count; n++) h.advance(20); };
+  ticks(30);
+  await h.travel();
+  ticks(200);
+  const {boss, movement} = h.state;
+  const plan = records.get('struct.BossBattleField/map280030000').boss;
+  // Start the pending attack on top of the player to make contact observable.
+  Object.assign(boss, {stage:1, phase:'core'});
+  for (const arm of boss.mobs.slice(0,8)) Object.assign(arm, {hp:0, retired:true});
+  Object.assign(boss.mobs[8], {locked:false, hp:1, mp:30000, readyAt:0, planned:'attack1',
+    worldX:movement.worldX, worldY:movement.worldY});
+  const target = h.scene.find(r => r.tag === 'bb-core-preload');
+  const request = requestedAction(plan, boss);
+  h.acknowledge(target.key, request.token, false);
+  assert.equal(warn.mock.callCount(), 1);
+  ticks(1);
+  assert.equal(h.state.incoming.numbers[0].outcome.sourceKind, 'contact');
+  ticks(124);
+  assert.equal(h.state.boss.mobs[8].castSerial, 0);
+  assert.equal(h.state.boss.mobs[8].mp, 30000);
+  assert.equal(h.state.boss.hits - boss.hits, 2);
+  assert.equal(h.state.movement.grounded, true);
+  h.press('north');
+  ticks(54);
+  assert.equal(h.state.boss.phase, 'core-dying');
+  ticks(60);
+  assert.equal(h.state.boss.stage, 2);
+  const next = requestedAction(plan, h.state.boss);
+  assert.notEqual(next.token, request.token);
+  h.acknowledge(target.key, next.token);
+  ticks(120);
+  assert.equal(h.state.boss.mobs[9].action, 'attack1');
+  assert.equal(h.state.boss.mobs[9].castSerial, 1);
+  await h.shutdown();
 });

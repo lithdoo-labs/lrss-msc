@@ -1,0 +1,142 @@
+# 公共能力开发与验收记录
+
+## T01 · 规则索引
+
+按[定案](CONFIRMED-RULES.md)分组。[任务表](SHARED-CAPABILITIES-TASKS.md#L174)列出完整责任项。来源读数、BB 规则和首测参数分别保存。以下是验收范围，逐项结果另记。
+
+### 两场共用
+
+| 规则 | 公共用例与责任项 |
+|---|---|
+| [Q1 单人训练](CONFIRMED-RULES.md#L7) | T01、T19、T24、T27 保留命中、MISS、保护与位移，无玩家死亡和击杀奖励。保留敛财、拾取、引爆 |
+| [Q3 减速与驱散](CONFIRMED-RULES.md#L19) | T11–T15、T23–T24 只撤两种变身和冰破魔兽。隐身与敛财继续。先解除或拾取，再处理 North |
+| [Q4 敌方自爆与免控](CONFIRMED-RULES.md#L51) | T09、T16–T19 每笔全段结清再判残血。免推拉、冻结和眩晕 |
+| [Q11 条件首招](CONFIRMED-RULES.md#L200) | T11、T21–T22 首次检查一次，等待无消耗，就绪复查 |
+| [Q12 躲避](CONFIRMED-RULES.md#L210) | T18–T19、T23 待爆可撤，释放后看一次实际覆盖。500 ms 为首测值 |
+| [Q13 批量占位](CONFIRMED-RULES.md#L224) | T17、T21 起手整批预留槽与点，死亡撤回未释放批次 |
+| [Q15 驱散后已起手攻击](CONFIRMED-RULES.md#L245) | T14–T15、T23 保留原方向、节点、占用与冷却。验证 740/760 ms 及重新按键 |
+| [Q17 回城](CONFIRMED-RULES.md#L265) | T06、T10、T22、T24 受理前校验，受理即冻结。旧场准备失败恢复，新场接管后不倒退 |
+| [Q19 资源失败](CONFIRMED-RULES.md#L293) | T11、T21–T22 组件内重试一次。本轮全部合格组最终失败才停该生命主动攻击。扎昆沿用单招失败停招 |
+
+### 闹钟
+
+| 规则 | 公共验收和关卡边界 |
+|---|---|
+| [Q2 触发](CONFIRMED-RULES.md#L13) | T02、T06、T24 验 2,000 + 1,700 ms。第 3 阶段接实际机关 |
+| [Q5 生命周期](CONFIRMED-RULES.md#L75) | T05–T10 逐代激活、清场、退场完结计时。真实点位留给第 3 阶段 |
+| [Q6 动作与移动](CONFIRMED-RULES.md#L99) | T03–T04、T07–T08、T11、T17、T20–T25 固定、地面与飞行，姿势和视觉分别检查。跳跃另跟踪 |
+| [Q7 数值](CONFIRMED-RULES.md#L113) | T16、T18、T26 分别核对除数 1、100、40 和每段阈值。五职业时长与独行客可通关性在关卡期分列 |
+| [Q16 缩壳](CONFIRMED-RULES.md#L255) | T08–T09、T26 无框不新增、不刷新、不补伤。原附毒沿原时钟到期，验证两种窗口 |
+
+### 鱼王
+
+| 规则 | 留到 G6、G7 的行为 |
+|---|---|
+| [Q8 双侧](CONFIRMED-RULES.md#L131) | 单杀留怪、双杀清场、最后退场判胜。公共层保留生命和父体归属 |
+| [Q9 分类](CONFIRMED-RULES.md#L148) | 分目标按来源判 140/141。独行客分类待 G6 前确认。T01、T09、T27 固定旧场全物理 |
+| [Q10 数值](CONFIRMED-RULES.md#L167) | 单鱼免疫、共冷却与跨侧治疗，公共层保留独立时钟和受益者除数 |
+| [Q14 地面预警](CONFIRMED-RULES.md#L234) | 偏心、抽列、裁剪与有效框同源，保留扎昆旧场行为 |
+| [Q18 魔免与附着](CONFIRMED-RULES.md#L276) | 已附周期和新增、刷新、交接分开测试，G6 单侧与 G7 双侧分别验收 |
+
+## T01 · 同树输入与命令
+
+2026-12-27 在独立工作树 `b1f5/adventure-island` 开始。HEAD、main、origin/main 均为 `fc046e4672d4e7e64b6ba87212ca5a6aab3c06c1`。开始时 Git 状态干净，子模块未初始化，17 个 WZ 是 LFS 指针，尚无 node_modules 和两产品的构建输出。从 `6190` 的同路径仅复制 44 份缺失的规则、调研档案和复测脚本，逐一校验 SHA-256，未覆盖已有文件。原 baseline.json 与跨树 308 项仅作历史索引。T01 的变化还包括本记录、[核验脚本](shared-evidence.mjs)和两个既有测试入口。未修改运行时代码、正式内容、锁文件或素材证据。
+
+- 根目录为本工作树。只读来源 `$main` 指本机主目录。Loom gitlink 与实际检出均为 `64631a656ef753f27937b089770906d1a926bec0`，包版本 0.1.0-beta.9。Git LFS 3.7.1，Node 24.19.0，npm 11.17.0，TypeScript 5.9.2，esbuild 0.25.9，Playwright 1.63.0。
+- Python 3.12.10，Pillow 12.3.0，Pillow zlib-ng 2.3.3，NumPy 2.5.3，PyCryptodome 4.6.0。wz-python 提交 `79344c95774a911adf93a4d43c67e5fc51fa6e76`，本树生成的 parser 视图含 23 个文件。
+- World Travel 的 WZ 准入包含 6,493 个文件。6,322 个字节相同，130 个只有换行差异，11 个按审核顺序保留，6 个手工维护，24 个只在审核版本中。重新生成的 6,452 个文件与 41 个提交来源文件共同组成内容，7,068 个源视图文件核验一致。
+
+### 准备与构建
+
+从仓库根在 PowerShell 执行。在具备固定 LFS 对象和解析器的机器上，令 `$main` 指向本机来源仓库。子模块只使用该仓库的 Git 对象。构建日志在 `.work/bb-shared/T01/`，不随代码提交。
+
+```powershell
+git rev-parse HEAD main origin/main
+git status --short --branch
+git -c protocol.file.allow=always -c "submodule.loom-realm.url=$main/frameworks/loom-realm" submodule update --init --checkout -- frameworks/loom-realm
+git submodule status
+git lfs checkout 'source-assets/cms079/*.wz'
+git lfs ls-files
+npm.cmd ci --prefer-offline --no-audit --no-fund
+npm.cmd ci --prefix frameworks/loom-realm --prefer-offline --no-audit --no-fund
+npm.cmd run build:framework
+node frameworks/loom-realm/node_modules/typescript/bin/tsc -p frameworks/loom-realm/apps/pwa/tsconfig.json
+npm.cmd run build:components
+$env:PYTHONUTF8='1'
+$env:WZ_PYTHON_CHECKOUT="$main/.work/tools/wz-python"
+npm.cmd run pwa:staging -- --no-cache
+node projects/world-travel/scripts/source-build/test-env.mjs --out projects/world-travel/.work/source-build/out --check
+npm.cmd run audit:skills --workspace boss-battle
+npm.cmd run test:skills --workspace boss-battle
+npm.cmd run test:boss --workspace boss-battle
+npm.cmd run build --workspace boss-battle
+node --max-old-space-size=6144 projects/boss-battle/research/bosses/shared-evidence.mjs
+```
+
+`test:boss` 自带 `audit:boss`。首次辅助构建在根安装后也执行了框架、组件构建，以上列出复现用的最终顺序。两项素材审计只依赖已生成的解析器，本次与完整来源后半程并行。核验脚本从各自的 staging 复查两产品内容，核对市场输入、源视图、Loom 与工作模块。运行时来源摘要按 build-report 的 runtimeInputs 顺序计算各文件 SHA-256，对路径和摘要二元组数组的 JSON 再取 SHA-256。
+
+### 固定输入
+
+- [旧场接收器](../../test/initialization.test.mjs)使用包内冰雷左肩键 2211003，玩家 (0,0) 向右，目标 (50,0)，外部时钟从 2,600 ms 起，45 个 20 ms 步，140 与 141 分别到 4,000 ms。每段固定 3,000。合法零伤不抽值，正伤抽一次。随机源从 42 开始。
+- [扎昆会话](../../test/map-session-resume.test.mjs)在市场 x=673，30 拍后新按上，进入祭台 200 拍后在玩家位置放置首段残血本体。首段收到 ready=false，125 拍后新按 North，54 拍释放，退场 60 拍。第二段收到新令牌的 ready=true，等待 120 拍。模拟种子 42，接触结果与抖动使用独立流，初值均为 26415。该夹具只改变测试状态。
+- [五图与配置](../../test/initialization.test.mjs)按六职业各跑五图。每组独立首发 0 或 8 拍，随后视口从 1000×700 变为 800×600，0 拍重绘。候选整树在发布前校验，提交后核对引用与战斗、物品、技能和入伤状态。原有职业、甲板五档、扎昆七档、设置与往返测试照常运行。
+
+### 产物和运行入口
+
+[本轮摘要](T01-evidence.json)包含两份锁文件、解析器、完整来源报告、市场输入、两产品包、BB 构建报告和 183 个运行时输入的 SHA-256。World Travel 完整无缓存构建耗时 1,296.2 秒，两个独立组包结果一致，11 份夹具齐全。两款 staging 均已与对应包核对。
+
+| 核验项 | 实测 |
+|---|---|
+| World Travel 安装包 | 448,932,118 字节，`e5da54b37a71e554ec98acb939121e3d5d240352fd7429f1a57e99c5d99884e6` |
+| BB 安装包 | 108,530,441 字节，2,771 条内容，3 个程序模块，`ff4e1beefb5cf8c800922d387b85dcf23a10ef77814fec034950aa3170bb5acb` |
+| BB 宿主 | `subsystems/boss-map.mjs`，`sha256:f865c686cfac8e04af2b2c4a9ad4a47aee51b3155b1d6e1847ab10f3b113c969` |
+| 来源 | [入口](../../systems/boss-map/subsystem.mjs)使用 [map-session](../../../shared/game-flow/map-session.mjs) 和 [game-session](../../systems/boss-map/game-session.mjs)，保留两个失败码。构建报告中无 World Travel 运行时代码和测试目录 |
+| 怪物槽 | 自由市场 0，甲板 12，祭台 46，时间塔和洞穴各 0 |
+| 安装及缓存 | 安装预算值 81,229,182 字节，其中音频 10,670,563 字节、非音频 70,558,619 字节。低于 72 MiB 非音频提示线。技能缓存 135,442,736 字节、751 个资源 |
+
+### 回归命令
+
+```powershell
+npm.cmd run test:simulation
+node --test projects/world-travel/systems/adventure-map/test/incoming-hit-state.test.mjs
+$env:CMS_ACTOR_REAL_FSDB=(Resolve-Path projects/world-travel/.work/source-build/out/real-actor).Path
+$env:M86_HANDOFF_BUNDLE=(Resolve-Path projects/world-travel/.work/source-build/out/fixtures/m86-package.json).Path
+npm.cmd run test:presentation
+node tools/verification/verify-original-runtime.mjs --test-name-pattern="DR-07 isolated packaged worker" test/adventure-runtime.test.mjs
+node projects/boss-battle/research/bosses/baseline.mjs
+node --test --test-isolation=none --test-reporter=tap projects/boss-battle/test/map-session-resume.test.mjs tests/regression/game-flow.test.mjs
+npm.cmd test --workspace boss-battle
+npm.cmd run test:drops
+npm.cmd run test:skills
+npm.cmd run test:skills:browser --workspace boss-battle
+npm.cmd run test:drops:browser
+$env:BB_FULL_FIGHT='1'
+npm.cmd run test:browser --workspace boss-battle
+```
+
+### 已复现的对照
+
+原调研脚本用本轮安装包实走 FH6。冰雷位于 (−524.335, −584)，左肩键落雷枪第 45 拍在 140 下为 0，在 141 下为 3,000。机关按原采样器在 1,699 ms 为过渡帧 14，1,700 ms 为终态帧 15。直接把未归一化的缺省飞行修正与恢复值传入旧函数会得到 NaN，显式填 0 后位置为 (−410.24, −390.76)、恢复为 0。它是 T04、T07、T16 的输入反例。未向正式地图加入战斗。
+
+环境差异单列。首次从仓库根直接执行 test-env.mjs 时未带 --out，默认查找了根目录下的报告。指定 World Travel 输出后通过。首次 test:drops 早于 BB 安装包生成，drop-hosts 读文件失败。首次表现测试缺角色夹具跳过 3 项，指定本轮夹具重跑通过 305/305。共享迁移 251/251，原版运行时 610 项通过、1 项待夹具，指定本轮交接包单独补跑该项通过。入伤 10/10，怪物内容 2/2，技能内容 3/3。技能素材含 77 张图和 6 个动作。会话与共享流程 42/42，测试中扎昆首段停招仍有两次接触，第二段按新令牌成功起手。
+
+### 六职业与客户端结果
+
+初始化和设置 125/125。甲板数量 1、2、4、8、12，祭台除数 500、250、100、40、12、3、1，八臂和三阶段、装备切换、配置存取与四组往返均通过。首次新增的重绘夹具误用 700×1000 物理尺寸，超出逻辑视口上限，改用 800×600 复跑。原有断言和产品限制不变。60 次独立首发和 60 次重绘均通过，表中为场景根的直接子节点数。甲板取 12 槽，各图无测试掉落批次。
+
+| 职业 | 市场 | 甲板 | 祭台 | 时间塔 | 洞穴 |
+|---|---:|---:|---:|---:|---:|
+| 龙骑士 | 150 | 101 | 338 | 47 | 68 |
+| 拳手 | 174 | 125 | 362 | 71 | 92 |
+| 冰雷 | 157 | 108 | 345 | 54 | 75 |
+| 火毒 | 206 | 157 | 394 | 103 | 124 |
+| 炎术士 | 223 | 174 | 411 | 120 | 141 |
+| 独行客 | 155 | 141 | 378 | 52 | 73 |
+
+双产品技能实战 12/12，枪系双向动作与特效浏览器 1/1，掉落与拾取 18/18。双产品掉落浏览器首次 BB 通过，World Travel 在市场切换职业后向右行走的 4 秒等待超时（drop-scenes.browser.test.mjs 第 76 行）。未改产品、测试、参数和超时值，两产品从上述安装包重新生成预览并重跑，2/2 通过。保留此偶发失败记录。覆盖键盘 C、手柄 West、换装保留、暂停旧键、持续图标、拾取、引爆和跨图清理。
+
+### T01 通过
+
+Chromium 153.0.8010.12 完整模式 8/8，`acceptance.json` 的 errors 为空。实战覆盖甲板双击杀、八臂、三段首攻、退场、胜利、回城、重进，另含 12 只同场、技能、设置、离线、存储故障、预加载重试与租约释放。首次进入甲板、祭台、时间塔和洞穴分别耗时 2,200、5,712、855、783 ms，祭台重进 2,101 ms。祭台进入、胜利、重进各保留 1,220 项图像引用，五次回市场均回到 373 项。12 只甲板样本帧间隔 p95 为 16.8 ms。这些数据只描述本次桌面运行。
+
+以上使用同一轮安装包。T01 只确认主线行为与定案索引。旧行为反例继续由原任务负责，未实施新关卡。

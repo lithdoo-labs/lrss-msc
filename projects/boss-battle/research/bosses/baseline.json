@@ -1,0 +1,1213 @@
+{
+  "bundleSha256": "905f77bd162e32eee5ee3b5a39f30032446c1e643d08fbc81a65d8f9ab5bbb49",
+  "contentCount": 2651,
+  "installation": {
+    "audioBytes": 10628677,
+    "nonAudioBytes": 69683109,
+    "mobImageBytesByMap": {
+      "200090010": 585343,
+      "280030000": 35980590
+    },
+    "temporaryWarningMiB": 72,
+    "overWarning": false
+  },
+  "skillCache": {
+    "maxBytes": 135385184,
+    "maxResources": 750
+  },
+  "scenes": [
+    {
+      "map": "220080001",
+      "role": "dragon-knight",
+      "count": null,
+      "images": 49,
+      "rgba": 5352596,
+      "raw": 635835
+    },
+    {
+      "map": "220080001",
+      "role": "brawler",
+      "count": null,
+      "images": 54,
+      "rgba": 14163852,
+      "raw": 1325072
+    },
+    {
+      "map": "220080001",
+      "role": "ice-lightning",
+      "count": null,
+      "images": 107,
+      "rgba": 8108560,
+      "raw": 723473
+    },
+    {
+      "map": "220080001",
+      "role": "fire-poison",
+      "count": null,
+      "images": 98,
+      "rgba": 3744396,
+      "raw": 359530
+    },
+    {
+      "map": "220080001",
+      "role": "blaze-wizard",
+      "count": null,
+      "images": 130,
+      "rgba": 13882620,
+      "raw": 1896619
+    },
+    {
+      "map": "230040420",
+      "role": "dragon-knight",
+      "count": null,
+      "images": 49,
+      "rgba": 5352596,
+      "raw": 635835
+    },
+    {
+      "map": "230040420",
+      "role": "brawler",
+      "count": null,
+      "images": 54,
+      "rgba": 14163852,
+      "raw": 1325072
+    },
+    {
+      "map": "230040420",
+      "role": "ice-lightning",
+      "count": null,
+      "images": 107,
+      "rgba": 8108560,
+      "raw": 723473
+    },
+    {
+      "map": "230040420",
+      "role": "fire-poison",
+      "count": null,
+      "images": 98,
+      "rgba": 3744396,
+      "raw": 359530
+    },
+    {
+      "map": "230040420",
+      "role": "blaze-wizard",
+      "count": null,
+      "images": 130,
+      "rgba": 13882620,
+      "raw": 1896619
+    }
+  ],
+  "tower": [
+    {
+      "role": "dragon-knight",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 24,
+          "id": "1311003",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "brawler",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "rightBumper",
+      "hits": [
+        {
+          "tick": 12,
+          "id": "5001001",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "ice-lightning",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 45,
+          "id": "2211003",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "fire-poison",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 60,
+          "id": "2111002",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "blaze-wizard",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 36,
+          "id": "12101006",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scriptY": [
+    {
+      "role": "dragon-knight",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 24,
+          "id": "1311003",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "brawler",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "rightBumper",
+      "hits": [
+        {
+          "tick": 12,
+          "id": "5001001",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "ice-lightning",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 45,
+          "id": "2211003",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "fire-poison",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 60,
+          "id": "2111002",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "blaze-wizard",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "hits": [
+        {
+          "tick": 36,
+          "id": "12101006",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "dragon-knight",
+      "location": "220080001",
+      "x": -855,
+      "y": -386,
+      "key": "north",
+      "hits": [
+        {
+          "tick": 54,
+          "id": "1311006",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "immunity": [
+    {
+      "role": "ice-lightning",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "immunity": 140,
+      "hits": [
+        {
+          "tick": 45,
+          "id": "2211003",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                0
+              ],
+              "hit": false,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "ice-lightning",
+      "location": "FH6",
+      "x": -524.335,
+      "y": -584,
+      "key": "leftBumper",
+      "immunity": 141,
+      "hits": [
+        {
+          "tick": 45,
+          "id": "2211003",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "roar": [
+    {
+      "role": "dragon-knight",
+      "location": "220080001",
+      "x": -855,
+      "y": -386,
+      "key": "north",
+      "hits": [
+        {
+          "tick": 54,
+          "id": "1311006",
+          "targets": [
+            {
+              "key": "8500000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "dragon-knight",
+      "location": "230040420",
+      "x": 89,
+      "y": 18,
+      "key": "north",
+      "hits": [
+        {
+          "tick": 54,
+          "id": "1311006",
+          "targets": [
+            {
+              "key": "8510000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            },
+            {
+              "key": "8520000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "dragon-knight",
+      "location": "FH29",
+      "x": 93,
+      "y": 168,
+      "key": "north",
+      "hits": [
+        {
+          "tick": 54,
+          "id": "1311006",
+          "targets": [
+            {
+              "key": "8510000",
+              "spawnedAt": 20,
+              "damage": [
+                3000
+              ],
+              "hit": true,
+              "pushX": 0,
+              "targetIndex": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "burster": {
+    "role": "dragon-knight",
+    "location": "FH6",
+    "x": -524.335,
+    "y": -584,
+    "key": "rightBumper",
+    "hits": [
+      {
+        "tick": 32,
+        "id": "1311001",
+        "targets": [
+          {
+            "key": "8500000",
+            "spawnedAt": 20,
+            "damage": [
+              3000,
+              3000,
+              3000
+            ],
+            "hit": true,
+            "pushX": 0,
+            "targetIndex": 0
+          }
+        ]
+      }
+    ]
+  },
+  "columns": [
+    {
+      "key": "8510000",
+      "valid": 8,
+      "distribution": {
+        "3": 56,
+        "4": 280,
+        "5": 336,
+        "6": 112,
+        "7": 8
+      },
+      "recentered": [
+        {
+          "worldX": -262,
+          "worldY": 168
+        },
+        {
+          "worldX": -142,
+          "worldY": 168
+        },
+        {
+          "worldX": -22,
+          "worldY": 168
+        },
+        {
+          "worldX": 98,
+          "worldY": 168
+        },
+        {
+          "worldX": 218,
+          "worldY": 168
+        },
+        {
+          "worldX": 338,
+          "worldY": 168
+        },
+        {
+          "worldX": 458,
+          "worldY": 168
+        },
+        {
+          "worldX": 578,
+          "worldY": 138
+        },
+        {
+          "worldX": 698,
+          "worldY": 138
+        },
+        null,
+        null,
+        null
+      ],
+      "columns": [
+        {
+          "sample": -92,
+          "y": 168,
+          "center": -262,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 28,
+          "y": 168,
+          "center": -142,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 148,
+          "y": 168,
+          "center": -22,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 268,
+          "y": 138,
+          "center": 98,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 388,
+          "y": 168,
+          "center": 218,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 508,
+          "y": 138,
+          "center": 338,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 628,
+          "y": 138,
+          "center": 458,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 748,
+          "y": 138,
+          "center": 578,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "key": "8520000",
+      "valid": 8,
+      "distribution": {
+        "2": 28,
+        "3": 224,
+        "4": 420,
+        "5": 224,
+        "6": 28
+      },
+      "recentered": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "worldX": -569,
+          "worldY": 138
+        },
+        {
+          "worldX": -449,
+          "worldY": 138
+        },
+        {
+          "worldX": -329,
+          "worldY": 168
+        },
+        {
+          "worldX": -209,
+          "worldY": 168
+        },
+        {
+          "worldX": -89,
+          "worldY": 168
+        },
+        {
+          "worldX": 31,
+          "worldY": 168
+        }
+      ],
+      "columns": [
+        null,
+        null,
+        null,
+        null,
+        {
+          "sample": -639,
+          "y": 138,
+          "center": -809,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": -519,
+          "y": 138,
+          "center": -689,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": -399,
+          "y": 168,
+          "center": -569,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": -279,
+          "y": 168,
+          "center": -449,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": -159,
+          "y": 168,
+          "center": -329,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": -39,
+          "y": 168,
+          "center": -209,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 81,
+          "y": 168,
+          "center": -89,
+          "hitSample": false,
+          "hitCenter": true
+        },
+        {
+          "sample": 201,
+          "y": 168,
+          "center": 31,
+          "hitSample": false,
+          "hitCenter": true
+        }
+      ]
+    }
+  ],
+  "flight": [
+    {
+      "x": "NaN",
+      "y": "NaN",
+      "recovery": "NaN"
+    },
+    {
+      "x": "-410.24",
+      "y": "-390.76",
+      "recovery": "0"
+    }
+  ],
+  "reactor": [
+    {
+      "dt": 0,
+      "state": 0,
+      "target": 1,
+      "frame": 7,
+      "moving": true
+    },
+    {
+      "dt": 199,
+      "state": 0,
+      "target": 1,
+      "frame": 7,
+      "moving": true
+    },
+    {
+      "dt": 200,
+      "state": 0,
+      "target": 1,
+      "frame": 8,
+      "moving": true
+    },
+    {
+      "dt": 1399,
+      "state": 0,
+      "target": 1,
+      "frame": 13,
+      "moving": true
+    },
+    {
+      "dt": 1400,
+      "state": 0,
+      "target": 1,
+      "frame": 14,
+      "moving": true
+    },
+    {
+      "dt": 1699,
+      "state": 0,
+      "target": 1,
+      "frame": 14,
+      "moving": true
+    },
+    {
+      "dt": 1700,
+      "state": 1,
+      "target": 1,
+      "frame": 15,
+      "moving": false
+    }
+  ],
+  "admission": [
+    {
+      "id": "8500001",
+      "names": [
+        "stand",
+        "move",
+        "hit1",
+        "die1"
+      ],
+      "reuse": false,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "stand",
+        "move",
+        "hit1",
+        "die1"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack1"
+      ],
+      "reuse": false,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack1"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack2"
+      ],
+      "reuse": false,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack2"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack3"
+      ],
+      "reuse": false,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack3"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack4"
+      ],
+      "reuse": false,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "attack4"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "stand",
+        "move",
+        "hit1",
+        "die1",
+        "attack1"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "stand",
+        "move",
+        "hit1",
+        "die1",
+        "attack1"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "stand",
+        "move",
+        "hit1",
+        "die1",
+        "attack1",
+        "attack2",
+        "attack3",
+        "attack4"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8500001",
+      "names": [
+        "stand",
+        "move",
+        "hit1",
+        "die1",
+        "attack1",
+        "attack2",
+        "attack3",
+        "attack4"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "attack1"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "attack1"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "attack2"
+      ],
+      "reuse": false,
+      "status": "OK"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "attack2"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "attack3"
+      ],
+      "reuse": false,
+      "status": "OK"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "attack3"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1"
+      ],
+      "reuse": true,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1",
+        "attack2",
+        "attack3"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8510000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1",
+        "attack2",
+        "attack3"
+      ],
+      "reuse": true,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "attack1"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "attack1"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "attack2"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "attack2"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "attack3"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "attack3"
+      ],
+      "reuse": true,
+      "status": "OK"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1"
+      ],
+      "reuse": true,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1",
+        "attack2",
+        "attack3"
+      ],
+      "reuse": false,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8520000",
+      "names": [
+        "stand",
+        "hit1",
+        "die1",
+        "attack1",
+        "attack2",
+        "attack3"
+      ],
+      "reuse": true,
+      "status": "Mob image budget exceeded"
+    },
+    {
+      "id": "8500004",
+      "names": [
+        "jump"
+      ],
+      "reuse": true,
+      "status": "unsupported Mob action"
+    }
+  ]
+}

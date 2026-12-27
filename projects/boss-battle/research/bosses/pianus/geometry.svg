@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="-755 -494 1600 1000">
+<title>079 footholds and candidate receiver positions in world coordinates</title>
+<rect x="-755" y="-494" width="1600" height="1000" fill="#f8fafc"/>
+<g font-family="Consolas, monospace" font-size="17" fill="#36445b">
+<text x="-675" y="-449" font-size="24" font-weight="bold">CMS079 / 230040420   STAND 0   /   world px</text>
+<path d="M-600 -400 L-600 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-600" y="428" text-anchor="middle">-600</text>
+<path d="M-500 -400 L-500 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-500" y="428" text-anchor="middle">-500</text>
+<path d="M-400 -400 L-400 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-400" y="428" text-anchor="middle">-400</text>
+<path d="M-300 -400 L-300 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-300" y="428" text-anchor="middle">-300</text>
+<path d="M-200 -400 L-200 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-200" y="428" text-anchor="middle">-200</text>
+<path d="M-100 -400 L-100 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-100" y="428" text-anchor="middle">-100</text>
+<path d="M0 -400 L0 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="0" y="428" text-anchor="middle">0</text>
+<path d="M100 -400 L100 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="100" y="428" text-anchor="middle">100</text>
+<path d="M200 -400 L200 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="200" y="428" text-anchor="middle">200</text>
+<path d="M300 -400 L300 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="300" y="428" text-anchor="middle">300</text>
+<path d="M400 -400 L400 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="400" y="428" text-anchor="middle">400</text>
+<path d="M500 -400 L500 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="500" y="428" text-anchor="middle">500</text>
+<path d="M600 -400 L600 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="600" y="428" text-anchor="middle">600</text>
+<path d="M700 -400 L700 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="700" y="428" text-anchor="middle">700</text>
+<path d="M-675 -400 L765 -400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="-395" text-anchor="end">-400</text>
+<path d="M-675 -300 L765 -300" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="-295" text-anchor="end">-300</text>
+<path d="M-675 -200 L765 -200" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="-195" text-anchor="end">-200</text>
+<path d="M-675 -100 L765 -100" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="-95" text-anchor="end">-100</text>
+<path d="M-675 0 L765 0" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="5" text-anchor="end">0</text>
+<path d="M-675 100 L765 100" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="105" text-anchor="end">100</text>
+<path d="M-675 200 L765 200" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="205" text-anchor="end">200</text>
+<path d="M-675 300 L765 300" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="305" text-anchor="end">300</text>
+<path d="M-675 400 L765 400" stroke="#dae2ec" stroke-width="1"/>
+<text x="-687" y="405" text-anchor="end">400</text>
+<path d="M-663 180 L-663 138" stroke="#253c55" stroke-width="4"/>
+<path d="M-663 138 L-597 138" stroke="#253c55" stroke-width="4"/>
+<path d="M-540 138 L-483 138" stroke="#253c55" stroke-width="4"/>
+<path d="M-597 138 L-540 138" stroke="#253c55" stroke-width="4"/>
+<path d="M-663 240 L-663 180" stroke="#253c55" stroke-width="4"/>
+<path d="M-483 138 L-450 138" stroke="#253c55" stroke-width="4"/>
+<path d="M-450 138 L-417 138" stroke="#253c55" stroke-width="4"/>
+<path d="M-417 138 L-417 180" stroke="#253c55" stroke-width="4"/>
+<path d="M507 180 L507 138" stroke="#253c55" stroke-width="4"/>
+<path d="M507 138 L573 138" stroke="#253c55" stroke-width="4"/>
+<path d="M573 138 L630 138" stroke="#253c55" stroke-width="4"/>
+<path d="M687 138 L753 138" stroke="#253c55" stroke-width="4"/>
+<path d="M753 138 L753 180" stroke="#253c55" stroke-width="4"/>
+<path d="M753 180 L753 240" stroke="#253c55" stroke-width="4"/>
+<path d="M630 138 L687 138" stroke="#253c55" stroke-width="4"/>
+<path d="M-33 120 L-33 78" stroke="#253c55" stroke-width="4"/>
+<path d="M-33 78 L33 78" stroke="#253c55" stroke-width="4"/>
+<path d="M33 78 L33 120" stroke="#253c55" stroke-width="4"/>
+<path d="M57 60 L57 18" stroke="#253c55" stroke-width="4"/>
+<path d="M57 18 L123 18" stroke="#253c55" stroke-width="4"/>
+<path d="M123 18 L123 60" stroke="#253c55" stroke-width="4"/>
+<path d="M147 120 L147 78" stroke="#253c55" stroke-width="4"/>
+<path d="M147 78 L213 78" stroke="#253c55" stroke-width="4"/>
+<path d="M213 78 L213 120" stroke="#253c55" stroke-width="4"/>
+<path d="M237 180 L237 138" stroke="#253c55" stroke-width="4"/>
+<path d="M237 138 L303 138" stroke="#253c55" stroke-width="4"/>
+<path d="M303 138 L303 180" stroke="#253c55" stroke-width="4"/>
+<path d="M-45 168 L45 168" stroke="#253c55" stroke-width="4"/>
+<path d="M45 168 L135 168" stroke="#253c55" stroke-width="4"/>
+<path d="M135 168 L225 168" stroke="#253c55" stroke-width="4"/>
+<path d="M225 168 L315 168" stroke="#253c55" stroke-width="4"/>
+<path d="M315 168 L405 168" stroke="#253c55" stroke-width="4"/>
+<path d="M405 168 L495 168" stroke="#253c55" stroke-width="4"/>
+<path d="M-225 168 L-135 168" stroke="#253c55" stroke-width="4"/>
+<path d="M-315 168 L-225 168" stroke="#253c55" stroke-width="4"/>
+<path d="M-135 168 L-45 168" stroke="#253c55" stroke-width="4"/>
+<path d="M495 168 L585 168" stroke="#253c55" stroke-width="4"/>
+<path d="M585 168 L675 168" stroke="#253c55" stroke-width="4"/>
+<path d="M-405 168 L-315 168" stroke="#253c55" stroke-width="4"/>
+<path d="M-495 168 L-405 168" stroke="#253c55" stroke-width="4"/>
+<path d="M-585 168 L-495 168" stroke="#253c55" stroke-width="4"/>
+<path d="M-675 168 L-585 168" stroke="#253c55" stroke-width="4"/>
+<path d="M675 168 L765 168" stroke="#253c55" stroke-width="4"/>
+<path d="M93 20 L93 155" stroke="#ae6e18" stroke-width="4"/>
+<circle cx="89" cy="18" r="6" fill="#be4615"/>
+<text x="97" y="4" fill="#be4615" font-weight="bold">out00</text>
+<rect x="376" y="-134" width="390" height="272" fill="#087f78" fill-opacity=".13" stroke="#087f78" stroke-width="2"/>
+<text x="571.0" y="2.0" text-anchor="middle" fill="#075d56">8510000</text>
+<circle cx="568" cy="138" r="6" fill="#075d56"/>
+<text x="520" y="187" fill="#075d56" font-weight="bold">(568,138)</text>
+<rect x="-675" y="-134" width="367" height="272" fill="#087f78" fill-opacity=".13" stroke="#087f78" stroke-width="2"/>
+<text x="-491.5" y="2.0" text-anchor="middle" fill="#075d56">8520000</text>
+<circle cx="-459" cy="138" r="6" fill="#075d56"/>
+<text x="-507" y="187" fill="#075d56" font-weight="bold">(-459,138)</text>
+<rect x="-202" y="18" width="120" height="150" fill="#1f5cb6" fill-opacity=".13" stroke="#1f5cb6" stroke-width="2"/>
+<circle cx="-142" cy="168" r="6" fill="#1f5cb6"/>
+<text x="-182" y="217" fill="#1f5cb6" font-weight="bold">hit -142</text>
+<circle cx="28" cy="168" r="6" fill="#be4615"/>
+<text x="18" y="217" fill="#be4615" font-weight="bold">sample 28</text>
+<text x="-675" y="475">Navy: foothold    Gold: rope    Teal: main receiver    Blue: test case    Orange: map or sample point</text>
+</g>
+</svg>

@@ -487,6 +487,13 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.deepEqual(payload.presentation.scripts.map(r => r.key.split('/')[0]), ['controls', 'ms-viewport', 'ms-avatar', 'ms-mob', 'ms-npc', 'ms-skill-visual', 'ms-field', 'ms-audio', 'boss-hud', 'core-preload', 'game-settings']);
   const report = JSON.parse(await readFile(resolve(projectRoot, 'dist/build-report.json')));
   assert.equal(report.mapMonsters, 58);
+  assert.deepEqual(report.maps.map(m => m.bosses.length), [0, 12, 46, 0, 0]);
+  for (const key of ['map220080001', 'map230040420']) assert.ok(!records.get(key).boss);
+  const module = payload.executables.find(e => e.logicalModule === 'subsystems/boss-map.mjs');
+  assert.equal(module.contentVersion, 'sha256:' + sha256(module.source));
+  for (const name of ['BOSS_BATTLE_MAP_INVALID_STATE', 'BOSS_BATTLE_MAP_FAILED']) assert.ok(module.source.includes(name));
+  for (const path of ['projects/shared/game-flow/map-session.mjs', 'projects/boss-battle/systems/boss-map/game-session.mjs',
+    'projects/boss-battle/systems/boss-map/subsystem.mjs']) assert.ok(report.runtimeInputs.includes(path), path);
   assert.deepEqual(report.maps.map(m => m.mapId === '280030000' ? m.bosses.slice(0, 11) : m.bosses),
     [[], Array(12).fill('8150000'), altarIds, [], []]);
   assert.equal(report.playerSkills, 4);
@@ -3641,3 +3648,64 @@ test('Dark Sight transfers only its remaining time and ends on a role change',
 
 test('MG7 summon toggle crosses portals, survives rollback and clears on role change',
   t=>checkSummonTravel(t,field,content,viewport));
+
+test('legacy receiver treats the installed Thunder Spear as physical under 140 and 141', () => {
+  const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'ice-lightning');
+  const {set} = JSON.parse(Buffer.from(entry.body, 'base64'));
+  const spell = set.definitions[set.buttons.leftBumper];
+  const movement = {worldX:0, worldY:0, facing:'right', grounded:true, simulationTimeMs:0};
+  for (const [id, expected] of [[140, 0], [141, 3000]]) {
+    const state = {time:2600, seed:42, mobs:[{key:'target', hp:16000, spawnedAt:20, part:'target',
+      worldX:50, worldY:0, body:{left:42,right:58,top:-60,bottom:0}, immunity:{id,until:4000}}]};
+    const combat = receivers(state, {damage:{min:3000,max:3000}});
+    let skills = admitSkill(initialSkills(), spell, movement, 0, combat.receivers);
+    const requests = [];
+    for (let tick = 0; tick < 45; ++tick) {
+      state.time += 20;
+      skills = stepSkills(skills, {...movement,simulationTimeMs:tick*20}, 1, 20, requests, combat);
+      if (tick < 44) assert.equal(requests.length, 0);
+    }
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].id, '2211003');
+    assert.equal(requests[0].atMs, 900);
+    assert.deepEqual(requests[0].targets.map(t => [t.key, t.damage, t.hit]), [['target', [expected], !!expected]]);
+    assert.equal(state.seed, expected ? 1083814273 : 42);
+  }
+});
+
+test('six loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
+  const rows = [];
+  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','chief-bandit']) {
+    const settings = {...createSettings(field.settings).active, loadout, balrogCount:12};
+    for (const portal of [null, ...field.portals]) {
+      for (const ticks of [0,8]) {
+        const {host, field:scene} = portal
+          ? await prepareTravel(content, field, portal, 'right', signal, null, settings)
+          : await prepareStartup(content, field, settings, signal);
+        try {
+          assert.equal(scene.equipment.id, loadout);
+          assert.equal(scene.drops?.batches, undefined);
+          if (scene.boss && loadout === 'chief-bandit') assert.equal(scene.boss.numbers.length,42);
+          const publish = (count, size) => {
+            let candidate;
+            const state = host.publish({ticks:count, viewport:size}, (_, root) => {
+              const valid = validateFieldTree(root);
+              assert.ok(valid.ok, [scene.mapId,loadout,count,valid.detail].join(' '));
+              candidate = root;
+            });
+            assert.equal(state.root, candidate);
+            return state;
+          };
+          const start = host.state.movement.simulationTimeMs;
+          const first = publish(ticks, viewport);
+          assert.equal(first.movement.simulationTimeMs, start + ticks*20);
+          const redraw = publish(0, {width:800,height:600});
+          for (const key of ['movement','skills','boss','incoming','drops']) assert.deepEqual(redraw[key], first[key]);
+          rows.push([scene.mapId,loadout,ticks,redraw.root.children.length]);
+        } finally { host.close(); }
+      }
+    }
+  }
+  assert.equal(rows.length,60);
+  t.diagnostic(JSON.stringify({columns:['map','loadout','firstTicks','children'],rows}));
+});
