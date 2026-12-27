@@ -199,3 +199,5 @@ C1 的 World Travel 从 baf163fc0 开始构建，BB 的核验时点为 b6b6f5062
 3. 对同名准备计划加查同模板两个槽各自替换、越界 4000、同拍死亡、缺合法点和重放。按组记录失败，按绑定记录失效原因。另测两种区域第二片移位 500、改技能、同拍换代，均不能续接。
 4. 游戏会话中 West、North 同拍，开菜单前推进 600 ms、回城前推进 640 ms。暂停和冻结均收 true 再 false，重绘 0 拍。恢复只扣 5 MP、只起手一次，660 ms 预留财物爆炸，700 ms 后拾取回收。离图回复无效。命令 `node --test --test-name-pattern='T27' projects/boss-battle/test/map-session-resume.test.mjs`，7/7。
 5. 同名攻击相隔 100 ms，主轨 60/120/120 ms、附加轨 300 ms。第二次起手发布被拒后重放，两条旧轨在原坐标，第三条尾轨出现后按各自时钟回收。单帧首次用 elapsed-ms 断言时，MSC 在同一采样帧保留 80 ms。换用三帧后新轨帧 0、旧轨帧 1，随后尾轨帧 2。没有禁用 MSC 采样优化。命令 `node --test --test-name-pattern='T2[0137]|T1[45789]|T07' projects/boss-battle/test/initialization.test.mjs`，34/34。
+
+- 补测 `node --test --test-name-pattern='T27 dispelled Fist|T27 seal or stun' projects/boss-battle/test/initialization.test.mjs`，2/2。740 / 760 ms 两组各在前方 7 px 设墙、切断目标支撑，拒绝一次后重放，无穿墙、无补跨步。拳手与冰雷分别同拍受驱散加封印或眩晕，次拍重复驱散不重置异常，1,000 ms 解除不会恢复变身或魔兽。

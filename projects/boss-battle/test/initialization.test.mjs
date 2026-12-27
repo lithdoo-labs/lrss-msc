@@ -5553,3 +5553,71 @@ test('T27 overlapping casts of the same name keep the old anchors and release th
   assert.deepEqual(tails(),[]);
   assert.equal(validateFieldTree(host.state.root).ok,true);
 });
+
+test('T27 dispelled Fist neither crosses a wall nor steps onto missing support',async t=>{
+  for (const wall of [true,false]) for (const at of [740,760]) {
+    const arena=await dispelArena('brawler');
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    runTicks(host,48);
+    runTicks(host,1,['east']);
+    prepareDispel(host,at+20);
+    runTicks(host,1);
+    runTicks(host,37,['rightBumper']);
+    const {movement,skills}=host.state;
+    assert.equal(skills.activeCast.elapsedMs,740);
+    const {worldX:x,worldY:y,layer}=movement;
+    const plan=arena.footholdCollisionPlan;
+    const segments=wall?[...plan.segments,{layer,x1:x+7,x2:x+7,y1:y-100,y2:y+30,id:9001}]
+      :plan.segments.map(s=>s.x1<=x+14 && x+14<=s.x2 ? {...s,x2:x+7} : s);
+    arena.footholdCollisionPlan={...plan,segments};
+    const prior=host.state;
+    assert.throws(()=>host.publish({viewport,ticks:1},()=>{throw Error('stride rejected');}),/stride rejected/);
+    assert.equal(host.state,prior);
+    runTicks(host,1);
+    assert.equal(host.state.skills.form,'normal');
+    assert.equal(host.state.movement.worldX,x);
+    arena.footholdCollisionPlan=plan;
+    runTicks(host,8);
+    assert.equal(host.state.movement.worldX,x);
+    assert.equal(host.state.skills.activeCast.elapsedMs,920);
+  }
+});
+
+test('T27 seal or stun coexists with dispel, and cleansing does not restore form or Ice Beast',async t=>{
+  for (const role of ['brawler','ice-lightning']) for (const [key,kind] of [['120/3','seal'],['123/4','stun']]) {
+    const {value:preset}=await content.record(null,'struct.BossBattleLoadouts',role);
+    const extra=fixedMonster('9900036',500000,32,840);
+    const arena=equipLoadout(await sequenceArena({
+      extra:[{unit:extra,slot:sequenceSlot('9900036',3,{initial:true,goal:false})}],
+      levels:{'127/1':{prop:100,interval:1},[key]:{prop:100,interval:1,time:3}},
+      modify:([unit])=>{unit.source.info.maxHP=500000;}
+    }),preset);
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    runTicks(host,48);
+    const ice=role==='ice-lightning';
+    runTicks(host,1,[ice?'north':'east']);
+    runTicks(host,9);
+    const prior=host.state;
+    const deadline=prior.boss.time+20;
+    prior.boss.mobs[0].pendingSpell={key:'127/1',due:deadline};
+    prior.boss.mobs[3].pendingSpell={key,due:deadline};
+    assert.ok(ice?prior.skills.summon:prior.skills.form!=='normal');
+    assert.throws(()=>host.publish({viewport,ticks:1},()=>{throw Error('combined rejected');}),/combined rejected/);
+    assert.equal(host.state,prior);
+    const applied=runTicks(host,1);
+    assert.equal(applied.dispelAt,deadline);
+    assert.equal(applied.ailments[0].kind,kind);
+    if (ice) assert.equal(host.state.skills.companion.action,'die');
+    else assert.equal(host.state.skills.form,'normal');
+    prepareDispel(host);
+    runTicks(host,1);
+    assert.equal(host.state.boss.ailments[0].since,deadline);
+    runTicks(host,48);
+    assert.equal(runTicks(host,1,['west']).ailments.length,0);
+    assert.equal(!!host.state.skills.summon,false);
+    if (!ice) assert.equal(host.state.skills.form,'normal');
+    assert.equal(validateFieldTree(host.state.root).ok,true);
+  }
+});
