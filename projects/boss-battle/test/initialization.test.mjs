@@ -5050,3 +5050,377 @@ test('T27 released area audio reflects the original placement and point even aft
   assert.equal(cue.data.volume,1);
   assert.equal(incomingSound(field,boss,{...outcome,kind:'miss',amount:0},area.sourcePoint),undefined);
 });
+
+import {stepDrops as advanceSharedDrops} from '../../../src/simulation/drops/field-drops.mjs';
+test('T27 synthetic load keeps 30 bomb rows, two six-line blows, one incoming hit and 531 drops separate',async t=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const raw=emptyTestArena(), unit=fixedMonster('9900098',100000,24,60);
+  const slots=Array.from({length:8},(_,n)=>sequenceSlot(unit.source.templateId,n,{initial:true,contact:n===7}));
+  await addEncounter(raw,{kind:'formation'},[unit],slots,{min:100,max:100});
+  const arena=bindScene(equipLoadout(configureEncounter(raw,{loadout:'chief-bandit'}),preset),88);
+  const host=startArena(arena);
+  t.after(()=>host.close());
+  const boss=runTicks(host,49);
+  const {worldX:x,worldY:y,layer,platform}=host.state.movement;
+  const ground={x,y,layer,platform};
+  let drops=host.state.drops;
+  for (let i=0;i<9;i++) {
+    drops=replayDrops(drops,[],{source:ground,items:Array.from({length:59},(_,j)=>({
+      art:'0900000'+j%4,ground:{...ground,x:x+j%10},mode:2}))});
+    if (i<8) drops=advanceSharedDrops(drops,20000).field;
+  }
+  assert.equal(drops.items.length,531);
+  host.state.drops=drops;
+  Object.assign(boss.mobs[7],{worldX:x-10,worldY:y});
+  const strike=(id,serial,mobs,lines)=>settle(boss,{id,serial,targets:mobs.map(m=>({
+    key:m.key,spawnedAt:m.spawnedAt,hit:true,damage:Array(lines).fill(100)}))},arena);
+  strike('4211006',1,boss.mobs.slice(0,6),15);
+  strike('4201005',2,[boss.mobs[6]],6);
+  strike('4201005',3,[boss.mobs[7]],6);
+  assert.equal(boss.mobs.reduce((sum,m)=>sum+100000-m.hp,0),10200);
+  assert.equal(new Set(boss.numbers.map(row=>row.data.presentation.eventId)).size,42);
+  const samples=[];
+  const publish=(ticks,presses=[])=>{
+    const start=performance.now();
+    const state=host.publish({ticks,viewport,presses},(_,root)=>{
+      const valid=validateFieldTree(root);
+      assert.ok(valid.ok,valid.detail);
+    });
+    samples.push(performance.now()-start);
+    return state;
+  };
+  // Pick before the contact impulse carries the player away from the pile.
+  const first=publish(1,['west']);
+  assert.equal(first.drops.items.filter(d=>d.state==='collecting').length,1);
+  assert.equal(first.incoming.resultRandom.cursor,1);
+  for (let i=0;i<5;i++) publish(6);
+  const {root}=host.state;
+  assert.equal(root.children.filter(n=>n.tag==='ms-damage-number' && n.attrs.visible==='true').length,43);
+  assert.equal(root.children.filter(n=>n.key.startsWith('drop:e')).length,531);
+  assert.equal(host.state.drops.items.filter(d=>d.state==='collecting').length,1);
+  for (let i=0;i<5;i++) publish(8);
+  assert.equal(host.state.drops.items.length,530);
+  host.state.drops=advanceSharedDrops(host.state.drops,180000-host.state.drops.timeMs-20).field;
+  assert.equal(publish(1).drops.items.length,472);
+  // Skip only quiet time. Each expiry must run inside the host publication
+  // so the candidate tree still has the previous batch to remove.
+  for (let left=7;left>=0;left--) {
+    host.state.drops=advanceSharedDrops(host.state.drops,19980).field;
+    assert.equal(publish(1).drops.items.length,59*left);
+  }
+  const clean=publish(0);
+  assert.equal(clean.drops.items.length,0);
+  assert.equal(clean.root.children.filter(n=>n.key.startsWith('drop:e')).length,0);
+  t.diagnostic(JSON.stringify({nodes:root.children.length,after:clean.root.children.length,
+    peakMs:Math.max(...samples),meanMs:samples.reduce((sum,n)=>sum+n,0)/samples.length}));
+});
+
+test('T27 four caster-only icons coexist, disappear by life and expire independently of damage',async t=>{
+  const unit=fixedMonster('9900097',10000,24,60);
+  const extra=Array.from({length:4},(_,i)=>({unit,slot:{...sequenceSlot(unit.source.templateId,i+4,
+    {initial:true,goal:false}),part:'summon'}}));
+  const levels={'100/2':{x:130,time:30,mpCon:5,interval:40,visuals:{mob:effectSample('mob/100002/icon/0')}}};
+  const arena=await sequenceArena({extra,levels});
+  const host=startArena(arena);
+  t.after(()=>host.close());
+  const boss=runTicks(host,1);
+  for (const m of boss.mobs.slice(3)) queueSpell(boss,arena.boss,m,{key:'100/2',after:0});
+  const icons=()=>host.state.root.children.filter(n=>n.key.includes('100/2:mob:') && n.attrs.visible==='true');
+  const state=runTicks(host,1);
+  assert.equal(new Set(icons().map(n=>n.attrs['world-x'])).size,4);
+  assert.equal(state.mobs[0].buffs,undefined);
+  assert.ok(state.mobs.slice(3).every(m=>m.buffs[100].value===130 && m.mp===5));
+  const first=state.mobs[3];
+  settle(state,attackInput(first.key,first.spawnedAt,10000),arena);
+  runTicks(host,1);
+  assert.equal(icons().length,3);
+  runTicks(host,1498);
+  assert.equal(icons().length,3);
+  runTicks(host,1);
+  assert.equal(icons().length,0);
+  assert.ok(validateFieldTree(host.state.root).ok);
+});
+
+test('T27 original 850 ms empty frame does not cancel a 900 ms attack, but arming on release does',async t=>{
+  for (const armed of [false,true]) {
+    const setup=casterInput({interval:20,actionAfter:900});
+    const arena=await sequenceArena({...setup,modify:(units,slots)=>{
+      setup.modify(units,slots);
+      const unit=units[0];
+      unit.source.info.maxHP=10000;
+      const [frame]=unit.source.actions.attack1;
+      const {lt,rb,...empty}=frame;
+      unit.source.actions.attack1=[{...frame,delay:850},{...empty,delay:150}];
+      unit.allow={empty:['attack1/1']};
+      slots[0].capabilities.explosion={threshold:5000,delayMs:500,range:{lt:[-65,-100],rb:[65,0]},
+        proximity:{x:28,y:24}};
+    }});
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    assert.ok(runTicks(host,44).mobs[0].body);
+    const noBox=runTicks(host,1);
+    assert.equal(noBox.mobs[0].elapsedMs,860);
+    assert.equal(noBox.mobs[0].body,null);
+    const m=runTicks(host,1).mobs[0];
+    if (armed) Object.assign(m,{worldX:host.state.movement.worldX,worldY:host.state.movement.worldY});
+    const released=runTicks(host,1);
+    assert.equal(!!released.mobs[0].detonating,armed);
+    assert.equal(released.hits,Number(!armed));
+  }
+});
+
+test('T27 two-item clock at 980 ms, exact cleanse, natural expiry and expiring Pickpocket uses the same west edge once',async()=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const arena=equipLoadout(await sequenceArena({spawnMs:3000}),preset);
+  for (const [before,until,pocket,reserved,collected,skill] of [
+    [48,2000,5000,0,1,null],[49,2000,5000,2,0,'4211006'],[49,1000,5000,1,1,'4211006'],
+    [49,0,20,0,1,'4211003'],[49,0,40,1,1,'4211006'],
+  ]) {
+    const make=()=>{
+      const host=startArena(arena);
+      const boss=runTicks(host,before);
+      const {worldX:x,worldY:y,layer,platform}=host.state.movement;
+      const ground={x:x+4,y,layer,platform};
+      host.state.drops=replayDrops(host.state.drops,[],{source:ground,items:Array(2).fill({art:'09000000',mode:2,ground})});
+      host.state.skills.pickpocketMs=pocket;
+      if (until) boss.ailments=[{kind:'seal',binding:'120/3',since:0,removable:1000,until}];
+      return host;
+    };
+    const {final}=comparePublications(make,[{ticks:1,presses:['west','north']},{ticks:2,held:['west']}],[0]);
+    assert.equal(final.drops.items.filter(d=>d.state==='reserved').length,reserved);
+    assert.equal(final.drops.items.filter(d=>d.state==='collecting').length,collected);
+    assert.equal(final.cast?.id??null,skill);
+    assert.equal(final.boss.ailments.length,Number(before===48));
+  }
+});
+
+test('T27 slow affects active air steering and climb but preserves gravity and the rope jump impulse',t=>{
+  const {footholdCollisionPlan:floor,ropeCollisionPlan:ropes,movementConfig:base}=records.get('map230040420');
+  const start=createMovementStateForMap({worldX:93,worldY:168,layer:4,platform:0,segments:floor.segments});
+  const rope=ropes.segments[0];
+  const climb={...start,mode:'climb',contact:null,grounded:false,worldX:rope.x,worldY:(rope.y1+rope.y2)/2,ropeContact:rope};
+  const air={...climb,mode:'fall',worldY:climb.worldY-10,ropeContact:null,velocityY:-100,velocityX:0};
+  const slow=applyAilment([], 'slow',0,10000,1000,0.8);
+  const step=(m,buttons,jumpPressed=false)=>[0,10000].map(ms=>stepMovementForMap(m,
+    movementIntentFromHeldForState(buttons),floor,ropes,base,null,{...ailmentPolicy(slow,ms),jumpPressed}));
+  const [up,normal]=step(climb,['up']);
+  assert.ok(Math.abs((climb.worldY-up.worldY)/(climb.worldY-normal.worldY)-0.8)<0.001);
+  const [kick,free]=step(climb,['right','jump'],true);
+  assert.equal(kick.velocityY,free.velocityY);
+  assert.equal(kick.velocityX,free.velocityX);
+  const [turn,fast]=step(air,['right']);
+  assert.ok(turn.velocityX>0 && turn.velocityX<fast.velocityX);
+  assert.equal(turn.velocityY,fast.velocityY);
+  t.diagnostic(JSON.stringify({climb:[up.worldY-climb.worldY,normal.worldY-climb.worldY],
+    jump:[kick.velocityX,kick.velocityY],air:[turn.velocityX,fast.velocityX]}));
+});
+
+test('T27 Brawler and Chief Bandit admit only the current frame and never replace an old lock',async t=>{
+  for (const [role,button] of [['brawler','rightBumper'],['chief-bandit','rightBumper'],['chief-bandit','leftBumper']]) {
+    const {value:preset}=await content.record(null,'struct.BossBattleLoadouts',role);
+    const raw=await sequenceArena({spawnMs:1000,settings:{loadout:role},modify:([m])=>{
+      m.source.info.maxHP=500000;
+      emptyFrame(m,20,20);
+    }});
+    const arena=equipLoadout(raw,preset);
+    // FH136 has a legal landing 200 px to the left on a different platform.
+    if (button==='leftBumper') arena.portals=[{...arena.portals[0],x:462,y:-266}];
+    for (const offset of [0,1,2]) {
+      const host=startArena(arena);
+      t.after(()=>host.close());
+      runTicks(host,48);
+      runTicks(host,1,role==='brawler'?['east']:[]);
+      const {worldX,worldY}=host.state.movement;
+      Object.assign(arena.boss.slots[0],{x:worldX-55,y:worldY});
+      runTicks(host,offset);
+      const state=host.publish({viewport,ticks:1,held:['left'],presses:[button]},()=>{});
+      const cast=state.skills.activeCast;
+      if (offset===1 && (role==='brawler'||button==='leftBumper')) {
+        assert.equal(cast,null);
+        continue;
+      }
+      assert.equal(cast?.facing,'left',[role,button,offset,worldX,worldY].join(' '));
+      if (offset===1) {assert.deepEqual(cast.locked,[]);continue;}
+      const target=state.boss.mobs[0];
+      assert.equal(cast.locked[0].key,target.key);
+      if (button==='leftBumper') {
+        assert.ok(state.movement.worldX<worldX);
+        runTicks(host,40);
+        assert.equal(host.state.boss.mobs[0].stunnedUntil,undefined);
+        assert.equal(host.state.boss.streams.control,undefined);
+      } else {
+        const hits=[];
+        for (let n=0;n<(role==='brawler'?110:20);n++) {
+          runTicks(host,1);
+          for (const request of host.state.requests) {
+            const current=host.state.boss.mobs[0];
+            hits.push(request.targets.length);
+            assert.equal(request.targets.length,Number(!!current.body));
+          }
+        }
+        assert.equal(hits.length,role==='brawler'?6:1);
+        if (role==='brawler') assert.ok(hits.includes(0)&&hits.includes(1));
+      }
+    }
+  }
+});
+
+test('T27 post-dispel old skill ends across a batch, no held attack leaks through, foot limits are inclusive',async()=>{
+  const arena=await dispelArena('brawler');
+  for (const at of [740,760]) {
+    const make=()=>{
+      const host=startArena(arena);
+      runTicks(host,48);
+      runTicks(host,1,['east']);
+      prepareDispel(host,at+20);
+      runTicks(host,1);
+      return host;
+    };
+    const rows=[{ticks:1,presses:['rightBumper']},{ticks:at/20-2,held:['rightBumper']},{ticks:1,held:['rightBumper']},
+      {ticks:1,presses:['leftBumper']},{ticks:119-at/20,held:['leftBumper']},{ticks:8,held:['leftBumper']}];
+    const result=comparePublications(make,rows,[at/20-1,120]);
+    assert.equal(result.final.form,'normal');
+    assert.equal(result.final.cast,null);
+    assert.equal(result.final.repeatButton,null);
+    assert.deepEqual(result.requests.map(r=>r.nodeIndex),[0,1,2,3,4,5]);
+  }
+  for (const [dx,dy] of [[300,120],[-300,-120],[301,120],[300,121]]) {
+    const host=startArena(arena);
+    try {
+      runTicks(host,48);
+      runTicks(host,1,['east']);
+      prepareDispel(host,20,dx);
+      host.state.boss.mobs[0].worldY+=dy;
+      runTicks(host,1);
+      assert.equal(host.state.skills.form==='normal',Math.abs(dx)<=300 && Math.abs(dy)<=120);
+    } finally {host.close();}
+  }
+});
+
+test('T27 HP recovery and hit reaction thresholds precede row grouping and remain independent of MP',async t=>{
+  const arena=await sequenceArena({settings:{loadout:'chief-bandit'},modify:([unit],[slot])=>{
+    Object.assign(unit.source.info,{maxHP:23000000,hpRecovery:10000,maxMP:2000000,mpRecovery:50000,pushed:10000});
+    slot.capabilities.hpDivisor=100;
+    unit.source.actions.hit1=[{...unit.source.actions.stand[0],delay:200}];
+  }});
+  for (const [damage,react] of [[[9999],false],[[10000],true],[Array(15).fill(4000),false],[[9999,10000],true]]) {
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const m=runTicks(host,1).mobs[0];
+    m.hp=229900;
+    m.mp=1999999;
+    const state=runTicks(host,250);
+    assert.equal(state.mobs[0].hp,230000);
+    assert.equal(state.mobs[0].mp,2000000);
+    settle(state,{...attackInput(m.key,m.spawnedAt,...damage),id:'4211006'},arena);
+    assert.equal(state.mobs[0].hp,230000-damage.reduce((sum,d)=>sum+d,0));
+    assert.equal(state.mobs[0].action,react?'hit1':'stand');
+  }
+});
+
+import {previewBatch} from '../systems/boss-map/boss/spells.mjs';
+test('T27 pooled summon checks two groups sharing a pose, held slots, parent death and requalification',async t=>{
+  const floor=records.get('map280030000').footholdCollisionPlan.segments.find(s=>s.x2-s.x1>=200 && s.y1===s.y2);
+  const setup=casterInput({skills:[39,40].map(level=>({skill:200,level,action:1,effectAfter:0})),actionAfter:null,interval:20});
+  const levels={},extra=[];
+  for (const pool of [39,40]) {
+    const id=String(9900100+pool);
+    const unit=fixedMonster(id,10000,32,850);
+    const points=Array.from({length:4},(_,i)=>({x:floor.x1+15+35*i,y:floor.y1}));
+    levels['200/'+pool]={hp:95,interval:1,mpCon:5,pool:'pool'+pool,points,0:id,1:id,2:id,3:id};
+    for (let i=0;i<4;i++) extra.push({unit,slot:{...sequenceSlot(id,i,{initial:false,goal:false}),
+      part:'summon',pool:'pool'+pool}});
+  }
+  const arena=await sequenceArena({...setup,levels,extra,modify:(units,slots)=>{
+    setup.modify(units,slots);
+    units[0].source.info.maxHP=23000000;
+    slots[0].capabilities.hpDivisor=100;
+    units[0].onDemand=['skill1'];
+  }});
+  const plan=arena.boss;
+  for (const mode of ['ready','failed','missing','killed']) {
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const initial=runTicks(host,1),caster=initial.mobs[0];
+    caster.hp=218501;
+    assert.equal(availableSpells(initial,plan,caster,caster).length,0);
+    caster.hp--;
+    assert.equal(availableSpells(initial,plan,caster,caster).length,2);
+    const waiting=runTicks(host,1);
+    const a=requestedAction(plan,waiting);
+    assert.equal(a.name,'skill1');
+    assert.equal(waiting.mobs[0].pendingSpell,undefined);
+    assert.equal(waiting.mobs[0].mp,10);
+    const rule=plan.spells[a.key];
+    const [saved]=rule.points;
+    if (mode==='missing') rule.points.shift();
+    const args={ticks:1,viewport,readyAction:{token:a.token,ready:mode!=='failed'}};
+    try {
+      assert.throws(()=>host.publish(args,()=>{throw Error('reject summon pose');}),/reject summon pose/);
+      assert.equal(host.state.boss,waiting);
+      const state=host.publish(args,()=>{}).boss;
+      const owner=state.mobs[0];
+      if (mode==='failed') {
+        assert.equal(owner.stopped,true);
+        assert.deepEqual(owner.lastRound.failed,['skill1']);
+        assert.equal(owner.mp,10);
+        continue;
+      }
+      if (mode==='missing') {
+        assert.equal(owner.castSerial,0);
+        assert.equal(owner.mp,10);
+        assert.ok(!owner.stopped);
+        const b=requestedAction(plan,state);
+        assert.notEqual(b.key,a.key);
+        assert.notEqual(b.token,a.token);
+        continue;
+      }
+      assert.equal(state.mobs.filter(m=>m.parent===owner.key).length,4);
+      assert.equal(owner.mp,5);
+      assert.equal(previewBatch(state,plan,rule),null);
+      const other=plan.spells[a.key==='200/39'?'200/40':'200/39'];
+      assert.equal(previewBatch(state,plan,other).length,4);
+      const first=state.mobs.find(m=>m.parent===owner.key);
+      settle(state,attackInput(first.key,first.spawnedAt,10000),arena);
+      assert.equal(previewBatch(state,plan,rule),null);
+      if (mode==='killed') {
+        settle(state,attackInput(owner.key,owner.spawnedAt,230000),arena);
+        assert.equal(state.mobs.filter(m=>m.parent===owner.key && m.hp).length,3);
+      } else {
+        for (const child of state.mobs.filter(m=>m.parent===owner.key && m.hp)) {
+          settle(state,attackInput(child.key,child.spawnedAt,10000),arena);
+        }
+        assert.equal(previewBatch(runTicks(host,42),plan,rule),null);
+        assert.equal(previewBatch(runTicks(host,1),plan,rule).length,4);
+      }
+    } finally {if (mode==='missing') rule.points.unshift(saved);}
+  }
+  const initial=startArena(arena);
+  t.after(()=>initial.close());
+  const state=runTicks(initial,1),caster=state.mobs[0];
+  caster.hp=218500;
+  caster.castSerial=1;
+  queueSpell(state,plan,caster,{key:'200/39',after:0});
+  assert.equal(previewBatch(state,plan,plan.spells['200/39']),null);
+  settle(state,attackInput(caster.key,caster.spawnedAt,218500),arena);
+  finishSpells(state,arena,caster);
+  assert.equal(caster.mp,5);
+  assert.equal(state.mobs.filter(m=>m.parent).length,0);
+  assert.equal(previewBatch(state,plan,plan.spells['200/39']).length,4);
+});
+
+test('T27 short and long shells skip the previous poison deadline and pay exactly one due on reopening',()=>{
+  const target={key:'original',spawnedAt:20,body:{left:0,right:32,top:-40,bottom:0}};
+  const hit={id:'2111006',serial:1,key:target.key,spawnedAt:20,spec:{chance:100,durationMs:20000}};
+  for (const duration of [760,5100]) for (const ending of [false,true]) {
+    const start=ending ? Math.ceil(duration/1000)*1000+1000-duration : 1000;
+    const end=start+duration;
+    let result=tickAreas(null,{receivers:[target],impacts:[hit]});
+    for (let now=20;now<=end;now+=20) {
+      const hidden=now>=start && now<end;
+      result=tickAreas(result.state,{receivers:[{...target,invincible:hidden}]});
+      assert.equal(result.pulses.length,Number(!hidden && now%1000===0));
+      assert.equal(result.state.statuses[0].remainingMs,20000-now);
+    }
+  }
+});
