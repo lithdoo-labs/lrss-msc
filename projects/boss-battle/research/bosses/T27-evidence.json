@@ -1,0 +1,258 @@
+{
+  "head": "4b568e88e116a86edc733ee49e42d59a11ac909a",
+  "pin": "64631a656ef753f27937b089770906d1a926bec0",
+  "node": "v24.19.0",
+  "playwright": "1.63.0",
+  "rootLock": "0aacdd3cfd36a6accb2baa3b05c0cacac0209a829ec8e7dcf66e9fb0d6d01170",
+  "loomLock": "7f5f2a8a4714c99623dab00d4bf7bda708b7cd794d5e20ea9baf9410bdcf3dd8",
+  "parser": {
+    "stamp": "06343c6783aae1c002daae2203d463038ecc7e9bf0f89b4eea4688ca24e60bbd",
+    "revision": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+    "files": 23
+  },
+  "audioSha256": "a520b726af3b878a68ca38f7906d41698e24092afac6ac6f464b747a5c9fcf3c",
+  "sourceReport": "b382cbdcdd9239dcb1ae525b1012535b34e0e7a9a9487b49c6d8ce05abb33fdd",
+  "sourceView": "0cf1c04926a7fbc164d80e2039b58c489eff20c2f07bad48369be54a45f74cd5",
+  "travel": {
+    "file": "dist/adventure-island-installation-bundle.json",
+    "sha256": "459b6e1fac1a8c33af1696234250671968642dd3a91ca24761a6f6a3791bb983",
+    "freeMarket": {
+      "formatVersion": 1,
+      "path": "dist/free-market-input.json",
+      "sha256": "5466efbaad8f6fa2e8aacc5ff373a78fccfd6392fc62bfcc5795f1f5c17e8a4b",
+      "fieldSha256": "c36a349d9ecf55880b89481330e42942beddbe345f83eb5578083f0c1f80710d"
+    }
+  },
+  "battle": {
+    "sha256": "0726732f6cd7c47f359a84aa3f26cc7af4da99fc8ada383ebe9edd38cadaa07f",
+    "bytes": 108565428,
+    "report": "3958051dfe85fe441ffd420b5fd067a754c183250d9d01daf2c359485d819650",
+    "content": 2771,
+    "worker": "subsystems/boss-map.mjs",
+    "version": "sha256:f5449c39c593256d1d70399bce15fa7e219b5d5cd4fcf857b27566ddc644ee15",
+    "runtimeFiles": 186,
+    "runtimeDigest": "77aae042077dd5fed5d44fab7d06675d3753ccad01f684bf7bcf13e5f10762e9",
+    "maps": [
+      [
+        "910000000",
+        0
+      ],
+      [
+        "200090010",
+        12
+      ],
+      [
+        "280030000",
+        46
+      ],
+      [
+        "220080001",
+        0
+      ],
+      [
+        "230040420",
+        0
+      ]
+    ],
+    "cache": {
+      "maxBytes": 135442736,
+      "maxResources": 751
+    },
+    "installation": {
+      "audioBytes": 10670563,
+      "nonAudioBytes": 70591731,
+      "mobImageBytesByMap": {
+        "200090010": 585343,
+        "280030000": 35980590
+      },
+      "temporaryWarningMiB": 72,
+      "overWarning": false
+    },
+    "components": [
+      {
+        "map": "910000000",
+        "bodies": 0,
+        "effects": 11,
+        "actions": 0
+      },
+      {
+        "map": "200090010",
+        "bodies": 12,
+        "effects": 60,
+        "actions": 0
+      },
+      {
+        "map": "280030000",
+        "bodies": 46,
+        "effects": 215,
+        "actions": 18
+      },
+      {
+        "map": "220080001",
+        "bodies": 0,
+        "effects": 11,
+        "actions": 0
+      },
+      {
+        "map": "230040420",
+        "bodies": 0,
+        "effects": 11,
+        "actions": 0
+      }
+    ],
+    "service": {
+      "maxDecodedBytes": 268435456,
+      "maxRawBytes": 67108864,
+      "idleTtlMs": 60000,
+      "decodeConcurrency": 2,
+      "prepareTimeoutMs": 30000
+    },
+    "compositions": 54,
+    "peakResidency": {
+      "dragon-knight": {
+        "rgba": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800000/attack2",
+            "8800001/attack2"
+          ],
+          "images": 1283,
+          "rgba": 256916368,
+          "raw": 26359611
+        },
+        "raw": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800001/skill2",
+            "8800001/attack2"
+          ],
+          "images": 1275,
+          "rgba": 256835024,
+          "raw": 26398878
+        }
+      },
+      "brawler": {
+        "rgba": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800000/attack2",
+            "8800001/attack2"
+          ],
+          "images": 1286,
+          "rgba": 261271176,
+          "raw": 26966865
+        },
+        "raw": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800001/skill2",
+            "8800001/attack2"
+          ],
+          "images": 1278,
+          "rgba": 261189832,
+          "raw": 27006132
+        }
+      },
+      "chief-bandit": {
+        "rgba": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800000/attack2",
+            "8800001/attack2"
+          ],
+          "images": 1326,
+          "rgba": 249927800,
+          "raw": 26081334
+        },
+        "raw": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800001/skill2",
+            "8800001/attack2"
+          ],
+          "images": 1318,
+          "rgba": 249846456,
+          "raw": 26120601
+        }
+      },
+      "ice-lightning": {
+        "rgba": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800000/attack2",
+            "8800001/attack2"
+          ],
+          "images": 1338,
+          "rgba": 254953740,
+          "raw": 26337975
+        },
+        "raw": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800001/skill2",
+            "8800001/attack2"
+          ],
+          "images": 1330,
+          "rgba": 254872396,
+          "raw": 26377242
+        }
+      },
+      "fire-poison": {
+        "rgba": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800000/attack2",
+            "8800001/attack2"
+          ],
+          "images": 1330,
+          "rgba": 250851720,
+          "raw": 25985830
+        },
+        "raw": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800001/skill2",
+            "8800001/attack2"
+          ],
+          "images": 1322,
+          "rgba": 250770376,
+          "raw": 26025097
+        }
+      },
+      "blaze-wizard": {
+        "rgba": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800000/attack2",
+            "8800001/attack2"
+          ],
+          "images": 1363,
+          "rgba": 261252088,
+          "raw": 27519194
+        },
+        "raw": {
+          "map": "280030000",
+          "count": null,
+          "actions": [
+            "8800001/skill2",
+            "8800001/attack2"
+          ],
+          "images": 1355,
+          "rgba": 261170744,
+          "raw": 27558461
+        }
+      }
+    }
+  }
+}

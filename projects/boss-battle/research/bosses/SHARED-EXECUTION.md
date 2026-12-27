@@ -201,3 +201,100 @@ C1 的 World Travel 从 baf163fc0 开始构建，BB 的核验时点为 b6b6f5062
 5. 同名攻击相隔 100 ms，主轨 60/120/120 ms、附加轨 300 ms。第二次起手发布被拒后重放，两条旧轨在原坐标，第三条尾轨出现后按各自时钟回收。单帧首次用 elapsed-ms 断言时，MSC 在同一采样帧保留 80 ms。换用三帧后新轨帧 0、旧轨帧 1，随后尾轨帧 2。没有禁用 MSC 采样优化。命令 `node --test --test-name-pattern='T2[0137]|T1[45789]|T07' projects/boss-battle/test/initialization.test.mjs`，34/34。
 
 - 补测 `node --test --test-name-pattern='T27 dispelled Fist|T27 seal or stun' projects/boss-battle/test/initialization.test.mjs`，2/2。740 / 760 ms 两组各在前方 7 px 设墙、切断目标支撑，拒绝一次后重放，无穿墙、无补跨步。拳手与冰雷分别同拍受驱散加封印或眩晕，次拍重复驱散不重置异常，1,000 ms 解除不会恢复变身或魔兽。
+
+## T27　第二轮同树构建和验收
+
+### 来源与产物
+
+2026-12-27 22:02:29 至 22:20:41（UTC+8）在 `b1f5` 从 b6b6f5062 开始完整来源构建。调研与 BB 修正期间，`git diff --exit-code b6b6f5062 4b568e88e -- src projects/shared projects/world-travel` 无差异。构建命令复用本树解析和 Helios 缓存，重新生成基础包、M86、M87、完整安装包与市场输入。耗时 1087.4 秒，11 份夹具齐全。22:20:41 至 22:23:00 用 `4b568e88e116a86edc733ee49e42d59a11ac909a` 构建 BB，耗时 139.1 秒。两份 staging、市场来源、工作模块及音频组件全部通过 [同树核验](shared-evidence.mjs)。之后只补了验收工具、命令入口和记录。
+
+环境沿用 T01 的 Node 24.19.0、npm 11.17、Python 3.12.10、Playwright 1.63.0，Loom 固定在 `64631a656ef753f27937b089770906d1a926bec0`。沙箱的 Git 子进程复核子模块时报 Windows 访问错误，独立工作树重新查询得到原固定提交，模块内工作区干净。解析器的 23 个文件、版本和两份锁文件对照见 [T01](T01-evidence.json) 与 [T27](T27-evidence.json)。
+
+| 项目 | 第二轮 SHA-256 或版本 | 对照结果 |
+|---|---|---|
+| World Travel | `459b6e1fac1a8c33af1696234250671968642dd3a91ca24761a6f6a3791bb983` | 448,936,133 字节，市场输入封装更新，fieldSha256 与 T01 一致 |
+| BB | `0726732f6cd7c47f359a84aa3f26cc7af4da99fc8ada383ebe9edd38cadaa07f` | 108,565,428 字节，增加 34,987 字节。2,771 条内容、3 个程序模块不变 |
+| 两包 ms-audio | `a520b726af3b878a68ca38f7906d41698e24092afac6ac6f464b747a5c9fcf3c` | 与同树脚本字节一致 |
+| BB 宿主 | `sha256:f5449c39c593256d1d70399bce15fa7e219b5d5cd4fcf857b27566ddc644ee15` | 沿用 subsystems/boss-map.mjs、map-session、game-session，186 个打包输入，无 World Travel 产品代码或测试依赖 |
+| 安装预算 | 合计 81,262,294 字节 | 音频 10,670,563 字节，非音频 70,591,731 字节，比 T01 增加 33,112，仍低于 72 MiB 提示线。技能缓存仍为 135,442,736 字节、751 个资源 |
+
+### 重放命令
+
+在仓库根执行，准备工作沿用 T01。以下保留实际命令及输出文件名。每条命令用 PowerShell 7 的 `*> "$dir/名称.log"` 分开记录，退出码为零再使用对应结果。来源确认后才执行依赖该包的命令。模拟和表现测试在本轮 M86 生成后开始。浏览器与节点回归分开运行。
+
+```powershell
+$dir = (New-Item -ItemType Directory -Force '.work/bb-shared/T27-final').FullName
+$env:WZ_PYTHON_CHECKOUT='C:/Users/lithd/Documents/GitHub/adventure-island/.work/tools/wz-python'
+$env:PYTHONUTF8='1'
+npm.cmd run pwa:staging -- --cache-helios *> "$dir/travel.log"
+node projects/world-travel/scripts/source-build/test-env.mjs --out projects/world-travel/.work/source-build/out --check *> "$dir/verifyFull.log"
+npm.cmd run build --workspace boss-battle *> "$dir/build.log"
+node --max-old-space-size=6144 projects/boss-battle/research/bosses/shared-evidence.mjs *> "$dir/evidence.log"
+$env:M86_HANDOFF_BUNDLE=(Resolve-Path 'projects/world-travel/.work/source-build/out/fixtures/m86-package.json').Path
+$env:CMS_ACTOR_REAL_FSDB=(Resolve-Path 'projects/world-travel/.work/source-build/out/real-actor').Path
+npm.cmd run test:simulation *> "$dir/simulation.log"
+npm.cmd run test:presentation *> "$dir/presentation.log"
+node --test projects/world-travel/systems/adventure-map/test/incoming-hit-state.test.mjs *> "$dir/incoming.log"
+node --test src/presentation/components/ms-audio/test/audio.test.mjs src/presentation/components/ms-viewport/test/map-transition.test.mjs *> "$dir/components.log"
+node projects/boss-battle/research/bosses/baseline.mjs *> "$dir/measure.log"
+node tools/verification/verify-original-runtime.mjs --test-name-pattern="DR-07 isolated packaged worker" test/adventure-runtime.test.mjs *> "$dir/dr07.log"
+npm.cmd run audit:skills --workspace boss-battle *> "$dir/auditSkills.log"
+npm.cmd run test:skills --workspace boss-battle *> "$dir/skills.log"
+npm.cmd run test:boss --workspace boss-battle *> "$dir/boss.log"
+node --test --test-isolation=none --test-reporter=tap projects/boss-battle/test/map-session-resume.test.mjs tests/regression/game-flow.test.mjs *> "$dir/session.log"
+npm.cmd test --workspace boss-battle *> "$dir/bb.log"
+npm.cmd run test:drops *> "$dir/dropsFull.log"
+npm.cmd run test:skills *> "$dir/dualSkills.log"
+npm.cmd run test:skills:browser --workspace boss-battle *> "$dir/skillBrowser.log"
+node --test projects/boss-battle/test/shared-leases.browser.test.mjs *> "$dir/leases.log"
+npm.cmd run test:drops:browser *> "$dir/dropsBrowser.log"
+npm.cmd run test:shared --workspace boss-battle *> "$dir/sharedEntry.log"
+node --test tests/delivery/pages-coexistence.test.mjs *> "$dir/coexistence.log"
+$env:BB_FULL_FIGHT='1'
+npm.cmd run test:browser --workspace boss-battle *> "$dir/browser.log"
+```
+
+复算时使用同树 T01 的 `measure.log` 与 `bbRepeat.log`。首次复现可在 3c44d5f24 上按 T01 命令分别保存 baseline.mjs 与最后一次初始化、设置输出，随后回到交付版本执行上表。汇总核对零失败、零跳过、两份安装包摘要、市场地图内容、技能缓存、宿主列表、60 组节点数、两个旧场伤害样例、浏览器完整判胜、跨场引用与音频反例。运行时日志和浏览器原始轨迹留在本树 `.work`，摘要纳入 [T27-validation.json](T27-validation.json)。
+
+```powershell
+node --max-old-space-size=4096 projects/boss-battle/research/bosses/shared-validation.mjs > .work/bb-shared/T27-final/validation.json
+```
+
+### 对照差异与重试
+
+- T01 与第二轮各用本轮安装包复跑 baseline.mjs。仅包摘要、安装体积和飞行缺值反例不同。FH6、脚本高度、既有免疫与受击对照、两招、地面抽列、机关帧、组件准入结果均一致。未归一化的缺省飞行修正原来导致位置 NaN，本轮的飞行入口按 0 得 (−410.24, −390.76)。直接把无恢复字段的原始记录丢给旧祭台 scaledStats 仍产生 NaN，这条负例绕过了 T04 准入。准入后明确补 0 的对照两次均为 0，T16 逐生命恢复通过。
+- C2 双产品 `test:skills` 头两次均在 World Travel 的金手指 5121004 音效覆盖失败，原始运行目录为 run-meOx93 与 run-dtF5uc。采样时播放计数由 3 跳至 5，画面只显示最后一次 hit5121004。工具改为观察公开的 data-last-clip 变化，仍按技能原 ID 验收。产品和安装包未改。run-jR2MPw 实测同一显示帧先 5121004 后 hit5121004，动作时间 20 ms。其余七次命中声分别为 300、700、1080、1380、1600、1800、2020 ms。去掉起手记录、保留所有命中记录后，覆盖检查如期拒绝。结果证明播放事件顺序，未测设备扬声器输出。
+- T01 的 4 秒浏览器超时见前文。C2 双产品掉落浏览器键盘 C 与手柄 West 首次均通过。另测同源冷安装、刷新、更新中断和重试、两款配置与跳高独立，1/1。
+
+### 实测预算
+
+组件与 54 个组合的分图分职业静态峰值见 [T27-evidence.json](T27-evidence.json)。当前市场、甲板、祭台、时间塔和洞穴分别有 0、12、46、0、0 个怪物槽。静态峰值动作均为 8800000/attack2 与 8800001/attack2。下表单位为字节，最后两列为两次 Chromium 压力测试的独立采样。每轮都包含旧招尾段、同时持有候选、反向切换、取消、故意超限和分段切图。
+
+| 职业 | 静态去重图数 | 静态 RGBA | 静态原始峰值 | 单测实际峰值 | test:shared 实际峰值 |
+|---|---:|---:|---:|---:|---:|
+| 龙骑士 | 1283 | 256916368 | 26398878 | 268387740 | 266346168 |
+| 拳手 | 1286 | 261271176 | 27006132 | 268414952 | 268288904 |
+| 独行客 | 1326 | 249927800 | 26120601 | 268342904 | 268386896 |
+| 冰雷 | 1338 | 254953740 | 26377242 | 268170788 | 267768572 |
+| 火毒 | 1330 | 250851720 | 26025097 | 268325592 | 268325592 |
+| 炎术士 | 1363 | 261252088 | 27558461 | 268420360 | 268420360 |
+
+解码并发上限 2、超时 30 秒、原始缓存 64 MiB、解码缓存 256 MiB。浏览器采样包含零引用缓存和故意触发 RESOURCE_LIMIT 的输入，最高值与上限相差 15,096 字节。6 个职业离开后活跃引用、解码和排队均回到 0，60 秒内可留空闲缓存。实际峰值随解码和逐出时机变化，不能用作新关卡剩余容量。531 件掉落、42 出 1 入混合飘字的合成候选从 667 个直接子节点回到 136 个，含整树校验的发布耗时平均 23.76 ms、最高 43.09 ms。第 3 阶段另测真实关卡和目标设备。
+
+### 通过、失败、未执行与关卡期复测
+
+| 范围 | 第二轮实测 | 结论 |
+|---|---|---|
+| T01–T05、T20、T26 入口和来源 | 77 张技能图、6 个动作，技能内容 3/3，怪物内容及 G5 来源 5/5。5 模板、6 普攻、7 个技能绑定和对应等级逐项列于 [SHARED-G5](SHARED-G5.md) | 通过 |
+| T02–T11、T13–T25、T27 旧场与隔离宿主 | 初始化和设置 182/182，含上述联合输入、各职业技能与 60 次独立首发、60 次零拍重绘。六职业五图的节点数与 T01 一致，龙骑士和拳手旧场净伤害仍为 241000、123971 | 通过 |
+| T06、T10、T13–T15、T21–T24、T27 会话 | 地图会话与共享流程 50/50。新增 test:shared 从包目录同时跑这两份文件及浏览器租约，51/51，重复项不再累加 | 通过 |
+| T12、T19、T24 共享能力 | 迁移及模拟 252/252、613/613，表现 305/305，单独入伤 12/12，音频和转场 12/12，指定 DR-07 1/1。额外入口与整套回归有重叠 | 通过 |
+| T09、T13–T15、T25、T27 双产品 | 掉落 18/18，掉落浏览器 2/2，双产品技能 12/12，职业浏览器 1/1，独立租约 1/1，同源更新 1/1 | 通过 |
+| T21–T25、T27 完整浏览器 | 9/9。Chromium 153.0.8010.12 全套 550175.5 ms，五图和完整战斗用例 549665.9 ms，21 份快照、0 个页面错误 | 通过 |
+
+完整模式覆盖真实甲板、扎昆八臂与三阶段、胜利、手动回城和重进。首次进入甲板、祭台、时间塔、洞穴分别为 1535、6068、905、818 ms，祭台重进 2404 ms。祭台进入、判胜、重进各为 1220 项图像引用，5 次回市场均为 373。12 只甲板 330 帧间隔 p95 为 16.7 ms。预加载超时与重试组 61458.8 ms，保留一次重试和终态检查。断网、配置恢复、手柄与触控、播放失败及旧曲恢复均在本轮执行。
+
+- **通过**　公共范围 T01–T27、本轮 G5 交接和六职业版本适用回归已通过。实装宿主、隔离宿主与故障注入的输入范围分别见上文。测试入口改动见 6d1e673d9，已核对与 4b568e88e 的产品源码、内容、构建脚本和场景测试无差异。
+- **失败**　最终无未解决的公共失败。第一轮的资源顺序、音频脚本版本差异及第二轮的技能观测漏采均留有失败记录、修正和复测。超限、读取失败、超时、发布拒绝为主动注入的反例。
+- **未执行**　本阶段适用的公共验收入口无跳过。未把跨树旧包、历史 308 项或重复运行的同一用例累加到统计中。
+- **关卡期复测**　第 3 阶段仍需接入真实机关、出生落点、两种缩壳、专属技能与水雷、TimeAttack、地图资源、目标设备和职业时长。鱼王裁后预警、物魔分类、Q18 与双侧联动留给第 4–5 阶段 G6、G7。本次未向 3、4 号门登记新战斗。

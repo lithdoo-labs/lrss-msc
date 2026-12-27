@@ -1,0 +1,909 @@
+{
+  "head": "4b568e88e116a86edc733ee49e42d59a11ac909a",
+  "battle": "0726732f6cd7c47f359a84aa3f26cc7af4da99fc8ada383ebe9edd38cadaa07f",
+  "travel": "459b6e1fac1a8c33af1696234250671968642dd3a91ca24761a6f6a3791bb983",
+  "audioSha256": "a520b726af3b878a68ca38f7906d41698e24092afac6ac6f464b747a5c9fcf3c",
+  "tests": {
+    "simulation": [
+      {
+        "tests": 252,
+        "pass": 252,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 52483.6523
+      },
+      {
+        "tests": 613,
+        "pass": 613,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 202361.7095
+      }
+    ],
+    "presentation": [
+      {
+        "tests": 305,
+        "pass": 305,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 45929.0174
+      }
+    ],
+    "incoming": [
+      {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 106.5812
+      }
+    ],
+    "components": [
+      {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 467.361
+      }
+    ],
+    "dr07": [
+      {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 7229.3034
+      }
+    ],
+    "boss": [
+      {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 332.3566
+      }
+    ],
+    "skills": [
+      {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 688.8605
+      }
+    ],
+    "bb": [
+      {
+        "tests": 182,
+        "pass": 182,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 45202.1556
+      }
+    ],
+    "session": [
+      {
+        "tests": 50,
+        "pass": 50,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 9937.4533
+      }
+    ],
+    "dropsFull": [
+      {
+        "tests": 18,
+        "pass": 18,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 2032.4505
+      }
+    ],
+    "dropsBrowser": [
+      {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 70868.6675
+      }
+    ],
+    "skillBrowser": [
+      {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 6803.0411
+      }
+    ],
+    "leases": [
+      {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 10646.0504
+      }
+    ],
+    "browser": [
+      {
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 550175.4848
+      }
+    ],
+    "sharedEntry": [
+      {
+        "tests": 51,
+        "pass": 51,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 14707.2474
+      }
+    ],
+    "coexistence": [
+      {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 36890.7726
+      }
+    ]
+  },
+  "fixtures": 11,
+  "skillImages": 77,
+  "twoProductSkills": 12,
+  "changes": [
+    "bundleSha256",
+    "installation",
+    "flight"
+  ],
+  "sameTreesAsT01": true,
+  "diagnostics": [
+    {
+      "loadout": "dragon-knight",
+      "hp": 110000000,
+      "damage": 481000,
+      "recovered": 240000,
+      "net": 241000
+    },
+    {
+      "loadout": "brawler",
+      "hp": 110000000,
+      "damage": 363971,
+      "recovered": 240000,
+      "net": 123971
+    },
+    {
+      "columns": ["map", "loadout", "firstTicks", "children"],
+      "rows": [
+        ["910000000", "dragon-knight", 0, 150],
+        ["910000000", "dragon-knight", 8, 150],
+        ["200090010", "dragon-knight", 0, 101],
+        ["200090010", "dragon-knight", 8, 101],
+        ["280030000", "dragon-knight", 0, 338],
+        ["280030000", "dragon-knight", 8, 338],
+        ["220080001", "dragon-knight", 0, 47],
+        ["220080001", "dragon-knight", 8, 47],
+        ["230040420", "dragon-knight", 0, 68],
+        ["230040420", "dragon-knight", 8, 68],
+        ["910000000", "brawler", 0, 174],
+        ["910000000", "brawler", 8, 174],
+        ["200090010", "brawler", 0, 125],
+        ["200090010", "brawler", 8, 125],
+        ["280030000", "brawler", 0, 362],
+        ["280030000", "brawler", 8, 362],
+        ["220080001", "brawler", 0, 71],
+        ["220080001", "brawler", 8, 71],
+        ["230040420", "brawler", 0, 92],
+        ["230040420", "brawler", 8, 92],
+        ["910000000", "ice-lightning", 0, 157],
+        ["910000000", "ice-lightning", 8, 157],
+        ["200090010", "ice-lightning", 0, 108],
+        ["200090010", "ice-lightning", 8, 108],
+        ["280030000", "ice-lightning", 0, 345],
+        ["280030000", "ice-lightning", 8, 345],
+        ["220080001", "ice-lightning", 0, 54],
+        ["220080001", "ice-lightning", 8, 54],
+        ["230040420", "ice-lightning", 0, 75],
+        ["230040420", "ice-lightning", 8, 75],
+        ["910000000", "fire-poison", 0, 206],
+        ["910000000", "fire-poison", 8, 206],
+        ["200090010", "fire-poison", 0, 157],
+        ["200090010", "fire-poison", 8, 157],
+        ["280030000", "fire-poison", 0, 394],
+        ["280030000", "fire-poison", 8, 394],
+        ["220080001", "fire-poison", 0, 103],
+        ["220080001", "fire-poison", 8, 103],
+        ["230040420", "fire-poison", 0, 124],
+        ["230040420", "fire-poison", 8, 124],
+        ["910000000", "blaze-wizard", 0, 223],
+        ["910000000", "blaze-wizard", 8, 223],
+        ["200090010", "blaze-wizard", 0, 174],
+        ["200090010", "blaze-wizard", 8, 174],
+        ["280030000", "blaze-wizard", 0, 411],
+        ["280030000", "blaze-wizard", 8, 411],
+        ["220080001", "blaze-wizard", 0, 120],
+        ["220080001", "blaze-wizard", 8, 120],
+        ["230040420", "blaze-wizard", 0, 141],
+        ["230040420", "blaze-wizard", 8, 141],
+        ["910000000", "chief-bandit", 0, 155],
+        ["910000000", "chief-bandit", 8, 155],
+        ["200090010", "chief-bandit", 0, 141],
+        ["200090010", "chief-bandit", 8, 141],
+        ["280030000", "chief-bandit", 0, 378],
+        ["280030000", "chief-bandit", 8, 378],
+        ["220080001", "chief-bandit", 0, 52],
+        ["220080001", "chief-bandit", 8, 52],
+        ["230040420", "chief-bandit", 0, 73],
+        ["230040420", "chief-bandit", 8, 73]
+      ]
+    },
+    {
+      "cleanse": false,
+      "blastSeed": 1304619250,
+      "key": "boss:9900020:0:e64:life1"
+    },
+    {
+      "cleanse": true,
+      "blastSeed": 1304619250,
+      "key": "boss:9900020:0:e64:life1"
+    },
+    {
+      "kind": "lethal",
+      "chanceSeed": 3994406513,
+      "artSeed": 4019195804,
+      "scatterSeed": 3819594467
+    },
+    {
+      "kind": "armed",
+      "chanceSeed": 3994406513,
+      "artSeed": 4019195804,
+      "scatterSeed": 3819594467
+    },
+    {
+      "kind": "immune"
+    },
+    {
+      "kind": "stale"
+    },
+    {
+      "nodes": 667,
+      "after": 136,
+      "peakMs": 43.0853000000061,
+      "meanMs": 23.761728571428172
+    },
+    {
+      "climb": [
+        -2.4000000000000057,
+        -3
+      ],
+      "jump": [
+        162.5,
+        -126.5
+      ],
+      "air": [
+        3.2,
+        4
+      ]
+    }
+  ],
+  "browser": "153.0.8010.12",
+  "errors": [],
+  "route": [
+    {
+      "label": "cold install",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "walk",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "jump",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "portrait",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "warm refresh",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "approach 200090010",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "arrive 200090010",
+      "map": "200090010",
+      "entryMs": 1535,
+      "retained": 192,
+      "bytes": 31948772,
+      "pending": 0
+    },
+    {
+      "label": "return 200090010",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "approach 280030000",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "arrive 280030000",
+      "map": "280030000",
+      "entryMs": 6068,
+      "retained": 1220,
+      "bytes": 222289012,
+      "pending": 0
+    },
+    {
+      "label": "altar victory",
+      "map": "280030000",
+      "retained": 1220,
+      "bytes": 222289012,
+      "pending": 0
+    },
+    {
+      "label": "return 280030000",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "altar revisit",
+      "map": "280030000",
+      "entryMs": 2404,
+      "retained": 1220,
+      "bytes": 222289012,
+      "pending": 0
+    },
+    {
+      "label": "return from second altar visit",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "approach 220080001",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "arrive 220080001",
+      "map": "220080001",
+      "entryMs": 905,
+      "retained": 157,
+      "bytes": 26905088,
+      "pending": 0
+    },
+    {
+      "label": "return 220080001",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "approach 230040420",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "arrive 230040420",
+      "map": "230040420",
+      "entryMs": 818,
+      "retained": 128,
+      "bytes": 11961104,
+      "pending": 0
+    },
+    {
+      "label": "return 230040420",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    },
+    {
+      "label": "final diagnostics",
+      "map": "910000000",
+      "retained": 373,
+      "bytes": 44948172,
+      "pending": 0
+    }
+  ],
+  "audio": [
+    {
+      "t": 1521,
+      "age": 20,
+      "plays": 5,
+      "played": [
+        "5121004",
+        "hit5121004"
+      ]
+    },
+    {
+      "t": 1804,
+      "age": 300,
+      "plays": 6,
+      "played": [
+        "hit5121004"
+      ]
+    },
+    {
+      "t": 2204,
+      "age": 700,
+      "plays": 7,
+      "played": [
+        "hit5121004"
+      ]
+    },
+    {
+      "t": 2588,
+      "age": 1080,
+      "plays": 8,
+      "played": [
+        "hit5121004"
+      ]
+    },
+    {
+      "t": 2888,
+      "age": 1380,
+      "plays": 9,
+      "played": [
+        "hit5121004"
+      ]
+    },
+    {
+      "t": 3104,
+      "age": 1600,
+      "plays": 10,
+      "played": [
+        "hit5121004"
+      ]
+    },
+    {
+      "t": 3304,
+      "age": 1800,
+      "plays": 11,
+      "played": [
+        "hit5121004"
+      ]
+    },
+    {
+      "t": 3520,
+      "age": 2020,
+      "plays": 12,
+      "played": [
+        "hit5121004"
+      ]
+    }
+  ],
+  "leaseActions": [
+    "8800001/attack2",
+    "8800000/attack2"
+  ],
+  "leaseColumns": ["stage", "bytes", "refs", "active", "queued"],
+  "peaks": {
+    "dragon-knight": {
+      "standalone": {
+        "role": "dragon-knight",
+        "active": 2,
+        "queued": 601,
+        "bytes": 268387740,
+        "refs": 1839,
+        "idle": {
+          "stage": "idle",
+          "bytes": 265754012,
+          "refs": 0,
+          "active": 0,
+          "queued": 0,
+          "entries": 1486,
+          "evictions": 88,
+          "decodes": 1576
+        }
+      },
+      "peak": {
+        "active": 2,
+        "queued": 601,
+        "bytes": 266346168,
+        "refs": 1839
+      },
+      "idle": {
+        "stage": "idle",
+        "bytes": 263712440,
+        "refs": 0,
+        "active": 0,
+        "queued": 0,
+        "entries": 1457,
+        "evictions": 117,
+        "decodes": 1576
+      },
+      "samples": [
+        ["preflight", 132430248, 618, 0, 0],
+        ["base", 227941820, 1839, 0, 0],
+        ["entered", 227941820, 1221, 0, 0],
+        ["playing", 242516104, 1261, 0, 0],
+        ["tail", 242516104, 1277, 0, 0],
+        ["candidate", 256916368, 1317, 0, 0],
+        ["peer", 256916368, 1317, 0, 0],
+        ["adopted", 256916368, 1277, 0, 0],
+        ["base-only", 256916368, 1221, 0, 0],
+        ["playing", 256916368, 1261, 0, 0],
+        ["tail", 256916368, 1277, 0, 0],
+        ["candidate", 256916368, 1317, 0, 0],
+        ["peer", 256916368, 1317, 0, 0],
+        ["adopted", 256916368, 1277, 0, 0],
+        ["base-only", 256916368, 1221, 0, 0],
+        ["cancel", 256916368, 1261, 0, 0],
+        ["over-limit", 245149832, 1261, 2, 0],
+        ["leaving-tail", 245149832, 1277, 2, 0],
+        ["return", 263712440, 327, 0, 0],
+        ["departed", 263712440, 311, 0, 0],
+        ["idle", 263712440, 0, 0, 0]
+      ]
+    },
+    "blaze-wizard": {
+      "standalone": {
+        "role": "blaze-wizard",
+        "active": 2,
+        "queued": 681,
+        "bytes": 268420360,
+        "refs": 1919,
+        "idle": {
+          "stage": "idle",
+          "bytes": 265786632,
+          "refs": 0,
+          "active": 0,
+          "queued": 0,
+          "entries": 1502,
+          "evictions": 152,
+          "decodes": 1656
+        }
+      },
+      "peak": {
+        "active": 2,
+        "queued": 681,
+        "bytes": 268420360,
+        "refs": 1919
+      },
+      "idle": {
+        "stage": "idle",
+        "bytes": 265786632,
+        "refs": 0,
+        "active": 0,
+        "queued": 0,
+        "entries": 1502,
+        "evictions": 152,
+        "decodes": 1656
+      },
+      "samples": [
+        ["preflight", 132430248, 618, 0, 0],
+        ["base", 232277540, 1919, 0, 0],
+        ["entered", 232277540, 1301, 0, 0],
+        ["playing", 246851824, 1341, 0, 0],
+        ["tail", 246851824, 1357, 0, 0],
+        ["candidate", 261252088, 1397, 0, 0],
+        ["peer", 261252088, 1397, 0, 0],
+        ["adopted", 261252088, 1357, 0, 0],
+        ["base-only", 261252088, 1301, 0, 0],
+        ["playing", 261252088, 1341, 0, 0],
+        ["tail", 261252088, 1357, 0, 0],
+        ["candidate", 261252088, 1397, 0, 0],
+        ["peer", 261252088, 1397, 0, 0],
+        ["adopted", 261252088, 1357, 0, 0],
+        ["base-only", 261252088, 1301, 0, 0],
+        ["cancel", 261252088, 1341, 0, 0],
+        ["over-limit", 249485552, 1341, 2, 0],
+        ["leaving-tail", 249485552, 1357, 2, 0],
+        ["return", 265786632, 327, 0, 0],
+        ["departed", 265786632, 311, 0, 0],
+        ["idle", 265786632, 0, 0, 0]
+      ]
+    },
+    "brawler": {
+      "standalone": {
+        "role": "brawler",
+        "active": 2,
+        "queued": 604,
+        "bytes": 268414952,
+        "refs": 1842,
+        "idle": {
+          "stage": "idle",
+          "bytes": 265781224,
+          "refs": 0,
+          "active": 0,
+          "queued": 0,
+          "entries": 1476,
+          "evictions": 101,
+          "decodes": 1579
+        }
+      },
+      "peak": {
+        "active": 2,
+        "queued": 604,
+        "bytes": 268288904,
+        "refs": 1842
+      },
+      "idle": {
+        "stage": "idle",
+        "bytes": 265655176,
+        "refs": 0,
+        "active": 0,
+        "queued": 0,
+        "entries": 1436,
+        "evictions": 141,
+        "decodes": 1579
+      },
+      "samples": [
+        ["preflight", 132430248, 618, 0, 0],
+        ["base", 232296628, 1842, 0, 0],
+        ["entered", 232296628, 1224, 0, 0],
+        ["playing", 246870912, 1264, 0, 0],
+        ["tail", 246870912, 1280, 0, 0],
+        ["candidate", 261271176, 1320, 0, 0],
+        ["peer", 261271176, 1320, 0, 0],
+        ["adopted", 261271176, 1280, 0, 0],
+        ["base-only", 261271176, 1224, 0, 0],
+        ["playing", 261271176, 1264, 0, 0],
+        ["tail", 261271176, 1280, 0, 0],
+        ["candidate", 261271176, 1320, 0, 0],
+        ["peer", 261271176, 1320, 0, 0],
+        ["adopted", 261271176, 1280, 0, 0],
+        ["base-only", 261271176, 1224, 0, 0],
+        ["cancel", 261271176, 1264, 0, 0],
+        ["over-limit", 249504640, 1264, 2, 0],
+        ["leaving-tail", 249504640, 1280, 2, 0],
+        ["return", 265655176, 327, 0, 0],
+        ["departed", 265655176, 311, 0, 0],
+        ["idle", 265655176, 0, 0, 0]
+      ]
+    },
+    "chief-bandit": {
+      "standalone": {
+        "role": "chief-bandit",
+        "active": 2,
+        "queued": 644,
+        "bytes": 268342904,
+        "refs": 1882,
+        "idle": {
+          "stage": "idle",
+          "bytes": 265709176,
+          "refs": 0,
+          "active": 0,
+          "queued": 0,
+          "entries": 1537,
+          "evictions": 80,
+          "decodes": 1619
+        }
+      },
+      "peak": {
+        "active": 2,
+        "queued": 644,
+        "bytes": 268386896,
+        "refs": 1882
+      },
+      "idle": {
+        "stage": "idle",
+        "bytes": 265753168,
+        "refs": 0,
+        "active": 0,
+        "queued": 0,
+        "entries": 1566,
+        "evictions": 51,
+        "decodes": 1619
+      },
+      "samples": [
+        ["preflight", 132430248, 618, 0, 0],
+        ["base", 220953252, 1882, 0, 0],
+        ["entered", 220953252, 1264, 0, 0],
+        ["playing", 235527536, 1304, 0, 0],
+        ["tail", 235527536, 1320, 0, 0],
+        ["candidate", 249927800, 1360, 0, 0],
+        ["peer", 249927800, 1360, 0, 0],
+        ["adopted", 249927800, 1320, 0, 0],
+        ["base-only", 249927800, 1264, 0, 0],
+        ["playing", 249927800, 1304, 0, 0],
+        ["tail", 249927800, 1320, 0, 0],
+        ["candidate", 249927800, 1360, 0, 0],
+        ["peer", 249927800, 1360, 0, 0],
+        ["adopted", 249927800, 1320, 0, 0],
+        ["base-only", 249927800, 1264, 0, 0],
+        ["cancel", 249927800, 1304, 0, 0],
+        ["over-limit", 238161264, 1304, 2, 0],
+        ["leaving-tail", 238161264, 1320, 2, 0],
+        ["return", 265753168, 327, 0, 0],
+        ["departed", 265753168, 311, 0, 0],
+        ["idle", 265753168, 0, 0, 0]
+      ]
+    },
+    "fire-poison": {
+      "standalone": {
+        "role": "fire-poison",
+        "active": 2,
+        "queued": 648,
+        "bytes": 268325592,
+        "refs": 1886,
+        "idle": {
+          "stage": "idle",
+          "bytes": 265691864,
+          "refs": 0,
+          "active": 0,
+          "queued": 0,
+          "entries": 1536,
+          "evictions": 85,
+          "decodes": 1623
+        }
+      },
+      "peak": {
+        "active": 2,
+        "queued": 648,
+        "bytes": 268325592,
+        "refs": 1886
+      },
+      "idle": {
+        "stage": "idle",
+        "bytes": 265691864,
+        "refs": 0,
+        "active": 0,
+        "queued": 0,
+        "entries": 1536,
+        "evictions": 85,
+        "decodes": 1623
+      },
+      "samples": [
+        ["preflight", 132430248, 618, 0, 0],
+        ["base", 221877172, 1886, 0, 0],
+        ["entered", 221877172, 1268, 0, 0],
+        ["playing", 236451456, 1308, 0, 0],
+        ["tail", 236451456, 1324, 0, 0],
+        ["candidate", 250851720, 1364, 0, 0],
+        ["peer", 250851720, 1364, 0, 0],
+        ["adopted", 250851720, 1324, 0, 0],
+        ["base-only", 250851720, 1268, 0, 0],
+        ["playing", 250851720, 1308, 0, 0],
+        ["tail", 250851720, 1324, 0, 0],
+        ["candidate", 250851720, 1364, 0, 0],
+        ["peer", 250851720, 1364, 0, 0],
+        ["adopted", 250851720, 1324, 0, 0],
+        ["base-only", 250851720, 1268, 0, 0],
+        ["cancel", 250851720, 1308, 0, 0],
+        ["over-limit", 239085184, 1308, 2, 0],
+        ["leaving-tail", 239085184, 1324, 2, 0],
+        ["return", 265691864, 327, 0, 0],
+        ["departed", 265691864, 311, 0, 0],
+        ["idle", 265691864, 0, 0, 0]
+      ]
+    },
+    "ice-lightning": {
+      "standalone": {
+        "role": "ice-lightning",
+        "active": 2,
+        "queued": 656,
+        "bytes": 268170788,
+        "refs": 1894,
+        "idle": {
+          "stage": "idle",
+          "bytes": 265537060,
+          "refs": 0,
+          "active": 0,
+          "queued": 0,
+          "entries": 1509,
+          "evictions": 120,
+          "decodes": 1631
+        }
+      },
+      "peak": {
+        "active": 2,
+        "queued": 656,
+        "bytes": 267768572,
+        "refs": 1894
+      },
+      "idle": {
+        "stage": "idle",
+        "bytes": 265134844,
+        "refs": 0,
+        "active": 0,
+        "queued": 0,
+        "entries": 1571,
+        "evictions": 58,
+        "decodes": 1631
+      },
+      "samples": [
+        ["preflight", 132430248, 618, 0, 0],
+        ["base", 225979192, 1894, 0, 0],
+        ["entered", 225979192, 1276, 0, 0],
+        ["playing", 240553476, 1316, 0, 0],
+        ["tail", 240553476, 1332, 0, 0],
+        ["candidate", 254953740, 1372, 0, 0],
+        ["peer", 254953740, 1372, 0, 0],
+        ["adopted", 254953740, 1332, 0, 0],
+        ["base-only", 254953740, 1276, 0, 0],
+        ["playing", 254953740, 1316, 0, 0],
+        ["tail", 254953740, 1332, 0, 0],
+        ["candidate", 254953740, 1372, 0, 0],
+        ["peer", 254953740, 1372, 0, 0],
+        ["adopted", 254953740, 1332, 0, 0],
+        ["base-only", 254953740, 1276, 0, 0],
+        ["cancel", 254953740, 1316, 0, 0],
+        ["over-limit", 243187204, 1316, 2, 0],
+        ["leaving-tail", 243187204, 1332, 2, 0],
+        ["return", 265134844, 327, 0, 0],
+        ["departed", 265134844, 311, 0, 0],
+        ["idle", 265134844, 0, 0, 0]
+      ]
+    }
+  }
+}
