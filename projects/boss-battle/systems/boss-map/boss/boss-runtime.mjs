@@ -1,4 +1,5 @@
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
+import {releaseAreas} from './detonation.mjs';
 import {coreAction} from './core-action.mjs';
 import {encounterFor} from './encounter.mjs';
 import {bodyElapsed, createMonster, stepMonster} from './combat.mjs';
@@ -23,6 +24,7 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
   });
   const {event, slots, templates} = field.boss;
   const controller = encounterFor(event);
+  if (event.kind === 'sequence') releaseAreas(state);
   const active = controller.advance(event, state);
   // Allocate the roster once. Only an explicit summon or split can reuse a retired slot.
   if (active && !state.mobs.length) {

@@ -2,8 +2,17 @@ import {affectedAnchor} from '../../../../../src/presentation/projection/effect-
 import {applyAilment} from '../../../../../src/simulation/actor/ailments.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {roll} from './motion.mjs';
+import {living,activateSlot} from './roster.mjs';
 
-const diseases = {120: 'seal', 121: 'darkness', 122: 'weakness', 123: 'stun', 124: 'curse'};
+export function healAmount(rule,recipient,plan,draw) {
+  const divisor = recipient.capabilities?.hpDivisor ?? (recipient.part === 'summon' ? 1 : plan.event.hpDivisor ?? 1);
+  return Math.ceil((rule.x + draw((rule.y ?? 0)+1))/divisor);
+}
+
+const diseases = {120: 'seal', 121: 'darkness', 122: 'weakness', 123: 'stun', 124: 'curse', 126:'slow'};
+const partyBuffs = new Set([110,111,112,113]);
+const known = id => Object.hasOwn(diseases,id) || partyBuffs.has(id) ||
+  [100,114,127,131,140,141,200].includes(id);
 const inRange = (caster, rule, target) => !rule.lt ||
   (target.worldX >= caster.worldX + rule.lt[0] && target.worldX <= caster.worldX + rule.rb[0] &&
    target.worldY >= caster.worldY + rule.lt[1] && target.worldY <= caster.worldY + rule.rb[1]);
@@ -13,19 +22,56 @@ function summonIds(rule) {
   return Object.keys(rule).filter(n => /^\d+$/.test(n)).map(n => String(rule[n]));
 }
 
+// A preview owns nothing. Only a committed cast stores this immutable allocation.
+export function previewBatch(state,plan,rule) {
+  const wave = summonIds(rule);
+  if (!wave.length) return null;
+  const usedSlots = new Set(), usedPoints = new Set();
+  for (const mob of state.mobs) {
+    for (const row of mob.pendingSpell?.batch?.rows ?? []) {
+      usedSlots.add(row.index);
+      usedPoints.add(row.point.key);
+    }
+    if (!vacant(mob) && mob.homePoint) usedPoints.add(mob.homePoint);
+  }
+  const rows = [];
+  for (const templateId of wave) {
+    const index = plan.slots.findIndex((s,i)=>s.pool===rule.pool && s.templateId===templateId &&
+      vacant(state.mobs[i]) && !usedSlots.has(i));
+    const point = rule.points.find(p=>!usedPoints.has(p.key));
+    if (index<0 || !point) return null;
+    rows.push({index,templateId,point});
+    usedSlots.add(index);
+    usedPoints.add(point.key);
+  }
+  return rows;
+}
+
+function spawnReserved(state,plan,parent,batch) {
+  if (parent.key !== batch.owner || batch.serial !== parent.castSerial ||
+      batch.rows.some(({index})=>!vacant(state.mobs[index]))) throw new Error('Lost summon reservation');
+  for (const {index,point} of batch.rows) {
+    const m = activateSlot(state,plan,index,point);
+    Object.assign(m,{layer:point.layer,platform:point.platform,homePoint:point.key,parent:parent.key});
+  }
+}
+
 export function availableSpells(state, plan, m, player) {
   if (!plan.spells) return [];
   const info = plan.templates[m.templateId].info;
-  return info.skills.flatMap(binding => {
+  return (info.skills ?? []).flatMap(binding => {
     const key = binding.skill + '/' + binding.level;
     const rule = plan.spells[key];
+    if (!rule || !known(rule.id)) throw new Error('Unknown spell binding '+key);
     if ((m.cooldowns?.[key] ?? 0) > state.time || m.mp < (rule.mpCon ?? 0) ||
-        m.hp * 100 > (rule.hp ?? 100) * info.maxHP) return [];
-    if (diseases[rule.id] && !inRange(m, rule, player)) return [];
+        m.hp * 100 > (rule.hp ?? 100) * (m.maxHP ?? info.maxHP)) return [];
+    if ((diseases[rule.id] || rule.id === 127) && !inRange(m, rule, player)) return [];
     if ((rule.id === 140 || rule.id === 141) && m.immunity?.until > state.time) return [];
-    if (rule.id === 114 && !state.mobs.some(t => t.hp && inRange(m, rule, t) &&
-        t.hp < plan.templates[t.templateId].info.maxHP)) return [];
-    if (rule.id === 200) {
+    if (rule.id === 114 && !state.mobs.some(t => living(t) && inRange(m, rule, t) &&
+        t.hp < (t.maxHP ?? plan.templates[t.templateId].info.maxHP))) return [];
+    if (rule.id === 200 && rule.pool) {
+      if (!previewBatch(state,plan,rule)) return [];
+    } else if (rule.id === 200) {
       // Reserve an entire authored wave and its potential offspring. Never truncate a revive.
       const wave = summonIds(rule);
       const children = plan.templates[wave[0]].info.children ?? [];
@@ -41,15 +87,19 @@ export function inflict(state, plan, binding) {
   const rule = plan.spells?.[binding];
   if (!rule || !diseases[rule.id] || roll(state, 100) >= rule.prop) return;
   const kind = diseases[rule.id];
-  state.ailments = applyAilment(state.ailments, kind, state.time, rule.time * 1000, plan.event.cleanseDelayMs)
+  state.ailments = applyAilment(state.ailments, kind, state.time, rule.time * 1000, plan.event.cleanseDelayMs,
+    kind === 'slow' ? rule.x / 100 : undefined)
     .map(a => a.kind === kind ? {...a, binding} : a);
 }
 
 export function queueSpell(state, plan, m, spell) {
   const rule = plan.spells[spell.key];
+  const rows = rule.pool && previewBatch(state,plan,rule);
+  if (rule.pool && !rows) throw new Error('Incomplete summon reservation');
   m.cooldowns = {...m.cooldowns, [spell.key]: state.time + rule.interval * 1000};
   m.mp -= rule.mpCon ?? 0;
-  m.pendingSpell = {key: spell.key, due: state.time + spell.after};
+  m.pendingSpell = {key:spell.key,due:state.time+spell.after,
+    ...(rows && {batch:{rows,owner:m.key,serial:m.castSerial,pool:rule.pool}})};
 }
 
 // Only publish casts that survived the player's same-tick damage.
@@ -67,8 +117,8 @@ export function finishSpells(state, field, player) {
       if (!entries.length) delete m.buffs;
       else if (entries.length !== Object.keys(m.buffs).length) m.buffs = Object.fromEntries(entries);
     }
-    if (!m.hp || !m.pendingSpell || now < m.pendingSpell.due) continue;
-    const {key} = m.pendingSpell;
+    if (!living(m) || !m.pendingSpell || now < m.pendingSpell.due) continue;
+    const {key,batch} = m.pendingSpell;
     delete m.pendingSpell;
     const rule = plan.spells[key];
     const until = now + (rule.time ?? 0) * 1000;
@@ -82,8 +132,13 @@ export function finishSpells(state, field, player) {
     show('mob0');
     if (diseases[rule.id]) {
       if (inRange(m, rule, player)) inflict(state, plan, key);
+    } else if (rule.id === 127) {
+      if (inRange(m,rule,player) && roll(state,100)<rule.prop) state.dispelAt = now;
+    } else if (rule.id === 100) {
+      m.buffs = {...m.buffs, [rule.id]:{binding:key,value:rule.x,until}};
     } else if (rule.id === 200) {
-      spawnBatch(state, field, summonIds(rule), m);
+      if (batch) spawnReserved(state,plan,m,batch);
+      else spawnBatch(state, field, summonIds(rule), m);
     } else if (rule.id === 140 || rule.id === 141) {
       m.immunity = {id: rule.id, until};
       show('mob', until - now);
@@ -95,19 +150,20 @@ export function finishSpells(state, field, player) {
         show(tiles[i], until - now, x, m.worldY);
       }
       state.mist = {owner: m.key, key, at: now, until};
-    } else {
+    } else if (rule.id === 114 || partyBuffs.has(rule.id)) {
       for (const t of state.mobs) {
-        if (!t.hp || !inRange(m, rule, t)) continue;
+        if (!living(t) || !inRange(m, rule, t)) continue;
         const info = plan.templates[t.templateId].info;
         if (rule.id === 114) {
-          const scale = t.part === 'summon' ? 1 : plan.event.hpDivisor;
-          t.hp = Math.min(info.maxHP, t.hp + Math.ceil((rule.x + roll(state, rule.y + 1)) / scale));
+          const max = t.maxHP ?? info.maxHP;
+          if (t.capabilities && t.hp >= max) continue;
+          t.hp = Math.min(max,t.hp+healAmount(rule,t,plan,n=>roll(state,n)));
         } else {
           t.buffs = {...t.buffs, [rule.id]: {binding: key, value: rule.x, until}};
         }
       }
       if (rule.id === 114) show('mob', until - now);
-    }
+    } else throw new Error('Unknown spell effect '+key);
   }
   if (state.mist?.until > now) {
     const {key, owner} = state.mist;

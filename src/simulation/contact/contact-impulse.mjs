@@ -3,7 +3,7 @@
  * The older movement-sim applyExternalImpulse may integrate: do not use it here.
  */
 import { CONTACT_RULES_VERSION } from './contact-state.mjs';
-import { number, oneOf, record, requireMob } from './mob-contract.mjs';
+import { id, number, oneOf, record, requireMob } from './mob-contract.mjs';
 import {INCOMING_RULES_VERSION} from './target-context.mjs';
 
 function mergeAxis(current, requested) {
@@ -42,7 +42,12 @@ export function admittedContactImpulse(outcome) {
   if (outcome === null) return null;
   requireMob([CONTACT_RULES_VERSION, INCOMING_RULES_VERSION].includes(outcome?.rulesVersion), 'unknown contact rules');
   if (outcome.rulesVersion === INCOMING_RULES_VERSION) {
-    oneOf(outcome.sourceKind, ['contact', 'ordinary', 'mob-mist']);
+    oneOf(outcome.sourceKind, ['contact', 'ordinary', 'mob-mist', 'area']);
+    if (outcome.sourceKind === 'area') {
+      id(outcome.areaId);
+      number(outcome.generation,1,Number.MAX_SAFE_INTEGER,true);
+      number(outcome.serial,1,Number.MAX_SAFE_INTEGER,true);
+    }
     if (outcome.sourceKind === 'ordinary') number(outcome.castSerial, 1, Number.MAX_SAFE_INTEGER, true);
   }
   oneOf(outcome.kind, ['miss', 'damage']);

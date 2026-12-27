@@ -46,6 +46,21 @@ export function initialSkills(forms, previous) {
     bodySerial: 0, reuse: previous?.reuse ?? {}, fadeMs: 0};
 }
 
+// Dispel changes the presented body immediately. The accepted attack still owns
+// its serial, lock, terrain-constrained stride, node cursor and busy interval.
+export function dispelPlayer(state, definitions) {
+  if (state?.summon?.id === '2121005') {
+    const spec = definitions[state.summon.id].summon;
+    // The release step has already run. Begin the same non-attacking exit used by dismissal.
+    const {entity} = stepSummon(state.companion,{toggle:null,spec});
+    state = {...state,summon:null,companion:entity};
+  }
+  if (!state?.form || state.form === 'normal') return state;
+  return {...state,form:'normal',bodySerial:state.bodySerial+1,fadeMs:0,
+    activeCast:state.activeCast && {...state.activeCast,dispelled:true},
+    effects:state.effects.filter(e=>e.id!=='Transform' && e.id!=='TransformOnLadder')};
+}
+
 function changeBody(state, form, movement) {
   const id = movement.mode === 'climb' ? 'TransformOnLadder' : 'Transform';
   return {...state, form, bodySerial: state.bodySerial + 1, fadeMs: 500,

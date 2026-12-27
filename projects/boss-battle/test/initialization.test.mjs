@@ -4223,3 +4223,369 @@ test('T10 committed damage and every retirement replay from original inputs',asy
     assert.deepEqual(recovered.requests,reference.requests);
   }
 });
+
+function casterInput({skills=[],actionAfter=0,first='attack1',mp=10,interval=2400}={}) {
+  const range = {lt:[-1500,-900],rb:[1500,900]};
+  return {event:{attackIntervalMs:interval},modify:([unit],[slot])=>{
+    const {actions,attacks,info} = unit.source;
+    info.maxMP = mp;
+    info.skills = skills;
+    for (const {action} of skills) actions['skill'+action] = [{...actions.stand[0],delay:100}];
+    if (actionAfter!==null) {
+      actions.attack1=[{...actions.stand[0],delay:1000}];
+      attacks.attack1={range,type:0,conMP:5,attackAfter:actionAfter};
+    }
+    Object.assign(slot.capabilities,{first,cast:true,aim:true});
+  }};
+}
+
+test('T11 first selection, post-start release edges, MP eligibility and shared pose bindings',async t=>{
+  for (const after of [0,810]) {
+    const arena = await sequenceArena(casterInput({actionAfter:after,interval:20}));
+    const host = startArena(arena);
+    t.after(()=>host.close());
+    const cast = runTicks(host,2);
+    const caster = cast.mobs[0];
+    assert.equal(caster.triedFirst,true);
+    assert.equal(caster.action,'attack1');
+    assert.equal(caster.mp,5);
+    assert.equal(cast.hits,0);
+    runTicks(host,Math.max(0,Math.ceil(after/20)-1));
+    assert.equal(host.state.boss.hits,0);
+    assert.equal(runTicks(host,1).hits,1);
+    assert.equal(runTicks(host,1).hits,1);
+  }
+  const skills = [{skill:127,level:1},{skill:123,level:4}].map(b=>({...b,action:1,effectAfter:0}));
+  const levels = {'127/1':{interval:1,prop:100,mpCon:1},'123/4':{interval:3,time:3,prop:100,mpCon:2}};
+  const arena = await sequenceArena({...casterInput({skills,mp:4,interval:20}),levels});
+  const host = startArena(arena);
+  t.after(()=>host.close());
+  const mob = runTicks(host,2).mobs[0];
+  assert.equal(mob.triedFirst,true);
+  assert.equal(mob.action,'skill1');
+  assert.equal(Object.keys(mob.cooldowns).length,1);
+  const next = runTicks(host,5).mobs[0];
+  assert.equal(next.mp,1);
+  assert.equal(Object.keys(next.cooldowns).length,2);
+  assert.equal(next.castSerial,2);
+  assert.equal(host.state.boss.ailments[0].kind,'stun');
+  assert.equal(host.state.boss.ailments[0].until-host.state.boss.ailments[0].since,3000);
+  assert.ok(host.state.boss.dispelAt);
+  const unknown = structuredClone(arena);
+  unknown.boss.spells['127/1'].id = 999;
+  assert.throws(()=>availableSpells(host.state.boss,unknown.boss,next,next),/Unknown/);
+});
+
+import {dispelPlayer} from '../systems/boss-map/skill/skill-runtime.mjs';
+test('T13 slow uses authored scale, interval and fresh West edges without stopping North',async t=>{
+  const skills=[{skill:126,level:1,action:1,effectAfter:0}];
+  const arena = await sequenceArena({...casterInput({skills,actionAfter:null,interval:20}),
+    levels:{'126/1':{prop:100,x:80,time:10,interval:5}}});
+  const host = startArena(arena);
+  t.after(()=>host.close());
+  host.setMovementSettings({speed:140,jump:100});
+  const mob = runTicks(host,2).mobs[0];
+  assert.equal(mob.cooldowns['126/1'],5040);
+  assert.equal(host.state.boss.ailments[0].until,10040);
+  const right = ticks=>host.publish({viewport,ticks,held:['right']},()=>{});
+  for (let i=0;i<5;i++) right(8);
+  assert.equal(right(8).movement.velocityX,140);
+  const west = presses=>host.publish({viewport,ticks:1,held:['west'],presses},()=>{});
+  assert.equal(west(['west']).boss.ailments.length,1);
+  assert.equal(west([]).boss.ailments.length,1);
+  west([]);
+  const clean = west(['west','north']);
+  assert.equal(clean.boss.ailments.length,0);
+  assert.equal(clean.skills.activeCast.skill.id,'1311006');
+  assert.equal(clean.skills.selfStunMs,1980);
+});
+
+async function dispelArena(role) {
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts',role);
+  const arena=await sequenceArena({levels:{'127/1':{prop:100,interval:1,lt:[-300,-120],rb:[300,120]}},
+    modify:([unit])=>{unit.source.info.maxHP=500000;}});
+  return equipLoadout(arena,preset);
+}
+
+function prepareDispel(host,delay=20,dx=55) {
+  const {movement,boss} = host.state;
+  const mob = boss.mobs[0];
+  mob.worldX = movement.worldX + dx;
+  mob.worldY = movement.worldY;
+  mob.pendingSpell = {key:'127/1',due:boss.time+delay};
+}
+
+test('T14 dispel detaches the old pose, holds the attack for 2440 ms and rejects buffered presses',async t=>{
+  const arena = await dispelArena('brawler');
+  for (const at of [740,760]) for (const held of ['rightBumper','leftBumper']) {
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    runTicks(host,48);
+    runTicks(host,1,['east']);
+    prepareDispel(host,at+20);
+    runTicks(host,1);
+    const start = host.state.movement.worldX;
+    const revision = host.state.incoming.geometryRevision;
+    const nodes = [];
+    for (let n=20;n<=2480;n+=20) {
+      const key = n>at ? held : 'rightBumper';
+      const presses = n===20 || (n===at+20 && key==='leftBumper') ? [key] : [];
+      const args = {viewport,ticks:1,held:[key],presses};
+      if (n===at) {
+        const prior=host.state;
+        assert.throws(()=>host.publish(args,()=>{throw Error('dispel refused');}),/dispel refused/);
+        assert.equal(host.state,prior);
+      }
+      const state=host.publish(args,()=>{});
+      nodes.push(...state.requests.map(r=>r.nodeIndex));
+      if (n>=at) {
+        assert.equal(state.skills.form,'normal');
+        assert.equal(state.repeatButton,null);
+        assert.equal(!!state.skills.activeCast,n<2440);
+      }
+      if (n===at) {
+        assert.equal(state.incoming.geometryRevision,revision+1);
+        assert.equal(validateFieldTree(state.root).ok,true);
+      }
+      assert.equal(state.movement.worldX-start,n<760?0:14);
+    }
+    assert.deepEqual(nodes,[0,1,2,3,4,5]);
+    runTicks(host,1);
+    runTicks(host,1,['rightBumper']);
+    assert.equal(host.state.skills.activeCast?.skill.id,'5001001');
+  }
+  const untouched={pickpocketMs:500,darkSightMs:800};
+  assert.equal(dispelPlayer(untouched),untouched);
+});
+
+test('T14 super form keeps zero-time and later strikes once, including an immediate dispel',async t=>{
+  const arena = await dispelArena('brawler');
+  for (const timing of [20,740]) {
+    const host = startArena(arena);
+    t.after(()=>host.close());
+    runTicks(host,48);
+    runTicks(host,1,['north']);
+    prepareDispel(host,timing+20);
+    runTicks(host,1);
+    const nodes=[];
+    for (let n=0;n<110;n++) {
+      runTicks(host,1,n?[]:['rightBumper']);
+      nodes.push(...host.state.requests.map(r=>r.nodeIndex));
+    }
+    assert.deepEqual(nodes,[0,1,2,3,4,5,6,7]);
+    assert.equal(host.state.skills.form,'normal');
+  }
+});
+
+test('T15 Ice Beast selection does not guarantee a strike. Dispel ends only the current toggle',async t=>{
+  const arena = await dispelArena('ice-lightning');
+  for (const ms of [200,4100,4120,4140]) {
+    const host = startArena(arena);
+    t.after(()=>host.close());
+    runTicks(host,48);
+    prepareDispel(host,ms);
+    const hits=[];
+    for (let n=20;n<=4180;n+=20) {
+      const args={viewport,ticks:1,presses:n===20?['north']:[]};
+      if (n===ms) {
+        const before = host.state;
+        assert.throws(()=>host.publish(args,()=>{throw Error('reject summon');}),/reject summon/);
+        assert.equal(host.state,before);
+      }
+      const state=host.publish(args,()=>{});
+      if (n===ms) {
+        assert.equal(state.skills.summon,null);
+        assert.equal(state.skills.companion.action,'die');
+        assert.equal(initialSkills(null,state.skills).summon,undefined);
+      }
+      hits.push(...state.requests.map(r=>r.id));
+    }
+    assert.deepEqual(hits,ms>=4120?['2121005']:[]);
+    runTicks(host,1,['north']);
+    assert.equal(host.state.skills.summon.serial,2);
+  }
+});
+
+import {healAmount} from '../systems/boss-map/boss/spells.mjs';
+test('T16 healing follows each recipient, passive recovery and MP use independent limits',async t=>{
+  const arena = await sequenceArena({modify:(units,slots)=>{
+    for (const [index,[maxHP,divisor,hpRecovery]] of [[16000,1,5000],[23000000,100,10000],[1590000,40,0]].entries()) {
+      Object.assign(units[index].source.info,{maxHP,hpRecovery,maxMP:2000000,mpRecovery:50000,pushed:10000});
+      slots[index].capabilities.hpDivisor=divisor;
+    }
+  }});
+  const host=startArena(arena);
+  t.after(()=>host.close());
+  const boss=runTicks(host,1);
+  const first=boss.mobs[0];
+  first.hp=5000;
+  first.mp=0;
+  assert.equal(runTicks(host,249).mobs[0].hp,5000);
+  const state=runTicks(host,1);
+  assert.deepEqual([state.mobs[0].hp,state.mobs[0].mp],[10000,50000]);
+  const ground = activateSlot(state,arena.boss,1,first);
+  const flying = activateSlot(state,arena.boss,2,first);
+  assert.deepEqual([ground.maxHP,ground.recovery,flying.maxHP,flying.recovery],[230000,100,39750,0]);
+  assert.equal(first.maxHP+ground.maxHP+flying.maxHP,285750);
+  const heal = {x:30000,y:10000};
+  assert.deepEqual([0,10000].map(n=>healAmount(heal,ground,arena.boss,()=>n)),[300,400]);
+});
+
+test('T16 scaled health gates, capped recipients, pending explosions and caster-only buff',async t=>{
+  const rule = {id:114,x:30000,y:10000,interval:1,mpCon:0,hp:99,tracks:{}};
+  const arena = await sequenceArena({modify:([unit],[slot])=>{
+    Object.assign(unit.source.info,{maxHP:23000000,hpRecovery:10000});
+    slot.capabilities.hpDivisor=100;
+  }});
+  const host = startArena(arena);
+  t.after(()=>host.close());
+  const state=runTicks(host,1), m=state.mobs[0], plan=arena.boss;
+  plan.spells={'114/1':rule,'100/2':{id:100,x:130,time:30,interval:40,mpCon:5,tracks:{}}};
+  plan.templates[m.templateId].info.skills=[{action:1,skill:114,level:1,effectAfter:0}];
+  m.hp=227701;
+  assert.equal(availableSpells(state,plan,m,m).length,0);
+  m.hp--;
+  assert.equal(availableSpells(state,plan,m,m).length,1);
+  const pending={...m,key:'pending',hp:5000,detonating:true};
+  state.mobs.push(pending);
+  m.hp=m.maxHP-1;
+  queueSpell(state,plan,m,{key:'114/1',after:0});
+  finishSpells(state,arena,m);
+  assert.equal(m.hp,230000);
+  assert.equal(pending.hp,5000);
+  const cursor = state.streams.control.cursor;
+  queueSpell(state,plan,m,{key:'114/1',after:0});
+  finishSpells(state,arena,m);
+  assert.equal(state.streams.control.cursor,cursor);
+  queueSpell(state,plan,m,{key:'100/2',after:0});
+  finishSpells(state,arena,m);
+  assert.equal(m.mp,5);
+  assert.equal(m.buffs[100].value,130);
+  assert.equal(m.buffs[100].until-state.time,30000);
+  assert.equal(m.cooldowns['100/2']-state.time,40000);
+  assert.equal(pending.buffs,undefined);
+});
+
+async function summonArena(count=4,points=4,after=100,clearOnStage=true) {
+  const unit=fixedMonster('9900060',10000,30,850);
+  const extra=Array.from({length:count},(_,i)=>({unit,
+    slot:{...sequenceSlot('9900060',i,{initial:false,goal:false}),part:'summon',pool:'first'}}));
+  const floor=records.get('map280030000').footholdCollisionPlan.segments
+    .find(s=>s.x2-s.x1>=200 && s.y1===s.y2);
+  const places=Array.from({length:points},(_,i)=>({x:floor.x1+10+i*35,y:floor.y1}));
+  const rule={interval:7,mpCon:5,pool:'first',points:places,0:9900060,1:9900060,2:9900060,3:9900060};
+  const caster=casterInput({actionAfter:null,interval:20,skills:[{skill:200,level:39,action:1,effectAfter:after}]});
+  return sequenceArena({...caster,extra,event:{...caster.event,clearOnStage},levels:{'200/39':rule}});
+}
+
+test('T17 complete slot and supported point reservations survive movement, rejection and death',async t=>{
+  for (const [slots,points] of [[3,4],[4,3],[4,4]]) {
+    const arena=await summonArena(slots,points);
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const state=runTicks(host,2), parent=state.mobs[0];
+    if (slots<4 || points<4) {
+      assert.equal(parent.mp,10);
+      assert.equal(parent.cooldowns,undefined);
+      assert.equal(parent.pendingSpell,undefined);
+      continue;
+    }
+    assert.equal(parent.mp,5);
+    const batch=parent.pendingSpell.batch;
+    assert.equal(new Set(batch.rows.map(r=>r.point.key)).size,4);
+    parent.worldX+=100;
+    runTicks(host,4);
+    const before=host.state;
+    assert.throws(()=>host.publish({ticks:1,viewport},()=>{throw Error('reject batch');}),/reject batch/);
+    assert.equal(host.state,before);
+    const ready=runTicks(host,1);
+    assert.deepEqual(ready.mobs.slice(3).map(m=>m.worldX),batch.rows.map(r=>r.point.worldX));
+    assert.ok(ready.mobs.slice(3).every(m=>m.spawnedAt===ready.time && !m.elapsedMs));
+    const owner=ready.mobs[0];
+    settle(ready,attackInput(owner.key,owner.spawnedAt,999),arena);
+    assert.ok(ready.mobs.slice(3).every(m=>m.retired));
+    settle(state,attackInput(parent.key,parent.spawnedAt,999),arena);
+    assert.equal(parent.pendingSpell,undefined);
+    assert.equal(parent.mp,5);
+  }
+});
+
+import {checkProximity} from '../systems/boss-map/boss/detonation.mjs';
+async function mineArena(proximity=true,delayMs=500) {
+  const explosion={threshold:5000,delayMs,range:{lt:[-65,-100],rb:[65,0]},
+    ...(proximity && {proximity:{x:28,y:24}})};
+  const unit=fixedMonster('9900080',10000,28,proximity?850:800);
+  return sequenceArena({event:{clearOnStage:true},extra:[{unit,
+    slot:{...sequenceSlot('9900080',4,{initial:true,goal:false,explosion}),part:'summon'}}]});
+}
+
+test('T18 only complete requests trigger, positive HP exits are noncombat and have separate clocks',async t=>{
+  for (const proximity of [true,false]) {
+    const arena=await mineArena(proximity);
+    for (const [damage,armed] of [[[4000,3000,3000],false],[[3000,3000,3000],true],[[4999],false],
+      [[5000],true],[[5001],true],[[9999],true],[[10000],false],[[3000,3000],true]]) {
+      const host=startArena(arena);
+      t.after(()=>host.close());
+      const state=runTicks(host,1), m=state.mobs[3];
+      const hit = {...attackInput(m.key,m.spawnedAt,...damage),freezeMs:1000,punch:50,stun:{chance:100,durationMs:3000}};
+      settle(state,hit,arena);
+      assert.equal(!!m.detonating,armed);
+      assert.ok(!m.push && !m.freezeMs && !m.stunnedUntil);
+      assert.equal(state.streams.control,undefined);
+      if (armed) {
+        assert.equal(settle(state,attackInput(m.key,m.spawnedAt,4000),arena).targets.length,0);
+        assert.equal(runTicks(host,24).pendingAreas.length,1);
+        assert.equal(runTicks(host,1).releasedAreas.length,1);
+        assert.equal(runTicks(host,1).releasedAreas.length,0);
+        assert.ok(!host.state.boss.mobs[3].retired);
+        assert.equal(runTicks(host,(proximity?43:40)-26).mobs[3].retired,true);
+      }
+    }
+  }
+});
+
+test('T18 proximity starts after birth and respects both inclusive foot distances',async t=>{
+  for (const enabled of [true,false]) {
+    const arena=await mineArena(enabled);
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const state=runTicks(host,1), m=state.mobs[3];
+    const check=(x,y)=>checkProximity(state,arena,{worldX:m.worldX+x,worldY:m.worldY+y});
+    check(0,0);
+    state.time+=20;
+    check(29,24);
+    check(28,25);
+    assert.equal(state.pendingAreas.length,0);
+    check(28,24);
+    check(0,0);
+    assert.equal(state.pendingAreas.length,Number(enabled));
+  }
+});
+
+test('T19 area hits survive source cleanup and rollback, only released events reach incoming',async t=>{
+  for (const delay of [400,500,600]) for (const early of [true,false]) {
+    const arena=await mineArena(true,delay);
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const born=runTicks(host,30),mine=born.mobs[3];
+    const {worldX,worldY}=host.state.movement;
+    Object.assign(mine,{worldX:worldX+20,worldY});
+    const pending=runTicks(host,1);
+    assert.equal(pending.pendingAreas.length,1);
+    const state=runTicks(host,delay/20-1);
+    const parent=state.mobs[0];
+    if (early) settle(state,attackInput(parent.key,parent.spawnedAt,999),arena);
+    const before=host.state;
+    assert.throws(()=>host.publish({ticks:1,viewport},()=>{throw Error('reject area');}),/reject area/);
+    assert.equal(host.state,before);
+    const released=runTicks(host,1);
+    assert.equal(released.releasedAreas.length,early?0:1);
+    if (!early) {
+      assert.equal(host.state.incoming.numbers[0].outcome.sourceKind,'area');
+      assert.equal(host.state.incoming.protectionRemainingMs,1480);
+      assert.equal(host.state.movement.velocityX,-270);
+    }
+    runTicks(host,1);
+    assert.equal(host.state.incoming.resultRandom.cursor,early?0:1);
+  }
+});

@@ -1,8 +1,8 @@
 /** One incoming reducer for ordinary + body contact. Same RNG, clocks, feedback and impulse request. */
 import { createContactState, setContactAdmission, synchronizeContactSequence, resetContactContext,
   validateContactTickInput, settleIncomingSelection, contactFeedback } from './contact-state.mjs';
-import { contactPairIntersection, validateContactPoint } from './contact-geometry.mjs';
-import { freezeDeep, id, list, number, oneOf, record, requireMob } from './mob-contract.mjs';
+import { contactPairIntersection, validateContactPoint, contactRectsIntersect, ordinaryPlayerWorldRect } from './contact-geometry.mjs';
+import { freezeDeep, id, list, number, oneOf, record, rect, requireMob } from './mob-contract.mjs';
 import {sameMobTargetContext, validateMobTargetContext, INCOMING_RULES_VERSION} from './target-context.mjs';
 
 export const INCOMING_POLICY_ID = INCOMING_RULES_VERSION;
@@ -38,13 +38,14 @@ function validateIntersection(value, type) {
 /** Select before settlement so an encounter can arbitrate an additional area entry. */
 export function selectIncomingHit(state, input, context) {
   validateMobTargetContext(context);
-  record(input, ['tick', 'sceneEpoch', 'geometryRevision', 'player', 'candidates', 'ordinaryCandidates', 'context', 'sources']);
+  record(input, ['tick', 'sceneEpoch', 'geometryRevision', 'player', 'candidates', 'ordinaryCandidates', 'context', 'sources'], ['releasedAreas']);
   validateMobTargetContext(input.context); requireMob(sameMobTargetContext(context, input.context), 'stale incoming target context');
   validateContactTickInput(state, { tick: input.tick, sceneEpoch: input.sceneEpoch, geometryRevision: input.geometryRevision,
     player: input.player, candidates: input.candidates });
   const sources = new Map(), orders = new Set(), placements = new Set();
   for (const source of list(input.sources, 128)) {
-    record(source, ['instanceId', 'sourcePlacementId', 'sourceOrder', 'alive', 'issuedSerial', 'target']);
+    record(source, ['instanceId', 'sourcePlacementId', 'sourceOrder', 'alive', 'issuedSerial', 'target'], ['generation']);
+    if (source.generation !== undefined) number(source.generation,1,Number.MAX_SAFE_INTEGER,true);
     id(source.instanceId); id(source.sourcePlacementId); number(source.sourceOrder, 0, 1_000_000, true);
     number(source.issuedSerial, 0, Number.MAX_SAFE_INTEGER, true); oneOf(source.alive, [true, false]);
     if (source.target !== null) validateMobTargetContext(source.target);
@@ -69,20 +70,50 @@ export function selectIncomingHit(state, input, context) {
     requireMob(source.sourcePlacementId === c.sourcePlacementId && source.sourceOrder === c.sourceOrder, 'ordinary candidate/source identity conflict');
     requireMob(c.numberAnchor === null ? input.player.numberAnchor === null : input.player.numberAnchor!==null
       && c.numberAnchor.worldX===input.player.numberAnchor.worldX && c.numberAnchor.worldY===input.player.numberAnchor.worldY, 'ordinary candidate has stale number anchor');
-    eligible.push(c);
+    eligible.push({...c,generation:source.generation ?? 0});
   }
-  requireMob(input.candidates.length + input.ordinaryCandidates.length <= 256, 'incoming candidate limit exceeded');
+  // Already released areas no longer need a live emitter. Authenticate the target
+  // context and release tick independently of the current roster.
+  const released = list(input.releasedAreas ?? [],128);
+  const areaIds = new Set();
+  for (const area of released) {
+    record(area,['areaId','tick','geometryRevision','target','sourcePoint','sourceOrder','sourceInstanceId',
+      'sourcePlacementId','generation','serial','rect']);
+    id(area.areaId); id(area.sourceInstanceId); id(area.sourcePlacementId);
+    validateMobTargetContext(area.target);
+    validateContactPoint(area.sourcePoint);
+    for (const n of [area.tick,area.geometryRevision,area.sourceOrder]) number(n,0,Number.MAX_SAFE_INTEGER,true);
+    for (const n of [area.serial,area.generation]) number(n,1,Number.MAX_SAFE_INTEGER,true);
+    const box = rect(area.rect);
+    requireMob(box.left < box.right && box.top < box.bottom,'empty released area');
+    if (area.tick !== state.nextTick || area.geometryRevision !== state.geometryRevision ||
+        !sameMobTargetContext(context,area.target) || areaIds.has(area.areaId)) continue;
+    areaIds.add(area.areaId);
+    if (contactRectsIntersect(ordinaryPlayerWorldRect(input.player),box)) {
+      eligible.push({...area,kind:'area',castSerial:area.serial});
+    }
+  }
+  requireMob(input.candidates.length + input.ordinaryCandidates.length + released.length <= 256, 'incoming candidate limit exceeded');
   let reason = 'no-contact', selected = null, intersection = null, sourceKind = 'contact', ordinaryIdentity;
   if (state.admission !== 'ready') reason = 'admission-closed';
   else if (state.protectionRemainingMs > 0) reason = 'protected';
   else if (input.player.frame.mainRect === null) reason = 'empty-player-body';
   else if (input.player.numberAnchor === null) reason = 'anchor-unavailable';
   else {
-    eligible.sort((a,b) => a.sourceOrder - b.sourceOrder || (a.sourcePlacementId < b.sourcePlacementId ? -1 : a.sourcePlacementId > b.sourcePlacementId ? 1 : 0) || a.castSerial - b.castSerial);
+    eligible.sort((a,b) => a.sourceOrder - b.sourceOrder || a.generation - b.generation ||
+      a.castSerial - b.castSerial || (a.kind === b.kind ?
+        (a.areaId < b.areaId ? -1 : a.areaId > b.areaId ? 1 : 0) : a.kind === 'area' ? -1 : 1));
     if (eligible.length) {
       const c = eligible[0]; selected = { instanceId: c.sourceInstanceId, sourcePlacementId: c.sourcePlacementId, motion: { current: c.sourcePoint } };
-      intersection = c.intersection; sourceKind = 'ordinary'; ordinaryIdentity = { castSerial: c.castSerial, action: c.action,
-        sourceType: c.sourceType, contextRevision: c.contextRevision, targetSessionToken: c.targetSessionToken };
+      if (c.kind === 'area') {
+        sourceKind = 'area';
+        intersection = {kind:'released-area'};
+        ordinaryIdentity = {areaId:c.areaId,generation:c.generation,serial:c.serial,
+          sourcePoint:{...c.sourcePoint},contextRevision:context.contextRevision,targetSessionToken:context.playerSessionToken};
+      } else {
+        intersection = c.intersection; sourceKind = 'ordinary'; ordinaryIdentity = { castSerial: c.castSerial, action: c.action,
+          sourceType: c.sourceType, contextRevision: c.contextRevision, targetSessionToken: c.targetSessionToken };
+      }
     } else for (const c of [...input.candidates].sort((a,b) => a.sourceOrder - b.sourceOrder)) {
       const source = sources.get(c.instanceId);
       if (!c.active || c.sceneEpoch !== context.sceneEpoch || !c.frame.eligible || !source?.alive) continue;

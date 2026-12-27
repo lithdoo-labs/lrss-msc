@@ -65,10 +65,20 @@ const controllers = {
       }
       return state.phase !== 'waiting';
     },
-    afterDamage(state) {
+    afterDamage(state,plan) {
       if (state.phase !== 'active') return;
       const goal = state.mobs.find(m => m.capabilities.goal && !m.hidden && !m.retired);
-      if (goal && !goal.hp) state.phase = 'dying';
+      if (goal && !goal.hp) {
+        state.phase = 'dying';
+        if (plan.event.clearOnStage) {
+          state.pendingAreas = [];
+          for (const m of state.mobs) if (!m.capabilities.goal) {
+            Object.assign(m,{hp:0,hidden:true,retired:true});
+            delete m.impact;
+            delete m.pendingSpell;
+          }
+        }
+      }
     },
     afterStep(plan,state) {
       if (state.phase !== 'dying') return;
@@ -79,6 +89,7 @@ const controllers = {
       if (!nextId) {
         state.phase = 'victory';
         state.victoryAt = state.time;
+        state.pendingAreas = [];
         state.ailments = [];
         state.visuals = [];
       } else {

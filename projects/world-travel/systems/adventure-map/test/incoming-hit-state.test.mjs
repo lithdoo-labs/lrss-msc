@@ -119,3 +119,51 @@ test('Type 3 retains ground-area provenance and beats contact with one settlemen
   assert.equal(outcome.sourceType,3);
   assert.equal(outcome.amount,200);
 });
+
+test('released areas compete with ordinary attacks independently of emitter survival and input order',()=>{
+  for (const amount of [0,200]) for (const order of [0,1,2]) for (const reverse of [true,false]) {
+    const s=state([amount,99]), first=input(s);
+    first.sources[0].generation=2;
+    const area={areaId:'retired:1',sourcePlacementId:'placement:1',sourceInstanceId:'old',sourceOrder:order,
+      generation:1,serial:1,tick:0,geometryRevision:0,target:context,sourcePoint:point(100,0),
+      rect:{left:-22,right:22,top:-100,bottom:0}};
+    first.releasedAreas=[area,{...area,areaId:'later',serial:2,sourcePoint:point(-100,0)}];
+    if (reverse) first.releasedAreas.reverse();
+    const hit=stepIncomingHitTick(s,first);
+    const winner=order<=1;
+    assert.equal(hit.outcome.sourceKind,winner?'area':'ordinary');
+    assert.equal(hit.outcome.areaId,winner?area.areaId:undefined);
+    assert.equal(hit.outcome.amount,amount);
+    assert.equal(hit.state.protectionRemainingMs,1480);
+    assert.equal(hit.state.numbers.length,1);
+    assert.equal(hit.state.resultRandom.cursor,1);
+    assert.equal(incomingHitContext(hit.state).playerId,context.playerId);
+    if (amount && winner) {
+      assert.equal(hit.outcome.impulseRequest.velocityX,-270);
+      assert.equal(applyContactOutcomeToMovement({...point(),medium:'land',velocityX:0,velocityY:0},hit.outcome).velocityX,-270);
+    }
+    const next = stepIncomingHitTick(hit.state,{...input(hit.state),releasedAreas:[{...area,tick:1}]});
+    assert.equal(next.outcome,null);
+    assert.equal(next.state.protectionRemainingMs,1460);
+    assert.equal(next.state.resultRandom.cursor,1);
+  }
+});
+
+test('released areas require current context, tick and strict overlap, take priority over contact and mist',()=>{
+  const s=state([200]);
+  const area={areaId:'late:1',sourcePlacementId:'p',sourceInstanceId:'retired',sourceOrder:4,
+    generation:2,serial:3,tick:0,geometryRevision:0,target:context,sourcePoint:point(100,0),
+    rect:{left:21,right:80,top:-100,bottom:0}};
+  for (const patch of [{tick:1},{geometryRevision:1},{target:{...context,sceneEpoch:2}},
+    {target:{...context,playerSessionToken:'other'}},{rect:{...area.rect,left:22}},{rect:{...area.rect,left:25}}]) {
+    const r=stepIncomingHitTick(s,{...input(s,{ordinary:false,contact:false}),releasedAreas:[{...area,...patch}]});
+    assert.equal(r.outcome,null);
+  }
+  const mist={selected:{sourcePlacementId:'fog',instanceId:'fog',motion:{current:point()}},intersection:{kind:'mist'}};
+  for (const contact of [true,false]) {
+    const r=stepIncomingHitTick(s,{...input(s,{ordinary:false,contact}),releasedAreas:[area,area]},mist);
+    assert.equal(r.outcome.sourceKind,'area');
+    assert.equal(r.state.eventSequence,1);
+    assert.equal(r.state.resultRandom.cursor,1);
+  }
+});

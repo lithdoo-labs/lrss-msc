@@ -34,9 +34,9 @@ export function receive(state, previous, boss, field, player, movement, hidden =
   const {nextTick: tick, geometryRevision, sceneEpoch} = state;
   const candidates = [], ordinaryCandidates = [], sources = [];
   for (const [sourceOrder, mob] of (boss?.mobs ?? []).entries()) {
-    if (!mob.hp) continue;
+    if (!mob.hp || mob.detonating || mob.retired || mob.hidden) continue;
     const identity = {sourcePlacementId: mob.slotKey ?? mob.key, sourceOrder};
-    sources.push({...identity, instanceId: mob.key, alive: true, issuedSerial: mob.castSerial, target: context});
+    sources.push({...identity,...(mob.generation && {generation:mob.generation}),instanceId: mob.key, alive: true, issuedSerial: mob.castSerial, target: context});
     const template = field.boss.templates[mob.templateId];
     const data = template.geometry[mob.action][mob.frameIndex];
     const frame = {eligible: (mob.capabilities?.contact ?? !!template.info.bodyAttack) && !!data.lt, facing: mob.facing,
@@ -58,8 +58,12 @@ export function receive(state, previous, boss, field, player, movement, hidden =
       mob.impact = null;
     }
   }
+  const releasedAreas = (boss?.releasedAreas ?? []).filter(a=>a.sceneEpoch===sceneEpoch)
+    .map(({areaId,sourcePoint,sourceOrder,sourceInstanceId,sourcePlacementId,generation,serial,rect})=>({
+      areaId,sourcePoint,sourceOrder,sourceInstanceId,sourcePlacementId,generation,serial,rect,
+      tick,geometryRevision,target:context}));
   const result = stepIncomingHitTick(state, {tick, geometryRevision, sceneEpoch, player, context,
-    sources, candidates:hidden ? [] : candidates, ordinaryCandidates});
+    sources, candidates:hidden ? [] : candidates, ordinaryCandidates,releasedAreas});
   const {outcome} = result;
   if (outcome) {
     boss.hits++;

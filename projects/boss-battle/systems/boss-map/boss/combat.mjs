@@ -7,6 +7,7 @@ import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/act
 import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentIntersection} from '../../../../../src/simulation/contact/contact-geometry.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
+import {armArea} from './detonation.mjs';
 import {encounterFor} from './encounter.mjs';
 import {advanceSummonPush, fly, pursueGround, roll} from './motion.mjs';
 
@@ -131,7 +132,7 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
     m.frameIndex = seekClipPresentation(actions[idle], m.elapsedMs).frameIndex;
     return;
   }
-  if (!m.hp) {
+  if (!m.hp || m.detonating) {
     if (m.elapsedMs >= duration(actions.die1)) {
       m.retired = true;
       if (info.children) spawnBatch(state, field, info.children, m);
@@ -142,7 +143,7 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
   }
   const player = ordinaryPlayerWorldRect(target);
   if ((state.time - m.spawnedAt) % 5000 === 0) {
-    m.hp = Math.min(info.maxHP, m.hp + (info.hpRecovery ?? 0));
+    m.hp = Math.min(m.maxHP ?? info.maxHP, m.hp + (m.recovery ?? info.hpRecovery ?? 0));
     m.mp = Math.min(info.maxMP, m.mp + (info.mpRecovery ?? 0));
   }
   if (m.ball) stepBall(m, attacks[m.ball.action], target);
@@ -191,7 +192,7 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
   m.body = frame.lt ? box(m, frame) : null;
 }
 
-function startAction(state, m, field, player, movement, preparedName) {
+function chooseAction(state, m, field, player, movement, preparedName) {
   const plan = field.boss;
   const {attacks, idle} = plan.templates[m.templateId];
   if (idle === 'fly' || m.capabilities?.aim) m.facing = movement.worldX < m.worldX ? 'left' : 'right';
@@ -202,7 +203,22 @@ function startAction(state, m, field, player, movement, preparedName) {
     return m.mp >= (a.conMP ?? 0) && readyFor(a, m, player);
   });
   let choice;
-  if (!m.part) {
+  if (m.capabilities) {
+    const choices = [...eligible.map(name=>({name})),...availableSpells(state,plan,m,movement)];
+    const priority = !m.triedFirst && m.capabilities.first;
+    m.triedFirst = true;
+    if (m.planned) {
+      choice = choices.find(c=>c.name===m.planned && c.key===m.plannedKey);
+      if (!choice) { delete m.planned; delete m.plannedKey; }
+    }
+    choice ??= priority && choices.find(c=>c.name===priority && !c.key);
+    if (!choice && choices.length) choice = choices[roll(state,choices.length,'choice')];
+    if (choice && plan.onDemand?.[m.templateId]?.[choice.name] && preparedName !== choice.name) {
+      m.planned = choice.name;
+      m.plannedKey = choice.key;
+      return;
+    }
+  } else if (!m.part) {
     // Preserve the ship encounter's authored local rotation.
     for (let i = 0; i < names.length; i++) {
       const name = names[(m.nextAttack + i) % names.length];
@@ -222,6 +238,14 @@ function startAction(state, m, field, player, movement, preparedName) {
       return;
     }
   }
+  return choice;
+}
+
+function startAction(state,m,field,player,movement,preparedName) {
+  const plan = field.boss;
+  const {attacks} = plan.templates[m.templateId];
+  const names = Object.keys(attacks);
+  const choice = chooseAction(state,m,field,player,movement,preparedName);
   if (!choice) return;
   const {name} = choice;
   const candidate = attacks[name];
@@ -310,6 +334,10 @@ export function settle(state, request, field) {
         ...(!savage && field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
     });
     stacks.push(stack);
+    if (m.hp > 0 && result.hit && m.hp <= m.capabilities?.explosion?.threshold) {
+      armArea(state,m,index,field,'damage');
+      continue;
+    }
     const controlled = m.capabilities?.control ?? (m.part === 'summon');
     if (m.hp && result.hit && request.freezeMs && controlled) applyFreeze(m,request.freezeMs,false,m.templateId);
     // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
@@ -348,7 +376,7 @@ export function settle(state, request, field) {
       if (savage || crusher) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
     }
   }
-  if (accepted.length) encounterFor(plan.event).afterDamage?.(state);
+  if (accepted.length) encounterFor(plan.event).afterDamage?.(state,plan);
   displayDamage(state, plan, stacks, bomb);
   // Preserve each target's position, separating only overlapping digit columns.
   if (stacks.length > 2) separateStacks(stacks);

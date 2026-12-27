@@ -255,7 +255,7 @@ export async function createBossWorld(scope, session) {
       onEvent(event) {
         if (!session.running || session.frame !== frame) return;
         input.press(event, acceptsInput(), field.skillSet?.buttons[event.button] ||
-          (event.button === 'west' && (field.drops || field.boss?.event.kind === 'altar')));
+          (event.button === 'west' && (field.drops || field.boss?.event.cleanseDelayMs != null)));
       },
     });
     resetClock();

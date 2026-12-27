@@ -22,7 +22,9 @@ export function createMonster(slot, template, time, event, generation = slot.cap
       delete mob.spawnedAt;
       return mob;
     }
-    mob.hp = info.maxHP;
+    mob.maxHP = Math.ceil(info.maxHP / (caps.hpDivisor ?? 1));
+    mob.recovery = Math.ceil((info.hpRecovery ?? 0) / (caps.hpDivisor ?? 1));
+    mob.hp = mob.maxHP;
     mob.mp = info.maxMP;
     mob.layer = slot.depthAnchor?.layer;
     mob.platform = slot.depthAnchor?.platform;

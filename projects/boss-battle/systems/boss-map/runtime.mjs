@@ -11,6 +11,7 @@ import {ailmentIntent, ailmentPolicy, stepAilments} from '../../../../src/simula
 import {skillSound, attackSounds, damageSounds, lineHitSounds, incomingSound, dropSound} from './audio.mjs';
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops} from '../../../../src/presentation/projection/field-drops.mjs';
+import {checkProximity} from './boss/detonation.mjs';
 import {enterIncoming, playerContact, receive, projectIncoming} from './boss/incoming.mjs';
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
 import {playerBodies, projectBody} from './skill/loadout.mjs';
@@ -20,7 +21,7 @@ import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
 import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
-import {bindBossSkills, initialSkills, admitCommand, stepSkills, advanceBossAreas} from './skill/skill-runtime.mjs';
+import {bindBossSkills, initialSkills, dispelPlayer, admitCommand, stepSkills, advanceBossAreas} from './skill/skill-runtime.mjs';
 import {projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
 import {stepMovementForMap} from '../../../../src/simulation/movement/movement-step.mjs';
@@ -125,7 +126,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   function appearance(incoming, movement, skills, action, elapsedMs) {
     const {actions, node} = bodyFor(skills);
     const cast = skills?.activeCast;
-    ({action, elapsedMs} = castPose(action, elapsedMs, cast?.body.prepare));
+    if (cast?.dispelled) action = actionFor(movement,bodyFor(skills).locomotion);
+    else ({action, elapsedMs} = castPose(action, elapsedMs, cast?.body.prepare));
     const bodyAttrs = {action, facing: cast?.facing ?? movement.facing, ...presentationTimingAttrs(actions[action], elapsedMs)};
     if (skills?.form) bodyAttrs.opacity = String(Math.round(255 * (1 - skills.fadeMs / 500)));
     if (set?.darkSight) bodyAttrs.opacity = skills.darkSightMs > 0 ? '128' : '255';
@@ -134,6 +136,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       skillActive: !!cast, bodyAttrs, actionClips: actions});
   }
   const fighting = Boolean(field.boss?.damage);
+  if (field.boss?.spells && !contact) throw new Error('Spell encounter requires incoming hit state');
   const bossNodes = new Map();
   if (field.boss) for (const node of field.root.children) {
     bossNodes.set(node.key, node);
@@ -144,6 +147,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     drops: prepared?.marketDrops ?? enterDropField(field.drops,field.mapId,field.footholdCollisionPlan.segments),
     action: actionFor(start, bodyFor(initial).locomotion), elapsedMs: 0,
     repeatButton: null, follow: null, root: field.root, viewport: null};
+  if (field.boss?.spells && !Array.isArray(current.boss.ailments)) throw new Error('Spell encounter requires ailments');
   let closed = false;
   const map = {installAvatarAccess(access) { this.avatar = access; }};
   function assertActive() {
@@ -162,7 +166,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const physics = movementConfig(field.movementConfig, config.attributes);
     // Only a fresh skill press in this map can start repeating. Never inherit a held key on entry.
     if (set && ticks) {
-      repeatButton = repeatAttack(repeatButton, presses, held,
+      repeatButton = skills?.activeCast?.dispelled ? null : repeatAttack(repeatButton, presses, held,
         key => !(skills.darkSightMs > 0) && canRepeatCommand(bindings.command(skills.form ?? 'normal', key)));
     }
     for (let i = 0; i < ticks; i++) {
@@ -253,7 +257,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       const dropPressed = policy.canJump && !casting && i === 0 && jumpPressed && intent.down;
       movement = stepMovementForMap(movement, stepIntent, field.footholdCollisionPlan, field.ropeCollisionPlan,
         physics, field.mapEnvironment, {jumpPressed: policy.canJump && !casting && i === 0 && jumpPressed && !intent.down,
-          jumpHeld: stepIntent.jump, dropPressed, fieldLimit: dropPressed ? deckDropLimit(field, movement) : field.mapEnvironment.fieldLimit ?? 0});
+          activeMotionScale:policy.activeMotionScale, jumpHeld: stepIntent.jump, dropPressed, fieldLimit: dropPressed ? deckDropLimit(field, movement) : field.mapEnvironment.fieldLimit ?? 0});
       if (casting?.skill.id === '5121007' && casting.elapsedMs < 750 && casting.elapsedMs + 20 >= 750) {
         const stride = casting.facing === 'left' ? -14 : 14;
         movement = advanceOnGround(movement, field.footholdCollisionPlan.segments, stride, 14) ?? movement;
@@ -306,6 +310,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             return hitEffects(state, set, request, boss);
           },field,movement);
       }
+      if (sequence && !completed) checkProximity(boss,field,movement);
       if (fighting) lineHitSounds(sounds, boss, field);
       // Match World Travel's simultaneous-hit order. A defeated mob cannot
       // deal contact or ordinary damage on its killing tick.
@@ -313,6 +318,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         const result = receive(incoming, before, fighting ? boss : null, field, player, movement, skills?.darkSightMs > 0);
         if (boss?.ailments && !completed && boss.phase !== 'victory') {
           finishSpells(boss, field, movement);
+          if (boss.dispelAt === boss.time) skills = dispelPlayer(skills,set.definitions);
           const outcome = result.outcome;
           if (outcome?.kind === 'damage' && outcome.amount > 0 && outcome.sourceKind === 'ordinary') {
             const caster = boss.mobs.find(m => m.key === outcome.sourceInstanceId);
@@ -339,8 +345,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         continue;
       }
       if (casting) {
-        action = skills.activeCast?.skill.action ?? actionFor(movement, body.locomotion);
-        elapsedMs = skills.activeCast?.elapsedMs ?? skills.remainder;
+        action = skills.activeCast?.dispelled ? actionFor(movement,body.locomotion)
+          : skills.activeCast?.skill.action ?? actionFor(movement, body.locomotion);
+        elapsedMs = skills.activeCast?.dispelled ? elapsedMs+20 : skills.activeCast?.elapsedMs ?? skills.remainder;
         continue;
       }
       const nextAction = actionFor(movement, body.locomotion);

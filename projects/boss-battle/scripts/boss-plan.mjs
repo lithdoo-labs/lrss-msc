@@ -211,6 +211,16 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     const {capabilities,pool} = spawns[index];
     if (capabilities) {
       assert.ok(['fixed','ground','fly'].includes(capabilities.motion),templateId+' invalid motion');
+      if (capabilities.explosion) {
+        const {delayMs,range,threshold,proximity} = capabilities.explosion;
+        assert.ok(!capabilities.control && Number.isSafeInteger(delayMs) && delayMs>0 &&
+          Number.isSafeInteger(threshold) && threshold>0 && range.lt.length===2 && range.rb.length===2 &&
+          range.lt.every((v,i)=>Number.isFinite(v) && Number.isFinite(range.rb[i]) && v<range.rb[i]) &&
+          (!proximity || [proximity.x,proximity.y].every(v=>Number.isFinite(v) && v>=0)),
+          templateId+' invalid explosion');
+      }
+      if (capabilities.hpDivisor !== undefined) assert.ok(Number.isSafeInteger(capabilities.hpDivisor) &&
+        capabilities.hpDivisor > 0,templateId+' invalid HP divisor');
       if (capabilities.motion === 'ground') assert.ok(Number.isFinite(capabilities.speed) && capabilities.speed > 0,
         templateId+' invalid ground speed');
       for (const flag of ['goal','initial','damage','contact','cast','control']) {
@@ -245,7 +255,18 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
   if (admission?.levels) {
     field.boss.spells = Object.fromEntries(Object.entries(admission.levels).map(([key,rule]) => {
       const [id,level] = key.split('/').map(Number);
-      return [key,{...rule,id,level,tracks:{}}];
+      const spell = {...rule,id,level,tracks:{}};
+      if (rule.pool) {
+        spell.points = rule.points.flatMap(({x,y})=>{
+          const support = field.footholdCollisionPlan.segments.find(s=>s.x1<s.x2 &&
+            s.x1<=x && s.x2>=x && Math.abs(footholdYAtX(s,x)-y)<=1);
+          if (!support) return [];
+          const worldY = footholdYAtX(support,x);
+          return [{key:[rule.pool,x,worldY].join(':'),worldX:x,worldY,
+            layer:support.layer,platform:support.platform}];
+        });
+      }
+      return [key,spell];
     }));
   }
   return {resources};
