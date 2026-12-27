@@ -13,7 +13,9 @@
     "build": "node scripts/build.mjs",
     "pwa:staging": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs",
-    "test": "node --test test/initialization.test.mjs test/settings.test.mjs",
+    "test": "node --test test/initialization.test.mjs test/settings.test.mjs test/clock.test.mjs",
+    "test:clock:runs": "node research/bosses/papulatus/clock-runs.mjs",
+    "test:clock:browser": "node --test test/clock.browser.test.mjs",
     "test:shared": "node --test test/map-session-resume.test.mjs ../../tests/regression/game-flow.test.mjs test/shared-leases.browser.test.mjs",
     "test:skills:browser": "node --test test/skill-browser.test.mjs",
     "test:browser": "node --test test/browser.test.mjs test/hud.browser.test.mjs test/core-preload.browser.test.mjs test/startup.browser.test.mjs test/settings.browser.test.mjs test/brawler.browser.test.mjs test/settings-release.browser.test.mjs"

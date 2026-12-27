@@ -96,6 +96,8 @@ const controllers = {
       if (!nextId) {
         state.phase = 'victory';
         state.victoryAt = state.time;
+        // The sequence clock stops here. A trailing damage line cannot age out afterwards.
+        state.numbers = [];
         state.pendingAreas = [];
         state.ailments = [];
         state.visuals = [];

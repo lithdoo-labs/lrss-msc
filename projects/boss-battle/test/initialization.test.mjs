@@ -486,16 +486,18 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.ok(payload.content.some(e => e.namespace === 'resource.Skill'));
   assert.deepEqual(payload.presentation.scripts.map(r => r.key.split('/')[0]), ['controls', 'ms-viewport', 'ms-avatar', 'ms-mob', 'ms-npc', 'ms-skill-visual', 'ms-field', 'ms-audio', 'boss-hud', 'core-preload', 'game-settings']);
   const report = JSON.parse(await readFile(resolve(projectRoot, 'dist/build-report.json')));
-  assert.equal(report.mapMonsters, 58);
-  assert.deepEqual(report.maps.map(m => m.bosses.length), [0, 12, 46, 0, 0]);
-  for (const key of ['map220080001', 'map230040420']) assert.ok(!records.get(key).boss);
+  const clockIds = ['8500000','8500001','8500002',...Array(4).fill('8500003'),...Array(4).fill('8500004')];
+  assert.equal(report.mapMonsters, 69);
+  assert.deepEqual(report.maps.map(m => m.bosses.length), [0, 12, 46, 11, 0]);
+  assert.equal(records.get('map220080001').boss.event.kind,'sequence');
+  assert.ok(!records.get('map230040420').boss);
   const module = payload.executables.find(e => e.logicalModule === 'subsystems/boss-map.mjs');
   assert.equal(module.contentVersion, 'sha256:' + sha256(module.source));
   for (const name of ['BOSS_BATTLE_MAP_INVALID_STATE', 'BOSS_BATTLE_MAP_FAILED']) assert.ok(module.source.includes(name));
   for (const path of ['projects/shared/game-flow/map-session.mjs', 'projects/boss-battle/systems/boss-map/game-session.mjs',
     'projects/boss-battle/systems/boss-map/subsystem.mjs']) assert.ok(report.runtimeInputs.includes(path), path);
   assert.deepEqual(report.maps.map(m => m.mapId === '280030000' ? m.bosses.slice(0, 11) : m.bosses),
-    [[], Array(12).fill('8150000'), altarIds, [], []]);
+    [[], Array(12).fill('8150000'), altarIds, clockIds, []]);
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   const {peaks, shipSlots, scenes, market} = report.skillAudit;
@@ -533,10 +535,10 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(cues.length, 36);
   assert.deepEqual(Object.keys(field.drops.sounds).sort(), ['DropItem', 'PickUpItem']);
   cues.push(...Object.values(field.drops.sounds));
-  assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
+  assert.equal(songs.length, 56 + 18 + 1 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],
-      ['Bgm07/WhereverYouAre', 1875592], ['Bgm12/AquaCave', 1199543]]);
+      ['Bgm07/WhereverYouAre', 1875592], ['Bgm09/TimeAttack', 1174466], ['Bgm12/AquaCave', 1199543]]);
   const refs = new Set();
   for (const entry of payload.content.filter(e => e.namespace === 'struct.BossBattleField')) {
     const scene = JSON.parse(Buffer.from(entry.body, 'base64'));
@@ -554,11 +556,13 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(warnings.length, areaEnabled ? 35 : 0);
   const altarBytes = payload.content.filter(e => ['resource.Mob','resource.Effect'].includes(e.namespace) &&
     report.maps[2].bosses.includes(e.key.split('/')[1])).reduce((sum, entry) => sum + Buffer.byteLength(entry.body, 'base64'), 0);
+  const clockBytes = payload.content.filter(e => ['resource.Mob','resource.Effect'].includes(e.namespace) &&
+    clockIds.includes(e.key.split('/')[1])).reduce((sum,e)=>sum+Buffer.byteLength(e.body,'base64'),0);
   const deckBytes = mob.filter(e => e.key.startsWith('mob/8150000/')).reduce((n, e) => n + Buffer.byteLength(e.body, 'base64'), 0);
   const nonAudioBytes = report.conservativeInstallationBytes - audioBytes;
   const temporaryWarningMiB = project.temporaryBudget.nonAudioWarningMiB;
   assert.deepEqual(report.installationSize, {audioBytes, nonAudioBytes, temporaryWarningMiB,
-    mobImageBytesByMap: {'200090010': deckBytes, '280030000': altarBytes},
+    mobImageBytesByMap: {'200090010': deckBytes, '280030000': altarBytes, '220080001': clockBytes},
     overWarning: nonAudioBytes > temporaryWarningMiB * 1024 ** 2});
   for (const size of [192, 512]) {
     const icon = decodePng(await readFile(resolve(projectRoot, `dist/staging/boss-battle/icons/icon-${size}.png`)));
@@ -1780,7 +1784,7 @@ test('only the four reviewed pairs travel, repeated visits keep the correct floo
     const {host, field: dest} = next;
     try {
       assert.equal(dest.mapId, start.targetMap);
-      assert.equal(Boolean(host.state.boss), ['200090010', '280030000'].includes(dest.mapId));
+      assert.equal(Boolean(host.state.boss), ['200090010', '280030000', '220080001'].includes(dest.mapId));
       if (dest.boss) {
         assert.equal(host.state.boss.time, 0);
         assert.deepEqual(host.state.boss.mobs, []);
@@ -1814,7 +1818,7 @@ test('only the four reviewed pairs travel, repeated visits keep the correct floo
       assert.equal(entrance(dest, {...movement, worldX: exit.x + 21}, up), null);
       if (dest.mapId === '220080001') {
         const clock = root.children.find(n => n.tag === 'ms-reactor');
-        assert.equal(clock.data.frames.length, 7);
+        assert.equal(clock.data.frames.length, 16);
         assert.equal(clock.data.frameIndex, Math.floor(56 * 20 / 120) % 7);
       }
       current = dest;
@@ -3836,7 +3840,7 @@ test('T03 registration resolves controller and slots before batching and before 
   const {mapMonsters} = JSON.parse(await readFile(resolve(projectRoot,'content/project.json')));
   const maps = Object.fromEntries(mapMonsters.map(p=>[p.mapId,{}]));
   assert.deepEqual([...planEncounters(mapMonsters,maps).values()].map(p=>[p.placement.kind,p.slots.length]),
-    [['ship-invasion',12],['altar',46]]);
+    [['ship-invasion',12],['altar',46],['sequence',11]]);
   const arena = emptyTestArena();
   const {mapId} = arena;
   const unit = fixedMonster('9900004',100,20,60);

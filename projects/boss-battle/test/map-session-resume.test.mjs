@@ -30,6 +30,7 @@ const initial = {key: 'initial'}, resume = {key: 'resume'};
 // content. Advance simulation time explicitly, including a long gap between Frames.
 function harness(t, x = 520, adapt = value=>value) {
   const listeners = new Set(), domains = [], timers = new Set(), events = [], reads = [];
+  const music = [];
   const owner = new AbortController();
   const arrivals = t.mock.method(Handler.prototype, 'prepareArrival');
   const dispose = t.mock.method(Handler.prototype, 'close');
@@ -81,6 +82,8 @@ function harness(t, x = 520, adapt = value=>value) {
       const domain = {
         closes: 0, close() { domain.closes++; },
         update({nodes}) {
+          const track = nodes.find(n=>n.key.startsWith('audio:bgm:'))?.data?.set?.track;
+          if (track) music.push({key:track.key,time:world.state.boss.time,phase:world.state.boss.phase});
           const next = nodes.find(n => n.key === 'viewport:frame')?.data?.set?.presentation;
           if (next) binding = next;
         },
@@ -182,7 +185,7 @@ function harness(t, x = 520, adapt = value=>value) {
     assert.ok(reads.every(read => read.signal.aborted));
     assert.equal(getEventListeners(owner.signal, 'abort').length, 0);
   }
-  return {enter, pause, press, advance, travel, shutdown, events, reads, call, owner,
+  return {enter, pause, press, advance, travel, shutdown, events, reads, call, owner, music,
     counts: () => ({
       consumers: [...listeners].filter(l => l.has('controls.event')).length,
       listeners: listeners.size, subscriptions: Number(!!receive), viewport: Number(!!viewport),
@@ -214,7 +217,7 @@ function harness(t, x = 520, adapt = value=>value) {
     get arrivals() { return arrivals.mock.callCount(); }, failRead(key) { failNext = key; }};
 }
 
-for (const [x, mapId] of [[520, '200090010'], [673, '280030000']]) {
+for (const [x, mapId] of [[520, '200090010'], [673, '280030000'], [827, '220080001']]) {
   test('market → ' + mapId + ' keeps the live encounter across Start and launcher calls', {timeout: 15000}, async t => {
     const h = harness(t, x);
     const first = await h.enter();
@@ -244,6 +247,11 @@ for (const [x, mapId] of [[520, '200090010'], [673, '280030000']]) {
     h.advance(20);
     assert.equal(h.state.boss.time, boss.time + 20);
     assert.equal(h.state.boss.phase, boss.phase);
+    if (mapId==='220080001') {
+      assert.deepEqual(h.music,[{key:'Bgm09/TimeAttack',time:3700,phase:'active'}]);
+      assert.equal(boss.stage,1);
+      assert.equal(boss.mobs.filter(m=>m.hp>0).length,1);
+    }
     assert.deepEqual(h.state.boss.mobs.map(m => m.hp), hp);
     await h.pause(third, mapId);
     await h.shutdown();
@@ -467,12 +475,24 @@ function sequenceShip(value,key) {
   return {...value,boss:{...value.boss,slots,event:{kind:'sequence',spawnMs:20,sequence:[slots[0].templateId]}}};
 }
 
-async function finalRetirement(h) {
+async function finalRetirement(h,tower=false) {
   for (let i=0;i<30;i++) h.advance(20);
   await h.travel();
   for (let i=0;i<25;i++) h.advance(20);
+  if (tower) {
+    for (let i=0;i<200 && !h.state.boss.mobs.length;i++) h.advance(20);
+    // Place only the lethal events. Use the installed death clips, actual succession
+    // controller and st00 for the ownership race, independent of the timed runs.
+    for (const ms of [1200,1140]) {
+      const b=h.state.boss;
+      Object.assign(b.mobs[b.stage-1],{hp:0,action:'die1',elapsedMs:0,frameIndex:0,body:null});
+      b.phase='dying';
+      for (let i=0;i<ms;i+=20) h.advance(20);
+    }
+    assert.equal(h.state.boss.stage,3);
+  }
   const {boss,root}=h.state;
-  const first=boss.mobs[0];
+  const first=boss.mobs[boss.stage-1];
   const body=root.children.find(n=>n.key===first.slotKey).children[0];
   const duration=body.data.actions.die1.frames.reduce((ms,f)=>ms+f.durationMs,0);
   Object.assign(first,{action:'die1',hp:0,elapsedMs:Math.ceil(duration/20)*20-20,frameIndex:0});
@@ -480,12 +500,13 @@ async function finalRetirement(h) {
   return boss.time;
 }
 
-for (const mode of ['read','reject','target','victory']) {
-  test('T27 final retirement freezes before cover and preserves scene ownership on '+mode,async t=>{
-    const h=harness(t,520,sequenceShip);
+for (const tower of [false,true]) for (const mode of ['read','reject','target','victory']) {
+  test((tower?'Time Tower':'T27')+' final retirement freezes before cover and preserves scene ownership on '+mode,async t=>{
+    const h=tower ? harness(t,827) : harness(t,520,sequenceShip);
     const warn=t.mock.method(console,'warn',()=>{});
     await h.enter();
-    const time=await finalRetirement(h);
+    const time=await finalRetirement(h,tower);
+    if (tower) assert.equal(time,3700+1200+1140);
     if (mode==='victory') h.advance(20);
     const old=h.state;
     if (mode==='read' || mode==='victory') h.failRead('bootstrap');

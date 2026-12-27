@@ -12,13 +12,19 @@ const key = r => r.namespace+'/'+r.key;
 
 // A controlled overlap, independent of the full-route browser timings. The real
 // preloader and render service share the same byte source and default budget.
-test('T25 installed clips, two owners, one pending action and a returning scene release all six sets of leases',async t=>{
+for (const [mapId,output] of [['280030000','shared-leases'],['220080001','clock-leases']]) {
+  test(mapId+' installed actions, tails and a returning scene release all six sets of leases',t=>measure(t,mapId,output));
+}
+
+async function measure(t,mapId,output) {
+  const clock=mapId==='220080001';
   const {content}=JSON.parse(await readFile(new URL('../dist/installation-bundle.json',import.meta.url)));
+  const {skillAudit}=JSON.parse(await readFile(new URL('../dist/build-report.json',import.meta.url)));
   const script=content.find(e=>e.key==='core-preload/core-preload.browser.js');
   const fields=content.filter(e=>e.namespace==='struct.BossBattleField').map(decode);
-  const altar=fields.find(f=>f.mapId==='280030000'), market=fields.find(f=>f.mapId==='910000000');
+  const arena=fields.find(f=>f.mapId===mapId), market=fields.find(f=>f.mapId==='910000000');
   const roles=content.filter(e=>e.namespace==='struct.BossBattleLoadouts' && e.key!=='preview');
-  const actions=Object.entries(altar.boss.onDemand).flatMap(([id,table])=>
+  const actions=Object.entries(arena.boss.onDemand).flatMap(([id,table])=>
     Object.entries(table).map(([name,data])=>({name:id+'/'+name,resources:images(data),tail:images(data.effect)})));
   const unique=new Set();
   // Atlas declarations are cropped views. This preloader requires the exact PNG dimensions.
@@ -33,16 +39,17 @@ test('T25 installed clips, two owners, one pending action and a returning scene 
     return {...d,width,height};
   });
   const cost=group=>group.reduce((sum,d)=>sum+4*d.width*d.height,0);
-  const [a,b]=actions.filter(x=>x.tail.length).sort((a,b)=>cost(b.resources)-cost(a.resources));
+  const [a,b]=clock ? ['attack1','skill2'].map(k=>actions.find(a=>a.name==='8500001/'+k)) :
+    actions.filter(x=>x.tail.length).sort((a,b)=>cost(b.resources)-cost(a.resources));
   for (const action of [a,b]) add(action.resources);
   const rows=[{key:'dragon-knight'},...roles].map(entry=>{
     const preset=entry.body && decode(entry);
     const outfit=f=>preset?equipLoadout(f,preset):f;
-    const f=outfit(altar);
+    const f=outfit(arena);
     const world=f.root.children.filter(n=>n.tag!=='ms-effect' && n.key!==f.player.nodeKey);
     const base=add(images([f.root,preset?.set,f.boss.glyphs,f.boss.incomingGlyphs,f.drops?.clips]));
     const map=add(images(outfit(market).root.children.filter(n=>n.tag!=='ms-effect' && n.key!==market.player.nodeKey)));
-    return {role:entry.key,preflight:images(world),base,map};
+    return {role:entry.key,clock,preflight:images(world),base,map};
   });
   assert.equal(rows.length,6);
   const browser=await chromium.launch();
@@ -63,10 +70,11 @@ test('T25 installed clips, two owners, one pending action and a returning scene 
           return {bytes,mime:'image/png',contentVersion};
         }};
         const registry=()=>globalThis[Symbol.for('adventure-island.render-resources.v1')].clients.get(client);
-        const timeline=[], peak={active:0,queued:0,bytes:0,refs:0};
+        const timeline=[], peak={active:0,queued:0,bytes:0,refs:0,inUse:0};
         const sample=()=>{
           const {bytes,refs,active,queued,entries,evictions,decodes}=registry().diagnostics();
-          const snapshot={bytes,refs,active,queued,entries,evictions,decodes};
+          const inUse=[...registry().records.values()].reduce((n,e)=>n+(e.refs?e.bytes:0),0);
+          const snapshot={bytes,refs,active,queued,entries,evictions,decodes,inUse};
           for (const name in peak) peak[name]=Math.max(peak[name],snapshot[name]);
           return snapshot;
         };
@@ -100,8 +108,9 @@ test('T25 installed clips, two owners, one pending action and a returning scene 
           mark('entered');
           for (const [old,next] of [[a,b],[b,a]]) {
             const current=await hold('playing',old.resources);
-            const tail=await hold('tail',old.tail);
+            const tail=old.tail.length ? await hold('tail',old.tail) : ()=>{};
             const candidate=await hold('candidate',next.resources);
+            mark('playing-and-ready');
             current();
             const peer=await hold('peer',next.resources);
             candidate();
@@ -113,16 +122,18 @@ test('T25 installed clips, two owners, one pending action and a returning scene 
           const pending=await hold('cancel',a.resources);
           // Negative control. Decoding every target sprite before removing the
           // old scene would bypass travel's byte-only preflight and exhaust the service.
-          let blocked=false;
-          try {
-            const leave=await hold('overlap',row.map);
-            leave();
-          } catch (error) {
-            if (!errors.has('RESOURCE_LIMIT')) throw error;
-            blocked=true;
-            mark('over-limit');
+          if (!row.clock) {
+            let blocked=false;
+            try {
+              const leave=await hold('overlap',row.map);
+              leave();
+            } catch (error) {
+              if (!errors.has('RESOURCE_LIMIT')) throw error;
+              blocked=true;
+              mark('over-limit');
+            }
+            if (!blocked) throw Error('expected an over-budget overlap');
           }
-          if (!blocked) throw Error('expected an over-budget overlap');
           // The installed route verifies bytes, replaces the old domain, then
           // decodes the target. Keep an in-use tail across the handoff.
           const tail=await hold('leaving-tail',a.tail);
@@ -143,11 +154,17 @@ test('T25 installed clips, two owners, one pending action and a returning scene 
         if (snap.stage==='idle') assert.equal(snap.refs,0);
         if (snap.stage==='idle') assert.equal(snap.active+snap.queued,0);
       }
+      if (clock) {
+        const audit=skillAudit.residency.find(s=>s.map===mapId && s.role===row.role);
+        const peak=Math.max(...audit.pairs.map(pair=>pair.rgba));
+        assert.equal(results.peak.inUse,peak);
+        assert.equal(results.timeline.at(-1).inUse,0);
+      }
       assert.ok(results.peak.bytes<=results.config.maxDecodedBytes);
       t.diagnostic(JSON.stringify({role:row.role,...results.peak,idle:results.timeline.at(-1)}));
       report.rows.push(results);
     }
   } finally {await browser.close();}
   await mkdir(new URL('../.work/',import.meta.url),{recursive:true});
-  await writeFile(new URL('../.work/shared-leases.json',import.meta.url),JSON.stringify(report,null,2));
-});
+  await writeFile(new URL('../.work/'+output+'.json',import.meta.url),JSON.stringify(report,null,2));
+}
