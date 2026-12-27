@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHost, Handler} from 'lrss-msc/simulation';
 
+import {ailmentPolicy, applyAilment, stepAilments} from '../../src/simulation/actor/ailments.mjs';
+
 const equipment = {id: 'equipment', revision: 'r1'};
 const skills = {id: 'skills', revision: 'r2'};
 const defaults = {equipment: null, skills: null, attributes: {speed: 100, jump: 100}};
@@ -178,4 +180,38 @@ test('legacy adapters opt in explicitly, even if they already use a Handler inte
   assert.equal(host.avatar.configuration, undefined);
   assert.throws(() => host.prepareAvatarConfiguration({skills}), {code: 'UNSUPPORTED_CAPABILITY'});
   host.close();
+});
+
+test('slow expires and refreshes on the simulation clock without postponing cleanse', () => {
+  for (const scale of [0, -1, 1.01, undefined, '0.8', Infinity, NaN]) {
+    assert.throws(() => applyAilment([], 'slow', 0, 10000, 1000, scale), RangeError);
+  }
+  const first = Object.freeze(applyAilment([], 'slow', 0, 10000, 1000, 0.8).map(Object.freeze));
+  assert.deepEqual(stepAilments(first, 980, true), first);
+  assert.deepEqual(stepAilments(first, 1000, true), []);
+  const again = applyAilment(first, 'slow', 5000, 10000, 1000, 0.8);
+  assert.equal(first[0].until, 10000);
+  assert.equal(ailmentPolicy(again, 5000).canCleanse, true);
+  assert.deepEqual(stepAilments(again, 5000, true), []);
+  const mixed = applyAilment(applyAilment(again, 'stun', 5000, 100, 0), 'seal', 5000, 200, 0);
+  assert.equal(ailmentPolicy(mixed, 5080).stunned, true);
+  assert.equal(ailmentPolicy(mixed, 5100).stunned, false);
+  assert.equal(ailmentPolicy(mixed, 5100).canCast, false);
+  assert.equal(ailmentPolicy(mixed, 5200).canCast, true);
+  assert.equal(ailmentPolicy(mixed, 14980).activeMotionScale, 0.8);
+  assert.equal(ailmentPolicy(mixed, 15000).activeMotionScale, 1);
+
+  const player = createHandler({attributes: {speed: 140, jump: 100}});
+  const base = Object.freeze({walkSpeed: 125, jumpSpeed: 555, gravityAcc: 2000, fallSpeed: 670});
+  const ground = {segments: [{layer: 0, platform: 0, id: 1, x1: -500, y1: 0, x2: 500, y2: 0}]};
+  const start = player.createMovement({worldX: 0, worldY: 0, segments: ground.segments});
+  let state = start;
+  for (let i = 0; i < 10; i++) {
+    state = player.stepMovement(state, {right: true}, ground, null, base, null, ailmentPolicy(mixed, 14800 + i * 20));
+  }
+  assert.equal(state.velocityX, 140);
+  const jump = now => player.stepMovement(start, {}, ground, null, base, null,
+    {...ailmentPolicy(mixed, now), jumpPressed: true});
+  assert.equal(jump(14980).velocityY, jump(15000).velocityY);
+  assert.equal(player.movementConfiguration(base).walkSpeed, 175);
 });
