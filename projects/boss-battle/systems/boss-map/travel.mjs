@@ -66,7 +66,7 @@ export async function prepareMarketChange(content, source, state, signal, settin
   guard?.();
   // The field template predates live NPC updates. A loop can show the same
   // frame again, so seed visual deltas from the last committed scene.
-  return prepareScene(content, {...source, root:state.root}, value, state.movement, signal, state.incoming, settings, undefined, player);
+  return prepareScene(content, {...source, root:state.root}, value, state.movement, signal, state.incoming, settings, undefined, player, state.drops);
 }
 
 export function prepareStartup(content, field, settings, signal, player) {
@@ -81,13 +81,16 @@ function marketOutfit(source, target) {
   const player = target.root.children.find(n => n.key === target.player.nodeKey);
   const effects = target.root.children.filter(n => n.key.startsWith('use:'))
     .map(n => ({...n, key:n.key + ':e' + source.sceneEpoch + outfitKey}));
-  const children = source.root.children.filter(n => !n.key.startsWith('use:'))
+  // The first host publication projects the live drop state with the new outfit's ranks.
+  const children = source.root.children.filter(n => !n.key.startsWith('use:') && !n.key.startsWith('drop:e'))
     .map(n => n.key === player.key ? player : n);
-  return {...source, outfitSerial, outfitKey, equipment:target.equipment, skillSet:target.skillSet,
+  const drops = source.skillSet.blasts ? {...source.drops,blasts:source.skillSet.blasts,
+    blastSound:source.skillSet.sounds.hit4211006} : source.drops;
+  return {...source, drops, outfitSerial, outfitKey, equipment:target.equipment, skillSet:target.skillSet,
     locomotionActions:target.locomotionActions, root:{...source.root, children:[...children, ...effects]}};
 }
 
-async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills, player) {
+async function prepareScene(content, source, target, movement, signal, priorIncoming, settings, priorSkills, player, marketDrops) {
   const guard = player?.guard();
   if (settings?.loadout && settings.loadout !== 'dragon-knight') {
     const {value} = await content.record('adventure', 'struct.BossBattleLoadouts', settings.loadout, {signal});
@@ -115,7 +118,7 @@ async function prepareScene(content, source, target, movement, signal, priorInco
     const field = {...scene, root: prepared.fieldRoot};
     const sameSkills = source?.skillSet?.id === field.skillSet.id && source.skillSet.revision === field.skillSet.revision;
     const host = createMapHost(field, start, priorIncoming, sameSkills ? priorSkills : undefined,
-      {...prepared, guard, sameMarket, owned: !player});
+      {...prepared, guard, sameMarket, marketDrops, owned: !player});
     return {field, host};
   } catch (error) {
     if (!player) owner.close();

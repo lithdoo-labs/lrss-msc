@@ -1,0 +1,13 @@
+// Send only visible timer changes. Time is owned by the field simulation.
+export function pickpocketStatus(launcher) {
+  let lastSeconds = 0, lastStep = 0;
+  return (skill,ms) => {
+    const seconds = skill && ms > 0 ? Math.ceil(ms/1000) : 0;
+    const step = seconds ? Math.min(15,Math.floor(ms*16/skill.durationMs)) : 0;
+    if (lastSeconds === seconds && lastStep === step) return;
+    launcher.emit({targetKey:'settings-launcher',name:'settings.pickpocket',
+      data:{seconds,step,...(seconds && {icon:skill.icon})}});
+    lastSeconds = seconds;
+    lastStep = step;
+  };
+}

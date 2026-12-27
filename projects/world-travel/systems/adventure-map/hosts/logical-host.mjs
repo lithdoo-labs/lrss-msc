@@ -3,7 +3,8 @@ import {teleport} from '../../../../../src/simulation/movement/teleport.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
 import {passengerTransfer,tripStillValid} from '../transport/helios-elevator.mjs';
-import {prepareActorTicks} from '../avatar/actor-tick.mjs';
+import {prepareActorTicks,earnDrops} from '../avatar/actor-tick.mjs';
+import {stepDrops,createDropField} from '../../../../../src/simulation/drops/field-drops.mjs';
 import {planCrossMapPortalArrival} from '../portal/logic/portal-logical-transaction.mjs';
 import {createLogicalMapSession} from './logical-map-lifecycle.mjs';
 import {prepareHandoff} from '../../../../../src/simulation/orchestration/handoff.mjs';
@@ -37,7 +38,8 @@ function requireMovementOnly(configuration) {
 }
 
 export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPlan,avatar,visuals,contentPlan,configuration,
-  resultRandom,jitterRandom,eventSequence=0,instances,cache,controls,bodyState=createBodyActionState(runtime.combatContext.sceneEpoch)}) {
+  resultRandom,jitterRandom,eventSequence=0,instances,cache,controls,initialDrops,bodyState=createBodyActionState(runtime.combatContext.sceneEpoch)}) {
+  let drops=initialDrops ?? createDropField();
   validateMapRuntime(runtime);
   if(runtime.plan!==fieldPlan.mobPlan)throw new TypeError('foreign logical host field');
   if(bodyState.sceneEpoch!==runtime.combatContext.sceneEpoch||bodyState.activeCast)throw new TypeError('logical host requires an idle body in the current scene');
@@ -75,18 +77,19 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       return change;
     },
     inspectPortalTravel(){open();return structuredClone(field.portalTravel);},
-    inspect(){open();return JSON.parse(JSON.stringify({body,movement:handler.movement,runtime,attack:combat.attack,
+    inspect(){open();return JSON.parse(JSON.stringify({body,movement:handler.movement,runtime,attack:combat.attack,...(skillPlan.pickpocket && {drops}),
       incoming:combat.state,ordinary:combat.ordinary,eventSequence:combat.eventSequence,
       slow:combat.slow,stun:combat.stun,seal:combat.seal,playerEffects:combat.playerEffects}));},
     admit(request,{ready=true,travelPending=field.portalTravel?.phase==='preparing'}={}) {
       open();
       const command = skillPlan.forms && resolveSkillCommand(skillPlan,body.activeBody,request.button);
       if (skillPlan.forms && !canUseFormCommand(command,{ready,travelPending,combat,attack:combat.attack})) return false;
-      const attacking = command ? command.kind === 'attack' : request.button!=='west';
+      let attacking = command ? command.kind === 'attack' : request.button!=='west';
       if(!command&&(combat.stun||combat.seal)&&(attacking||body.activeBody.kind!=='morph'))return false;
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
-      const admission=admitSkill(body,{...request,movement:handler.movement,...bodyContext(field),plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
+      const admission=admitSkill(body,{...request,movement:handler.movement,drops,...bodyContext(field),plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
       if(!admission.accepted)return false;
+      if(command)attacking=admission.kind==='attack';
       if (command?.kind === 'teleport') {
         const result = teleport(handler.movement, request.intent ?? {}, command.range, fieldPlan,
           body.teleportReadyAt, body.elapsedMs);
@@ -105,6 +108,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       const old=body.activeBody.key;
       use(body,w=>w.write('admit',admission));
       if(attacking)combat.admit(body.activeCast,{selection,ready,crossMapPreparing:travelPending});
+      if(admission.bomb)drops=admission.bomb.field;
       if (landing) {
         handler.movement = landing;
         field = applyMovementToFieldState(field,landing);
@@ -119,6 +123,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         requireContract(handler.avatar.configuration===config,'STALE_AVATAR_CONFIGURATION');
       };
       let portalDecision=null,published=false;const business=[];
+      let nextDrops=drops;
       const gate=portalGate.fork();
       let clock=transportMs;
       const {ticket,body:next,field:nextField,movement:nextMovement}=prepareActorTicks({
@@ -136,6 +141,8 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
             activeMotionScale,portalEntries:fieldPlan.portalLogicalIndex?.entries,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0}),
         afterTick(result,{body:next,field:nextField,movement:nextMovement,stunned}){
           business.push(combatBusiness(result));
+          if(nextDrops.items.length)nextDrops=stepDrops(nextDrops,20,{player:nextField.player}).field;
+          nextDrops=earnDrops(nextDrops,fieldPlan.footholdCollisionPlan.segments,next,skillPlan,combatBusiness(result)?.outgoing);
           clock+=20;
           if(portals){
             const candidate=gate.poll(fieldPlan.portalLogicalIndex,nextField.player,
@@ -154,6 +161,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         assertTickCurrent();
         const result=ticket.publish(()=>{callback();assertTickCurrent();});
         field=nextField;handler.movement=nextMovement;body=next;handler.actor.install(body);
+        drops=nextDrops;
         transportMs=clock;
         revision++;if(portals)portalGate=gate;published=true;remember(portalDecision);
         return result;
@@ -245,7 +253,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
           install:[
             ()=>{combat=nextCombat;handler.combat=nextCombat;},
             ()=>{runtime=candidate.next.runtime;map=candidate.next.map;fieldPlan=target;
-              field=commit.fieldState;arrival.install();body=nextBody;handler.actor.install(body);avatar=targetAvatar;visuals=targetVisuals;},
+              drops=createDropField();field=commit.fieldState;arrival.install();body=nextBody;handler.actor.install(body);avatar=targetAvatar;visuals=targetVisuals;},
             ()=>{portalGate.arrive(fieldPlan.portalLogicalIndex,field.player);revision++;},
           ],
         });

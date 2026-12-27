@@ -215,7 +215,7 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     return key;
   }
   const linesPerSlot = 3;
-  // ms-field admits eight number nodes in total. Leave one for the player.
+  // Default pool. The encounter adapter expands only the Chief Bandit pool.
   const numbers = Array.from({length: Math.min(7, slots.length * linesPerSlot)}, (_, i) => addNumber('damage:' + i, glyphs));
   // Protection outlasts the number, so one independent incoming slot is sufficient.
   const incomingKey = addNumber('damage:player', incomingGlyphs);

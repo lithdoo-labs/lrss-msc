@@ -1,4 +1,5 @@
 import {magicStartDenied, skillOperation} from '../../../../../src/simulation/skills/cast-admission.mjs';
+import {armBomb} from '../../../../../src/simulation/skills/meso-skills.mjs';
 /** World Travel logical body/action rules. No Renderer, MSC or paint readiness.
  * Identity strings, skill IDs, timers and adoption rules remain product policy.
  */
@@ -75,6 +76,7 @@ export function createBodyActionState(sceneEpoch = 0) {
 // Transfer at final departure, never at the beginning of an asynchronous fetch.
 // The destination combat simulation starts at zero and owns a fresh cast sequence.
 export function prepareBodyArrival(previous, next) {
+  if (previous.pickpocketMs > 0) next.pickpocketMs = previous.pickpocketMs;
   if (previous.darkSightMs > 0) next.darkSightMs = previous.darkSightMs;
   if (previous.summon) {
     next.summon = {...previous.summon};
@@ -166,6 +168,14 @@ export function admitSkill(state, request) {
   const climbing = request.locomotion === "climb";
   if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
   if (state.activeCast) return reject("busy");
+  if (skillId === '4211006') {
+    if (climbing) return reject('climb');
+    if (!(state.pickpocketMs > 0))
+      return {accepted:true,kind:'pickpocket',skillId:request.plan.pickpocket.id,facing:request.facing};
+    const bomb = !state.darkSightMs && request.drops && armBomb(request.drops,request.movement,request.facing);
+    return bomb ? {accepted:true,kind:'attack',skillId,bomb,facing:request.facing,attackSpeed:PRESENTATION_ATTACK_SPEED}
+      : {accepted:true,kind:'stopPickpocket',skillId};
+  }
   if (command?.kind === 'attack' && state.darkSightMs > 0) return reject('hidden');
   if (command?.kind === 'darkSight') {
     if (climbing) return reject('climb');
@@ -197,6 +207,10 @@ export function admitSkill(state, request) {
 
 export function applyAdmission(state, admission, plan, context = {}, changed, started) {
   if (!admission.accepted) return state;
+  if (admission.skillId === '4211006') {
+    state.pickpocketMs = 0;
+    if (admission.kind === 'stopPickpocket') { state.revision++; return state; }
+  }
   if (admission.kind === 'reveal') {
     state.darkSightMs = 0;
     state.revision++;
@@ -223,7 +237,8 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
   }
   if (admission.skillId !== "5121003") {
     const hidden = admission.kind === 'darkSight';
-    const spec = hidden ? plan.darkSight : (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
+    const buff = admission.kind === 'pickpocket';
+    const spec = buff ? plan.pickpocket : hidden ? plan.darkSight : (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
     if (!spec) throw new TypeError("unknown admitted attack");
     const source = activeForm(plan,state.activeBody).actions[spec.action];
     const clip = plan.forms ? source : attackClipAtSpeed(source, admission.attackSpeed);
@@ -236,7 +251,8 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
       body: { action: spec.action, clip, durationMs, ...(spec.prepare && {prepare:{...spec.prepare, clip:plan.actions[spec.prepare.action]}}) },
     };
     if (admission.kind === 'summon') state.summon = {id:admission.skillId,serial:state.castSerial};
-    if (hidden) state.darkSightMs = spec.durationMs;
+    if (buff) state.pickpocketMs = spec.durationMs;
+    else if (hidden) state.darkSightMs = spec.durationMs;
     else state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
     if (spec.selfStunMs) state.stunnedUntil = state.elapsedMs + spec.selfStunMs;
     started?.(state, admission, plan, context.player);
@@ -258,6 +274,7 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
 export function advanceBodyAction(state, {deltaMs=0,climbStepMs=0,climbing=false}={}) {
   const delta=Math.max(0,Math.floor(deltaMs));
   state.elapsedMs+=delta;
+  if (state.pickpocketMs > 0) state.pickpocketMs = Math.max(0,state.pickpocketMs-delta);
   if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
   return advanceActionState(state,delta,Math.max(0,Math.floor(climbStepMs)),climbing);
 }

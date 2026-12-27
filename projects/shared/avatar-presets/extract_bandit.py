@@ -1,4 +1,4 @@
-"""Extract the three Chief Bandit skills and the equipped dagger's melee range."""
+"""Extract Chief Bandit skills and the equipped dagger's melee range."""
 import argparse
 import json
 import sys
@@ -26,9 +26,9 @@ def extract(out):
         require(info["attack"] == 1 and not after.get("savage"), "Unreviewed dagger action")
         area = {k: after.get("swingO1").get(k).value for k in ("lt", "rb")}
         codec = cms.Codec(None, ["Sound"])
-        for key, rank in (("4211002", 30), ("4201005", 30), ("4001003", 20)):
+        for key, rank in (("4211002", 30), ("4201005", 30), ("4001003", 20), ("4211003", 20), ("4211006", 30)):
             node = books[key[:-4] + ".img"].parse().get("skill").get(key)
-            if key != "4001003":
+            if key in ("4211002", "4201005"):
                 require(node.get("weapon").value == weapon // 10000 % 100 == 33, key)
             data = {}
             for branch in node.children():

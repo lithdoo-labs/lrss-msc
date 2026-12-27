@@ -162,7 +162,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }
     await arrow.click();
     await selected('独行客');
-    await preview('stand1', ['落叶斩', '回旋斩', '隐身术'], 'bandit-mobile.png');
+    await preview('stand1', ['落叶斩', '回旋斩', '敛财术', '隐身术'], 'bandit-mobile.png');
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
     assert.equal(await brawlerRefs(), 0);

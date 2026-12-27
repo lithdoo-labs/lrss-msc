@@ -3,17 +3,24 @@ import {impactBatch} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {audioMixer, trackPlayer, clipPlayer} from '../../../../src/presentation/components/ms-audio/src/scene-audio.mjs';
 import {playCue} from '../../../../src/presentation/components/ms-audio/src/audio-event.mjs';
 import {combatGain} from '../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
+import {dropVolume} from '../../../../src/presentation/projection/field-drops.mjs';
 export {combatVolume} from '../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
 
 // Render state restores only sustained music. Cues are published after a successful tick commit.
 const skillKey = field => 'audio:skill:e' + field.sceneEpoch;
+const dropKey = field => 'audio:drops:e' + field.sceneEpoch;
 const hitKey = slot => 'audio:player:' + slot.key;
 const mobKey = mob => 'audio:' + mob.key;
+
+export function skillClips(field) {
+  return field.drops?.blastSound ? {...field.skillSet.sounds,hit4211006:field.drops.blastSound} : field.skillSet.sounds;
+}
 
 export function sceneAudio(field) {
   const children = [];
   if (field.music) children.push(trackPlayer({key: 'audio:bgm:e' + field.sceneEpoch, track: field.music}));
-  if (field.skillSet?.sounds) children.push(clipPlayer({key: skillKey(field), group: 'skill', clips: field.skillSet.sounds}));
+  if (field.drops?.sounds) children.push(clipPlayer({key:dropKey(field),group:'game',clips:field.drops.sounds}));
+  if (field.skillSet?.sounds) children.push(clipPlayer({key: skillKey(field), group: 'skill', clips: skillClips(field)}));
   for (const slot of field.boss?.slots ?? []) {
     const clips = {}, hits = {};
     for (const [name, ref] of Object.entries(field.boss.templates[slot.templateId].sounds)) {
@@ -32,6 +39,11 @@ function play(targetKey, clip, serial, volume = 1) {
 
 export function skillSound(field, skills, id = skills.activeCast.skill.id) {
   return play(skillKey(field), id, skills.activeCast || id === field.skillSet?.teleport?.id ? skills.serial : skills.bodySerial);
+}
+
+export function dropSound(field, event, listener) {
+  if (event.clip === 'hit4211006') return play(skillKey(field),event.clip,event.id);
+  return play(dropKey(field),event.clip,event.id,dropVolume(event,listener));
 }
 
 export function attackSounds(events, before, boss, listener, plan) {
@@ -59,7 +71,8 @@ export function damageSounds(events, boss, request, listener, plan, field) {
   const savage = request.id === SAVAGE_BLOW.id;
   const serial = impactBatch(request.serial, request.nodeIndex ?? 0);
   const hit = 'hit' + request.id;
-  if (!savage && field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit)) events.push(play(skillKey(field), hit, serial));
+  if (!savage && request.id !== '4211006' && field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit))
+    events.push(play(skillKey(field), hit, serial));
   // One cue per target, independent of the number of displayed lines or the knockback threshold.
   for (const target of request.targets) {
     if (!target.hit || !target.damage.some(n => n > 0)) continue;

@@ -23,7 +23,7 @@ async function compile(root) {
 
 // Only the full hub owns a dressed brawler and form skills. Leave historical
 // fixture manifests and hosts without the settings launch parameter unchanged.
-export async function installTravelSettings(payload, root, hub, {icons, dragon, mages, bandit}, record) {
+export async function installTravelSettings(payload, root, hub, {icons, dragon, mages, bandit, drops}, record) {
   const game = JSON.parse(payload.gameEntryText), launch = JSON.parse(payload.launchManifestText);
   game.initial.input = {...game.initial.input, settings: true};
   game.subsystems.push({key});
@@ -67,7 +67,18 @@ export async function installTravelSettings(payload, root, hub, {icons, dragon, 
   }
   const catalog = index.get('struct.AdventureAudioPlan/default');
   const audio = catalog && read(catalog);
+  add(record('struct.AdventureDropPlan', 'default', {clips:drops.clips}));
+  for (const entry of drops.resources) if (entry.mime === 'image/png') add(entry);
   if (audio && Object.keys(audio.skills).length) {
+    audio.drops = {};
+    for (const [name, ref] of Object.entries(drops.sounds)) {
+      const hash = ref.contentVersion.slice(7);
+      if (!audio.resources[hash]) {
+        add(drops.resources.find(e=>e.key===ref.key));
+        audio.resources[hash] = ref;
+      }
+      audio.drops[name] = hash;
+    }
     for (const [id, ref] of Object.entries(Object.assign({}, ...Object.values(presets).map(p => p.set.sounds)))) {
       const hash = ref.contentVersion.slice(7);
       if (!audio.resources[hash]) {

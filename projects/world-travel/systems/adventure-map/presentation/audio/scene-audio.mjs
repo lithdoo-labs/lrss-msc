@@ -41,6 +41,7 @@ export function prepareAudio(plan, field, epoch) {
       players.set(group + ':' + id, {key, clips});
       children.push(clipPlayer({key, group, clips, maxVoices}));
     }
+    if (plan.drops) bind('game', 'drops', Object.entries(plan.drops));
     // Keep the six overlapping impacts from stealing the cast sound or other skills' voices.
     const savageHit = 'hit' + SAVAGE_BLOW.id;
     bind('skill', 'player', Object.entries(plan.skills).filter(([name]) => name !== savageHit));

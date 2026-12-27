@@ -1,4 +1,5 @@
 import {canRepeatCommand, controlDenial, skillOperation} from '../../../../src/simulation/skills/cast-admission.mjs';
+import {MESO_BOMB,pickpocket} from '../../../../src/simulation/skills/meso-skills.mjs';
 import {castPose} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {summonOrderKey} from '../../../../src/presentation/projection/player-summon.mjs';
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
@@ -7,7 +8,9 @@ import {repeatAttack} from '../../../../src/simulation/skills/skill-timing.mjs';
 import {advanceOnGround} from '../../../../src/simulation/skills/ground-motion.mjs';
 import {finishSpells, inflict, projectSpells} from './boss/spells.mjs';
 import {ailmentIntent, ailmentPolicy, stepAilments} from '../../../../src/simulation/actor/ailments.mjs';
-import {skillSound, attackSounds, damageSounds, lineHitSounds, incomingSound} from './audio.mjs';
+import {skillSound, attackSounds, damageSounds, lineHitSounds, incomingSound, dropSound} from './audio.mjs';
+import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
+import {projectDrops} from '../../../../src/presentation/projection/field-drops.mjs';
 import {enterIncoming, playerContact, receive, projectIncoming} from './boss/incoming.mjs';
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
 import {playerBodies, projectBody} from './skill/loadout.mjs';
@@ -46,12 +49,12 @@ export function ambientNpcState(data, timeMs, sequence) {
     mediaPhaseMs: media?.phase ?? null, mediaFrame: media?.frame ?? null};
 }
 
-export function worldRanks(field, movement, companion) {
+export function worldRanks(field, movement, companion, dropKeys = []) {
   const player = projectLocalPlayer(field.player, movement);
   // Before first contact, draw the falling player on the exit's authored layer.
   const owner = playerWorldOrderKey(player.layer === UNCONTACTED_LAYER && field.arrivalLayer !== undefined
     ? {...player, layer: field.arrivalLayer} : player);
-  const dynamics = [...field.npcOrderKeys, {key: player.nodeKey, orderKey: owner}];
+  const dynamics = [...field.npcOrderKeys, {key: player.nodeKey, orderKey: owner}, ...dropKeys];
   const foreground = [];
   const attach = (key, orderKey, componentIndex, behind = false, skillId, particle, branch, clip) => {
     dynamics.push({key, orderKey: attachedEffectOrderKey(orderKey, {
@@ -135,6 +138,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   }
   const initial = set && initialSkills(set.forms, priorSkills);
   let current = {incoming: contact, boss: createBoss(field), skills: initial, movement: start,
+    drops: prepared?.marketDrops ?? enterDropField(field.drops,field.mapId,field.footholdCollisionPlan.segments),
     action: actionFor(start, bodyFor(initial).locomotion), elapsedMs: 0,
     repeatButton: null, follow: null, root: field.root, viewport: null};
   let closed = false;
@@ -147,7 +151,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   function stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction) {
     assertActive();
     if (!Number.isInteger(ticks) || ticks < 0 || ticks > 8) throw new TypeError('invalid tick drain');
-    let {movement, action, elapsedMs, skills, boss, incoming, repeatButton} = current;
+    let {movement, action, elapsedMs, skills, boss, incoming, repeatButton, drops} = current;
     let relocated = false;
     const requests = [], sounds = [];
     const rawIntent = movementIntentFromHeldForState(held);
@@ -160,8 +164,18 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     }
     for (let i = 0; i < ticks; i++) {
       let previous = movement;
-      if (boss?.ailments) boss = {...boss, ailments: stepAilments(boss.ailments, boss.time + 20,
-        i === 0 && presses.includes('west'))};
+      const west = i === 0 && presses.includes('west');
+      if (skills?.pickpocketMs > 0 && skills.pickpocketMs <= 20) skills = {...skills,pickpocketMs:0};
+      // Decide once from the live pre-cleanse state, including the exact removable/expiry tick.
+      const cleanse = west && boss?.ailments && ailmentPolicy(boss.ailments,boss.time+20).canCleanse;
+      if (boss?.ailments) boss = {...boss, ailments: stepAilments(boss.ailments, boss.time + 20, cleanse)};
+      // Advance landings and resolve West before North. The body uses this full 20 ms tick.
+      const tickStart = drops.timeMs;
+      if (drops.items.length) {
+        const next = stepDrops(drops,20,{player:movement,pickup:west && !cleanse});
+        drops = next.field;
+        if (field.drops?.sounds) for (const event of next.events) sounds.push(dropSound(field,event,movement));
+      }
       const external = ailmentPolicy(boss?.ailments ?? [], (boss?.time ?? 0) + 20);
       const policy = skills?.selfStunMs > 0
         ? {...external, stunned: true, canCast: false, canJump: false} : external;
@@ -190,17 +204,23 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             sounds.push(skillSound(field, skills, id));
             break;
           }
-          const next = admitCommand(skills, command, movement, {field, canCast: policy.canCast,
+          const next = admitCommand(skills, command, movement, {field, canCast: policy.canCast,drops,tickStart,
             receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
           if (next === skills) continue;
-          if (command.kind === 'darkSight') repeatButton = null;
-          if (command.kind !== 'cancel' && (command.kind !== 'darkSight' || next.darkSightMs) && set.sounds?.[command.skillId]) sounds.push(skillSound(field, next, command.skillId));
+          const toggle = command.kind === 'darkSight' || command.skillId === MESO_BOMB;
+          if (toggle) repeatButton = null;
+          const cue = toggle ? next.activeCast?.skill.id : command.skillId;
+          if (command.kind !== 'cancel' && set.sounds?.[cue]) sounds.push(skillSound(field, next, cue));
           if (skills.form !== next.form) {
             repeatButton = null;
             elapsedMs = 0;
             if (incoming) incoming = resetIncomingHitContext(incoming, {kind: 'body'});
           }
-          if (next.landing) {
+          if (next.reserved) {
+            const {reserved,...committed} = next;
+            skills = committed;
+            drops = reserved;
+          } else if (next.landing) {
             const {landing,...committed} = next;
             previous = movement = landing;
             skills = committed;
@@ -243,6 +263,12 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, 20, requests,
         fighting ? receivers(boss, field.boss) : combat, movement);
       for (let j = firstRequest; fighting && j < requests.length; j++) {
+        const request = requests[j];
+        if (skills.pickpocketMs > 0) for (const hit of request.targets) {
+          const mob = boss.mobs.find(m=>m.key===hit.key);
+          if (mob?.hp && hit.hit) drops = pickpocket(drops,field.footholdCollisionPlan.segments,
+            request.id,hit.damage,{x:mob.worldX,y:mob.worldY},set.pickpocket.prop,boss.time+request.serial);
+        }
         settle(boss, requests[j], field);
         damageSounds(sounds, boss, requests[j], movement, field.boss, field);
         skills = hitEffects(skills, set, requests[j], boss);
@@ -305,19 +331,30 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const root = scene.root;
     const updates = [], add = patch => updates.push(patch);
     add({key: root.key, attrs: {set: {'camera-x': String(camera.cameraX), 'camera-y': String(camera.cameraY)}}});
-    // Static units, slots and track order stay fixed for the lifetime of this host.
-    if (!current.viewport || skills?.companion?.layer !== current.skills?.companion?.layer ||
-        skills?.companion?.platform !== current.skills?.companion?.platform || movement.layer !== current.movement.layer || movement.platform !== current.movement.platform) {
-      for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion))) add({key, attrs: {set: {'stack-rank': rank}}});
-    }
-    add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
     const appearanceAttrs = appearance(incoming, movement, skills, action, elapsedMs);
     const activeBody = bodyFor(skills);
+    const loose = projectDrops(drops,field.drops?.clips,field.sceneEpoch,movement,activeBody.visual,appearanceAttrs.bodyAttrs,
+      set?.blasts ?? field.drops?.blasts);
+    const previousKeys = current.drops.items.filter(d=>d.state!=='waiting');
+    const changed = previousKeys.length !== loose.nodes.length || loose.nodes.some(n=>!scene.get(n.key));
+    if (changed || !current.viewport || skills?.companion?.layer !== current.skills?.companion?.layer ||
+        skills?.companion?.platform !== current.skills?.companion?.platform || movement.layer !== current.movement.layer || movement.platform !== current.movement.platform) {
+      for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion,loose.dynamics))) add({key, attrs: {set: {'stack-rank': rank}}});
+    }
+    add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
     if (boss) projectSpells(boss, field.boss, bossNodes, add, movement, activeBody.visual, appearanceAttrs.bodyAttrs);
     if (boss) projectBoss(boss, field, bossNodes, add, current.boss);
     if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss, scene);
     if (appearanceAttrs.hostAttrs) add({key: field.player.nodeKey, attrs: {set: appearanceAttrs.hostAttrs}});
-    const children = projectBody(scene, field, skills, activeBody, appearanceAttrs.bodyAttrs, add, prepared?.normalKey);
+    let children = projectBody(scene, field, skills, activeBody, appearanceAttrs.bodyAttrs, add, prepared?.normalKey);
+    if (changed) {
+      children = (children ?? root.children).filter(n=>!n.key.startsWith('drop:e')).concat(loose.nodes);
+    } else {
+      for (const {key,attrs} of loose.nodes) {
+        const {'stack-rank':rank, ...pose} = attrs;
+        add({key,attrs:{set:pose}});
+      }
+    }
     if (fighting) projectIncoming(incoming, current.incoming, field.boss, add);
     for (const host of root.children) {
       if (host.tag === 'ms-reactor' && host.data.frames.length > 1) {
@@ -333,7 +370,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const resized = current.viewport?.width !== viewport.width || current.viewport?.height !== viewport.height;
     updates.push(...viewUpdates(camera, viewport, resized));
     const batch = scene.prepare({updates, children});
-    return {next: {movement, action, elapsedMs, follow, root: batch.root, viewport, skills, repeatButton, boss, incoming, requests}, batch, sounds};
+    return {next: {movement, action, elapsedMs, follow, root: batch.root, viewport, skills, repeatButton, boss, incoming, requests, drops}, batch, sounds};
   }
   return {
     get state() { return current; },

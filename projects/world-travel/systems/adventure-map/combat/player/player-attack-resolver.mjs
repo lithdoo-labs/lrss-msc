@@ -3,6 +3,7 @@
  * All original rules stay in World Travel, separate from execution scheduling.
  */
 import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
+import {MESO_BOMB,bombTargets,bombDamage,bombRows} from '../../../../../../src/simulation/skills/meso-skills.mjs';
 import {lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import {rayDistance} from '../../../../../../src/simulation/skills/ray.mjs';
 import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
@@ -41,8 +42,13 @@ export function projectileReceiver({mob,worldX,worldY,bounds}) {
   return {key:mob.instanceId,worldX,worldY,body:bounds};
 }
 
-export function selectAttack(context,map,skillId,facing,player,targets) {
+export function selectAttack(context,map,skillId,facing,player,targets,centers) {
   const {worldX,worldY} = player;
+  if (skillId === MESO_BOMB) {
+    if (!centers?.length) return null;
+    const locks = bombTargets(centers,[...targetViews(context,map,targets).values()].filter(v=>v.eligible).map(projectileReceiver));
+    return freezeDeep({originX:worldX,originY:worldY,targets:locks.map(l=>l.key),locks});
+  }
   const skill = context.content.skills[skillId], range = contactWorldRect(skill.range,facing,player);
   if (skill.zone) return freezeDeep({originX:worldX, originY:worldY, targets:[]});
   const wave = skillId === '5111006', direction = facing === 'left' ? -1 : 1;
@@ -103,48 +109,59 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
       .map(id => views.get(id)).filter(eligible);
     if (!forms) requireMob(input.numberSlots >= selected.length, "attack number capacity exceeded");
     const lines = skill.lines ?? 1;
-    const lineStep = cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
+    const bomb = cast.skillId === MESO_BOMB;
+    const lineStep = bomb || cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
     requireMob(input.eventSequence <= Number.MAX_SAFE_INTEGER - selected.length * lines, "attack event sequence exhausted");
     requireMob(selected.length === 0 || map.revision < Number.MAX_SAFE_INTEGER, "attack map revision exhausted");
     let random = map.attackRngState, sequence = input.eventSequence;
     const outcomes = [], reactions = [];
-    for (const view of selected) for (let line = 0; line < lines; line++) {
+    const draw = () => {
       const drawn = drawOutcome201(random,darkness); random = drawn.source;
-      const amount = drawn.amount, eventId = `${state.sceneEpoch}:${++sequence}`;
-      outcomes.push(freezeDeep({ eventId, sceneEpoch: state.sceneEpoch, mapGeneration: state.mapGeneration,
-        castSerial: cast.castSerial, nodeIndex: cast.nextNodeIndex, targetInstanceId: view.mob.instanceId, skillId: cast.skillId,
-        kind: amount === 0 ? "miss" : "damage", amount, committedAtMs: nextAtMs,
-        numberAnchor: { worldX: (view.bounds.left + view.bounds.right) / 2,
-          worldY: view.bounds.top - 15 - lineStep * line - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
-        jitter: attackNumberJitter(eventId, amount) }));
-      if (amount !== 0) {
-        const first = !nextCast.targetSummaries.some(s => s.targetInstanceId === view.mob.instanceId);
-        const control = {};
-        if (skill.stun && first && view.mob.skillHitCount < 2 &&
-            !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
-          const roll = drawAttackChance(random,skill.stun.chance);
-          random = roll.source;
-          if (roll.success) control.stunMs = skill.stun.durationMs;
+      return drawn.amount;
+    };
+    for (const view of selected) {
+      const raw = bomb && bombDamage(nextCast.selection.locks.find(l=>l.key===view.mob.instanceId).mask,draw);
+      const rows = bomb && bombRows(raw);
+      for (let line = 0; line < (bomb ? rows.length : lines); line++) {
+        const amount = bomb ? rows[line] : draw(), eventId = `${state.sceneEpoch}:${++sequence}`;
+        outcomes.push(freezeDeep({ eventId, sceneEpoch: state.sceneEpoch, mapGeneration: state.mapGeneration,
+          castSerial: cast.castSerial, nodeIndex: cast.nextNodeIndex, targetInstanceId: view.mob.instanceId, skillId: cast.skillId,
+          kind: amount === 0 ? "miss" : "damage", amount, committedAtMs: nextAtMs,
+          numberAnchor: { worldX: (view.bounds.left + view.bounds.right) / 2,
+            worldY: view.bounds.top - 15 - lineStep * line - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
+          ...(bomb && line===0 && {raw}),
+          ...((cast.skillId==='4211002' || cast.skillId===SAVAGE_BLOW.id) && {dropSource:{x:view.worldX,y:view.worldY}}),
+          jitter: attackNumberJitter(eventId, amount, bomb) }));
+        if (amount !== 0) {
+          const first = !nextCast.targetSummaries.some(s => s.targetInstanceId === view.mob.instanceId);
+          if (bomb && !first) continue;
+          const control = {};
+          if (skill.stun && first && view.mob.skillHitCount < 2 &&
+              !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
+            const roll = drawAttackChance(random,skill.stun.chance);
+            random = roll.source;
+            if (roll.success) control.stunMs = skill.stun.durationMs;
+          }
+          if (skill.freezeMs) control.freezeMs = skill.freezeMs;
+          if (cast.skillId === '1321003' && ['ground','free'].includes(view.placement.kind) &&
+              !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
+            const distance = Math.max(0, 250 - Math.abs(view.worldX - origin.worldX));
+            control.motion = {kind:'push', dx:(cast.facing === 'left' ? -1 : 1) * distance};
+          }
+          if (forms && first && ['5121004','5121005'].includes(cast.skillId)) control.stunMs = 1000;
+          if (forms && cast.skillId === '5121005') {
+            const {left,right} = view.bounds;
+            const offset = view.frameOriginX ?? Math.round((right-left)/2);
+            control.motion = {kind:'pull',x:origin.worldX,y:origin.worldY,stop:45+Math.max(0,offset)};
+          }
+          if (forms && cast.skillId === '5121007') control.motion = {
+            kind:'punch',dx:FORM_ATTACKS[cast.skillId].offsets[cast.nextNodeIndex]*(cast.facing==='left'?-1:1)};
+          nextCast.targetSummaries = nextCast.targetSummaries.filter(s => s.targetInstanceId !== view.mob.instanceId);
+          nextCast.targetSummaries.push({ targetInstanceId: view.mob.instanceId, hasPositive: true, eventId, amount, direction: cast.facing === "left" ? -1 : 1 });
+          reactions.push(freezeDeep({ eventId, targetInstanceId: view.mob.instanceId, action: "hit1",
+            ...control, restart: true, direction: cast.facing === "left" ? -1 : 1,
+            recoil: control.freezeMs ? 'preserve' : cast.skillId === '1321003' ? 'clear' : amount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
         }
-        if (skill.freezeMs) control.freezeMs = skill.freezeMs;
-        if (cast.skillId === '1321003' && ['ground','free'].includes(view.placement.kind) &&
-            !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
-          const distance = Math.max(0, 250 - Math.abs(view.worldX - origin.worldX));
-          control.motion = {kind:'push', dx:(cast.facing === 'left' ? -1 : 1) * distance};
-        }
-        if (forms && first && ['5121004','5121005'].includes(cast.skillId)) control.stunMs = 1000;
-        if (forms && cast.skillId === '5121005') {
-          const {left,right} = view.bounds;
-          const offset = view.frameOriginX ?? Math.round((right-left)/2);
-          control.motion = {kind:'pull',x:origin.worldX,y:origin.worldY,stop:45+Math.max(0,offset)};
-        }
-        if (forms && cast.skillId === '5121007') control.motion = {
-          kind:'punch',dx:FORM_ATTACKS[cast.skillId].offsets[cast.nextNodeIndex]*(cast.facing==='left'?-1:1)};
-        nextCast.targetSummaries = nextCast.targetSummaries.filter(s => s.targetInstanceId !== view.mob.instanceId);
-        nextCast.targetSummaries.push({ targetInstanceId: view.mob.instanceId, hasPositive: true, eventId, amount, direction: cast.facing === "left" ? -1 : 1 });
-        reactions.push(freezeDeep({ eventId, targetInstanceId: view.mob.instanceId, action: "hit1",
-          ...control, restart: true, direction: cast.facing === "left" ? -1 : 1,
-          recoil: control.freezeMs ? 'preserve' : cast.skillId === '1321003' ? 'clear' : amount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
       }
     }
     nextCast.nextNodeIndex++;

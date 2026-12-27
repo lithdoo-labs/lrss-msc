@@ -2,6 +2,7 @@ import {createSceneProjection} from '../../src/presentation/projection/scene-pro
 import {createFeedbackSlots} from '../../src/presentation/projection/feedback-slots.mjs';
 import {createFieldView} from '../../src/presentation/projection/field-view.mjs';
 import {Actor} from '../../src/simulation/actor/actor.mjs';
+import {createDropField,enterDropField} from '../../src/simulation/drops/field-drops.mjs';
 import {installBodyCarrier} from '../../projects/world-travel/systems/adventure-map/avatar/body-carrier.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,6 +74,7 @@ function run(reference,options={}) {
   if(options.noMap)state.attackOwner=null;
   if(options.incompatible)target.mobPlan.formatVersion=4;
   const deps={Map,actionDuration,installBodyCarrier,performance:{now:()=>100},prepareHandoff,lrss,
+    enterDropField,dropPlan:{},drops:{items:['old-map']},pickupPressed:true,northPressed:true,
     PLAYER_WORLD_ITEM_KEY:'player',PLAYER_AVATAR_KEY:'avatar',
     nextCombatContext:(c,e)=>({...c,sceneEpoch:e,contextRevision:c.contextRevision+1}),
     crossMapBodyRoot:(root,key,epoch)=>{note('body-root',key,epoch);return root;},
@@ -100,7 +102,14 @@ function run(reference,options={}) {
   let error=null;
   try{apply(commit,{seed:3},options.banish?{clips:{affected:{frames:[{durationMs:40},{durationMs:80}]}}}:undefined,
     options.external?resource('external-resource'):undefined);}catch(e){error={name:e.name,message:e.message};}
+  if (!reference && options.fail==='render') {
+    assert.deepEqual(sandbox.drops.items,['old-map']);
+    assert.equal(sandbox.pickupPressed,true);
+  }
   if (!reference && !error) {
+    assert.deepEqual(sandbox.drops,createDropField());
+    assert.equal(sandbox.pickupPressed,false);
+    assert.equal(sandbox.northPressed,false);
     assert.equal(sandbox.scene.get('player').children[0].key, 'avatar:new');
     assert.equal(sandbox.scene.root.key, scene.key);
     assert.equal(typeof sandbox.viewUpdates, 'function');

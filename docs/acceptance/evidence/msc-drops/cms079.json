@@ -1,0 +1,202 @@
+{
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "parser": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "checkedParserFiles": 23,
+  "ledger": {
+    "EV-82": {
+      "path": "research/result/stage-readiness/forensics/T086-EV82-NODE-CLASS-INSERT-COMPARATOR.txt",
+      "sha256": "f68f7fe9d1458624b3a9b5b1a76731b41d23b322864f98d3f795c6b3ef8ba45e"
+    },
+    "EV-85": {
+      "path": "research/result/stage-readiness/forensics/T086-G08-KEY-SITES-DISASM.txt",
+      "sha256": "bfb10bb9b63577f5535d42c217d95372395f468457762af5bb2f6dd61b658705"
+    }
+  },
+  "archives": {
+    "Item.wz": "0c58678973dbcdd12e5d936e03a060ee606f80416722dbb530797a8584a182d3",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505"
+  },
+  "items": [
+    {
+      "path": "Item.wz/Special/0900.img/09000000/iconRaw",
+      "frames": [
+        {
+          "frame": 0,
+          "width": 23,
+          "height": 24,
+          "origin": [-5, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "0099a027479ab0a7a356c2e1bcea60a2083d083f15e6a8cd4ecca894e87effbe"
+        },
+        {
+          "frame": 1,
+          "width": 25,
+          "height": 24,
+          "origin": [-4, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "35952d63620a1ad52b69a6bb42a0abcfba692605554003de7ebb432a403787a2"
+        },
+        {
+          "frame": 2,
+          "width": 23,
+          "height": 24,
+          "origin": [-5, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "f7c21c92d6f06303c4d6b6c8d90182f354e8dd97901a9139c5c7e57793dce2e0"
+        },
+        {
+          "frame": 3,
+          "width": 5,
+          "height": 24,
+          "origin": [-14, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "d2fdf5e80a0775cfa1fd9a830f00cb057fbd0157ae9e665fb2e69e2450927f9e"
+        }
+      ]
+    },
+    {
+      "path": "Item.wz/Special/0900.img/09000001/iconRaw",
+      "frames": [
+        {
+          "frame": 0,
+          "width": 23,
+          "height": 24,
+          "origin": [-5, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "e6bef3cb672993210b352f9d7299bc02ce9a0eade05d11738697187391fc55fc"
+        },
+        {
+          "frame": 1,
+          "width": 25,
+          "height": 24,
+          "origin": [-4, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "285e8260404323ad2d6cba43f760559d678cc4c0c909dfc6241e8b6e9e786b8a"
+        },
+        {
+          "frame": 2,
+          "width": 23,
+          "height": 24,
+          "origin": [-5, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "c27903855cd6d15ebf8f9ee70be94fe46c36395204e14cacd63cbe22ed4dcb96"
+        },
+        {
+          "frame": 3,
+          "width": 5,
+          "height": 24,
+          "origin": [-14, 28],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "5e2f3970ea131e61f47a71ec5457053f4dff6c757813e497718cfd569fa1a838"
+        }
+      ]
+    },
+    {
+      "path": "Item.wz/Special/0900.img/09000002/iconRaw",
+      "frames": [
+        {
+          "frame": 0,
+          "width": 31,
+          "height": 30,
+          "origin": [-1, 32],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "a98b540b2ae1964edcce87833b5ad5d879c4e69d4ace727baf09d03ea32a9f67"
+        },
+        {
+          "frame": 1,
+          "width": 32,
+          "height": 30,
+          "origin": [-1, 31],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "cfb331f9a2398f1ac66b3a1e470b1a4e9206d62d66dc5ca5f01f0cb364f63cc4"
+        },
+        {
+          "frame": 2,
+          "width": 33,
+          "height": 30,
+          "origin": [-1, 29],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "9d13771af3552c676150d5986d98105300dd7937bd2377dbd7c3c3055765aa91"
+        },
+        {
+          "frame": 3,
+          "width": 32,
+          "height": 30,
+          "origin": [-1, 31],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "cfb331f9a2398f1ac66b3a1e470b1a4e9206d62d66dc5ca5f01f0cb364f63cc4"
+        }
+      ]
+    },
+    {
+      "path": "Item.wz/Special/0900.img/09000003/iconRaw",
+      "frames": [
+        {
+          "frame": 0,
+          "width": 32,
+          "height": 31,
+          "origin": [0, 32],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "385fc24080faea2ccd5a76a75242a7663bad890507b214bf5ac79eb125e14be6"
+        },
+        {
+          "frame": 1,
+          "width": 32,
+          "height": 31,
+          "origin": [0, 32],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "e8dadc8900f6a42059f7408e712bbf4ec80f1e9a3b47f072fb27ae819f49db1a"
+        },
+        {
+          "frame": 2,
+          "width": 32,
+          "height": 31,
+          "origin": [0, 32],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "4621f89cdfcf0491a5d931d4418536d8bf3f7a66f3eca84d8a76d1630e9924e1"
+        },
+        {
+          "frame": 3,
+          "width": 32,
+          "height": 31,
+          "origin": [0, 32],
+          "delay": null,
+          "alphaRange": [0, 255],
+          "rgbaSha256": "f5a738f9a4286a147319e764e4391c6c29a61a087134528fc8bac91b3e6022e6"
+        }
+      ]
+    }
+  ],
+  "sounds": [
+    {
+      "path": "Sound.wz/Game.img/DropItem",
+      "bytes": 1326,
+      "sha256": "c7caffb6224d8e57a19ab14baaa119381ae09eace23532e80ab464c2fc421177",
+      "durationMs": 367
+    },
+    {
+      "path": "Sound.wz/Game.img/PickUpItem",
+      "bytes": 3354,
+      "sha256": "ec9a4e2dbee431abb396a4ba2ceeea80bede68e83b9c789bced5939ec9cb5a5e",
+      "durationMs": 1036
+    }
+  ]
+}

@@ -69,9 +69,9 @@ export function drawOutcome201(input, darkness = false) {
 }
 
 /** Cosmetic bits depend only on the shared event ID, never on the result stream. */
-export function attackNumberJitter(eventId, amount) {
+export function attackNumberJitter(eventId, amount, grouped = false) {
   requireMob(typeof eventId === "string" && /^(0|[1-9]\d*):[1-9]\d*$/u.test(eventId), "invalid attack event id");
-  number(amount, 0, 200, true);
+  number(amount, 0, grouped ? 600 : 200, true);
   let hash = 2166136261;
   for (const character of eventId) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;
   return Object.freeze(Array.from({ length: amount === 0 ? 0 : String(amount).length }, (_, i) => (hash >>> (i * 7)) & 1));

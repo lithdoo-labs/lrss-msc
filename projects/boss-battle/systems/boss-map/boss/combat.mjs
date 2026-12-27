@@ -1,6 +1,7 @@
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {impactOffset,SAVAGE_BLOW} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {MESO_BOMB,bombRows} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
 import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/actor/ailments.mjs';
 import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentIntersection} from '../../../../../src/simulation/contact/contact-geometry.mjs';
@@ -286,26 +287,28 @@ export function settle(state, request, field) {
   const plan = field.boss;
   const stacks = [];
   const savage = request.id === SAVAGE_BLOW.id, crusher = request.id === '1311001';
-  const lineStep = savage ? SAVAGE_BLOW.lineStepPx : 40;
+  const bomb = request.id === MESO_BOMB;
+  const lineStep = savage || bomb ? SAVAGE_BLOW.lineStepPx : 40;
   for (const result of request.targets) {
     const index = state.mobs.findIndex(m => m.key === result.key);
     const m = state.mobs[index];
-    if (!m?.hp || !result.damage.length || (!result.hit && !m.part && !savage)) continue;
+    if (!m?.hp || !result.damage.length || (!result.hit && !m.part && !savage && !bomb)) continue;
     const template = plan.templates[m.templateId];
     const head = template.geometry[m.action][m.frameIndex].head;
     const x = m.worldX + (m.facing === 'left' ? head[0] : -head[0]), y = m.worldY + head[1];
     const stack = [];
-    result.damage.forEach((amount, line) => {
+    const rows = bomb ? bombRows(result.damage) : result.damage;
+    m.hp = Math.max(0,m.hp-result.damage.reduce((sum,n)=>sum+n,0));
+    rows.forEach((amount, line) => {
       const jitter = amount ? Array.from(String(amount), () => roll(state, 2)) : [];
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
         eventId: m.key + ':' + request.serial + ':' + (request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
-      const delay = savage ? line * SAVAGE_BLOW.lineStepMs :
+      const delay = savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
         crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
       stack.push({x, y: y - lineStep * line, at: state.time + delay, data,
         ...(savage && amount > 0 && {hitSkill: request.id}),
         ...(!savage && field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
-      m.hp = Math.max(0, m.hp - amount);
     });
     stacks.push(stack);
     if (m.hp && result.hit && request.freezeMs) applyFreeze(m,request.freezeMs,m.part !== 'summon',m.templateId);
@@ -338,13 +341,15 @@ export function settle(state, request, field) {
         m.hit = null;
       }
     } else if (template.geometry.hit1) {
-      const impacts = stack.filter((_,line) => result.damage[line] > 0 && result.damage[line] >= template.info.pushed);
+      const reacts = n => n > 0 && n >= template.info.pushed;
+      const impacts = bomb ? (result.damage.some(reacts) ? [stack[0]] : [])
+        : stack.filter((_,line) => reacts(result.damage[line]));
       if (impacts[0]?.at === state.time && (!m.part || !/^(attack|skill)/.test(m.action))) setAction(m,'hit1');
       if (savage || crusher) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
     }
   }
   encounterFor(plan.event).afterDamage?.(state);
-  displayDamage(state, plan, stacks);
+  displayDamage(state, plan, stacks, bomb);
   // Preserve each target's position, separating only overlapping digit columns.
   if (stacks.length > 2) separateStacks(stacks);
   if (stacks.length === 2) {
@@ -378,15 +383,22 @@ function separateStacks(stacks) {
 
 // Only presentation is staggered. All damage lines have already settled in the same tick.
 // Allocate lanes per target, then stagger each line inside its wave.
-function displayDamage(state, plan, stacks) {
+function displayDamage(state, plan, stacks, bomb) {
   if (!stacks.length) return;
+  const free = plan.numbers.map((_, i) => i).sort((a, b) =>
+    (state.numbers[a]?.at ?? -Infinity) - (state.numbers[b]?.at ?? -Infinity));
+  if (bomb) {
+    // Each mask has its own row count, with no extra delay between targets.
+    const rows = stacks.flat();
+    if (rows.length > free.length) throw new RangeError('insufficient bomb damage lanes');
+    rows.forEach((row,i)=>{ state.numbers[free[i]]=row; });
+    return;
+  }
   const lines = stacks[0].length;
   const capacity = Math.floor(plan.numbers.length / lines);
   if (!capacity) throw new RangeError('skill exceeds available damage lanes');
   const waves = Math.ceil(stacks.length / capacity);
   const interval = Math.ceil(1000 / waves / 20) * 20;
-  const free = plan.numbers.map((_, i) => i).sort((a, b) =>
-    (state.numbers[a]?.at ?? -Infinity) - (state.numbers[b]?.at ?? -Infinity));
   const tails = [];
   for (const [i, stack] of stacks.entries()) {
     const wave = Math.floor(i / capacity);

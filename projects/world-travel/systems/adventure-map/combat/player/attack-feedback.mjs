@@ -53,7 +53,9 @@ export function advanceAttackFeedback(state, runtime, atMs) {
 /** Pure node candidate: preflight before its owner's final synchronous commit. No partial feedback on error. */
 export function commitAttackFeedback(state, runtime, { outcomes, reactions, settlements = [], state:attack, periodic = false }) {
   check(state); assertMap(state, runtime);
-  requireMob(Array.isArray(outcomes) && outcomes.length <= (periodic ? 128 : 15) && Array.isArray(reactions), "invalid feedback node");
+  const bomb = outcomes?.[0]?.skillId === '4211006';
+  requireMob(Array.isArray(outcomes) && outcomes.length <= (periodic ? 128 : bomb ? 30 : 15) && Array.isArray(reactions), "invalid feedback node");
+  const reacted = new Set();
   const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m])), requests = new Map(reactions.filter(r => !r.terminal).map(r => [r.eventId, r]));
   requireMob(requests.size === reactions.filter(r => !r.terminal).length, "duplicate reaction");
   let sequence = state.lastEventSequence, hits = [...state.hits], markers = [...state.markers];
@@ -76,10 +78,12 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     layoutDamageNumber(outcome, state.contentPlan.glyphs); // Validate frozen layout/identity before any record is installed.
     validateContactPoint(outcome.numberAnchor);
     const savage = outcome.skillId === SAVAGE_BLOW.id;
-    const ageMs = savage && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
+    const ageMs = (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
     numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs });
     const request = requests.get(outcome.eventId);
     if (outcome.kind === "miss") { requireMob(!request, "MISS cannot create effects"); continue; }
+    if (bomb && reacted.has(mob.instanceId)) continue;
+    if (bomb) reacted.add(mob.instanceId);
     requireMob(request && request.targetInstanceId === mob.instanceId && !request.terminal, "missing/mismatched reaction");
     requests.delete(outcome.eventId); oneOf(request.direction, [-1, 1]);
     if (mob.combat.life === "dying") {

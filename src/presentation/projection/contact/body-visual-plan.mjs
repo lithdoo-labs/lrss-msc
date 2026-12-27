@@ -31,11 +31,17 @@ export function buildBodyVisualPlan(body) {
   return freezeDeep({kind:'avatar',expressions});
 }
 
+export function bodyVisualBox(plan, {action,frameIndex,expression = 'default',expressionFrameIndex = 0}) {
+  const box = plan?.kind === 'morph' ? plan.actions[action]?.[frameIndex] : plan?.expressions?.[expression]?.[action]?.[frameIndex]?.[expressionFrameIndex];
+  if (!box || !Number.isFinite(box.top) || !(box.height > 0)) throw new TypeError('missing prepared body visual frame');
+  return box;
+}
+
 export function bodyNumberAnchor(plan, {action,frameIndex,expression = 'default',expressionFrameIndex = 0,worldX,worldY}) {
   if (![worldX,worldY].every(n=>Number.isFinite(n) && Math.abs(n)<=1000000)
     || !Number.isSafeInteger(frameIndex) || frameIndex < 0 || !Number.isSafeInteger(expressionFrameIndex) || expressionFrameIndex < 0) throw new TypeError('invalid visual anchor selection');
-  const box = plan?.kind === 'morph' ? plan.actions[action]?.[frameIndex] : plan?.expressions?.[expression]?.[action]?.[frameIndex]?.[expressionFrameIndex];
-  if (!box || !Number.isFinite(box.top) || box.height <= 0 || Math.abs(worldY+box.top)>1000000) throw new TypeError('missing prepared body visual frame');
+  const box = bodyVisualBox(plan,{action,frameIndex,expression,expressionFrameIndex});
+  if (Math.abs(worldY+box.top)>1000000) throw new TypeError('missing prepared body visual frame');
   return Object.freeze({worldX,worldY:worldY+box.top});
 }
 

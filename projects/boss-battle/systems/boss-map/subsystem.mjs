@@ -1,4 +1,5 @@
 import {createSceneProjection, publishSceneChanges} from '../../../../src/presentation/projection/scene-projection.mjs';
+import {pickpocketStatus} from '../../../../src/presentation/settings/pickpocket.mjs';
 import {defineSubsystem, cancelled, failed} from '@loomrealm/subsystem';
 import {createControlsConsumer} from '@loomrealm-game/common-controls/subsystem';
 import {planSchedulerDrain} from '../../../../src/simulation/movement/simulation-scheduler.mjs';
@@ -10,7 +11,7 @@ import {wrapSceneWithViewportFrame, logicalViewportFromScreen, logicalViewportFr
 import {DEFAULT_VIEWPORT_RANGE, resolveViewportFrame} from '../../../../src/presentation/components/ms-viewport/src/layout.mjs';
 import {entrance, prepareTravel, prepareMarketChange, prepareStartup} from './travel.mjs';
 import {createBossPlayer} from './skill/player.mjs';
-import {sceneAudio} from './audio.mjs';
+import {sceneAudio,skillClips} from './audio.mjs';
 import {preloadRoot, preloadPatch, matchesPreload, PRELOAD_CHANNEL} from '../../presentation/core-preload.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../../presentation/boss-hud.mjs';
 import {CHANNEL, MARKET, createSettings} from '../game-settings/settings.mjs';
@@ -26,11 +27,15 @@ function sceneLayout(field, screen) {
     viewport: size && {width: size.width, height: size.height}};
 }
 
+function skillResources({skillSet}) {
+  return collectRenderResources([skillSet?.forms ?? {},skillSet?.blasts ?? []]);
+}
+
 function sceneRoots(field, viewport, boss) {
   const roots = [sceneAudio(field)];
   const suffix = ':e' + field.sceneEpoch;
-  if (field.skillSet?.forms || field.mapId === MARKET) {
-    const resources = collectRenderResources(field.skillSet?.forms ?? {});
+  if (field.skillSet?.forms || field.skillSet?.blasts || field.mapId === MARKET) {
+    const resources = skillResources(field);
     roots.push({key: 'forms' + suffix, tag: 'ms-skill-resources', attrs: {}, data: {resources}, children: []});
   }
   if (field.boss?.glyphs) {
@@ -51,7 +56,7 @@ export default defineSubsystem(scope => ({
     const gate = createScenePresentationGate();
     const player = createBossPlayer(scope.content);
     let settings;
-    let launcher, menuEvents, paused = false;
+    let launcher, menuEvents, status, paused = false;
     let accumulator = 0, last = performance.now();
     let viewport = logicalViewportFromScreen(scope.viewport.current) ?? {width: 1000, height: 700};
     let rejectFatal;
@@ -142,9 +147,9 @@ export default defineSubsystem(scope => ({
             const previous = host.state.root;
             const batch = createSceneProjection(previous).prepare({children:root.children,
               updates:[{key:root.key, attrs:{set:root.attrs}}]});
-            const resources = collectRenderResources(next.field.skillSet.forms ?? {});
+            const resources = skillResources(next.field);
             batch.nodes.push({key:'forms:e' + field.sceneEpoch, data:{set:{resources}}});
-            batch.nodes.push({key:'audio:skill:e' + field.sceneEpoch, data:{set:{clips:next.field.skillSet.sounds}}});
+            batch.nodes.push({key:'audio:skill:e' + field.sceneEpoch, data:{set:{clips:skillClips(next.field)}}});
             publishSceneChanges(domain, batch);
             return;
           }
@@ -157,6 +162,7 @@ export default defineSubsystem(scope => ({
         readyAction = null;
         field = next.field;
         host = next.host;
+        status(field.skillSet.pickpocket,host.state.skills.pickpocketMs);
         settings.arrived(field.mapId);
         previous.close();
       } catch (error) {
@@ -184,6 +190,7 @@ export default defineSubsystem(scope => ({
       launcher = scope.createRenderDomain({zIndex: 5, roots: [
         {key: 'settings-launcher', tag: 'bb-settings-launcher', attrs: {}, data: {}, children: []},
       ]});
+      status = pickpocketStatus(launcher);
       const fallback = () => restored.resolve({});
       const timeout = setTimeout(fallback, 5000);
       frame.signal.addEventListener('abort', fallback, {once: true});
@@ -229,7 +236,7 @@ export default defineSubsystem(scope => ({
         onEvent(event) {
           if (paused || stopped || event.action !== 'down' || event.repeat) return;
           input.press(event, acceptsInput(), field.skillSet?.buttons[event.button] ||
-            (field.boss?.event.kind === 'altar' && event.button === 'west'));
+            (event.button === 'west' && (field.drops || field.boss?.event.kind === 'altar')));
         },
       });
       unsubscribe = scope.viewport.subscribe(() => guarded(() => {
@@ -251,7 +258,11 @@ export default defineSubsystem(scope => ({
           }
         }
         const drain = planSchedulerDrain(elapsed, accumulator);
-        if (drain.ticksToRun) { project(drain.ticksToRun); input.clear(); }
+        if (drain.ticksToRun) {
+          project(drain.ticksToRun);
+          status(field.skillSet.pickpocket,host.state.skills.pickpocketMs);
+          input.clear();
+        }
         accumulator = drain.nextAccumulatorMs;
       }), 4);
       const aborted = new Promise(resolve => { abort = resolve; frame.signal.addEventListener('abort', abort, {once: true}); if (frame.signal.aborted) resolve(); });

@@ -1,0 +1,209 @@
+{
+  "copper-flat": {
+    "source": [0, 120],
+    "ground": [25, 120],
+    "durationMs": 1000,
+    "canvasHalfHeight": 12,
+    "states": [
+      [0, "waiting"],
+      [30, "launching"],
+      [1050, "grounded"]
+    ]
+  },
+  "gold-up": {
+    "source": [0, 120],
+    "ground": [-25, 35],
+    "durationMs": 710,
+    "canvasHalfHeight": 12,
+    "states": [
+      [0, "waiting"],
+      [30, "launching"],
+      [750, "grounded"]
+    ]
+  },
+  "note-down": {
+    "source": [0, 120],
+    "ground": [50, 180],
+    "durationMs": 1000,
+    "canvasHalfHeight": 15,
+    "states": [
+      [0, "waiting"],
+      [30, "launching"],
+      [1050, "falling"],
+      [1200, "grounded"]
+    ]
+  },
+  "bag-flat": {
+    "source": [0, 120],
+    "ground": [-25, 120],
+    "durationMs": 1000,
+    "canvasHalfHeight": 15,
+    "states": [
+      [0, "waiting"],
+      [30, "launching"],
+      [1050, "grounded"]
+    ]
+  },
+  "bag-type3": {
+    "source": [0, 120],
+    "ground": [25, 120],
+    "durationMs": 1800,
+    "canvasHalfHeight": 15,
+    "states": [
+      [0, "waiting"],
+      [30, "launching"],
+      [1830, "grounded"]
+    ]
+  },
+  "at20MsInputs": [
+    [20, "waiting"],
+    [40, "launching"],
+    [1060, "grounded"]
+  ],
+  "pickup-still": {
+    "beforeHoverCenterY": 110,
+    "pickupFromCenterY": 108,
+    "events": [
+      [30, "DropItem"],
+      [1320, "PickUpItem"]
+    ]
+  },
+  "pickup-moving": {
+    "beforeHoverCenterY": 110,
+    "pickupFromCenterY": 108,
+    "events": [
+      [30, "DropItem"],
+      [1320, "PickUpItem"]
+    ]
+  },
+  "pickupEdges": [
+    [0, 0, 108, 255],
+    [350, 10, 58, 255],
+    [420, 12, 57, 255],
+    [421, 12, 56, 255],
+    [422, 12, 56, 254],
+    [699, 19, 87, 64],
+    [700, "removed"]
+  ],
+  "placement": {
+    "flat": [
+      [0, 120],
+      [25, 120],
+      [-25, 120],
+      [50, 120],
+      [-50, 120],
+      [75, 120]
+    ],
+    "slope": [
+      [0, 120],
+      [25, 130],
+      [-25, 110],
+      [50, 140]
+    ],
+    "edge": [
+      [0, 120],
+      [0, 120],
+      [0, 120]
+    ],
+    "upper85": [
+      [0, 35]
+    ],
+    "upper86": [
+      [0, 120]
+    ],
+    "noSupport": [null]
+  },
+  "sixIndependentCalls": {
+    "points": [
+      [0, 120],
+      [0, 120],
+      [0, 120],
+      [0, 120],
+      [0, 120],
+      [0, 120]
+    ],
+    "events": [
+      [30, "DropItem"]
+    ]
+  },
+  "sound": {
+    "launchMs": [30, 330, 360],
+    "events": [
+      [30, "DropItem"],
+      [360, "DropItem"]
+    ]
+  },
+  "expiry": {
+    "lastActiveMs": 179970,
+    "inactiveMs": 180000,
+    "events": [
+      [30, "DropItem"]
+    ]
+  },
+  "discardControl": [
+    [30, "launching", 255],
+    [540, "launching", 124],
+    [1020, "launching", 2],
+    [1050, "empty", 0]
+  ],
+  "edgeColumns": ["dxGround", "dyGround", "062halfOpenCoin", "062halfOpenNote", "OpenMS"],
+  "edges": [
+    [-41, 0, false, false, false],
+    [-40, 0, false, false, true],
+    [-39, 0, false, false, true],
+    [-26, 0, false, false, true],
+    [-25, 0, true, true, true],
+    [-24, 0, true, true, true],
+    [24, 0, true, true, true],
+    [25, 0, false, false, true],
+    [26, 0, false, false, true],
+    [39, 0, false, false, true],
+    [40, 0, false, false, true],
+    [41, 0, false, false, false],
+    [0, -61, false, false, false],
+    [0, -60, false, false, true],
+    [0, -59, false, false, true],
+    [0, -39, false, false, true],
+    [0, -38, true, false, true],
+    [0, -37, true, false, true],
+    [0, -36, true, false, true],
+    [0, -35, true, true, true],
+    [0, -34, true, true, true],
+    [0, 21, true, true, true],
+    [0, 22, false, true, true],
+    [0, 23, false, true, true],
+    [0, 24, false, true, true],
+    [0, 25, false, false, true],
+    [0, 26, false, false, true],
+    [0, 59, false, false, true],
+    [0, 60, false, false, true],
+    [0, 61, false, false, false]
+  ],
+  "sequence": {
+    "nearest": 1,
+    "otherOwner": 0,
+    "codes": ["pickup-busy", "picked-up", "picked-up", "nothing-nearby"],
+    "events": [
+      [30, "DropItem"],
+      [1050, "PickUpItem"],
+      [1050, "PickUpItem"]
+    ]
+  },
+  "failure": {
+    "tie": 0,
+    "code": "pickup-save-failed",
+    "after": "grounded",
+    "events": [
+      [30, "DropItem"]
+    ]
+  },
+  "pivots": [
+    [23, 24, 11, 12, 12],
+    [25, 24, 12, 12, 12],
+    [5, 24, 2, 12, 12],
+    [31, 30, 15, 15, 15],
+    [32, 30, 16, 15, 15],
+    [33, 30, 16, 15, 15],
+    [32, 31, 16, 15, 15]
+  ]
+}

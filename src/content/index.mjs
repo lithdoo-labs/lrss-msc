@@ -14,7 +14,7 @@ export {
   portalVisualSortKey, tileSortKey,
 } from "./map/depth.mjs";
 export {
-  attachedEffectOrderKey, compareWorldOrder, damageNumberWorldOrderKey,
+  attachedEffectOrderKey, compareWorldOrder, damageNumberWorldOrderKey, dropWorldOrderKey,
   mobWorldOrderKey, npcWorldOrderKey, playerWorldOrderKey, projectedEffectOrderKey,
   staticWorldOrderKey, validateWorldOrderKey,
 } from "./map/world-order.mjs";

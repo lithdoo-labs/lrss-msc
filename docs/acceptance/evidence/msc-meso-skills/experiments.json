@@ -1,0 +1,461 @@
+{
+  "proc": {
+    "assaulter": {
+      "skillId": 4211002,
+      "damage": [150],
+      "rolls": [59],
+      "initial": 10000,
+      "boss": false,
+      "active": true,
+      "stale": false,
+      "draws": 1,
+      "lethal": null,
+      "initialStates": ["waiting"],
+      "ground": [
+        [50, 120]
+      ],
+      "first": 30,
+      "land": 1050
+    },
+    "all": {
+      "skillId": 4201005,
+      "damage": [120, 120, 120, 120, 120, 120],
+      "rolls": [0, 0, 0, 0, 0, 0],
+      "initial": 10000,
+      "boss": false,
+      "active": true,
+      "stale": false,
+      "draws": 6,
+      "lethal": null,
+      "initialStates": ["waiting", "waiting", "waiting", "waiting", "waiting", "waiting"],
+      "ground": [
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120]
+      ],
+      "first": 30,
+      "land": 1050
+    },
+    "edges": {
+      "skillId": 4201005,
+      "damage": [120, 120, 120, 120, 120, 120],
+      "rolls": [59, 60, 0, 99, 10, 61],
+      "initial": 10000,
+      "boss": false,
+      "active": true,
+      "stale": false,
+      "draws": 6,
+      "lethal": null,
+      "initialStates": ["waiting", "waiting", "waiting"],
+      "ground": [
+        [50, 120],
+        [50, 120],
+        [50, 120]
+      ],
+      "first": 30,
+      "land": 1050
+    },
+    "mixed": {
+      "skillId": 4201005,
+      "damage": [110, 0, 0, 0, 0, 140],
+      "rolls": [1, 2],
+      "initial": 10000,
+      "boss": false,
+      "active": true,
+      "stale": false,
+      "draws": 2,
+      "lethal": null,
+      "initialStates": ["waiting", "waiting"],
+      "ground": [
+        [50, 120],
+        [50, 120]
+      ],
+      "first": 30,
+      "land": 1050
+    },
+    "miss": {
+      "skillId": 4201005,
+      "damage": [0, 0, 0, 0, 0, 0],
+      "rolls": [],
+      "initial": 10000,
+      "boss": false,
+      "active": true,
+      "stale": false,
+      "draws": 0,
+      "lethal": null,
+      "initialStates": [],
+      "ground": [],
+      "first": null,
+      "land": null
+    },
+    "lethal": {
+      "skillId": 4201005,
+      "damage": [120, 120, 120, 120, 120, 120],
+      "rolls": [0, 0, 0, 0, 0, 0],
+      "initial": 210,
+      "boss": false,
+      "active": true,
+      "stale": false,
+      "draws": 6,
+      "lethal": 2,
+      "initialStates": ["waiting", "waiting", "waiting", "waiting", "waiting", "waiting"],
+      "ground": [
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120]
+      ],
+      "first": 30,
+      "land": 1050
+    },
+    "boss": {
+      "skillId": 4201005,
+      "damage": [120, 120, 120, 120, 120, 120],
+      "rolls": [0, 0, 0, 0, 0, 0],
+      "initial": 10000,
+      "boss": true,
+      "active": true,
+      "stale": false,
+      "draws": 6,
+      "lethal": null,
+      "initialStates": ["waiting", "waiting", "waiting", "waiting", "waiting", "waiting"],
+      "ground": [
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120],
+        [50, 120]
+      ],
+      "first": 30,
+      "land": 1050
+    },
+    "bomb": {
+      "skillId": 4211006,
+      "damage": [120, 120, 120, 120, 120, 120],
+      "rolls": [],
+      "initial": 10000,
+      "boss": false,
+      "active": true,
+      "stale": false,
+      "draws": 0,
+      "lethal": null,
+      "initialStates": [],
+      "ground": [],
+      "first": null,
+      "land": null
+    },
+    "off": {
+      "skillId": 4201005,
+      "damage": [120, 120, 120, 120, 120, 120],
+      "rolls": [],
+      "initial": 10000,
+      "boss": false,
+      "active": false,
+      "stale": false,
+      "draws": 0,
+      "lethal": null,
+      "initialStates": [],
+      "ground": [],
+      "first": null,
+      "land": null
+    },
+    "stale": {
+      "skillId": 4201005,
+      "damage": [120, 120, 120, 120, 120, 120],
+      "rolls": [],
+      "initial": 10000,
+      "boss": false,
+      "active": true,
+      "stale": true,
+      "draws": 0,
+      "lethal": null,
+      "initialStates": [],
+      "ground": [],
+      "first": null,
+      "land": null
+    }
+  },
+  "buff": {
+    "spec": {
+      "family": "pickpocket",
+      "values": {"pickpocket": 4211003}
+    },
+    "calls": [
+      ["alert4", 4211003],
+      ["alert4", 4211003],
+      ["alert4", 4211003]
+    ],
+    "sampled": [
+      [180000, 4211003, 15, 1],
+      [168750, 4211003, 15, 1],
+      [168749, 4211003, 14, 1],
+      [11250, 4211003, 1, 1],
+      [1, 4211003, 0, 1],
+      [0, 0, 0, 0]
+    ],
+    "cancel": true,
+    "death": 0
+  },
+  "twentyNoMob": {
+    "error": null,
+    "order": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 80, 108, false, -1],
+      ["hit/1", 80, 108, false, -1],
+      ["hit/2", 80, 108, false, -1],
+      ["hit/3", 80, 108, false, -1],
+      ["hit/4", 80, 108, false, -1],
+      ["hit/5", 80, 108, false, -1],
+      ["hit/6", 80, 108, false, -1],
+      ["hit/7", 80, 108, false, -1],
+      ["hit/8", 80, 108, false, -1],
+      ["hit/0", 80, 108, false, -1],
+      ["hit/1", 80, 108, false, -1],
+      ["hit/2", 80, 108, false, -1],
+      ["hit/3", 80, 108, false, -1],
+      ["hit/4", 80, 108, false, -1],
+      ["hit/5", 80, 108, false, -1],
+      ["hit/6", 80, 108, false, -1],
+      ["hit/7", 80, 108, false, -1],
+      ["hit/8", 80, 108, false, -1],
+      ["hit/0", 80, 108, false, -1],
+      ["hit/1", 80, 108, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [],
+    "modelOrder": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+  },
+  "moveOut": {
+    "error": null,
+    "order": [1],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 80, 108, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [],
+    "modelOrder": [1]
+  },
+  "moveIn": {
+    "error": null,
+    "order": [1],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 80, 108, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [
+      {"id": 1, "count": 1}
+    ],
+    "modelOrder": [1]
+  },
+  "order": {
+    "openms": [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2],
+    "model062": [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+  },
+  "zero": {
+    "error": null,
+    "order": [1, 2, 3, 4],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 40, 108, false, -1],
+      ["hit/1", 100, 108, false, -1],
+      ["hit/2", 160, 105, false, -1],
+      ["hit/3", 220, 105, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [],
+    "modelOrder": [1, 2, 3, 4]
+  },
+  "one": {
+    "error": null,
+    "order": [1, 2, 3, 4],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 40, 108, false, -1],
+      ["hit/1", 100, 108, false, -1],
+      ["hit/2", 160, 105, false, -1],
+      ["hit/3", 220, 105, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [
+      {"id": 1, "count": 1}
+    ],
+    "modelOrder": [1, 2, 3, 4]
+  },
+  "many": {
+    "error": null,
+    "order": [1, 2, 3, 4],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 40, 108, false, -1],
+      ["hit/1", 100, 108, false, -1],
+      ["hit/2", 160, 105, false, -1],
+      ["hit/3", 220, 105, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [
+      {"id": 1, "count": 1},
+      {"id": 2, "count": 1},
+      {"id": 3, "count": 1}
+    ],
+    "modelOrder": [1, 2, 3, 4]
+  },
+  "turnLeft": {
+    "error": null,
+    "order": [1, 2, 3, 4],
+    "remaining": [],
+    "positions": [
+      ["hit/0", -40, 108, false, -1],
+      ["hit/1", -100, 108, false, -1],
+      ["hit/2", -160, 105, false, -1],
+      ["hit/3", -220, 105, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [
+      {"id": 1, "count": 1}
+    ],
+    "modelOrder": [1, 2, 3, 4]
+  },
+  "despawn": {
+    "error": null,
+    "order": [1, 2, 3, 4],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 40, 108, false, -1],
+      ["hit/1", 100, 108, false, -1],
+      ["hit/2", 160, 105, false, -1],
+      ["hit/3", 220, 105, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [],
+    "modelOrder": [1, 2, 3, 4]
+  },
+  "overload": {
+    "error": "Meso Explosion visual slots are busy",
+    "order": [1, 2, 3, 4],
+    "remaining": [1, 2, 3, 4],
+    "positions": [],
+    "events": [],
+    "resolved": [],
+    "modelOrder": [1, 2, 3, 4]
+  },
+  "ownership": {
+    "error": null,
+    "order": [1, 6],
+    "remaining": [2, 3, 4, 5],
+    "positions": [
+      ["hit/0", 30, 108, false, -1],
+      ["hit/1", 80, 108, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [
+      {"id": 1, "count": 2}
+    ],
+    "modelOrder": [6]
+  },
+  "air": {
+    "error": "No loose mesos are available in the explosion rectangle",
+    "order": [],
+    "remaining": [1],
+    "positions": [],
+    "events": [],
+    "resolved": [],
+    "modelOrder": []
+  },
+  "bounds": {
+    "error": null,
+    "order": [2, 3, 4, 6, 7, 8, 9],
+    "remaining": [1, 5, 10, 11, 12, 13],
+    "positions": [
+      ["hit/0", 0, 108, false, -1],
+      ["hit/1", 299, 108, false, -1],
+      ["hit/2", 300, 108, false, -1],
+      ["hit/3", 10, -12, false, -1],
+      ["hit/4", 10, -1, false, -1],
+      ["hit/5", 10, 0, false, -1],
+      ["hit/6", 10, 158, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [],
+    "modelOrder": [2, 3, 8, 9, 10, 11]
+  },
+  "touch": {
+    "error": null,
+    "order": [1],
+    "remaining": [],
+    "positions": [
+      ["hit/0", 80, 108, false, -1]
+    ],
+    "events": ["Hit", "begin", "Use", "draw-Use"],
+    "resolved": [
+      {"id": 2, "count": 1},
+      {"id": 4, "count": 1}
+    ],
+    "modelOrder": [1]
+  },
+  "poses": {
+    "alert4": {"raw": 900, "duration": 900, "ratioMs": 600, "first20": 900},
+    "prone2": {"raw": 1000, "duration": 874, "ratioMs": 611, "first20": 880}
+  },
+  "openmsPercent": 1000,
+  "openmsDelays": [0, 120, 240, 360, 480, 600, 720, 840, 960, 1080, 1200, 1320, 1440, 1560, 1680],
+  "grouping": [
+    {
+      "n": 1,
+      "lines": [1],
+      "offsetsMs": [0]
+    },
+    {
+      "n": 4,
+      "lines": [1, 2, 3, 4],
+      "offsetsMs": [0, 120, 240, 360]
+    },
+    {
+      "n": 5,
+      "lines": [1, 2, 3, 4, 5],
+      "offsetsMs": [0, 120, 240, 360, 480]
+    },
+    {
+      "n": 6,
+      "lines": [7, 2, 3, 4, 5],
+      "offsetsMs": [0, 120, 240, 360, 480]
+    },
+    {
+      "n": 12,
+      "lines": [18, 21, 11, 13, 15],
+      "offsetsMs": [0, 120, 240, 360, 480]
+    },
+    {
+      "n": 15,
+      "lines": [18, 21, 24, 27, 30],
+      "offsetsMs": [0, 120, 240, 360, 480]
+    }
+  ],
+  "hitGate": [
+    {
+      "gap": 0,
+      "starts": [0]
+    },
+    {
+      "gap": 89,
+      "starts": [0]
+    },
+    {
+      "gap": 90,
+      "starts": [0, 90]
+    },
+    {
+      "gap": 91,
+      "starts": [0, 91]
+    }
+  ],
+  "soundBatch": [0, 90, 180]
+}

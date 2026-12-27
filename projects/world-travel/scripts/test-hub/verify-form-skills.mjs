@@ -1,5 +1,6 @@
 /** Exercise the installed content through the same decoders and attack transactions as the game. */
 import assert from 'node:assert/strict';
+import {createDropField,spawnDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {mapAttackTargetViews} from '../../systems/adventure-map/combat/map-attack-runtime.mjs';
 import {contactWorldRect} from '../../systems/adventure-map/combat/contact/contact-geometry.mjs';
 import {areaRoll} from '../../../../src/simulation/skills/area-status.mjs';
@@ -340,15 +341,54 @@ function verifyPreset({plan, avatar}, base, map, field) {
     }
     const runtime = createMapRuntime(map, createMapInstanceAllocator(), {skillSeed:1,
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
-      attackRngState:createAttackRandomSequence(Array(64).fill(42))});
+      attackRngState:createAttackRandomSequence(Array(64).fill(id==='4211006' ? 200 : 42))});
     const placement = map.placements[0];
     const movement = createMovementState({worldX:placement.worldX-(id === '4201005' ? 50 : 100),worldY:placement.worldY+1,
       facing:'right',segments:field.footholdCollisionPlan.segments});
-    const host = createWorldTravelLogicalHost({runtime,fieldPlan:{...field,mobPlan:map},movement,skillPlan:plan,
+    const source={x:placement.worldX,y:placement.worldY};
+    const initialDrops=id==='4211006' ? spawnDrops(createDropField(),[],{source,
+      items:Array(15).fill({art:'09000001',mode:2,ground:{...source,layer:0,platform:0}})}) : undefined;
+    const host = createWorldTravelLogicalHost({runtime,fieldPlan:{...field,mobPlan:map},movement,skillPlan:plan,initialDrops,
       avatar,visuals,contentPlan:attacks,resultRandom:createContactRandomSequence({id:'result',words:Array(1000).fill(200)}),
       jitterRandom:createContactRandom({id:'jitter',seed:7})});
     try {
+      if (id==='4201005' && plan.pickpocket) {
+        assert.equal(host.admit({button:'north'}),true);
+        for (let i=0;i<9;i++) host.prepareTicks(5).commit();
+      }
       assert.equal(host.admit({button}),true,id);
+      if (id === '4211006') {
+        assert.equal(host.inspect().body.pickpocketMs,180000);
+        assert.equal(host.inspect().attack.state.cast,null);
+        assert.equal(host.admit({button}),false);
+        for (let i=0;i<9;i++) host.prepareTicks(5).commit();
+        assert.equal(host.inspect().body.pickpocketMs,179100);
+        assert.equal(host.admit({button,repeat:true}),false);
+        assert.equal(host.admit({button}),true);
+        assert.equal(host.inspect().body.pickpocketMs,0);
+        assert.ok(host.inspect().drops.items.every(d=>d.state==='reserved'));
+        const advance = ticks => {
+          while (ticks>0) {host.prepareTicks(Math.min(8,ticks)).commit(); ticks-=8;}
+        };
+        advance(30);
+        assert.equal(host.inspect().attack.feedback.numbers.length,0);
+        advance(1);
+        const {feedback} = host.inspect().attack;
+        assert.deepEqual(feedback.numbers.slice(0,5).map(row=>row.ageMs),[0,-120,-240,-360,-480]);
+        assert.deepEqual(feedback.numbers.slice(0,5).map(row=>row.outcome.amount),[600,600,600,600,600]);
+        assert.equal(feedback.numbers[0].outcome.raw.length,15);
+        createAttackFeedbackProjection(attacks).project(feedback,runtime);
+        advance(2);
+        assert.ok(host.inspect().drops.items.every(d=>d.state==='exploding'));
+        advance(26);
+        assert.equal(host.inspect().drops.items.length,0);
+        assert.equal(host.inspect().attack.state.cast,null);
+        assert.equal(host.admit({button}),true);
+        advance(45);
+        assert.equal(host.admit({button}),true);
+        assert.equal(host.inspect().body.activeCast,null);
+        continue;
+      }
       if (id === '4211002') {
         assert.equal(host.inspect().movement.worldX,movement.worldX+200);
         assert.equal(host.inspect().attack.state.cast.selection.originX,movement.worldX);
@@ -365,7 +405,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.equal(host.admit({button,repeat:true}),false);
         assert.equal(host.admit({button}),true);
         assert.equal(host.inspect().body.darkSightMs,0);
-        assert.equal(host.admit({button:'north'}),false);
+        assert.equal(host.admit({button:'north'}),true);
         continue;
       }
       if (attacks.skills[id].summon) {
@@ -404,6 +444,11 @@ function verifyPreset({plan, avatar}, base, map, field) {
         tick.commit();
         if (id === '4201005' && i === 1) {
           const {feedback} = host.inspect().attack;
+          if (plan.pickpocket) {
+            const {items} = host.inspect().drops;
+            assert.ok(items.length>0 && items.length<=6);
+            assert.ok(items.every(d=>d.state==='waiting' && d.appear===items[0].appear));
+          }
           assert.deepEqual(feedback.numbers.map(row=>row.ageMs),[0,-120,-240,-360,-480,-600]);
           assert.deepEqual(feedback.hits.map(row=>row.variant),[0,1,2,0,1,2]);
           const {nodes} = createAttackFeedbackProjection(attacks).project(feedback,runtime);

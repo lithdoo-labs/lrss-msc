@@ -76,6 +76,8 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
       assert.deepEqual(fields.get(mapId).mobPlan[key],fields.get(reference).mobPlan[key],mapId+' combat envelope '+key);
   }
   const manifests = await verifyFormSkills(payload);
+  const drops = payload.content.find(e=>e.namespace==='struct.AdventureDropPlan');
+  const dropImages = drops ? render(decode(drops).clips) : new Set();
   if (manifests) frames(manifests.previous);
   const players = {}, roles = {};
   const peaks = {scene:{}, manifest:{}, single:{}, skill:{}};
@@ -123,11 +125,12 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
   for(const f of fields.values()){
     const children = f.root.children.filter(n => n.key !== 'player:adventure');
     const whole = render({...f, root:{...f.root, children}});
+    for (const key of dropImages) whole.add(key);
     const npc = new Set(f.npcPlan.resourceManifest.map(checked));
     for (const r of f.mobPlan.preparedImages) whole.add(checked(r));
     for (const key of whole) assert.ok(!owned.has(key), 'shared player/scene dependency ' + key);
     const skill = new Set(skills(f.mobPlan).map(checked));
-    const active = new Set(skill), hits = new Map([['none',new Set()]]);
+    const active = union(skill,dropImages), hits = new Map([['none',new Set()]]);
     for (const {kinds} of ordinaryMapEnvelope(f).sources) {
       for (const clip of [...kinds.effect,...kinds.ball]) for (const key of frames(clip.frames)) active.add(key);
       for (const clip of kinds.hit) {

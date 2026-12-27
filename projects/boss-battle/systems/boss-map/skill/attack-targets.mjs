@@ -1,4 +1,5 @@
 import {rayDistance} from '../../../../../src/simulation/skills/ray.mjs';
+import {MESO_BOMB,bombDamage} from '../../../../../src/simulation/skills/meso-skills.mjs';
 
 // The map owner supplies immutable receiver snapshots and a pure damage evaluator.
 // Selection and requests must not publish damage before the scene update commits.
@@ -42,11 +43,14 @@ export function lockTargets(request, receivers) {
 
 export function resolveTargets(request, receivers, evaluate, locked = lockTargets(request, receivers)) {
   const current = new Map(receivers.map(t => [t.key,t]));
-  return locked.flatMap(({key,distance,spawnedAt},targetIndex) => {
+  return locked.flatMap(({key,distance,spawnedAt,mask},targetIndex) => {
     const target = current.get(key);
     if (!target?.active || target.spawnedAt !== spawnedAt || !target.alive || target.invincible || target.fault ||
         (target.allowedSkills?.length && !target.allowedSkills.includes(request.id))) return [];
-    const damage = Array.from({length: request.lines}, (_, line) => evaluate(request, target, line));
+    const draw = line => evaluate(request,target,line);
+    const damage = request.id === MESO_BOMB ? bombDamage(mask,draw)
+      : Array.from({length:request.lines},(_,line)=>draw(line));
+    if (!damage.length) return [];
     if (!damage.every(value => Number.isSafeInteger(value) && value >= 0)) throw new TypeError('Invalid damage line');
     const hit = damage.some(value => value > 0);
     const canPush = request.id === '1321003' && hit && !target.boss && !target.stationary;

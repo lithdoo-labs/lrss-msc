@@ -1,4 +1,6 @@
 import {createFeedbackSlots} from '../../../../src/presentation/projection/feedback-slots.mjs';
+import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
+import {projectDrops, dropVolume} from '../../../../src/presentation/projection/field-drops.mjs';
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {summonTrack, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
@@ -15,7 +17,7 @@ import {collectSounds} from './presentation/audio/combat-audio.mjs';
 import {combatBusiness} from './combat/map-combat-phases.mjs';
 import {attackBusiness} from './combat/player/player-attack-runtime.mjs';
 import {unpackField} from './map/field-record.mjs';
-import {prepareActorTicks} from './avatar/actor-tick.mjs';
+import {prepareActorTicks,earnDrops} from './avatar/actor-tick.mjs';
 import {installBodyCarrier} from './avatar/body-carrier.mjs';
 import {decimalAttr} from './presentation/render-attribute.mjs';
 import { portalExecutionWrites } from './portal/logic/portal-execution-writes.mjs';
@@ -240,6 +242,7 @@ export default defineSubsystem((scope) => ({
     let cameraY = null;
     let movementIntent = movementIntentFromHeld([]);
     let jumpLatch = false;
+    let drops, dropPlan, pickupPressed = false, northPressed = false;
       let avatarAction = null;
       let presentation = installBodyCarrier(lrss,createPresentationState(0));
       let skillPlan = null, loadouts;
@@ -252,6 +255,7 @@ export default defineSubsystem((scope) => ({
       wallClockLast = performance.now();
       simAccumulatorMs = 0;
       jumpLatch = false;
+      pickupPressed = northPressed = false;
       movementIntent = movementIntentFromHeldForState(heldButtons);
     });
     let currentRankCapacity = 4;
@@ -274,6 +278,7 @@ export default defineSubsystem((scope) => ({
             repeatButton = repeatBody = null;
             movementIntent = movementIntentFromHeld([]);
             jumpLatch = false;
+            pickupPressed = northPressed = false;
             simAccumulatorMs = 0;
             wallClockLast = performance.now();
           },
@@ -355,8 +360,10 @@ export default defineSubsystem((scope) => ({
         if (menu) {
           loadouts = await loadTravelLoadouts(scope.content ?? scope, frame.signal, avatarTemplate, skillPlan);
           skillPlan = loadouts.brawler.plan;
+          dropPlan = (await scope.content.record('adventure','struct.AdventureDropPlan','default',{signal:frame.signal})).value;
         }
       }
+      drops = enterDropField(dropPlan,activePlan.mapId,footholdCollisionPlan.segments);
       const avatarAttrs = projectAvatarLocomotionAttrs(fieldState);
       avatarAction = avatarAttrs.action;
       contactRuntime = createContactRuntime({sceneEpoch});
@@ -444,7 +451,7 @@ export default defineSubsystem((scope) => ({
 
       // Build a complete candidate without installing render caches or player authority.
       const stagePresentation = (nextField = fieldState, contactState = contactRuntime.state, camera = {cameraX:Number(cameraX),cameraY:Number(cameraY)}, outgoing = attackOwner?.feedback, attackRuntime = lrss.maps?.active.runtime, ordinaryFeedback = lrss.combat?.ordinary,
-        {playerPresentation=presentation,prepareMobRender=lrss.maps?.prepareRender,relayout=false,slow=lrss.combat?.slow,stun=lrss.combat?.stun,seal=lrss.combat?.seal,playerEffects=lrss.combat?.playerEffects ?? [],clock=transportMs}={}) => {
+        {playerPresentation=presentation,prepareMobRender=lrss.maps?.prepareRender,relayout=false,slow=lrss.combat?.slow,stun=lrss.combat?.stun,seal=lrss.combat?.seal,playerEffects=lrss.combat?.playerEffects ?? [],clock=transportMs,dropField=drops}={}) => {
         const selection = contactBodySelection(contactState,playerPresentation,nextField,avatarTemplate,skillPlan);
         const {phase,bodyAttrs,hostAttrs} = selection;
         const numberTicket = numberProjection.prepare(contactState.numbers);
@@ -483,8 +490,12 @@ export default defineSubsystem((scope) => ({
           projectControlFeedback(slot,attackRuntime.combatContext,body.key,contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,nextField.player));
         effects.push(...skillEffects.map(entry => entry.node));
         const feedback = prepareFeedback([...numbers.nodes,...attack.nodes], [...numbers.dynamics,...attack.dynamics]);
+        const loose = dropField.items.length && projectDrops(dropField,dropPlan.clips,sceneEpoch,nextField.player,
+          contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,loadouts?.['chief-bandit']?.plan.blasts);
+        if (loose) effects.push(...loose.nodes);
         const transient = [player,...effects,...feedback.nodes,...ordinary.nodes];
-        const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...ordinary.effects,...skillEffects.map(entry => entry.effect)],feedback.dynamics,attackRuntime,mobViewBounds(camera, logicalViewport));
+        const dynamics = loose ? [...feedback.dynamics,...loose.dynamics] : feedback.dynamics;
+        const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...ordinary.effects,...skillEffects.map(entry => entry.effect)],dynamics,attackRuntime,mobViewBounds(camera, logicalViewport));
         let children, capacity;
         if (renderCandidate && renderCandidate.ranks === committedRanks) {
           // Same membership and depth. Update only live body/effect slots.
@@ -499,7 +510,7 @@ export default defineSubsystem((scope) => ({
             && child.tag!=='ms-effect' && child.tag!=='ms-damage-number');
           const assembled = [...statics,...transient,...(renderCandidate?.births ?? [])];
           const ranked = renderCandidate ? Object.entries(renderCandidate.ranks.ranks).map(([key,rank])=>({key,rank}))
-            : playerStackRankPlan(assembled,nextField.player,phase.effects,currentRankCapacity,numbers.dynamics);
+            : playerStackRankPlan(assembled,nextField.player,phase.effects,currentRankCapacity,dynamics);
           capacity = renderCandidate?.ranks.capacity ?? ranked.capacity;
           const byKey = new Map(assembled.map(child=>[child.key,child]));
           const rankedChildren = new Map(ranked.map(({key,rank})=>{
@@ -571,6 +582,7 @@ export default defineSubsystem((scope) => ({
           throw error;
         }
         installBodyCarrier(lrss, next);
+        menu?.status(plan.pickpocket,next.pickpocketMs);
         contactRuntime.bodyChanged();
         attackOwner = lrss.combat.attack;
         repeatButton = repeatBody = null;
@@ -585,9 +597,19 @@ export default defineSubsystem((scope) => ({
         locomotion:fieldState.player.locomotion,ropeLadder:fieldState.movement?.ropeContact?.l===1,
         avatarAction:projectAvatarLocomotionAttrs(fieldState).action,skillAction:null});
 
+      function advanceDrops(previous, player, pickup, cues) {
+        if (!previous.items.length) return previous;
+        const next = stepDrops(previous,BUSINESS_TICK_MS,{player,pickup});
+        if (sound) for (const event of next.events)
+          cues.push(event.clip === 'hit4211006' ? sound.cue('skill','player',event.clip,event.id)
+            : sound.cue('game','drops',event.clip,event.id,dropVolume(event,player)));
+        return next.field;
+      }
+
       let retryingCombatPublication = false;
       const runCombatTicks = (count) => {
         const cues = [];
+        let nextDrops = drops, pickup = pickupPressed;
         let portalDecision=null;
         const gate=automaticPortalGate.fork();
         let clock=transportMs;
@@ -597,6 +619,9 @@ export default defineSubsystem((scope) => ({
           ordinaryPrepared:sceneGate.ready&&ordinaryPlan!==null,travelPending:field=>field.portalTravel?.phase==='preparing',
           avatar:avatarTemplate,skillPlan,visuals:contactVisuals,
           afterTick(result,{body,field,movement,stunned,runtime}){
+            nextDrops = advanceDrops(nextDrops,field.player,pickup,cues);
+            nextDrops = earnDrops(nextDrops,footholdCollisionPlan.segments,body,skillPlan,combatBusiness(result)?.outgoing);
+            pickup = false;
             if (sound) collectSounds(cues, sound, runtime, field.player, {
               outgoing: combatBusiness(result)?.outgoing, numbers: result.attack.feedback.numbers,
               incoming: result.outcome, starts: result.source.starts, skills: true,
@@ -618,7 +643,7 @@ export default defineSubsystem((scope) => ({
         nextField=view.fieldState;
         const relayout=logicalViewport && (logicalViewport.width!==projectedViewportWidth || logicalViewport.height!==projectedViewportHeight);
         const staged=stagePresentation(nextField,ticket.state,view.camera,ticket.attack.feedback,ticket.runtime,ticket.ordinary,
-          {clock,playerPresentation:nextPresentation,prepareMobRender:ticket.prepareRender,relayout,slow:ticket.slow,stun:ticket.stun,seal:ticket.seal,playerEffects:ticket.playerEffects});
+          {clock,playerPresentation:nextPresentation,prepareMobRender:ticket.prepareRender,relayout,slow:ticket.slow,stun:ticket.stun,seal:ticket.seal,playerEffects:ticket.playerEffects,dropField:nextDrops});
         let rejected=false;
         try {
           ticket.publish(()=>{
@@ -639,11 +664,14 @@ export default defineSubsystem((scope) => ({
         retryingCombatPublication=false;
         transportMs=clock;
         staged.commit();
+        drops = nextDrops;
+        pickupPressed = pickup;
         fieldState=nextField;lrss.movement=nextMovement;presentation=installBodyCarrier(lrss,nextPresentation);jumpLatch=jump;
         attackOwner=lrss.combat.attack;eventSequence=lrss.combat.eventSequence;automaticPortalGate=gate;
         cameraX=staged.root.attrs['camera-x'];cameraY=staged.root.attrs['camera-y'];
         if(relayout){projectedViewportWidth=logicalViewport.width;projectedViewportHeight=logicalViewport.height;}
         emitSounds(domain, cues);
+        menu?.status(skillPlan.pickpocket,presentation.pickpocketMs);
         if(portalDecision){
           if(portalDecision.type==='same-map'){
             simAccumulatorMs+=(count-ticket.executed)*BUSINESS_TICK_MS;
@@ -657,6 +685,18 @@ export default defineSubsystem((scope) => ({
         if (lrss.combat) {
           // Retry on a simulation boundary, never via browser key-repeat or a recursive wall clock.
           while (count > 0) {
+            // West and North can arrive in either order within the same tick.
+            if (northPressed) {
+              runCombatTicks(1);
+              count--;
+              if (retryingCombatPublication || !transition.playable || fieldState.portalTravel?.phase === 'preparing') {
+                simAccumulatorMs += count*BUSINESS_TICK_MS;
+                return;
+              }
+              northPressed = false;
+              admitAvatarSkill({action:'down',button:'north'},true);
+              continue;
+            }
             if (repeatBody !== presentation.activeBody.key || !heldButtons.includes(repeatButton)) repeatButton = null;
             if (!repeatButton) return runCombatTicks(count);
             if (!presentation.activeCast) admitAvatarSkill({action:'down',button:repeatButton},true);
@@ -715,6 +755,8 @@ export default defineSubsystem((scope) => ({
           if (presentation.activeBody.key!==previousBodyKey) writes.write('bodyChanged');
           });
           if (!presentation.activeCast?.body) poseAction = locomotionName;
+          drops = advanceDrops(drops,fieldState.player,pickupPressed,cues);
+          pickupPressed = false;
           if (tryAutomaticPortalTravel()) {
             if (transition.playable) simAccumulatorMs += (count - index - 1) * BUSINESS_TICK_MS;
             break;
@@ -800,6 +842,8 @@ export default defineSubsystem((scope) => ({
             activePlan = next.activePlan;
             projection = next.projection;
             footholdCollisionPlan = next.footholdCollisionPlan;
+            drops = enterDropField(dropPlan,activePlan.mapId,footholdCollisionPlan.segments);
+            pickupPressed = northPressed = false;
             ropeCollisionPlan = next.ropeCollisionPlan;
             movementConfig = next.movementConfig;
             portalIndex = next.portalIndex;
@@ -927,6 +971,7 @@ export default defineSubsystem((scope) => ({
 
       const skillAdmissionHost={
         onWallClock,publishPresentation,transition,
+        get drops(){ return drops; },
         get movement(){ return lrss.movement; }, get intent(){ return movementIntent; },
         land({movement, readyAt}, skillId) {
           const prior = {movement:lrss.movement, fieldState, effects:presentation.effects, serial:presentation.effectSerial};
@@ -958,11 +1003,11 @@ export default defineSubsystem((scope) => ({
         get runtime(){return lrss.maps?.active.runtime;},
         get contactRuntime(){return contactRuntime;},
         get attackOwner(){return attackOwner;},set attackOwner(value){attackOwner=value;},
-        withWrites(work, landing){
+        withWrites(work, landing, reserved){
           const writes = avatarSkillWrites(skillAdmissionHost);
           if (!skillPlan?.darkSight) return lrss.withAvatarWrites(writes,work);
           // Publish the old-position lock, new position and cast as one change.
-          const prior = {presentation,fieldState,movement:lrss.movement};
+          const prior = {presentation,fieldState,drops,movement:lrss.movement};
           presentation = forkPresentation(presentation);
           let commitAttack;
           const admit = writes.admitAttack;
@@ -976,6 +1021,7 @@ export default defineSubsystem((scope) => ({
             commitAttack = () => {attackOwner=prepared();};
           };
           writes.publish = () => {
+            if (reserved) drops = reserved;
             if (landing) {
               lrss.movement = landing;
               fieldState = applyMovementToFieldState(fieldState,landing);
@@ -988,7 +1034,7 @@ export default defineSubsystem((scope) => ({
             if (landing) jumpLatch = false;
             installBodyCarrier(lrss,presentation);
           } catch (error) {
-            ({presentation,fieldState}=prior);
+            ({presentation,fieldState,drops}=prior);
             lrss.movement=prior.movement;
             throw error;
           }
@@ -1018,6 +1064,20 @@ export default defineSubsystem((scope) => ({
             if (skillPlan?.forms?.super && (event.button === 'east' || event.button === 'north')
               && heldButtons.includes('east') && heldButtons.includes('north')) return;
             if (!transition.playable) return;
+            if (skillPlan?.pickpocket && event.button === 'north') {
+              if (event.action === 'down' && !event.repeat && sceneGate.ready && !presentation.activeCast &&
+                  fieldState.portalTravel?.phase !== 'preparing' && !lrss.combat?.stun && !lrss.combat?.seal) {
+                repeatButton = null;
+                northPressed = true;
+              }
+              return;
+            }
+            // Only the full Travel configuration reserves West. Older form fixtures own this key.
+            if (dropPlan && event.button === 'west') {
+              if (event.action === 'down' && !event.repeat && sceneGate.ready && fieldState.portalTravel?.phase !== 'preparing')
+                pickupPressed = true;
+              return;
+            }
             if (admitAvatarSkill(event)) {
               if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
                 repeatBody = presentation.activeBody.key;

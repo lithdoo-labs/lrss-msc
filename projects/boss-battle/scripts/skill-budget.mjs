@@ -27,16 +27,17 @@ export function auditSkills(content) {
     const players = {};
     for (const [role, preset] of Object.entries(roles)) {
       for (const count of ship ? BALROG_COUNTS : [null]) {
-        const f = ship ? configureEncounter(field, {loadout:role, balrogCount:count}) : field;
+        const f = configureEncounter(field, {loadout:role, balrogCount:count});
         const effects = f.root.children.filter(n => n.tag === 'ms-effect');
         const active = preset ? [effects.filter(n => !n.key.startsWith('use:')), preset.set] : effects;
-        const resident = render([active, f.boss?.glyphs, f.boss?.incomingGlyphs]);
+        const resident = render([active, f.boss?.glyphs, f.boss?.incomingGlyphs, f.drops?.clips]);
         const witness = {map:f.mapId, role, count};
         if (ship) {
           const actual = f.boss.numbers.length;
-          const expected = Math.min(field.boss.numbers.length, Math.max(count*f.boss.linesPerSlot, role === 'brawler' ? 5 : role === 'chief-bandit' ? 6 : 0));
+          const expected = role==='chief-bandit' ? 12+5*Math.min(6,count)
+            : Math.min(field.boss.numbers.length, Math.max(count*f.boss.linesPerSlot, role === 'brawler' ? 5 : 0));
           assert.equal(actual, expected);
-          assert.equal(f.root.children.filter(n => field.boss.numbers.includes(n.key)).length, actual);
+          assert.equal(f.root.children.filter(n => f.boss.numbers.includes(n.key)).length, actual);
           (shipSlots[role] ??= {})[count] = actual;
         }
         if (f.mapId === '910000000') {

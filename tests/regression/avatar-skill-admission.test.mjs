@@ -84,7 +84,7 @@ function world(reference,options={}) {
   handler.combat=combat;
   if(!options.noMap){handler.maps={active:{map},prepare(){},close(){}};
     handler.prepareArrival(map,{worldX:0,worldY:0,velocityX:0,velocityY:0}).install();}
-  const sandbox={...deps,...ports,sound:null,lrss:handler,transition:{playable:true}};
+  const sandbox={...deps,...ports,sound:null,drops:undefined,lrss:handler,transition:{playable:true}};
   for(const key of Object.keys(state))Object.defineProperty(sandbox,key,{get:()=>state[key],set:value=>{state[key]=value;},enumerable:true});
   const run=reference
     ? runInNewContext('(event)=>{'+baselineCode.replaceAll('return;','return true;')+'return false;}',sandbox)

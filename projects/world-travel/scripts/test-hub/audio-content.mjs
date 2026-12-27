@@ -102,7 +102,7 @@ export async function verifyAudio(payload, gameRoot) {
   assert.equal(plan.formatVersion, 1);
   assert.deepEqual(Object.keys(plan.maps).sort(), fields.filter(e => e.key !== 'bootstrap').map(e => e.key.slice(3)).sort());
   const music = new Set(Object.values(plan.maps));
-  const used = new Set([...music, ...Object.values(plan.skills), ...Object.values(plan.mobs).flatMap(Object.values)]);
+  const used = new Set([...music, ...Object.values(plan.skills), ...Object.values(plan.drops ?? {}), ...Object.values(plan.mobs).flatMap(Object.values)]);
   assert.deepEqual(new Set(Object.keys(plan.resources)), used);
   const entries = new Map(sounds.map(e => [e.key, e]));
   assert.equal(entries.size, sounds.length);

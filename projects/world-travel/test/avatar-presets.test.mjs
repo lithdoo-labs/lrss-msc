@@ -123,7 +123,8 @@ test('Travel panel and subsystem build independently and preview all six outfits
     await checkPreview('stand1', 4);
   }
   await panel.locator('.next').first().click();
-  await checkPreview('stand1', 3);
+  await checkPreview('stand1', 4);
+  assert.match(await panel.locator('.skill[title*="敛财"]').getAttribute('title'),/金钱炸弹/);
   await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);
   await panel.locator('.next').first().click();
@@ -155,31 +156,39 @@ async function installedRoles() {
   return loadTravelLoadouts(content, null, avatar, base);
 }
 
-test('Travel keeps the dagger release times, leaves North unused and blocks attacks while hidden', async () => {
+test('Travel keeps dagger release times, toggles Pickpocket and blocks attacks while hidden', async () => {
   const {plan} = (await installedRoles())['chief-bandit'];
   const menu = installedPreview['chief-bandit'];
   assert.deepEqual(menu,preview['chief-bandit']);
   assert.equal(menu.parts.weapon,1332027);
-  assert.deepEqual(menu.forms.normal.bindings,{leftBumper:'4211002',rightBumper:'4201005',north:null,east:'4001003'});
-  assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,30,30]);
+  assert.deepEqual(menu.forms.normal.bindings,{leftBumper:'4211002',rightBumper:'4201005',north:'4211006',east:'4001003'});
+  assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,20,30,30,30]);
+  assert.deepEqual(plan.attacks['4211006'].nodeTimesMs,[611]);
+  assert.equal(plan.blasts.length,9);
   assert.deepEqual(plan.attacks['4211002'].nodeTimesMs,[525]);
   assert.deepEqual(plan.attacks['4211002'].stun,{chance:80,durationMs:4000});
   assert.deepEqual(plan.attacks['4201005'].nodeTimesMs,[315]);
   assert.equal(plan.attacks['4201005'].lines,6);
   const body = createBodyActionState();
   const press = (button, locomotion='stand', fieldLimit=0) => admitSkill(body,{plan,button,locomotion,fieldLimit,facing:'right'});
-  assert.equal(press('north').accepted,false);
+  assert.equal(press('north').kind,'pickpocket');
   assert.equal(press('leftBumper','stand',2).code,'field-limit');
   for (const pose of ['jump','fall']) {
     assert.equal(press('leftBumper',pose).code,'ground-only');
     assert.equal(press('rightBumper',pose).accepted,true);
   }
-  for (const button of ['leftBumper','rightBumper','east']) assert.equal(press(button,'climb').code,'climb');
+  for (const button of ['leftBumper','rightBumper','east','north']) assert.equal(press(button,'climb').code,'climb');
   applyAdmission(body,press('east'),plan);
   advanceBodyAction(body,{deltaMs:100});
   assert.equal(body.activeCast,null);
   assert.equal(body.darkSightMs,199900);
   for (const key of ['leftBumper','rightBumper']) assert.equal(press(key).code,'hidden');
+  applyAdmission(body,press('north'),plan);
+  advanceBodyAction(body,{deltaMs:900});
+  assert.equal(press('north').kind,'stopPickpocket');
+  applyAdmission(body,press('north'),plan);
+  assert.equal(body.darkSightMs,199000);
+  assert.equal(body.pickpocketMs,0);
   applyAdmission(body,press('east'),plan);
   assert.equal(body.darkSightMs,0);
   assert.equal(press('rightBumper').accepted,true);

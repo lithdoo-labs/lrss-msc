@@ -119,6 +119,7 @@ export function advancePresentation(state, { player, deltaMs = 0, climbStepMs = 
   const climbStep = Math.max(0, Math.floor(climbStepMs));
   state.elapsedMs += delta;
   if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
+  if (state.pickpocketMs > 0) state.pickpocketMs = Math.max(0,state.pickpocketMs-delta);
   const effectReady = !state.transformEffect || state.transformEffect.ready;
   const bodyReady = !state.bodyFade || state.bodyFade.ready;
   if (state.transformEffect?.ready && bodyReady) {
@@ -361,6 +362,7 @@ export function skillResourcesRenderNode(plan) {
   // Current locomotion first, then attack bodies/Use effects and the remaining poses.
   const actions = plan.forms?.super?.actions ?? plan.morph?.actions ?? {};
   const clips = [actions.stand, actions.walk, actions.jump,
+    ...(plan.blasts ?? []),
     ...Object.values(plan.transformEffects).map((effect) => effect.clip),
     actions.snatch, actions.demolition,
     ...Object.values(plan.effects).flatMap(effect=>effect.tracks?.map(t=>t.clip) ?? [effect.clip,...(effect.columns??[]).map(c=>c.clip)]), ...Object.values(actions),

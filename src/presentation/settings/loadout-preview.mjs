@@ -79,10 +79,12 @@ export function showLoadout(container, context, {actor, forms, skills}) {
     for (const [button, key] of Object.entries(buttons)) {
       const id = forms[form].bindings[button];
       if (!id || id === 'cancel') continue;
-      const {name, level, icon} = skills[id];
+      const toggle = id === '4211006' && skills['4211003'];
+      const {name, level, icon} = toggle || skills[id];
       const item = document.createElement('div');
       item.className = 'skill';
       item.title = key + ' · ' + name + ' Lv.' + level;
+      if (toggle) item.title += ' → ' + skills[id].name + ' Lv.' + skills[id].level;
       item.innerHTML = '<canvas aria-hidden="true"></canvas><kbd>' + key + '</kbd><span></span>';
       item.querySelector('span').textContent = name;
       group.append(item);

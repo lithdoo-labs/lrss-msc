@@ -1,0 +1,493 @@
+{
+  "archives": {"Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f", "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505", "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510", "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074"},
+  "parser": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "references": {"maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be", "openms": "07994de02756356e3e025e3aca9e79433898d2c8"},
+  "skills": {
+    "4211003": {
+      "root": "Skill.wz/421.img/skill/4211003",
+      "keys": ["icon", "iconMouseOver", "iconDisabled", "action", "level", "effect", "req"],
+      "text": "String.wz/Skill.img/4211003",
+      "name": "敛财术",
+      "description": "[最高等级:20]\\n攻击怪物时候让金币掉落。掉落金币数量随技能等级和伤害增加而增加。\\n必需技能 : #c金钱炸弹等级3以上#",
+      "metadata": {
+        "action": {"0": "alert4"},
+        "req": {"4211006": 3}
+      },
+      "rankText": {
+        "1": "消费MP31, 持续90秒， 攻击时以22%几率使怪物掉落金币",
+        "2": "消费MP32, 持续90秒， 攻击时以24%几率使怪物掉落金币",
+        "3": "消费MP33, 持续90秒， 攻击时以26%几率使怪物掉落金币",
+        "4": "消费MP34, 持续90秒， 攻击时以28%几率使怪物掉落金币",
+        "5": "消费MP35, 持续90秒， 攻击时以30%几率使怪物掉落金币",
+        "6": "消费MP36, 持续120秒， 攻击时以32%几率使怪物掉落金币",
+        "7": "消费MP37, 持续120秒， 攻击时以34%几率使怪物掉落金币",
+        "8": "消费MP38, 持续120秒， 攻击时以36%几率使怪物掉落金币",
+        "9": "消费MP39, 持续120秒， 攻击时以38%几率使怪物掉落金币",
+        "10": "消费MP40, 持续120秒， 攻击时以40%几率使怪物掉落金币",
+        "11": "消费MP41, 持续150秒， 攻击时以42%几率使怪物掉落金币",
+        "12": "消费MP42, 持续150秒， 攻击时以44%几率使怪物掉落金币",
+        "13": "消费MP43, 持续150秒， 攻击时以46%几率使怪物掉落金币",
+        "14": "消费MP44, 持续150秒， 攻击时以48%几率使怪物掉落金币",
+        "15": "消费MP45, 持续150秒， 攻击时以50%几率使怪物掉落金币",
+        "16": "消费MP46, 持续180秒， 攻击时以52%几率使怪物掉落金币",
+        "17": "消费MP47, 持续180秒， 攻击时以54%几率使怪物掉落金币",
+        "18": "消费MP48, 持续180秒， 攻击时以56%几率使怪物掉落金币",
+        "19": "消费MP49, 持续180秒， 攻击时以58%几率使怪物掉落金币",
+        "20": "消费MP50, 持续180秒， 攻击时以60%几率使怪物掉落金币"
+      },
+      "levels": {
+        "1": {"hs": "h1", "mpCon": 31, "time": 90, "x": 105, "prop": 22},
+        "2": {"hs": "h2", "mpCon": 32, "time": 90, "x": 110, "prop": 24},
+        "3": {"hs": "h3", "mpCon": 33, "time": 90, "x": 115, "prop": 26},
+        "4": {"hs": "h4", "mpCon": 34, "time": 90, "x": 120, "prop": 28},
+        "5": {"hs": "h5", "mpCon": 35, "time": 90, "x": 125, "prop": 30},
+        "6": {"hs": "h6", "mpCon": 36, "time": 120, "x": 130, "prop": 32},
+        "7": {"hs": "h7", "mpCon": 37, "time": 120, "x": 135, "prop": 34},
+        "8": {"hs": "h8", "mpCon": 38, "time": 120, "x": 140, "prop": 36},
+        "9": {"hs": "h9", "mpCon": 39, "time": 120, "x": 145, "prop": 38},
+        "10": {"hs": "h10", "mpCon": 40, "time": 120, "x": 150, "prop": 40},
+        "11": {"hs": "h11", "mpCon": 41, "time": 150, "x": 155, "prop": 42},
+        "12": {"hs": "h12", "mpCon": 42, "time": 150, "x": 160, "prop": 44},
+        "13": {"hs": "h13", "mpCon": 43, "time": 150, "x": 165, "prop": 46},
+        "14": {"hs": "h14", "mpCon": 44, "time": 150, "x": 170, "prop": 48},
+        "15": {"hs": "h15", "mpCon": 45, "time": 150, "x": 175, "prop": 50},
+        "16": {"hs": "h16", "mpCon": 46, "time": 180, "x": 180, "prop": 52},
+        "17": {"hs": "h17", "mpCon": 47, "time": 180, "x": 185, "prop": 54},
+        "18": {"hs": "h18", "mpCon": 48, "time": 180, "x": 190, "prop": 56},
+        "19": {"hs": "h19", "mpCon": 49, "time": 180, "x": 195, "prop": 58},
+        "20": {"hs": "h20", "mpCon": 50, "time": 180, "x": 200, "prop": 60}
+      },
+      "sounds": {
+        "Use": {"sha256": "b6a6293f4a8b55934c0b60ac3177afe3ad79cb9996a865d243d0d12476cf22cc", "durationMs": 2263}
+      },
+      "clips": {
+        "icon": {
+          "count": 1,
+          "durationMs": null,
+          "properties": {}
+        },
+        "iconMouseOver": {
+          "count": 1,
+          "durationMs": null,
+          "properties": {}
+        },
+        "iconDisabled": {
+          "count": 1,
+          "durationMs": null,
+          "properties": {}
+        },
+        "effect": {
+          "count": 8,
+          "durationMs": 896,
+          "properties": {}
+        }
+      }
+    },
+    "4211006": {
+      "root": "Skill.wz/421.img/skill/4211006",
+      "keys": ["icon", "iconMouseOver", "iconDisabled", "action", "level", "effect", "hit"],
+      "text": "String.wz/Skill.img/4211006",
+      "name": "金钱炸弹",
+      "description": "[最高等级:30]\\n引爆前方掉落在地上的金币来攻击怪物，只能引爆属于自己的金币。",
+      "metadata": {
+        "action": {"0": "prone2"}
+      },
+      "rankText": {
+        "1": "消费MP18, 熟练度50%, 10个引爆可能",
+        "2": "消费MP18, 熟练度52%, 10个引爆可能",
+        "3": "消费MP18, 熟练度54%, 10个引爆可能",
+        "4": "消费MP18, 熟练度56%, 10个引爆可能",
+        "5": "消费MP18, 熟练度58%, 10个引爆可能",
+        "6": "消费MP18, 熟练度60%, 12个引爆可能",
+        "7": "消费MP18, 熟练度62%, 12个引爆可能",
+        "8": "消费MP18, 熟练度64%, 12个引爆可能",
+        "9": "消费MP18, 熟练度66%, 12个引爆可能",
+        "10": "消费MP18, 熟练度68%, 12个引爆可能",
+        "11": "消费MP24, 熟练度70%, 14个引爆可能",
+        "12": "消费MP24, 熟练度72%, 14个引爆可能",
+        "13": "消费MP24, 熟练度74%, 14个引爆可能",
+        "14": "消费MP24, 熟练度76%, 14个引爆可能",
+        "15": "消费MP24, 熟练度78%, 14个引爆可能",
+        "16": "消费MP24, 熟练度80%, 16个引爆可能",
+        "17": "消费MP24, 熟练度82%, 16个引爆可能",
+        "18": "消费MP24, 熟练度84%, 16个引爆可能",
+        "19": "消费MP24, 熟练度86%, 16个引爆可能",
+        "20": "消费MP24, 熟练度88%, 16个引爆可能",
+        "21": "消费MP30, 熟练度90%, 18个引爆可能",
+        "22": "消费MP30 熟练度92%, 18个引爆可能",
+        "23": "消费MP30 熟练度93%, 18个引爆可能",
+        "24": "消费MP30 熟练度94%, 18个引爆可能",
+        "25": "消费MP30 熟练度95%, 18个引爆可能",
+        "26": "消费MP30 熟练度96%, 20个引爆可能",
+        "27": "消费MP30 熟练度97%, 20个引爆可能",
+        "28": "消费MP30 熟练度98%, 20个引爆可能",
+        "29": "消费MP30 熟练度99%, 20个引爆可能",
+        "30": "消费MP30 熟练度100%, 20个引爆可能"
+      },
+      "levels": {
+        "1": {
+          "hs": "h1",
+          "mpCon": 18,
+          "x": 500,
+          "attackCount": 10,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "2": {
+          "hs": "h2",
+          "mpCon": 18,
+          "x": 520,
+          "attackCount": 10,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "3": {
+          "hs": "h3",
+          "mpCon": 18,
+          "x": 540,
+          "attackCount": 10,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "4": {
+          "hs": "h4",
+          "mpCon": 18,
+          "x": 560,
+          "attackCount": 10,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "5": {
+          "hs": "h5",
+          "mpCon": 18,
+          "x": 580,
+          "attackCount": 10,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "6": {
+          "hs": "h6",
+          "mpCon": 18,
+          "x": 600,
+          "attackCount": 12,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "7": {
+          "hs": "h7",
+          "mpCon": 18,
+          "x": 620,
+          "attackCount": 12,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "8": {
+          "hs": "h8",
+          "mpCon": 18,
+          "x": 640,
+          "attackCount": 12,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "9": {
+          "hs": "h9",
+          "mpCon": 18,
+          "x": 660,
+          "attackCount": 12,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "10": {
+          "hs": "h10",
+          "mpCon": 18,
+          "x": 680,
+          "attackCount": 12,
+          "lt": [-200, -100],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "11": {
+          "hs": "h11",
+          "mpCon": 24,
+          "x": 700,
+          "attackCount": 14,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "12": {
+          "hs": "h12",
+          "mpCon": 24,
+          "x": 720,
+          "attackCount": 14,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "13": {
+          "hs": "h13",
+          "mpCon": 24,
+          "x": 740,
+          "attackCount": 14,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "14": {
+          "hs": "h14",
+          "mpCon": 24,
+          "x": 760,
+          "attackCount": 14,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "15": {
+          "hs": "h15",
+          "mpCon": 24,
+          "x": 780,
+          "attackCount": 14,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "16": {
+          "hs": "h16",
+          "mpCon": 24,
+          "x": 800,
+          "attackCount": 16,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "17": {
+          "hs": "h17",
+          "mpCon": 24,
+          "x": 820,
+          "attackCount": 16,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "18": {
+          "hs": "h18",
+          "mpCon": 24,
+          "x": 840,
+          "attackCount": 16,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "19": {
+          "hs": "h19",
+          "mpCon": 24,
+          "x": 860,
+          "attackCount": 16,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "20": {
+          "hs": "h20",
+          "mpCon": 24,
+          "x": 880,
+          "attackCount": 16,
+          "lt": [-250, -110],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "21": {
+          "hs": "h21",
+          "mpCon": 30,
+          "x": 900,
+          "attackCount": 18,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "22": {
+          "hs": "h22",
+          "mpCon": 30,
+          "x": 920,
+          "attackCount": 18,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "23": {
+          "hs": "h23",
+          "mpCon": 30,
+          "x": 930,
+          "attackCount": 18,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "24": {
+          "hs": "h24",
+          "mpCon": 30,
+          "x": 940,
+          "attackCount": 18,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "25": {
+          "hs": "h25",
+          "mpCon": 30,
+          "x": 950,
+          "attackCount": 18,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "26": {
+          "hs": "h26",
+          "mpCon": 30,
+          "x": 960,
+          "attackCount": 20,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "27": {
+          "hs": "h27",
+          "mpCon": 30,
+          "x": 970,
+          "attackCount": 20,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "28": {
+          "hs": "h28",
+          "mpCon": 30,
+          "x": 980,
+          "attackCount": 20,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "29": {
+          "hs": "h29",
+          "mpCon": 30,
+          "x": 990,
+          "attackCount": 20,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        },
+        "30": {
+          "hs": "h30",
+          "mpCon": 30,
+          "x": 1000,
+          "attackCount": 20,
+          "lt": [-300, -120],
+          "rb": [0, 50],
+          "mobCount": 6
+        }
+      },
+      "sounds": {
+        "Hit": {"sha256": "61f5fb65a22cbf5c81e63cb4f830848f592c4bba5c127d2965ea45354119d46a", "durationMs": 943},
+        "Use": {"sha256": "e861bb382de5afca1796d64af18663602ee7a29d7f4b0e95046b8cc90ed3d400", "durationMs": 1591}
+      },
+      "clips": {
+        "icon": {
+          "count": 1,
+          "durationMs": null,
+          "properties": {}
+        },
+        "iconMouseOver": {
+          "count": 1,
+          "durationMs": null,
+          "properties": {}
+        },
+        "iconDisabled": {
+          "count": 1,
+          "durationMs": null,
+          "properties": {}
+        },
+        "effect": {
+          "count": 13,
+          "durationMs": 975,
+          "properties": {}
+        },
+        "hit/0": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/1": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/2": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/3": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/4": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/5": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/6": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/7": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        },
+        "hit/8": {
+          "count": 4,
+          "durationMs": 510,
+          "properties": {}
+        }
+      }
+    }
+  },
+  "weapon": {"path": "Character.wz/Weapon/01332027.img/info/attackSpeed", "speed": 4},
+  "body": {
+    "alert4": [
+      {"action": "alert", "frame": 0, "delay": -300},
+      {"action": "alert", "frame": 1, "delay": -300},
+      {"action": "alert", "frame": 2, "delay": 300}
+    ],
+    "prone2": [
+      {"action": "proneStab", "frame": 0, "delay": -700},
+      {"action": "proneStab", "frame": 0, "delay": 300}
+    ],
+    "alert": [
+      {"face": 1, "delay": 500},
+      {"face": 1, "delay": 500},
+      {"face": 1, "delay": 500}
+    ],
+    "proneStab": [
+      {"face": 1, "delay": 300},
+      {"face": 1, "delay": 400}
+    ]
+  }
+}

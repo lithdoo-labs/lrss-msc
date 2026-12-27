@@ -8,7 +8,12 @@ export async function checkBanditButtons(page, pad, pose) {
   const x = await position();
   await pad(4);
   await pad(3);
+  await pose('alert4');
+  const status = page.locator('wt-settings-launcher .buff,bb-settings-launcher .buff');
+  await status.waitFor({state:'visible'});
   await pose('stand1');
+  await page.keyboard.press('v',{delay:45});
+  await status.waitFor({state:'hidden'});
   assert.equal(await position(),x);
   await pad(5);
   await pose('savage');

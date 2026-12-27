@@ -13,6 +13,7 @@ import {buildMaps} from './maps.mjs';
 import {resourceEntry} from '../../shared/avatar-presets/skill-content.mjs';
 import {addSkills} from './skill-plan.mjs';
 import {buildAvatarPresets} from '../../shared/avatar-presets/loadouts.mjs';
+import {buildDropContent} from '../../shared/field-drops/build.mjs';
 
 // Reuse the parser view created by the complete source build. Only load pinned files.
 export async function buildMapContent(hub, original, payload, writeCatalog = false) {
@@ -35,7 +36,9 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
     const initialField = {...hub, root: {...hub.root, children}, locomotionActions};
     const {fields, source} = await buildMaps(gameRoot, initialField, original, writeCatalog);
     if (writeCatalog) return;
-    const archives = {...source.hashes, ...hashes};
+    const drops = await buildDropContent({root:gameRoot, parserRoot});
+    resources.push(...drops.resources);
+    const archives = {...source.hashes, ...hashes, ...drops.hashes};
     for (const placement of mapMonsters) {
       const arena = fields.find(f => f.mapId === placement.mapId);
       assert.ok(arena && source.maps[arena.mapId] && !arena.boss, 'missing or duplicate encounter map');
@@ -66,6 +69,7 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
         songs.set(key, {namespace: 'resource.Sound', key, contentVersion: 'sha256:' + sha256(bytes)});
       }
       field.music = songs.get(key);
+      field.drops = {clips:drops.clips, sounds:drops.sounds};
       addSkills(field, compiled);
     }
     const loadouts = {preview, ...Object.fromEntries(Object.entries(presets).filter(([id]) => id !== compiled.set.id))};

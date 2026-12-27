@@ -1,6 +1,8 @@
 import {MARKET} from '../../../../src/presentation/settings/avatar-settings.mjs';
 import {createSettings, settings} from './settings.mjs';
 
+import {pickpocketStatus} from '../../../../src/presentation/settings/pickpocket.mjs';
+
 const targetKey = 'settings-launcher';
 
 export function mountTravelSettings(scope, frame, handler, {mapId, canOpen, resetInput, loadoutFor, install}) {
@@ -79,6 +81,7 @@ export function mountTravelSettings(scope, frame, handler, {mapId, canOpen, rese
 
   return {
     get paused() { return paused; },
+    status:pickpocketStatus(launcher),
     async restore() {
       const values = await restored.promise;
       stopRestore();

@@ -1281,7 +1281,8 @@ export function validateFieldTree(node) {
   const keys = new Set([node.key]);
   const actors = new Set();
   const placements = new Set();
-  if (node.children.filter(child => child.tag === "ms-damage-number").length > 8) return invalid("INPUT_INVALID", "children", "damage number capacity exceeded");
+  // Six five-row explosions, two overlapping six-line attacks and one incoming hit.
+  if (node.children.filter(child => child.tag === "ms-damage-number").length > 43) return invalid("INPUT_INVALID", "children", "damage number capacity exceeded");
   for (const child of node.children) {
     const shape = nodeShape(child);
     if (!shape.ok) return shape;

@@ -1,4 +1,5 @@
 import {previewStyle, showLoadout} from './loadout-preview.mjs';
+import {getRenderResourceService} from '../resources/render-resource-service.mjs';
 
 const controlsDialog = 'dialog[data-game-controls-fullscreen-overlay]';
 const chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
@@ -86,10 +87,17 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
           :host{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:8}
           button{background:#111928cf;border:1px solid #fff3;box-shadow:0 2px 8px #0003}
           button:hover{background:#181e29}
+          .buff{position:absolute;right:48px;top:1px;width:32px;height:32px;background:#111928cf;
+            box-shadow:0 0 0 1px #ffffff70,0 2px 5px #0007;border-radius:4px;overflow:hidden;pointer-events:none}
+          .buff canvas{image-rendering:pixelated}
+          .buff:before{content:"";position:absolute;inset:0;background:#060a1da8;height:var(--elapsed)}
+          .buff span{position:absolute;inset:auto 0 0;color:#fff;font:bold 12px/14px Arial;text-align:center;
+            text-shadow:1px 1px #000,-1px 1px #000,0 -1px #000;background:linear-gradient(transparent,#0009)}
           output:not(:empty){position:absolute;right:0;top:44px;width:max-content;max-width:80vw;
             background:#181e29;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px #0005}
         </style>
         <button type="button" tabindex="-1" aria-label="游戏配置" title="游戏配置 · Start / Enter">${sliders}</button>
+        <div class="buff" hidden><canvas width="32" height="32"></canvas><span></span></div>
         <output role="status"></output>`;
       const button = this.shadowRoot.querySelector('button');
       button.onmousedown = event => event.preventDefault();
@@ -108,8 +116,29 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       catch { /* Missing permission or invalid JSON leaves defaults in effect. */ }
       this.context.emitCustomEvent('settings.loaded', {values}, routing);
     }
-    disconnectedCallback() { clearTimeout(this.timer); }
+    disconnectedCallback() { clearTimeout(this.timer); this.icon?.release(); this.icon = null; }
+    async showBuff({seconds,step,icon}) {
+      const box = this.shadowRoot.querySelector('.buff');
+      box.hidden = !seconds;
+      if (!seconds) return;
+      box.setAttribute('aria-label','敛财术 剩余' + seconds + '秒');
+      box.querySelector('span').textContent = seconds;
+      box.style.setProperty('--elapsed',(15-step)*100/16 + '%');
+      if (this.icon || this.drawn) return;
+      const {width,height,resource} = icon;
+      const lease = this.icon = getRenderResourceService(this.context.resources).acquire(resource,
+        {width,height,exactSize:true,mime:'image/png'});
+      try {
+        const bitmap = await lease.ready;
+        if (lease === this.icon) {
+          box.querySelector('canvas').getContext('2d').drawImage(bitmap,0,0,32,32);
+          this.drawn = true;
+        }
+      } catch { /* Keep the timer visible if the icon cannot be loaded. */ }
+      finally { if (lease === this.icon) { lease.release(); this.icon = null; } }
+    }
     receiveRenderEvent({name, data}) {
+      if (name === 'settings.pickpocket') void this.showBuff(data);
       if (name === 'settings.persist' && validSettings(data.values)) {
         try { localStorage.setItem(storageKey, JSON.stringify(data.values)); }
         catch { this.notify('无法写入本地存储，配置仅在本次游戏中保留。'); }

@@ -184,7 +184,7 @@ test('installed Travel pauses for Start, equips six roles only in the market and
       },(index-last+ids.length)%ids.length);
       last = index;
       assert.equal((await state()).values.loadout,id);
-      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : id==='chief-bandit' ? 3 : 4);
+      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : 4);
       await close();
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');

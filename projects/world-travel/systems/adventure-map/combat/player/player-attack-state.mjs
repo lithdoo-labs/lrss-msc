@@ -89,7 +89,7 @@ export function planPlayerAttack(state,map,admission,player,targets) {
   const context = contextOf(state);
   requireMob(map.plan === context.mapPlan && map.instanceGeneration === state.mapGeneration,'foreign attack map');
   if (context.content.skills[admission.skillId].prepare) return undefined;
-  return selectAttack(context,map,admission.skillId,admission.facing,player,targets);
+  return selectAttack(context,map,admission.skillId,admission.facing,player,targets,admission.bomb?.centers);
 }
 
 /** Register a NEW existing activeCast, after M8.1 admission. No independent key/reuse/body gate. */

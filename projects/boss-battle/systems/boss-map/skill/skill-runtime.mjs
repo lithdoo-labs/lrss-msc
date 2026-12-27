@@ -1,4 +1,5 @@
 import {controlDenial, magicStartDenied} from '../../../../../src/simulation/skills/cast-admission.mjs';
+import {armBomb,bombTargets,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {advanceEffect, areaPlacement, castSnapshot} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {stepSummon} from '../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../src/simulation/skills/area-status.mjs';
@@ -28,6 +29,10 @@ export function bindBossSkills(set, bodyFor) {
 
 export function initialSkills(forms, previous) {
   const state = {activeCast: null, effects: [], serial: 0, rush: null, rushReadyMs: 0, selfStunMs: 0};
+  if (previous?.pickpocketMs > 0) {
+    state.pickpocketMs = previous.pickpocketMs;
+    state.serial = previous.serial;
+  }
   if (previous?.darkSightMs > 0) {
     state.darkSightMs = previous.darkSightMs;
     state.serial = previous.serial;
@@ -47,16 +52,26 @@ function changeBody(state, form, movement) {
     activeCast: null, effects: [{id, facing: movement.facing, elapsedMs: 0, endMs: 700}]};
 }
 
-export function admitCommand(state, command, movement, {field, receivers, canCast}) {
+export function admitCommand(state, command, movement, {field, receivers, canCast, drops, tickStart}) {
   if (state.activeCast || movement.mode === 'climb') return state;
   if (controlDenial(command, canCast)) return state;
-  if (command.kind === 'darkSight') {
-    if (state.darkSightMs > 0) return {...state,darkSightMs:0};
-    const skill = field.skillSet.darkSight;
+  const meso = command.skillId === MESO_BOMB;
+  if (meso && state.pickpocketMs > 0) {
+    const off = {...state,pickpocketMs:0};
+    const bomb = !state.darkSightMs && drops && armBomb(drops,movement,movement.facing,tickStart);
+    if (!bomb) return off;
+    const next = admitSkill(off,command.definition,movement,0);
+    if (next === off) return state;
+    next.activeCast.locked = bombTargets(bomb.centers,receivers ?? []);
+    return {...next,reserved:bomb.field};
+  }
+  if (meso || command.kind === 'darkSight') {
+    if (!meso && state.darkSightMs > 0) return {...state,darkSightMs:0};
+    const skill = meso ? field.skillSet.pickpocket : field.skillSet.darkSight;
     const serial = state.serial + 1, facing = movement.facing;
     const activeCast = {skill, elapsedMs:0, body:skill.body, facing};
     const smoke = {id:skill.id, facing, elapsedMs:0, endMs:skill.effectEndMs, serial};
-    return {...state,serial,activeCast,darkSightMs:skill.durationMs,effects:[...state.effects,smoke]};
+    return {...state,serial,activeCast,[meso ? 'pickpocketMs' : 'darkSightMs']:skill.durationMs,effects:[...state.effects,smoke]};
   }
   if (command.kind === 'cancel') return changeBody(state, 'normal', movement);
   if (command.kind === 'enter') {
@@ -130,6 +145,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     state = {...state, reuse, fadeMs: Math.max(0, state.fadeMs - delta)};
   }
   if (state.darkSightMs > 0) state = {...state,darkSightMs:Math.max(0,state.darkSightMs-delta)};
+  if (state.pickpocketMs > 0) state = {...state,pickpocketMs:Math.max(0,state.pickpocketMs-delta)};
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
   if (state.projectile) {
     const shot = state.projectile;

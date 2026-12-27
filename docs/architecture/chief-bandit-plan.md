@@ -1,24 +1,37 @@
-# 独行客的三个技能
+# 独行客的技能与操作
 
 World Travel（WT）和 Boss Battle（BB）已共用独行客预设。在自由市场按 Start 或 Enter 打开「游戏配置」，在「角色配置」中选择独行客并关闭面板。其他地图保存的职业在返回市场后生效。WT 默认拳手，BB 默认龙骑士。
 
-| 手柄 / 键盘 | 绑定 | CMS079 技能 | 首版行为 |
+| 手柄 / 键盘 | 绑定 | CMS079 技能 | 当前行为 |
 |---|---|---|---|
 | LB / Q | `leftBumper` | 落叶斩 `4211002`，30 级 | 前方有目标且有落脚点才穿越，锁定一怪，单段斩击，有机会眩晕 |
 | RB / E | `rightBumper` | 回旋斩 `4201005`，30 级 | 近身锁定一怪，一次施放结算六段，伤害数字依次出现 |
 | East / X | `east` | 隐身术 `4001003`，20 级 | 按下隐身，再按解除。最多 200 秒，隐身时禁止攻击，免怪物碰撞伤害 |
-| North / V | `north` | 留空 | 显式绑定 `null`，无图标、动作、音效或连发 |
+| North / V | `north` | 敛财术 `4211003`，20 级 · 金钱炸弹 `4211006`，30 级 | 首按开启敛财，再按关闭并尝试引爆前方已落地的财物。长按不连发 |
+
+[MSC 掉落、拾取与独行客双技能考证任务](msc-drops-research-task.md)已完成[通用掉落与拾取](msc-drops-research.md)和 [North／V 敛财术与金钱炸弹](msc-meso-skills-research.md)两阶段考证。
+
+## 敛财与引爆
+
+1. 按 V，等 900 ms 的起手动作结束。右上角的敛财图标显示剩余秒数，最多 180 秒。暂停冻结时间，同职业换图保留剩余时间，地面物品留在原场景。WT 驱散会清除此增益。
+2. 近身按 E，六段正伤害各自有 60% 概率掉落一件。Q 的正伤害判定一次。物品从结算时的怪物位置同拍抛出，可能叠在一起。四种外观等概率抽取，不记录金额。普通击杀不额外掉落。
+3. 等财物落地再按 V。面朝前方 300 px 内、上方 120 px 到下方 50 px 之间，按进入场景的顺序锁定至多 20 件本人财物。人物与落点同 X 时请面向右。没有合格物品或隐身时再按只关闭敛财。没有怪物仍可引爆。
+4. 想保留财物作炸弹就不要拾取。按 C 时若有可解除的异常，优先解除，否则尝试[拾取一件](msc-field-drops.md)。同拍按 C 和 V 时先处理 C，拾取中的物品和炸弹锁定的物品互斥。
+
+[共同判定](../../src/simulation/skills/meso-skills.mjs)按起手时每处中心上下左右各 50 px 的判定框锁定最多 6 个敌人。前 15 个位置可以造成伤害，后 5 个仍能爆炸。每个有效的物品与目标组合独立取本游戏的伤害值，外观不影响威力。WT 每个被命中的怪物只增加一次技能命中计数，BB 按原始伤害总和扣血。显示时按顺序循环累加到至多 5 行，间隔 120 ms、行距 30 px。
+
+按 20 ms 模拟步，611 ms 释放点在约 620 ms 结算，超过 655 ms 的同批爆点在约 660 ms 出现。每件独立抽取 9 种 079 特效之一，播放 510 ms。整批只播一次技能 Hit。两时点的差距、选区边界和无金额伤害规则是[第二阶段的推定或项目取舍](msc-meso-skills-research.md)，仍需对照同版实机。
 
 [共享预设](../../projects/shared/avatar-presets/chief-bandit.mjs)只有普通形态。[正式装备](../../projects/shared/avatar-presets/chief-bandit.json)使用飞羽刃、黑飞影衣裤和鞋、黑忍者头巾、女忍者口罩、黑暗影手套及黑龙纹披风。两肩键沿用已有攻击连发。隐身术只认新按下事件。保留跳跃、BB 解除异常和用户已有的手柄映射。
 
 ## 运行时与测试入口
 
 - 两款游戏的回旋斩共用[出字参数](../../src/simulation/skills/skill-timing.mjs)。从首行开始，每隔 120 ms 在上一行起点上方 30 px 处出字，各行独立上浮。每次施放播一次 `Use`。每段正伤害在出字时播一次 `Hit`，与存活目标的命中闪光同步。MISS 占用原段时间但不发声。回旋斩不叠加怪物 `Damage`，击杀时保留一次 `Die`。
-- [资源提取](../../projects/shared/avatar-presets/extract_bandit.py)从项目固定的 CMS079 WZ 构建三项技能。两项攻击在装备装配时按武器速度计算动作和释放时间。隐身术由[独立命令](../../src/simulation/skills/player-skill-set.mjs)切换，不加入攻击结算。
+- [资源提取](../../projects/shared/avatar-presets/extract_bandit.py)从项目固定的 CMS079 WZ 构建五项技能。三项攻击在装备装配时按武器速度计算动作和释放时间。隐身术由[独立命令](../../src/simulation/skills/player-skill-set.mjs)切换，不加入攻击结算。
 - WT [起手](../../projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs)和 BB [技能执行](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)在出发点锁敌，共用[落点查询](../../src/simulation/skills/ground-motion.mjs)。BB 仅对飞船甲板解除落叶斩的地图限制，保留封闭船底检查。两款游戏的隐身均保留主动攻击受击判定，同职业同版本换图只带剩余时间。WT 另有驱散处理。
 - [WT 安装包验证](../../projects/world-travel/scripts/test-hub/verify-form-skills.mjs)检查真实地图的落点、眩晕、六段时间与隐身。[BB 地图测试](../../projects/boss-battle/test/initialization.test.mjs)检查甲板落点、出发残影、重生锁定、受击、换图和发布失败回滚。[键盘与模拟手柄检查](../../projects/shared/avatar-presets/bandit-browser.mjs)由两个产品的 Chromium 测试共用。
 
-## 本次安装包验证
+## 初版三个技能的安装包验证记录
 
 - WT 两次组包字节一致。资源审计覆盖 271 张地图与 36,856 种地图组合。BB 使用此次 WT 导出的自由市场输入。直接比对两个安装包里的独行客，装备版本、技能集、三个预览图标引用和按键均一致。
 - 在 Chromium 的两个安装包中保存独行客，分别从自由市场隐身进入天空之城和飞船甲板，确认角色不透明度为 128，再次按 X 恢复 255。甲板上实测落叶斩的起点残影位于 x = −2，落点人物和施放特效均位于 x = 198。回旋斩的六行数字可以同时出现。甲板上的船舷沿用地图原有前景遮挡规则。

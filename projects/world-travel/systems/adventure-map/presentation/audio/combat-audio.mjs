@@ -26,6 +26,13 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, numbers
     for (const hit of outgoing?.outcomes ?? []) {
       if (hit.skillId === SAVAGE_BLOW.id || hit.kind !== 'damage' || !(hit.amount > 0)) continue;
       const batch = hit.skillId + ':' + impactBatch(hit.castSerial, hit.nodeIndex);
+      if (hit.skillId === '4211006') {
+        const key = batch + ':' + hit.targetInstanceId;
+        if (!played.has(key) && !deaths.some(s=>s.targetInstanceId===hit.targetInstanceId))
+          add(hit.targetInstanceId,'Damage',hit.eventId);
+        played.add(key);
+        continue;
+      }
       if (!played.has(batch)) {
         played.add(batch);
         const cue = sound.cue('skill', 'player', 'hit' + hit.skillId, hit.eventId);

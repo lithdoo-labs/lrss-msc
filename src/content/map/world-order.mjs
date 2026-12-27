@@ -36,6 +36,9 @@ export function staticWorldOrderKey(drawable) {
 export function mobWorldOrderKey(placement, anchor = placement.depthAnchor) {
   return make(DEPTH_BASE + 29991 + 10 * (anchor.layer * 3000 - anchor.platform), 0, placement.sourceOrder, 1, placement.placementId);
 }
+export function dropWorldOrderKey({layer,platform}, serial, key, blast = false) {
+  return make(DEPTH_BASE + (blast ? 398500 : 29999 + 10 * (layer * 3000 - platform)), 0, serial, 1, key);
+}
 export function npcWorldOrderKey(p) {
   return validateWorldOrderKey({ primary: DEPTH_BASE + 29995 + 10 * (p.layer * 3000 - p.platform),
     partition: 0, lane: 0, sourceOrder: p.sourceOrder, kindOrder: 1, stableOwnerId: p.placementId,

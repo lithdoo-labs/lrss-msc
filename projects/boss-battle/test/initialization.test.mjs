@@ -66,7 +66,7 @@ const viewport = {width: 1000, height: 700};
 
 test('Chief Bandit locks one target, leaves the afterimage behind and cancels Dark Sight explicitly', async t => {
   const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
-  assert.deepEqual(preset.set.buttons,{leftBumper:'4211002',rightBumper:'4201005',north:null,east:'4001003'});
+  assert.deepEqual(preset.set.buttons,{leftBumper:'4211002',rightBumper:'4201005',north:'4211006',east:'4001003'});
   const map = equipLoadout(field,preset);
   const host = createMapHost(map);
   t.after(() => host.close());
@@ -77,8 +77,13 @@ test('Chief Bandit locks one target, leaves the afterimage behind and cancels Da
   const start = host.state.movement;
   const dir = start.facing === 'left' ? -1 : 1;
   const x = start.worldX, y = start.worldY;
-  assert.equal(send(1,['north']).skills.serial,0);
   assert.equal(send(1,['leftBumper']).skills.serial,0);
+  assert.equal(send(1,['north']).skills.pickpocketMs,179980);
+  assert.equal(send(1,['north']).skills.activeCast.skill.id,'4211003');
+  for (let i=0;i<6;i++) send(8,[],['north']);
+  const off = send(1,['north']);
+  assert.equal(off.skills.pickpocketMs,0);
+  assert.equal(off.skills.activeCast,null);
   for (const distance of [65,40]) {
     const worldX = x+distance*dir;
     combat.receivers.push({key:'mob'+distance,active:true,alive:true,worldX,spawnedAt:1,
@@ -111,7 +116,7 @@ test('Chief Bandit uses the deck exception, rolls back on rejection and never re
   const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
   const ship = equipLoadout(configureEncounter(structuredClone(records.get('map200090010')),
     {loadout:'chief-bandit',balrogCount:1}),preset);
-  assert.equal(ship.boss.numbers.length,6);
+  assert.equal(ship.boss.numbers.length,17);
   const start = buildArrivalMovementState({x:240,y:161},ship.footholdCollisionPlan,
     {mapEnvironment:ship.mapEnvironment,facing:'right'});
   const combat = {receivers:[{key:'a',active:true,alive:true,spawnedAt:1,worldX:300,
@@ -158,7 +163,7 @@ test('Chief Bandit uses the deck exception, rolls back on rejection and never re
   state.time += 840;
   assert.deepEqual(strike(2,Array(6).fill(0)),[]);
   assert.equal(mob.hp,hp-150);
-  assert.deepEqual(state.numbers.map(n=>n.at),[5840,5960,6080,6200,6320,6440]);
+  assert.deepEqual(state.numbers.slice(6).map(n=>n.at),[5840,5960,6080,6200,6320,6440]);
   settle(state,{...released,targets:[{key:mob.key,hit:true,damage:[10]}]},ship);
   assert.equal(mob.stunnedUntil,undefined);
   mob.hp = 15;
@@ -479,7 +484,8 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(peaks.images.images, report.skillCache.maxResources);
   assert.ok(market.panel.rgba.rgba > 0 && market.swap.rgba.rgba > 0);
   for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','chief-bandit']) {
-    assert.deepEqual(shipSlots[role], {1:role === 'brawler' ? 5 : role === 'chief-bandit' ? 6 : 3, 2:6, 4:7, 8:7, 12:7});
+    assert.deepEqual(shipSlots[role], role === 'chief-bandit' ? {1:17,2:22,4:32,8:42,12:42}
+      : {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
   }
   assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 256});
   assert.ok(report.skillCache.maxBytes > SKILL_PRELOAD_LIMITS.maxBytes);
@@ -502,7 +508,9 @@ test('original hub physics and four level 30 skills on five maps with configurab
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 33);
+  assert.equal(cues.length, 36);
+  assert.deepEqual(Object.keys(field.drops.sounds).sort(), ['DropItem', 'PickUpItem']);
+  cues.push(...Object.values(field.drops.sounds));
   assert.equal(songs.length, 56 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
   assert.deepEqual(songs.filter(r => r.key.startsWith('Bgm')).map(r => [r.key, Buffer.byteLength(r.body, 'base64')]),
     [['Bgm00/FloralLife', 1376392], ['Bgm04/ArabPirate', 2842123], ['Bgm06/FinalFight', 881110], ['Bgm06/WelcomeToTheHell', 1788866],
@@ -510,6 +518,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const refs = new Set();
   for (const entry of payload.content.filter(e => e.namespace === 'struct.BossBattleField')) {
     const scene = JSON.parse(Buffer.from(entry.body, 'base64'));
+    assert.deepEqual(scene.drops, field.drops);
     for (const ref of [scene.music, ...[scene.boss?.event.music].filter(Boolean), ...cues, ...Object.values(scene.skillSet.sounds), ...Object.values(scene.boss?.templates ?? {}).flatMap(t => Object.values(t.sounds))]) {
       const audio = songs.find(r => r.key === ref.key);
       assert.equal(audio.mime, 'audio/mpeg');
@@ -1216,6 +1225,108 @@ test('brawler attacks use authored deadlines, one damage line per strike and no 
     assert.equal(retry.flatMap(r => r.targets).length, 1);
     assert.equal(stepSkills(again, movement, 1, 120020, [], combat).form, again.form);
   }
+});
+
+test('West cleanses or picks before North, with one blast per remaining item even with no target', async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const altar = equipLoadout(configureEncounter(records.get('map280030000'),{loadout:'chief-bandit'}),preset);
+  const arrival = buildArrivalMovementState(altar.portals[0],altar.footholdCollisionPlan,
+    {mapEnvironment:altar.mapEnvironment,facing:'right'});
+  const source = {x:arrival.worldX,y:arrival.worldY};
+  const ground = {...source,layer:arrival.layer,platform:arrival.platform};
+  const items = Array(20).fill({art:'09000003',mode:2,ground});
+  altar.drops = {...altar.drops,batches:[{mapId:altar.mapId,source,items}]};
+  for (const cleanse of [false,true]) {
+    const host = createMapHost(altar,arrival,null,{pickpocketMs:5000,serial:5});
+    t.after(()=>host.close());
+    const cues = [];
+    if (cleanse) host.state.boss.ailments = [{kind:'seal',binding:'120/3',since:0,removable:20,until:4000}];
+    const send = (ticks,presses=[])=>host.publish({viewport,ticks,presses},()=>{},c=>cues.push(c.data.clip));
+    const armed = send(1,['north','west']);
+    const count = cleanse ? 20 : 19;
+    assert.equal(armed.drops.items.filter(d=>d.state==='reserved').length,count);
+    assert.equal(armed.skills.pickpocketMs,0);
+    assert.deepEqual(armed.skills.activeCast.locked,[]);
+    assert.equal(armed.boss.ailments.length,0);
+    for (let i=0;i<4;i++) send(8);
+    const {root,boss} = host.state;
+    assert.equal(root.children.filter(n=>n.key.startsWith('drop:e') && n.key.endsWith(':hit')).length,count);
+    assert.equal(boss.numbers.filter(Boolean).length,0);
+    const valid = validateFieldTree(root);
+    assert.ok(valid.ok,JSON.stringify(valid));
+    assert.deepEqual(cues,[...(cleanse ? [] : ['PickUpItem']),'4211006','hit4211006']);
+  }
+});
+
+test('Meso Explosion preserves 30 concurrent rows, mixed-size stacks, lethal audio and raw HP totals', async ()=>{
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const ship = equipLoadout(configureEncounter(records.get('map200090010'),{loadout:'chief-bandit',balrogCount:8}),preset);
+  const plan = ship.boss;
+  for (const sizes of [[15,15,15,15,15,15],[1,2,3,4,9,15]]) {
+    const mobs=plan.slots.slice(0,6).map(s=>createMonster(s,plan.templates[s.templateId],5000,plan.event));
+    const state = {time:5000,mobs,numbers:[],seed:42};
+    mobs[0].hp=1;
+    const hp=mobs.map(m=>m.hp);
+    const request = {serial:1,id:'4211006',targets:mobs.map((m,i)=>({key:m.key,hit:true,damage:Array(sizes[i]).fill(4000)}))};
+    settle(state,request,ship);
+    assert.deepEqual(mobs.map(m=>m.hp),hp.map((n,i)=>Math.max(0,n-4000*sizes[i])));
+    assert.deepEqual(state.numbers.map(n=>n.at),sizes.flatMap(n=>Array.from({length:Math.min(n,5)},(_,i)=>5000+i*120)));
+    const cues=[];
+    damageSounds(cues,state,request,mobs[0],plan,ship);
+    assert.deepEqual(cues.map(c=>c.data.clip),['Die',...Array(5).fill('Damage')]);
+  }
+});
+
+test('Pickpocket earns on settlement and Meso Explosion keeps the original lock through a rejected tick', async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const ship = structuredClone(equipLoadout(configureEncounter(records.get('map200090010'),
+    {loadout:'chief-bandit',balrogCount:1}),preset));
+  const plan = ship.boss;
+  plan.event.spawnMs = 20;
+  plan.event.attackIntervalMs = 60000;
+  Object.assign(plan.slots[0],{x:310,y:166});
+  plan.damage = {min:100,max:100};
+  const start = buildArrivalMovementState({x:240,y:161},ship.footholdCollisionPlan,
+    {mapEnvironment:ship.mapEnvironment,facing:'right'});
+  const host = createMapHost(ship,start);
+  t.after(()=>host.close());
+  host.state.boss.seed = 42;
+  const cues = [];
+  for (let i=0;i<205;i++) {
+    const presses = i===10 || i===135 ? ['north'] : i===60 ? ['rightBumper'] : [];
+    const tick = render=>host.publish({viewport, ticks:1, presses, held:i===131?['left']:[]},
+      render,c=>cues.push([i,c.data.clip]));
+    if ([75,135,165,167].includes(i)) {
+      const before = host.state, count = cues.length;
+      assert.throws(()=>tick(()=>{throw Error('reject');}),/reject/);
+      assert.equal(host.state,before);
+      assert.equal(cues.length,count);
+    }
+    const {skills,drops,boss,requests,root} = tick(()=>{});
+    if (i===74) assert.equal(drops.items.length,0);
+    if (i===75) {
+      assert.equal(drops.items.length,3);
+      assert.ok(drops.items.every(d=>d.state==='waiting' && d.appear===drops.items[0].appear));
+      assert.equal(boss.mobs[0].hp,99400);
+    }
+    if (i===135) {
+      assert.equal(skills.pickpocketMs,0);
+      assert.equal(skills.activeCast.locked[0].mask,7);
+      assert.ok(drops.items.every(d=>d.state==='reserved'));
+    }
+    if (i===165) {
+      assert.deepEqual(requests[0].targets[0].damage,[100,100,100]);
+      assert.equal(boss.mobs[0].hp,99100);
+      assert.ok(drops.items.every(d=>d.state==='reserved'));
+    }
+    if (i===167) {
+      assert.equal(root.children.filter(n=>n.key.startsWith('drop:e') && n.key.endsWith(':hit')).length,3);
+      assert.ok(drops.items.every(d=>d.state==='exploding'));
+    }
+  }
+  assert.equal(host.state.drops.items.length,0);
+  assert.deepEqual(cues.filter(([,id])=>id.includes('421100')||id==='Damage'||id==='PickUpItem'),
+    [[10,'4211003'],[135,'4211006'],[165,'Damage'],[167,'hit4211006']]);
 });
 
 test('Savage Blow syncs each Hit cue to its number and effect, including after a rejected tick', async t => {

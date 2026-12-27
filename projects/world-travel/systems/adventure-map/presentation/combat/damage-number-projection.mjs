@@ -8,7 +8,7 @@ import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
 
 export function layoutDamageNumber(outcome, glyphPlan) {
   // World Travel retains its own damage range independently of MSC display capacity.
-  if (outcome.amount > 200) throw new TypeError('invalid damage amount');
+  if (outcome.amount > (outcome.skillId==='4211006' ? 600 : 200)) throw new TypeError('invalid damage amount');
   return freezeDeep(layoutDamageGlyphs(outcome, glyphPlan));
 }
 /** Projection cache preserves each event's frozen layout; no lifetime clock here. */
@@ -30,7 +30,7 @@ export function createDamageNumberProjection(glyphPlan, {stackTargets=false, lim
       entry ??= {outcome,data:layoutDamageNumber(outcome,glyphPlan)}; next.set(key,entry);
       const anchor = outcome.numberAnchor;
       // Savage Blow already has ordered anchors. Revealing a line must not move earlier ones.
-      const stack = stackTargets && outcome.skillId !== SAVAGE_BLOW.id;
+      const stack = stackTargets && outcome.skillId !== SAVAGE_BLOW.id && outcome.skillId !== '4211006';
       const y = stackedNumberY(tops, stack && outcome.targetInstanceId, anchor.worldY, entry.data.bounds, ageMs);
       const attrs = validateDamageNumberAttrs({'world-x':mobDecimalAttr(anchor.worldX),'world-y':mobDecimalAttr(y),'stack-rank':'1',visible:'true','elapsed-ms':String(ageMs)});
       nodes.push(Object.freeze({key,tag:'ms-damage-number',attrs:Object.freeze(attrs),data:entry.data,children:Object.freeze([])}));

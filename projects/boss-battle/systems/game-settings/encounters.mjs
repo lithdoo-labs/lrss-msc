@@ -45,10 +45,26 @@ function ship(field, count, loadout) {
     root: {...root, children: root.children.filter(node => !unused.has(node.key))}};
 }
 
+// Six targets × five bomb rows, plus room for two overlapping six-line blows.
+// Expand only for Chief Bandit, before binding the new scene epoch.
+function banditLanes(field) {
+  const {boss,root} = field;
+  const numbers = [...boss.numbers], children = [...root.children];
+  const example = children.find(node => node.key === numbers[0]);
+  const count = Math.min(6,boss.slots.length)*5+12;
+  while (numbers.length < count) {
+    const key = 'damage:' + numbers.length;
+    numbers.push(key);
+    children.push({...example,key,data:{...example.data,presentation:{...example.data.presentation,eventId:key}}});
+  }
+  return {...field,boss:{...boss,numbers},root:{...root,children}};
+}
+
 // Always start with the immutable installed record. Never rescale a live encounter.
 export function configureEncounter(field, settings) {
   const event = field.boss?.event;
-  if (event?.kind === 'altar') return altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
-  if (event?.kind === 'ship-invasion') return ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
-  return field;
+  if (event?.kind === 'altar') field = altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
+  else if (event?.kind === 'ship-invasion') field = ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
+  else return field;
+  return settings?.loadout === 'chief-bandit' ? banditLanes(field) : field;
 }

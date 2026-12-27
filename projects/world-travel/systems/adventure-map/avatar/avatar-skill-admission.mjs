@@ -45,14 +45,15 @@ export function createAvatarSkillAdmission(host) {
     if (repeating && command?.kind !== "attack") return true;
     if (command && !canUseFormCommand(command,{ready:host.sceneGate.ready,
       travelPending:fieldState.portalTravel?.phase === 'preparing',combat:host.combat,attack:host.attackOwner})) return true;
-    const attacking = command ? command.kind === 'attack' : SKILL_BY_BUTTON[event.button] !== '5121003';
+    let attacking = command ? command.kind === 'attack' : SKILL_BY_BUTTON[event.button] !== '5121003';
     if (!command && (host.combat?.stun || host.combat?.seal) && (attacking || presentation.activeBody.kind !== 'morph')) return true;
     if (!command && attacking && (!host.sceneGate.ready || fieldState.portalTravel?.phase === 'preparing' || host.attackOwner?.state.error || host.attackOwner?.dispelledCast)) return true;
     const admission=admitSkill(presentation, {
-      button:event.button,repeat:false,movement:host.movement,...avatarBodyContext(fieldState),plan:skillPlan,
+      button:event.button,repeat:false,movement:host.movement,drops:host.drops,...avatarBodyContext(fieldState),plan:skillPlan,
       fieldLimit:activePlan.mapEnvironment?.fieldLimit ?? 0,
     });
     if (!admission.accepted) return Boolean(command);
+    if (command) attacking = admission.kind === 'attack';
     if (command?.kind === 'teleport') {
       const landing = teleport(host.movement, host.intent, command.range, activePlan,
         presentation.teleportReadyAt, presentation.elapsedMs);
@@ -74,8 +75,8 @@ export function createAvatarSkillAdmission(host) {
       if (attacking && host.attackOwner) writes.write('admitAttack',selection);
       if (previousBodyKey !== presentation.activeBody.key) writes.write('bodyChanged');
       writes.write('publish');
-    }, landing);
-    if (admission.kind === 'darkSight') host.skillAccepted?.(admission.skillId,host.presentation.castSerial);
+    }, landing, admission.bomb?.field);
+    if (admission.kind === 'darkSight' || admission.kind === 'pickpocket') host.skillAccepted?.(admission.skillId,host.presentation.castSerial);
     if (attacking || admission.kind === 'summon' || presentation.activeBody.kind === 'morph')
       host.skillAccepted?.(admission.skillId, attacking || admission.kind === 'summon' ? host.presentation.activeCast.serial : presentation.bodySerial);
     return true;

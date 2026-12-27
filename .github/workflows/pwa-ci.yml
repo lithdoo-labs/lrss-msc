@@ -39,14 +39,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .git/lfs/objects
-          key: cms079-wz-lfs-12-${{ hashFiles('source-assets/cms079/manifest.json') }}
+          key: cms079-wz-lfs-13-${{ hashFiles('source-assets/cms079/manifest.json') }}
 
       - name: Fetch the CMS079 WZ archives required by the product build
         shell: bash
         run: |
           set -euo pipefail
-          git lfs pull --include="source-assets/cms079/Base.wz,source-assets/cms079/Character.wz,source-assets/cms079/Effect.wz,source-assets/cms079/Map.wz,source-assets/cms079/Mob.wz,source-assets/cms079/Morph.wz,source-assets/cms079/Npc.wz,source-assets/cms079/Quest.wz,source-assets/cms079/Reactor.wz,source-assets/cms079/Skill.wz,source-assets/cms079/Sound.wz,source-assets/cms079/String.wz,source-assets/cms079/UI.wz"
-          for name in Base.wz Character.wz Effect.wz Map.wz Mob.wz Morph.wz Npc.wz Quest.wz Reactor.wz Skill.wz Sound.wz String.wz UI.wz; do
+          git lfs pull --include="source-assets/cms079/Base.wz,source-assets/cms079/Character.wz,source-assets/cms079/Effect.wz,source-assets/cms079/Item.wz,source-assets/cms079/Map.wz,source-assets/cms079/Mob.wz,source-assets/cms079/Morph.wz,source-assets/cms079/Npc.wz,source-assets/cms079/Quest.wz,source-assets/cms079/Reactor.wz,source-assets/cms079/Skill.wz,source-assets/cms079/Sound.wz,source-assets/cms079/String.wz,source-assets/cms079/UI.wz"
+          for name in Base.wz Character.wz Effect.wz Item.wz Map.wz Mob.wz Morph.wz Npc.wz Quest.wz Reactor.wz Skill.wz Sound.wz String.wz UI.wz; do
             size="$(stat -c%s "source-assets/cms079/$name")"
             test "$size" -gt 1024
           done
@@ -185,6 +185,7 @@ jobs:
       - name: Product integrity, storage and release contracts
         run: |
           npm run check:components
+          npm run test:drops
           node --test tests/delivery/travel-cache.test.mjs tests/delivery/delivery-contracts.test.mjs
           node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs tests/delivery/pages-assembly.test.mjs tests/delivery/source-test-proof.test.mjs
       - name: Shared structure, build inputs and public contracts

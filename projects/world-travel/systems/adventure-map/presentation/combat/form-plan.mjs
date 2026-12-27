@@ -124,16 +124,23 @@ function prepareVariant(preset, preview, base, attacks) {
     requireMob(smoke && smoke.endMs === effectEndMs &&
       actions[action]?.frames.reduce((ms,f) => ms + f.durationMs,0) === body.durationMs, 'invalid dark sight');
     effects[id] = effect(smoke.clip.frames);
+    const buff = set.pickpocket;
+    if (buff) {
+      limits[set.buttons.north] = 6;
+      effects[buff.id] = effect(set.tracks.find(t=>t.id===buff.id).clip.frames);
+      requireMob(set.blasts.length===9 && buff.prop===60 && buff.durationMs===180000, 'invalid pickpocket');
+      for (const clip of set.blasts) validateEffectData({clip});
+    }
   } else requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
     const {action, nodes, rank, level, area, body, stun, projectile, freezeMs, zone, poison, summon} = set.definitions[id];
-    const lines = level.attackCount ?? 1;
+    const lines = id==='4211006' ? 5 : level.attackCount ?? 1;
     const {prepare} = body;
     const length = name => actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
     if (prepare) requireMob(length(prepare.action) === prepare.durationMs, 'invalid preparation ' + id);
     const duration = length(action) + (prepare?.durationMs ?? 0);
     requireMob(duration === body.durationMs && nodes.length === 1 && nodes[0].operation === (summon ? 'summon' : 'release') &&
-      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (id === '1311001' ? 3 : id === '4201005' ? 6 : 1),
+      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (id === '1311001' ? 3 : id === '4201005' ? 6 : id==='4211006' ? 5 : 1),
       'invalid preset skill ' + id);
     const tracks = [], impacts = {};
     skillTracks(set).forEach((track,i) => {
@@ -166,6 +173,7 @@ function prepareVariant(preset, preview, base, attacks) {
       ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
   const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, darkSight:set.darkSight, transformEffects:{},
+    pickpocket:set.pickpocket, blasts:set.blasts,
     forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

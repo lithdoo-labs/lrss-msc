@@ -1,5 +1,6 @@
 /** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
 import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
+import {pickpocket} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
 import {advanceOnGround} from '../../../../../src/simulation/skills/ground-motion.mjs';
 import {movementIntentDuringSkillBody} from '../../../../../src/simulation/movement/movement-intent.mjs';
@@ -48,9 +49,18 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
     }
     movement=result.movement;field=applyMovementToFieldState(field,movement);
     if (result.dispelReleased && body.darkSightMs > 0) body = {...body,darkSightMs:0};
+    if (result.dispelReleased && body.pickpocketMs > 0) body = {...body,pickpocketMs:0};
     if(result.dispelMorph){body=forkBody(body);use(body,write=>write.write('dispel',field));}
     if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body={...body,locomotionElapsedMs:0};
     return afterTick?.(result,{body,field,movement,stunned,runtime});
   });
   return {ticket,body,field,movement,jump};
+}
+
+export function earnDrops(drops,segments,body,plan,outgoing) {
+  if (body.pickpocketMs > 0) for (const hit of outgoing?.outcomes ?? []) {
+    if (hit.dropSource && hit.amount > 0) drops = pickpocket(drops,segments,hit.skillId,[hit.amount],
+      hit.dropSource,plan.pickpocket.prop,body.elapsedMs + body.castSerial);
+  }
+  return drops;
 }
