@@ -513,6 +513,7 @@ test("the root shims and the raw sources must never be published as PWA executab
       "systems/adventure-map/subsystem.mjs",
       [
         "../../../../src/simulation/index.mjs",
+        "../../../../src/simulation/drops/field-drops.mjs",
         "../../../../src/simulation/movement/foothold-collision-plan.mjs",
         "../../../../src/simulation/movement/movement-intent.mjs",
         "../../../../src/simulation/movement/movement-sim.mjs",
@@ -523,6 +524,7 @@ test("the root shims and the raw sources must never be published as PWA executab
         "../../../../src/presentation/components/ms-avatar/src/body-presentation.mjs",
         "../../../../src/presentation/projection/avatar-catalog.mjs",
         "../../../../src/presentation/projection/feedback-slots.mjs",
+        "../../../../src/presentation/projection/field-drops.mjs",
         "../../../../src/presentation/projection/field-view.mjs",
         "../../../../src/presentation/projection/map-adapter/viewport-envelope.mjs",
         "../../../../src/presentation/projection/mob-visibility.mjs",

@@ -318,6 +318,7 @@ npm run dev --workspace boss-battle
 打开 [Boss Battle](http://127.0.0.1:4175/pwa/v2/boss-battle/)。构建报告位于 `dist/build-report.json`，若工作盘空间紧张，可通过 `BB_BUILD_TEMP` 指定构建临时目录。浏览器截图与往返记录默认位于 `.work/browser/`，也可通过 `BB_BROWSER_OUTPUT` 指定其他输出目录。这些输出不入库。
 
 - 单元测试核对初始角色、地形、NPC 时序、四组路线、重复访问的场景身份、落脚平台、按键条件和资源失败后的重试。
+- `npm run test:replays --workspace boss-battle` 用当前安装包复跑闹钟 30 场和双鱼 300 场，按职业、种子与攻击顺序核对已提交的战斗记录。加载和机器耗时不参与比较。单独执行 `npm run build:pianus --workspace boss-battle` 后，可用 `npm run test:replays --workspace boss-battle -- singles` 复核左右单侧 60 场。详见[合入前验收记录](research/bosses/PREMERGE.md)。
 - `test:shared` 复测地图会话、共享流程和六职业资源租约，使用当前安装包和 Chromium。逐阶段引用、解码与回收记录在 `.work/shared-leases.json`。完整的基线、构建摘要与联合回归见[公共能力执行记录](research/bosses/SHARED-EXECUTION.md)。
 - Chromium 从冷安装进入，检查键盘控制、竖屏和刷新，再从出生点实际走到四扇门，逐次进入和返回。每次返回检查坐标、NPC 数量和资源驻留数。祭台额外检查九体实际绘制、图层顺序和再次进场，首次进入与重进的耗时写入输出目录下 `acceptance.json` 的 `entryMs`。
 - [配置回归](../../docs/architecture/boss-battle-settings.md#7-分阶段推进)覆盖手柄与鼠标、战斗暂停、离线恢复和存储故障。运行浏览器测试前设置 `$env:BB_RELEASE='1'` 可将传送门、甲板和祭台的面板停留时间分别延长至一分钟。

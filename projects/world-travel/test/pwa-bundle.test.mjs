@@ -36,6 +36,7 @@ import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeF
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
+import { build } from "esbuild";
 import { assertPublishableBundleContent } from "../scripts/pwa/build-staging.mjs";
 import { copyPwaContentInputs, probePwaLinks } from "./pwa-content-fixture.mjs";
 import { fileURLToPath } from "node:url";
@@ -431,7 +432,21 @@ test("the payload schema and provenance are exact", withPublishedText(async (tex
     }
     assert.match(payload.executables[0].source, /game-controls-input/u, "the base bundle contains the Controls producer root");
     assert.match(payload.executables[1].source, /struct\.AdventureFieldPlan/u, "the map bundle reads the bootstrap FieldPlan identity");
-    assert.match(payload.executables[1].source, /projectAdventureMapFieldSceneFromPlan/u, "the map bundle uses the browser-safe Field runtime");
+    // The map worker is minified without keepNames. Verify which modules
+    // contributed bytes to the exact published output, independent of symbol names.
+    const worker = await build({
+      absWorkingDir: repoRootPath,
+      entryPoints: [EXECUTABLE_ABSOLUTE_SOURCES["subsystems/adventure-map.mjs"]],
+      bundle: true, format: "esm", platform: "browser", target: "chrome140",
+      minify: true, charset: "utf8", write: false, metafile: true,
+    });
+    assert.equal(worker.outputFiles.length, 1);
+    assert.equal(sha256(worker.outputFiles[0].text), sha256(payload.executables[1].source));
+    const [{ inputs }] = Object.values(worker.metafile.outputs);
+    assert.ok(inputs["systems/adventure-map/presentation/field/field-scene-runtime.mjs"]?.bytesInOutput > 0,
+      "the map bundle uses the browser-safe Field runtime");
+    assert.ok(!Object.keys(inputs).some(name => name.includes("field-scene-baseline")),
+      "the map bundle must exclude the generated Field baseline");
     assert.doesNotMatch(payload.executables[1].source, /field-scene-baseline/u, "the map executable must not embed the generated Field baseline");
     // The accepted M8.7 archive already contains a 1,312,001-byte map executable;
     // the current NPC/skill/hub implementation is about 1.42 MB. The pre-M8

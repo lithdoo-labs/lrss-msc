@@ -7,6 +7,7 @@ import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 import {settings} from '../systems/game-settings/settings.mjs';
 import {travelControls, chooseSpot} from './travel-controls.mjs';
 import {interceptImage, observeMapOpen} from '../../../tests/helpers/menu-observer.mjs';
+import {closeTestServer, reloadOffline} from '../../../tests/helpers/reload-offline.mjs';
 
 const names = ['冰峰雪域', '时间停止之湖', '时间塔最底层', '水下世界'];
 const ids = ['WorldMap020', 'WorldMap030', 'WorldMap031', 'WorldMap040'];
@@ -171,7 +172,7 @@ async function checkNeighbors(page, router, index, pair) {
 async function install(t, viewport) {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
-  t.after(() => { server.closeAllConnections(); server.close(); });
+  t.after(() => closeTestServer(server));
   const browser = await launchChromium();
   t.after(() => browser.close());
   const page = await browser.newPage({viewport, hasTouch: true});
@@ -181,7 +182,7 @@ async function install(t, viewport) {
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   await controls.ready('910000000', 300000);
   await page.waitForFunction(() => document.documentElement.dataset.loomrealmOffline === 'confirmed');
-  return {page, errors, ...controls};
+  return {page, server, errors, ...controls};
 }
 
 async function measureForm(form) {
@@ -498,9 +499,8 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
 
 test('compact offline navigation opens the last tab at the boat and preserves a moved cursor',
   {timeout: 360000}, async t => {
-  const {page, ready, errors} = await install(t, {width: 320, height: 760});
-  await page.context().setOffline(true);
-  await page.reload();
+  const {page, server, ready, errors} = await install(t, {width: 320, height: 760});
+  await reloadOffline(page, server);
   await ready('910000000');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.loomrealmOffline), 'local');
   const router = page.locator('wt-map-router dialog[open]');
@@ -568,9 +568,8 @@ test('compact offline navigation opens the last tab at the boat and preserves a 
 
 test('first navigation from the offline Free Market fits portrait and recovers from missing or delayed content',
   {timeout: 360000}, async t => {
-  const {page, ready, errors} = await install(t, {width: 375, height: 760});
-  await page.context().setOffline(true);
-  await page.reload();
+  const {page, server, ready, errors} = await install(t, {width: 375, height: 760});
+  await reloadOffline(page, server);
   await ready('910000000');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.loomrealmOffline), 'local');
   const basic = page.locator('wt-basic-menu dialog[open]');

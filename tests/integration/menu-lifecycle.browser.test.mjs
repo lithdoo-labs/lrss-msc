@@ -7,6 +7,7 @@ import * as battle from '../../projects/boss-battle/scripts/serve.mjs';
 import {inspectStage} from '../../tools/pwa/offline-release.mjs';
 import {interceptImage, observeMapOpen, observeMenus} from '../helpers/menu-observer.mjs';
 import {observeFrameStacks} from '../helpers/frame-stacks.mjs';
+import {closeTestServer, reloadOffline} from '../helpers/reload-offline.mjs';
 
 const products = [
   {name: 'world-travel', server: travel, map: 'adventure-map', form: 'wt-settings'},
@@ -35,7 +36,7 @@ async function install(t, {name, server: product, map}) {
   assert.deepEqual(index.executables.map(e => e.logicalModule).sort(), bindings.map(b => b.module).sort());
   const server = product.createGameServer(override);
   await new Promise(done => server.listen(0, '127.0.0.1', done));
-  t.after(() => { server.closeAllConnections(); server.close(); });
+  t.after(() => closeTestServer(server));
   const browser = await launchChromium();
   t.after(() => browser.close());
   const page = await browser.newPage({viewport: {width: 960, height: 640}});
@@ -44,7 +45,7 @@ async function install(t, {name, server: product, map}) {
   await observeFrameStacks(page);
   await page.goto('http://127.0.0.1:' + server.address().port + product.prefix);
   await ready(page, '910000000', 'confirmed');
-  return {page, errors, chromium: browser.version(), bundleId: launch.bundleId};
+  return {page, server, errors, chromium: browser.version(), bundleId: launch.bundleId};
 }
 
 async function ready(page, mapId, mode) {
@@ -196,9 +197,8 @@ for (const product of products) {
 
 test('offline Travel keeps the final city marker after rapid reversals and exits while it is moving',
   {timeout: 240000}, async t => {
-  const {page, errors, chromium, bundleId} = await install(t, products[0]);
-  await page.context().setOffline(true);
-  await page.reload();
+  const {page, server, errors, chromium, bundleId} = await install(t, products[0]);
+  await reloadOffline(page, server);
   await ready(page, '910000000', 'local');
   const key = keyboard(page);
   await page.keyboard.down('ArrowRight');
@@ -295,9 +295,8 @@ test('offline Travel keeps the final city marker after rapid reversals and exits
 
 test('a delayed initial Toy City background cannot replace a manual selection after refocus',
   {timeout: 200000}, async t => {
-  const {page, errors, chromium, bundleId} = await install(t, products[0]);
-  await page.context().setOffline(true);
-  await page.reload();
+  const {page, server, errors, chromium, bundleId} = await install(t, products[0]);
+  await reloadOffline(page, server);
   await ready(page, '910000000', 'local');
   await page.evaluate(observeMenus, 'wt-settings');
   const open = menuDriver(page, 'wt-settings');
@@ -385,12 +384,11 @@ test('Travel pagehide releases a pending map before a delayed background returns
 });
 test('World Travel pagehide cancels an active hold and a transfer before publication',
   {timeout: 200000}, async t => {
-    const {page, errors, chromium, bundleId} = await install(t, products[0]);
+    const {page, server, errors, chromium, bundleId} = await install(t, products[0]);
     const phases = [];
     for (const phase of ['hold', 'cover']) {
       if (phase === 'cover') {
-        await page.context().setOffline(true);
-        await page.reload();
+        await reloadOffline(page, server);
         await ready(page, '910000000', 'local');
       }
       await page.evaluate(observeMenus, 'wt-settings');

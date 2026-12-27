@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createGameServer, prefix} from '../scripts/serve.mjs';
 import {SETTINGS_KEY, MARKET} from '../systems/game-settings/settings.mjs';
+import {closeTestServer, reloadOffline} from '../../../tests/helpers/reload-offline.mjs';
 
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
 const pauseMs = process.env.BB_RELEASE === '1' ? 60000 : 1000;
@@ -10,7 +11,7 @@ const pauseMs = process.env.BB_RELEASE === '1' ? 60000 : 1000;
 test('pending settings survive offline restart, invalid values and storage failure', {timeout: 150000 + 2 * pauseMs}, async t => {
   const server = createGameServer();
   await new Promise(done => server.listen(0, '127.0.0.1', done));
-  t.after(() => server.close());
+  t.after(() => closeTestServer(server));
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage({viewport: {width: 960, height: 640}});
@@ -123,9 +124,8 @@ test('pending settings survive offline restart, invalid values and storage failu
   assert.deepEqual(pending.active, defaults);
   assert.deepEqual(pending.values, saved);
   await close();
-  await page.context().setOffline(true);
   offline = true;
-  await page.reload();
+  await reloadOffline(page, server);
   await ready();
   assert.equal(await page.locator('ms-avatar').getAttribute('action'), 'stand1');
   t.diagnostic(JSON.stringify({offlineBrawler: await memory()}));
