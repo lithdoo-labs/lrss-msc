@@ -45,8 +45,9 @@ export function projectileReceiver({mob,worldX,worldY,bounds}) {
 export function selectAttack(context,map,skillId,facing,player,targets,centers) {
   const {worldX,worldY} = player;
   if (skillId === MESO_BOMB) {
-    if (!centers?.length) return null;
-    const locks = bombTargets(centers,[...targetViews(context,map,targets).values()].filter(v=>v.eligible).map(projectileReceiver));
+    const locks = centers?.length
+      ? bombTargets(centers,[...targetViews(context,map,targets).values()].filter(v=>v.eligible).map(projectileReceiver))
+      : [];
     return freezeDeep({originX:worldX,originY:worldY,targets:locks.map(l=>l.key),locks});
   }
   const skill = context.content.skills[skillId], range = contactWorldRect(skill.range,facing,player);

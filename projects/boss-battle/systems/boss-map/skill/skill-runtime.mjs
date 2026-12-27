@@ -58,12 +58,12 @@ export function admitCommand(state, command, movement, {field, receivers, canCas
   const meso = command.skillId === MESO_BOMB;
   if (meso && state.pickpocketMs > 0) {
     const off = {...state,pickpocketMs:0};
-    const bomb = !state.darkSightMs && drops && armBomb(drops,movement,movement.facing,tickStart);
-    if (!bomb) return off;
     const next = admitSkill(off,command.definition,movement,0);
     if (next === off) return state;
-    next.activeCast.locked = bombTargets(bomb.centers,receivers ?? []);
-    return {...next,reserved:bomb.field};
+    const bomb = drops && armBomb(drops,movement,movement.facing,tickStart);
+    // An explicit empty lock keeps the release from selecting nearby monsters.
+    next.activeCast.locked = bomb ? bombTargets(bomb.centers,receivers ?? []) : [];
+    return bomb ? {...next,reserved:bomb.field} : next;
   }
   if (meso || command.kind === 'darkSight') {
     if (!meso && state.darkSightMs > 0) return {...state,darkSightMs:0};
@@ -91,7 +91,8 @@ export function admitCommand(state, command, movement, {field, receivers, canCas
 }
 
 export function admitSkill(state, skill, movement, fieldLimit, receivers, segments) {
-  if (state.darkSightMs > 0 || state.activeCast || state.selfStunMs > 0 || magicStartDenied(skill.id, movement)) return state;
+  if (state.darkSightMs > 0 && skill.id !== MESO_BOMB) return state;
+  if (state.activeCast || state.selfStunMs > 0 || magicStartDenied(skill.id, movement)) return state;
   if (skill.form && (skill.form !== state.form || state.reuse[skill.id] > 0 ||
       (skill.form !== 'normal' && !movement.grounded) ||
       (skill.id === '5121005' && (fieldLimit & 2)))) return state;

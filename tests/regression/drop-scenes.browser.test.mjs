@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {openDropScene,scenes} from '../../tools/testing/drop-scenes.mjs';
+import {checkEmptyMesoExplosion} from '../../projects/shared/avatar-presets/bandit-browser.mjs';
 
 const {chromium} = createRequire(new URL('../../frameworks/loom-realm/apps/pwa/package.json',import.meta.url))('playwright');
 
@@ -119,6 +120,6 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
   assert.ok(await buff.isVisible());
   await page.keyboard.press('v',{delay:60});
   await buff.waitFor({state:'hidden'});
-  assert.notEqual(await page.locator('ms-avatar').getAttribute('action'),'prone2');
+  await checkEmptyMesoExplosion(page);
   assert.deepEqual(errors,[]);
 });

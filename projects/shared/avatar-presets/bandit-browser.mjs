@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict';
 
+export async function checkEmptyMesoExplosion(page) {
+  await page.locator('ms-avatar[action=prone2]').waitFor({state:'attached',timeout:4000});
+  await page.waitForFunction(() => [...document.querySelectorAll('ms-effect[visible=true]')].some(e =>
+    e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith('skill/4211006/effect/')),
+    null,{timeout:2500});
+  // Item blasts would still be visible when the casting pose ends.
+  await page.locator('ms-avatar[action=prone2]').waitFor({state:'detached',timeout:4000});
+  const hit = await page.evaluate(() => [...document.querySelectorAll('ms-effect[visible=true]')].some(e =>
+    e._data?.clip?.frames[0].resource.key.startsWith('skill/4211006/hit/')) ||
+    [...document.querySelector('ms-audio[group=skill]').voices.keys()].some(k=>k.includes(':hit4211006:')));
+  assert.equal(hit,false);
+}
+
 // The market has no monsters. Assaulter must not move the player there.
 export async function checkBanditButtons(page, pad, pose) {
   const position = () => page.evaluate(() => document.querySelector('ms-avatar').parentElement.getAttribute('world-x'));
@@ -14,6 +27,7 @@ export async function checkBanditButtons(page, pad, pose) {
   await pose('stand1');
   await page.keyboard.press('v',{delay:45});
   await status.waitFor({state:'hidden'});
+  await checkEmptyMesoExplosion(page);
   assert.equal(await position(),x);
   await pad(5);
   await pose('savage');

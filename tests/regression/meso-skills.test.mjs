@@ -5,6 +5,7 @@ import {MESO_BOMB,armBomb,bombDamage,bombRows,bombTargets,pickpocket} from '../.
 import {resolveTargets} from '../../projects/boss-battle/systems/boss-map/skill/attack-targets.mjs';
 import {pickpocketStatus} from '../../src/presentation/settings/pickpocket.mjs';
 import {canRepeatCommand} from '../../src/simulation/skills/cast-admission.mjs';
+import {earnDrops} from '../../projects/world-travel/systems/adventure-map/avatar/actor-tick.mjs';
 
 const player = {worldX:0,worldY:0};
 const source = {x:0,y:0};
@@ -22,14 +23,68 @@ test('Only positive dagger lines roll. Chances, appearances and admitted batches
   assert.equal(draw('4211002',[1],100).items.length,1);
   const result=draw('4201005',six);
   assert.deepEqual(draw('4201005',[0,3,3,3,0,3,3,0,3]),result);
-  assert.equal(result.items.length,3);
+  assert.deepEqual(result.items.map(d=>d.art),['09000001','09000003','09000002']);
+  assert.deepEqual(result.items.map(d=>d.appear),[30,130,230]);
   assert.deepEqual(empty,createDropField());
   const all=draw('4201005',six,100);
   assert.equal(all.items.length,6);
-  assert.ok(all.items.every(d=>d.appear===30 && d.state==='waiting' && d.center.x===0 && !('amount' in d)));
+  assert.ok(all.items.every(d=>d.state==='waiting' && !('amount' in d)));
+  assert.deepEqual(all.items.map(d=>d.appear),[30,130,230,330,430,530]);
+  assert.deepEqual(result.items.map(d=>d.ground),all.items.slice(0,3).map(d=>d.ground));
   assert.deepEqual(new Set(draw('4201005',Array(32).fill(1),100).items.map(d=>d.art)),new Set(Object.keys(DROP_ART)));
   assert.equal(armBomb(all,player,'right'),null);
   assert.equal(canRepeatCommand({kind:'attack',skillId:MESO_BOMB}),false);
+});
+
+test('Pickpocket scatters from one origin onto real supports, including both endpoints and a map edge',()=>{
+  const from={x:-100,y:0};
+  const slope=[{...floor[0],x1:-150,x2:-51,y1:-30,y2:69}];
+  const draw=(segments,seed)=>pickpocket(createDropField(),segments,'4211002',[1],from,100,seed).items[0];
+  for (const [seed,x,y] of [[7,-150,-30],[40,-51,69]]) {
+    const item=draw(slope,seed);
+    assert.deepEqual(item.from,from);
+    assert.deepEqual([item.ground.x,item.ground.y,item.center.x,item.center.y],[x,y,x,y-item.h]);
+  }
+  assert.equal(draw([{...floor[0],x2:-99}],40).ground.x,from.x);
+  assert.equal(draw([],7),undefined);
+});
+
+test('Travel groups lines like Battle. Misses and failed rolls leave no gaps, each target starts fresh',()=>{
+  const body={pickpocketMs:1000,elapsedMs:1520,castSerial:2};
+  const plan={pickpocket:{prop:60}};
+  const amounts=[3,0,3,3,3,3,3];
+  const lines=amounts.map(amount=>({castSerial:2,nodeIndex:0,skillId:'4201005',targetInstanceId:'a',amount,dropSource:source}));
+  const empty=createDropField();
+  const one=earnDrops(empty,floor,body,plan,{outcomes:lines});
+  assert.deepEqual(one,pickpocket(empty,floor,'4201005',amounts,source,60,1522));
+  const other=lines.map(hit=>({...hit,targetInstanceId:'b',dropSource:{x:200,y:0}}));
+  const both=earnDrops(empty,floor,body,plan,{outcomes:[...lines,...other]});
+  assert.deepEqual(both,pickpocket(one,floor,'4201005',amounts,{x:200,y:0},60,1522));
+  assert.equal(both.items[one.items.length].appear,one.items[0].appear);
+});
+
+test('Launches stay 100 ms apart across motion samples. Pickup and explosion use only landed positions',()=>{
+  const first=stepDrops(createDropField(),20).field;
+  const earned=pickpocket(first,floor,'4201005',Array(6).fill(3),source,100,1522);
+  const launched=[];
+  let current=earned;
+  for (let ms=20;ms<=600;ms+=20) {
+    const next=stepDrops(current,20).field;
+    next.items.forEach((d,i)=>{
+      if (d.state==='launching' && current.items[i].state==='waiting') launched.push(next.timeMs);
+    });
+    current=next;
+  }
+  assert.deepEqual(launched,[40,140,240,340,440,540]);
+  const [one,two]=earned.items;
+  const partial=stepDrops(earned,two.land-first.timeMs-1).field;
+  assert.equal(pickupCandidate(partial,player),undefined);
+  assert.equal(pickupCandidate(partial,{...player,worldX:one.center.x}).id,one.id);
+  const left={...player,worldX:-100};
+  assert.deepEqual(armBomb(partial,left,'right').centers,[one.center]);
+  const landed=stepDrops(partial,1).field;
+  assert.deepEqual(armBomb(landed,left,'right').centers,[one.center,two.center]);
+  assert.equal(pickupCandidate(landed,player).id,two.id);
 });
 
 test('The cast uses grounded owner centers with half-open mirrored bounds, preserving entry order',()=>{

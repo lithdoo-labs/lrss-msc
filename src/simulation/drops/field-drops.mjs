@@ -34,7 +34,8 @@ export function createDropField() {
 
 // One call is one batch. Separate calls at the same point do not inherit a fan-out index.
 // A supplied ground is authoritative, including the drawing layer and platform.
-export function spawnDrops(field, segments, {source, items}) {
+export function spawnDrops(field, segments, {source, items, intervalMs = 0}) {
+  if (!Number.isSafeInteger(intervalMs) || intervalMs < 0) throw new TypeError('invalid drop interval');
   const from = point(source);
   let first, serial = field.serial;
   const added = [];
@@ -54,7 +55,8 @@ export function spawnDrops(field, segments, {source, items}) {
     if (mode !== 2 && rise > 100 * scale) throw new RangeError('unreachable drop support');
     const duration = mode === 2 ? 0 : rise <= 0 ? 1000 * scale :
       Math.min(1000 * scale, 500 * scale + STEP * (1 + Math.trunc(Math.sqrt(2.5 * (100 * scale - rise)))));
-    const appear = mode === 2 ? field.timeMs : sample(field.timeMs + delayMs) + STEP;
+    // Align the first launch to the motion clock, then keep the batch's exact spacing.
+    const appear = mode === 2 ? field.timeMs : sample(field.timeMs + delayMs) + STEP + index * intervalMs;
     const end = appear + Math.ceil(duration / STEP) * STEP;
     const speed = 400 * scale;
     const land = end + (mode !== 2 && rise < 0 ? STEP * Math.ceil((-rise - 0.5) * 1000 / (speed * STEP)) : 0);

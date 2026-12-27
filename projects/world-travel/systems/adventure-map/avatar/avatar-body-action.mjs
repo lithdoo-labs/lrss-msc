@@ -1,5 +1,5 @@
 import {magicStartDenied, skillOperation} from '../../../../../src/simulation/skills/cast-admission.mjs';
-import {armBomb} from '../../../../../src/simulation/skills/meso-skills.mjs';
+import {armBomb,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
 /** World Travel logical body/action rules. No Renderer, MSC or paint readiness.
  * Identity strings, skill IDs, timers and adoption rules remain product policy.
  */
@@ -168,13 +168,12 @@ export function admitSkill(state, request) {
   const climbing = request.locomotion === "climb";
   if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
   if (state.activeCast) return reject("busy");
-  if (skillId === '4211006') {
+  if (skillId === MESO_BOMB) {
     if (climbing) return reject('climb');
     if (!(state.pickpocketMs > 0))
       return {accepted:true,kind:'pickpocket',skillId:request.plan.pickpocket.id,facing:request.facing};
-    const bomb = !state.darkSightMs && request.drops && armBomb(request.drops,request.movement,request.facing);
-    return bomb ? {accepted:true,kind:'attack',skillId,bomb,facing:request.facing,attackSpeed:PRESENTATION_ATTACK_SPEED}
-      : {accepted:true,kind:'stopPickpocket',skillId};
+    const bomb = request.drops && armBomb(request.drops,request.movement,request.facing);
+    return {accepted:true,kind:'attack',skillId,bomb,facing:request.facing,attackSpeed:PRESENTATION_ATTACK_SPEED};
   }
   if (command?.kind === 'attack' && state.darkSightMs > 0) return reject('hidden');
   if (command?.kind === 'darkSight') {
@@ -207,10 +206,7 @@ export function admitSkill(state, request) {
 
 export function applyAdmission(state, admission, plan, context = {}, changed, started) {
   if (!admission.accepted) return state;
-  if (admission.skillId === '4211006') {
-    state.pickpocketMs = 0;
-    if (admission.kind === 'stopPickpocket') { state.revision++; return state; }
-  }
+  if (admission.skillId === MESO_BOMB) state.pickpocketMs = 0;
   if (admission.kind === 'reveal') {
     state.darkSightMs = 0;
     state.revision++;

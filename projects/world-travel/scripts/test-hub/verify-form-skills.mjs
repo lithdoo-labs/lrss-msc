@@ -386,7 +386,14 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.equal(host.admit({button}),true);
         advance(45);
         assert.equal(host.admit({button}),true);
-        assert.equal(host.inspect().body.activeCast,null);
+        const empty = host.inspect();
+        assert.equal(empty.body.pickpocketMs,0);
+        assert.equal(empty.body.activeCast.skillId,id);
+        assert.deepEqual(empty.attack.state.cast.selection.locks,[]);
+        advance(33);
+        assert.equal(host.inspect().attack.state.error,null);
+        assert.equal(host.inspect().attack.feedback.numbers.length,0);
+        assert.equal(host.inspect().drops.items.length,0);
         continue;
       }
       if (id === '4211002') {
@@ -446,8 +453,10 @@ function verifyPreset({plan, avatar}, base, map, field) {
           const {feedback} = host.inspect().attack;
           if (plan.pickpocket) {
             const {items} = host.inspect().drops;
-            assert.ok(items.length>0 && items.length<=6);
-            assert.ok(items.every(d=>d.state==='waiting' && d.appear===items[0].appear));
+            assert.ok(items.length>1 && items.length<=6);
+            assert.ok(items.every((d,j)=>d.state==='waiting' && d.appear===items[0].appear+j*100));
+            assert.ok(items.every(d=>d.ground.x>=d.from.x-50 && d.ground.x<d.from.x+50));
+            assert.ok(new Set(items.map(d=>d.ground.x)).size>1);
           }
           assert.deepEqual(feedback.numbers.map(row=>row.ageMs),[0,-120,-240,-360,-480,-600]);
           assert.deepEqual(feedback.hits.map(row=>row.variant),[0,1,2,0,1,2]);

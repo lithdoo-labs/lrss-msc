@@ -156,7 +156,7 @@ async function installedRoles() {
   return loadTravelLoadouts(content, null, avatar, base);
 }
 
-test('Travel keeps dagger release times, toggles Pickpocket and blocks attacks while hidden', async () => {
+test('Travel blocks hidden dagger attacks but still casts Meso Explosion without a pile', async () => {
   const {plan} = (await installedRoles())['chief-bandit'];
   const menu = installedPreview['chief-bandit'];
   assert.deepEqual(menu,preview['chief-bandit']);
@@ -185,10 +185,14 @@ test('Travel keeps dagger release times, toggles Pickpocket and blocks attacks w
   for (const key of ['leftBumper','rightBumper']) assert.equal(press(key).code,'hidden');
   applyAdmission(body,press('north'),plan);
   advanceBodyAction(body,{deltaMs:900});
-  assert.equal(press('north').kind,'stopPickpocket');
-  applyAdmission(body,press('north'),plan);
+  const empty = press('north');
+  assert.equal(empty.kind,'attack');
+  applyAdmission(body,empty,plan);
+  assert.equal(body.activeCast.skillId,'4211006');
   assert.equal(body.darkSightMs,199000);
   assert.equal(body.pickpocketMs,0);
+  assert.equal(press('north').code,'busy');
+  advanceBodyAction(body,{deltaMs:body.activeCast.body.durationMs});
   applyAdmission(body,press('east'),plan);
   assert.equal(body.darkSightMs,0);
   assert.equal(press('rightBumper').accepted,true);

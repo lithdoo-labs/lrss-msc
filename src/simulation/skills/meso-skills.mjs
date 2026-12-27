@@ -1,10 +1,10 @@
-import {DROP_ART,spawnDrops} from '../drops/field-drops.mjs';
+import {DROP_ART,dropLanding,spawnDrops} from '../drops/field-drops.mjs';
 
 export const PICKPOCKET = '4211003';
 export const MESO_BOMB = '4211006';
 const art = Object.keys(DROP_ART);
 
-// Separate replayable streams for chance, appearance and blast variant. Draw on a
+// Separate replayable streams for chance, appearance, scatter and blast variant. Draw on a
 // private copy so neither cosmetic changes nor a publication retry affect combat.
 function roll(draft, name, limit, seed) {
   let x = draft[name] ?? (seed || 1);
@@ -16,16 +16,19 @@ function roll(draft, name, limit, seed) {
 }
 
 // One settled target. The original positive lines survive HP clipping and
-// lethal hits. Each success starts a new drop at index zero on this same tick.
+// lethal hits. Only successful drops advance this target's launch sequence.
 export function pickpocket(field,segments,skill,damage,source,prop,seed) {
   if (!prop || (skill !== '4211002' && skill !== '4201005')) return field;
-  let next = {...field};
+  const next = {...field}, items = [];
+  const from = {x:Math.trunc(source.x),y:Math.trunc(source.y)};
   for (const amount of damage) {
     if (amount <= 0 || roll(next,'chanceSeed',100,seed) >= prop) continue;
     const item = art[roll(next,'artSeed',art.length,seed ^ 0x85ebca6b)];
-    next = spawnDrops(next,segments,{source,items:[{art:item}]});
+    const offset = roll(next,'scatterSeed',100,Math.imul(seed,0x9e3779b1)) - 50;
+    const ground = dropLanding(segments,{x:from.x+offset,y:from.y}) ?? dropLanding(segments,from);
+    if (ground) items.push({art:item,ground});
   }
-  return next;
+  return items.length ? spawnDrops(next,segments,{source:from,items,intervalMs:100}) : next;
 }
 
 // S4–S5. Only the pressed direction and saved centers matter. Items remain

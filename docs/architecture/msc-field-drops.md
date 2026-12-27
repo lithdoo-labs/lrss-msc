@@ -39,6 +39,7 @@ const next = stepDrops(field, 20, {player, pickup:westPressed && !canCleanse});
 ```
 
 - 场景初始化可用 `enterDropField(plan, mapId, segments)` 读取 `plan.batches` 中匹配地图的批次。显式 `ground` 包含地面坐标 `x, y` 和 `layer, platform`。模式 1 抛出，2 直接落地，3 仅显示丢弃动画。
+- 批次的 `intervalMs` 默认为 0。敛财术为每件指定实际落点，并把同一目标的抛出间隔设为 100 ms。首次抛出沿用 30 ms 运动采样时钟，后续按序号累加间隔。拾取和爆炸都使用各自的落点。
 - `stepDrops` 返回候选 `field` 和 `events`。宿主在场景提交成功后接收状态与音效。一次新按下最多拾取一件，取先进入场景且符合归属、状态和距离的物品。拾取后立即退出候选集。换图时释放旧场景的物品。
 - [两项技能](../../src/simulation/skills/meso-skills.mjs)共用场景时钟。金钱炸弹起手时把地面物品转成 `reserved`，保留浮动但禁止拾取。超过 655 ms 后进入 `exploding`，在先前记录的中心播放一组 510 ms 特效。每批只触发一次技能 Hit，不发拾取声。
 - [079 提取器](../../projects/shared/field-drops/extract.py)将 16 帧原始像素放在一张共享图集上。每帧以自身半宽、半高居中，落点按首帧半高修正。出现时播放 `DropItem`，同场两次发声须间隔超过 300 ms。成功拾取独立播放 `PickUpItem`，触地、到期和空按均无声。

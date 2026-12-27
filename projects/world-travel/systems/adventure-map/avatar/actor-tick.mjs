@@ -58,9 +58,18 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
 }
 
 export function earnDrops(drops,segments,body,plan,outgoing) {
-  if (body.pickpocketMs > 0) for (const hit of outgoing?.outcomes ?? []) {
-    if (hit.dropSource && hit.amount > 0) drops = pickpocket(drops,segments,hit.skillId,[hit.amount],
-      hit.dropSource,plan.pickpocket.prop,body.elapsedMs + body.castSerial);
+  if (!(body.pickpocketMs > 0) || !outgoing?.outcomes?.length) return drops;
+  // Travel reports individual lines. Match Boss Battle's one batch per target and impact.
+  const batches = new Map();
+  for (const hit of outgoing.outcomes) {
+    if (!hit.dropSource || hit.amount <= 0) continue;
+    const key = `${hit.castSerial}:${hit.nodeIndex}:${hit.targetInstanceId}`;
+    if (!batches.has(key)) batches.set(key,{hit,damage:[]});
+    batches.get(key).damage.push(hit.amount);
+  }
+  for (const {hit,damage} of batches.values()) {
+    drops = pickpocket(drops,segments,hit.skillId,damage,hit.dropSource,
+      plan.pickpocket.prop,body.elapsedMs + body.castSerial);
   }
   return drops;
 }

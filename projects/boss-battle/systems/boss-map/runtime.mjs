@@ -204,7 +204,11 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             sounds.push(skillSound(field, skills, id));
             break;
           }
-          const next = admitCommand(skills, command, movement, {field, canCast: policy.canCast,drops,tickStart,
+          // Travel turns before processing North. Here admission precedes movement,
+          // so capture this tick's turn for both the item selection and the cast.
+          const aim = command.skillId === MESO_BOMB && intent.facing
+            ? {...movement,facing:intent.facing} : movement;
+          const next = admitCommand(skills, command, aim, {field, canCast: policy.canCast,drops,tickStart,
             receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
           if (next === skills) continue;
           const toggle = command.kind === 'darkSight' || command.skillId === MESO_BOMB;

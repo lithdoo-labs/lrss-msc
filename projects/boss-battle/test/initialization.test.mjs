@@ -81,14 +81,19 @@ test('Chief Bandit locks one target, leaves the afterimage behind and cancels Da
   assert.equal(send(1,['north']).skills.pickpocketMs,179980);
   assert.equal(send(1,['north']).skills.activeCast.skill.id,'4211003');
   for (let i=0;i<6;i++) send(8,[],['north']);
-  const off = send(1,['north']);
-  assert.equal(off.skills.pickpocketMs,0);
-  assert.equal(off.skills.activeCast,null);
   for (const distance of [65,40]) {
     const worldX = x+distance*dir;
     combat.receivers.push({key:'mob'+distance,active:true,alive:true,worldX,spawnedAt:1,
       body:{left:worldX-5,right:worldX+5,top:y-55,bottom:y}});
   }
+  const empty = send(1,['north']);
+  assert.equal(empty.skills.pickpocketMs,0);
+  assert.equal(empty.skills.activeCast.skill.id,'4211006');
+  assert.deepEqual(empty.skills.activeCast.locked,[]);
+  assert.ok(empty.skills.effects.some(e=>e.id==='4211006'));
+  const releases = Array.from({length:6},()=>send(8,[],['north'])).flatMap(s=>s.requests);
+  assert.deepEqual(releases.map(r=>[r.id,r.targets]),[['4211006',[]]]);
+  assert.equal(host.state.drops.items.length,0);
   const cast = send(1,['rightBumper']);
   assert.equal(cast.action,'savage');
   assert.deepEqual(cast.skills.activeCast.locked.map(t=>t.key),['mob40']);
@@ -1227,6 +1232,33 @@ test('brawler attacks use authored deadlines, one damage line per strike and no 
   }
 });
 
+test('North casts while hidden, ignores airborne money and only detonates on the new facing side', async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const market = equipLoadout(field,preset);
+  const {worldX:x,worldY:y,layer,zM:platform} = market.player;
+  const batch = {mapId:market.mapId,source:{x,y},items:[
+    {art:'09000000',mode:2,ground:{x:x-60,y,layer,platform}},
+    {art:'09000001',ground:{x:x+60,y,layer,platform}},
+  ]};
+  const map = {...market,drops:{...market.drops,batches:[batch]}};
+  for (const facing of ['left','right']) {
+    const host = createMapHost(map,null,null,{serial:2,pickpocketMs:5000,darkSightMs:5000});
+    t.after(()=>host.close());
+    const cues = [];
+    const step = (ticks,presses=[],held=[])=>host.publish({viewport,ticks,presses,held},()=>{},e=>cues.push(e.data.clip));
+    const shot = step(1,['north'],[facing]);
+    assert.equal(shot.skills.activeCast.skill.id,'4211006');
+    assert.equal(shot.skills.activeCast.facing,facing);
+    assert.equal(shot.skills.pickpocketMs,0);
+    assert.equal(shot.skills.darkSightMs,4980);
+    assert.equal(shot.drops.items[0].state,facing==='left'?'reserved':'grounded');
+    for (let i=0;i<8;i++) step(8);
+    assert.deepEqual(cues.filter(k=>k.includes('4211006')),facing==='left'?['4211006','hit4211006']:['4211006']);
+    assert.deepEqual(host.state.drops.items.map(d=>d.center.x),facing==='left'?[x+60]:[x-60,x+60]);
+    assert.ok(host.state.drops.items.every(d=>d.state==='grounded'));
+  }
+});
+
 test('West cleanses or picks before North, with one blast per remaining item even with no target', async t => {
   const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
   const altar = equipLoadout(configureEncounter(records.get('map280030000'),{loadout:'chief-bandit'}),preset);
@@ -1288,15 +1320,21 @@ test('Pickpocket earns on settlement and Meso Explosion keeps the original lock 
   plan.damage = {min:100,max:100};
   const start = buildArrivalMovementState({x:240,y:161},ship.footholdCollisionPlan,
     {mapEnvironment:ship.mapEnvironment,facing:'right'});
-  const host = createMapHost(ship,start);
+  // Both contact impulses must connect to put the player to the right of all three drops.
+  const prior = createIncomingHitState({context:{playerId:ship.player.nodeKey,
+    playerSessionToken:'boss-battle-player',sceneEpoch:0,contextRevision:0},
+    resultRandom:createContactRandomSequence({id:'result',words:[100,100,100,100]}),
+    jitterRandom:createContactRandom({id:'jitter',seed:1})});
+  const host = createMapHost(ship,start,prior);
   t.after(()=>host.close());
   host.state.boss.seed = 42;
   const cues = [];
+  const detonate = 136; // First tick with all three drops on the deck.
   for (let i=0;i<205;i++) {
-    const presses = i===10 || i===135 ? ['north'] : i===60 ? ['rightBumper'] : [];
-    const tick = render=>host.publish({viewport, ticks:1, presses, held:i===131?['left']:[]},
+    const presses = i===10 || i===detonate ? ['north'] : i===60 ? ['rightBumper'] : [];
+    const tick = render=>host.publish({viewport, ticks:1, presses, held:i===detonate?['left']:[]},
       render,c=>cues.push([i,c.data.clip]));
-    if ([75,135,165,167].includes(i)) {
+    if ([75,detonate,detonate+30,detonate+32].includes(i)) {
       const before = host.state, count = cues.length;
       assert.throws(()=>tick(()=>{throw Error('reject');}),/reject/);
       assert.equal(host.state,before);
@@ -1306,27 +1344,36 @@ test('Pickpocket earns on settlement and Meso Explosion keeps the original lock 
     if (i===74) assert.equal(drops.items.length,0);
     if (i===75) {
       assert.equal(drops.items.length,3);
-      assert.ok(drops.items.every(d=>d.state==='waiting' && d.appear===drops.items[0].appear));
+      assert.ok(drops.items.every((d,j)=>d.state==='waiting' && d.appear===drops.items[0].appear+j*100));
+      assert.ok(drops.items.every(d=>d.ground.x>=d.from.x-50 && d.ground.x<d.from.x+50));
+      assert.ok(new Set(drops.items.map(d=>d.ground.x)).size>1);
       assert.equal(boss.mobs[0].hp,99400);
     }
-    if (i===135) {
+    if (i===detonate-1) {
+      assert.equal(host.state.movement.facing,'right');
+      assert.deepEqual(drops.items.map(d=>d.state),['grounded','grounded','launching']);
+    }
+    if (i===detonate) {
       assert.equal(skills.pickpocketMs,0);
+      assert.equal(skills.activeCast.facing,'left');
+      assert.equal(host.state.movement.facing,'left');
+      assert.ok(drops.items.every(d=>d.center.x<host.state.movement.worldX));
       assert.equal(skills.activeCast.locked[0].mask,7);
       assert.ok(drops.items.every(d=>d.state==='reserved'));
     }
-    if (i===165) {
+    if (i===detonate+30) {
       assert.deepEqual(requests[0].targets[0].damage,[100,100,100]);
       assert.equal(boss.mobs[0].hp,99100);
       assert.ok(drops.items.every(d=>d.state==='reserved'));
     }
-    if (i===167) {
+    if (i===detonate+32) {
       assert.equal(root.children.filter(n=>n.key.startsWith('drop:e') && n.key.endsWith(':hit')).length,3);
       assert.ok(drops.items.every(d=>d.state==='exploding'));
     }
   }
   assert.equal(host.state.drops.items.length,0);
   assert.deepEqual(cues.filter(([,id])=>id.includes('421100')||id==='Damage'||id==='PickUpItem'),
-    [[10,'4211003'],[135,'4211006'],[165,'Damage'],[167,'hit4211006']]);
+    [[10,'4211003'],[detonate,'4211006'],[detonate+30,'Damage'],[detonate+32,'hit4211006']]);
 });
 
 test('Savage Blow syncs each Hit cue to its number and effect, including after a rejected tick', async t => {
