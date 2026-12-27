@@ -462,9 +462,13 @@ test('PWA install, skills, four portal trips, ship invasion and all altar stages
             assert.deepEqual(await hp(), [maximum, maximum]);
             await page.screenshot({path: resolve(output, 'altar-core-' + stage + '.png')});
             // Only the opening move is fixed. Later casts and zone counts are tested in simulation.
-            await page.waitForFunction(template => [...document.querySelectorAll('ms-effect[visible=true][data-render-state=ready]')]
-              .some(n => n._data.clip.frames.length > 1 &&
-                n._data.clip.frames[0].resource.key.startsWith('mob/' + template + '/attack1/effect/')),
+            // All three stages share the same 19 attack1 images. Check the live actor independently.
+            await page.waitForFunction(template =>
+              [...document.querySelectorAll('ms-world-item[visible=true] > ms-mob')].some(n =>
+                Object.values(n._data.actions).some(a => a.frames[0].resource.key.startsWith('mob/' + template + '/'))) &&
+              [...document.querySelectorAll('ms-effect[visible=true][data-render-state=ready]')].some(n =>
+                n._data.clip.frames.length === 19 &&
+                n._data.clip.frames[0].resource.key === 'mob/8800000/attack1/effect/0'),
               String(8800000 + index), {timeout: 18000});
             assert.equal(await page.locator('bb-core-preload').getAttribute('data-state'), 'ready');
             await page.screenshot({path: resolve(output, 'altar-core-' + stage + '-attack1.png')});

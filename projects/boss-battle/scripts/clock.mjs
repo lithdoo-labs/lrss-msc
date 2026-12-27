@@ -6,6 +6,7 @@ import {readReactorTemplate} from '../../../src/content/map/reactor.mjs';
 import {mobWorldOrderKey} from '../../../src/content/map/world-order.mjs';
 import {createReactor} from '../../../src/simulation/map/reactor.mjs';
 import {footholdYAtX} from '../../../src/simulation/movement/foothold-collision-plan.mjs';
+import {catalogOf,effectColumns} from './encounter-art.mjs';
 import {addEncounter} from './boss-plan.mjs';
 import {projectRoot,sha256} from './content.mjs';
 import {resourceEntry} from './skill-content.mjs';
@@ -50,20 +51,6 @@ function compatibility(i,placement) {
   return {empty:[...empty,...paths('attack1',32,48),...paths('skill4',3,13)],delays};
 }
 
-function catalogOf(data) {
-  const catalog = new Map();
-  function visit(value) {
-    if (!value || typeof value !== 'object') return;
-    if (value.key && value.sha256) {
-      const prior = catalog.get(value.key);
-      if (prior) assert.equal(value.sha256,prior.sha256);
-      catalog.set(value.key,value);
-    } else Object.values(value).forEach(visit);
-  }
-  visit(data);
-  return catalog;
-}
-
 function terrain(arena,levels,{x,y},{lt,rb,effectDistance:step}) {
   const segments = arena.footholdCollisionPlan.segments.filter(s=>s.x1<s.x2);
   const ground = segments.filter(s=>s.layer===floor.layer && s.platform===floor.platform).sort((a,b)=>a.x1-b.x1);
@@ -77,24 +64,7 @@ function terrain(arena,levels,{x,y},{lt,rb,effectDistance:step}) {
   Object.assign(levels['200/39'],{pool:'upper',placement:'sample',points:upper.map(([x,y])=>({x,y}))});
   Object.assign(levels['200/40'],{pool:'lower',placement:'divide',points:[],
     floor:{left:ground[0].x1,right:ground.at(-1).x2,worldY:ground[0].y1,...floor}});
-  // Count independent jitter choices for every possible (rounded) cast X. Stacked
-  // supports have separate tracks, but two segments at a common endpoint share one.
-  const jitter = Math.floor(step/3), heights = new Map();
-  for (let column=patrol.left+lt[0];column<patrol.right+rb[0]+jitter;column++) {
-    const levels = new Set(segments.map(s=>footholdYAtX(s,column)).filter(v=>v!==null));
-    heights.set(column,levels.size);
-  }
-  let capacity = 0;
-  for (let origin=patrol.left;origin<=patrol.right;origin++) {
-    let count = 0;
-    for (let dx=lt[0];dx<rb[0];dx+=step) {
-      let maximum = 0;
-      for (let j=0;j<jitter;j++) maximum = Math.max(maximum,heights.get(origin+dx+j));
-      count+=maximum;
-    }
-    capacity = Math.max(capacity,count);
-  }
-  return {lt,rb,step,jitter,capacity};
+  return effectColumns(segments,patrol,lt,rb,step);
 }
 
 export async function addClock({arena,map,placement,slots,parserRoot,gameRoot,damage,resources}) {

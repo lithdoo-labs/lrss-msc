@@ -173,6 +173,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     if (impacts.length) {
       const request = {id:shot.id, serial:shot.serial, epoch, nodeIndex:0, facing:shot.facing, lines:1,
         originX:shot.originX, originY:shot.originY, range:shot.spec.range, atMs:movement.simulationTimeMs + delta};
+      if (combat.classify) request.magic = combat.classify(request.id);
       const targets = resolveTargets(request, candidates, combat.evaluate, impacts);
       for (const target of targets) target.targetIndex = impacts[target.targetIndex].lane;
       const result = {...request,targets};
@@ -209,6 +210,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     if (cast.skill.stun) request.stun = cast.skill.stun;
     if (cast.skill.freezeMs) request.freezeMs = cast.skill.freezeMs;
     const locked = targetsAt ? cast.locked?.filter((_, i) => targetsAt[i] === nodes[cast.nodeIndex].atMs) : cast.locked;
+    if (combat?.classify) request.magic = combat.classify(request.id);
     const targets = combat ? resolveTargets(request, combat.receivers, combat.evaluate, locked) : [];
     if (targetsAt) for (const t of targets) t.targetIndex = cast.locked.findIndex(item => item.key === t.key);
     const result = {...request,targets};
@@ -238,7 +240,7 @@ export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs
   if (!placement && !areas && !impacts.length && !state.summon && !state.companion) return state;
   const roster = combat();
   const receivers = roster?.receivers.filter(t => t.active && t.alive) ?? [];
-  const next = stepAreas(areas,{receivers:roster?.attachments ?? receivers, placement, impacts});
+  const next = stepAreas(areas,{receivers:roster?.attachments ?? receivers, placement, impacts, canAttach:roster?.canAttach});
   if (state.summon || state.companion) {
     const {entity,strike} = stepSummon(state.companion,{toggle:state.summon,
       spec:definitions[(state.summon ?? state.companion).id].summon,receivers,mapId:field.mapId,
@@ -251,6 +253,7 @@ export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs
     const request = {id, serial, epoch, atMs, nodeIndex:atMs, periodic:true, facing, lines:1,
       originX:origin.worldX, originY:origin.worldY};
     const current = combat();
+    if (current.classify) request.magic = current.classify(id);
     request.targets = resolveTargets(request, current.receivers, current.evaluate, targets);
     if (request.targets.length) updated = commit(updated, request);
   }

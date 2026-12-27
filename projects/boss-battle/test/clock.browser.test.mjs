@@ -1,29 +1,11 @@
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
 import {test} from 'node:test';
-import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {createGameServer,prefix} from '../scripts/serve.mjs';
 import {projectRoot} from '../scripts/content.mjs';
 import {RENDER_RESOURCE_DEFAULTS} from '../../../src/presentation/resources/render-resource-service.mjs';
+import {playArena,xOfAvatar} from './play-arena.mjs';
 
-const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json',import.meta.url))('playwright');
 const tower = '220080001', market = '910000000';
-const xOfAvatar=()=>Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x'));
-
-async function selectBandit(page) {
-  await page.locator('bb-settings-launcher button').click();
-  const panel=page.locator('bb-settings');
-  await panel.locator('dialog[open]').waitFor();
-  for (let i=0;i<6 && await panel.evaluate(n=>n.values.loadout)!=='chief-bandit';i++) {
-    await panel.locator('section .next').first().click();
-  }
-  assert.equal(await panel.evaluate(n=>n.values.loadout),'chief-bandit');
-  await panel.locator('header button').click();
-  await panel.waitFor({state:'detached'});
-  // Closing the dialog precedes the new avatar's scene handoff.
-  await page.waitForFunction(()=>document.querySelector('ms-avatar')?.getAttribute('action')==='stand1');
-}
 
 async function climb(page,move) {
   const key=page.keyboard;
@@ -61,49 +43,7 @@ for (const role of ['dragon-knight','chief-bandit']) test('Time Tower PWA • '+
   {timeout:360000},async t=>{
   const bandit=role==='chief-bandit';
   const out=resolve(projectRoot,'.work/clock-browser',role);
-  await mkdir(out,{recursive:true});
-  const server = createGameServer();
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const browser = await chromium.launch();
-  const page = await browser.newPage({viewport:{width:1000,height:700}});
-  const errors = [], report = {browser:browser.version(),errors};
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{if (m.type()==='error' || /portal failed/.test(m.text())) errors.push(m.text());});
-  const screenshot = name=>page.screenshot({path:resolve(out,name+'.png')});
-  const arrived = id=>page.waitForFunction(map=>{
-    const d = document.querySelector('ms-viewport-frame')?.diagnostics();
-    return document.querySelector('ms-scene-view')?._data?.mapId===map &&
-      d?.presentation?.state==='ready' && d.transition.phase==='idle' &&
-      document.querySelector('ms-avatar')?.dataset.renderState==='ready';
-  },id,{timeout:60000});
-  const music = key=>page.waitForFunction(key=>{
-    const p=document.querySelector('ms-audio[group=bgm]');
-    return p?.dataset.track===key && p.music.currentTime>0 && !p.music.paused &&
-      p.mixer.audio.state==='running' && p.output.gain.value===1;
-  },key,{timeout:6500});
-  const move = async target=>{
-    for (let n=0;n<5;n++) {
-      const dx = target-await page.evaluate(xOfAvatar);
-      if (Math.abs(dx)<=17) return;
-      const key = dx>0?'ArrowRight':'ArrowLeft';
-      await page.keyboard.down(key);
-      try {
-        await page.waitForFunction(([x,sign])=>sign*(x-Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')))<=14,
-          [target,Math.sign(dx)],{timeout:5000});
-      } catch (error) {
-        if (error.name!=='TimeoutError' || n===4) throw error;
-      } finally {await page.keyboard.up(key);}
-      await page.waitForTimeout(220);
-    }
-    throw Error('Failed to approach '+target);
-  };
-  try {
-    await page.goto('http://127.0.0.1:'+server.address().port+prefix);
-    await arrived(market);
-    if (bandit) {
-      await selectBandit(page);
-      await arrived(market);
-    }
+  await playArena({role,out,traceName:'clockTrace'},async ({page,report,screenshot,arrived,music,move,errors})=>{
     await move(827);
     await page.evaluate(()=>{
       const peak={bytes:0,inUse:0,refs:0,queued:0}, frames=[],actions=[],events=[];
@@ -223,11 +163,5 @@ for (const role of ['dragon-knight','chief-bandit']) test('Time Tower PWA • '+
     await music('Bgm07/WhereverYouAre');
     assert.deepEqual(errors,[]);
     t.diagnostic(JSON.stringify({result:report.result,peak:trace.peak,events:trace.events,lagMs:trace.playingMs-trace.requests[0]}));
-  } finally {
-    report.trace=await page.evaluate(()=>window.clockTrace).catch(()=>null);
-    await screenshot('last').catch(()=>{});
-    await writeFile(resolve(out,'report.json'),JSON.stringify(report,null,2));
-    await browser.close();
-    await new Promise(resolve=>server.close(resolve));
-  }
+  });
 });

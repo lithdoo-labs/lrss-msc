@@ -300,12 +300,23 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     for (const [name,extra] of Object.entries(entry?.additional ?? {})) {
       const lanes = extra.columns?.capacity ?? extra.points.length;
       assert.ok(templates[slot.templateId].attacks[name] && extra.tracks.length && lanes);
+      // Aliased WZ tracks share the clip, never a placement lane or a random draw.
+      const signatures = extra.tracks.map(frames=>JSON.stringify(frames));
+      const variants = signatures.map(key=>signatures.indexOf(key));
       const durations=extra.tracks.map((frames,variant)=>{
+        if (variants[variant]!==variant) return frames.reduce((sum,f)=>sum+f.delay,0);
         for (let lane=0;lane<lanes;lane++) addTrack([i,name,variant,lane].join(':'),frames);
         return frames.reduce((sum,f)=>sum+f.delay,0);
       });
       (templates[slot.templateId].additional ??= {})[name]={durations,after:extra.after,
+        ...(variants.some((n,i)=>n!==i) && {variants}),
         ...(extra.columns ? {columns:extra.columns} : {points:extra.points})};
+    }
+  }
+  if (admission?.lines) {
+    const attack=templates[event.sequence[0]].attacks.attack2;
+    for (let i=0;i<attack.range.attackCount;i++) for (const f of admission.lines) {
+      addTrack('line:'+i+':'+f.width,[{...f,delay:attack.attackAfter}]);
     }
   }
   if (admission?.levels) {

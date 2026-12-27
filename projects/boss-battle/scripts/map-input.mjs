@@ -13,7 +13,7 @@ import {buildAvatarPresets} from '../../shared/avatar-presets/loadouts.mjs';
 import {buildDropContent} from '../../shared/field-drops/build.mjs';
 
 // Reuse the parser view created by the complete source build. Only load pinned files.
-export async function buildMapContent(hub, original, payload, writeCatalog = false) {
+export async function buildMapContent(hub, original, payload, writeCatalog = false, validatePianus = false) {
   const work = resolve(projectRoot, process.env.BB_BUILD_TEMP || '.work');
   await mkdir(work, {recursive: true});
   const gameRoot = await mkdtemp(resolve(work, 'maps-'));
@@ -31,7 +31,7 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
     for (const name of [...Object.values(locomotionActions), 'ladder']) assert.ok(actions.includes(name), name);
     const children = hub.root.children.map(n => n.key === hub.player.nodeKey ? {...n, children: [avatar]} : n);
     const initialField = {...hub, root: {...hub.root, children}, locomotionActions};
-    const {fields, source, encounters} = await buildMaps(gameRoot, initialField, original, writeCatalog);
+    const {fields, source, encounters, variants} = await buildMaps(gameRoot, initialField, original, writeCatalog, validatePianus);
     if (writeCatalog) return;
     const drops = await buildDropContent({root:gameRoot, parserRoot});
     resources.push(...drops.resources);
@@ -44,6 +44,7 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
     const invasion = fields.find(f => f.boss?.event.kind === 'ship-invasion').boss;
     fields[0].settings = {zakum: altar.originalStats, zakumHpDivisor: altar.event.hpDivisor,
       balrogCount: invasion.event.count};
+    const cave = variants.length && fields.find(f=>f.mapId===variants[0].placement.mapId);
     const songs = new Map();
     for (const field of fields) {
       const key = source.music[field.mapId];
@@ -54,16 +55,30 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
       }
       field.music = songs.get(key);
       field.drops = {clips:drops.clips, sounds:drops.sounds};
-      addSkills(field, compiled);
+      if (field!==cave) addSkills(field, compiled);
     }
     const loadouts = {preview, ...Object.fromEntries(Object.entries(presets).filter(([id]) => id !== compiled.set.id))};
-    const content = await adoptContent(fields, {payload, gameRoot, resources, loadouts});
-    const maps = fields.map(f => ({mapId: f.mapId, portals: f.portals, sourceSha256: f.sourceSha256,
-      npcs: f.npcOrderKeys.length, bosses: f.boss ? f.boss.slots.map(slot => slot.templateId) : [], footholds: f.footholdCollisionPlan.segments.length,
-      rawExit: source.maps[f.mapId]?.exit, reactor: source.maps[f.mapId]?.reactor?.templateId}));
-    return {content, mapIds: fields.map(f => f.mapId), maps, initialAvatar: {parts, actions},
-      skillLevels: Object.fromEntries(Object.keys(compiled.set.definitions).map(id => [id, playerSkillLevel])),
-      archives};
+    async function pack(fields,resources,archives) {
+      const content = await adoptContent(fields, {payload, gameRoot, resources, loadouts});
+      const maps = fields.map(f => ({mapId: f.mapId, portals: f.portals, sourceSha256: f.sourceSha256,
+        npcs: f.npcOrderKeys.length, bosses: f.boss ? f.boss.slots.map(slot => slot.templateId) : [], footholds: f.footholdCollisionPlan.segments.length,
+        rawExit: source.maps[f.mapId]?.exit, reactor: source.maps[f.mapId]?.reactor?.templateId}));
+      return {content, mapIds: fields.map(f => f.mapId), maps, initialAvatar: {parts, actions},
+        skillLevels: Object.fromEntries(Object.keys(compiled.set.definitions).map(id => [id, playerSkillLevel])),
+        archives};
+    }
+    if (!validatePianus) return await pack(fields,resources,archives);
+    // Share extraction of the old arenas, but seal each validation scene independently.
+    const packages = [];
+    for (const variant of variants) {
+      const arena = structuredClone(cave);
+      const staged = fields.map(f=>f===cave ? arena : f);
+      const assets = resources.slice();
+      const hashes = await variant.compile(staged,{parserRoot,gameRoot,damage:playerDamage,resources:assets});
+      addSkills(arena,compiled);
+      packages.push({side:variant.placement.side,...await pack(staged,assets,{...archives,...hashes})});
+    }
+    return packages;
   } finally {
     await rm(gameRoot, {recursive: true, force: true, maxRetries: 4});
   }

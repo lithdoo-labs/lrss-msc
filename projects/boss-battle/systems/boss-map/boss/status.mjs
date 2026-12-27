@@ -5,8 +5,13 @@ export function altarStatus(plan, state) {
     const {phase,stage,mobs,time,victoryAt} = state;
     const label = plan.event.title ?? '挑战';
     const status = {phase,stage,label,stages:plan.event.sequence.length,elapsed:Math.floor((victoryAt ?? time)/1000)};
+    if (plan.event.side) status.side=plan.event.side;
     if (phase === 'waiting' || phase === 'victory') return status;
     const current = mobs.find(m=>m.capabilities.goal && !m.hidden && !m.retired);
+    if (current.immunity?.until>time && current.hp) {
+      status.immunity=current.immunity.id;
+      status.immuneSeconds=Math.ceil((current.immunity.until-time)/1000);
+    }
     return {...status,hp:current.hp,maxHP:current.maxHP,cleanse:ailmentPolicy(state.ailments,time).canCleanse};
   }
   if (plan?.event.kind !== 'altar') return null;

@@ -31,8 +31,11 @@ def checked_clip(source, reviewed, tid, action, dest, artwork):
     return frames
 
 
-def ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings):
+def ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings, core_effects):
     attacks = {}
+    # Only stand-alone core effects are independent of a Mob component's
+    # template identity. Arm and summon auxiliary artwork stays local.
+    shared = core_effects if tid in ("8800000", "8800001", "8800002") else {}
     mirror = load(STUDY / "8800009.json")["mob"] if tid == "8800010" else None
     for name, action in reviewed.items():
         if not name.startswith("attack"):
@@ -58,9 +61,9 @@ def ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings):
             attack["areaWarning"] = checked_clip(spec, evidence, tid, name + "/areaWarning", folder, warnings)
             require(all(f.get("delay", 0) > 0 for f in attack["areaWarning"]), name + "/areaWarning")
         if tid in ("8800000", "8800001", "8800002", "6300003", "6400003"):
-            attack["effect"] = checked_clip(spec, evidence, tid, name + "/effect", dest, {})
+            attack["effect"] = checked_clip(spec, evidence, tid, name + "/effect", dest, shared)
             require(all(f.get("delay", 0) > 0 for f in attack["effect"]), name + "/effect")
-        attack["hit"] = checked_clip(spec, evidence, tid, name + "/hit", dest, {})
+        attack["hit"] = checked_clip(spec, evidence, tid, name + "/hit", dest, shared)
         require(all(f.get("delay", 0) > 0 for f in attack["hit"]), name + "/hit")
         attach = spec.get("hit").get("attach")
         require((attach.value if attach else None) == evidence["hit"].get("attach"), name + "/attach")
@@ -118,6 +121,7 @@ def extract(parser, out):
                         row["key"], row["sha256"] = warnings.setdefault(identity, (row["key"], row["sha256"]))
                     entry["visuals"][name] = rows
             levels[binding] = entry
+        core_effects = {}
         for number in [*range(8800003, 8800011), *range(8800000, 8800003), *catalog["summons"]]:
             tid = str(number)
             source = images[tid + ".img"].parse()
@@ -140,7 +144,7 @@ def extract(parser, out):
                         require(tid == "8800007", frame["key"])
                         frame["delay"] = 100  # BB fallback for the 15 missing delays on each arm 5 skill.
                 actions[name] = frames
-            attacks = ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings)
+            attacks = ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings, core_effects)
             for key in ("maxHP", "maxMP", "bodyAttack", "hpRecovery", "mpRecovery", "pushed", "noFlip"):
                 if key not in reviewed["info"]:
                     continue

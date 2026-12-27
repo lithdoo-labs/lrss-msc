@@ -45,23 +45,41 @@ function npcPermissions(content) {
   }};
 }
 
-export async function buildProject({sourceReport = resolve(sourceRoot, ".work/source-build/out/source-build.json")} = {}) {
+export async function buildProject({sourceReport = resolve(sourceRoot, ".work/source-build/out/source-build.json"), validatePianus=false} = {}) {
   const root = resolve(projectRoot, '../..'), framework = resolve(root, 'frameworks/loom-realm');
   assertRepositoryFrameworkPin(root, framework);
   execFileSync(process.execPath, [resolve(root, 'tools/components/build.mjs')], {cwd: root, stdio: 'inherit'});
   const {source, payload: sourcePayload, fieldInput} = await readProductInput({sourceRoot, sourceReport});
   const field = await adoptField(fieldInput);
-  const {content, mapIds, maps, initialAvatar, skillLevels, archives} = await buildMapContent(field, fieldInput.original, sourcePayload);
+  const packages = await buildMapContent(field,fieldInput.original,sourcePayload,false,validatePianus);
+  if (!validatePianus) return sealBuild(packages,field,source,root,framework);
+  const results = [];
+  for (const variant of packages) results.push(await sealBuild(variant,field,source,root,framework));
+  return results;
+}
+
+async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives,side},field,source,root,framework) {
   const skillAudit = auditSkills(content);
   const skillCache = skillAudit.limits;
+  // The three component entry points normally carry the entire World Travel
+  // catalog. Compile against exactly the same permissions as the BB map worker.
+  const scopedComponents = new Map([
+    ['ms-field','elements'],['ms-npc','ms-npc'],['ms-viewport','element'],
+  ]);
+  const permissions = npcPermissions(content);
   const presentation = JSON.parse(await readFile(resolve(projectRoot, 'presentation.json')));
   for (const ref of presentation.scripts) {
+    const component = ref.key.split('/')[0];
     let script;
     if (ref.key.startsWith('controls/')) script = await readFile(resolve(framework, 'game-libs/game-common-controls/dist/browser/device-input.browser.js'));
     else if (ref.key.startsWith('ms-skill-visual/')) script = Buffer.from(skillBrowser(skillCache));
     else if (ref.key === 'boss-hud/boss-hud.browser.js') script = await readFile(resolve(projectRoot, 'presentation/boss-hud.browser.js'));
-    else if (['core-preload/core-preload.browser.js', 'game-settings/game-settings.browser.js'].includes(ref.key)) {
-      const result = await build({absWorkingDir: projectRoot, entryPoints: ['presentation/' + ref.key.split('/')[0] + '.browser.mjs'],
+    else if (scopedComponents.has(component) || ['core-preload','game-settings'].includes(component)) {
+      const scoped = scopedComponents.get(component);
+      const entry = scoped ? resolve(root,'src/presentation/components',component,'src',scoped+'.mjs')
+        : 'presentation/'+component+'.browser.mjs';
+      const result = await build({absWorkingDir: projectRoot, entryPoints:[entry],
+        plugins: scoped ? [permissions] : [], minifyWhitespace: !!scoped,
         bundle: true, format: 'iife', platform: 'browser', target: 'chrome140', write: false, metafile: true});
       for (const file of Object.keys(result.metafile.inputs)) {
         const name = relative(root, resolve(projectRoot, file)).replaceAll('\\', '/');
@@ -76,8 +94,8 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
   const gameEntryText = await readFile(resolve(projectRoot, 'game.json'), 'utf8');
   for (const {key} of JSON.parse(gameEntryText).subsystems) {
     const result = await build({absWorkingDir: projectRoot, entryPoints: [`systems/${key}/subsystem.mjs`], bundle: true,
-      plugins: key === 'boss-map' ? [npcPermissions(content)] : [],
-      format: 'esm', platform: 'browser', target: 'chrome140', write: false, metafile: true});
+      plugins: key === 'boss-map' ? [permissions] : [],
+      format: 'esm', platform: 'browser', target: 'chrome140', minifyWhitespace: true, write: false, metafile: true});
     for (const file of Object.keys(result.metafile.inputs)) {
       const path = resolve(projectRoot, file), name = relative(root, path).replaceAll('\\', '/');
       assert.ok(!name.startsWith('projects/world-travel/'), 'runtime must not import World Travel product code: ' + name);
@@ -95,9 +113,11 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
   const size = installationSize(content, budget.conservativeInstallationBytes, maps, temporaryBudget);
   if (size.overWarning) console.warn('Boss Battle non-audio content ' +
     (size.nonAudioBytes / 1024 ** 2).toFixed(2) + ' MiB exceeds temporary target ' + size.temporaryWarningMiB + ' MiB');
-  const dist = resolve(projectRoot, 'dist'), outputDir = resolve(dist, 'staging/boss-battle');
+  // Keep single-side test installs outside the publication tree.
+  const dist = side ? resolve(projectRoot,'.work/pianus',side) : resolve(projectRoot,'dist');
+  const outputDir = resolve(dist, 'staging/boss-battle');
   const inside = relative(dist, outputDir);
-  assert.ok(inside && !inside.startsWith('..') && !isAbsolute(inside), 'builder cleanup must stay inside boss-battle/dist');
+  assert.ok(inside && !inside.startsWith('..') && !isAbsolute(inside), 'builder cleanup must stay inside the selected build directory');
   await mkdir(dist, {recursive: true});
   const bundlePath = resolve(dist, 'installation-bundle.json');
   await writeFile(bundlePath, JSON.stringify(payload));
@@ -113,4 +133,4 @@ export async function buildProject({sourceReport = resolve(sourceRoot, ".work/so
   await writeFile(resolve(dist, 'build-report.json'), JSON.stringify(report, null, 2));
   return {mapIds: report.mapIds, npcCount: report.npcCount, ...budget, installationSize: size, outputDir};
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) console.log(JSON.stringify(await buildProject()));
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) console.log(JSON.stringify(await buildProject({validatePianus:process.argv.includes('--pianus')})));

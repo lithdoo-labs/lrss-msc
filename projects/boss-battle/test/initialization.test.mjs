@@ -480,7 +480,21 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
   const attacks = altar.filter(e => e.key.split('/')[2].startsWith('attack'));
   assert.equal(altar.length - attacks.length, 273);
-  assert.equal(attacks.length, 348 + (areaEnabled ? 123 : 0) + (radiusEnabled ? 28 : 0));
+  // Only the core effect and hit images are pooled. Preserve every logical frame and per-stage timing.
+  const shared = 19 + 5 + 16 + 3 + (areaEnabled ? 19 + 4 : 0);
+  assert.equal(attacks.length, 348 + (areaEnabled ? 123 : 0) + (radiusEnabled ? 28 : 0) - 2 * shared);
+  const core = records.get('map280030000').boss;
+  for (const [name, effects, hits] of [['attack1',19,5],['attack2',17,6],['attack3',19,4]]) {
+    if (name === 'attack3' && !areaEnabled) continue;
+    for (const id of altarIds.slice(8)) {
+      const frames = core.onDemand[id][name].effect.frames;
+      const hit = core.templates[id].attacks[name].hit;
+      assert.deepEqual([frames.length, hit.length], [effects, hits]);
+      assert.deepEqual(frames, core.onDemand['8800000'][name].effect.frames);
+      assert.deepEqual(hit.map(f => f.resource), core.templates['8800000'].attacks[name].hit.map(f => f.resource));
+      for (const {resource} of [...frames, ...hit]) assert.ok(attacks.some(a => a.key === resource.key));
+    }
+  }
   assert.ok(altar.every(e => altarIds.includes(e.key.split('/')[1]) &&
     ['stand', 'hit1', 'die1', 'attack1', 'attack2', 'attack3'].includes(e.key.split('/')[2])));
   assert.ok(payload.content.some(e => e.namespace === 'resource.Skill'));

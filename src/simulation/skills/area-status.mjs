@@ -75,7 +75,7 @@ function checkAreas(zones, pending, now, live, apply) {
 
 // Receivers are live instances. Projectiles enter only after a positive direct hit.
 // At a shared deadline, pay the old tick before refreshing or expiring a status.
-export function stepAreas(previous, {receivers, placement, impacts = [], roll = areaRoll, delta = 20}) {
+export function stepAreas(previous, {receivers, placement, impacts = [], roll = areaRoll, delta = 20, canAttach}) {
   if (delta !== 20 && delta !== 0) throw new RangeError('expected one 20 ms simulation step');
   if (!delta) return {state:previous, pulses:[]};
   const live = new Map(receivers.map(t => [t.key, t]));
@@ -119,6 +119,9 @@ export function stepAreas(previous, {receivers, placement, impacts = [], roll = 
   }
   function apply(source, target, check, fromZone) {
     const {id, serial, origin, facing, spec} = source;
+    // Block new applications and refreshes without changing the check schedule,
+    // ownership transfer, or damage pulses of an already active status.
+    if (canAttach && !canAttach(target,id)) return;
     if (roll(source,target,check) >= spec.chance) return;
     byTarget ??= new Map(statuses.map(s => [index(s.id,s.key), s]));
     const slot = index(id,target.key);

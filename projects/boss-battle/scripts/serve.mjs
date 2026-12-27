@@ -9,5 +9,13 @@ export function createGameServer(directory = staging) {
   return previewServer(directory, prefix);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  startPreview(createGameServer, prefix, 4175);
+  // Keep the validation installations on separate origins from each other and from dist.
+  const index = process.argv.indexOf('--pianus');
+  if (index < 0) startPreview(createGameServer, prefix, 4175);
+  else {
+    const side = process.argv[index + 1];
+    if (!['right', 'left'].includes(side)) throw TypeError('expected --pianus right or --pianus left');
+    const candidate = resolve(staging, '../../../.work/pianus', side, 'staging/boss-battle');
+    startPreview(() => createGameServer(candidate), prefix, side === 'left' ? 4816 : 4817);
+  }
 }

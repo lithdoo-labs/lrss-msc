@@ -1,4 +1,5 @@
 import {footholdYAtX} from '../../../../../src/simulation/movement/foothold-collision-plan.mjs';
+import {isMagicSource} from './damage-source.mjs';
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {impactOffset,SAVAGE_BLOW} from '../../../../../src/simulation/skills/skill-timing.mjs';
@@ -43,6 +44,7 @@ function selectAreas(state, attack) {
 function readyFor(attack, m, player) {
   if (!player) return false;
   if (attack.type === 3) {
+    if (attack.clipped) return attack.ground.some(area=>area && overlaps(area.rect,player));
     const {lt, rb, start, areaCount} = attack.range;
     const width = rb[0] - lt[0];
     return overlaps({left: m.worldX + start * width, right: m.worldX + (start + areaCount) * width,
@@ -263,7 +265,13 @@ function startAction(state,m,field,player,movement,preparedName) {
   const areas = candidate?.type === 3 ? selectAreas(state, candidate) : null;
   delete m.planned;
   delete m.plannedKey;
-  if (areas && !areas.length) return;
+  if (areas && !areas.length) {
+    if (candidate.clipped) {
+      m.readyAt=state.time+plan.event.attackIntervalMs;
+      cancelPlan(m,'empty');
+    }
+    return;
+  }
   m.castFacing = m.facing;
   m.castSerial++;
   setAction(m, name);
@@ -275,7 +283,7 @@ function startAction(state,m,field,player,movement,preparedName) {
       n=>roll(state,n,'visual')) : extra.points;
     points.forEach(({x,y},lane)=>{
       const variant = roll(state,extra.durations.length,'visual');
-      const tag = [index,name,variant,lane].join(':');
+      const tag = [index,name,extra.variants?.[variant] ?? variant,lane].join(':');
       state.visuals.push({tag,x,y,at,until:at+extra.durations[variant],source:m.key,serial:m.castSerial});
     });
   }
@@ -316,9 +324,13 @@ export function receivers(state, plan) {
   const attachments = closed.length ? targets.concat(closed.map(m=>m.lastBody ? {...m,hitBoxes:[{
     left:m.worldX+m.lastBody.left,right:m.worldX+m.lastBody.right,
     top:m.worldY+m.lastBody.top,bottom:m.worldY+m.lastBody.bottom}]} : m)) : targets;
+  const classify = plan.event?.damagePolicy==='pianus' ? isMagicSource : null;
   return {receivers:targets,live,attachments,
+    ...(classify && {classify,canAttach:(target,id)=>!(target.immunity?.until>state.time &&
+      target.immunity.id===(classify(id)?141:140))}),
     evaluate: (request, target) => {
-      if (target.immunity?.until > state.time && target.immunity.id === (request.magic ? 141 : 140)) return 0;
+      const magic = classify ? classify(request.id) : request.magic;
+      if (target.immunity?.until > state.time && target.immunity.id === (magic ? 141 : 140)) return 0;
       if (missesInDarkness(policy, n => roll(state, n,'damage'), 75)) return 0;
       return min + roll(state, max - min + 1,'damage');
     }};

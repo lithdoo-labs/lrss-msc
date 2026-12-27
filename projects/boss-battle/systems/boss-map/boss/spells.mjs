@@ -24,7 +24,7 @@ function summonIds(rule) {
 
 // The compiled floor is a contiguous, level run. Avoid the ledges inside the vertical range.
 export function summonPoints(rule,caster,count) {
-  if (rule.placement === 'sample') return rule.points.filter(p=>inRange(caster,rule,p));
+  if (rule.placement === 'sample' || rule.placement === 'spread') return rule.points.filter(p=>inRange(caster,rule,p));
   if (rule.placement !== 'divide') return rule.points;
   const {floor,lt,rb,pool} = rule;
   const left = Math.max(floor.left,caster.worldX+lt[0]);
@@ -69,6 +69,19 @@ export function previewBatch(state,plan,rule,explain,caster,commit=false) {
   if (commit && rule.placement === 'sample') {
     for (const row of rows) row.point = points.splice(roll(state,points.length,'summon'),1)[0];
   }
+  if (commit && rule.placement==='spread') {
+    // Prefer one ledge and four floor points. Preserve whole waves with any
+    // remaining five free supports. Draw only to break equal spread scores.
+    for (const [i,row] of rows.entries()) {
+      const preferred=points.filter(p=>(p.platform!==0)===(i===0));
+      const candidates=preferred.length ? preferred : points;
+      const separation=p=>Math.min(...rows.slice(0,i).map(r=>Math.abs(p.worldX-r.point.worldX)));
+      const farthest=Math.max(...candidates.map(separation));
+      const best=candidates.filter(p=>separation(p)===farthest);
+      row.point=best.length===1 ? best[0] : best[roll(state,best.length,'summon')];
+      points.splice(points.indexOf(row.point),1);
+    }
+  }
   return rows;
 }
 
@@ -96,7 +109,8 @@ export function availableSpells(state, plan, m, player, unavailable) {
     if (m.mp < (rule.mpCon ?? 0)) return exclude('mp');
     if (m.hp * 100 > (rule.hp ?? 100) * (m.maxHP ?? info.maxHP)) return exclude('hp');
     if ((diseases[rule.id] || rule.id === 127) && !inRange(m, rule, player)) return exclude('range');
-    if ((rule.id === 140 || rule.id === 141) && m.immunity?.until > state.time) return exclude('immunity');
+    if ((rule.id === 140 || rule.id === 141) &&
+        (m.immunity?.until > state.time || m.immuneReadyAt > state.time)) return exclude('immunity');
     if (rule.id === 114 && !state.mobs.some(t => living(t) && inRange(m, rule, t) &&
         t.hp < (t.maxHP ?? plan.templates[t.templateId].info.maxHP))) return exclude('recipient');
     if (rule.id === 200 && rule.pool) {
@@ -151,7 +165,7 @@ export function finishSpells(state, field, player) {
     const {key,batch} = m.pendingSpell;
     delete m.pendingSpell;
     const rule = plan.spells[key];
-    const until = now + (rule.time ?? 0) * 1000;
+    const until = now + (rule.activeMs ?? (rule.time ?? 0) * 1000);
     const show = (kind, lifetime, x = m.worldX, y = m.worldY) => {
       const track = rule.tracks[kind];
       if (!track) return;
@@ -177,6 +191,7 @@ export function finishSpells(state, field, player) {
       else spawnBatch(state, field, summonIds(rule), m);
     } else if (rule.id === 140 || rule.id === 141) {
       m.immunity = {id: rule.id, until};
+      if (rule.restMs) m.immuneReadyAt = until + rule.restMs;
       show('mob', until - now);
     } else if (rule.id === 131) {
       if (roll(state, 100) >= rule.prop) continue;
@@ -284,6 +299,13 @@ export function projectSpells(state, plan, nodes, add, movement, visual, bodyAtt
     if (!track) return;
     const anchor = affectedAnchor(kind, track, visual, bodyAttrs, movement);
     active.set(track.tag, {at, x: anchor.worldX, y: anchor.worldY});
+  }
+  for (const m of state.mobs) {
+    if (!m.zone || !living(m)) continue;
+    const attack = plan.templates[m.templateId].attacks[m.zone.name];
+    if (!attack.clipped || state.time>=m.zone.at+attack.attackAfter) continue;
+    m.zone.areas.forEach(({rect},i)=>active.set('line:'+i+':'+(rect.right-rect.left),
+      {at:m.zone.at,x:(rect.left+rect.right)/2,y:rect.bottom}));
   }
   for (const area of state.pendingAreas ?? []) active.set('area:'+area.sourceOrder,
     {at:area.at,x:area.sourcePoint.worldX,y:area.sourcePoint.worldY});

@@ -75,10 +75,12 @@
       el('.result').hidden = !won;
       if (won) {
         const clock = [Math.floor(elapsed / 60), elapsed % 60].map(n => String(n).padStart(2, '0')).join(':');
-        el('.result span').textContent = '用时 ' + clock + '　·　前往左侧光门按 ↑ 返回';
+        el('.result span').textContent = '用时 ' + clock + (data.side
+          ? '　·　前往中央光门按 ↑ 返回' : '　·　前往左侧光门按 ↑ 返回');
         return;
       }
-      const label = sequence ? '阶段 '+stage+' / '+data.stages+'　'+elapsedLabel : stage ? '本体 ' + ['Ⅰ', 'Ⅱ', 'Ⅲ'][stage - 1] + ' / Ⅲ' : '剩余手臂';
+      const defense = data.immunity ? (data.immunity===140 ? '物免 ' : '魔免 ')+data.immuneSeconds+'秒　' : '';
+      const label = data.side ? defense+elapsedLabel : sequence ? '阶段 '+stage+' / '+data.stages+'　'+elapsedLabel : stage ? '本体 ' + ['Ⅰ', 'Ⅱ', 'Ⅲ'][stage - 1] + ' / Ⅲ' : '剩余手臂';
       const current = stage ? hp : count, max = stage ? maxHP : total;
       el('header small').textContent = label;
       el('output').textContent = current.toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US');

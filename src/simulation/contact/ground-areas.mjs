@@ -45,7 +45,8 @@ export function groundAreaStep(age, stepMs, attackAfter, warningMs) {
 export function intersectsGroundAreas(areas, {lt, rb}, facing, player) {
   const left = facing === 'left' ? lt[0] : -rb[0];
   const right = facing === 'left' ? rb[0] : -lt[0];
-  return areas.some(({worldX, worldY}) =>
-    worldX + left < player.right && worldX + right > player.left &&
-    worldY + lt[1] < player.bottom && worldY + rb[1] > player.top);
+  return areas.some(({worldX, worldY, rect}) => rect
+    ? rect.left < player.right && rect.right > player.left && rect.top < player.bottom && rect.bottom > player.top
+    : worldX + left < player.right && worldX + right > player.left &&
+      worldY + lt[1] < player.bottom && worldY + rb[1] > player.top);
 }
