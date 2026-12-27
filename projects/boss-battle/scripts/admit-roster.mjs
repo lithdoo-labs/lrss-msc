@@ -81,7 +81,11 @@ function admitTemplate(entry, catalog, levels, ids) {
   }
   for (const [name,extra] of Object.entries(entry.additional ?? {})) {
     check(Object.hasOwn(attacks,name) && uint(extra.after),name+'/additional');
-    check(extra.points?.length && extra.points.every(p=>point([p.x,p.y])),name+'/points');
+    if (extra.columns) {
+      const {step,jitter,capacity} = extra.columns;
+      check(rect(extra.columns) && uint(step) && step && uint(jitter) && jitter && jitter<=step &&
+        uint(capacity) && capacity,name+'/columns');
+    } else check(extra.points?.length && extra.points.every(p=>point([p.x,p.y])),name+'/points');
     check(extra.tracks?.length,name+'/tracks');
   }
   return {...entry,source:admitted,defaults};

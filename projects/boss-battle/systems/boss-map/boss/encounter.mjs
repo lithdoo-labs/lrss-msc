@@ -1,3 +1,4 @@
+import {setReactorState} from '../../../../../src/simulation/map/reactor.mjs';
 import {roll} from './motion.mjs';
 import {cancelPlan} from './core-action.mjs';
 import {activateSlot} from './roster.mjs';
@@ -60,6 +61,9 @@ const controllers = {
       Object.assign(state,{phase:'waiting',stage:0,ailments:[],visuals:[],streams:{}});
     },
     advance(event,state) {
+      if (event.reactor && !state.reactor && state.time >= event.reactorAt) {
+        state.reactor = setReactorState(event.reactor,1,event.reactorAt);
+      }
       if (state.phase === 'waiting' && state.time >= event.spawnMs) {
         if (event.music) state.musicIntent = {serial:1,track:event.music,at:state.time};
         state.phase = 'active';

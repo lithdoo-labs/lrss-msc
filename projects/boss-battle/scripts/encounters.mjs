@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {clockSlots, clockInsertionKeys, addClock} from './clock.mjs';
 import {extractBoss} from './boss-input.mjs';
 import {addAltar, altarParts, summonParts} from './altar.mjs';
 import {addShipBoss} from './boss-plan.mjs';
@@ -18,6 +19,7 @@ const definitions = new Map([
       return boss.archives;
     },
   }],
+  ['sequence', {slots:clockSlots, insertionKeys:clockInsertionKeys, compile:addClock}],
   ['altar', {
     slots: () => [...altarParts,...summonParts],
     insertionKeys: slots => slots.map(s => s.orderKey),

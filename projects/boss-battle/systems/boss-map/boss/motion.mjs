@@ -1,6 +1,6 @@
 import {advanceOnGround} from '../../../../../src/simulation/skills/ground-motion.mjs';
 // The transaction owns its random state: retrying a failed publication replays the same draws.
-const salts = {choice:0x51a1,damage:0x215b,jitter:0xa223,visual:0xe011,control:0x7a85,motion:0x986b};
+const salts = {choice:0x51a1,damage:0x215b,jitter:0xa223,visual:0xe011,control:0x7a85,motion:0x986b,summon:0xac71};
 export function roll(state, count, stream='control') {
   if (state.streams) {
     const previous = state.streams[stream];
@@ -18,7 +18,10 @@ const approach = (v, goal, change) => v + bound(goal - v, -change, change);
 // OpenMS free-flight target offsets, intent bands and midpoint integration, sampled every 20ms.
 export function fly(m, state, field, player, info) {
   const {flyForce, flySpeed} = field.boss;
-  const {left, right, top, bottom} = field.root.data.bounds.sourceBounds;
+  const map = field.root.data.bounds.sourceBounds;
+  const limitBox = m.capabilities?.bounds ?? map;
+  const left = Math.max(map.left,limitBox.left), right = Math.min(map.right,limitBox.right);
+  const top = Math.max(map.top,limitBox.top), bottom = Math.min(map.bottom,limitBox.bottom);
   if (!m.goal || Math.abs(m.goal.x - m.worldX) < 11 && Math.abs(m.goal.y - m.worldY) < 11 ||
       Math.abs(player.worldX - m.goal.x) > 150 || Math.abs(player.worldY - m.goal.y) > 150) {
     m.goal = {x: Math.trunc(player.worldX) + roll(state, 240,'motion') - 120,
@@ -62,8 +65,9 @@ export function advanceSummonPush(m,field,idle) {
 
 export function pursueGround(m,field,player) {
   const segments = field.footholdCollisionPlan.segments;
-  const speed = m.capabilities.speed;
-  const delta = bound(player.worldX-m.worldX,-speed/50,speed/50);
+  const {speed,bounds,footOffset=0} = m.capabilities;
+  const goal = bounds ? bound(player.worldX,bounds.left,bounds.right) : player.worldX;
+  const delta = bound(goal-m.worldX,-speed/50,speed/50);
   const grounded = {...m,grounded:true};
   const support = advanceOnGround(grounded,segments,0,8);
   if (!support) {
@@ -76,7 +80,7 @@ export function pursueGround(m,field,player) {
   const next = advanceOnGround(support,segments,delta,8) ?? support;
   const moved = next.worldX !== m.worldX;
   m.worldX = next.worldX;
-  m.worldY = next.worldY;
+  m.worldY = next.worldY + footOffset;
   m.vy = 0;
   m.airborne = false;
   m.layer = next.layer;

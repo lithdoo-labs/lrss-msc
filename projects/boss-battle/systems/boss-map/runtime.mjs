@@ -1,3 +1,4 @@
+import {sampleReactor} from '../../../../src/simulation/map/reactor.mjs';
 import {canRepeatCommand, controlDenial, skillOperation} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {MESO_BOMB,pickpocket} from '../../../../src/simulation/skills/meso-skills.mjs';
 import {castPose} from '../../../../src/simulation/skills/cast-effects.mjs';
@@ -406,10 +407,16 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     if (fighting) projectIncoming(incoming, current.incoming, field.boss, add);
     for (const host of root.children) {
       if (host.tag === 'ms-reactor' && host.data.frames.length > 1) {
-        const duration = host.data.frames.reduce((sum, f) => sum + f.delay, 0);
-        const phase = movement.simulationTimeMs % duration;
-        let end = 0;
-        const frameIndex = host.data.frames.findIndex(f => (end += f.delay) > phase);
+        let frameIndex;
+        if (boss?.reactor) frameIndex = sampleReactor(boss.reactor,boss.time).frame;
+        else {
+          const idle = field.boss?.event.idleFrames;
+          const frames = idle ? host.data.frames.slice(0,idle) : host.data.frames;
+          const duration = frames.reduce((sum, f) => sum + f.delay, 0);
+          const phase = (idle ? boss.time : movement.simulationTimeMs) % duration;
+          let end = 0;
+          frameIndex = frames.findIndex(f => (end += f.delay) > phase);
+        }
         if (frameIndex !== host.data.frameIndex) add({key: host.key, data: {set: {frameIndex}}});
       }
       const npc = host.children?.find(n => n.tag === 'ms-npc');

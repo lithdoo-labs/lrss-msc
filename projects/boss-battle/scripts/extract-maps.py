@@ -1,4 +1,4 @@
-"""Isolated Boss Battle scene inputs. Only the resting state of each altar is admitted."""
+"""Isolated Boss Battle scene inputs. Only the clock admits a transition."""
 import argparse
 from contextlib import ExitStack
 import hashlib
@@ -17,27 +17,47 @@ from canvas_scale import decode_scaled_canvas
 from extract_skills import fixed_source
 
 
-def resting_reactor(archive, dest, mid, placement):
+def export_reactor(archive, dest, mid, placement):
     tid = placement["id"]
-    state = dict(archive.root.walk_images())[tid + ".img"].parse().get("0")
+    root = dict(archive.root.walk_images())[tid + ".img"].parse()
+    idle = root.get("0")
     frames = []
-    for frame in state.children():
-        if not frame.name.isdecimal():
-            continue
-        require(int(frame.name) == len(frames), "unordered reactor")
-        node, status = cms.resolve_uol(frame)
-        require(status == "ok" and isinstance(node, cms.WzCanvasProperty), tid)
-        key = f"reactor.{tid}.0.{frame.name}"
-        path = dest / "[resource]Map" / (key + ".png")
-        with decode_scaled_canvas(node, cms.decode_canvas, region=cms.REGION) as image:
-            image.save(path, format="PNG")
-            delay = node.get("delay")
-            frames.append(dict(key=key, width=image.width, height=image.height,
-                               origin=node.get("origin").value, delay=delay.value if delay else None,
-                               sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
-    require(len(frames) == {"2111001": 1, "2201004": 7}[tid], "unexpected idle clip")
-    return dict(formatVersion=1, templateId=tid, frames=frames,
-                states=[dict(frame=0, transitions=[])], placements=[dict(index=0, mapId=mid, **placement)])
+    states = [dict(frame=0, transitions=[])]
+    clock = None
+    if tid == "2201004":
+        clock = json.loads((PRODUCT / "research/bosses/papulatus/field.json").read_text("utf8"))["clock"]
+
+    def add(parent, label, count, reviewed=None):
+        start = len(frames)
+        for frame in parent.children():
+            if not frame.name.isdecimal():
+                continue
+            require(int(frame.name) == len(frames) - start, "unordered reactor")
+            node, status = cms.resolve_uol(frame)
+            require(status == "ok" and isinstance(node, cms.WzCanvasProperty), tid)
+            key = f"reactor.{tid}.{label}.{frame.name}"
+            path = dest / "[resource]Map" / (key + ".png")
+            with decode_scaled_canvas(node, cms.decode_canvas, region=cms.REGION) as image:
+                image.save(path, format="PNG")
+                delay = node.get("delay")
+                data = dict(key=key, width=image.width, height=image.height, origin=node.get("origin").value,
+                            delay=delay.value if delay else None, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+                if reviewed:
+                    ref = reviewed[frame.name]
+                    require(hashlib.sha256(image.convert("RGBA").tobytes()).hexdigest() == ref["canvas"]["rgba"]
+                            and data["delay"] == ref.get("delay") and list(data["origin"]) == ref["origin"], key)
+                frames.append(data)
+        require(len(frames) - start == count, "unexpected reactor clip")
+        return list(range(start, len(frames)))
+
+    add(idle, "0", {"2111001": 1, "2201004": 7}[tid], clock and clock["0"])
+    if clock:
+        hit = add(idle.get("hit"), "0.hit", 8, clock["0"]["hit"])
+        terminal, = add(root.get("1"), "1", 1, clock["1"])
+        states[0]["transitions"].append(dict(to=1, frames=hit))
+        states.append(dict(frame=terminal, transitions=[]))
+    return dict(formatVersion=1, templateId=tid, frames=frames, states=states,
+                placements=[dict(index=0, mapId=mid, **placement)])
 
 
 def enemy_ship(images, root, dest):
@@ -81,11 +101,11 @@ def extract(out):
             exit_row["pt"] = 2
             field.dump_jsonl(path, data)
             placements = rows(root.get("reactor"))
-            idle = None
+            reactor = None
             if placements:
                 placement, = placements
-                idle = resting_reactor(reactors, dest, mid, placement)
-            audit[mid] = dict(exit=door, reactor=idle, life=rows(root.get("life")),
+                reactor = export_reactor(reactors, dest, mid, placement)
+            audit[mid] = dict(exit=door, reactor=reactor, life=rows(root.get("life")),
                               shipObj=enemy_ship(images, root, out) if mid == "200090010" else None)
         music = {}
         with ExitStack() as stack:

@@ -298,12 +298,14 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     if (marker) addTrack('area:'+i,marker,true);
     const entry = inputs.find(input=>input.source.templateId===slot.templateId);
     for (const [name,extra] of Object.entries(entry?.additional ?? {})) {
-      assert.ok(templates[slot.templateId].attacks[name] && extra.tracks.length && extra.points.length);
+      const lanes = extra.columns?.capacity ?? extra.points.length;
+      assert.ok(templates[slot.templateId].attacks[name] && extra.tracks.length && lanes);
       const durations=extra.tracks.map((frames,variant)=>{
-        extra.points.forEach((_,lane)=>addTrack([i,name,variant,lane].join(':'),frames));
+        for (let lane=0;lane<lanes;lane++) addTrack([i,name,variant,lane].join(':'),frames);
         return frames.reduce((sum,f)=>sum+f.delay,0);
       });
-      (templates[slot.templateId].additional ??= {})[name]={durations,points:extra.points,after:extra.after};
+      (templates[slot.templateId].additional ??= {})[name]={durations,after:extra.after,
+        ...(extra.columns ? {columns:extra.columns} : {points:extra.points})};
     }
   }
   if (admission?.levels) {

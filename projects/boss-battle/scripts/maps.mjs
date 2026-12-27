@@ -45,7 +45,8 @@ export async function buildMaps(gameRoot, hub, original, writeCatalog = false) {
     const reactors = [];
     if (reactor) {
       const t = readReactorTemplate(reactor);
-      assert.ok(t.sprites.length === 1 || t.sprites.every(frame => Number.isSafeInteger(frame.delay) && frame.delay > 0));
+      const idleCount = t.graph[0].transitions[0]?.sequence[0].frame ?? t.sprites.length;
+      assert.ok(idleCount===1 || t.sprites.slice(0,idleCount).every(f=>Number.isSafeInteger(f.delay) && f.delay>0));
       reactors.push(reactorDrawable(t, t.instances[0], {sortKey: avatarSortKey(5, 0) - 1, sourceOrder: 0, state: 0}));
     }
     const {mapEnvironment} = await readMapEnvironment(gameRoot, mapId);

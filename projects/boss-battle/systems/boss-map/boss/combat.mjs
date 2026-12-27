@@ -1,3 +1,4 @@
+import {footholdYAtX} from '../../../../../src/simulation/movement/foothold-collision-plan.mjs';
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {impactOffset,SAVAGE_BLOW} from '../../../../../src/simulation/skills/skill-timing.mjs';
@@ -233,6 +234,24 @@ function chooseAction(state, m, field, player, movement, preparedName) {
   return choice;
 }
 
+// Additional effects sample terrain at cast time. They have no collision or damage identity.
+export function effectPoints({lt,rb,step,jitter,capacity},caster,segments,draw) {
+  const points = [];
+  const x0 = Math.round(caster.worldX), y0 = Math.round(caster.worldY);
+  for (let dx=lt[0];dx<rb[0];dx+=step) {
+    const x = x0+dx+draw(jitter);
+    const levels = new Set();
+    for (const s of segments) {
+      if (s.x1>=s.x2) continue;
+      const y = footholdYAtX(s,x);
+      if (y!==null && y>=y0+lt[1] && y<=y0+rb[1]) levels.add(y);
+    }
+    for (const y of levels) points.push({x,y});
+  }
+  if (points.length>capacity) throw new Error('Effect exceeds compiled terrain capacity');
+  return points;
+}
+
 function startAction(state,m,field,player,movement,preparedName) {
   const plan = field.boss;
   const {attacks} = plan.templates[m.templateId];
@@ -252,7 +271,9 @@ function startAction(state,m,field,player,movement,preparedName) {
   if (extra) {
     const at = state.time+extra.after;
     const index = state.mobs.indexOf(m);
-    extra.points.forEach(({x,y},lane)=>{
+    const points = extra.columns ? effectPoints(extra.columns,m,field.footholdCollisionPlan.segments,
+      n=>roll(state,n,'visual')) : extra.points;
+    points.forEach(({x,y},lane)=>{
       const variant = roll(state,extra.durations.length,'visual');
       const tag = [index,name,variant,lane].join(':');
       state.visuals.push({tag,x,y,at,until:at+extra.durations[variant],source:m.key,serial:m.castSerial});

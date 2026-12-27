@@ -22,8 +22,23 @@ function summonIds(rule) {
   return Object.keys(rule).filter(n => /^\d+$/.test(n)).map(n => String(rule[n]));
 }
 
-// A preview owns nothing. Only a committed cast stores this immutable allocation.
-export function previewBatch(state,plan,rule,explain) {
+// The compiled floor is a contiguous, level run. Avoid the ledges inside the vertical range.
+export function summonPoints(rule,caster,count) {
+  if (rule.placement === 'sample') return rule.points.filter(p=>inRange(caster,rule,p));
+  if (rule.placement !== 'divide') return rule.points;
+  const {floor,lt,rb,pool} = rule;
+  const left = Math.max(floor.left,caster.worldX+lt[0]);
+  const right = Math.min(floor.right,caster.worldX+rb[0]);
+  const {worldY,layer,platform} = floor;
+  if (right-left<count || worldY<caster.worldY+lt[1] || worldY>caster.worldY+rb[1]+1) return [];
+  return Array.from({length:count},(_,i)=>{
+    const worldX = Math.round(left+(i+.5)*(right-left)/count);
+    return {key:[pool,worldX,worldY].join(':'),worldX,worldY,layer,platform};
+  });
+}
+
+// A preview owns nothing and consumes no draws. Allocate the whole wave before shuffling points.
+export function previewBatch(state,plan,rule,explain,caster,commit=false) {
   const wave = summonIds(rule);
   if (!wave.length) return null;
   const usedSlots = new Set(), usedPoints = new Set();
@@ -35,17 +50,24 @@ export function previewBatch(state,plan,rule,explain) {
     if (!vacant(mob) && mob.homePoint) usedPoints.add(mob.homePoint);
   }
   const rows = [];
+  const points = summonPoints(rule,caster,wave.length).filter(p=>{
+    if (usedPoints.has(p.key)) return false;
+    usedPoints.add(p.key);
+    return true;
+  });
   for (const templateId of wave) {
     const index = plan.slots.findIndex((s,i)=>s.pool===rule.pool && s.templateId===templateId &&
       vacant(state.mobs[i]) && !usedSlots.has(i));
-    const point = rule.points.find(p=>!usedPoints.has(p.key));
+    const point = points[rows.length];
     if (index<0 || !point) {
       explain?.(index<0?'slots':'points');
       return null;
     }
     rows.push({index,templateId,point});
     usedSlots.add(index);
-    usedPoints.add(point.key);
+  }
+  if (commit && rule.placement === 'sample') {
+    for (const row of rows) row.point = points.splice(roll(state,points.length,'summon'),1)[0];
   }
   return rows;
 }
@@ -78,7 +100,7 @@ export function availableSpells(state, plan, m, player, unavailable) {
     if (rule.id === 114 && !state.mobs.some(t => living(t) && inRange(m, rule, t) &&
         t.hp < (t.maxHP ?? plan.templates[t.templateId].info.maxHP))) return exclude('recipient');
     if (rule.id === 200 && rule.pool) {
-      if (!previewBatch(state,plan,rule,exclude)) return [];
+      if (!previewBatch(state,plan,rule,exclude,m)) return [];
     } else if (rule.id === 200) {
       // Reserve an entire authored wave and its potential offspring. Never truncate a revive.
       const wave = summonIds(rule);
@@ -102,7 +124,7 @@ export function inflict(state, plan, binding) {
 
 export function queueSpell(state, plan, m, spell) {
   const rule = plan.spells[spell.key];
-  const rows = rule.pool && previewBatch(state,plan,rule);
+  const rows = rule.pool && previewBatch(state,plan,rule,null,m,true);
   if (rule.pool && !rows) throw new Error('Incomplete summon reservation');
   m.cooldowns = {...m.cooldowns, [spell.key]: state.time + rule.interval * 1000};
   m.mp -= rule.mpCon ?? 0;
