@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {pair,viewport,replies} from '../../../test/pair-fixture.mjs';
-const seeds=[42,2025,79062,2201004,8500001];
+const extended=process.argv.includes('--extended');
+const seeds=extended ? Array.from({length:20},(_,i)=>i+1) : [42,2025,79062,2201004,8500001];
 const jobs=['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','chief-bandit'];
 const trial=process.argv.includes('--trial'), reverse=process.argv.includes('--left');
 const rows=[];
@@ -92,5 +93,5 @@ for(const job of jobs) for(const seed of trial?[42]:seeds) {
   rows.push(row);
   console.log(job,seed,row.ms,row.dead.join('/'),row.immuneMs,row.sealMs,row.peakEyes);
 }
-const name='pair'+(reverse?'-left':'')+(trial?'-trial':'-runs');
+const name='pair'+(reverse?'-left':'')+(trial?'-trial':extended?'-extended':'-runs');
 await writeFile(new URL('../../../.work/'+name+'.json',import.meta.url),JSON.stringify(rows,null,2));

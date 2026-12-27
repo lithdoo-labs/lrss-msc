@@ -11,7 +11,9 @@ for (const role of [...jobs,'handheld']) {
   const handheld=role==='handheld',job=handheld?'chief-bandit':role;
   test('Paired Pianus PWA '+role+' clears and returns',{timeout:450000},async t=>{
     const stage=resolve(projectRoot,'dist/staging/boss-battle');
-    const out=resolve(projectRoot,'.work/pair-browser',role);
+    const sample=process.env.BB_PAIR_SAMPLE??'';
+    assert.match(sample,/^\d{0,3}$/);
+    const out=resolve(projectRoot,'.work/pair-browser'+(sample?'-'+sample:''),role);
     const context=handheld ? {viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true} : undefined;
     await playArena({role:job,out,stage,context,traceName:'fishTrace'},async ({page,report,screenshot,arrived,music,move,errors})=>{
       await move(1025);

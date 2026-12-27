@@ -1,12 +1,12 @@
-# Boss Battle · 扎昆战斗与角色异常
+# Boss Battle · 蝙蝠魔、扎昆、闹钟与双鱼
 
 按 **Start**（键盘 **Enter**）或点击右上角的设置按钮暂停游戏。用 ↑↓ 选择配置项、←→ 调整选项，也可以点击标题和箭头。再按 Start、按 Esc、点 × 或点遮罩均保存并关闭。长按 Select 仍打开控制设置。
 
-在“角色配置”一行按左右键切换龙骑士和拳手。左侧显示整套装备的待机动画，右侧按形态列出技能和手柄按键。鼠标悬停在技能上可查看等级。在自由市场关闭面板后，角色原地换装。在其他地图保存时，当前职业和变身状态继续生效，成功回到自由市场才换装。
+在“角色配置”一行按左右键切换龙骑士、拳手、冰雷、火毒、炎术士和独行客。左侧显示整套装备的待机动画，右侧按形态列出技能和手柄按键。鼠标悬停在技能上可查看等级。在自由市场关闭面板后，角色原地换装。在其他地图保存时，当前职业和变身状态继续生效，成功回到自由市场才换装。
 
 扎昆血量和蝙蝠魔数量也在自由市场生效。进入祭台或甲板后，本场参数已确定，包括后续阶段的血量和还未出现的蝙蝠魔。100% 档会同步恢复扎昆的原始回血量，适合长时间挑战。首次游玩建议保留默认的 1/500。
 
-**移动速度和跳跃力**由两套职业共享。移动速度从 100% 到 140%，每档增加 10 个百分点。跳跃力从 100% 到 120%，每档增加 5 个百分点，最后一档为 123%。拳手进入超人变形、超级变身或解除变身时，移动速度和跳跃力均保持当前生效的档位。
+**移动速度和跳跃力**由六套职业共享。移动速度从 100% 到 140%，每档增加 10 个百分点。跳跃力从 100% 到 120%，每档增加 5 个百分点，最后一档为 123%。拳手进入超人变形、超级变身或解除变身时，移动速度和跳跃力均保持当前生效的档位。
 
 在自由市场只调整移动属性时，关闭面板即可继续原来的动作，变身时间保留。空中改跳跃力从下一次起跳开始生效。其他地图中保存的新值要等回到市场才应用。各档跳高和滞空时间见[运动参数表](../../docs/architecture/boss-battle-settings.md#31-移动速度与跳跃力)。
 
@@ -19,9 +19,9 @@
 | 1 | 蝙蝠魔 · 开往天空之城 | 200090010 | in01 ↔ in00 | 飞船甲板、入侵敌船、1～12 只蝙蝠魔 |
 | 2 | 扎昆的祭台 | 280030000 | in02 ↔ st00 | NPC 2030010、祭台 2111001、扎昆八臂与三阶段本体 |
 | 3 | 闹钟 · 时间塔的本源 | 220080001 | in03 ↔ st00 | NPC 2041025、机关 2201004、时间球、座钟、飞行本体与两类水雷 |
-| 4 | 鱼王 · 皮亚奴斯洞穴 | 230040420 | in04 ↔ out00 | 陆地移动、中央绳梯 |
+| 4 | 鱼王 · 皮亚奴斯洞穴 | 230040420 | in04 ↔ out00 | 双鱼同场、单眼怪、中央绳梯 |
 
-地图已开放[四组往返](content/routes.json)。其余市场入口、原图支线、船舱、航程、手动投物触发机关、鱼王战斗、存档均未开放。自由市场移除了左侧五幅相框，保留其余 6 个 NPC 及电视动画。默认包保留鱼王洞穴的原始放置记录供审计。开发用[左右单侧验证包](research/bosses/pianus/STAGE4.md)单独构建。
+地图已开放[四组往返](content/routes.json)。其余市场入口、原图支线、船舱、航程、手动投物触发机关、战斗进度存档均未开放。自由市场移除了左侧五幅相框，保留其余 6 个 NPC 及电视动画。默认包保留鱼王洞穴的原始放置记录供审计。开发用[左右单侧验证包](research/bosses/pianus/STAGE4.md)单独构建。
 
 两款产品共用 MSC 的[本地玩家投影](../../src/simulation/movement/local-player-projection.mjs)和[世界排序](../../src/presentation/projection/world-rank-plan.mjs)。同层同平台的玩家遮住 NPC，出口光圈遮住玩家。飞船甲板的 in00 光圈跟随第 1 层平台，前方的船舷同时遮住玩家和光圈的下部。扎昆出场动画跟随对应部件的深度。
 
@@ -153,11 +153,11 @@ West（键盘 C）优先解除当前可以解除的异常。没有可解除的�
 
 [当前 HUD](presentation/boss-hud.browser.js)保留金、橙、红三阶段和胜利提示，属于临时的产品界面。游戏逻辑持有 HP、阶段和胜利时刻。[状态投影](systems/boss-map/boss/status.mjs)提取显示数据，[表现适配器](presentation/boss-hud.mjs)负责随场景挂载、按变化更新、离图移除。HUD 仅接收快照，没有怪物或地图对象的引用，不监听操作，也不推进战斗。
 
-替换界面时保留 `bb-altar-status` 的 `receiveRenderData({status})` 接口即可。快照始终包含 `phase` 和 `stage`，手臂阶段提供 `count/total`，本体阶段提供 `hp/maxHP`，胜利后提供 `elapsed` 秒。组件使用独立 Shadow DOM，按屏幕安全区域、宽高和短边调整排版。可在产品目录运行 `node --test test/hud.browser.test.mjs`，脱离游戏检查横竖屏、文字避让和输入穿透。
+替换界面时保留 `bb-altar-status` 的 `receiveRenderData({status})` 接口即可。快照始终包含 `phase` 和 `stage`，手臂阶段提供 `count/total`，本体阶段提供 `hp/maxHP`。双鱼同场用 `parallel` 标明，分别提供 `leftHP/leftMax`、`rightHP/rightMax` 及各自的免疫类型和秒数。胜利后提供 `elapsed` 秒。组件使用独立 Shadow DOM，按屏幕安全区域、宽高和短边调整排版。可在产品目录运行 `node --test test/hud.browser.test.mjs`，脱离游戏检查横竖屏、文字避让和输入穿透。
 
 ### 临时安装体积提示
 
-[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **72 MiB**。第 4 阶段默认包非音频为 66.26 MiB，左、右验证包为 71.59 和 71.60 MiB。右侧距提示线仅余 417,985 字节，双鱼同场时需重新测量。超出时构建给出提示并继续。[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)仍由构建强制检查。
+[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **72 MiB**。[第 5 阶段合包](research/bosses/pianus/STAGE5.md)非音频为 71.19 MiB，距提示线还剩 852,637 字节。超出时构建给出提示并继续。[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)仍由构建强制检查。
 
 `dist/build-report.json` 的 `installationSize` 记录音频、非音频字节数、临时提示值及是否超出。另按地图列出怪物图片字节数 `mobImageBytesByMap`，含地面预警，同图重复模板只计一次，跨图共用的模板会分别列出。安装体积与进场解码内存分开评估。
 
@@ -193,7 +193,23 @@ BB4.5 第一批手臂攻击在桌面 Chromium 完整回归的一次样本中，�
 
 安装包构建后在仓库根目录运行 `npm run test:clock:runs --workspace boss-battle` 复跑六职业各五局，运行 `npm run test:clock:browser --workspace boss-battle` 检查浏览器通关和回城。见[第 3 阶段实测](research/bosses/papulatus/STAGE3.md)。
 
-## 鱼王 · 单侧开发验证
+## 鱼王 · 双鱼同场
+
+自由市场 4 号门进入皮亚奴斯洞穴。可操作后开始计时，2 秒后左右同时出现。左鱼 96,000 HP，右鱼 120,000 HP。可任选先打哪一边。上方蓝条对应左鱼，橙条对应右鱼，免疫类型和剩余秒数在各自血条上显示。留意地面预警线，驱散后可以重新变身或召唤冰破魔兽。
+
+双方共用 10 个单眼怪位置，每次召唤 5 只。击败一侧后，已出现的单眼怪和场内财物保留。双鱼都归零时自动清怪，最后一条鱼退场后停表。沿中央绳梯上到顶，松开再按 ↑ 回市场。中途也可离开，重进重新开始。
+
+在仓库根目录执行以下命令。见 [G7 兼容清单](research/bosses/SHARED-G7.md)和[六职业用时、合包与资源实测](research/bosses/pianus/STAGE5.md)。
+
+```powershell
+npm run build --workspace boss-battle
+npm run test:pair --workspace boss-battle
+npm run test:pair:runs --workspace boss-battle
+npm run test:pair:runs --workspace boss-battle -- --left
+npm run test:pair:browser --workspace boss-battle
+```
+
+### 单侧开发验证
 
 使用与默认构建相同的 World Travel 完整来源和解析器。在仓库根目录运行以下命令，两个包写到本项目的 `.work/pianus/left` 和 `.work/pianus/right`。它们共用市场 4 号门 `in04` 和中央出口 `out00`，各自只有一条鱼。默认 `dist`、市场配置和发布入口保持独立。
 
@@ -204,7 +220,7 @@ npm run test:pianus:runs --workspace boss-battle
 npm run test:pianus:browser --workspace boss-battle
 ```
 
-本地试玩可选 `npm run dev --workspace boss-battle -- --pianus left`（4816）或 `npm run dev --workspace boss-battle -- --pianus right`（4817）。等待两秒激活，胜利后沿中央绳梯上到顶，松开再按 ↑ 回市场。参见 [G6 兼容清单](research/bosses/SHARED-G6.md)及[六职业用时、安装包和资源峰值](research/bosses/pianus/STAGE4.md)。双鱼同场和发布验收留在第 5 阶段。
+本地试玩可选 `npm run dev --workspace boss-battle -- --pianus left`（4816）或 `npm run dev --workspace boss-battle -- --pianus right`（4817）。等待两秒激活，胜利后沿中央绳梯上到顶，松开再按 ↑ 回市场。参见 [G6 兼容清单](research/bosses/SHARED-G6.md)及[六职业用时、安装包和资源峰值](research/bosses/pianus/STAGE4.md)。
 
 ## 初始角色（龙骑士）
 
