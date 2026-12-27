@@ -53,6 +53,12 @@ function admitTemplate(entry, catalog, levels, ids) {
     bindings.add(key);
     const rule = levels[key];
     check(uint(rule.interval) && uint(rule.mpCon ?? 0),key+'/cost');
+    for (const field of ['time','hp','prop','x','y']) {
+      if (field in rule) check(uint(rule[field]),key+'/'+field);
+    }
+    if (rule.lt || rule.rb) check(rect(rule),key+'/range');
+    check((rule.hp ?? 0)<=100 && (rule.prop ?? 0)<=100,key+'/percentage');
+    if (binding.skill===126) check(rule.x>0 && rule.x<=100,key+'/x');
     if (binding.skill === 200) {
       const children = Object.keys(rule).filter(k=>/^\d+$/.test(k)).map(k=>String(rule[k]));
       check(children.length && children.every(child=>ids.has(child)),key+'/children');
@@ -72,6 +78,11 @@ function admitTemplate(entry, catalog, levels, ids) {
     for (const kind of ['hit','effect','ball','areaWarning']) {
       if (kind in a) checkFrames(a[kind],name+'/'+kind);
     }
+  }
+  for (const [name,extra] of Object.entries(entry.additional ?? {})) {
+    check(Object.hasOwn(attacks,name) && uint(extra.after),name+'/additional');
+    check(extra.points?.length && extra.points.every(p=>point([p.x,p.y])),name+'/points');
+    check(extra.tracks?.length,name+'/tracks');
   }
   return {...entry,source:admitted,defaults};
 }

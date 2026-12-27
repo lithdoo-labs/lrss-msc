@@ -240,7 +240,7 @@ export function projectSpells(state, plan, nodes, add, movement, visual, bodyAtt
   // The locked body supplies only the anchor. Surviving arms own the timers.
   const armBuffs = {};
   state.mobs.forEach((m, index) => {
-    if (!m.buffs || !m.hp || vacant(m)) return;
+    if (!m.buffs || !living(m)) return;
     if (m.part === 'arm') Object.assign(armBuffs, m.buffs);
     else showBuffs(m, index, Object.values(m.buffs));
   });

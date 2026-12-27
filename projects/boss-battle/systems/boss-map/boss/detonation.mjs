@@ -13,7 +13,7 @@ export function armArea(state,m,index,field,reason) {
     rect:{left:x+range.lt[0],right:x+range.rb[0],top:y+range.lt[1],bottom:y+range.rb[1]}};
   state.pendingAreas = [...(state.pendingAreas ?? []),area];
   Object.assign(m,{detonating:area.areaId,action:'die1',elapsedMs:0,frameIndex:0,vx:0,vy:0,body:null});
-  for (const key of ['impact','hit','ball','zone','push','planned','pendingSpell','freezeMs','hitTimes']) delete m[key];
+  for (const key of ['impact','hit','ball','zone','push','planned','preparing','activePlan','round','pendingSpell','buffs','freezeMs','hitTimes']) delete m[key];
 }
 
 export function checkProximity(state,field,player) {

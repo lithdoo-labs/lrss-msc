@@ -24,7 +24,12 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
   });
   const {event, slots, templates} = field.boss;
   const controller = encounterFor(event);
-  if (event.kind === 'sequence') releaseAreas(state);
+  if (event.kind === 'sequence') {
+    // Additional tracks can be scheduled by an ordinary attack before spells
+    // run, including encounters without any spells. Own this tick's list.
+    state.visuals = previous.visuals.filter(v=>v.until>state.time || (v.flash && !v.published));
+    releaseAreas(state);
+  }
   const active = controller.advance(event, state);
   // Allocate the roster once. Only an explicit summon or split can reuse a retired slot.
   if (active && !state.mobs.length) {

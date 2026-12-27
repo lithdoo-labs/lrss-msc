@@ -172,3 +172,9 @@ Chromium 153.0.8010.12 完整模式 8/8，`acceptance.json` 的 errors 为空。
 - T23 使用 `node --test --test-name-pattern='T2[013]|T14' projects/boss-battle/test/initialization.test.mjs`，6/6。八拍首末触发各有一次可见提交。八点共用一轨但位置和抽样独立。
 - T24 使用 `node --test --test-name-pattern='music|T24|standalone HUD' src/presentation/components/ms-audio/test/audio.test.mjs projects/boss-battle/test/hud.browser.test.mjs projects/boss-battle/test/initialization.test.mjs`，6/6。10 种尺寸和 C 提示。真实媒体元素静音播放成功、读取失败、模拟拒播与旧异步请求迟到分开验证。
 - T25、T26 使用 `node --test --test-name-pattern='T25|T26' projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/boss-content.test.mjs`，4/4。静态分析 54 种地图、职业和数量组合，过程包资源并集最大 261,271,176 字节，服务上限 268,435,456。动态引用另测。见 [G5 交接](SHARED-G5.md)。
+
+## T27　联合反例与候选修正
+
+从 baf163fc0 开始重建 World Travel。等待来源时，用同树过程包在源码宿主复测。T10 / T23 故障注入发现附加轨沿用了已提交数组，且无主动技能的样例不回收过期轨。改成独立的本拍列表并校验无轨、一轨、五轨的伤害、位移与游标。待爆即撤图标和旧计划。首轮 480 ms 的释放样例提前了两个模拟步，改按 620 减 480 安排金钱炸弹起手到引爆的间隔。命令 `node --test --test-name-pattern='T27|T23|T1[6789]' projects/boss-battle/test/initialization.test.mjs`，14/14。随后补充附加轨、技能图标、标记的来源核对和缺图反例。
+
+资源诊断起初将角色图集裁片当作整页，触发真实尺寸拒绝。改按已安装 PNG 尺寸并核对覆盖。保留整张市场提前并入祭台和候选招式触发 RESOURCE_LIMIT 的负例。正常切换沿用 travel 的两段处理，预检只核对内容版本，替换旧场后才解码新场。另用独立持有者保留退出特效进行压力对照。未调整资源上限。分职业结果由 `node --test projects/boss-battle/test/shared-leases.browser.test.mjs` 输出到项目 .work/shared-leases.json。

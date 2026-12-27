@@ -3970,8 +3970,15 @@ async function sequenceArena({spawnMs=20,modify=()=>{},levels,settings={},extra=
     slots.push(slot);
   }
   modify(units,slots);
+  const catalog=sourceCatalog(units);
+  const visuals=[
+    ...Object.values(levels ?? {}).flatMap(rule=>Object.values(rule.visuals ?? {})),
+    ...slots.map(s=>s.capabilities.explosion?.marker).filter(Boolean),
+    ...units.flatMap(unit=>Object.values(unit.additional ?? {}).flatMap(extra=>extra.tracks)),
+  ];
+  for (const frame of visuals.flat()) catalog.set(frame.key,{...frame});
   await addEncounter(arena,{kind:'sequence',sequence,spawnMs,attackIntervalMs:2400,cleanseDelayMs:1000,...event},
-    units,slots,{min:2000,max:2000},[],{catalog:sourceCatalog(units),first:sequence[0],levels});
+    units,slots,{min:2000,max:2000},[],{catalog,first:sequence[0],levels});
   return bindScene(configureEncounter(arena,settings),64);
 }
 
@@ -4786,4 +4793,245 @@ test('T26 Chief Bandit can safely kill or trigger one mine, cannot retarget the 
     first.body=null;
     assert.deepEqual(receivers(state,arena.boss).receivers,[]);
   }
+});
+
+function comparePublications(make,rows,rejections) {
+  const reference=replay(make,rows,{limit:1});
+  for (const rejectAt of [undefined,...rejections]) {
+    const actual=replay(make,rows,{rejectAt});
+    for (const key of ['final','requests','sounds']) assert.deepEqual(actual[key],reference[key]);
+  }
+  return reference;
+}
+
+function emptyFrame(unit,openFor,closedFor) {
+  const [open,closed]=unit.source.actions.stand;
+  open.delay=openFor;
+  closed.delay=closedFor;
+  delete closed.lt;
+  delete closed.rb;
+  unit.allow={empty:['stand/1']};
+}
+
+test('T27 birth, West and North share one publication, a closing frame loses the lock but not the reserved blasts',async t=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  for (const cleanse of [false,true]) {
+    const source=await sequenceArena({spawnMs:1000,settings:{loadout:'chief-bandit'},
+      modify:([unit])=>emptyFrame(unit,580,500)});
+    const arena=equipLoadout(source,preset);
+    const make=()=>{
+      const host=startArena(arena);
+      runTicks(host,49);
+      const {movement,boss,skills,drops}=host.state;
+      assert.ok(movement.grounded);
+      const {worldX,worldY,layer,platform}=movement;
+      const source={x:worldX-10,y:worldY};
+      Object.assign(arena.boss.slots[0],{x:worldX-32,y:worldY});
+      const item={art:'09000000',mode:2,ground:{...source,layer,platform}};
+      host.state.drops=replayDrops(drops,[],{source,items:[...Array(22).fill(item),{...item,owner:'other'}]});
+      Object.assign(host.state.drops.items[21],{state:'reserved',explodeAt:8000,variant:0});
+      skills.pickpocketMs=5000;
+      if (cleanse) boss.ailments=[{kind:'seal',since:0,removable:1000,until:2000,binding:'120/3'}];
+      return host;
+    };
+    const rows=[{ticks:1,held:['left'],presses:['north','west']},{ticks:29},{ticks:1},{ticks:1},{ticks:1}];
+    const {trace,requests,final,sounds}=comparePublications(make,rows,[0,30,32]);
+    const first=trace[0].state;
+    assert.equal(first.cast.locked.length,1);
+    assert.equal(first.cast.locked[0].key,first.boss.mobs[0].key);
+    assert.equal(first.boss.ailments.length,0);
+    assert.equal(first.drops.items[0].state,cleanse?'reserved':'collecting');
+    assert.equal(first.drops.items[20].state,cleanse?'grounded':'reserved');
+    assert.equal(first.drops.items[22].state,'grounded');
+    assert.equal(first.drops.items.filter(d=>d.state==='reserved').length,21);
+    assert.deepEqual(requests.map(r=>[r.id,r.targets]),[['4211006',[]]]);
+    assert.equal(final.boss.mobs[0].hp,100);
+    assert.equal(final.boss.numbers.filter(Boolean).length,0);
+    assert.equal(final.drops.items.filter(d=>d.state==='exploding').length,20);
+    assert.deepEqual(sounds.map(s=>s.data.clip),[...(cleanse?[]:['PickUpItem']),'4211006','hit4211006']);
+    t.diagnostic(JSON.stringify({cleanse,blastSeed:final.drops.blastSeed,key:first.cast.locked[0].key}));
+  }
+});
+
+test('T27 Savage Blow counts original positive lines on lethal or armed targets only, with no second award',async t=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  preset.set.pickpocket.prop=100;
+  const source=await mineArena(false);
+  const arena=equipLoadout(configureEncounter(source,{loadout:'chief-bandit'}),preset);
+  for (const kind of ['lethal','armed','immune','stale']) {
+    const make=()=>{
+      const host=startArena(arena);
+      const state=runTicks(host,49), mine=state.mobs[3];
+      const {worldX,worldY}=host.state.movement;
+      Object.assign(mine,{worldX:worldX-55,worldY,hp:kind==='lethal'?1:16000});
+      if (kind==='immune') mine.immunity={id:140,until:5000};
+      host.state.skills.pickpocketMs=5000;
+      runTicks(host,1);
+      host.publish({viewport,ticks:1,held:['left'],presses:['rightBumper']},()=>{});
+      assert.equal(host.state.skills.activeCast.locked[0].key,mine.key);
+      if (kind==='stale') {
+        const m=host.state.boss.mobs[3];
+        activateSlot(host.state.boss,arena.boss,3,m).spawnedAt=m.spawnedAt;
+      }
+      return host;
+    };
+    const {final,requests}=comparePublications(make,[{ticks:6},{ticks:8},{ticks:6}],[6]);
+    const positive=['lethal','armed'].includes(kind);
+    assert.equal(requests.length,1);
+    assert.equal(final.drops.serial,positive?6:0);
+    assert.equal(!!final.boss.mobs[3].detonating,kind==='armed');
+    assert.equal(requests[0].targets.length,kind==='stale'?0:1);
+    const {chanceSeed,artSeed,scatterSeed}=final.drops;
+    assert.equal(chanceSeed!==undefined,positive);
+    t.diagnostic(JSON.stringify({kind,chanceSeed,artSeed,scatterSeed}));
+  }
+});
+
+test('T27 locked Fire Poison projectile crosses a shell, terminates on replacement and cannot refresh poison inside',async()=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','fire-poison');
+  const spell=preset.set.definitions['2111006'];
+  const player={worldX:0,worldY:0,facing:'right',grounded:true,simulationTimeMs:0,contact:{footholdId:1}};
+  const arena=await sequenceArena();
+  const plan=arena.boss, slot=plan.slots[0];
+  for (const mode of ['closed','reopen','replaced','retired']) {
+    const state={time:20,seed:42,streams:{},mobs:[createMonster({...slot,x:240,y:0},plan.templates[slot.templateId],20,plan.event)]};
+    const first=state.mobs[0], body=first.body;
+    const requests=[];
+    let skills=admitSkill(initialSkills(),spell,player,0,receivers(state,plan).receivers);
+    assert.ok(skills.activeCast.projectileLock);
+    for (let at=20;at<=1200;at+=20) {
+      if (at===680) first.body=null;
+      if (at===700 && mode==='replaced') activateSlot(state,plan,0,first);
+      if (at===700 && mode==='retired') first.retired=true;
+      if (at===740 && mode==='reopen') first.body=body;
+      skills=stepSkills(skills,{...player,simulationTimeMs:at-20},arena.sceneEpoch,20,requests,receivers(state,plan));
+      if (at===680) assert.equal(skills.projectile.lock.key,first.key);
+    }
+    const success=mode==='reopen';
+    assert.equal(requests.flatMap(r=>r.targets).length,Number(success));
+    assert.equal(!!state.streams.damage,success);
+    assert.ok(!skills.projectile);
+  }
+  const target={key:'life',spawnedAt:20,body:{left:0,right:32,top:-40,bottom:0}};
+  const impact={id:'2111006',serial:1,key:target.key,spawnedAt:20,spec:{chance:100,durationMs:20000}};
+  for (const closed of [5100,760,21000]) {
+    let step=tickAreas(null,{receivers:[target],impacts:[impact]});
+    for (let at=20;at<=closed;at+=20) {
+      step=tickAreas(step.state,{receivers:[{...target,invincible:true}],impacts:[impact]});
+      assert.equal(step.pulses.length,0);
+    }
+    assert.equal(step.state?.statuses[0]?.remainingMs,closed>20000?undefined:20000-closed);
+    const due=Math.ceil(closed/1000)*1000;
+    for (let at=closed+20;at<=due;at+=20) {
+      step=tickAreas(step.state,{receivers:[target]});
+      assert.equal(step.pulses.length,Number(at===due));
+    }
+  }
+});
+
+test('T27 additional effects survive a rejected cast exactly once and expire without any active spells',async()=>{
+  const setup=casterInput({interval:20});
+  const variant=async count=>sequenceArena({...setup,modify:(units,slots)=>{
+    setup.modify(units,slots);
+    if (count) units[0].additional={attack1:{after:20,
+      tracks:Array.from({length:count},(_,i)=>effectSample('mob/9900020/effect/'+i)),
+      points:Array.from({length:8},(_,i)=>({x:-280+50*i,y:-213}))}};
+  }});
+  const inputs=[{ticks:1},{ticks:1},{ticks:1},{ticks:7}];
+  const traces=[];
+  for (const count of [0,1,5]) {
+    const arena=await variant(count);
+    const trace=comparePublications(()=>startArena(arena),inputs,[1]);
+    const {final,requests,sounds}=trace;
+    assert.equal(trace.trace[1].state.boss.visuals.length,count?8:0);
+    assert.equal(final.boss.visuals.length,0);
+    const {visual,...streams}=final.boss.streams;
+    traces.push({streams,requests,sounds,actors:final.boss.mobs,player:final.movement});
+  }
+  assert.deepEqual(traces[0],traces[1]);
+  assert.deepEqual(traces[1],traces[2]);
+});
+
+test('T27 simultaneous goal and mine damage settles in either order before retiring the pool',async t=>{
+  const arena=await mineArena(false);
+  for (const reverse of [true,false]) {
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const state=runTicks(host,1), parent=state.mobs[0],mine=state.mobs[3];
+    const targets=[...attackInput(parent.key,parent.spawnedAt,100).targets,
+      ...attackInput(mine.key,mine.spawnedAt,3000,3000).targets];
+    parent.pendingSpell={key:'200/39',due:state.time};
+    const result=settle(state,{id:'1311001',serial:1,targets:reverse?targets.reverse():targets},arena);
+    assert.equal(result.targets.length,2);
+    assert.equal(state.phase,'dying');
+    assert.equal(parent.pendingSpell,undefined);
+    assert.ok(mine.retired);
+    assert.deepEqual(state.pendingAreas,[]);
+    assert.equal(settle(state,attackInput(mine.key,mine.spawnedAt,4000),arena).targets.length,0);
+    assert.equal(state.numbers.filter(Boolean).length,3);
+  }
+});
+
+test('T27 the 480 ms clear cancels the marker, the 500 ms clear cannot retract the released hit',async()=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const explosion={threshold:5000,delayMs:500,range:{lt:[-65,-100],rb:[65,0]},
+    marker:effectSample('mob/9900081/marker/0')};
+  const unit=fixedMonster('9900081',10000,28,850);
+  const source=await sequenceArena({event:{clearOnStage:true},extra:[{unit,
+    slot:{...sequenceSlot('9900081',4,{initial:true,goal:false,explosion}),part:'summon'}}]});
+  const arena=equipLoadout(configureEncounter(source,{loadout:'chief-bandit'}),preset);
+  for (const age of [480,500]) for (const escape of [false,true]) {
+    const make=()=>{
+      const host=startArena(arena);
+      const boss=runTicks(host,49);
+      const {worldX,worldY}=host.state.movement;
+      Object.assign(boss.mobs[0],{worldX:worldX+25,worldY});
+      const mine=boss.mobs[3];
+      Object.assign(mine,{worldX:worldX+(escape?160:20),worldY});
+      host.state.skills.pickpocketMs=5000;
+      host.state.skills.darkSightMs=3000;
+      const ground={x:worldX+15,y:worldY,layer:5,platform:0};
+      host.state.drops=replayDrops(host.state.drops,[],{source:ground,items:[{art:'09000000',mode:2,ground}]});
+      runTicks(host,6+(500-age)/20,['north']);
+      const state=host.state.boss;
+      const first=attackInput(mine.key,mine.spawnedAt,3000,3000);
+      assert.equal(settle(state,first,arena).targets.length,1);
+      assert.equal(settle(state,attackInput(mine.key,mine.spawnedAt,4000),arena).targets.length,0);
+      runTicks(host,age/20-1);
+      const marker=host.state.root.children.find(n=>n.key===arena.boss.tracks['area:3']);
+      assert.equal(marker.attrs.visible,'true');
+      assert.equal(Number(marker.attrs['world-x']),Math.round(mine.worldX));
+      return host;
+    };
+    const reference=comparePublications(make,[{ticks:0},{ticks:1},{ticks:1},{ticks:1}],[0,1]);
+    const released=reference.trace[1].state;
+    assert.equal(released.boss.phase,'dying');
+    assert.equal(released.boss.pendingAreas.length,0);
+    assert.equal(released.boss.releasedAreas.length,Number(age===500));
+    const hit=age===500&&!escape;
+    assert.equal(released.incoming.resultRandom.cursor,Number(hit));
+    assert.equal(reference.final.incoming.resultRandom.cursor,Number(hit));
+    if (hit) {
+      assert.equal(released.incoming.protectionRemainingMs,1480);
+      assert.equal(released.movement.velocityX,-270);
+      assert.equal(released.incoming.numbers[0].outcome.sourceKind,'area');
+    }
+    assert.equal(reference.final.drops.items[0].state,'exploding');
+    assert.equal(reference.sounds.filter(s=>s.data.clip==='hit4211006').length,1);
+  }
+});
+
+test('T27 source catalog covers markers and extra spell visuals even without any cast bindings',async()=>{
+  const a=emptyTestArena();
+  const unit=fixedMonster('9900099',10000,28,850);
+  const id=unit.source.templateId;
+  const event={kind:'sequence',sequence:[id],spawnMs:20};
+  const marker=effectSample('mob/9900099/unknown/0');
+  const explosion={threshold:5000,delayMs:500,range:{lt:[-65,-100],rb:[65,0]},marker};
+  const slot=sequenceSlot(id,0,{explosion});
+  const args=[event,[unit],[slot],{min:1,max:1},[],{catalog:sourceCatalog([unit]),first:id}];
+  await assert.rejects(addEncounter(a,...args),/area:0.*unknown or mismatched image/);
+  const levels={'127/1':{prop:100,interval:1,visuals:{affected:marker}}};
+  await assert.rejects(addEncounter(emptyTestArena(),event,[unit],[sequenceSlot(id,0)],{min:1,max:1},[],
+    {catalog:sourceCatalog([unit]),first:id,levels}),/127\/1:affected.*unknown or mismatched image/);
 });

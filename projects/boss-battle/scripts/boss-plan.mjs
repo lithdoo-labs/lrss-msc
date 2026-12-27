@@ -276,6 +276,14 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
   field.boss = {event, flySpeed, flyForce, templates, slots, damage, glyphs, numbers, linesPerSlot, incomingGlyphs, incomingKey};
   if (Object.keys(onDemand).length) field.boss.onDemand = onDemand;
   function addTrack(tag,frames,loop=false) {
+    assert.ok(frames?.length,tag+' missing visual');
+    for (const [index,frame] of frames.entries()) {
+      const recorded=admission.catalog.get(frame.key);
+      assert.ok(recorded && frame.width===recorded.width && frame.height===recorded.height &&
+        frame.sha256===recorded.sha256 && /^[a-f0-9]{64}$/.test(frame.sha256),
+        tag+'/'+index+' unknown or mismatched image '+frame.key);
+      assert.ok(Number.isSafeInteger(frame.delay) && frame.delay>0,tag+'/'+index+' invalid delay');
+    }
     const key = 'encounter:visual:'+tag;
     const node = effect(key,frames.map(f=>({...image(f),origin:f.origin,durationMs:f.delay,
       resource:{...image(f).resource,namespace:'resource.Effect'}})),loop);
