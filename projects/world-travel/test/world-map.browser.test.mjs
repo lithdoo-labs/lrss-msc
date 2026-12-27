@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {after, before, test} from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -525,25 +525,54 @@ function fieldSpots() {
   return fieldsToSpots;
 }
 
-test('installed field IDs leave the initial tab unchanged and resolve only within the displayed region', async () => {
+test('all installed fields open at their own spot or fall back to the first tab without a marker', async t => {
   const byField = fieldSpots();
   assert.equal(byField.size, 271);
   const counts = [0, 0, 0];
+  const opens = Object.fromEntries(mapTabs.map(tab => [tab.id, 0]));
+  const rows = ['mapId,selected,cursor,marker,here,targetMapId'];
+  let here = 0, sharedPoint = 0;
   const content = {record: async () => ({value: plan})};
   for (const [id, spots] of byField) {
     const {data} = await mapRouterPage({params: {mapId: id}, content, signal: new AbortController().signal});
-    assert.equal(data.selected, 'WorldMap020');
+    // The only overlap in this release is the tower entrance and its twelve fields.
+    const matches = Object.keys(spots);
+    if (matches.length === 2) {
+      assert.deepEqual(matches, ['WorldMap030', 'WorldMap031']);
+      assert.equal(spots.WorldMap030, '32');
+    }
+    const expected = matches.length === 2 ? 'WorldMap031' : matches[0] ?? 'WorldMap020';
+    const spotId = spots[expected] ?? '0';
+    const point = plan.regions[expected].spots.find(s => s.id === spotId);
+    assert.equal(point.action.kind, 'field');
+    assert.equal(data.selected, expected, id);
+    assert.equal(data.revision, 0);
     assert.equal(data.mapId, id);
-    counts[Object.keys(spots).length]++;
+    assert.equal(data.cursor.spotId, spotId, id);
+    assert.equal(data.cursor.here, point.action.targetMapId === id, id);
+    const markerId = positionMarker(plan.regions[data.selected], id, plan.curPos)?.spotId;
+    assert.equal(markerId, matches.length ? data.cursor.spotId : undefined, id);
+    if (data.cursor.here) here++;
+    else if (matches.length) sharedPoint++;
+    opens[data.selected]++;
+    counts[matches.length]++;
+    rows.push([id, data.selected, data.cursor.spotId, markerId, data.cursor.here, point.action.targetMapId].join(','));
     for (const tab of mapTabs) {
       const marker = positionMarker(plan.regions[tab.id], id, plan.curPos);
       assert.equal(marker?.spotId, spots[tab.id], id + ' on ' + tab.id);
     }
   }
   assert.deepEqual(counts, [34, 225, 12]);
+  assert.deepEqual(opens, {WorldMap020: 101, WorldMap030: 133, WorldMap031: 12, WorldMap040: 25});
+  assert.deepEqual([here, sharedPoint], [143, 94]);
   for (const id of ['200000000', '200000001', '200000002']) assert.deepEqual(byField.get(id), {WorldMap020: '0'});
   assert.deepEqual(byField.get('220050300'), {WorldMap030: '32', WorldMap031: '0'});
   for (const id of ['910000000', '922200000']) assert.deepEqual(byField.get(id), {});
+  t.diagnostic(JSON.stringify({bundleId, opens, here, sharedPoint, unmatched: counts[0]}));
+  if (process.env.WORLD_MAP_SCREENSHOTS) {
+    await mkdir(process.env.WORLD_MAP_SCREENSHOTS, {recursive: true});
+    await writeFile(join(process.env.WORLD_MAP_SCREENSHOTS, 'initial-regions.csv'), rows.join('\n') + '\n');
+  }
 });
 
 const markerReady = page => page.locator('wt-world-map canvas.marker').waitFor({state: 'attached', timeout: 3000});

@@ -5,7 +5,7 @@ import {launchChromium} from '../../src/presentation/components/cms-actor/test/h
 import * as travel from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 import * as battle from '../../projects/boss-battle/scripts/serve.mjs';
 import {inspectStage} from '../../tools/pwa/offline-release.mjs';
-import {interceptImage, observeMenus} from '../helpers/menu-observer.mjs';
+import {interceptImage, observeMapOpen, observeMenus} from '../helpers/menu-observer.mjs';
 import {observeFrameStacks} from '../helpers/frame-stacks.mjs';
 
 const products = [
@@ -291,6 +291,65 @@ test('offline Travel keeps the final city marker after rapid reversals and exits
   const samples = observed.map((from, i) => ({from, to: observed[i + 1] ?? tabs[selected][0], direction: directions[i]}));
   await record(t, {name: 'world-map-stress', chromium, bundleId, depth, cold, switches: samples.length,
     position, first, last, exit, late}, samples);
+});
+
+test('a delayed initial Toy City background cannot replace a manual selection after refocus',
+  {timeout: 200000}, async t => {
+  const {page, errors, chromium, bundleId} = await install(t, products[0]);
+  await page.context().setOffline(true);
+  await page.reload();
+  await ready(page, '910000000', 'local');
+  await page.evaluate(observeMenus, 'wt-settings');
+  const open = menuDriver(page, 'wt-settings');
+  const key = keyboard(page);
+  await open('map-router');
+  await painted(page, tabs[0]);
+  await key('KeyE');
+  await painted(page, tabs[1]);
+  const cursor = page.locator('wt-world-map .cursor:visible');
+  await cursor.waitFor({timeout: 6000});
+  await page.keyboard.down('KeyZ');
+  try {
+    await page.waitForFunction(() => window.menuAudit.sample().progress === 1);
+    await ready(page, '220000000', 'local');
+  } finally { await page.keyboard.up('KeyZ'); }
+  await page.waitForFunction(() => window.menuAudit.idle());
+  const cold = await sample(page);
+  await page.evaluate(observeMapOpen);
+  await page.evaluate(interceptImage, {mode: 'hold', key: 'WorldMap030/base'});
+  await open('map-router');
+  await page.waitForFunction(() => window.imageGate.waiting, null, {timeout: 6000});
+  const requests = await page.evaluate(() => window.finishMapOpen());
+  assert.deepEqual(requests, [{selected: tabs[1][0], revision: 0, key: 'WorldMap030/base'}]);
+  const pending = await sample(page);
+  assert.ok(pending.refs > cold.refs);
+  assert.deepEqual([pending.cursors, pending.markers, pending.timers, pending.progress], [0, 0, 0, 0]);
+  await key('KeyE');
+  await painted(page, tabs[2]);
+  await cursor.waitFor({timeout: 6000});
+  assert.equal(await page.evaluate(() => window.imageGate.released), 1);
+  const canvas = page.locator('wt-world-map canvas[role=img]');
+  const bitmap = await canvas.evaluate(el => el.toDataURL());
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hasFocus', {configurable: true, value: () => false});
+    window.dispatchEvent(new Event('blur'));
+    window.imageGate.resolve();
+  });
+  await cursor.waitFor({state: 'hidden', timeout: 3000});
+  await page.evaluate(() => {
+    delete document.hasFocus;
+    window.dispatchEvent(new Event('focus'));
+  });
+  await painted(page, tabs[2]);
+  await cursor.waitFor({timeout: 6000});
+  await page.waitForFunction(() => window.menuAudit.idle());
+  assert.equal(await page.locator('wt-map-router').evaluate(m => m.revision), 1);
+  assert.ok(await canvas.evaluate((el, bitmap) => el.toDataURL() === bitmap, bitmap));
+  const late = await sample(page);
+  assert.deepEqual([late.cursors, late.markers, late.timers, late.progress, late.refs], [1, 0, 0, 0, cold.refs]);
+  const exit = await shutdown(page);
+  assert.deepEqual(errors, []);
+  await record(t, {name: 'world-map-location', chromium, bundleId, requests, cold, pending, late, exit});
 });
 
 test('Travel pagehide releases a pending map before a delayed background returns',

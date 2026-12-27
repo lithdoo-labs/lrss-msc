@@ -25,6 +25,23 @@ export function directionTable(spots) {
   )]));
 }
 
+// A field can also appear on the entrance to its region. Prefer the field
+// itself, using the visible tab order to break ties within each kind.
+export function initialTabIndex(plan, mapId, tabs) {
+  if (plan?.version !== 2 || !mapId) return 0;
+  let entrance;
+  for (const [index, tab] of tabs.entries()) {
+    const spots = plan.regions?.[tab.id]?.spots;
+    if (!Array.isArray(spots)) continue;
+    for (const spot of spots) {
+      if (!Array.isArray(spot?.mapIds) || !spot.mapIds.includes(mapId)) continue;
+      if (spot.action?.kind === 'field') return index;
+      if (spot.action?.kind === 'region') entrance ??= index;
+    }
+  }
+  return entrance ?? 0;
+}
+
 // The cursor belongs to one navigation visit. Only a field action compares
 // the destination with the paused map. A regional link may also contain it.
 export function createWorldMapNavigation(plan, mapId) {

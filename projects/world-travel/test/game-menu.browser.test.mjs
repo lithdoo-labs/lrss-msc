@@ -6,7 +6,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 import {settings} from '../systems/game-settings/settings.mjs';
 import {travelControls, chooseSpot} from './travel-controls.mjs';
-import {interceptImage} from '../../../tests/helpers/menu-observer.mjs';
+import {interceptImage, observeMapOpen} from '../../../tests/helpers/menu-observer.mjs';
 
 const names = ['冰峰雪域', '时间停止之湖', '时间塔最底层', '水下世界'];
 const ids = ['WorldMap020', 'WorldMap030', 'WorldMap031', 'WorldMap040'];
@@ -66,6 +66,10 @@ async function checkMap(router, index, withMarker = false) {
 
 const progress = router => router.locator('.hold-arc').evaluate(el => el.getAnimations().length);
 const holding = router => router.locator('.hold').waitFor({state: 'visible', timeout: 2500});
+const reposition = async dialog => {
+  await dialog.evaluate(el => document.body.insertBefore(el.getRootNode().host, null));
+  assert.ok(await dialog.evaluate(el => el.matches(':modal') && el.matches(':focus-within')));
+};
 
 async function checkHoldCancellation(page, router) {
   const key = code => page.keyboard.press(code, {delay: 40});
@@ -245,10 +249,6 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   const selected = index => basic.locator('button[aria-pressed=true]').and(basic.locator('button').nth(index)).waitFor();
   const position = () => page.evaluate(() => ['world-x', 'world-y'].map(k =>
     document.querySelector('ms-avatar').parentElement.getAttribute(k)));
-  const reposition = async dialog => {
-    await dialog.evaluate(el => document.body.insertBefore(el.getRootNode().host, null));
-    assert.ok(await dialog.evaluate(el => el.matches(':modal') && el.matches(':focus-within')));
-  };
   const blockControls = async () => {
     await hold([8], true);
     try { await page.waitForTimeout(1000); } finally { await hold([8], false); }
@@ -496,7 +496,77 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   assert.deepEqual(errors, []);
 });
 
-test('first navigation after offline restart fits portrait and recovers from missing or delayed content',
+test('compact offline navigation opens the last tab at the boat and preserves a moved cursor',
+  {timeout: 360000}, async t => {
+  const {page, ready, errors} = await install(t, {width: 320, height: 760});
+  await page.context().setOffline(true);
+  await page.reload();
+  await ready('910000000');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.loomrealmOffline), 'local');
+  const router = page.locator('wt-map-router dialog[open]');
+  const key = code => page.keyboard.press(code, {delay: 45});
+  const open = async () => {
+    await key('Enter');
+    await page.locator('wt-basic-menu [data-key=map-router]').click();
+  };
+  await open();
+  await checkMap(router, 0); // Free Market has no matching point.
+  const size = await router.evaluate(measure);
+  await key('KeyQ');
+  await checkMap(router, 3);
+  await chooseSpot(page, '14');
+  await page.keyboard.down('KeyZ');
+  try {
+    await holding(router);
+    await ready('230030101', 15000);
+  } finally { await page.keyboard.up('KeyZ'); }
+
+  await page.evaluate(observeMapOpen);
+  await open();
+  await checkMap(router, 3, true);
+  const requests = await page.evaluate(() => window.finishMapOpen());
+  assert.deepEqual(requests, [{selected: ids[3], revision: 0, key: ids[3] + '/base'}]);
+  assert.deepEqual(await router.evaluate(measure), size);
+  const fit = await router.evaluate(el => {
+    const list = el.querySelector('[role=tablist]');
+    const footer = el.querySelector('footer');
+    return {scrolled: list.scrollLeft > 0, focus: el.getRootNode().activeElement === list,
+      footer: footer.scrollWidth <= footer.clientWidth};
+  });
+  assert.deepEqual(fit, {scrolled: true, focus: true, footer: true});
+  const cursor = router.locator('.cursor:visible');
+  assert.equal(await cursor.getAttribute('data-spot-id'), '14');
+  assert.equal(await router.locator('.place').textContent(), '太公的小船');
+  assert.equal(await router.locator('.place').getAttribute('title'), '太公的小船');
+  assert.equal(await router.locator('.action').textContent(), '已在此地图');
+  const shot = async name => {
+    if (process.env.WORLD_MAP_SCREENSHOTS) await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, name + '.png')});
+  };
+  await shot('boat-open');
+  const marker = router.locator('canvas.marker');
+  const markerX = () => marker.evaluate(el => new DOMMatrix(el.style.transform).m41);
+  const x = await markerX();
+  await chooseSpot(page, '0');
+  assert.equal(await markerX(), x);
+  await shot('boat-moved');
+  await key('KeyE');
+  await checkMap(router, 0);
+  await key('KeyQ');
+  await checkMap(router, 3, true);
+  assert.equal(await cursor.getAttribute('data-spot-id'), '0');
+  await page.setViewportSize({width: 640, height: 325});
+  await reposition(router);
+  await checkMap(router, 3, true);
+  assert.equal(await cursor.getAttribute('data-spot-id'), '0');
+  assert.equal(await markerX(), x);
+  await key('KeyX');
+  await router.waitFor({state: 'hidden'});
+  await ready('230030101');
+  assert.deepEqual(errors, []);
+  t.diagnostic(JSON.stringify({requests, fit, size, markerX: x}));
+});
+
+test('first navigation from the offline Free Market fits portrait and recovers from missing or delayed content',
   {timeout: 360000}, async t => {
   const {page, ready, errors} = await install(t, {width: 375, height: 760});
   await page.context().setOffline(true);

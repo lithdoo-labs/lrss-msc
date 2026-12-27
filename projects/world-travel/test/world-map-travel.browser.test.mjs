@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
-import {observeMenus} from '../../../tests/helpers/menu-observer.mjs';
+import {observeMapOpen, observeMenus} from '../../../tests/helpers/menu-observer.mjs';
 import {createGameServer} from '../scripts/test-hub/serve.mjs';
 import {chooseSpot, travelControls} from './travel-controls.mjs';
 
@@ -37,11 +37,28 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
     const actor = document.querySelector('ms-avatar').parentElement;
     return ['world-x', 'world-y'].map(k => Number(actor.getAttribute(k)));
   });
-  async function open(id = '020') {
+  const openings = [];
+  async function open(id, spotId = '0') {
+    await page.evaluate(observeMapOpen);
     await key('Enter');
     await page.locator('wt-basic-menu [data-key=map-router]').click({timeout: 5000});
-    await place('020');
-    if (id !== '020') await router.locator('#WorldMap' + id).click();
+    await place(id);
+    await visible();
+    assert.equal(await progress(), 0);
+    const selected = 'WorldMap' + id;
+    const requests = await page.evaluate(() => window.finishMapOpen());
+    assert.deepEqual(requests, [{selected, revision: 0, key: selected + '/base'}]);
+    const current = await page.locator('wt-map-router').evaluate(m => ({
+      mapId: m.data.mapId, selected: m.selected, revision: m.revision, spotId: m.map.cursor.dataset.spotId,
+    }));
+    const mapId = await page.locator('ms-scene-view').evaluate(scene => scene._data.mapId);
+    assert.deepEqual(current, {mapId, selected, revision: 0, spotId});
+    if (mapId !== '910000000') await router.locator('canvas.marker').waitFor({timeout: 3000});
+    else assert.equal(await router.locator('canvas.marker').count(), 0);
+    openings.push({...current, key: requests[0].key});
+  }
+  async function selectTab(id) {
+    await router.locator('#WorldMap' + id).click();
     await place(id);
     await visible();
     assert.equal(await progress(), 0);
@@ -91,7 +108,7 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
     assert.equal(await page.locator('wt-settings-launcher output').textContent(), '');
   }
   const city = '200000000', corridor = '220050300';
-  await open();
+  await open('020');
   await hold([0], true);
   try { await holding(); } finally { await hold([0], false); }
   await page.waitForFunction(() => window.menuAudit.sample().progress === 0);
@@ -99,7 +116,7 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
   assert.ok(await router.isVisible());
   await arrive(city);
   const before = await position();
-  await open();
+  await open('020');
   assert.equal(await router.locator('.action').textContent(), '已在此地图');
   await page.keyboard.down('KeyZ');
   await page.waitForTimeout(250);
@@ -123,16 +140,18 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
   assert.ok(Math.abs(x + 626) <= 20 && Math.abs(y + 63) <= 50, JSON.stringify({x, y}));
   await key('ArrowUp');
   await ready('200000001', 8000);
-  await open();
-  await router.locator('canvas.marker').waitFor({timeout: 3000});
+  await open('020');
   assert.equal(await router.locator('.place').textContent(), '天空之城');
   await arrive(city);
 
-  await open('030');
+  await open('020');
+  await selectTab('030');
   await chooseSpot(page, '32');
   await enterTower();
   await arrive(corridor);
-  await open('030');
+  await open('031');
+  assert.equal(await router.locator('.action').textContent(), '已在此地图');
+  await selectTab('030');
   await router.locator('.cursor[data-spot-id="32"]').waitFor({timeout: 3000});
   await router.locator('canvas.marker').waitFor({timeout: 3000});
   await enterTower();
@@ -148,13 +167,25 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
   await place('040');
   await visible();
   await arrive('230000000');
-  await open();
+  await open('040');
+  await selectTab('020');
+  await arrive(city);
+
+  await open('020');
+  await selectTab('030');
+  await chooseSpot(page, '12');
+  await arrive('220020000');
+  await open('030', '12');
+  assert.equal(await router.locator('.place').textContent(), '玩具工厂<第1工程>第1地区');
+  assert.equal(await router.locator('.action').textContent(), '已在此地图');
+  await selectTab('020');
   await arrive(city);
 
   const samples = [];
   for (let round = 0; round <= 10; round++) {
     for (const [id, mapId] of [['031', corridor], ['020', city]]) {
-      await open(id);
+      await open(id === '031' ? '020' : '031');
+      await selectTab(id);
       t.diagnostic('round ' + round + ' to ' + mapId);
       await arrive(mapId);
       await page.waitForFunction(() => window.menuAudit.idle(), null, {timeout: 8000});
@@ -173,6 +204,8 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
   assert.equal(new Set(samples.map(s => s.frame)).size, samples.length);
   assert.deepEqual(errors, []);
   await mkdir('.work/pages', {recursive: true});
+  await writeFile('.work/pages/world-map-openings.json', JSON.stringify(openings, null, 2));
+  t.diagnostic(JSON.stringify({opens: openings.length, firstBackgrounds: [...new Set(openings.map(o => o.key))]}));
   await writeFile('.work/pages/world-map-roundtrips.json', JSON.stringify(samples, null, 2));
   for (const mapId of [city, corridor]) {
     const visits = samples.filter(s => s.mapId === mapId);

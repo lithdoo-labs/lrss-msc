@@ -1,5 +1,5 @@
 import {mapTabs} from './map-tabs.mjs';
-import {createWorldMapNavigation} from './world-map-navigation.mjs';
+import {createWorldMapNavigation, initialTabIndex} from './world-map-navigation.mjs';
 import {createMapHold} from './world-map-hold.mjs';
 
 export async function mapRouterPage({params, content, signal, complete}) {
@@ -12,7 +12,7 @@ export async function mapRouterPage({params, content, signal, complete}) {
     if (!signal.aborted) console.warn('World map plan unavailable', error);
   }
 
-  let index = 0, revision = 0, ready = false;
+  let index = initialTabIndex(plan, params.mapId, mapTabs), revision = 0, ready = false;
   const navigation = createWorldMapNavigation(plan, params.mapId);
   const hold = createMapHold({signal});
   function region() {

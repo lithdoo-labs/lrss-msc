@@ -1,14 +1,38 @@
 // Exercise the installed renderer without changing the installation.
+// Start before opening the dialog. Include cache hits so a transient first
+// background cannot be hidden by a fast second paint.
+export function observeMapOpen() {
+  const {resources} = document.querySelector('wt-settings-launcher').context;
+  const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(resources);
+  const acquire = pool.acquire;
+  const requests = [];
+  pool.acquire = function(ref, options) {
+    if (ref.namespace === 'resource.WorldMap' && ref.key.endsWith('/base')) {
+      const router = document.querySelector('wt-map-router');
+      const selected = router.shadowRoot.querySelector('[aria-selected=true]')?.id;
+      requests.push({selected, revision: router.revision, key: ref.key});
+    }
+    return acquire.call(this, ref, options);
+  };
+  window.finishMapOpen = () => {
+    delete pool.acquire;
+    delete window.finishMapOpen;
+    return requests;
+  };
+}
+
 // Intercept one image, leaving every other lease intact.
 export function interceptImage({key = 'WorldMap020/base', mode}) {
   const {resources} = document.querySelector('wt-settings-launcher').context;
   const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(resources);
   const acquire = pool.acquire;
+  const wrapped = Object.hasOwn(pool, 'acquire');
   const gate = window.imageGate = {...Promise.withResolvers(), released: 0};
   pool.acquire = function(ref, options) {
     const lease = acquire.call(this, ref, options);
     if (ref.namespace !== 'resource.WorldMap' || ref.key !== key) return lease;
-    delete pool.acquire;
+    if (wrapped) pool.acquire = acquire;
+    else delete pool.acquire;
     return {
       ready: lease.ready.then(async bitmap => {
         if (mode === 'fail') throw new Error('Unavailable image ' + key);

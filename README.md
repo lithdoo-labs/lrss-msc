@@ -12,6 +12,8 @@ World Travel 的[离线地图导航](docs/architecture/world-map.md)支持十字
 
 地图导航用金色光圈标出选中点，长按时在光圈外围从正上方顺时针填充进度。密集点自动使用紧凑光圈。详见[显示设计](docs/architecture/world-map-cursor.md)、[MC1–MC3 实施计划](docs/architecture/world-map-cursor-plan.md)和[桌面与 USB 验收记录](docs/acceptance/evidence/world-map-cursor-mc3.md)。
 
+打开地图导航时，World Travel 自动选中当前场景对应的大地图和点位。原版箭头标出玩家位置，金色光圈可以独立移动。自由市场等没有对应点位的场景从冰峰雪域首点开始，不显示箭头。详见[定位规则](docs/architecture/world-map-location.md)、[ML1–ML3 实施计划](docs/architecture/world-map-location-plan.md)和[桌面与 USB 验收记录](docs/acceptance/evidence/world-map-location-ml3.md)。
+
 ## 当前结构
 
 [玩家配置 API 与分阶段计划](docs/architecture/avatar-configuration.md)说明装备、技能集和移动属性的公共接口，以及 Boss Battle 与 World Travel 的接入顺序。

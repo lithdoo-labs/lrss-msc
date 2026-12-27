@@ -116,6 +116,8 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 | 3 | 时间塔最底层 | `WorldMap031` |
 | 4 | 水下世界 | `WorldMap040` |
 
-M7 按 [WT M10.4 场景范围](../../projects/world-travel/scripts/m10/scope.mjs)与 CMS079 点位核对结果固定这四项。271 张场景中 237 张能直接匹配区域，34 张没有直接点位。时间塔最底层与时间停止之湖平级。世界总览、废矿区、自由市场和无匹配区域不单设 Tab。每次打开都先选中冰峰雪域。
+M7 按 [WT M10.4 场景范围](../../projects/world-travel/scripts/m10/scope.mjs)与 CMS079 点位核对结果固定这四项。271 张场景中 237 张能直接匹配区域，34 张没有直接点位。时间塔最底层与时间停止之湖平级。世界总览、废矿区、自由市场和无匹配区域不单设 Tab。
+
+**初始位置**　Settings 在打开导航时根据暂停场景的 `mapId` [自动定位](world-map-location.md)。优先显示普通点所在区域，其次选择入口所在区域，无匹配时显示冰峰雪域首点。首份页面数据直接指定该标签，保留上述顺序和子系统调用协议。见 [ML1–ML3 实施计划](world-map-location-plan.md)和[验收记录](../acceptance/evidence/world-map-location-ml3.md)。
 
 每次打开导航读取一次地图描述，`wt-map-router` 复用同一个 `wt-world-map` 显示当前区域的底图和点位。切图不重读描述。加载失败时保留标签和退出操作。导航使用暂停时的 `mapId` 匹配选中区域的点位。匹配时由浏览器播放位置标记，地图模拟继续暂停。无匹配时隐藏位置标记，首次选择该图的第一个点。光标与标记相互独立。详见[大地图绘制设计](world-map.md)、[实施计划](world-map-plan.md)和 [WM6 验收记录](../acceptance/evidence/world-map-wm6.md)。

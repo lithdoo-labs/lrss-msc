@@ -183,11 +183,75 @@ test('navigation accepts V2, retains legacy browsing and rejects unknown version
     const h = harness(travel, {worldMap: () => ({value})});
     const run = h.call(navigation);
     await nextTurn();
-    assert.equal(h.domains[0].root.data.plan, version === 3 ? null : value);
+    const {data} = h.domains[0].root;
+    assert.equal(data.plan, version === 3 ? null : value);
+    assert.equal(data.selected, 'WorldMap020');
+    assert.equal(data.cursor, null);
     h.send(wt.channel, 'settings.cancel');
     assert.deepEqual(await run.result, complete({key: 'cancel'}));
     h.clean(run.frame);
   }
+});
+
+test('navigation locates the paused field once and accepts only its current visibility report', async () => {
+  const mapId = '220080000';
+  const field = (id, x, targetMapId) => ({id, position: [x, 0], mapIds: [targetMapId],
+    action: {kind: 'field', targetMapId}});
+  const value = {version: 2, regions: {
+    WorldMap030: {spots: [{...field('32', 0, mapId), action: {kind: 'region', targetRegionId: 'WorldMap031'}}]},
+    WorldMap031: {spots: [field('0', 0, '220050300'), field('11', 10, mapId)]},
+  }};
+  const h = harness(travel, {worldMap: () => ({value})});
+  const press = button => h.send('controls.event', 'input.event', {button, action: 'down', repeat: false});
+  const visible = (id, revision, request) => h.send(wt.channel, 'map.visibility', {id, revision, request, ready: true});
+  const state = (...down) => h.send('controls.state', 'input.state', {down});
+  async function open(count) {
+    const events = h.events.length;
+    const run = h.call({...navigation, mapId});
+    await nextTurn();
+    const {data} = h.domains.at(-1).root;
+    assert.deepEqual([data.mapId, data.selected, data.revision, data.cursor.spotId, data.cursor.here],
+      [mapId, 'WorldMap031', 0, '11', true]);
+    assert.equal(h.reads.length, count);
+    assert.equal(h.events.length, events);
+    return run;
+  }
+  const first = await open(1);
+  visible('WorldMap020', 0, 1);
+  press('left');
+  assert.deepEqual(h.events, []);
+  visible('WorldMap031', 0, 2);
+  assert.deepEqual([h.events[0].name, h.events[0].data], ['map.ready', {request: 2}]);
+  press('left');
+  assert.equal(h.events.at(-1).data.spotId, '0');
+  press('leftBumper');
+  const entrance = h.events.at(-1).data;
+  assert.deepEqual([entrance.selected, entrance.revision, entrance.cursor.spotId, entrance.cursor.here],
+    ['WorldMap030', 1, '32', false]);
+  press('rightBumper');
+  assert.equal(h.events.at(-1).data.cursor.spotId, '0');
+  visible('WorldMap031', 0, 3);
+  visible('WorldMap030', 2, 4);
+  state('south');
+  press('south');
+  press('right');
+  assert.deepEqual(h.events.map(e => e.name), ['map.ready', 'map.cursor', 'map.selected', 'map.selected']);
+  visible('WorldMap031', 2, 5);
+  press('south');
+  state();
+  assert.deepEqual(h.events.slice(4).map(e => [e.name, e.data.request]), [['map.ready', 5]]);
+  h.send(wt.channel, 'map.select', {id: 'WorldMap040'});
+  press('rightBumper');
+  press('leftBumper');
+  assert.deepEqual(h.events.slice(5).map(e => [e.data.selected, e.data.revision]),
+    [['WorldMap040', 3], ['WorldMap020', 4], ['WorldMap040', 5]]);
+  assert.equal(h.reads.length, 1);
+  press('east');
+  assert.deepEqual(await first.result, complete({key: 'cancel'}));
+  const second = await open(2);
+  press('east');
+  assert.deepEqual(await second.result, complete({key: 'cancel'}));
+  h.clean(second.frame);
 });
 
 test('a failed map read leaves tabs and cancel usable, and the next open retries from 020', async t => {

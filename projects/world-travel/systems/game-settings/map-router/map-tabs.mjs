@@ -1,4 +1,4 @@
-// Flat World Travel regions only. The current field never changes the initial tab.
+// Fixed display order for World Travel regions, also used to break initial selection ties.
 export const mapTabs = Object.freeze([
   {id: 'WorldMap020', name: '冰峰雪域'},
   {id: 'WorldMap030', name: '时间停止之湖'},
