@@ -138,8 +138,9 @@ for (const product of products) {
         for (const [i, tab] of tabs.entries()) {
           if (i) await key('KeyE');
           await painted(page, tab);
-          const {markers, timers} = await sample(page);
-          assert.equal(markers + timers, 0);
+          await page.locator('wt-world-map .cursor:visible').waitFor({timeout: 6000});
+          const {markers, timers, cursors, progress} = await sample(page);
+          assert.deepEqual([markers, timers, cursors, progress], [0, 0, 1, 0]);
         }
       }
       const elapsed = await page.evaluate(() => window.menuAudit.elapsed());
@@ -223,12 +224,18 @@ test('offline Travel keeps the final city marker after rapid reversals and exits
   await key('KeyE');
   await page.waitForFunction(() => window.imageGate.waiting, null, {timeout: 6000});
   assert.equal(await marker.count(), 0);
-  assert.equal((await sample(page)).timers, 0);
+  const pending = await sample(page);
+  assert.deepEqual([pending.timers, pending.progress, pending.cursors], [0, 0, 0]);
   const panel = page.locator('wt-map-router [role=tabpanel]');
   await panel.evaluate(el => {
     window.historyOfTabs = [];
+    window.staleCursors = [];
     window.tabObserver = new MutationObserver(records => {
       for (const record of records) window.historyOfTabs.push(record.oldValue);
+      const m = el.querySelector('wt-world-map');
+      const state = window.menuAudit.sample();
+      if (state.progress || state.cursors && (!m.shown || m.data.tab.id !== el.getAttribute('aria-labelledby') ||
+        m.cursor.dataset.spotId !== el.getRootNode().host.cursor.spotId)) window.staleCursors.push(state);
     });
     window.tabObserver.observe(el, {attributeOldValue: true, attributeFilter: ['aria-labelledby']});
   });
@@ -248,8 +255,11 @@ test('offline Travel keeps the final city marker after rapid reversals and exits
     return window.historyOfTabs;
   });
   assert.deepEqual(observed, expected);
+  assert.deepEqual(await page.evaluate(() => window.staleCursors), []);
   await painted(page, tabs[0]);
   await marker.waitFor();
+  const city = page.locator('wt-world-map .cursor[data-spot-id="0"]:visible');
+  await city.waitFor({timeout: 6000});
   const canvas = page.locator('wt-world-map canvas[role=img]');
   const bitmap = await canvas.evaluate(el => el.toDataURL());
   assert.equal(await page.evaluate(() => window.imageGate.released), 1);
@@ -266,6 +276,8 @@ test('offline Travel keeps the final city marker after rapid reversals and exits
   assert.equal(position[0], 118);
   assert.ok([52, 54, 56, 58].includes(position[1]));
   const last = await sample(page);
+  assert.ok(await city.isVisible());
+  assert.deepEqual([first.cursors, first.progress, last.cursors, last.progress], [1, 0, 1, 0]);
   assert.deepEqual([last.markers, last.timers, last.listeners, last.refs], [1, 1, 2, cold.refs]);
   assert.equal(await page.evaluate(() => window.menuAudit.elapsed()), elapsed);
   const depth = await page.evaluate(() => Math.max(...window.frameStacks.map(stack => stack.length)));
@@ -296,6 +308,7 @@ test('Travel pagehide releases a pending map before a delayed background returns
   const pending = await sample(page);
   assert.ok(pending.refs > cold.refs);
   assert.equal(pending.listeners, 2);
+  assert.deepEqual([pending.cursors, pending.progress], [0, 0]);
   const exit = await shutdown(page);
   assert.equal(await page.evaluate(() => window.imageGate.released), 1);
   await page.evaluate(async () => {
@@ -324,18 +337,21 @@ test('World Travel pagehide cancels an active hold and a transfer before publica
       await page.evaluate(observeMenus, 'wt-settings');
       await menuDriver(page, 'wt-settings')('map-router');
       await page.locator('wt-world-map .cursor:visible').waitFor({timeout: 6000});
-      const dialog = await page.locator('wt-map-router').elementHandle();
+      const map = await page.locator('wt-world-map').elementHandle();
+      assert.equal((await sample(page)).progress, 0);
       await page.keyboard.down('KeyZ');
       await page.waitForFunction(() => window.menuAudit.sample().progress === 1, null, {timeout: 3000});
       if (phase === 'cover') {
         await page.waitForFunction(() => document.querySelector('ms-viewport-frame')
           ?.diagnostics().transition.phase === 'cover', null, {timeout: 5000});
+        assert.equal((await sample(page)).progress, 0);
       }
       assert.equal(await page.evaluate(() => document.querySelector('ms-scene-view')._data.mapId), '910000000');
       const exit = await shutdown(page);
       await page.keyboard.up('KeyZ');
       await page.waitForTimeout(750);
-      assert.deepEqual(await dialog.evaluate(d => [d.isConnected, d.progress.getAnimations().length]), [false, 0]);
+      assert.deepEqual(await map.evaluate(view => [view.isConnected, view.holdAnimation,
+        view.cursor.getAnimations({subtree: true}).length, view.arc.getAnimations().length]), [false, null, 0, 0]);
       const late = await sample(page);
       assertClosed(late, true);
       phases.push({phase, exit, late});

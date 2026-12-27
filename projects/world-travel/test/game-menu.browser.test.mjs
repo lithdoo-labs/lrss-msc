@@ -64,6 +64,106 @@ async function checkMap(router, index, withMarker = false) {
     fitted: true, background: samples[index].background, spot: index === 2 ? [255, 204, 51, 255] : [17, 170, 255, 255]});
 }
 
+const progress = router => router.locator('.hold-arc').evaluate(el => el.getAnimations().length);
+const holding = router => router.locator('.hold').waitFor({state: 'visible', timeout: 2500});
+
+async function checkHoldCancellation(page, router) {
+  const key = code => page.keyboard.press(code, {delay: 40});
+  const view = router.locator('wt-world-map');
+  assert.equal(await router.locator('.progress').count(), 0);
+  assert.equal(await router.locator('footer').evaluate(el => getComputedStyle(el).borderTopWidth), '1px');
+  assert.equal(await router.locator('.action').textContent(), 'South 长按传送');
+  assert.equal(await progress(router), 0);
+  for (const reason of ['move', 'tab', 'blur']) {
+    await page.keyboard.down('KeyZ');
+    try {
+      await holding(router);
+      assert.equal(await progress(router), 1);
+      if (reason === 'move') {
+        const start = await view.evaluateHandle(m => m.arc.getAnimations()[0]);
+        await key('ArrowUp'); // No upward candidate from 020/0.
+        await key('Enter');
+        await page.keyboard.down('KeyZ'); // Auto-repeat.
+        assert.ok(await start.evaluate(animation => animation.playState === 'running'));
+        await start.evaluate(animation => animation.finish());
+        await key('ArrowRight');
+        await router.locator('.cursor[data-spot-id="35"]').waitFor();
+      } else if (reason === 'tab') {
+        await key('KeyE');
+        await checkMap(router, 1);
+      } else {
+        await page.evaluate(() => {
+          Object.defineProperty(document, 'hasFocus', {configurable: true, value: () => false});
+          window.dispatchEvent(new Event('blur'));
+        });
+        assert.ok(await router.locator('.cursor').isHidden());
+        assert.equal(await progress(router), 0);
+        await page.evaluate(() => {
+          delete document.hasFocus;
+          window.dispatchEvent(new Event('focus'));
+        });
+        await checkMap(router, 0);
+      }
+      await page.waitForTimeout(650);
+      assert.equal(await progress(router), 0);
+      assert.ok(await router.locator('.hold').isHidden());
+    } finally { await page.keyboard.up('KeyZ'); }
+    if (reason === 'move') await chooseSpot(page, '0');
+    if (reason === 'tab') { await key('KeyQ'); await checkMap(router, 0); }
+  }
+  // The image can be ready before the owning Frame accepts its visibility event.
+  // Drop just that report and allow the ordinary retry to complete the handshake.
+  const host = page.locator('wt-map-router');
+  await host.evaluate(el => {
+    const send = el.send;
+    el.send = function(name, data, ...rest) {
+      if (name !== 'map.visibility' || !data.ready) send.call(this, name, data, ...rest);
+    };
+  });
+  await key('KeyE');
+  await router.locator('canvas[aria-label="时间停止之湖"]:visible').waitFor();
+  assert.ok(await router.locator('.cursor').isHidden());
+  await page.keyboard.down('KeyZ');
+  try {
+    await page.waitForTimeout(150);
+    assert.equal(await progress(router), 0);
+    await host.evaluate(el => { delete el.send; });
+    await checkMap(router, 1);
+    await page.waitForTimeout(650);
+    assert.equal(await progress(router), 0);
+  } finally { await page.keyboard.up('KeyZ'); }
+  await key('KeyQ');
+  await checkMap(router, 0);
+}
+
+async function checkNeighbors(page, router, index, pair) {
+  const cursor = router.locator('.cursor:visible');
+  for (const id of pair) {
+    await chooseSpot(page, id);
+    assert.equal(await cursor.count(), 1);
+    assert.deepEqual(await cursor.evaluate(el => [el.dataset.spotId, el.offsetWidth,
+      getComputedStyle(el).pointerEvents, el.getAttribute('aria-hidden')]), [id, 28, 'none', 'true']);
+    for (const [width, height] of [[1000, 720], [375, 270], [375, 760]]) {
+      await page.setViewportSize({width, height});
+      await router.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await checkMap(router, index);
+      const layout = await router.evaluate(dialog => {
+        const box = e => {
+          const {x, y, width, height} = e.getBoundingClientRect();
+          return [x, y, width, height];
+        };
+        return [dialog, ...dialog.querySelectorAll('[role=tablist],wt-world-map,footer')].map(box);
+      });
+      assert.ok(layout.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= width + 1 && y + h <= height + 1));
+      if (process.env.WORLD_MAP_SCREENSHOTS) {
+        const name = [ids[index], id, width, height].join('-');
+        console.log('layout', name, JSON.stringify(layout));
+        await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, name + '.png')});
+      }
+    }
+  }
+}
+
 async function install(t, viewport) {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
@@ -262,8 +362,18 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     const cursor = router.locator('.cursor');
     await cursor.waitFor({state: 'visible'});
     assert.equal(await cursor.getAttribute('data-spot-id'), '0');
+    assert.equal(await cursor.evaluate(el => el.offsetWidth), 28);
     assert.equal(await router.locator('.place').textContent(), '天空之城');
-    if (!market) assert.equal(await router.locator('.action').textContent(), '已在此地图');
+    if (!market) {
+      assert.equal(await router.locator('.action').textContent(), '已在此地图');
+      await hold([0], true);
+      try {
+        await page.waitForTimeout(200);
+        assert.equal(await progress(router), 0);
+        await page.waitForTimeout(500);
+        assert.deepEqual(await position(), paused);
+      } finally { await hold([0], false); }
+    }
     await key('ArrowRight');
     await router.locator('.cursor:not([data-spot-id="0"])').waitFor();
     const chosen = await cursor.getAttribute('data-spot-id');
@@ -294,32 +404,39 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     // is reconnected and immediately repainted from cache.
     await hold([0], true);
     try {
-      await page.waitForFunction(() => document.querySelector('wt-map-router')?.animation?.playState === 'running',
-        null, {timeout: 2000});
+      await holding(router);
       await reposition(router);
       await page.waitForTimeout(750);
       assert.ok(await router.isVisible());
-      assert.equal(await router.locator('.progress').evaluate(el => el.getAnimations().length), 0);
+      assert.equal(await progress(router), 0);
     } finally { await hold([0], false); }
     await checkTab(2);
     await key('KeyQ');
     await checkTab(1);
     await chooseSpot(page, '32');
-    const running = () => router.locator('.progress').evaluate(el => el.getAnimations().length);
+    assert.equal(await router.locator('.action').textContent(), 'South 长按进入子地图');
     await hold([0], true);
     try {
-      await page.waitForTimeout(150);
-      assert.equal(await running(), 1);
+      await holding(router);
+      assert.equal(await progress(router), 1);
     } finally { await hold([0], false); }
-    await page.waitForTimeout(100);
-    assert.equal(await running(), 0);
+    await router.locator('.hold').waitFor({state: 'hidden'});
+    assert.equal(await progress(router), 0);
     await checkTab(1);
+    const evidence = process.env.WORLD_MAP_SCREENSHOTS;
+    const mode = market ? 'desktop' : 'compact';
+    if (evidence) await page.screenshot({path: resolve(evidence, mode + '-cancelled.png')});
     await hold([0], true);
     try {
+      if (evidence) {
+        await holding(router);
+        await page.waitForTimeout(220);
+        await page.screenshot({path: resolve(evidence, mode + '-hold.png')});
+      }
       await checkTab(2);
       await page.waitForTimeout(750);
       await checkTab(2);
-      assert.equal(await running(), 0);
+      assert.equal(await progress(router), 0);
     } finally { await hold([0], false); }
     await key('KeyQ');
     await checkTab(1);
@@ -411,11 +528,31 @@ test('first navigation after offline restart fits portrait and recovers from mis
   };
   await open();
   const size = await router.evaluate(measure);
+  await checkMap(router, 0);
+  await checkHoldCancellation(page, router);
   for (let i = 0; i < names.length; i++) {
     if (i) await key('KeyE');
     await checkMap(router, i);
     assert.deepEqual(await router.evaluate(measure), size);
     if (process.env.WORLD_MAP_SCREENSHOTS) await page.screenshot({path: resolve(process.env.WORLD_MAP_SCREENSHOTS, ids[i] + '.png')});
+    if (i < 2) await checkNeighbors(page, router, i, i === 0 ? ['0', '36'] : ['39', '40']);
+    if (i === 1) {
+      await chooseSpot(page, '12');
+      const place = router.locator('.place');
+      assert.equal(await place.textContent(), '玩具工厂<第1工程>第1地区');
+      assert.equal(await place.getAttribute('title'), await place.textContent());
+      for (const width of [320, 375]) {
+        await page.setViewportSize({width, height: 760});
+        const fit = await place.evaluate(el => ({
+          available: el.clientWidth, text: el.scrollWidth, overflow: getComputedStyle(el).textOverflow,
+          footer: el.parentElement.scrollWidth - el.parentElement.clientWidth,
+        }));
+        t.diagnostic(JSON.stringify({width, fit}));
+        assert.ok(fit.available > 0 && fit.footer <= 0);
+        assert.equal(fit.overflow, 'ellipsis');
+        if (width === 320) assert.ok(fit.text > fit.available);
+      }
+    }
   }
   await key('Escape');
   await resumed();
@@ -434,6 +571,9 @@ test('first navigation after offline restart fits portrait and recovers from mis
     const map = router.locator('wt-world-map[data-render-state=error]');
     await map.getByText(names[index] + ' · 地图暂不可用').waitFor();
     assert.equal(await map.locator('canvas').isVisible(), false);
+    await key('KeyZ');
+    assert.equal(await progress(router), 0);
+    assert.ok(await map.locator('.cursor').isHidden());
   };
   await open();
   await unavailable(0);
@@ -450,8 +590,7 @@ test('first navigation after offline restart fits portrait and recovers from mis
   await checkMap(router, 1);
   await page.keyboard.down('KeyZ');
   try {
-    await page.waitForFunction(() => document.querySelector('wt-map-router')?.animation?.playState === 'running',
-      null, {timeout: 2000});
+    await holding(router);
     await page.mouse.click(3, 3);
     await page.waitForTimeout(750);
     await resumed();
@@ -461,6 +600,12 @@ test('first navigation after offline restart fits portrait and recovers from mis
   await open();
   await page.waitForFunction(() => window.imageGate.waiting);
   const pending = await router.locator('wt-world-map[data-render-state=loading]').elementHandle();
+  await page.keyboard.down('KeyZ');
+  try {
+    await page.waitForTimeout(200);
+    assert.equal(await progress(router), 0);
+    assert.ok(await router.locator('.cursor').isHidden());
+  } finally { await page.keyboard.up('KeyZ'); }
   await key('KeyX');
   await resumed();
   assert.equal(await page.evaluate(() => window.imageGate.released), 1);
@@ -471,8 +616,10 @@ test('first navigation after offline restart fits portrait and recovers from mis
   await checkMap(router, 2);
   await page.evaluate(() => window.imageGate.resolve());
   assert.deepEqual(await pending.evaluate(el =>
-    [el.isConnected, el.dataset.renderState, el.shadowRoot.querySelector('canvas').width]), [false, 'idle', 0]);
+    [el.isConnected, el.dataset.renderState, el.shadowRoot.querySelector('canvas').width,
+      el.holdAnimation, el.cursor.getAnimations({subtree: true}).length]), [false, 'idle', 0, null, 0]);
   await checkMap(router, 2);
+  assert.equal(await progress(router), 0);
   await key('KeyX');
   await resumed();
 

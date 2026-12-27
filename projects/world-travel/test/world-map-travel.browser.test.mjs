@@ -31,6 +31,8 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
   const key = code => page.keyboard.press(code, {delay: 40});
   const place = id => router.locator('#WorldMap' + id + '[aria-selected=true]').waitFor({timeout: 5000});
   const visible = () => router.locator('wt-world-map[data-render-state=ready] .cursor:visible').waitFor({timeout: 6000});
+  const progress = () => page.evaluate(() => window.menuAudit.sample().progress);
+  const holding = () => page.waitForFunction(() => window.menuAudit.sample().progress === 1, null, {timeout: 2500});
   const position = () => page.evaluate(() => {
     const actor = document.querySelector('ms-avatar').parentElement;
     return ['world-x', 'world-y'].map(k => Number(actor.getAttribute(k)));
@@ -42,6 +44,21 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
     if (id !== '020') await router.locator('#WorldMap' + id).click();
     await place(id);
     await visible();
+    assert.equal(await progress(), 0);
+  }
+  async function enterTower() {
+    assert.equal(await router.locator('.action').textContent(), 'South 长按进入子地图');
+    await hold([0], true);
+    try {
+      await holding();
+      await place('031');
+      await visible();
+      assert.equal(await progress(), 0);
+      await page.waitForTimeout(850);
+      assert.ok(await router.isVisible());
+      assert.equal(await router.locator('.place').textContent(), '时间通道');
+      assert.equal(await progress(), 0);
+    } finally { await hold([0], false); }
   }
   async function arrive(mapId) {
     assert.equal(await router.locator('.action').textContent(), 'South 长按传送');
@@ -57,12 +74,17 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
         return scenes.size - 1;
       };
     });
+    const view = await router.locator('wt-world-map').elementHandle();
     await hold([0], true);
     try {
+      await holding();
       await router.waitFor({state: 'hidden', timeout: 4000});
       await ready(mapId, 15000);
       await page.waitForTimeout(280);
     } finally { await hold([0], false); }
+    assert.deepEqual(await view.evaluate(m => [m.isConnected, m.holdAnimation,
+      m.cursor.getAnimations({subtree: true}).length]), [false, null, 0]);
+    await view.dispose();
     assert.equal(await page.evaluate(() => window.arrivalCount()), 1);
     assert.equal(await page.locator('ms-scene-view').count(), 1);
     assert.equal(await page.locator('ms-audio[group=bgm]').count(), 1);
@@ -70,12 +92,19 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
   }
   const city = '200000000', corridor = '220050300';
   await open();
+  await hold([0], true);
+  try { await holding(); } finally { await hold([0], false); }
+  await page.waitForFunction(() => window.menuAudit.sample().progress === 0);
+  await page.waitForTimeout(650);
+  assert.ok(await router.isVisible());
   await arrive(city);
   const before = await position();
   await open();
   assert.equal(await router.locator('.action').textContent(), '已在此地图');
   await page.keyboard.down('KeyZ');
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(250);
+  assert.equal(await progress(), 0);
+  await page.waitForTimeout(550);
   await page.keyboard.up('KeyZ');
   assert.ok(await router.isVisible());
   assert.deepEqual(await position(), before);
@@ -95,28 +124,26 @@ test('real offline navigation, repeated arrivals and no chained input', {timeout
   await key('ArrowUp');
   await ready('200000001', 8000);
   await open();
+  await router.locator('canvas.marker').waitFor({timeout: 3000});
   assert.equal(await router.locator('.place').textContent(), '天空之城');
   await arrive(city);
 
   await open('030');
   await chooseSpot(page, '32');
-  await hold([0], true);
-  try {
-    await place('031');
-    await visible();
-    await page.waitForTimeout(850);
-    assert.ok(await router.isVisible());
-    assert.equal(await router.locator('.place').textContent(), '时间通道');
-  } finally { await hold([0], false); }
+  await enterTower();
   await arrive(corridor);
   await open('030');
   await router.locator('.cursor[data-spot-id="32"]').waitFor({timeout: 3000});
   await router.locator('canvas.marker').waitFor({timeout: 3000});
-  await key('KeyE');
-  await place('031');
-  await visible();
+  await enterTower();
   await router.locator('canvas.marker').waitFor({timeout: 3000});
   assert.equal(await router.locator('.action').textContent(), '已在此地图');
+  const paused = await position();
+  await key('KeyX');
+  await router.waitFor({state: 'hidden', timeout: 4000});
+  await ready(corridor);
+  assert.deepEqual(await position(), paused);
+  await open('031');
   await key('KeyE');
   await place('040');
   await visible();

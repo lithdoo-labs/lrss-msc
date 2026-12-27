@@ -15,9 +15,7 @@ const markup = `
     [role=tab]:hover{color:#e5edf7}
     [role=tab][aria-selected=true]{color:#74e6c9;background:#74e6c915;box-shadow:inset 0 -2px #74e6c9}
     [role=tabpanel]{flex:1;min-width:0;min-height:0;margin:4px 18px}
-    footer{position:relative;border-top:1px solid #303946;flex-wrap:nowrap;white-space:nowrap}
-    .progress{position:absolute;inset:-2px 0 auto;height:4px;border-radius:3px;
-      background:#74e6c9;transform-origin:left;transform:scaleX(0)}
+    footer{border-top:1px solid #303946;flex-wrap:nowrap;white-space:nowrap}
     .place{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;color:#fff4ba;font-weight:600}
     .action{color:#74e6c9}
     .action:empty{display:none}
@@ -38,7 +36,6 @@ const markup = `
     <div role="tablist" aria-label="地图" tabindex="-1" autofocus></div>
     <div role="tabpanel" id="region" aria-live="polite"><wt-world-map></wt-world-map></div>
     <footer>
-      <div class="progress" aria-hidden="true"></div>
       <span class="place" role="status"></span>
       <span class="action"></span>
       <span class="keys switch"><kbd>LB</kbd><kbd>RB</kbd></span>
@@ -54,7 +51,6 @@ class MapRouter extends MenuDialog {
     this.map = this.panel.querySelector('wt-world-map');
     this.place = this.dialog.querySelector('.place');
     this.action = this.dialog.querySelector('.action');
-    this.progress = this.dialog.querySelector('.progress');
     this.request = 0;
     this.report = () => {
       if (!this.isConnected || !this.dialog.open) return;
@@ -62,7 +58,6 @@ class MapRouter extends MenuDialog {
       const request = ++this.request;
       clearTimeout(this.retry);
       this.showSelection(false);
-      if (!ready) this.animateHold(0);
       // Cached images can be ready before the new Frame accepts events.
       // Announce this exact view until its owner acknowledges the selection.
       const announce = () => {
@@ -84,7 +79,7 @@ class MapRouter extends MenuDialog {
     clearTimeout(this.retry);
     window.removeEventListener('blur', this.report);
     window.removeEventListener('focus', this.report);
-    this.animateHold(0);
+    this.showSelection(false);
     this.resize.disconnect();
     super.disconnectedCallback();
   }
@@ -119,17 +114,13 @@ class MapRouter extends MenuDialog {
     this.reveal();
   }
   showSelection(ready) {
+    this.ready = ready;
     const spot = ready && this.cursor;
     this.map.selectSpot(spot?.spotId);
     this.place.textContent = this.place.title = spot?.name ?? '';
     this.action.textContent = spot?.here ? '已在此地图' :
       spot?.action?.kind === 'region' ? 'South 长按进入子地图' :
       spot?.action?.kind === 'field' ? 'South 长按传送' : '';
-  }
-  animateHold(duration) {
-    this.animation?.cancel();
-    this.animation = duration ? this.progress.animate([{transform: 'scaleX(0)'}, {transform: 'scaleX(1)'}],
-      {duration, fill: 'forwards'}) : null;
   }
   reveal() {
     const list = this.focusTarget;
@@ -142,7 +133,7 @@ class MapRouter extends MenuDialog {
       clearTimeout(this.retry);
       this.showSelection(true);
     }
-    if (name === 'map.hold') this.animateHold(data.duration);
+    if (name === 'map.hold') this.map.animateHold(this.ready ? data.duration : 0);
     if (name === 'map.selected') {
       this.cursor = data.cursor;
       this.revision = data.revision;
@@ -150,7 +141,7 @@ class MapRouter extends MenuDialog {
     }
     if (name === 'map.cursor') {
       this.cursor = data;
-      this.showSelection(this.map.shown);
+      this.showSelection(this.ready && this.map.shown);
     }
   }
 }

@@ -10,6 +10,8 @@
 
 World Travel 的[离线地图导航](docs/architecture/world-map.md)支持十字键选点、LB / RB 切图、长按 South（键盘 Z）600 毫秒传送。选中当前场景时保留窗口，子地图入口只切换标签。详见[传送设计](docs/architecture/world-map-travel.md)、[实施计划](docs/architecture/world-map-travel-plan.md)和[验收记录](docs/acceptance/evidence/world-map-travel-mt7.md)。
 
+地图导航用金色光圈标出选中点，长按时在光圈外围从正上方顺时针填充进度。密集点自动使用紧凑光圈。详见[显示设计](docs/architecture/world-map-cursor.md)、[MC1–MC3 实施计划](docs/architecture/world-map-cursor-plan.md)和[桌面与 USB 验收记录](docs/acceptance/evidence/world-map-cursor-mc3.md)。
+
 ## 当前结构
 
 [玩家配置 API 与分阶段计划](docs/architecture/avatar-configuration.md)说明装备、技能集和移动属性的公共接口，以及 Boss Battle 与 World Travel 的接入顺序。

@@ -68,6 +68,9 @@ export function observeMenus(form) {
     },
     sample() {
       const {refs, active, queued, entries, bytes, reads} = pool.diagnostics();
+      const map = view();
+      const arc = map?.shadowRoot.querySelector('.hold-arc');
+      if (document.querySelector('wt-map-router') && !arc) throw new Error('Missing map hold arc');
       return {
         producers: document.querySelectorAll('game-controls-input').length,
         scenes: document.querySelectorAll('ms-scene-view').length,
@@ -76,9 +79,9 @@ export function observeMenus(form) {
         scene: document.querySelector('ms-scene-view') === scene && scene.isConnected,
         music: document.querySelector('ms-audio[group=bgm]') === music && music.isConnected,
         listeners: listeners.get('beforetoggle').size + listeners.get('visibilitychange').size,
-        markers: view()?.shadowRoot.querySelectorAll('.marker').length ?? 0,
-        cursors: view()?.shadowRoot.querySelectorAll('.cursor:not([hidden])').length ?? 0,
-        progress: document.querySelector('wt-map-router')?.progress.getAnimations().length ?? 0,
+        markers: map?.shadowRoot.querySelectorAll('.marker').length ?? 0,
+        cursors: map?.shadowRoot.querySelectorAll('.surface:not([hidden]) .cursor:not([hidden])').length ?? 0,
+        progress: arc?.getAnimations().length ?? 0,
         timers: timers.size, ticks, refs, active, queued, entries, bytes,
         readActive: reads.active, readQueued: reads.queued, rawEntries: reads.entries, rawBytes: reads.bytes,
       };

@@ -2,6 +2,8 @@
 
 **状态**　MT1–MT7 已实现，见[本地验收与 USB 记录](../acceptance/evidence/world-map-travel-mt7.md)。开发基线为 `a0b5fe2db`。本设计在 [Start 与三子系统](game-flow.md)、[WM 大地图绘制](world-map.md)和[跨图过渡](map-transition.md)之上增加方向选点与长按确认。代码范围和逐项验收见 [MT1–MT7 实施计划](world-map-travel-plan.md)。基线的[桌面](../acceptance/evidence/world-map-wm6.md)和 [USB 真机](../acceptance/evidence/game-flow-usb.md)记录只覆盖已有功能。
 
+**选中与长按反馈**　长按进度在金色选中圈外围顺时针填充。页脚保留地点名、动作和按键提示。选点、计时和传送规则保持不变。详见[显示设计](world-map-cursor.md)、[MC1–MC3 实施计划](world-map-cursor-plan.md)和[验收记录](../acceptance/evidence/world-map-cursor-mc3.md)。
+
 ## 1. 玩家操作
 
 World Travel（WT）沿用 Start → 基础菜单 → 地图导航。导航和游戏配置的外框保持相同大小，打开时游戏世界保持暂停。每次打开仍选「冰峰雪域」，四个 Tab 继续按[产品清单](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs)平铺。Boss Battle（BB）仍然只提供游戏配置。
@@ -92,7 +94,7 @@ WT 收录 271 个场景，其中 237 个能在大地图上定位。118 个单场
 | 040 | 462 / 462 | 6 |
 | 合计 | **7,112 / 7,112** | 13 |
 
-**页面持有选择，浏览器负责显示。** [page.mjs](../../projects/world-travel/systems/game-settings/map-router/page.mjs) 管理当前 Tab、各图光标、加载请求序号和长按状态。[wt-map-router](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) 更新 Tab、页脚、焦点与进度。[wt-world-map](../../projects/world-travel/systems/game-settings/map-router/world-map.browser.mjs) 在同一缩放容器中叠加独立的选中光圈，保留原有静态 Canvas 和浮动位置标记。重叠时两者都可辨认。
+**页面持有选择，浏览器负责显示。** [page.mjs](../../projects/world-travel/systems/game-settings/map-router/page.mjs) 管理当前 Tab、各图光标、加载请求序号和长按状态。[wt-map-router](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) 更新 Tab、页脚和焦点，转发长按时长。[wt-world-map](../../projects/world-travel/systems/game-settings/map-router/world-map.browser.mjs) 在同一缩放容器中管理选中光圈与进度环，保留原有静态 Canvas 和浮动位置标记。重叠时两者都可辨认。
 
 - 切图继续使用 `map.select / map.selected`。每次切图先废弃旧请求，按区域和递增序号核对本次可见、就绪或失败的回报。浏览器按 `request` 等待页面的 `map.ready` 确认，就绪回报早于 Frame 激活时每 80 ms 重发。收到对应确认后显示光标和页脚，切换、失焦或断开时取消重发。A → B → A 时第一轮 A 的结果无效。加载中保留 Tab 操作，不积压方向或确认输入。
 - 选点和长按进度通过增量事件更新。不能逐次调用会清空画布的 `receiveRenderData()`，不能重新申请位图。用现有页脚显示名称、动作和必要按键提示。紧凑屏保持外框、标签滚动与等比适配，长名称保留完整的无障碍文本，读屏仅播报选择及结果变化。

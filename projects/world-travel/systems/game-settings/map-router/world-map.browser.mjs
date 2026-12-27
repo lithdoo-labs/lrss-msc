@@ -7,13 +7,34 @@ const markup = `
     .surface {position:absolute;left:0;top:0;transform-origin:0 0}
     canvas {display:block}
     .marker {position:absolute;left:0;top:0;pointer-events:none}
-    .cursor {position:absolute;width:30px;height:30px;border:4px solid #fff9ae;
-      box-shadow:0 0 0 2px #35210d, inset 0 0 0 2px #35210d,0 0 14px 3px #ffbf36;
+    .cursor {--size:32px;position:absolute;z-index:1;width:var(--size);height:var(--size);border:4px solid #fff9ae;
+      box-shadow:0 0 0 1px #35210d,inset 0 0 0 2px #35210d;
       transform:translate(-50%,-50%);box-sizing:border-box;border-radius:50%;pointer-events:none}
+    .cursor.compact {--size:28px}
+    .cursor::before {content:"";position:absolute;inset:-5px;border-radius:50%;
+      box-shadow:0 0 10px 4px #ffbf36;opacity:.7}
+    @keyframes pulse {0%,100% {opacity:.4} 50% {opacity:1}}
+    @media (prefers-reduced-motion:no-preference) {
+      .cursor:not([hidden],.holding)::before {animation:pulse 1.2s ease-in-out infinite}
+    }
+    .cursor.holding::before {opacity:.4}
+    .hold {display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);
+      width:calc(var(--size) + 10px);height:calc(var(--size) + 10px);fill:none;stroke:#35210d;stroke-width:4}
+    .holding .hold {display:block}
+    .hold circle {cx:50%;cy:50%;r:calc(50% - 2px)}
+    .hold-arc {stroke:#74e6c9;stroke-dasharray:100 200;stroke-dashoffset:100}
     .message {position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:14px}
     .message:empty {display:none}
   </style>
-  <div class="surface" hidden><canvas role="img"></canvas><div class="cursor" aria-hidden="true" hidden></div></div>
+  <div class="surface" hidden>
+    <canvas role="img"></canvas>
+    <div class="cursor" aria-hidden="true" hidden>
+      <svg class="hold" aria-hidden="true" focusable="false">
+        <circle></circle>
+        <circle class="hold-arc" pathLength="100"></circle>
+      </svg>
+    </div>
+  </div>
   <div class="message"></div>`;
 
 class WorldMap extends HTMLElement {
@@ -23,6 +44,7 @@ class WorldMap extends HTMLElement {
     this.surface = this.shadowRoot.querySelector('.surface');
     this.canvas = this.surface.querySelector('canvas');
     this.cursor = this.surface.querySelector('.cursor');
+    this.arc = this.cursor.querySelector('.hold-arc');
     this.message = this.shadowRoot.querySelector('.message');
     this.refresh = () => this.update();
     this.resize = new ResizeObserver(this.refresh);
@@ -57,15 +79,45 @@ class WorldMap extends HTMLElement {
   selectSpot(id) {
     const region = this.data?.region;
     const spot = region?.spots?.find(s => s.id === id);
+    if (!spot || this.cursor.dataset.spotId !== id) this.resetHold();
     this.cursor.hidden = !spot;
-    if (!spot) return;
+    if (!spot) {
+      delete this.cursor.dataset.spotId;
+      return;
+    }
+    // Measure in source pixels so resizing the panel never changes the ring.
+    const [sx, sy] = spot.position;
+    const compact = region.spots.some(other => other !== spot &&
+      (other.position[0] - sx) ** 2 + (other.position[1] - sy) ** 2 < 30 ** 2);
+    this.cursor.classList.toggle('compact', compact);
     const [x, y] = spotAnchor(region.background, spot);
     this.cursor.style.left = x + 'px';
     this.cursor.style.top = y + 'px';
     this.cursor.dataset.spotId = id;
   }
 
+  animateHold(duration) {
+    if (!(duration > 0)) return this.resetHold();
+    if (!this.shown || this.cursor.hidden || this.holdAnimation) return;
+    this.cursor.classList.add('holding');
+    // The Worker clears the ring before confirming. Animation completion has no input semantics.
+    // Leave a long gap to prevent wraparound at zero. Paint a solid circle at
+    // exactly 100% so path tessellation cannot leave a seam at twelve o'clock.
+    this.holdAnimation = this.arc.animate([
+      {strokeDashoffset: '100'},
+      {offset: 1, strokeDashoffset: '0', strokeDasharray: '100 200'},
+      {offset: 1, strokeDashoffset: '0', strokeDasharray: 'none'},
+    ], {duration, easing: 'linear', fill: 'forwards'});
+  }
+
+  resetHold() {
+    this.holdAnimation?.cancel();
+    this.holdAnimation = null;
+    this.cursor.classList.remove('holding');
+  }
+
   visible(value) {
+    if (!value) this.resetHold();
     this.surface.hidden = !value;
     if (this.shown === value && value) return;
     this.shown = value;

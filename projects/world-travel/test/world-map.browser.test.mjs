@@ -275,21 +275,206 @@ test('disconnect releases pending work and reconnect restores only the selected 
   await assertReleased(page);
 });
 
-test('moving the cursor leaves the static layer and position marker untouched', async t => {
+test('all installed cursors stay centered at every scale without repainting or restarting the marker', async t => {
+  const page = await mount(t, 2);
+  for (const [i, tab] of mapTabs.entries()) {
+    const {spots, background} = plan.regions[tab.id];
+    await page.evaluate(([i, id]) => wm.select(i, null, id), [i, spots[0].mapIds[0]]);
+    await markerReady(page);
+    for (const [width, height] of [[640, 470], [1000, 720], [375, 760], [375, 270]]) {
+      await page.setViewportSize({width, height});
+      const scale = Math.min(width / 640, height / 470);
+      await page.waitForFunction(s => Math.abs(wm.view.canvas.getBoundingClientRect().width - 640 * s) < 1, scale);
+      const sample = await page.evaluate(() => {
+        const {view, draws, leases, timers} = wm;
+        const {cursor, marker} = view;
+        const counts = () => [draws.length, leases.length, wm.stats().decodes, timers.size];
+        const before = counts(), timer = marker.timer;
+        const points = view.data.region.spots.map(spot => {
+          view.selectSpot(spot.id);
+          view.selectSpot(spot.id);
+          const rect = cursor.getBoundingClientRect();
+          return [cursor.dataset.spotId, rect.x + rect.width / 2, rect.y + rect.height / 2,
+            rect.width, rect.height, cursor.offsetWidth, getComputedStyle(cursor).borderTopWidth];
+        });
+        return {before, after: counts(), points, sameMarker: marker === view.marker && timer === marker.timer};
+      });
+      assert.deepEqual(sample.after, sample.before);
+      assert.equal(sample.before[3], 1);
+      assert.ok(sample.sameMarker);
+      let compact = 0;
+      for (const [j, spot] of spots.entries()) {
+        const [id, x, y, w, h, size, border] = sample.points[j];
+        const [sx, sy] = spot.position;
+        const dense = spots.some(p => p.id !== spot.id && Math.hypot(sx - p.position[0], sy - p.position[1]) < 30);
+        if (dense) compact++;
+        assert.deepEqual([id, size, border], [spot.id, dense ? 28 : 32, '4px']);
+        assert.ok(Math.abs(x - (width / 2 + scale * (background.origin[0] + sx - 320))) <= 1);
+        assert.ok(Math.abs(y - (height / 2 + scale * (background.origin[1] + sy - 235))) <= 1);
+        assert.ok(Math.abs(w - size * scale) < 1 && Math.abs(h - w) < 1);
+      }
+      assert.equal(compact, [6, 43, 0, 0][i]);
+    }
+  }
+  await assertReleased(page);
+});
+
+test('only the glow pulses and it stops with reduced motion, hiding or detachment', async t => {
   const page = await mount(t);
   await page.evaluate(() => wm.select(0));
   await settled(page);
   const state = await page.evaluate(() => {
-    const {view, draws, leases} = wm;
-    const size = [draws.length, leases.length];
-    for (const point of view.data.region.spots) view.selectSpot(point.id);
-    view.selectSpot('0');
-    return {size, after: [draws.length, leases.length], anchor: [view.cursor.style.left, view.cursor.style.top],
-      visible: !view.cursor.hidden};
+    const {view} = wm, {cursor, data} = view;
+    const choose = spots => {
+      data.region = {...data.region, spots};
+      view.selectSpot('7');
+      return cursor.offsetWidth;
+    };
+    const spot = {id: '7', position: [0, 0]};
+    const sizes = [choose([]), choose([spot]), choose([spot, {id:'9', position:[18, 24]}]),
+      choose([spot, {id:'9', position:[18, 23]}])];
+    const [pulse] = cursor.getAnimations({subtree:true});
+    pulse.pause();
+    const samples = [0, 600, 1200].map(ms => {
+      pulse.currentTime = ms;
+      const {x, y, width, height} = cursor.getBoundingClientRect();
+      return [Number(getComputedStyle(cursor, '::before').opacity), x, y, width, height];
+    });
+    return {sizes, samples, period: pulse.effect.getTiming().duration};
   });
-  assert.deepEqual(state.size, state.after);
-  assert.deepEqual(state.anchor, ['127px', '94px']);
-  assert.ok(state.visible);
+  assert.deepEqual(state.sizes, [0, 32, 32, 28]);
+  assert.equal(state.period, 1200);
+  const [low, high, end] = state.samples;
+  assert.ok(low[0] < high[0]);
+  assert.deepEqual(low.slice(1), high.slice(1));
+  assert.deepEqual(low, end);
+  const active = () => page.evaluate(() => wm.view.cursor.getAnimations({subtree:true}).length);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  assert.equal(await active(), 0);
+  assert.ok(await page.locator('.cursor').isVisible());
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  assert.equal(await active(), 1);
+  await page.evaluate(() => wm.view.selectSpot('invalid'));
+  assert.equal(await active(), 0);
+  await page.evaluate(() => { wm.view.selectSpot('7'); wm.view.visible(false); });
+  assert.equal(await active(), 0);
+  await page.evaluate(() => wm.view.update());
+  assert.equal(await active(), 1);
+  await page.evaluate(() => wm.view.remove());
+  assert.equal(await active(), 0);
+  await assertReleased(page);
+});
+
+test('both hold rings fill clockwise from twelve and remain centered above the player marker', async t => {
+  const page = await mount(t, 2);
+  for (const [i, mapId, diameter] of [[0, '200000001', 38], [2, '910000000', 42]]) {
+    await page.evaluate(([i, id]) => wm.select(i, null, id), [i, mapId]);
+    await settled(page);
+    if (i === 0) await markerReady(page);
+    const geometry = await page.evaluate(() => {
+      const {view} = wm;
+      view.selectSpot('0');
+      view.animateHold(600);
+      const arc = view.shadowRoot.querySelector('.hold-arc');
+      const [animation] = arc.getAnimations();
+      animation.pause();
+      const svg = arc.ownerSVGElement, rect = svg.getBoundingClientRect(), ring = view.cursor.getBoundingClientRect();
+      return {gap: (rect.width - ring.width) / 2 - 4, center: [rect.x - ring.x, rect.y - ring.y],
+        size: [rect.width, rect.height], stroke: getComputedStyle(arc).strokeWidth,
+        hidden: svg.getAttribute('aria-hidden'), pointer: getComputedStyle(arc).pointerEvents,
+        animations: view.cursor.getAnimations({subtree: true}).length};
+    });
+    assert.deepEqual(geometry, {gap: 1, center: [-5, -5], size: [diameter, diameter],
+      stroke: '4px', hidden: 'true', pointer: 'none', animations: 1});
+    for (const ms of [0, 150, 300, 450, 600]) {
+      const offset = await page.evaluate(ms => {
+        const arc = wm.view.shadowRoot.querySelector('.hold-arc');
+        arc.getAnimations()[0].currentTime = ms;
+        return parseFloat(getComputedStyle(arc).strokeDashoffset);
+      }, ms);
+      assert.equal(offset, 100 - ms / 6);
+      const file = 'ring-' + diameter + '-' + ms + '.png';
+      const path = process.env.WORLD_MAP_SCREENSHOTS && join(process.env.WORLD_MAP_SCREENSHOTS, file);
+      const {width, height, rgba} = decodePng(await page.locator('.hold').screenshot({path}));
+      assert.deepEqual([width, height], [2 * diameter, 2 * diameter]);
+      // Include the join at twelve o'clock for both the empty and complete ring.
+      const endpoint = ms === 0 || ms === 600;
+      for (let angle = endpoint ? 0 : 5; angle < 360; angle += endpoint ? 1 : 10) {
+        const a = angle * Math.PI / 180;
+        const x = Math.floor(diameter + (diameter - 4) * Math.sin(a));
+        const y = Math.floor(diameter - (diameter - 4) * Math.cos(a));
+        const start = (y * width + x) * 4;
+        const expected = angle < ms * 360 / 600 ? [116, 230, 201] : [53, 33, 13];
+        assert.deepEqual([...rgba.subarray(start, start + 3)], expected, file + ' at ' + angle);
+      }
+    }
+    await page.evaluate(() => wm.view.animateHold(0));
+    assert.equal(await page.locator('.hold').isVisible(), false);
+  }
+  await assertReleased(page);
+});
+
+test('hold animation follows the event duration, survives resize and is discarded on invalidation', async t => {
+  const page = await mount(t);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.evaluate(() => wm.select(0));
+  await settled(page);
+  const clear = async () => {
+    assert.deepEqual(await page.evaluate(() => {
+      const {view} = wm;
+      return [view.holdAnimation, view.cursor.classList.contains('holding'), view.arc.getAnimations().length];
+    }), [null, false, 0]);
+  };
+  await page.evaluate(() => wm.view.animateHold(400));
+  await clear();
+  const initial = await page.evaluate(() => {
+    const {view, draws, leases} = wm;
+    const before = [draws.length, leases.length];
+    view.selectSpot('0');
+    view.animateHold(400);
+    wm.animation = view.arc.getAnimations()[0];
+    wm.animation.pause();
+    wm.animation.currentTime = 100;
+    view.selectSpot('0');
+    view.animateHold(600);
+    return {before, duration: view.holdAnimation.effect.getTiming().duration};
+  });
+  assert.equal(initial.duration, 400);
+  await page.setViewportSize({width: 320, height: 470});
+  await page.waitForFunction(() => wm.view.canvas.getBoundingClientRect().width === 320);
+  const resized = await page.evaluate(() => {
+    const {view, draws, leases, animation} = wm;
+    return [animation === view.holdAnimation, view.arc.getAnimations().length,
+      parseFloat(getComputedStyle(view.arc).strokeDashoffset), view.arc.ownerSVGElement.getBoundingClientRect().width,
+      [draws.length, leases.length]];
+  });
+  assert.deepEqual(resized, [true, 1, 75, 19, initial.before]);
+  await page.evaluate(() => wm.view.selectSpot('36'));
+  await clear();
+  await page.evaluate(() => {
+    wm.view.animateHold(400);
+    wm.host.hidden = true;
+  });
+  await page.waitForFunction(() => !wm.view.shown);
+  await clear();
+  await page.evaluate(() => { wm.host.hidden = false; });
+  await page.waitForFunction(() => wm.view.shown);
+  await clear();
+  await page.evaluate(() => {
+    wm.view.animateHold(400);
+    Object.defineProperty(document, 'hidden', {value: true, configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    wm.view.animateHold(400);
+  });
+  await clear();
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+    wm.view.animateHold(400);
+    wm.view.remove();
+    wm.view.resetHold();
+  });
+  await clear();
   await assertReleased(page);
 });
 
