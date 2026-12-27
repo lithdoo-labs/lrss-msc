@@ -21,7 +21,7 @@
 | 3 | 闹钟 · 时间塔的本源 | 220080001 | in03 ↔ st00 | NPC 2041025、机关 2201004、时间球、座钟、飞行本体与两类水雷 |
 | 4 | 鱼王 · 皮亚奴斯洞穴 | 230040420 | in04 ↔ out00 | 陆地移动、中央绳梯 |
 
-地图已开放[四组往返](content/routes.json)。其余市场入口、原图支线、船舱、航程、手动投物触发机关、鱼王战斗、存档均未开放。自由市场移除了左侧五幅相框，保留其余 6 个 NPC 及电视动画。鱼王洞穴的两条怪物放置记录仅用于源数据审计。
+地图已开放[四组往返](content/routes.json)。其余市场入口、原图支线、船舱、航程、手动投物触发机关、鱼王战斗、存档均未开放。自由市场移除了左侧五幅相框，保留其余 6 个 NPC 及电视动画。默认包保留鱼王洞穴的原始放置记录供审计。开发用[左右单侧验证包](research/bosses/pianus/STAGE4.md)单独构建。
 
 两款产品共用 MSC 的[本地玩家投影](../../src/simulation/movement/local-player-projection.mjs)和[世界排序](../../src/presentation/projection/world-rank-plan.mjs)。同层同平台的玩家遮住 NPC，出口光圈遮住玩家。飞船甲板的 in00 光圈跟随第 1 层平台，前方的船舷同时遮住玩家和光圈的下部。扎昆出场动画跟随对应部件的深度。
 
@@ -157,7 +157,7 @@ West（键盘 C）优先解除当前可以解除的异常。没有可解除的�
 
 ### 临时安装体积提示
 
-[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **72 MiB**。MG7 五图版本非音频内容实测约 66.41 MiB，原 64 MiB 提示线已超出约 2.41 MiB，新提示线留有约 5.59 MiB 余量。超出时构建给出提示并继续。新增 Boss 时按实测调整提示值。[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)仍由构建强制检查。
+[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **72 MiB**。第 4 阶段默认包非音频为 66.26 MiB，左、右验证包为 71.59 和 71.60 MiB。右侧距提示线仅余 417,985 字节，双鱼同场时需重新测量。超出时构建给出提示并继续。[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)仍由构建强制检查。
 
 `dist/build-report.json` 的 `installationSize` 记录音频、非音频字节数、临时提示值及是否超出。另按地图列出怪物图片字节数 `mobImageBytesByMap`，含地面预警，同图重复模板只计一次，跨图共用的模板会分别列出。安装体积与进场解码内存分开评估。
 
@@ -192,6 +192,19 @@ BB4.5 第一批手臂攻击在桌面 Chromium 完整回归的一次样本中，�
 时间球、座钟、飞行本体分别有 16,000、230,000、39,750 HP。座钟缩壳时无法命中，也没有接触伤害。小雷固定在上层，大雷沿底层追击。近身或一整次攻击使水雷剩余 1～5,000 HP 时，固定爆区出现，600 毫秒后结算一次。直接击杀安全。按 C 优先解除可移除的异常。座钟归零时清雷，最后的飞行本体退场才停表。站在左侧光门重新按 ↑ 回城，重进从等待开始。
 
 安装包构建后在仓库根目录运行 `npm run test:clock:runs --workspace boss-battle` 复跑六职业各五局，运行 `npm run test:clock:browser --workspace boss-battle` 检查浏览器通关和回城。见[第 3 阶段实测](research/bosses/papulatus/STAGE3.md)。
+
+## 鱼王 · 单侧开发验证
+
+使用与默认构建相同的 World Travel 完整来源和解析器。在仓库根目录运行以下命令，两个包写到本项目的 `.work/pianus/left` 和 `.work/pianus/right`。它们共用市场 4 号门 `in04` 和中央出口 `out00`，各自只有一条鱼。默认 `dist`、市场配置和发布入口保持独立。
+
+```powershell
+npm run build:pianus --workspace boss-battle
+npm run test:pianus --workspace boss-battle
+npm run test:pianus:runs --workspace boss-battle
+npm run test:pianus:browser --workspace boss-battle
+```
+
+本地试玩可选 `npm run dev --workspace boss-battle -- --pianus left`（4816）或 `npm run dev --workspace boss-battle -- --pianus right`（4817）。等待两秒激活，胜利后沿中央绳梯上到顶，松开再按 ↑ 回市场。参见 [G6 兼容清单](research/bosses/SHARED-G6.md)及[六职业用时、安装包和资源峰值](research/bosses/pianus/STAGE4.md)。双鱼同场和发布验收留在第 5 阶段。
 
 ## 初始角色（龙骑士）
 
