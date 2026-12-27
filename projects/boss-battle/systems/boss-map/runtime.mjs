@@ -11,6 +11,7 @@ import {ailmentIntent, ailmentPolicy, stepAilments} from '../../../../src/simula
 import {skillSound, attackSounds, damageSounds, lineHitSounds, incomingSound, dropSound} from './audio.mjs';
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops} from '../../../../src/presentation/projection/field-drops.mjs';
+import {retainEffects,effectTails} from './boss/effect-tails.mjs';
 import {checkProximity} from './boss/detonation.mjs';
 import {enterIncoming, playerContact, receive, projectIncoming} from './boss/incoming.mjs';
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
@@ -50,7 +51,7 @@ export function ambientNpcState(data, timeMs, sequence) {
     mediaPhaseMs: media?.phase ?? null, mediaFrame: media?.frame ?? null};
 }
 
-export function worldRanks(field, movement, companion, dropKeys = [], mobs = []) {
+export function worldRanks(field, movement, companion, dropKeys = [], mobs = [], tails = []) {
   const player = projectLocalPlayer(field.player, movement);
   // Before first contact, draw the falling player on the exit's authored layer.
   const owner = playerWorldOrderKey(player.layer === UNCONTACTED_LAYER && field.arrivalLayer !== undefined
@@ -100,6 +101,7 @@ export function worldRanks(field, movement, companion, dropKeys = [], mobs = [])
     }
     let next = Math.max(...Object.values(ranks).map(Number));
     for (const key of foreground) ranks[key] = String(++next);
+    for (const tail of tails) ranks[tail.key] = String(++next);
     for (const key of field.boss.numbers) ranks[key] = String(++next);
     if (field.boss.incomingKey) ranks[field.boss.incomingKey] = String(++next);
   }
@@ -332,6 +334,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         }
         ({incoming, movement} = result);
       }
+      if (sequence && !completed) retainEffects(before,boss,field.boss,bossNodes);
       if (skills?.rush) {
         const next = stepRush(movement, skills.rush, 20, field.footholdCollisionPlan.segments);
         movement = next.movement;
@@ -366,11 +369,14 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       set?.blasts ?? field.drops?.blasts);
     const previousKeys = current.drops.items.filter(d=>d.state!=='waiting');
     const changed = previousKeys.length !== loose.nodes.length || loose.nodes.some(n=>!scene.get(n.key));
+    const tails = field.boss?.event.kind==='sequence' ? effectTails(boss,field.boss,bossNodes) : [];
+    const oldTails = current.boss?.tails ? root.children.filter(n=>n.key.startsWith('tail:')) : [];
+    const tailChange = tails.length!==oldTails.length || tails.some((n,i)=>n.key!==oldTails[i].key);
     const movedLayer = boss?.mobs.some((m,i)=>m.capabilities &&
       (m.layer !== current.boss.mobs[i]?.layer || m.platform !== current.boss.mobs[i]?.platform));
-    if (changed || movedLayer || !current.viewport || skills?.companion?.layer !== current.skills?.companion?.layer ||
+    if (changed || tailChange || movedLayer || !current.viewport || skills?.companion?.layer !== current.skills?.companion?.layer ||
         skills?.companion?.platform !== current.skills?.companion?.platform || movement.layer !== current.movement.layer || movement.platform !== current.movement.platform) {
-      for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion,loose.dynamics,boss?.mobs))) add({key, attrs: {set: {'stack-rank': rank}}});
+      for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion,loose.dynamics,boss?.mobs,tails))) add({key, attrs: {set: {'stack-rank': rank}}});
     }
     add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
     if (ticks && boss?.visuals?.some(v=>v.flash && !v.published)) {
@@ -386,6 +392,14 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     } else {
       for (const {key,attrs} of loose.nodes) {
         const {'stack-rank':rank, ...pose} = attrs;
+        add({key,attrs:{set:pose}});
+      }
+    }
+    if (tailChange) {
+      children = (children ?? root.children).filter(n=>!n.key.startsWith('tail:')).concat(tails);
+    } else {
+      for (const {key,attrs} of tails) {
+        const {'stack-rank':rank,...pose} = attrs;
         add({key,attrs:{set:pose}});
       }
     }

@@ -23,7 +23,7 @@ function summonIds(rule) {
 }
 
 // A preview owns nothing. Only a committed cast stores this immutable allocation.
-export function previewBatch(state,plan,rule) {
+export function previewBatch(state,plan,rule,explain) {
   const wave = summonIds(rule);
   if (!wave.length) return null;
   const usedSlots = new Set(), usedPoints = new Set();
@@ -39,7 +39,10 @@ export function previewBatch(state,plan,rule) {
     const index = plan.slots.findIndex((s,i)=>s.pool===rule.pool && s.templateId===templateId &&
       vacant(state.mobs[i]) && !usedSlots.has(i));
     const point = rule.points.find(p=>!usedPoints.has(p.key));
-    if (index<0 || !point) return null;
+    if (index<0 || !point) {
+      explain?.(index<0?'slots':'points');
+      return null;
+    }
     rows.push({index,templateId,point});
     usedSlots.add(index);
     usedPoints.add(point.key);
@@ -56,27 +59,32 @@ function spawnReserved(state,plan,parent,batch) {
   }
 }
 
-export function availableSpells(state, plan, m, player) {
+export function availableSpells(state, plan, m, player, unavailable) {
   if (!plan.spells) return [];
   const info = plan.templates[m.templateId].info;
   return (info.skills ?? []).flatMap(binding => {
     const key = binding.skill + '/' + binding.level;
     const rule = plan.spells[key];
     if (!rule || !known(rule.id)) throw new Error('Unknown spell binding '+key);
-    if ((m.cooldowns?.[key] ?? 0) > state.time || m.mp < (rule.mpCon ?? 0) ||
-        m.hp * 100 > (rule.hp ?? 100) * (m.maxHP ?? info.maxHP)) return [];
-    if ((diseases[rule.id] || rule.id === 127) && !inRange(m, rule, player)) return [];
-    if ((rule.id === 140 || rule.id === 141) && m.immunity?.until > state.time) return [];
+    function exclude(reason) {
+      if (unavailable) unavailable[key] = reason;
+      return [];
+    }
+    if ((m.cooldowns?.[key] ?? 0) > state.time) return exclude('cooldown');
+    if (m.mp < (rule.mpCon ?? 0)) return exclude('mp');
+    if (m.hp * 100 > (rule.hp ?? 100) * (m.maxHP ?? info.maxHP)) return exclude('hp');
+    if ((diseases[rule.id] || rule.id === 127) && !inRange(m, rule, player)) return exclude('range');
+    if ((rule.id === 140 || rule.id === 141) && m.immunity?.until > state.time) return exclude('immunity');
     if (rule.id === 114 && !state.mobs.some(t => living(t) && inRange(m, rule, t) &&
-        t.hp < (t.maxHP ?? plan.templates[t.templateId].info.maxHP))) return [];
+        t.hp < (t.maxHP ?? plan.templates[t.templateId].info.maxHP))) return exclude('recipient');
     if (rule.id === 200 && rule.pool) {
-      if (!previewBatch(state,plan,rule)) return [];
+      if (!previewBatch(state,plan,rule,exclude)) return [];
     } else if (rule.id === 200) {
       // Reserve an entire authored wave and its potential offspring. Never truncate a revive.
       const wave = summonIds(rule);
       const children = plan.templates[wave[0]].info.children ?? [];
       for (const group of [wave, wave.flatMap(() => children)]) {
-        if (group.length && state.mobs.filter(t => t.templateId === group[0] && vacant(t)).length < group.length) return [];
+        if (group.length && state.mobs.filter(t => t.templateId === group[0] && vacant(t)).length < group.length) return exclude('slots');
       }
     }
     return [{name: 'skill' + binding.action, key, after: binding.effectAfter}];
@@ -126,6 +134,7 @@ export function finishSpells(state, field, player) {
       const track = rule.tracks[kind];
       if (!track) return;
       state.visuals.push({tag: track.tag, x, y, at: now, until: now + (lifetime ?? track.duration),
+        ...(m.capabilities && {source:m.key,serial:m.castSerial}),
         ...(kind === 'mob' ? {owner: m.key} : {})});
     };
     show('effect');
@@ -221,7 +230,7 @@ export function walkSummon(m, field, player) {
 
 export function projectSpells(state, plan, nodes, add, movement, visual, bodyAttrs) {
   if (!plan.tracks) return;
-  const active = new Map(state.visuals?.map(v => [v.tag, v]));
+  const active = new Map(state.visuals?.filter(v=>v.at<=state.time).map(v => [v.tag, v]));
   function showBuffs(m, slot, buffs) {
     const template = plan.templates[m.templateId];
     const frame = template.geometry[m.action][m.frameIndex];

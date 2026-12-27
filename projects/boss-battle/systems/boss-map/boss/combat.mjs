@@ -7,7 +7,7 @@ import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/act
 import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentIntersection} from '../../../../../src/simulation/contact/contact-geometry.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
-import {planAction} from './core-action.mjs';
+import {cancelPlan,planAction} from './core-action.mjs';
 import {armArea} from './detonation.mjs';
 import {encounterFor} from './encounter.mjs';
 import {advanceSummonPush, fly, pursueGround, roll} from './motion.mjs';
@@ -24,7 +24,7 @@ function impact(m, action, attack, intersection, castSerial = m.castSerial) {
 }
 
 function setAction(mob, action) {
-  if (action === 'die1') { delete mob.zone; delete mob.pendingSpell; delete mob.planned; delete mob.preparing; delete mob.activePlan; }
+  if (action === 'die1') { delete mob.zone; delete mob.pendingSpell; delete mob.planned; cancelPlan(mob,'death'); }
   mob.action = action;
   mob.elapsedMs = 0;
   mob.frameIndex = 0;
@@ -198,15 +198,18 @@ function chooseAction(state, m, field, player, movement, preparedName) {
   const {attacks, idle} = plan.templates[m.templateId];
   if (idle === 'fly' || m.capabilities?.aim) m.facing = movement.worldX < m.worldX ? 'left' : 'right';
   const names = Object.keys(attacks);
+  const unavailable = m.preparing ? {} : null;
   const eligible = names.filter(name => {
     const a = attacks[name];
-    if (a.type === 3 && (m.zone || state.time < (m.lastZone ?? -Infinity) + 2500)) return false;
-    return m.mp >= (a.conMP ?? 0) && readyFor(a, m, player);
+    const reason = a.type === 3 && (m.zone || state.time < (m.lastZone ?? -Infinity) + 2500) ? 'cooldown'
+      : m.mp < (a.conMP ?? 0) ? 'mp' : !readyFor(a,m,player) ? 'range' : null;
+    if (reason && unavailable) unavailable[name] = reason;
+    return !reason;
   });
   let choice;
   if (m.capabilities) {
-    const choices = [...eligible.map(name=>({name})),...availableSpells(state,plan,m,movement)];
-    return planAction(state,plan,m,choices,preparedName);
+    const choices = [...eligible.map(name=>({name})),...availableSpells(state,plan,m,movement,unavailable)];
+    return planAction(state,plan,m,choices,preparedName,unavailable);
   } else if (!m.part) {
     // Preserve the ship encounter's authored local rotation.
     for (let i = 0; i < names.length; i++) {

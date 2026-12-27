@@ -5,6 +5,7 @@ import {setImmediate as nextTurn, setTimeout as delay} from 'node:timers/promise
 import test from 'node:test';
 import {createMapSession} from '../../shared/game-flow/map-session.mjs';
 import {nextCall} from '../../shared/game-flow/protocol.mjs';
+import {spawnDrops} from '../../../src/simulation/drops/field-drops.mjs';
 import {Handler} from '../../../src/simulation/orchestration/handler.mjs';
 import {COVER_MS} from '../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs';
 import {sha256} from '../scripts/content.mjs';
@@ -548,3 +549,82 @@ test('T27 icon notification failure is after market takeover and never repeats a
   assert.equal(h.state.drops.items.length,0);
   await h.shutdown();
 });
+
+function preparedShip(value,key) {
+  if (key!=='map200090010') return value;
+  const field=sequenceShip(value,key);
+  const plan=field.boss;
+  const first=plan.slots[0], id=first.templateId;
+  const body=field.root.children.find(n=>n.key===first.key).children[0].data.actions.attack1;
+  Object.assign(first.capabilities,{cast:true,aim:true,first:'attack1'});
+  plan.event.attackIntervalMs=20;
+  plan.templates={...plan.templates,[id]:{...plan.templates[id],attacks:{
+    attack1:{type:0,range:{lt:[-1500,-1500],rb:[1500,1500]},attackAfter:400,conMP:5}}}};
+  plan.onDemand={[id]:{attack1:{body}}};
+  return field;
+}
+
+for (const gate of ['menu','return']) {
+  test('T27 '+gate+' freezes a prepared action, pickup and money explosion before impact',async t=>{
+    const h=harness(t,520,preparedShip);
+    const warn=t.mock.method(console,'warn',()=>{});
+    const panel=await h.pause(await h.enter(),MARKET);
+    const active=await h.enter({...resume,settings:{values:{...panel.values,loadout:'chief-bandit'}}});
+    const steps=n=>{for (let i=0;i<n;i++) h.advance(20);};
+    steps(30);
+    await h.travel();
+    steps(25);
+    const {worldX,worldY,layer,platform,facing}=h.state.movement;
+    const source={x:worldX+(facing==='left'?-5:5),y:worldY};
+    const item={art:'09000000',mode:2,ground:{...source,layer,platform}};
+    h.state.drops=spawnDrops(h.state.drops,[],{source,items:[item,item]});
+    h.state.skills.pickpocketMs=5000;
+    h.press('west');
+    h.press('north');
+    steps(1);
+    assert.deepEqual(h.state.drops.items.map(d=>d.state),['collecting','reserved']);
+    steps(gate==='menu'?29:31);
+    const before=h.state;
+    const mob=before.boss.mobs[0];
+    const {token}=mob.preparing;
+    const {key}=h.scene.find(r=>r.tag==='bb-core-preload');
+    assert.equal(mob.castSerial,0);
+    if (gate==='menu') await h.pause(active,'200090010');
+    else {
+      h.failRead('bootstrap');
+      h.press('up');
+      h.advance(160);
+    }
+    h.acknowledge(key,token,true);
+    h.acknowledge(key,token,false);
+    h.redraw();
+    h.advance(40);
+    if (gate==='menu') await h.enter(resume);
+    else {
+      h.advance(COVER_MS);
+      await delay(COVER_MS+80);
+    }
+    assert.equal(warn.mock.callCount(),Number(gate==='return'));
+    assert.deepEqual(h.state.boss,before.boss);
+    assert.deepEqual(h.state.drops,before.drops);
+    assert.equal(h.state.skills.pickpocketMs,before.skills.pickpocketMs);
+    steps(1);
+    assert.equal(h.state.boss.time,before.boss.time+20);
+    assert.equal(h.state.boss.mobs[0].castSerial,1);
+    assert.equal(h.state.boss.mobs[0].mp,mob.mp-5);
+    if (gate==='menu') {
+      assert.equal(h.state.drops.items[1].state,'reserved');
+      steps(2);
+    }
+    assert.deepEqual(h.state.drops.items.map(d=>d.state),['collecting','exploding']);
+    assert.equal(h.state.drops.blastSeed,before.drops.blastSeed);
+    steps(3);
+    assert.deepEqual(h.state.drops.items.map(d=>d.state),['exploding']);
+    assert.equal(h.state.boss.mobs[0].castSerial,1);
+    await h.travel(2);
+    h.acknowledge(key,token);
+    assert.equal(h.state.boss,null);
+    assert.equal(h.state.drops.items.length,0);
+    await h.shutdown();
+  });
+}

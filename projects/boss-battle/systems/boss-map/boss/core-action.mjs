@@ -1,16 +1,29 @@
 import {roll} from './motion.mjs';
 
+export function cancelPlan(mob,reason) {
+  if (mob.preparing) {
+    mob.lastRound = {...mob.round,cancelled:{token:mob.preparing.token,reason}};
+    delete mob.preparing;
+    delete mob.round;
+  }
+  delete mob.activePlan;
+}
+
 // A resource group is the action clip, while skill levels remain distinct choices.
 // Keep a round's original set even if another binding becomes unavailable in flight.
-export function planAction(state,plan,mob,choices,reply) {
+export function planAction(state,plan,mob,choices,reply,unavailable={}) {
   if (mob.stopped) return;
   const first = !mob.triedFirst && mob.capabilities.first;
   mob.triedFirst = true;
   const waiting = mob.preparing;
   const groups = [...new Set(choices.map(c=>c.name))];
-  let round = mob.round ?? {groups,failed:[],invalid:[]};
+  let round = mob.round ?? {groups,failed:[],invalid:[],bindings:choices.map(({name,key})=>({name,key:key ?? name}))};
   if (waiting) {
     if (reply?.token !== waiting.token || typeof reply.ready !== 'boolean') return;
+    // Keep evidence for individual levels even if another binding still uses the pose.
+    const reasons = round.bindings.filter(b=>Object.hasOwn(unavailable,b.key))
+      .map(b=>({...b,reason:unavailable[b.key]}));
+    if (reasons.length) round = {...round,unavailable:reasons};
     const selected = choices.find(c=>c.name===waiting.name && c.key===waiting.key);
     delete mob.preparing;
     if (reply.ready && selected) {

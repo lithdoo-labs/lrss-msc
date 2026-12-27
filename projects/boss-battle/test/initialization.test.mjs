@@ -5371,6 +5371,7 @@ test('T27 pooled summon checks two groups sharing a pose, held slots, parent dea
         assert.equal(owner.mp,10);
         assert.ok(!owner.stopped);
         const b=requestedAction(plan,state);
+        assert.ok(owner.round.unavailable.some(row=>row.key===a.key && row.reason==='points'));
         assert.notEqual(b.key,a.key);
         assert.notEqual(b.token,a.token);
         continue;
@@ -5423,4 +5424,132 @@ test('T27 short and long shells skip the previous poison deadline and pay exactl
       assert.equal(result.state.statuses[0].remainingMs,20000-now);
     }
   }
+});
+
+test('T27 out of range is separate from a failed asset, a stopped life and a cancellation',async t=>{
+  for (const mode of ['range','partial','death','ground','sibling']) {
+    const arena=await preparedArena({ground:mode==='ground',duplicate:mode==='sibling'});
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const plan=arena.boss;
+    if (mode==='sibling') {
+      Object.assign(plan.slots[0].capabilities,{cast:false});
+      Object.assign(plan.slots[3].capabilities,{cast:true,first:'attack1'});
+    }
+    const waiting=runTicks(host,2);
+    const index=mode==='sibling'?3:0;
+    const owner=waiting.mobs[index];
+    const a=requestedAction(plan,waiting);
+    assert.equal(a.name,'attack1');
+    assert.ok(a.token.startsWith(owner.key+':'));
+    if (mode==='death') {
+      settle(waiting,attackInput(owner.key,owner.spawnedAt,100),arena);
+      assert.deepEqual(owner.lastRound.cancelled,{token:a.token,reason:'death'});
+      assert.equal(requestedAction(plan,waiting),null);
+      assert.equal(owner.preparing,undefined);
+      continue;
+    }
+    const moved=mode==='range'||mode==='partial';
+    const origin=owner.worldX;
+    if (moved) owner.worldX+=4000;
+    const reply={viewport,ticks:1,readyAction:{token:a.token,ready:mode!=='partial'}};
+    const original=host.state;
+    assert.throws(()=>host.publish(reply,()=>{throw Error('reject reply');}),/reject reply/);
+    assert.equal(host.state,original);
+    const next=host.publish(reply,()=>{}).boss;
+    const unit=next.mobs[index];
+    if (!moved) {
+      assert.equal(unit.castSerial,1);
+      assert.equal(unit.mp,5);
+      const body=host.state.root.children.find(n=>n.key===unit.slotKey).children[0];
+      assert.deepEqual(Object.keys(body.data.actions),['attack1']);
+      assert.equal(validateFieldTree(host.state.root).ok,true);
+      continue;
+    }
+    assert.equal(unit.castSerial,0);
+    assert.deepEqual(unit.lastRound.failed,mode==='partial'?['attack1']:[]);
+    assert.deepEqual(unit.lastRound.invalid,mode==='partial'?['attack2']:['attack1','attack2']);
+    assert.ok(unit.lastRound.unavailable.some(row=>row.key==='attack2' && row.reason==='range'));
+    assert.equal(requestedAction(plan,next),null);
+    assert.equal(!!unit.stopped,false);
+    assert.equal(unit.mp,10);
+    unit.worldX=origin;
+    const resumed=requestedAction(plan,runTicks(host,1));
+    assert.notEqual(resumed.token,a.token);
+    assert.equal(host.publish(reply,()=>{}).boss.mobs[index].castSerial,0);
+  }
+});
+
+test('T27 a moved zone, other spell or replacement life cannot take an attachment during a shell',()=>{
+  for (const id of ['2111003','12111005']) {
+    const first={id,serial:1,origin:{worldX:0,worldY:0},facing:'left',
+      spec:{chance:100,lt:[-150,-150],rb:[150,150],durationMs:40000}};
+    const body={left:-12,right:12,top:-40,bottom:0};
+    const life={key:'boss:0:life1',spawnedAt:0,body};
+    for (const mode of ['moved','other','replacement','same']) {
+      const second={...first,serial:2};
+      if (mode==='moved') second.origin={worldX:500,worldY:0};
+      if (mode==='other') second.id=id==='2111003'?'12111005':'2111003';
+      let result=tickAreas(null,{receivers:[life],placement:first});
+      for (let ms=20;ms<=40500;ms+=20) {
+        const target={...life,invincible:ms>=39000 && ms<40200};
+        if (mode==='replacement' && ms>=40000) target.key='boss:0:life2';
+        result=tickAreas(result.state,{receivers:[target],placement:ms===20000?second:undefined});
+        const status=result.state.statuses.find(s=>s.id===id);
+        if (ms===39980) assert.equal(status.remainingMs,520);
+        if (ms===40000) assert.equal(status?.remainingMs,mode==='same'?500:undefined);
+        if (ms===40500) {
+          assert.equal(result.pulses.filter(p=>p.id===id).length,Number(mode==='same'));
+          if (mode==='same') assert.equal(status.remainingMs,2000);
+        }
+      }
+    }
+  }
+});
+
+test('T27 overlapping casts of the same name keep the old anchors and release their clips independently',async t=>{
+  const setup=casterInput({interval:20});
+  const arena=await sequenceArena({...setup,modify:(units,slots)=>{
+    setup.modify(units,slots);
+    const u=units[0], {actions,attacks}=u.source;
+    actions.attack1[0].delay=100;
+    attacks.attack1.effect=[60,120,120].flatMap((ms,i)=>effectSample('mob/9900020/attack1/effect/'+i,ms));
+    u.additional={attack1:{after:0,tracks:[effectSample('mob/9900020/extra/0',300)],points:[{x:-323,y:-254}]}};
+  }});
+  const host=startArena(arena);
+  t.after(()=>host.close());
+  const old=runTicks(host,6);
+  const slot=arena.boss.slots[0];
+  const key=slot.effects['attack1:effect'];
+  const current=()=>host.state.root.children.find(n=>n.key===key);
+  const tails=()=>host.state.root.children.filter(n=>n.key.startsWith('tail:'));
+  assert.equal(old.mobs[0].castSerial,1);
+  assert.equal(current().attrs.visible,'true');
+  const prior=host.state;
+  assert.throws(()=>host.publish({viewport,ticks:1},()=>{throw Error('reject tails');}),/reject tails/);
+  assert.equal(host.state,prior);
+  assert.deepEqual(tails(),[]);
+  const second=runTicks(host,1);
+  assert.equal(second.mobs[0].castSerial,2);
+  assert.equal(current().attrs['frame-index'],'0');
+  assert.equal(tails()[0].attrs['frame-index'],'1');
+  assert.deepEqual(tails().map(n=>n.attrs['elapsed-ms']),['100','100']);
+  assert.equal(validateFieldTree(host.state.root).ok,true);
+  second.mobs[0].worldX+=80;
+  runTicks(host,1);
+  assert.equal(current().attrs['world-x'],'-220');
+  assert.deepEqual(tails().map(n=>n.attrs['world-x']),['-300','-323']);
+  const after=runTicks(host,4);
+  assert.equal(after.mobs[0].mp,0);
+  assert.equal(tails().length,3);
+  const first=tails()[0].key;
+  runTicks(host,5);
+  assert.equal(tails().length,1);
+  assert.notEqual(tails()[0].key,first);
+  assert.equal(tails()[0].attrs['world-x'],'-220');
+  assert.equal(tails()[0].attrs['frame-index'],'2');
+  assert.equal(tails()[0].attrs['elapsed-ms'],'200');
+  runTicks(host,5);
+  assert.deepEqual(tails(),[]);
+  assert.equal(validateFieldTree(host.state.root).ok,true);
 });

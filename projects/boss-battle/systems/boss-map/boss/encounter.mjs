@@ -1,4 +1,5 @@
 import {roll} from './motion.mjs';
+import {cancelPlan} from './core-action.mjs';
 import {activateSlot} from './roster.mjs';
 
 // Controllers own scene events only. The roster, hit ordering and projection stay in boss-runtime.
@@ -75,6 +76,7 @@ const controllers = {
           state.pendingAreas = [];
           for (const m of state.mobs) if (!m.capabilities.goal) {
             Object.assign(m,{hp:0,hidden:true,retired:true});
+            cancelPlan(m,'stage');
             delete m.impact;
             delete m.pendingSpell;
           }

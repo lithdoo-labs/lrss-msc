@@ -59,6 +59,23 @@ export function projectBoss(state, field, nodes, add, previous) {
   if (backdrop) attrs(event.backdropKey, {...position(backdrop.x, backdrop.y), visible: 'true', opacity: String(backdrop.opacity)});
   slots.forEach(({key, bodyKey, effects}, index) => {
     const m = state.mobs[index];
+    const old = previous.mobs[index];
+    const oldGroup = old?.capabilities && !old.hidden && !old.retired &&
+      field.boss.onDemand?.[old.templateId]?.[old.action];
+    // A pose or a stage clear can hide the body without another ordinary action.
+    // Release its deferred data even when the slot no longer draws this frame.
+    if (oldGroup && (!m || m.hidden || m.retired || Object.hasOwn(effects,m.action+':pose'))) {
+      const idle = field.boss.templates[old.templateId].idle;
+      add({key:bodyKey,data:{set:{actions:nodes.get(bodyKey).data.actions}},
+        attrs:{set:{action:idle,'frame-index':'0','elapsed-ms':'0',opacity:'255'}}});
+      if (!m || m.hidden || m.retired) {
+        for (const kind of ['pose','effect']) {
+          const fx = effects[old.action+':'+kind];
+          if (fx) add({key:fx,data:{set:{clip:nodes.get(fx).data.clip}},
+            attrs:{set:{'frame-index':'0','elapsed-ms':'0'}}});
+        }
+      }
+    }
     if (!m || m.hidden || m.retired) {
       attrs(key, {visible: 'false'});
       for (const id of Object.values(effects)) attrs(id, {visible: 'false'});
