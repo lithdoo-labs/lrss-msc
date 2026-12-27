@@ -3709,3 +3709,119 @@ test('six loadouts on five installed maps validate the first published tree and 
   assert.equal(rows.length,60);
   t.diagnostic(JSON.stringify({columns:['map','loadout','firstTicks','children'],rows}));
 });
+
+import {spawnDrops as replayDrops} from '../../../src/simulation/drops/field-drops.mjs';
+import {replay, initialIncoming, areaProbe, fixtures, attackInput} from './shared-replay.mjs';
+import {incomingHitContext} from '../../../src/simulation/contact/incoming-hit-state.mjs';
+import {createContactState} from '../../../src/simulation/contact/contact-state.mjs';
+
+async function replayArena() {
+  const arena = emptyTestArena();
+  const arrival = buildArrivalMovementState(arena.portals[0],arena.footholdCollisionPlan,
+    {mapEnvironment:arena.mapEnvironment,facing:'right'});
+  const dummy = fixedMonster('9900003',10000,160,1130);
+  dummy.source.info.bodyAttack = 1;
+  await addEncounter(arena,{kind:'formation'},[dummy],[{templateId:'9900003',
+    x:arrival.worldX-70,y:arrival.worldY+5,depthAnchor:{layer:5,platform:0}}],{min:2000,max:2000});
+  const bound = bindScene(arena,51);
+  return () => {
+    const host = createMapHost(bound,arrival,initialIncoming(bound.player.nodeKey));
+    host.state.boss.seed = 42;
+    return host;
+  };
+}
+
+test('T02 owned rollback, offline replay, protected contact and illegal reconstructions', async t => {
+  const make = await replayArena();
+  const rows = [{ticks:1},{ticks:1},{ticks:0,size:{width:800,height:600}},{ticks:8}];
+  const single = replay(make,rows,{limit:1});
+  const denied = replay(make,rows,{limit:1,rejectAt:1});
+  assert.deepEqual(denied,single);
+  const batch = replay(make,rows);
+  assert.deepEqual(batch.final,single.final);
+  assert.deepEqual(batch.sounds,single.sounds);
+  for (const [i,remaining] of [1480,1460].entries()) {
+    const {incoming} = single.trace[i].state;
+    assert.equal(incoming.protectionRemainingMs,remaining);
+    assert.equal(incoming.numbers.length,1);
+    assert.equal(incoming.numbers[0].outcome.amount,200);
+    assert.equal(incoming.resultRandom.cursor,1);
+  }
+  const host = make();
+  t.after(() => host.close());
+  const step = () => host.publish({ticks:1,viewport},()=>{});
+  const first = step().incoming;
+  for (const copy of [structuredClone(first),createContactState(first)]) {
+    assert.throws(()=>incomingHitContext(copy),/expected owned incoming state/);
+  }
+  const wrong = createIncomingHitState({...first,context:incomingHitContext(first)});
+  assert.deepEqual([wrong.protectionRemainingMs,wrong.numbers.length],[0,0]);
+  host.state.incoming = wrong;
+  const second = step().incoming;
+  assert.deepEqual([second.numbers[0].outcome.amount,second.resultRandom.cursor],[99,2]);
+});
+
+test('T02 key edges, replies, post-commit notification and four independent drop streams', async () => {
+  const load = async id => equipLoadout(field,(await content.record(null,'struct.BossBattleLoadouts',id)).value);
+  const brawler = await load('brawler');
+  const make = () => createMapHost(brawler);
+  const combat = {receivers:[dummy('target',55)], evaluate:()=>1};
+  const first = {ticks:1,presses:['east']};
+  const rows = [first,{ticks:3},{ticks:5,presses:['rightBumper']}];
+  const early = replay(make,[first,{ticks:8,presses:['rightBumper']}],{combat});
+  const ref = replay(make,rows,{limit:1,combat});
+  const batch = replay(make,rows,{combat,rejectAt:4});
+  assert.deepEqual(batch.final,ref.final);
+  assert.deepEqual(batch.sounds,ref.sounds);
+  assert.deepEqual([ref.final.cast.age,ref.final.reuse['5121007']],[100,3130]);
+  assert.deepEqual([early.final.cast.age,early.final.reuse['5121007']],[160,3070]);
+  const chief = await load('chief-bandit');
+  const bandit = () => {
+    const host = createMapHost(chief);
+    host.state.drops = replayDrops(host.state.drops,chief.footholdCollisionPlan.segments,
+      {source:{x:field.player.worldX,y:field.player.worldY},items:[{art:'09000000'}]});
+    assert.equal(host.state.drops.serial,1);
+    Object.assign(host.state.drops,{chanceSeed:11,artSeed:12,scatterSeed:13,blastSeed:14});
+    return host;
+  };
+  const inputs = [{ticks:1,presses:['north']},{ticks:2,reply:'late'}, {ticks:0,reply:'wrong'}, {ticks:8}];
+  const expected = replay(bandit,inputs);
+  for (const fault of [{rejectAt:0},{notifyAt:0}]) {
+    assert.deepEqual(replay(bandit,inputs,fault),expected);
+  }
+  assert.equal(expected.final.drops.timeMs,220);
+  assert.equal(expected.final.pocket,179780);
+});
+
+test('T02 legacy keys collide at equal spawn time and legacy preload ignores malformed ready', () => {
+  const target = {key:'slot',spawnedAt:20};
+  const source = {id:'2111003',serial:1};
+  assert.deepEqual(areaProbe(source,target,2500),areaProbe(source,{...target,generation:2},2500));
+  assert.deepEqual(fixtures.requests[0].map(row=>attackInput('slot',20,...row).targets[0].damage),
+    [[3000,3000],[4000]]);
+  const state = {phase:'core',stage:1,mobs:[{key:'slot',templateId:'1',castSerial:0,planned:'attack1',hp:1}]};
+  const arena = {sceneEpoch:1,boss:{event:{cores:['1']},onDemand:{1:{attack1:{}}}}};
+  const data = {token:requestedAction(arena.boss,state).token,ready:'false'};
+  const event = {channel:PRELOAD_CHANNEL,name:'action.prepared',source:{domainId:2,targetKey:'core-preload:e1'},data};
+  assert.equal(matchesPreload(event,arena,state,2),true);
+});
+
+import {readReactorTemplate} from '../../../src/content/map/reactor.mjs';
+import {createReactor,setReactorState,sampleReactor} from '../../../src/simulation/map/reactor.mjs';
+
+test('T02 reactor samples the last moving frame and the exact transition boundary', async () => {
+  const {clock,reactor} = JSON.parse(await readFile(resolve(projectRoot,'research/bosses/papulatus/field.json')));
+  const framesOf = obj => Object.keys(obj).filter(k => /^\d+$/.test(k)).map(k => obj[k]);
+  const idle=framesOf(clock[0]), hit=framesOf(clock[0].hit), final=framesOf(clock[1]);
+  const rec=readReactorTemplate({formatVersion:1,templateId:'2201004',
+    frames:[...idle,...hit,...final].map(({delay,canvas,origin},i)=>({key:'probe.'+i,
+      width:canvas.w,height:canvas.h,sha256:canvas.rgba,origin,delay})),
+    states:[{frame:0,transitions:[{to:1,frames:hit.map((_,i)=>idle.length+i)}]},
+      {frame:idle.length+hit.length,transitions:[]}],
+    placements:[{...reactor[0],mapId:'220080001',index:0}]});
+  const instance=setReactorState(createReactor(rec.instances[0].key,rec.graph,0),1,2000);
+  assert.deepEqual([1699,1700].map(ms => {
+    const {state,frame,moving}=sampleReactor(instance,2000+ms);
+    return [state,frame,moving];
+  }),[[0,14,true],[1,15,false]]);
+});
