@@ -27,7 +27,8 @@ export async function bundleHash(path) {
 }
 
 export function verifyCoverage(label, report, traces) {
-  const clips = new Set(traces.flatMap(trace => trace.map(frame => frame.skill)));
+  // Require the emitted cast clip itself. Hit-only feedback cannot prove it played.
+  const clips = new Set(traces.flatMap(trace => trace.flatMap(frame => frame.played ?? [frame.skill])));
   return skills.filter(([game]) => game === label).map(([game,id,pose,name,key]) => {
     assert.ok(clips.has(id), 'Missing skill audio ' + id);
     const form = pose === '1100' || pose === '1101';

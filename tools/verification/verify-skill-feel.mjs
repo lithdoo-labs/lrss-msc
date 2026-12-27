@@ -49,6 +49,19 @@ function observe() {
   const all=s=>Array.from(document.querySelectorAll(s));
   const xy=node=>['world-x','world-y'].map(k=>Number(node?.getAttribute(k)));
   window.trace=[];
+  // A cast and its first hit can both play before one animation frame. Keep the
+  // actual public clip changes in order, including consecutive writes in one task.
+  const played=[];
+  new MutationObserver(records=>{
+    const next=new Map(), batch=[];
+    for (const {target,oldValue} of records.reverse()) {
+      if (!target.matches('ms-audio[group=skill]')) continue;
+      const value=next.has(target)?next.get(target):target.dataset.lastClip;
+      if (value) batch.push(value);
+      next.set(target,oldValue);
+    }
+    played.push(...batch.reverse());
+  }).observe(document,{subtree:true,attributes:true,attributeFilter:['data-last-clip'],attributeOldValue:true});
   const t0=performance.now();
   function sample(){
     const actor=q('ms-avatar,ms-morph'), sound=q('ms-audio[group=skill]');
@@ -60,7 +73,7 @@ function observe() {
       e._data.clip.frames[0].resource.key==='travel/attacks').map(e=>[...xy(e),e.getAttribute('frame-index')]);
     window.trace.push({waves,t:Math.round(performance.now()-t0),a:actor?.getAttribute('action'),
       age:Number(actor?.getAttribute('elapsed-ms')),p:xy(actor?.parentElement),facing:actor?.getAttribute('facing'),
-      plays:Number(sound?.dataset.plays??0),skill:sound?.dataset.lastClip,numbers,mobs,
+      plays:Number(sound?.dataset.plays??0),skill:sound?.dataset.lastClip,played:played.splice(0),numbers,mobs,
       effects:all('ms-effect').filter(e=>e.getAttribute('visible')!=='false'&&e.dataset.renderState==='ready').length});
     requestAnimationFrame(sample);
   }
