@@ -155,8 +155,9 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     if (entry.defaults) definition.defaults = entry.defaults;
     // Compile each template once. Display slots only refer to these immutable groups.
     const core = event.kind==='altar' && spawns.some(s=>s.templateId===id && s.part==='core');
-    const deferred = entry.onDemand ?? (core ? [...Object.keys(definition.attacks),
-      ...Object.keys(display.poses).filter(name=>name!=='regen')] : []);
+    // Preserve the altar's original serialized order, independently of cast selection.
+    const deferred = entry.onDemand ?? (core ? [...Object.keys(display.poses).filter(name=>name!=='regen'),
+      ...Object.keys(definition.attacks)] : []);
     const resident = {...display.actions};
     const effects = {};
     const excluded = new Set();
