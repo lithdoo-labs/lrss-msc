@@ -86,7 +86,17 @@ export function damageSounds(events, boss, request, listener, plan, field) {
 }
 
 export function incomingSound(field, boss, outcome, listener) {
-  if (outcome?.kind !== 'damage' || outcome.sourceKind !== 'ordinary' || !(outcome.amount > 0)) return;
+  if (outcome?.kind !== 'damage' || !(outcome.amount > 0)) return;
+  if (outcome.sourceKind === 'area') {
+    // A slot may already contain a different life or be hidden by stage cleanup.
+    const area = boss.releasedAreas?.find(a=>a.areaId===outcome.areaId);
+    const clip = area?.hitSound;
+    if (clip && field.boss.templates[area.templateId].sounds[clip]) {
+      return play(hitKey({key:area.sourcePlacementId}),clip,area.areaId,combatGain(area.sourcePoint,listener));
+    }
+    return;
+  }
+  if (outcome.sourceKind !== 'ordinary') return;
   const mob = boss.mobs.find(m => m.key === outcome.sourceInstanceId);
   const clip = outcome.action.replace(/^attack/, 'CharDam');
   if (mob && field.boss.templates[mob.templateId].sounds[clip]) {

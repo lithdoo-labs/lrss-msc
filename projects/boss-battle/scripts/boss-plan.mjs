@@ -235,7 +235,8 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     if (capabilities) {
       assert.ok(['fixed','ground','fly'].includes(capabilities.motion),templateId+' invalid motion');
       if (capabilities.explosion) {
-        const {delayMs,range,threshold,proximity} = capabilities.explosion;
+        const {delayMs,range,threshold,proximity,hitSound} = capabilities.explosion;
+        if (hitSound !== undefined) assert.match(hitSound,/^CharDam[1-9]\d*$/,templateId+' invalid area cue');
         assert.ok(!capabilities.control && Number.isSafeInteger(delayMs) && delayMs>0 &&
           Number.isSafeInteger(threshold) && threshold>0 && range.lt.length===2 && range.rb.length===2 &&
           range.lt.every((v,i)=>Number.isFinite(v) && Number.isFinite(range.rb[i]) && v<range.rb[i]) &&

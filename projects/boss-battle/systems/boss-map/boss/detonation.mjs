@@ -8,6 +8,7 @@ export function armArea(state,m,index,field,reason) {
   const {worldX:x,worldY:y} = m;
   const serial = state.areaSerial = (state.areaSerial ?? 0)+1;
   const area = {reason,serial,areaId:m.key+':area'+serial,sceneEpoch:field.sceneEpoch,
+    ...(settings.hitSound && {hitSound:settings.hitSound}),
     sourcePlacementId:m.slotKey,sourceInstanceId:m.key,sourceOrder:index,generation:m.generation,
     sourcePoint:{worldX:x,worldY:y},at:state.time,due:state.time+delayMs,templateId:m.templateId,
     rect:{left:x+range.lt[0],right:x+range.rb[0],top:y+range.lt[1],bottom:y+range.rb[1]}};

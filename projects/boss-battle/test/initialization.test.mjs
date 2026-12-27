@@ -5035,3 +5035,18 @@ test('T27 source catalog covers markers and extra spell visuals even without any
   await assert.rejects(addEncounter(emptyTestArena(),event,[unit],[sequenceSlot(id,0)],{min:1,max:1},[],
     {catalog:sourceCatalog([unit]),first:id,levels}),/127\/1:affected.*unknown or mismatched image/);
 });
+
+test('T27 released area audio reflects the original placement and point even after reuse, missing cues are silent',()=>{
+  const area={areaId:'slot:life2:area3',sourcePlacementId:'slot',sourcePoint:{worldX:0,worldY:0},
+    templateId:'500',hitSound:'CharDam1'};
+  const boss={releasedAreas:[area],mobs:[{key:'slot:life3',templateId:'501',worldX:1000,worldY:0}]};
+  const outcome={kind:'damage',sourceKind:'area',amount:200,areaId:area.areaId};
+  const field={boss:{templates:{500:{sounds:{}}}}};
+  assert.equal(incomingSound(field,boss,outcome,area.sourcePoint),undefined);
+  field.boss.templates[500].sounds.CharDam1={};
+  const cue=incomingSound(field,boss,outcome,area.sourcePoint);
+  assert.equal(cue.targetKey,'audio:player:slot');
+  assert.ok(cue.data.eventId.endsWith(area.areaId));
+  assert.equal(cue.data.volume,1);
+  assert.equal(incomingSound(field,boss,{...outcome,kind:'miss',amount:0},area.sourcePoint),undefined);
+});

@@ -33,7 +33,7 @@ function harness(t, x = 520, adapt = value=>value) {
   const arrivals = t.mock.method(Handler.prototype, 'prepareArrival');
   const dispose = t.mock.method(Handler.prototype, 'close');
   let now = 0, world, scene, receive, viewport, binding, status, replacements = 0;
-  let failNext = null, pending;
+  let failNext = null, pending, rejectReplace=false, rejectIcon=false;
   t.mock.method(performance, 'now', () => now);
   t.mock.method(globalThis, 'setInterval', callback => { timers.add(callback); return callback; });
   t.mock.method(globalThis, 'clearInterval', id => timers.delete(id));
@@ -84,8 +84,18 @@ function harness(t, x = 520, adapt = value=>value) {
           if (next) binding = next;
         },
         patch() {},
-        emit(event) { events.push(event); },
-        replace(state) { scene = state.roots; replacements++; },
+        emit(event) {
+          if (rejectIcon && event.name==='settings.pickpocket') {
+            rejectIcon=false;
+            throw Error('icon failure');
+          }
+          events.push(event);
+        },
+        replace(state) {
+          if (rejectReplace) {rejectReplace=false;throw Error('scene rejected');}
+          scene = state.roots;
+          replacements++;
+        },
       };
       if (roots[0].key === source.targetKey) queueMicrotask(() => send(CHANNEL, 'settings.loaded', {values: {}}));
       else scene = roots;
@@ -177,6 +187,20 @@ function harness(t, x = 520, adapt = value=>value) {
       listeners: listeners.size, subscriptions: Number(!!receive), viewport: Number(!!viewport),
       domains: domains.filter(d => !d.closes).length, timers: timers.size,
     }),
+    redraw() {viewport();},
+    rejectReplace() {rejectReplace=true;},
+    rejectIcon() {rejectIcon=true;},
+    targetError() {
+      const initial = scene.find(r => r.tag === 'ms-viewport-frame').data.presentation;
+      publish('scene.presentation.request',{...initial,requestId:'new-target'});
+      status={...binding,connection:1,attempt:0,sequence:1,state:'loading'};
+      publish('scene.presentation',status);
+      publish('scene.presentation',{...status,sequence:2,state:'error'});
+    },
+    retryTarget() {
+      publish('scene.presentation',{...status,attempt:1,sequence:3,state:'loading'});
+      publish('scene.presentation',{...status,attempt:1,sequence:4,state:'ready'});
+    },
     delayRead(key) {
       pending = {key, started: Promise.withResolvers(), release: Promise.withResolvers()};
       return pending;
@@ -433,4 +457,94 @@ test('T06 accepted exit freezes before black and a failed read resumes without c
   assert.equal(h.state.boss.time,before.boss.time+20);
   await h.travel(2);
   assert.equal(h.state.boss,null);
+});
+
+function sequenceShip(value,key) {
+  if (key!=='map200090010') return value;
+  const slots=value.boss.slots.map((s,i)=>({...s,depthAnchor:{layer:5,platform:0},
+    capabilities:{initial:i===0,goal:i===0,motion:'fixed',damage:true,contact:false,cast:false,control:false}}));
+  return {...value,boss:{...value.boss,slots,event:{kind:'sequence',spawnMs:20,sequence:[slots[0].templateId]}}};
+}
+
+async function finalRetirement(h) {
+  for (let i=0;i<30;i++) h.advance(20);
+  await h.travel();
+  for (let i=0;i<25;i++) h.advance(20);
+  const {boss,root}=h.state;
+  const first=boss.mobs[0];
+  const body=root.children.find(n=>n.key===first.slotKey).children[0];
+  const duration=body.data.actions.die1.frames.reduce((ms,f)=>ms+f.durationMs,0);
+  Object.assign(first,{action:'die1',hp:0,elapsedMs:Math.ceil(duration/20)*20-20,frameIndex:0});
+  boss.phase='dying';
+  return boss.time;
+}
+
+for (const mode of ['read','reject','target','victory']) {
+  test('T27 final retirement freezes before cover and preserves scene ownership on '+mode,async t=>{
+    const h=harness(t,520,sequenceShip);
+    const warn=t.mock.method(console,'warn',()=>{});
+    await h.enter();
+    const time=await finalRetirement(h);
+    if (mode==='victory') h.advance(20);
+    const old=h.state;
+    if (mode==='read' || mode==='victory') h.failRead('bootstrap');
+    if (mode==='reject') h.rejectReplace();
+    h.press('up');
+    h.advance(160);
+    h.advance(40);
+    assert.equal(h.state,old);
+    h.redraw();
+    assert.deepEqual(h.state.boss,old.boss);
+    assert.equal(h.state.boss.phase,mode==='victory'?'victory':'dying');
+    h.advance(COVER_MS);
+    await delay(COVER_MS+80);
+    if (mode==='target') {
+      assert.equal(h.state.boss,null);
+      const market=h.state;
+      h.targetError();
+      h.advance(160);
+      assert.equal(h.state,market);
+      h.retryTarget();
+      h.advance(20);
+      assert.equal(h.state.boss,null);
+      assert.equal(h.state.movement.simulationTimeMs,market.movement.simulationTimeMs+20);
+      assert.equal(old.boss.phase,'dying');
+      assert.equal(warn.mock.callCount(),0);
+    } else {
+      assert.equal(warn.mock.callCount(),1);
+      assert.deepEqual(h.state.boss,old.boss);
+      h.advance(20);
+      assert.equal(h.state.boss.phase,'victory');
+      assert.equal(h.state.boss.victoryAt,time+20);
+      h.advance(160);
+      assert.equal(h.state.boss.time,time+20);
+      await h.travel(2);
+      assert.equal(h.state.boss,null);
+    }
+    await h.shutdown();
+  });
+}
+
+test('T27 icon notification failure is after market takeover and never repeats a combat tick',async t=>{
+  const h=harness(t,520,sequenceShip);
+  const warn=t.mock.method(console,'warn',()=>{});
+  const first=await h.enter();
+  const panel=await h.pause(first,MARKET);
+  await h.enter({...resume,settings:{values:{...panel.values,loadout:'chief-bandit'}}});
+  const time=await finalRetirement(h);
+  const previous=h.state;
+  previous.skills.pickpocketMs=5000;
+  h.rejectIcon();
+  await h.travel(2);
+  assert.equal(h.state.boss,null);
+  assert.equal(previous.boss.time,time);
+  assert.equal(previous.boss.phase,'dying');
+  assert.equal(warn.mock.callCount(),1);
+  assert.match(warn.mock.calls[0].arguments[0],/notification/);
+  assert.ok(!h.events.some(e=>e.name==='settings.retry'));
+  h.advance(20);
+  assert.equal(h.state.skills.pickpocketMs,4980);
+  assert.equal(h.events.filter(e=>e.name==='settings.pickpocket').length,1);
+  assert.equal(h.state.drops.items.length,0);
+  await h.shutdown();
 });
