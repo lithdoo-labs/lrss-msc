@@ -1,4 +1,5 @@
 import {installTravelSettings} from './settings-content.mjs';
+import {buildWorldMapContent} from './world-map-content.mjs';
 import {installAvatar} from './initial-avatar.mjs';
 import {compressFields} from './field-codec.mjs';
 import {registerAudio, verifyAudio} from './audio-content.mjs';
@@ -44,7 +45,7 @@ export function connectHubField(field,route,publishedMapIds){
  * where the content, the classic scripts and the production subsystem are read
  * from; the from-source pipeline passes its isolated source view.
  */
-export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-island-installation-bundle.json',base,gameRoot=process.cwd(),heliosRoot,avatar,formSkills,audio,compress=Boolean(audio),reportDir}={}){
+export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-island-installation-bundle.json',base,gameRoot=process.cwd(),heliosRoot,avatar,formSkills,worldMapSource,audio,compress=Boolean(audio),reportDir}={}){
   base??=await frozenBase();
   const root=resolve(gameRoot),read=path=>readFile(resolve(root,path));
   const admission=JSON.parse(await read('content/test-hub/admission.json'));
@@ -131,7 +132,11 @@ export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-isla
     registerAudio(payload.presentation);
     payload.content = [...content.values()].sort((a,b)=>a.namespace<b.namespace?-1:a.namespace>b.namespace?1:a.key<b.key?-1:a.key>b.key?1:0);
   }
-  if (formSkills) await installTravelSettings(payload, root, hub, formSkills, record);
+  if (formSkills) {
+    const worldMap = buildWorldMapContent(worldMapSource, fields);
+    if (reportDir) await writeFile(resolve(reportDir, 'world-map-destinations.json'), JSON.stringify(worldMap.report, null, 2));
+    await installTravelSettings(payload, root, hub, formSkills, record, worldMap);
+  }
   if (compress) {
     const stats = compressFields(payload.content, Boolean(audio),skillStamp);
     if (reportDir) await writeFile(resolve(reportDir,'field-codec-audit.json'),JSON.stringify(stats,null,2));

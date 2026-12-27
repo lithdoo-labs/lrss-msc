@@ -9,7 +9,7 @@ test('Start requires a down event, including the first press after closing the m
   assert.equal(input.start, false);
   input.state([], true);
   input.state(['start'], true);
-  input.press({button: 'start'}, true);
+  input.press({button: 'start', action: 'down'}, true);
   assert.equal(input.start, true);
   input.pause();
   input.state(['start', 'right'], true);
@@ -18,17 +18,17 @@ test('Start requires a down event, including the first press after closing the m
   input.state([], true);
   input.pause();
   input.state(['start'], true);
-  input.press({button: 'start'}, true);
+  input.press({button: 'start', action: 'down'}, true);
   assert.equal(input.start, true);
 });
 
 test('pending actions survive release until a tick, but cannot leak across transitions or pauses', () => {
   const input = createMapInput();
   const up = {button: 'up', action: 'down', repeat: false};
-  const attack = {button: 'rightBumper'};
+  const attack = {button: 'rightBumper', action: 'down'};
   for (const active of [false, true]) {
     input.state(['south', 'up', 'rightBumper', 'start'], active);
-    input.press({button: 'start'}, active);
+    input.press({button: 'start', action: 'down'}, active);
     input.press(up, active);
     input.press(attack, active, true);
     input.press(attack, active, true);
@@ -44,6 +44,26 @@ test('pending actions survive release until a tick, but cannot leak across trans
   assert.equal(input.jump, false);
   assert.equal(input.portal, null);
   assert.equal(input.start, false);
+});
+
+test('resume filters inherited movement, portal, skill and Start until a fresh edge', () => {
+  const input = createMapInput();
+  input.open();
+  assert.ok(input.launcher && input.start);
+  input.pause();
+  const down = ['right', 'up', 'south', 'rightBumper', 'start'];
+  input.state(down, true);
+  for (const button of down) input.press({button, action: 'down', repeat: true}, true, true);
+  assert.deepEqual(input.held, []);
+  assert.equal(input.jump || input.start || input.launcher || !!input.portal, false);
+  assert.deepEqual(input.presses, []);
+  input.press({button: 'south', action: 'down'}, true);
+  assert.deepEqual(input.held, ['south']);
+  assert.equal(input.jump, true);
+  input.state([], true);
+  input.state(['up'], true);
+  input.press({button: 'up', action: 'down'}, true);
+  assert.equal(input.portal.button, 'up');
 });
 
 const ship = '200090010', altar = '280030000';

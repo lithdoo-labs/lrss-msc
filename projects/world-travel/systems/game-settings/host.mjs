@@ -5,33 +5,48 @@ import {pickpocketStatus} from '../../../../src/presentation/settings/pickpocket
 
 const targetKey = 'settings-launcher';
 
-export function mountTravelSettings(scope, frame, handler, {mapId, canOpen, resetInput, loadoutFor, install}) {
+export function mountTravelSettings(scope, initialFrame, handler, {mapId, loadoutFor, install, requestMenu, signal}) {
   const restored = Promise.withResolvers();
-  const listener = scope.presentationEvents.createListener({frame, channels: [settings.channel]});
-  let state, paused = false, closed = false;
+  let binding;
+  let state, closed = false;
   const fallback = () => restored.resolve({});
   const timeout = setTimeout(fallback, 5000);
   function stopRestore() {
     clearTimeout(timeout);
-    frame.signal.removeEventListener('abort', fallback);
+    signal.removeEventListener('abort', fallback);
   }
-  frame.signal.addEventListener('abort', fallback, {once: true});
-  listener.on(settings.channel, ({name, source, data}) => {
-    if (source.subsystemKey !== 'adventure-map' || source.targetKey !== targetKey) return;
-    if (name === 'settings.loaded') restored.resolve(data.values);
-    if (name === 'settings.open') void open();
-  });
+  signal.addEventListener('abort', fallback, {once: true});
+
+  function bind(frame) {
+    if (closed || binding) throw new Error('Invalid settings binding');
+    const listener = scope.presentationEvents.createListener({frame, channels: [settings.channel]});
+    binding = listener;
+    listener.on(settings.channel, ({name, source, data}) => {
+      if (binding !== listener || frame.signal.aborted) return;
+      if (source.subsystemKey !== 'adventure-map' || source.targetKey !== targetKey) return;
+      if (name === 'settings.loaded' && !state) restored.resolve(data.values);
+      if (name === 'settings.open' && state) requestMenu('launcher');
+    });
+  }
+
+  function unbind() {
+    const previous = binding;
+    binding = null;
+    previous?.close();
+  }
 
   function close() {
+    if (closed) return;
     closed = true;
     stopRestore();
     fallback();
-    listener.close();
+    unbind();
     launcher?.close();
   }
 
   let launcher;
   try {
+    bind(initialFrame);
     launcher = scope.createRenderDomain({zIndex: 5, roots: [
       {key: targetKey, tag: settings.tag + '-launcher', attrs: {}, data: {}, children: []},
     ]});
@@ -55,38 +70,40 @@ export function mountTravelSettings(scope, frame, handler, {mapId, canOpen, rese
     state.arrived(MARKET);
   }
 
-  async function open() {
-    if (!state || closed || paused || frame.signal.aborted || !canOpen()) return;
-    paused = true;
-    resetInput();
-    try {
-      const params = state.panel(mapId());
-      const result = await frame.call('game-settings', {...params,
-        active: {...params.active, ...handler.avatar.configuration.attributes}});
-      if (closed || frame.signal.aborted) return;
-      if (result.type === 'failed') console.warn('Settings failed', result.error);
-      if (result.type !== 'completed') return;
-      state.remember(result.value);
-      if (Object.keys(state.saved).some(key => params.values[key] !== state.saved[key])) {
-        launcher.emit({targetKey, name: 'settings.persist', data: {values: state.saved}});
-      }
-      arrived();
-    } catch (error) {
-      if (!closed && !frame.signal.aborted) console.warn('Cannot apply settings', error);
-    } finally {
-      resetInput();
-      paused = false;
+  function snapshot() {
+    const params = state.panel(mapId());
+    return {...params, active: {...params.active, ...handler.avatar.configuration.attributes}};
+  }
+
+  function resume(frame) {
+    bind(frame);
+    const change = frame.params.settings;
+    if (change === undefined) return;
+    const values = change?.values;
+    if (!values || !settings.validSettings(values)) throw new TypeError('Invalid saved settings');
+    const changed = Object.keys(state.saved).some(key => values[key] !== state.saved[key]);
+    if (changed) {
+      state.remember(values);
+      launcher.emit({targetKey, name: 'settings.persist', data: {values: state.saved}});
+    }
+    // Retry a failed market installation on the next save, even if values match.
+    try { arrived(); }
+    catch (error) {
+      console.warn('Cannot apply settings', error);
+      launcher.emit({targetKey, name: 'settings.retry', data: {market: true}});
     }
   }
 
   return {
-    get paused() { return paused; },
     status:pickpocketStatus(launcher),
     async restore() {
       const values = await restored.promise;
       stopRestore();
-      if (!closed && !frame.signal.aborted) state = createSettings(values);
+      if (!closed && !signal.aborted) state = createSettings(values);
     },
-    arrived, open, close,
+    arrived, resume, close, unbind, snapshot,
+    travelFailed() {
+      if (!closed && binding) launcher.emit({targetKey, name: 'settings.travel-failed', data: {}});
+    },
   };
 }

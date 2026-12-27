@@ -19,7 +19,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
  * M87 package the hub was composed on (the frozen reviewed package by default,
  * or the package the from-source pipeline assembled in the same run).
  */
-export async function verifyInstalledHub({m10=0,stagingDir='dist/staging/adventure-island',gameRoot=process.cwd(),heliosRoot,base}={}){
+export async function verifyInstalledHub({m10=0,stagingDir='dist/staging/adventure-island',gameRoot=process.cwd(),heliosRoot,base,worldMapSource}={}){
   const root=resolve(gameRoot);
   const {bundle:payload,distribution}=await loadRelease({read:name=>readFile(join(stagingDir,name)),
     basePath:INSTALL_BASE_PATH,appId:'adventure-island',materialize:true});
@@ -32,9 +32,10 @@ export async function verifyInstalledHub({m10=0,stagingDir='dist/staging/adventu
   assert.equal(decode(payload.content.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='bootstrap')).mapId,'910000000');
   assert.equal(decode(payload.content.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map222000000')).mapId,'222000000');
   await assertInstallShell(stagingDir,payload);
-  if (JSON.parse(payload.gameEntryText).initial.input?.settings || m10 === 4) await verifyTravelSettings(payload, root);
+  const full = JSON.parse(payload.gameEntryText).initial.input?.settings || m10 === 4;
+  const worldMap = full ? await verifyTravelSettings(payload, root, worldMapSource) : undefined;
   const audio = await verifyAudio(payload, root);
-  const report={audio,...distribution,bundleId:payload.bundleId,sha256:sha(bytes),fileBytes:bytes.length,initialMapId:'910000000',classicArtifacts:payload.presentation.scripts.length,
+  const report={audio,worldMap,...distribution,bundleId:payload.bundleId,sha256:sha(bytes),fileBytes:bytes.length,initialMapId:'910000000',classicArtifacts:payload.presentation.scripts.length,
     workerSha256:sha(executable.source),...assertInstallationBudget(payload)};
   const flow=await verifyFlowFields(payload,{m10,heliosRoot,base,gameRoot:root});
   return {report,flow};

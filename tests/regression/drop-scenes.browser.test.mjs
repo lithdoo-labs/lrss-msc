@@ -90,6 +90,26 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
   await page.keyboard.up('v');
   assert.ok(await buff.isVisible());
   assert.ok(await buff.locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,32,32).data.some(v=>v)));
+  // A new map Frame must resume the same drops and timer without replaying menu input.
+  const travel = config.id === 'world-travel';
+  const pause = page.locator(travel ? 'wt-basic-menu' : menu);
+  await page.keyboard.press('Enter',{delay:45});
+  await pause.locator('dialog[open]').waitFor();
+  const remaining = await buff.locator('span').textContent();
+  await page.keyboard.down('c');
+  await page.keyboard.down('v');
+  try {
+    await page.waitForTimeout(1100);
+    assert.equal(await buff.locator('span').textContent(),remaining);
+    await page.keyboard.press(travel ? 'KeyX' : 'Enter',{delay:45});
+    await pause.waitFor({state:'detached'});
+    await buff.getByText(remaining,{exact:true}).waitFor({state:'detached',timeout:5000});
+    assert.ok(await buff.isVisible());
+    assert.equal(await page.evaluate(()=>window.drops().length),4);
+  } finally {
+    await page.keyboard.up('v');
+    await page.keyboard.up('c');
+  }
   await page.keyboard.press('c',{delay:60});
   await page.evaluate(()=>window.tapPad(3));
   await page.locator('ms-avatar[action=prone2]').waitFor({state:'attached'});

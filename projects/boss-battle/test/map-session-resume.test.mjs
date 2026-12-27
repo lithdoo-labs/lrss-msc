@@ -1,0 +1,367 @@
+import assert from 'node:assert/strict';
+import {getEventListeners} from 'node:events';
+import {readFile} from 'node:fs/promises';
+import {setImmediate as nextTurn, setTimeout as delay} from 'node:timers/promises';
+import test from 'node:test';
+import {createMapSession} from '../../shared/game-flow/map-session.mjs';
+import {nextCall} from '../../shared/game-flow/protocol.mjs';
+import {Handler} from '../../../src/simulation/orchestration/handler.mjs';
+import {COVER_MS} from '../../../src/presentation/components/ms-viewport/src/scene-presentation-contract.mjs';
+import {sha256} from '../scripts/content.mjs';
+import {routes} from '../systems/base/routes.mjs';
+import {createBossWorld} from '../systems/boss-map/game-session.mjs';
+import {requestedAction} from '../systems/boss-map/boss/core-action.mjs';
+import bossMap from '../systems/boss-map/subsystem.mjs';
+import {CHANNEL, MARKET} from '../systems/game-settings/settings.mjs';
+
+const records = new Map(), resources = new Map();
+const bundle = new URL('../dist/installation-bundle.json', import.meta.url);
+for (const entry of JSON.parse(await readFile(bundle)).content) {
+  const key = entry.namespace + '/' + entry.key;
+  const body = Buffer.from(entry.body, 'base64');
+  if (entry.kind === 'record') records.set(key, JSON.parse(body));
+  else resources.set(key, {contentVersion: 'sha256:' + sha256(body)});
+}
+const source = {subsystemKey: 'boss-map', targetKey: 'settings-launcher'};
+const initial = {key: 'initial'}, resume = {key: 'resume'};
+
+// Drive real player, travel, encounter and renderer protocols using the installed
+// content. Advance simulation time explicitly, including a long gap between Frames.
+function harness(t, x = 520) {
+  const listeners = new Set(), domains = [], timers = new Set(), events = [], reads = [];
+  const owner = new AbortController();
+  const arrivals = t.mock.method(Handler.prototype, 'prepareArrival');
+  const dispose = t.mock.method(Handler.prototype, 'close');
+  let now = 0, world, scene, receive, viewport, binding, status, replacements = 0;
+  let failNext = null, pending;
+  t.mock.method(performance, 'now', () => now);
+  t.mock.method(globalThis, 'setInterval', callback => { timers.add(callback); return callback; });
+  t.mock.method(globalThis, 'clearInterval', id => timers.delete(id));
+  function advance(ms) {
+    now += ms;
+    for (const timer of timers) timer();
+  }
+  function send(channel, name, data) {
+    for (const handlers of listeners) handlers.get(channel)?.({channel, name, data, source});
+  }
+  const scope = {
+    signal: owner.signal,
+    content: {
+      async record(db, namespace, key, {signal}) {
+        signal.throwIfAborted();
+        reads.push({key, signal});
+        if (failNext === key) { failNext = null; throw new Error('simulated read failure'); }
+        if (pending?.key === key) {
+          pending.started.resolve(signal);
+          await pending.release.promise;
+        }
+        const value = records.get(namespace + '/' + key);
+        if (key !== 'bootstrap') return {value};
+        return {value: {...value, player: {...value.player, worldX: x}}};
+      },
+      async resource(db, namespace, key) { return resources.get(namespace + '/' + key); },
+    },
+    viewport: {current: {width: 1000, height: 700}, subscribe(fn) {
+      assert.ok(!viewport, 'duplicate viewport subscription');
+      viewport = fn;
+      return () => { viewport = null; };
+    }},
+    events: {subscribe(channels, fn) {
+      assert.ok(!receive, 'duplicate scene subscription');
+      receive = fn;
+      return {close() { receive = null; }};
+    }},
+    presentationEvents: {createListener() {
+      const handlers = new Map();
+      listeners.add(handlers);
+      return {on: (name, fn) => handlers.set(name, fn), close: () => listeners.delete(handlers)};
+    }},
+    createRenderDomain({roots}) {
+      const domain = {
+        closes: 0, close() { domain.closes++; },
+        update({nodes}) {
+          const next = nodes.find(n => n.key === 'viewport:frame')?.data?.set?.presentation;
+          if (next) binding = next;
+        },
+        patch() {},
+        emit(event) { events.push(event); },
+        replace(state) { scene = state.roots; replacements++; },
+      };
+      if (roots[0].key === source.targetKey) queueMicrotask(() => send(CHANNEL, 'settings.loaded', {values: {}}));
+      else scene = roots;
+      domains.push(domain);
+      return domain;
+    },
+  };
+  const app = createMapSession(scope, async session => {
+    world = await createBossWorld(scope, session);
+    return world;
+  }, {invalidState: 'BOSS_BATTLE_MAP_INVALID_STATE', failureCode: 'BOSS_BATTLE_MAP_FAILED'});
+  t.after(() => app.shutdown());
+  function publish(type, data) {
+    receive({channel: 'adventure.scene', source: {subsystemKey: 'boss-map'}, type,
+      payload: {targetKey: 'viewport:frame', domainId: 'scene', data}});
+  }
+  function ready() {
+    const initial = scene.find(r => r.tag === 'ms-viewport-frame').data.presentation;
+    publish('scene.presentation.request', {...initial, requestId: 'test'});
+    assert.equal(binding.sceneEpoch, initial.sceneEpoch);
+    status = {...binding, connection: 1, attempt: 0, sequence: 1, state: 'loading'};
+    publish('scene.presentation', status);
+    publish('scene.presentation', {...status, sequence: 2, state: 'ready'});
+  }
+  function press(button) {
+    send('controls.state', 'input.state', {down: [button]});
+    send('controls.event', 'input.event', {action: 'down', button, repeat: false});
+    send('controls.state', 'input.state', {down: []});
+  }
+  function call(params) {
+    const controller = new AbortController();
+    const frame = {params, signal: controller.signal};
+    return {frame, outcome: app.frame(frame), abort: () => controller.abort()};
+  }
+  async function enter(params = initial) {
+    const run = call(params);
+    await nextTurn();
+    if (!timers.size) {
+      const early = await Promise.race([run.outcome, nextTurn('missing map timer')]);
+      assert.fail(JSON.stringify(early));
+    }
+    assert.equal(timers.size, 1);
+    assert.equal(listeners.size, 2);
+    if (params.key === 'initial') ready();
+    return run;
+  }
+  async function pause(run, mapId, shortcut = false) {
+    if (shortcut) send(CHANNEL, 'settings.open', {});
+    else press('start');
+    advance(4);
+    const result = await run.outcome;
+    assert.equal(result.type, 'completed', JSON.stringify(result.error));
+    assert.equal(result.value.context.mapId, mapId);
+    assert.equal(result.value.context.entry, shortcut ? 'launcher' : undefined);
+    const call = nextCall(routes, {subsystem: routes.map, params: run.frame.params}, result.value);
+    assert.equal(call.params.key, 'game-setting');
+    assert.equal(listeners.size, 0);
+    assert.equal(timers.size, 0);
+    assert.equal(getEventListeners(run.frame.signal, 'abort').length, 0);
+    run.abort();
+    assert.ok(reads.every(read => !read.signal.aborted));
+    advance(60000);
+    return call.params;
+  }
+  async function travel(expected = 1) {
+    press('up');
+    advance(4);
+    advance(COVER_MS);
+    await delay(COVER_MS + 40);
+    assert.equal(replacements, expected, JSON.stringify(world.state.movement));
+    if (expected) ready();
+  }
+  async function shutdown() {
+    await app.shutdown();
+    await app.failed();
+    assert.equal(timers.size, 0);
+    assert.equal(listeners.size, 0);
+    assert.equal(viewport, null);
+    assert.equal(receive, null);
+    assert.equal(dispose.mock.callCount(), 1);
+    assert.equal(domains.length, 2);
+    assert.ok(domains.every(d => d.closes === 1));
+    assert.ok(reads.every(read => read.signal.aborted));
+    assert.equal(getEventListeners(owner.signal, 'abort').length, 0);
+  }
+  return {enter, pause, press, advance, travel, shutdown, events, reads, call, owner,
+    counts: () => ({
+      consumers: [...listeners].filter(l => l.has('controls.event')).length,
+      listeners: listeners.size, subscriptions: Number(!!receive), viewport: Number(!!viewport),
+      domains: domains.filter(d => !d.closes).length, timers: timers.size,
+    }),
+    delayRead(key) {
+      pending = {key, started: Promise.withResolvers(), release: Promise.withResolvers()};
+      return pending;
+    },
+    acknowledge(targetKey, token) {
+      receive({channel: 'boss.action', source: {subsystemKey: 'boss-map'}, type: 'action.prepared',
+        payload: {targetKey, domainId: 'scene', data: {ready: true, token}}});
+    },
+    get state() { return world.state; }, get scene() { return scene; },
+    get arrivals() { return arrivals.mock.callCount(); }, failRead(key) { failNext = key; }};
+}
+
+for (const [x, mapId] of [[520, '200090010'], [673, '280030000']]) {
+  test('market → ' + mapId + ' keeps the live encounter across Start and launcher calls', {timeout: 15000}, async t => {
+    const h = harness(t, x);
+    const first = await h.enter();
+    for (let i = 0; i < 30; i++) h.advance(20);
+    const market = h.state;
+    await h.pause(first, MARKET);
+    const second = await h.enter(resume);
+    assert.equal(h.state, market);
+    assert.equal(h.arrivals, 1);
+    await h.travel();
+    for (let i = 0; i < 340; i++) h.advance(20);
+    const {boss, movement} = h.state, scene = h.scene;
+    assert.ok(boss.mobs.length && boss.mobs.some(m => m.hp > 0));
+    if (mapId === '280030000') {
+      assert.equal(boss.phase, 'arms');
+      assert.ok(scene.some(r => r.tag === 'bb-altar-status'));
+      assert.ok(scene.some(r => r.tag === 'bb-core-preload'));
+    }
+    const hp = boss.mobs.map(m => m.hp);
+    const panel = await h.pause(second, mapId, true);
+    const third = await h.enter({...resume, settings: {values: panel.values}});
+    assert.equal(h.state.movement, movement);
+    assert.equal(h.state.boss, boss);
+    assert.equal(h.scene, scene);
+    assert.equal(h.arrivals, 2);
+    assert.equal(h.events.filter(e => e.name === 'settings.persist').length, 0);
+    h.advance(20);
+    assert.equal(h.state.boss.time, boss.time + 20);
+    assert.equal(h.state.boss.phase, boss.phase);
+    assert.deepEqual(h.state.boss.mobs.map(m => m.hp), hp);
+    await h.pause(third, mapId);
+    await h.shutdown();
+  });
+}
+
+test('market outfit failure keeps the old actor and retries the same save without a second write', async t => {
+  const h = harness(t);
+  const start = await h.enter();
+  const original = h.state;
+  const panel = await h.pause(start, MARKET);
+  const values = {...panel.values, loadout: 'brawler', speed: 130};
+  h.failRead('brawler');
+  const warn = t.mock.method(console, 'warn', () => {});
+  const change = {...resume, settings: {values}};
+  const retry = await h.enter(change);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(h.state, original);
+  assert.ok(h.events.some(e => e.name === 'settings.retry'));
+  const pending = await h.pause(retry, MARKET);
+  assert.deepEqual(pending.values, values);
+  assert.deepEqual(pending.active, panel.active);
+  const applied = await h.enter(change);
+  assert.deepEqual((await h.pause(applied, MARKET)).active, values);
+  assert.equal(h.events.filter(e => e.name === 'settings.persist').length, 1);
+  await h.shutdown();
+});
+
+test('invalid entry, duplicate resume and malformed saves cannot create a second world', async t => {
+  const app = bossMap({});
+  for (const params of [null, resume, {key: 'game-setting'},
+    {key: 'initial', travel: {regionId: 'WorldMap020', spotId: '0'}}]) {
+    const result = await app.frame({params, signal: new AbortController().signal});
+    assert.equal(result.error.code, 'BOSS_BATTLE_MAP_INVALID_STATE');
+  }
+  const h = harness(t);
+  const run = await h.enter();
+  for (const params of [initial, resume]) {
+    assert.equal((await h.call(params).outcome).error.code, 'BOSS_BATTLE_MAP_INVALID_STATE');
+  }
+  await h.pause(run, MARKET);
+  const result = await h.call({...resume, settings: {values: {speed: 120}}}).outcome;
+  assert.equal(result.error.code, 'BOSS_BATTLE_MAP_FAILED');
+  assert.equal(h.events.length, 0);
+  await h.shutdown();
+});
+
+test('a failed trip after resume uncovers the market and a new Up press retries the same portal', async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  for (let i = 0; i < 30; i++) h.advance(20);
+  await h.pause(first, MARKET);
+  const run = await h.enter(resume);
+  const original = h.scene;
+  const warn = t.mock.method(console, 'warn', () => {});
+  h.failRead('map200090010');
+  await h.travel(0);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(h.scene, original);
+  assert.equal(h.arrivals, 1);
+  await h.travel();
+  assert.equal(h.arrivals, 2);
+  assert.equal(h.reads.filter(r => r.key === 'map200090010').length, 2);
+  await h.pause(run, '200090010');
+  h.owner.abort();
+  await h.shutdown();
+});
+
+test('aborting the active resume releases the player and its subscriptions exactly once', async t => {
+  const h = harness(t);
+  await h.pause(await h.enter(), MARKET);
+  const run = await h.enter(resume);
+  run.abort();
+  assert.deepEqual(await run.outcome, {type: 'cancelled'});
+  await h.shutdown();
+});
+
+test('a Zakum core prefetch acknowledged while paused authorizes the pending cast on resume', async t => {
+  const h = harness(t, 673);
+  const run = await h.enter();
+  for (let i = 0; i < 30; i++) h.advance(20);
+  await h.travel();
+  for (let i = 0; i < 340; i++) h.advance(20);
+  // Seed a wounded first core at its wind-up boundary, as in the combat fixtures.
+  const boss = h.state.boss;
+  Object.assign(boss, {stage: 1, phase: 'core'});
+  for (const arm of boss.mobs.slice(0, 8)) Object.assign(arm, {hp: 0, retired: true});
+  const core = boss.mobs[8];
+  Object.assign(core, {locked: false, hp: 1000, mp: 30000, readyAt: 0, planned: 'attack2'});
+  const plan = records.get('struct.BossBattleField/map280030000').boss;
+  const {token} = requestedAction(plan, boss);
+  const target = h.scene.find(r => r.tag === 'bb-core-preload');
+  await h.pause(run, '280030000');
+  h.acknowledge(target.key, token);
+  assert.equal(h.state.boss, boss);
+  await h.enter(resume);
+  h.advance(20);
+  assert.equal(h.state.boss.time, boss.time + 20);
+  assert.equal(h.state.boss.stage, 1);
+  assert.equal(h.state.boss.mobs[8].hp, 1000);
+  assert.equal(h.state.boss.mobs[8].action, 'attack2');
+  assert.equal(h.state.boss.mobs[8].castSerial, core.castSerial + 1);
+  await h.shutdown();
+});
+
+test('session shutdown cancels a post-resume portal read and ignores a late result', {timeout: 5000}, async t => {
+  const h = harness(t);
+  const first = await h.enter();
+  for (let i = 0; i < 30; i++) h.advance(20);
+  await h.pause(first, MARKET);
+  const run = await h.enter(resume);
+  const original = h.scene;
+  const pending = h.delayRead('map200090010');
+  h.press('up');
+  h.advance(4);
+  h.advance(COVER_MS);
+  const signal = await pending.started.promise;
+  assert.equal(signal.aborted, false);
+  h.owner.abort();
+  assert.deepEqual(await run.outcome, {type: 'cancelled'});
+  assert.equal(signal.aborted, true);
+  pending.release.resolve();
+  await nextTurn();
+  assert.equal(h.scene, original);
+  assert.equal(h.arrivals, 1);
+  await h.shutdown();
+});
+
+test('100 Battle resumes keep one map input and a fixed set of subscriptions and domains', async t => {
+  const h = harness(t);
+  let run = await h.enter();
+  const first = h.counts();
+  assert.equal(first.consumers, 1);
+  for (let i = 0; i < 100; i++) {
+    h.advance(20);
+    const before = h.state;
+    const {values} = await h.pause(run, MARKET);
+    run = await h.enter({...resume, settings: {values}});
+    assert.equal(h.state, before);
+    assert.deepEqual(h.counts(), first);
+  }
+  t.diagnostic(JSON.stringify({first, last: h.counts()}));
+  await h.pause(run, MARKET);
+  await h.shutdown();
+  assert.ok(Object.values(h.counts()).every(n => n === 0));
+});

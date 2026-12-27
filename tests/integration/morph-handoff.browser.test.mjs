@@ -25,6 +25,10 @@ for (const boss of [true, false]) {
         .waitFor({state:'attached', timeout:12000});
       const equip = async (action, direction = 'next') => {
         await page.keyboard.press('Enter', {delay:40});
+        if (!boss) {
+          await page.locator('wt-basic-menu dialog[open]').waitFor({timeout:8000});
+          await page.keyboard.press('KeyZ', {delay:40});
+        }
         const panel = page.locator(boss ? 'bb-settings' : 'wt-settings');
         await panel.locator('.selected .' + direction).click({timeout:8000});
         await page.keyboard.press('Enter', {delay:40});

@@ -1,11 +1,7 @@
 import {defineSubsystem} from '@loomrealm/subsystem';
+import {runGameFlow} from '../../../shared/game-flow/base.mjs';
+import {routes} from './routes.mjs';
 
 export default defineSubsystem(scope => ({
-  async frame(frame) {
-    const controls = scope.createRenderDomain({zIndex: 0, roots: [
-      {key: 'game-controls-input', tag: 'game-controls-input', attrs: {'initial-gamepad-press': 'emit'}, data: {}, children: []},
-    ]});
-    try { return await frame.call('boss-map', frame.params); }
-    finally { controls.close(); }
-  },
+  frame: frame => runGameFlow(scope, frame, routes),
 }));

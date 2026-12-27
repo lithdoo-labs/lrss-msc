@@ -4,6 +4,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {sha256Hex} from '../../src/content/identity/hash.mjs';
+import {sourceViewStamp} from '../../projects/world-travel/scripts/source-build/source-view.mjs';
+import {collectSharedSources} from '../../projects/world-travel/scripts/source-build/shared-sources.mjs';
 import {exportProductInput} from '../../projects/world-travel/scripts/source-build/product-input.mjs';
 import {readProductInput} from '../../projects/boss-battle/scripts/product-input.mjs';
 import {adoptField, projectRoot, sourceRoot as gameRoot} from '../../projects/boss-battle/scripts/content.mjs';
@@ -120,4 +122,29 @@ test('a declared relative directory cannot redirect the payload outside the prod
   await symlink(outside, join(options.productRoot, 'alias'), 'junction');
   report.steps.product.payloadPath = 'alias/payload.json';
   await assert.rejects(read(), /outside World Travel/);
+});
+
+test('WT isolated source stamp includes each shared game-flow module', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'flow-input-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const game = join(root, 'projects/world-travel');
+  const shared = 'projects/shared/game-flow';
+  for (const name of ['msc', 'src/simulation', 'src/presentation', 'src/content', shared]) {
+    await mkdir(join(root, name), {recursive: true});
+  }
+  const modules = ['base.mjs', 'protocol.mjs', 'session-input.mjs'];
+  for (const name of modules) await writeFile(join(root, shared, name), 'export const revision = 1;\r\n');
+  async function stamp() {
+    const files = new Map();
+    await collectSharedSources(game, files);
+    assert.deepEqual([...files.keys()], modules.map(name => '../../' + shared + '/' + name));
+    return sourceViewStamp(files, new Map());
+  }
+  let before = await stamp();
+  for (const name of modules) {
+    await writeFile(join(root, shared, name), 'export const revision = 2;\n');
+    const after = await stamp();
+    assert.notEqual(after, before, name);
+    before = after;
+  }
 });

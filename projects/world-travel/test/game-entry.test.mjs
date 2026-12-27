@@ -508,7 +508,7 @@ test("the root shims and the raw sources must never be published as PWA executab
   // self-contained esbuild bundle built by scripts/pwa/build-installation-bundle.mjs
   // (its dependency-free graph is pinned by test/pwa-bundle.test.mjs).
   for (const [sourcePath, allowedEdges] of [
-    ["systems/base/subsystem.mjs", ["@loomrealm/subsystem"]],
+    ["systems/base/subsystem.mjs", ["@loomrealm/subsystem", "./routes.mjs", "../../../shared/game-flow/base.mjs"]],
     [
       "systems/adventure-map/subsystem.mjs",
       [
@@ -535,6 +535,9 @@ test("the root shims and the raw sources must never be published as PWA executab
         "./avatar/avatar-execution-writes.mjs",
         "./avatar/avatar-skill-admission.mjs",
         "../game-settings/host.mjs",
+        "../game-settings/settings.mjs",
+        "./game-session.mjs",
+        "../../../shared/game-flow/session-input.mjs",
         "./avatar/body-carrier.mjs",
         "./avatar/form-skills.mjs",
         "./avatar/avatar-locomotion.mjs",
@@ -569,6 +572,7 @@ test("the root shims and the raw sources must never be published as PWA executab
         "./portal/host/portal-runtime-bridge.mjs",
         "./portal/host/portal-preparation.mjs",
         "./portal/logic/portal-trigger.mjs",
+        "./portal/logic/world-map-travel.mjs",
         "./map/prepare-field-content.mjs",
         "./presentation/render-attribute.mjs",
         "./presentation/scene-presentation-gate.mjs",

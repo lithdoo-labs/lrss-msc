@@ -3,6 +3,10 @@ import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-
 import {projectDrops, dropVolume} from '../../../../src/presentation/projection/field-drops.mjs';
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {summonTrack, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
+import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
+import {createGameSession} from './game-session.mjs';
+import {worldMapCandidate} from './portal/logic/world-map-travel.mjs';
+import {createSettings} from '../game-settings/settings.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
 import {bindAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
@@ -160,55 +164,36 @@ function contentErrorCode(cause) {
   return null;
 }
 
-function createAbortWait(signal) {
-  let onAbort = null;
-  const promise = new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve(true);
-      return;
-    }
-    onAbort = () => resolve(true);
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-  return {
-    promise,
-    dispose() {
-      if (onAbort !== null) {
-        signal.removeEventListener("abort", onAbort);
-        onAbort = null;
-      }
-    },
-  };
-}
+export default defineSubsystem(scope => {
+  return createGameSession(scope, initializeWorld);
 
-export default defineSubsystem((scope) => ({
-  async frame(frame) {
+  // Only attach/detach own Frame resources. All other closures live until close().
+  async function initializeWorld(session) {
+    const {signal} = session;
+    const params = session.frame.params;
+    const resumable = params?.key === 'initial';
     let bootstrap;
     try {
-      bootstrap = await scope.content.record(ADVENTURE_DATABASE_PATH, FIELD_PLAN_NAMESPACE, FIELD_PLAN_KEY, { signal: frame.signal });
+      bootstrap = await scope.content.record(ADVENTURE_DATABASE_PATH, FIELD_PLAN_NAMESPACE, FIELD_PLAN_KEY, {signal});
     } catch (cause) {
       const code = contentErrorCode(cause);
-      if (frame.signal.aborted || code === "CONTENT_CANCELLED") return cancelled();
+      if (signal.aborted || code === "CONTENT_CANCELLED") return cancelled();
       if (code !== null) {
         return failed({ code: ADVENTURE_FAILURE_CODES.fieldContentUnavailable, message: failureMessage(code, cause) });
       }
       return failed({ code: ADVENTURE_FAILURE_CODES.initFailed, message: failureMessage("field plan record read failed", cause) });
     }
-    if (frame.signal.aborted) return cancelled();
+    if (signal.aborted) return cancelled();
 
     let closed = false;
     let fatalCode = null;
-    let fatalCause;
-    let resolveFatal = null;
-    const fatalPromise = new Promise((resolve) => { resolveFatal = resolve; });
     const applySafely = (work, code = ADVENTURE_FAILURE_CODES.inputProjectionFailed) => {
       if (closed || fatalCode !== null) return;
       try {
         work();
       } catch (cause) {
         fatalCode = code;
-        fatalCause = cause;
-        resolveFatal();
+        session.fail({code, message: failureMessage(code, cause)});
       }
     };
 
@@ -265,30 +250,41 @@ export default defineSubsystem((scope) => ({
     let logicalViewport = logicalViewportFromScreen(scope.viewport.current);
     let closeResolutionEvents = () => {};
 
-    const abortWait = createAbortWait(frame.signal);
+    let initialized = false;
+
+    function resetInput() {
+      heldButtons = [];
+      repeatButton = repeatBody = null;
+      movementIntent = movementIntentFromHeld([]);
+      jumpLatch = false;
+      pickupPressed = northPressed = false;
+      simAccumulatorMs = 0;
+      wallClockLast = performance.now();
+    }
+
+    const canPause = () => session.running && !closed && !fatalCode && transition.playable;
+    function requestMenu(entry) {
+      if (!canPause()) return;
+      applySafely(() => {
+        const mapId = activePlan.mapId;
+        const settings = menu?.snapshot() ?? createSettings({}).panel(mapId);
+        session.pause({mapId, settings, ...(entry ? {entry} : {})});
+      });
+    }
 
     try {
-      if (frame.params?.settings === true) {
-        menu = mountTravelSettings(scope, frame, lrss, {
+      if (resumable && params.settings === true) {
+        menu = mountTravelSettings(scope, session.frame, lrss, {
           mapId: () => activePlan.mapId,
           loadoutFor: id => loadouts[id], install: role => installLoadout(role),
-          canOpen: () => !closed && !fatalCode && transition.playable,
-          resetInput() {
-            heldButtons = [];
-            repeatButton = repeatBody = null;
-            movementIntent = movementIntentFromHeld([]);
-            jumpLatch = false;
-            pickupPressed = northPressed = false;
-            simAccumulatorMs = 0;
-            wallClockLast = performance.now();
-          },
+          signal, requestMenu,
         });
         await menu.restore();
-        if (frame.signal.aborted) return cancelled();
+        if (signal.aborted) return cancelled();
       }
-      const audioPlan = bootstrap.value?.audio ? await readAudioPlan(scope.content, frame.signal) : null;
-      if (frame.signal.aborted) return cancelled();
-      const portalBootstrap = bootstrapPortalState(await prepareAdventureField(await unpackField(bootstrap.value, frame.signal),scope.content,frame.signal));
+      const audioPlan = bootstrap.value?.audio ? await readAudioPlan(scope.content, signal) : null;
+      if (signal.aborted) return cancelled();
+      const portalBootstrap = bootstrapPortalState(await prepareAdventureField(await unpackField(bootstrap.value, signal),scope.content,signal));
       activePlan = portalBootstrap.activePlan;
       portalIndex = portalBootstrap.portalIndex;
       sceneEpoch = portalBootstrap.sceneEpoch;
@@ -303,7 +299,7 @@ export default defineSubsystem((scope) => ({
       footholdCollisionPlan = validateFootholdCollisionPlan(activePlan.footholdCollisionPlan);
       ropeCollisionPlan = validateRopeCollisionPlan(activePlan.ropeCollisionPlan);
       movementConfig = validateMovementConfig(activePlan.movementConfig);
-      if (frame.signal.aborted) return cancelled();
+      if (signal.aborted) return cancelled();
 
       lrss.movement = lrss.createMovement({
         mapEnvironment: activePlan.mapEnvironment,
@@ -333,7 +329,7 @@ export default defineSubsystem((scope) => ({
       let renderRoot = projectInitialMovementRoot(projection.root, fieldState, cam0);
       let initialMapCandidate = null;
       if (activePlan.mobPlan) {
-        lrss.maps = createMapSession(frame.params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG, { reuseCombatFrames: true });
+        lrss.maps = createMapSession(params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG, { reuseCombatFrames: true });
         const skillSeed = activePlan.mobPlan.formatVersion === 5 ? await lrss.maps.prepareSkillSeed(activePlan.mobPlan) : undefined;
         initialMapCandidate = lrss.maps.prepare(activePlan, renderRoot, fieldState.player, sceneEpoch, performance.now(), undefined,
           hasOrdinaryCombat(activePlan.mobPlan) ? {playerId:PLAYER_WORLD_ITEM_KEY,playerSessionToken,sceneEpoch,contextRevision:0}:undefined, skillSeed);
@@ -349,18 +345,18 @@ export default defineSubsystem((scope) => ({
       presentation.activeBody = { kind: "avatar", morphId: null, key: avatarNode?.key ?? PLAYER_AVATAR_KEY };
       if (typeof (scope.content ?? scope).group === "function") {
         try {
-          skillPlan = await loadSkillPresentationPlan(scope.content ?? scope, frame.signal, { includeDamageGlyphs: true });
+          skillPlan = await loadSkillPresentationPlan(scope.content ?? scope, signal, { includeDamageGlyphs: true });
         } catch (error) {
-          if (frame.signal.aborted) return cancelled();
+          if (signal.aborted) return cancelled();
           throw error;
         }
       }
       if (bootstrap.value?.skillStamp) {
-        skillPlan = await loadFormPlan(scope.content ?? scope,frame.signal,bootstrap.value.skillStamp,avatarTemplate,skillPlan);
+        skillPlan = await loadFormPlan(scope.content ?? scope,signal,bootstrap.value.skillStamp,avatarTemplate,skillPlan);
         if (menu) {
-          loadouts = await loadTravelLoadouts(scope.content ?? scope, frame.signal, avatarTemplate, skillPlan);
+          loadouts = await loadTravelLoadouts(scope.content ?? scope, signal, avatarTemplate, skillPlan);
           skillPlan = loadouts.brawler.plan;
-          dropPlan = (await scope.content.record('adventure','struct.AdventureDropPlan','default',{signal:frame.signal})).value;
+          dropPlan = (await scope.content.record('adventure','struct.AdventureDropPlan','default',{signal})).value;
         }
       }
       drops = enterDropField(dropPlan,activePlan.mapId,footholdCollisionPlan.segments);
@@ -374,10 +370,10 @@ export default defineSubsystem((scope) => ({
       numberProjection = createDamageNumberProjection(skillPlan.damageGlyphs);
       if (initialMapCandidate) {
         const playerFormat=activePlan.mobPlan.ordinaryPolicy?.playerAttackContentFormat ?? 1;
-        attackContent = await loadPlayerAttackContentPlan(scope.content ?? scope, frame.signal, playerFormat,activePlan.mobPlan);
+        attackContent = await loadPlayerAttackContentPlan(scope.content ?? scope, signal, playerFormat,activePlan.mobPlan);
         attackContent = withFormAttacks(attackContent,skillPlan);
         if(hasOrdinaryCombat(activePlan.mobPlan)){
-          ordinaryPlan=await loadMobOrdinaryAttackPlan(scope.content??scope,frame.signal);
+          ordinaryPlan=await loadMobOrdinaryAttackPlan(scope.content??scope,signal);
           if(ordinaryPlan.compatibilityStamp!==activePlan.mobPlan.ordinaryContentStamp)throw new TypeError('foreign ordinary content stamp');
           contactRuntime.close();
           lrss.combat=createMapCombatRuntime(lrss.maps,initialMapCandidate.next.runtime,{contentPlan:attackContent,eventSequence});
@@ -395,6 +391,7 @@ export default defineSubsystem((scope) => ({
       sceneListener.closed.then(({reason})=>{
         if(reason!=='closed')applySafely(()=>{sceneGate.close();throw new Error(`scene subscription closed: ${reason}`);},ADVENTURE_FAILURE_CODES.viewportProjectionFailed);
       });
+      if (signal.aborted) return cancelled();
       const initialSceneBinding = sceneGate.prepare(renderRoot.key,sceneEpoch);
       sceneGate.commit(initialSceneBinding);
 
@@ -426,16 +423,18 @@ export default defineSubsystem((scope) => ({
 
       if (initialMapCandidate) lrss.maps.publish(initialMapCandidate, () => {});
       initialArrival.install();
-      if(lrss.maps?.active.npc)npcFrameOwners.set(frame,lrss.maps);
-      frameSnapshots.set(frame, () => {
+      const snapshot = () => {
         const feedback = attackOwner?.feedback;
         return structuredClone({
           player: fieldState.player, cameraX, cameraY, movement: lrss.movement,
           contact: contactRuntime.state, context: lrss.combat?.context, eventSequence,
           numbers: feedback?.numbers, markers: feedback?.markers, hits: feedback?.hits,
           ordinary: lrss.combat?.ordinary,
+          mapId: activePlan.mapId, sceneEpoch, playerSessionToken, transportMs,
+          elapsedMs: presentation.elapsedMs, reuse: presentation.reuseDeadlineBySkill,
+          effects: presentation.effects.map(({key, elapsedMs, durationMs}) => ({key, elapsedMs, durationMs})),
         });
-      });
+      };
 
       const adoptLogicalViewport = size => {
         if (!size || (size.width === logicalViewport?.width && size.height === logicalViewport?.height)) return;
@@ -883,7 +882,8 @@ export default defineSubsystem((scope) => ({
         return prepareCrossMap(decision);
       };
       const prepareCrossMap = createPortalPreparation({
-        lifetime: lrss.transfers, scope, domain, transition, signal: frame.signal, bootstrapMapId: bootstrap.value.mapId,
+        travelFailed: () => menu?.travelFailed(),
+        lifetime: lrss.transfers, scope, domain, transition, signal, bootstrapMapId: bootstrap.value.mapId,
         get transportMs() { return transportMs; },
         get fieldState() { return fieldState; }, set fieldState(value) { fieldState = value; },
         get activePlan() { return activePlan; }, get sceneEpoch() { return sceneEpoch; },
@@ -928,7 +928,7 @@ export default defineSubsystem((scope) => ({
       };
 
       const onWallClock = () => {
-        if (closed || menu?.paused || fatalCode !== null) return;
+        if (!session.running || closed || fatalCode !== null) return;
         const now = performance.now();
         const elapsed = wallClockLast === null ? WALL_CLOCK_POLL_MS : Math.max(0, now - wallClockLast);
         wallClockLast = now;
@@ -938,9 +938,6 @@ export default defineSubsystem((scope) => ({
           lrss.maps?.cleanup(now);
         }, ADVENTURE_FAILURE_CODES.simulationFailed);
       };
-
-      wallClockLast = performance.now();
-      wallClockHandle = globalThis.setInterval(onWallClock, WALL_CLOCK_POLL_MS);
 
       unsubscribeViewport = scope.viewport.subscribe(
         () => applySafely(
@@ -968,6 +965,7 @@ export default defineSubsystem((scope) => ({
         ),
       );
       closeResolutionEvents = () => resolutionSubscription?.close?.();
+      if (signal.aborted) return cancelled();
 
       const skillAdmissionHost={
         onWallClock,publishPresentation,transition,
@@ -1042,109 +1040,154 @@ export default defineSubsystem((scope) => ({
       };
       const admitAvatarSkill=createAvatarSkillAdmission(skillAdmissionHost);
 
-      consumer = createControlsConsumer(scope.presentationEvents, frame, {
-        onState(state) {
-          if (menu?.paused) return;
-          applySafely(() => {
-            const down = Array.isArray(state?.down) ? state.down : [];
-            heldButtons = [...down];
-            if (!heldButtons.includes(repeatButton)) repeatButton = null;
-            const nextIntent = movementIntentFromHeldForState(down);
-            if (transition.playable && nextIntent.jump && !movementIntent.jump && !lrss.combat?.stun) jumpLatch = true;
-            movementIntent = nextIntent;
-          });
-        },
-        onEvent(event) {
-          if (menu?.paused) return;
-          if (menu && event.button === 'start' && event.action === 'down' && !event.repeat) {
-            void menu.open();
-            return;
+      // The map is still bound but paused during this read. The session runs
+      // the returned command once, before the first simulation or input.
+      async function bindTravel(frame) {
+        const source = activePlan;
+        let candidate;
+        try {
+          const record = await scope.content.record(ADVENTURE_DATABASE_PATH,
+            'struct.AdventureWorldMapPlan', 'default', {signal});
+          candidate = worldMapCandidate(record.value, frame.params.travel, source.mapId);
+        } catch (error) {
+          if (!signal.aborted) console.warn('World map destination unavailable', error);
+        }
+        return () => {
+          wallClockLast = performance.now();
+          if (session.frame !== frame || !session.running || signal.aborted) return;
+          if (candidate && activePlan === source && transition.playable && sceneGate.ready &&
+              !closed && fatalCode === null && fieldState.portalTravel?.phase !== 'preparing') {
+            const decision = evaluatePortalCandidate({activePlan, fieldState, candidate});
+            if (decision.type === 'cross-map') {
+              startCrossMapPortalPrepare(decision);
+              return;
+            }
           }
-          applySafely(() => {
-            if (skillPlan?.forms?.super && (event.button === 'east' || event.button === 'north')
-              && heldButtons.includes('east') && heldButtons.includes('north')) return;
-            if (!transition.playable) return;
-            if (skillPlan?.pickpocket && event.button === 'north') {
-              if (event.action === 'down' && !event.repeat && sceneGate.ready && !presentation.activeCast &&
-                  fieldState.portalTravel?.phase !== 'preparing' && !lrss.combat?.stun && !lrss.combat?.seal) {
-                repeatButton = null;
-                northPressed = true;
+          menu?.travelFailed();
+        };
+      }
+
+      function attach(frame, resume) {
+        if (resume) {
+          if (!menu && frame.params.settings !== undefined) throw new TypeError('Settings unavailable');
+          menu?.resume(frame);
+        }
+        if (lrss.maps?.active.npc) npcFrameOwners.set(frame, lrss.maps);
+        frameSnapshots.set(frame, snapshot);
+        resetInput();
+        wallClockHandle = globalThis.setInterval(onWallClock, WALL_CLOCK_POLL_MS);
+        const acceptsInput = () => session.running && session.frame === frame;
+        const input = createSessionInput(resume, down => {
+          heldButtons = down;
+          if (!heldButtons.includes(repeatButton)) repeatButton = null;
+          const nextIntent = movementIntentFromHeldForState(down);
+          if (transition.playable && nextIntent.jump && !movementIntent.jump && !lrss.combat?.stun) jumpLatch = true;
+          movementIntent = nextIntent;
+        });
+        consumer = createControlsConsumer(scope.presentationEvents, frame, {
+          onState(state) {
+            if (acceptsInput()) applySafely(() => input.state(state.down));
+          },
+          onEvent(event) {
+            if (!acceptsInput() || !input.accept(event)) return;
+            if (event.button === 'start') {
+              if (resumable && event.action === 'down' && !event.repeat) requestMenu();
+              return;
+            }
+            applySafely(() => {
+              if (skillPlan?.forms?.super && (event.button === 'east' || event.button === 'north')
+                && heldButtons.includes('east') && heldButtons.includes('north')) return;
+              if (!transition.playable) return;
+              if (skillPlan?.pickpocket && event.button === 'north') {
+                if (event.action === 'down' && !event.repeat && sceneGate.ready && !presentation.activeCast &&
+                    fieldState.portalTravel?.phase !== 'preparing' && !lrss.combat?.stun && !lrss.combat?.seal) {
+                  repeatButton = null;
+                  northPressed = true;
+                }
+                return;
               }
-              return;
-            }
-            // Only the full Travel configuration reserves West. Older form fixtures own this key.
-            if (dropPlan && event.button === 'west') {
-              if (event.action === 'down' && !event.repeat && sceneGate.ready && fieldState.portalTravel?.phase !== 'preparing')
-                pickupPressed = true;
-              return;
-            }
-            if (admitAvatarSkill(event)) {
-              if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
-                repeatBody = presentation.activeBody.key;
-                repeatButton = repeatAttack(null,[event.button],heldButtons,
-                  key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key)));
+              // Only the full Travel configuration reserves West. Older form fixtures own this key.
+              if (dropPlan && event.button === 'west') {
+                if (event.action === 'down' && !event.repeat && sceneGate.ready && fieldState.portalTravel?.phase !== 'preparing')
+                  pickupPressed = true;
+                return;
               }
-              return;
-            }
-            if (presentation.activeCast) return;
-            const upEdge = controlsUpEdgeFromEvent(event);
-            if (upEdge && skillPlan?.teleport && heldButtons.includes('east')) return;
-            const portalConsumed = tryPortalTravel(upEdge);
-            if (portalConsumed) {
-              jumpLatch = false;
-              movementIntent = movementIntentAfterPortal(heldButtons, true);
-              return;
-            }
-            if (upEdge) {
-              if (lrss.movement.mode === "climb") {
-                // Up is the climb axis while attached. The state publication
-                // already carries it; do not reinterpret the matching event
-                // as the jump edge and detach from the rope.
+              if (admitAvatarSkill(event)) {
+                if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
+                  repeatBody = presentation.activeBody.key;
+                  repeatButton = repeatAttack(null,[event.button],heldButtons,
+                    key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key)));
+                }
+                return;
+              }
+              if (presentation.activeCast) return;
+              const upEdge = controlsUpEdgeFromEvent(event);
+              if (upEdge && skillPlan?.teleport && heldButtons.includes('east')) return;
+              const portalConsumed = tryPortalTravel(upEdge);
+              if (portalConsumed) {
                 jumpLatch = false;
+                movementIntent = movementIntentAfterPortal(heldButtons, true);
+                return;
               }
-              // Up travels or grabs a rope. It is not the jump button.
-              movementIntent = movementIntentFromHeldForState(heldButtons);
-            }
-          });
-        },
-      });
+              if (upEdge) {
+                if (lrss.movement.mode === "climb") {
+                  // Up is the climb axis while attached. The state publication
+                  // already carries it; do not reinterpret the matching event
+                  // as the jump edge and detach from the rope.
+                  jumpLatch = false;
+                }
+                // Up travels or grabs a rope. It is not the jump button.
+                movementIntent = movementIntentFromHeldForState(heldButtons);
+              }
+            });
+          },
+        });
+        if (resume && frame.params.travel) return bindTravel(frame);
+      }
+
+      function detach(frame) {
+        frameSnapshots.delete(frame);
+        npcFrameOwners.delete(frame);
+        consumer?.close();
+        consumer = null;
+        menu?.unbind();
+        if (wallClockHandle !== null) globalThis.clearInterval(wallClockHandle);
+        wallClockHandle = null;
+        resetInput();
+      }
 
       menu?.arrived();
       publishPresentation();
 
-      await Promise.race([abortWait.promise, fatalPromise]);
-      if (frame.signal.aborted) return cancelled();
-      return failed({
-        code: fatalCode ?? ADVENTURE_FAILURE_CODES.unexpectedExit,
-        message: failureMessage(fatalCode ?? ADVENTURE_FAILURE_CODES.unexpectedExit, fatalCause),
-      });
+      initialized = true;
+      return {attach, detach, close};
     } catch (cause) {
-      if (frame.signal.aborted) return cancelled();
+      if (signal.aborted) return cancelled();
       return failed({
         code: ADVENTURE_FAILURE_CODES.initFailed,
         message: failureMessage("field scene initialization failed", cause),
       });
     } finally {
-      frameSnapshots.delete(frame);
-      npcFrameOwners.delete(frame);
+      if (!initialized) close();
+    }
+
+    function close() {
+      if (closed) return;
       closed = true;
       lrss.transfers.cancel();
-      abortWait.dispose();
-      if (wallClockHandle !== null) globalThis.clearInterval(wallClockHandle);
-      wallClockHandle = null;
-      consumer?.close();
       menu?.close();
       unsubscribeViewport?.();
       closeResolutionEvents();
       transition.close();
       sceneGate.close();
-      contactRuntime?.close();numberProjection?.clear();contactVisuals=null;
-      lrss.combat?.close();lrss.combat=null;ordinaryProjection?.clear();ordinaryPlan=null;
+      if (contactRuntime !== lrss.combat) contactRuntime?.close();
+      numberProjection?.clear();contactVisuals=null;
+      ordinaryProjection?.clear();ordinaryPlan=null;
       attackOwner=null;attackProjection?.clear();attackContent=null;
       sceneListener?.close();
       domain?.close();
       skillResourceDomain?.close();
       lrss.close(performance.now());
     }
-  },
-}));
+  }
+});

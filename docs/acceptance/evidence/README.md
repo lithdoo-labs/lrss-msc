@@ -4,6 +4,14 @@
 
 [敛财术与金钱炸弹第二阶段考证](../../architecture/msc-meso-skills-research.md)附 [079 全等级参数](msc-meso-skills/cms079.json)、[画布帧表](msc-meso-skills/frames.csv)、[模块实验与静态推演](msc-meso-skills/experiments.json)、[选物表](msc-meso-skills/selection.csv)、[命中表](msc-meso-skills/hits.csv)及 [MSC 候选时间表](msc-meso-skills/timeline.csv)。[复核脚本](msc-meso-skills/verify.py)默认只读，时间表用于对照未来实现。
 
+[地图传送 MT1–MT7](world-map-travel-mt7.md)汇总目的地校验、调用与异常恢复、桌面和 USB 实测，附[143 个落点](world-map-travel-mt7.csv)、[逐次传送](world-map-travel-rounds.csv)和[暂停恢复采样](world-map-travel-pauses.csv)。
+
+[Start 与大地图 USB 真机回归](game-flow-usb.md)记录两款游戏的菜单、离线、九条市场路线、战斗和异常退出，附[逐轮计数](game-flow-usb.csv)。
+
+[大地图绘制 WM6](world-map-wm6.md)记录四图定位、离线导航和发布回归，附[双产品逐轮计数](world-map-wm6.csv)和[快速切图顺序](world-map-wm6-switches.csv)。
+
+[Start 菜单与地图会话 M7](game-flow-m7.md)记录双产品安装包、100 轮暂停恢复、暂停中退出和发布回归结果。
+
 [MG8 真机性能记录](../mg8-usb-performance.md)及[35 个 USB 采样窗口](mg8-usb-frames.csv)对应版本 `b8afbd68f`。
 
 本轮目录迁移的[最终验收记录](../m1-m8-acceptance.md)和[机器可读 CI 摘要](m1-m8-ci.json)记录提交身份、测试统计、补验及产物 SHA-256。

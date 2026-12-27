@@ -13,6 +13,7 @@ import {freeMarketCatalogs} from '../../tests/helpers/free-market-catalog.mjs';
 import {decodeEntry} from '../../projects/world-travel/scripts/test-hub/field-codec.mjs';
 import {installedStage} from '../../projects/world-travel/scripts/m10/scope.mjs';
 import {verifyTravelSettings} from '../../projects/world-travel/scripts/test-hub/settings-content.mjs';
+import {isWorldMapEntry} from '../../projects/world-travel/scripts/test-hub/world-map-content.mjs';
 import {verifyAudio} from '../../projects/world-travel/scripts/test-hub/audio-content.mjs';
 import {writeInstallShell} from '../../projects/world-travel/scripts/pwa/install-shell.mjs';
 import {sealProduct} from '../pwa/offline-release.mjs';
@@ -63,7 +64,7 @@ const dragon=current.content.find(e=>e.namespace==='struct.AdventureLoadouts'&&e
 const added=new Set(collectRenderResources([decodeEntry(menu),decodeEntry(dragon)])
   .map(({resource:r})=>r.namespace+'/'+r.key)
   .filter(k=>k.startsWith('resource.Skill/') || k.startsWith('resource.Avatar/dragon-knight/')));
-const isSettings=e=>e===dragon || e===menu || (e.namespace==='struct.AdventureLoadouts' && ['dragon-knight','preview'].includes(e.key)) ||
+const isSettings=e=>isWorldMapEntry(e) || e===dragon || e===menu || (e.namespace==='struct.AdventureLoadouts' && ['dragon-knight','preview'].includes(e.key)) ||
   e.namespace==='resource.Presentation' && e.key===settingsScript ||
   added.has(e.namespace+'/'+e.key);
 const scripts=new Map(original.scripts.map(e=>[e.namespace+'/'+e.key,e]));

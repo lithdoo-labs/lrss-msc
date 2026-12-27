@@ -1,48 +1,18 @@
-/**
- * Base Subsystem — the canonical initial Subsystem of Adventure Island.
- *
- * Base owns exactly one LoomRealm Controls Producer: it creates a single
- * RenderDomain hosting the `game-controls-input` element (registered by the
- * pinned `@loomrealm-game/common-controls` classic browser script), keeps it
- * alive while the child `adventure-map` Frame is active, and closes it in a
- * `finally` when that Frame ends, fails, or is cancelled. The Frame params are
- * forwarded to the child verbatim — Base never assumes the game boots with a
- * `null` input forever.
- *
- * Base deliberately does NOT mount `game-keyboard-input` / `game-gamepad-input`
- * (the raw device channels): the unified controls channel would then receive
- * the same physical press twice.
- *
- * Base never interprets input, never touches the DOM, never manages the actor,
- * and never reads Content — those belong to `adventure-map` and `cms-actor`.
- */
-import { defineSubsystem } from "@loomrealm/subsystem";
+import {defineSubsystem} from '@loomrealm/subsystem';
+import {mountControls, runGameFlow} from '../../../shared/game-flow/base.mjs';
+import {routes} from './routes.mjs';
 
-/** Logical Subsystem key this module implements (game.json / launch.*.json). */
-export const BASE_SUBSYSTEM_KEY = "base";
+export const BASE_SUBSYSTEM_KEY = 'base';
+export const BASE_CHILD_SUBSYSTEM_KEY = routes.map;
+export const BASE_CONTROLS_INPUT_KEY = 'game-controls-input';
 
-/** Subsystem key of the single child Frame Base activates. */
-export const BASE_CHILD_SUBSYSTEM_KEY = "adventure-map";
-
-/** RenderNode key/tag of the single Controls Producer component. */
-export const BASE_CONTROLS_INPUT_KEY = "game-controls-input";
-
-/**
- * The input RenderDomain uses `zIndex: 0`, matching the PokeMan Base
- * convention: an invisible capture component needs no extra stacking layer.
- */
-export default defineSubsystem((scope) => ({
+export default defineSubsystem(scope => ({
   async frame(frame) {
-    const controls = scope.createRenderDomain({
-      zIndex: 0,
-      roots: [{
-        key: BASE_CONTROLS_INPUT_KEY,
-        tag: BASE_CONTROLS_INPUT_KEY,
-        attrs: { "initial-gamepad-press": "emit" },
-        data: {},
-        children: [],
-      }],
-    });
+    // installTravelSettings installs the third subsystem and launch flag together.
+    if (frame.params?.settings === true) return runGameFlow(scope, frame, routes);
+
+    // Historical two-subsystem packages forward arbitrary input and outcome verbatim.
+    const controls = mountControls(scope);
     try {
       return await frame.call(BASE_CHILD_SUBSYSTEM_KEY, frame.params);
     } finally {

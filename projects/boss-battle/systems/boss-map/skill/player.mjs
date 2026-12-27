@@ -7,7 +7,7 @@ import {playerBodies} from './loadout.mjs';
 
 const idle = () => ({form: 'normal', activeCast: null, repeatButton: null, elapsedMs: 0});
 
-// The frame owns the player. Map hosts borrow it until the next successful publication.
+// The game session owns the player. Map hosts borrow it until the next successful publication.
 export function createBossPlayer(content) {
   const equipment = new Map(), sets = new Map();
   const readResource = ({namespace, key}, options) => content.resource('adventure', namespace, key, options);

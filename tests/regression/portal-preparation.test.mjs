@@ -21,7 +21,7 @@ class PublicationError extends Error {}
 
 // Only async I/O and publication ports are controlled here. The baseline workflow
 // body is read verbatim from pinned Git, never copied into a refreshable fixture.
-function world(reference) {
+function world(reference, navigation = false) {
   const events=[],pending={content:[],resource:[],npc:[]},parent=new AbortController();
   let listeners=0;
   const signal={get aborted(){return parent.signal.aborted;},
@@ -44,6 +44,10 @@ function world(reference) {
     PortalRenderPublicationError:PublicationError,
   };
   const ports={
+    ...(navigation && {
+      transition: {begin: () => ({delay: Promise.resolve(true), finish: () => events.push('finish')})},
+      travelFailed: () => events.push('travel-rejected'),
+    }),
     viewportSize:()=>({width:800,height:600}),
     prepareResourceDomain:()=>events.push('resource-domain'),
     applySafely(work,code){try{work();}catch(error){events.push(['failure',code,error.message]);state.fatalCode=code;}},
@@ -70,7 +74,7 @@ function world(reference) {
     api={start:factory(host,'replace-failed'),cancel:()=>lifetime.cancel(),get generation(){return lifetime.generation;}};
   }
   return {state,events,pending,parent,api,
-    start(token=1){api.start({fieldState:{player:{worldX:token},portalTravel:{activeToken:token,phase:'preparing'}},travelToken:token,sourcePortal:{name:'out'}});},
+    start(token=1){api.start({fieldState:{player:{worldX:token},portalTravel:{activeToken:token,phase:'preparing'}},travelToken:token,sourcePortal:navigation ? {name:'test',kind:'world-map'} : {name:'out'}});},
     content(index=0,{skills=true,npc=true,ok=true}={}){const row=pending.content[index],a=row.args;
       row.resolve({ok,code:ok?undefined:'missing',ticket:{targetPlan:{mapId:'target',mobPlan:{formatVersion:skills?5:4},...(npc?{npcPlan:{}}:{})},
         sourceMapId:a.sourcePlan.mapId,sourcePortal:a.sourcePortal,targetPortal:{name:'in'},prepareGeneration:a.prepareGeneration,sourceInstanceGeneration:a.sourceInstanceGeneration}});},
@@ -133,3 +137,30 @@ test('pinned original async portal workflow matches extraction under success, la
     scope:'Verbatim pinned Subsystem async workflow versus extracted product workflow, with controlled I/O/publication ports; does not simulate gameplay or real resource readiness.',
     sourcePath,sourceSha256:createHash('sha256').update(original).digest('hex'),workflowSha256:createHash('sha256').update(baselineCode).digest('hex'),rows},null,2)+'\n');
 });
+
+for (const fault of ['skills', 'npc', 'publication', 'cancel']) {
+  test('navigation releases resources and settles the transition after ' + fault, async () => {
+    const h = world(false, true);
+    h.start();
+    await flush();
+    h.content();
+    await flush();
+    if (fault === 'skills') h.pending.resource[0].reject(new Error('skill rejected'));
+    else {
+      h.resource();
+      await flush();
+      if (fault === 'cancel') h.parent.abort();
+      if (fault === 'npc') h.pending.npc[0].resolve(null);
+      else {
+        h.state.rejectPublish = true;
+        h.npc();
+      }
+    }
+    await flush();
+    assert.equal(h.state.activePlan.mapId, 'source');
+    assert.equal(h.state.fatalCode, null);
+    assert.equal(h.events.filter(e => e === 'travel-rejected').length, fault === 'cancel' ? 0 : 1);
+    assert.equal(h.events.filter(e => e === 'finish').length, 1);
+    if (fault !== 'skills') assert.equal(h.events.filter(e => e === 'resource-close').length, 1);
+  });
+}

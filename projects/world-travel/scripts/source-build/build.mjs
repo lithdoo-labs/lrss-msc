@@ -36,6 +36,7 @@ import { collectStageFiles } from "../m87/build-content.mjs";
 import { deriveNpcContent, materializeNpcContent, serializeNpcContent } from "../m87/derive-content.mjs";
 import { buildFormSkills } from '../test-hub/form-skills.mjs';
 import { buildInitialAvatar } from '../test-hub/initial-avatar.mjs';
+import { extractWorldMapSource } from '../test-hub/world-map-content.mjs';
 import { audioBuilder } from '../test-hub/audio-content.mjs';
 import { buildTestHubPayload } from "../test-hub/build.mjs";
 import { auditHubCosts, readReviewedEnvelopes } from "../test-hub/audit-costs.mjs";
@@ -376,7 +377,8 @@ async function main() {
   const avatar = await buildInitialAvatar({gameRoot: seed.directory, parser: parser.directory, wzRoot: options.wzRoot, out});
   await step("initial-avatar", async () => avatar.selection);
   const formSkills = await buildFormSkills({gameRoot:seed.directory, parser:parser.directory, wzRoot:options.wzRoot, out});
-  const hubOptions = {m10: options.m10, avatar, formSkills, heliosRoot, base: m87.payload, gameRoot: seed.directory, audio, reportDir: out,
+  const worldMapSource = await extractWorldMapSource({gameRoot: seed.directory, parser: parser.directory, wzRoot: options.wzRoot, out});
+  const hubOptions = {m10: options.m10, avatar, formSkills, worldMapSource, heliosRoot, base: m87.payload, gameRoot: seed.directory, audio, reportDir: out,
     compress: true};
   if (options.payloadOnly) {
     const outputFile = join(ROOT, "dist/adventure-island-installation-bundle.json");
@@ -394,7 +396,7 @@ async function main() {
     const first = sha(await readFile(payloadPath)), second = sha(await readFile(again));
     await rm(again);
     if (first !== second) throw new Error("the hub payload is not deterministic");
-    const verified = await verifyInstalledHub({ m10:options.m10, heliosRoot, stagingDir: staging.stagingDir, gameRoot: seed.directory, base: m87.payload });
+    const verified = await verifyInstalledHub({ m10:options.m10, heliosRoot, stagingDir: staging.stagingDir, gameRoot: seed.directory, base: m87.payload, worldMapSource });
     const envelopes = await readReviewedEnvelopes(M86_BUDGET);
     const costs = await auditHubCosts({ helios: true, m10:options.m10, payload: JSON.parse(installed.toString("utf8")), fileSha256: sha(installed), fileBytes: installed.length,
       skillEnvelope: envelopes.skillEnvelope, m86Map: envelopes.m86Map });

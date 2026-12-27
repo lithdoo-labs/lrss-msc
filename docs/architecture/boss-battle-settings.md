@@ -4,11 +4,11 @@
 
 2026-12-21 · 移动属性扩展基于 `main` 的 `ef98db90d`。BB5.1 至 BB5.5 已接入配置面板、Boss 参数、角色预览、拳手战斗和离线恢复。BB5.6 增加移动属性预览与保存，BB5.7 已接入角色运动。第 6 节说明保存与恢复规则，第 7 节记录计划和实测结果。
 
-**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。两套职业都可以挑战蝙蝠魔和扎昆。切换角色时同步更新待机动画、技能图标与按键，关闭面板后按所在地图决定何时换装。
+**当前可验证的范围。** 按 Start、Enter 或点击右上角按钮进入[配置面板](../../projects/boss-battle/presentation/game-settings.browser.mjs)。[配置状态](../../projects/boss-battle/systems/game-settings/settings.mjs)区分已保存值和生效值。五种职业共用面板和预览。切换角色时同步更新待机动画、技能图标与按键，关闭面板后按所在地图决定何时换装。
 
 ## 1. 玩家操作
 
-按 Start 暂停当前地图模拟，保留画面并打开配置。上下选择表单项，左右调整当前值。编辑期间只更新面板预览，关闭时保存选择。
+按 Start、Enter 或点击右上角按钮，直接打开原配置表单。BB 只注册 `game-setting` 页。上下选择表单项，左右调整当前值。编辑期间只更新面板预览。按 Start、Enter 或点击关闭按钮保存并返回原地图。与 World Travel 的入口差异见[双产品调用栈](game-flow.md)。
 
 **五项配置统一在自由市场（地图 `910000000`）生效。** 任何可操作的地图都能打开面板。只调整移动速度和跳跃力时，当前角色无需重新加载。
 
@@ -56,15 +56,15 @@
 
 ## 2. 暂停、输入与提交
 
-[boss-map](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 调用独立的 [game-settings 子系统](../../projects/boss-battle/systems/game-settings/subsystem.mjs)。保留 [base](../../projects/boss-battle/systems/base/subsystem.mjs) 已挂载的唯一输入组件。[构建入口](../../projects/boss-battle/scripts/build.mjs) 根据 [game.json](../../projects/boss-battle/game.json) 打包子系统，[启动清单](../../projects/boss-battle/launch.pwa.json) 声明模块路径，[表现清单](../../projects/boss-battle/presentation.json) 登记面板脚本。
+[Base](../../projects/boss-battle/systems/base/subsystem.mjs) 在启动时挂载唯一的输入组件，交替调用 [boss-map](../../projects/boss-battle/systems/boss-map/subsystem.mjs) 和 [game-settings](../../projects/boss-battle/systems/game-settings/subsystem.mjs)。[游戏会话](../../projects/boss-battle/systems/boss-map/game-session.mjs)保留角色、战斗状态、场景资源、HUD 和预加载。[构建入口](../../projects/boss-battle/scripts/build.mjs) 根据 [game.json](../../projects/boss-battle/game.json) 打包子系统，[启动清单](../../projects/boss-battle/launch.pwa.json) 声明模块路径，[表现清单](../../projects/boss-battle/presentation.json) 登记面板脚本。
 
 | 环节 | 处理方式 |
 |---|---|
 | 输入采集 | [game-controls-input](../../frameworks/loom-realm/game-libs/game-common-controls/browser/device-input.browser.ts) 继续通过 Custom Event 向顶层 Frame 发布 `controls.state` 和 `controls.event`。Start 沿用键盘 Enter 和标准手柄按钮 9 |
-| 打开 | 地图可操作时，`createControlsConsumer` 收到 Start 的非重复按下事件，先暂停，再执行 `frame.call('game-settings', …)`。场景切换期间不打开 |
+| 打开 | 地图可操作时，`createControlsConsumer` 收到 Start 的非重复按下事件，地图暂停并返回 `start` 和快照。Base 以 `game-setting` 直接打开配置。右上角按钮也走这条路径。场景切换期间不打开 |
 | 操作 | 配置子系统通过同一消费者接收方向和 Start 事件，通过 Render Event 驱动面板。鼠标点击和手柄操作走相同的选择、调整和关闭逻辑 |
-| 回传 | 面板维护本次编辑草稿，关闭时通过 `emitCustomEvent` 回传完整值。配置子系统校验事件来源与枚举值，再返回地图。组件不轮询手柄，不注册全局键盘监听 |
-| 保存与恢复 | 地图校验枚举值，按第 1 节的位置规则处理。自由市场以外只保存选择，直接恢复原模拟。无变化时无需重建角色或场景 |
+| 回传 | 面板维护本次编辑草稿，关闭时通过 `emitCustomEvent` 回传完整值。配置子系统校验事件来源与枚举值，再向 Base 返回 `save` 和五项配置。取消时只返回 `cancel`。组件不轮询手柄，不注册全局键盘监听 |
+| 保存与恢复 | Base 调用 `boss-map(resume)`，只有保存时传递配置。地图校验枚举值，按第 1 节的位置规则处理。自由市场以外只保存选择，直接恢复原模拟。无变化时无需重建角色或场景 |
 
 **配置如何跨图传递。** `boss-map` 保存最近一次选择。[玩家适配器](../../projects/boss-battle/systems/boss-map/skill/player.mjs)在整局游戏中复用同一 Handler，Avatar 提供已生效的装备、技能集和移动属性。面板从最近保存的选择复制草稿，返回市场前多次编辑以最后一次保存为准。改回原值即可撤销待生效的修改。
 
@@ -72,7 +72,7 @@
 - [准备目标地图](../../projects/boss-battle/systems/boss-map/travel.mjs)时，若目的地为自由市场，用最近保存的选择准备角色。切场成功时整套配置生效。离开市场时，将市场内已生效的配置传给目标地图，用于初始化角色和遭遇。
 - 应用或切场失败时，保留原场景和原生效配置，保留已保存的选择供重试，并提示玩家。进入传送门本身不算成功进入自由市场。
 
-**暂停边界。** 地图使用 `setInterval` 驱动 20 ms 模拟步。等待子系统返回期间必须显式停止推进，冻结位移、攻击、异常、回血、召唤、出场倒计时和挑战计时。预览动画使用独立时钟。允许视口调整和资源加载完成，保留仍属于当前场景的预加载结果。不要让调整窗口触发战斗结算。
+**暂停边界。** 地图使用 `setInterval` 驱动 20 ms 模拟步。地图 Frame 返回前清除计时器并解绑输入，恢复时重设时间基准。暂停期间冻结位移、攻击、异常、回血、召唤、出场倒计时和挑战计时。预览动画使用独立时钟。允许视口调整和资源加载完成，保留仍属于当前场景的预加载结果。不要让调整窗口触发战斗结算。
 
 **输入边界。** 打开时清空待处理的跳跃和技能按下事件。恢复时重设时间基准和累计时间，清理连发状态。面板关闭时仍按住的键要等松开再响应，避免误进传送门、施法或再次打开。长按 Select 由输入组件自行计时，两种弹窗需要互斥，单靠顶层 Frame 路由无法阻止 Select 打开。异常退出时释放面板、订阅和预览资源，已销毁的地图不得恢复。
 

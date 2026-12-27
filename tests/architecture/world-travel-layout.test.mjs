@@ -15,7 +15,7 @@ const system = new URL('systems/adventure-map/', game);
 test('World Travel keeps its two entrypoints and generated admission at the installation paths', async () => {
   const files = await readdir(system, {withFileTypes: true});
   const modules = files.filter(f => f.name.endsWith('.mjs')).map(f => f.name).sort();
-  assert.deepEqual(modules, ['public-host.mjs', 'subsystem.mjs', 'test-hub-admission.mjs']);
+  assert.deepEqual(modules, ['game-session.mjs', 'public-host.mjs', 'subsystem.mjs', 'test-hub-admission.mjs']);
   const root = resolve(fileURLToPath(game));
   assert.equal(resolveAdventureGameRoot(), root);
   assert.equal(resolveAdventureGameRoot(new URL('subsystem.mjs', system)), root);

@@ -51,6 +51,14 @@ test('Travel input identity distinguishes Battle, MSC, framework and WZ changes'
   const drops = await change('projects/shared/field-drops/build.mjs', 'ten');
   assert.equal(drops.resources, preview.resources);
   assert.notEqual(drops.payload, preview.payload);
+  const extractor = await change('projects/world-travel/scripts/test-hub/extract-world-map.py', 'eleven');
+  assert.notEqual(extractor.resources, drops.resources);
+  assert.notEqual(extractor.payload, drops.payload);
+  const navigation = await change('projects/world-travel/scripts/test-hub/world-map-content.mjs', 'twelve');
+  assert.notEqual(navigation.resources, extractor.resources);
+  assert.notEqual(navigation.payload, extractor.payload);
+  const tabs = await change('projects/world-travel/systems/game-settings/map-router/map-tabs.mjs', 'thirteen');
+  assert.notEqual(tabs.payload, navigation.payload);
 });
 
 test('only a matching complete map tree survives a cache restore, never old reports', async t => {

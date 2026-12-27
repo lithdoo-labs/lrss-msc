@@ -6,6 +6,14 @@
 
 [World Travel 音乐与音效改造计划](docs/architecture/world-travel-audio-plan.md) 说明与 Boss Battle 共享 MSC 音频组件的方式、离线安装预算、换图与战斗音效的提交时机及验收步骤。
 
+[Start 菜单与地图暂停设计](docs/architecture/game-flow.md)和[分阶段实施计划](docs/architecture/game-flow-plan.md)说明两款产品如何调度地图和配置页面，以及 World Travel 的四个地图标签。World Travel 按 Start 后可选择游戏配置或地图导航，右上角按钮直达游戏配置。取消导航或关闭配置页后直接恢复原地图。Boss Battle 按 Start 仍直达游戏配置。
+
+World Travel 的[离线地图导航](docs/architecture/world-map.md)支持十字键选点、LB / RB 切图、长按 South（键盘 Z）600 毫秒传送。选中当前场景时保留窗口，子地图入口只切换标签。详见[传送设计](docs/architecture/world-map-travel.md)、[实施计划](docs/architecture/world-map-travel-plan.md)和[验收记录](docs/acceptance/evidence/world-map-travel-mt7.md)。
+
+地图导航用金色光圈标出选中点，长按时在光圈外围从正上方顺时针填充进度。密集点自动使用紧凑光圈。详见[显示设计](docs/architecture/world-map-cursor.md)、[MC1–MC3 实施计划](docs/architecture/world-map-cursor-plan.md)和[桌面与 USB 验收记录](docs/acceptance/evidence/world-map-cursor-mc3.md)。
+
+打开地图导航时，World Travel 自动选中当前场景对应的大地图和点位。原版箭头标出玩家位置，金色光圈可以独立移动。自由市场等没有对应点位的场景从冰峰雪域首点开始，不显示箭头。详见[定位规则](docs/architecture/world-map-location.md)、[ML1–ML3 实施计划](docs/architecture/world-map-location-plan.md)和[桌面与 USB 验收记录](docs/acceptance/evidence/world-map-location-ml3.md)。
+
 ## 当前结构
 
 [玩家配置 API 与分阶段计划](docs/architecture/avatar-configuration.md)说明装备、技能集和移动属性的公共接口，以及 Boss Battle 与 World Travel 的接入顺序。
@@ -25,7 +33,7 @@
 
 ## 构建与运行
 
-从仓库根目录执行。完整构建需要 Git LFS 中的 11 份 WZ、Python 依赖、zlib-ng 和固定版本的 wz-python 检出目录。`WZ_PYTHON_CHECKOUT` 指向该检出目录。具体版本、校验方法与环境变量见[双产品工作流](.github/workflows/pwa-ci.yml)。
+从仓库根目录执行。完整构建需要双产品工作流列出的 Git LFS WZ 文件、Python 依赖、zlib-ng 和固定版本的 wz-python 检出目录。`WZ_PYTHON_CHECKOUT` 指向该检出目录。具体版本、校验方法与环境变量见[双产品工作流](.github/workflows/pwa-ci.yml)。
 
 ```powershell
 npm ci
@@ -50,8 +58,12 @@ npm run test:presentation
 npm run test:simulation
 npm run test:host:traces
 npm run pwa:verify
+npm run test:products
+npm run test:menu:browser
 node tools/verification/compare-original-game.mjs
 ```
+
+正式包构建后，`npm run test:menu:browser` 验证 WT 菜单、BB 配置恢复以及两款游戏各 100 次暂停恢复。逐轮计数写入 `.work/pages/*-menu.json`。验收范围和实测结果见 [Start 菜单与地图会话](docs/acceptance/evidence/game-flow-m7.md)。
 
 最后一条会以相同原内容分别运行冻结的修复前代码和当前代码，执行真实浏览器安装、NPC、城市往返、Retry 和技能后保持方向键的对照。证据写入 `.work/original-new-comparison/`。原历史测试入口仍为 `npm test`。`npm run test:delivery` 用于 `design/lrss-msc` 分支的历史复验。当前分支的分项检查见[验证与回滚](docs/architecture/core-layout.md#验证与回滚)，DR-07 的原包输入与历史例外见[最终报告](lrss-msc/DELIVERY-ACCEPTANCE.md)。
 

@@ -459,6 +459,16 @@ test('MG6 Fire Poison Combination requires a positive impact and never transfers
   assert.ok(!state.areas);
 });
 
+test('packaged Boss Battle registers only its own configuration page and three workers', () => {
+  assert.deepEqual(JSON.parse(payload.gameEntryText).subsystems.map(s => s.key), ['base','boss-map','game-settings']);
+  const script = payload.content.find(e => e.key === 'game-settings/game-settings.browser.js');
+  const browser = Buffer.from(script.body, 'base64').toString('utf8');
+  assert.match(browser, /bb-settings/);
+  for (const source of [browser, ...payload.executables.map(e => e.source)]) {
+    assert.doesNotMatch(source, /wt-basic-menu|wt-map-router|wt-settings/);
+  }
+});
+
 test('original hub physics and four level 30 skills on five maps with configurable encounters', async () => {
   for (const key of ['footholdCollisionPlan', 'ropeCollisionPlan', 'movementConfig', 'mapEnvironment']) assert.deepEqual(field[key], original[key]);
   assert.equal(field.mapId, '910000000');
