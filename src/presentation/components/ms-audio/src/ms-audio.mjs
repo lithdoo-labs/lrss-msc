@@ -16,6 +16,13 @@ export class MsAudio extends (globalThis.HTMLElement ?? class {}) {
   receiveRenderData(data) {
     // Replacing a render domain may re-deliver identical track and clip references.
     const identity = JSON.stringify(data);
+    if (this.identity !== identity && this.output && this.data?.track && data.track &&
+        this.data.followScene === data.followScene) {
+      this.identity = identity;
+      this.data = data;
+      void this.replaceMusic(data.track);
+      return;
+    }
     if (this.identity !== identity) this.dispose();
     this.identity = identity;
     this.data = data;
@@ -106,11 +113,57 @@ export class MsAudio extends (globalThis.HTMLElement ?? class {}) {
     this.dataset.state = state;
   }
 
+  // Keep the current track connected until the candidate can play. The candidate's
+  // media source is disconnected during play(), so it cannot overlap the old track.
+  async replaceMusic(ref) {
+    const request = this.replacement = {};
+    const current = () => this.replacement === request && this.isConnected && this.output;
+    let audio, stream;
+    try {
+      const bytes = await soundBytes(this.context.resources,ref);
+      if (!current()) return;
+      audio = new Audio();
+      audio.loop = this.getAttribute('loop') === 'true';
+      audio.src = URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+      stream = this.mixer.audio.createMediaElementSource(audio);
+      if (this.sceneGain && !this.paused && !this.ownerDocument.hidden) {
+        this.mixer.resume();
+        await audio.play();
+      }
+      if (!current()) return;
+      if (!this.sceneGain || this.paused || this.ownerDocument.hidden) audio.pause();
+      const old = this.music;
+      this.stream?.disconnect();
+      if (old) this.retireMusic(old);
+      this.music = audio;
+      this.stream = stream;
+      stream.connect(this.output);
+      this.dataset.track = ref.key;
+      this.dataset.state = audio.paused ? 'paused' : 'playing';
+      this.musicLoad = null;
+    } catch (error) {
+      if (current()) this.mixer.report(error.name==='NotAllowedError'?'blocked':'error',ref.key);
+    } finally {
+      if (audio && this.music !== audio) {
+        stream?.disconnect();
+        this.retireMusic(audio);
+      }
+    }
+  }
+
+  retireMusic(audio) {
+    audio.pause();
+    URL.revokeObjectURL(audio.src);
+    audio.removeAttribute('src');
+    audio.load();
+  }
+
   async loadMusic(ref, output) {
+    const load = this.musicLoad = {};
     this.dataset.track = ref.key;
     try {
       const bytes = await soundBytes(this.context.resources, ref);
-      if (output !== this.output || !this.isConnected) return;
+      if (output !== this.output || this.musicLoad !== load || !this.isConnected) return;
       const audio = this.music = new Audio();
       audio.loop = this.getAttribute('loop') === 'true';
       audio.src = URL.createObjectURL(new Blob([bytes], {type: 'audio/mpeg'}));
@@ -119,7 +172,7 @@ export class MsAudio extends (globalThis.HTMLElement ?? class {}) {
       if (this.sceneGain) this.playMusic();
       else this.dataset.state = 'paused';
     } catch {
-      if (output === this.output) this.fail('error', ref.key);
+      if (output === this.output && this.musicLoad === load) this.fail('error', ref.key);
     }
   }
 
@@ -242,16 +295,13 @@ export class MsAudio extends (globalThis.HTMLElement ?? class {}) {
   }
 
   dispose() {
+    this.replacement = this.musicLoad = null;
     this.sceneListener?.abort();
     this.sceneListener = null;
     this.sceneGain = 1;
     this.suspend();
     this.stream?.disconnect();
-    if (this.music) {
-      URL.revokeObjectURL(this.music.src);
-      this.music.removeAttribute('src');
-      this.music.load();
-    }
+    if (this.music) this.retireMusic(this.music);
     for (const lease of this.clips.values()) lease.release();
     this.clips.clear();
     this.seen.clear();

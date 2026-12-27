@@ -17,8 +17,10 @@ test('core preloader retries, rejects corrupt resources and releases every lease
       const header = new DataView(bytes.buffer);
       const events = [], reads = {};
       let finish;
+      const pending = [];
       const client = {async resource(db, ns, key, version) {
         reads[key] = (reads[key] ?? 0) + 1;
+        if (key === 'timeout') await new Promise(resolve=>pending.push(resolve));
         if (key === 'slow') await new Promise(resolve => { finish = resolve; });
         if (key === 'retry' && reads[key] === 1) throw Error('transient read error');
         return {mime: 'image/png', bytes, contentVersion: key === 'corrupt' ? 'wrong' : version};
@@ -43,18 +45,40 @@ test('core preloader retries, rejects corrupt resources and releases every lease
       await waitFor(() => events.length === 1);
       const service = globalThis[Symbol.for('adventure-island.render-resources.v1')].clients.get(client);
       const refs = [service.diagnostics().refs];
+      // The underlying byte pool may coalesce reads or retain a corrupt response.
+      // Count leases to observe actual attempts by the component.
+      const attempts = {};
+      const acquire = service.acquire.bind(service);
+      service.acquire = (resource,options)=>{
+        attempts[resource.key]=(attempts[resource.key] ?? 0)+1;
+        return acquire(resource,options);
+      };
       load('corrupt');
       await waitFor(() => events.length === 2);
       refs.push(service.diagnostics().refs);
       load('next');
       await waitFor(() => events.length === 3);
+      load('timeout');
+      const timeout = service.config.prepareTimeoutMs;
+      const start = performance.now();
+      while (events.length < 4 && performance.now()-start < timeout*2+5000) {
+        await new Promise(resolve=>setTimeout(resolve,50));
+      }
+      const elapsed = performance.now()-start;
+      for (const resolve of pending) resolve();
+      await new Promise(resolve=>setTimeout(resolve,60));
       root.remove();
       refs.push(service.diagnostics().refs);
-      return {events, refs, reads};
+      return {events,refs,reads,attempts,timeout,elapsed};
     }, png);
     assert.equal(result.reads.retry, 2);
+    assert.ok(result.elapsed >= result.timeout*2-50);
+    assert.deepEqual(result.attempts,{corrupt:2,next:1,timeout:2});
+    assert.equal(result.reads.corrupt,1);
+    assert.equal(result.timeout,30000);
     assert.deepEqual(result.events, [['action.prepared', 'retry', true, false],
-      ['action.prepared', 'corrupt', false, false], ['action.prepared', 'next', true, false]]);
+      ['action.prepared', 'corrupt', false, false], ['action.prepared', 'next', true, false],
+      ['action.prepared','timeout',false,false]]);
     assert.deepEqual(result.refs, [1, 0, 0]);
   } finally { await browser.close(); }
 });

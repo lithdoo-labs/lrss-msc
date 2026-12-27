@@ -34,8 +34,9 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
       if (mob.hidden || mob.retired || state.phase === 'victory') continue;
       const actions = nodes.get(slots[index].bodyKey).data.actions;
       const request = coreAction(field.boss, mob);
-      const canCast = !request || (!request.casting && request.token === readyAction);
-      stepMonster(state, mob, field, actions, player, target, canCast, request?.name);
+      const legacyToken = typeof readyAction === 'string' ? readyAction : readyAction?.ready === true && readyAction.token;
+      const canCast = mob.capabilities ? !mob.stopped : !request || (!request.casting && request.token === legacyToken);
+      stepMonster(state,mob,field,actions,player,target,canCast,mob.capabilities ? readyAction : request?.name);
     }
   }
   controller.afterStep?.(field.boss, state);

@@ -312,7 +312,9 @@ test('a Zakum core prefetch acknowledged while paused authorizes the pending cas
   const {token} = requestedAction(plan, boss);
   const target = h.scene.find(r => r.tag === 'bb-core-preload');
   await h.pause(run, '280030000');
+  h.acknowledge(target.key, token, 'false');
   h.acknowledge(target.key, token);
+  h.acknowledge(target.key, token, false);
   assert.equal(h.state.boss, boss);
   await h.enter(resume);
   h.advance(20);
@@ -387,6 +389,7 @@ test('Zakum final load failure leaves contact active and the next stage can stil
   const target = h.scene.find(r => r.tag === 'bb-core-preload');
   const request = requestedAction(plan, boss);
   h.acknowledge(target.key, request.token, false);
+  h.acknowledge(target.key, request.token, true);
   assert.equal(warn.mock.callCount(), 1);
   ticks(1);
   assert.equal(h.state.incoming.numbers[0].outcome.sourceKind, 'contact');

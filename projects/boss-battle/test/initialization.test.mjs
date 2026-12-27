@@ -3793,7 +3793,7 @@ test('T02 key edges, replies, post-commit notification and four independent drop
   assert.equal(expected.final.pocket,179780);
 });
 
-test('T02 legacy keys collide at equal spawn time and legacy preload ignores malformed ready', () => {
+test('T02 legacy keys collide at equal spawn time. T22 rejects the legacy malformed reply', () => {
   const target = {key:'slot',spawnedAt:20};
   const source = {id:'2111003',serial:1};
   assert.deepEqual(areaProbe(source,target,2500),areaProbe(source,{...target,generation:2},2500));
@@ -3802,8 +3802,12 @@ test('T02 legacy keys collide at equal spawn time and legacy preload ignores mal
   const state = {phase:'core',stage:1,mobs:[{key:'slot',templateId:'1',castSerial:0,planned:'attack1',hp:1}]};
   const arena = {sceneEpoch:1,boss:{event:{cores:['1']},onDemand:{1:{attack1:{}}}}};
   const data = {token:requestedAction(arena.boss,state).token,ready:'false'};
-  const event = {channel:PRELOAD_CHANNEL,name:'action.prepared',source:{domainId:2,targetKey:'core-preload:e1'},data};
-  assert.equal(matchesPreload(event,arena,state,2),true);
+  const event = {channel:PRELOAD_CHANNEL,name:'action.prepared',source:{domainId:'battle',targetKey:'core-preload:e1'},data};
+  for (const ready of [undefined,0,1,null,'true','false',[],{},true,false]) {
+    const message = {...event,data:{...data,ready}};
+    assert.equal(matchesPreload(message,arena,state,'battle'),typeof ready==='boolean');
+    assert.equal(matchesPreload(message,arena,state,'other'),false);
+  }
 });
 
 import {readReactorTemplate} from '../../../src/content/map/reactor.mjs';
@@ -4587,5 +4591,199 @@ test('T19 area hits survive source cleanup and rollback, only released events re
     }
     runTicks(host,1);
     assert.equal(host.state.incoming.resultRandom.cursor,early?0:1);
+  }
+});
+
+import {preflightField} from '../systems/boss-map/travel.mjs';
+
+async function preparedArena({duplicate=false,ground=false,skills=[],levels,interval=20}={}) {
+  const setup=casterInput({skills,interval});
+  return sequenceArena({...setup,levels,modify:(units,slots)=>{
+    setup.modify(units,slots);
+    const unit=units[0];
+    const {attacks,actions,templateId}=unit.source;
+    const frame=(action,index)=>({...actions.stand[0],key:'mob/'+templateId+'/'+action+'/'+index,delay:100});
+    for (const name of ['attack1','attack2']) {
+      actions[name]=[frame(name,0),frame(name,1)];
+      attacks[name]={...attacks.attack1,effect:[frame(name+'/effect',0),frame(name+'/effect',1)]};
+    }
+    unit.onDemand=['attack1','attack2'];
+    if (ground) Object.assign(slots[0].capabilities,{motion:'ground',speed:60});
+    if (duplicate) slots.push(sequenceSlot(templateId,3,{goal:false,initial:true,cast:false}));
+  }});
+}
+
+test('T20 shared template slots cannot mutate deferred clips or leak private keys into entry',async()=>{
+  for (const ground of [true,false]) {
+    const arena=await preparedArena({duplicate:true,ground});
+    const plan=arena.boss;
+    const keys=value=>new Set(collectRenderResources(value).map(r=>r.resource.key));
+    const preview=keys(preflightField(arena)), first=keys(arena.root);
+    const group=plan.onDemand['9900020'].attack1;
+    assert.equal(group.body.frames.length,2);
+    assert.equal(group.effect.frames.length,2);
+    for (const slot of [plan.slots[0],plan.slots[3]]) {
+      const body=arena.root.children.find(n=>n.key===slot.key).children[0];
+      assert.deepEqual(Object.keys(body.data.actions),['stand','die1']);
+      assert.ok(slot.effects['attack1:effect']);
+    }
+    for (const key of keys(group)) {
+      if (key.endsWith('effect/0')) continue; // the explicit hidden placeholder
+      assert.equal(first.has(key),false,key);
+      assert.equal(preview.has(key),false,key);
+    }
+  }
+});
+
+test('T21 plans consume one result, retry a different group and stop only after actual failures',async t=>{
+  const arena = await preparedArena();
+  for (const mode of ['reselect','fail','lost','stale','ready']) {
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const plan=arena.boss;
+    const first=runTicks(host,2);
+    const a=requestedAction(plan,first);
+    assert.equal(a.name,'attack1');
+    assert.equal(first.mobs[0].mp,10);
+    const answer=(token,ready,ticks=1,render=()=>{})=>host.publish({ticks,viewport,readyAction:{token,ready}},render).boss;
+    assert.equal(requestedAction(plan,answer(a.token,true,0)).token,a.token);
+    assert.equal(requestedAction(plan,answer(a.token,'false')).token,a.token);
+    if (mode==='lost' || mode==='stale') host.state.boss.mobs[0].mp=0;
+    if (mode==='ready') {
+      const original=host.state;
+      assert.throws(()=>answer(a.token,true,1,()=>{throw Error('reject plan');}),/reject plan/);
+      assert.equal(host.state,original);
+      const success=answer(a.token,true);
+      assert.equal(success.mobs[0].mp,5);
+      assert.equal(success.mobs[0].castSerial,1);
+      assert.equal(requestedAction(plan,success).token,a.token);
+      assert.equal(preloadPatch(arena,first,success),null);
+      continue;
+    }
+    const next=answer(a.token,mode==='stale');
+    assert.equal(next.mobs[0].castSerial,0);
+    if (mode==='lost'||mode==='stale') {
+      assert.equal(!!next.mobs[0].stopped,false);
+      assert.equal(requestedAction(plan,next),null);
+      next.mobs[0].mp=10;
+      assert.equal(next.mobs[0].triedFirst,true);
+      const renewed=requestedAction(plan,runTicks(host,1));
+      assert.notEqual(renewed.token,a.token);
+      assert.equal(answer(a.token,true).mobs[0].castSerial,0);
+      continue;
+    }
+    const b=requestedAction(plan,next);
+    assert.equal(b.name,'attack2');
+    assert.notEqual(b.token,a.token);
+    assert.equal(answer(a.token,true).mobs[0].castSerial,0);
+    const done=answer(b.token,mode==='reselect');
+    assert.equal(done.mobs[0].castSerial,Number(mode==='reselect'));
+    if (mode==='fail') {
+      assert.equal(done.mobs[0].stopped,true);
+      assert.deepEqual(done.mobs[0].lastRound.failed,['attack1','attack2']);
+      assert.equal(runTicks(host,130).mobs[0].mp,10);
+      assert.equal(requestedAction(plan,host.state.boss),null);
+    }
+  }
+});
+
+function effectSample(key,delay=100) {
+  return [{width:28,height:20,origin:[14,20],delay,key,sha256:'c'.repeat(64)}];
+}
+test('T23 one visible committed flash at either edge of an eight tick publication',async t=>{
+  for (const due of [20,160]) {
+    const level = {interval:1,prop:100,affectedPos:2,visuals:{affected:effectSample('mob/127001/affected/0')}};
+    const arena=await sequenceArena({levels:{'127/1':level}});
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    runTicks(host,30);
+    prepareDispel(host,due);
+    const key = arena.boss.tracks['127/1:affected'];
+    const node=()=>host.state.root.children.find(n=>n.key===key);
+    const prior=host.state;
+    assert.throws(()=>host.publish({ticks:8,viewport},()=>{throw Error('reject flash');}),/reject flash/);
+    assert.equal(host.state,prior);
+    runTicks(host,8);
+    assert.equal(node().attrs.visible,'true');
+    assert.equal(arena.boss.spells['127/1'].tracks.affected.pos,2);
+    assert.ok(Number(node().attrs['world-y'])<host.state.movement.worldY);
+    assert.equal(validateFieldTree(host.state.root).ok,true);
+    runTicks(host,5);
+    assert.equal(node().attrs.visible,'false');
+  }
+});
+
+test('T23 eight points sharing one variant have independent positions and visual draws',async t=>{
+  const setup=casterInput({interval:20});
+  const arena=await sequenceArena({...setup,modify:(units,slots)=>{
+    setup.modify(units,slots);
+    units[0].additional={attack1:{after:20,tracks:[effectSample('mob/9900020/effect/0')],
+      points:Array.from({length:8},(_,i)=>({x:-280+50*i,y:-213}))}};
+  }});
+  const host=startArena(arena);
+  t.after(()=>host.close());
+  const state=runTicks(host,3);
+  const fx=host.state.root.children.filter(n=>Object.values(arena.boss.tracks).includes(n.key));
+  assert.equal(new Set(fx.filter(n=>n.attrs.visible==='true').map(n=>n.attrs['world-x'])).size,8);
+  assert.equal(state.streams.visual.cursor,8);
+  assert.equal(state.streams.damage,undefined);
+});
+
+test('T24 sequence clock, transition cover, track intent and current life use committed ticks',async t=>{
+  const arena=await sequenceArena({spawnMs:3700,event:{title:'挑战',music:field.music}});
+  const host=startArena(arena);
+  t.after(()=>host.close());
+  const wait=runTicks(host,100);
+  assert.equal(wait.musicIntent,undefined);
+  assert.equal(altarStatus(arena.boss,wait).elapsed,2);
+  assert.equal(bossHudTransition(arena,true).attrs.set.departing,'true');
+  runTicks(host,84);
+  assert.throws(()=>host.publish({viewport,ticks:8},()=>{throw Error('reject music');}),/reject music/);
+  assert.equal(host.state.boss.musicIntent,undefined);
+  const active=runTicks(host,8);
+  assert.equal(active.musicIntent.at,3700);
+  assert.equal(altarStatus(arena.boss,active).hp,100);
+  assert.equal(runTicks(host,8).musicIntent.serial,1);
+});
+
+test('T25 eight slots plus Chief Bandit admit 42+1 damage numbers and reject 44',async()=>{
+  const arena=emptyTestArena();
+  const unit=fixedMonster('9900098',10000,24,60);
+  const slots=Array.from({length:8},(_,n)=>sequenceSlot(unit.source.templateId,n,{initial:true}));
+  await addEncounter(arena,{kind:'formation'},[unit],slots,{min:100,max:100});
+  const configured=configureEncounter(arena,{loadout:'chief-bandit'});
+  const bound=bindScene(configured,88);
+  const host=startArena(bound);
+  try {
+    runTicks(host,1);
+    const {root}=host.state;
+    const numbers=root.children.filter(n=>n.tag==='ms-damage-number');
+    assert.equal(numbers.length,43);
+    assert.equal(validateFieldTree(root).ok,true);
+    const extra={...numbers[0],key:'damage:above-capacity'};
+    const invalid=validateFieldTree({...root,children:[...root.children,extra]});
+    assert.equal(invalid.ok,false);
+    assert.match(invalid.detail,/capacity/);
+  } finally {host.close();}
+});
+
+test('T26 Chief Bandit can safely kill or trigger one mine, cannot retarget the exit or a closed frame',async t=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  for (const lethal of [true,false]) {
+    const source=await mineArena();
+    const arena=equipLoadout(configureEncounter(source,{loadout:'chief-bandit'}),preset);
+    const host=startArena(arena);
+    t.after(()=>host.close());
+    const state=runTicks(host,1);
+    const mine=state.mobs[3];
+    const amount=lethal?2000:1000;
+    const hit={...attackInput(mine.key,mine.spawnedAt,...Array(6).fill(amount)),id:'4201005'};
+    const result=settle(state,hit,arena);
+    assert.equal(result.targets.length,1);
+    assert.equal(!!mine.detonating,!lethal);
+    assert.equal(settle(state,hit,arena).targets.length,0);
+    const first=state.mobs[0];
+    first.body=null;
+    assert.deepEqual(receivers(state,arena.boss).receivers,[]);
   }
 });

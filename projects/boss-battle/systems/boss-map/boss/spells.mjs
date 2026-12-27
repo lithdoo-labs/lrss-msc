@@ -107,7 +107,7 @@ export function finishSpells(state, field, player) {
   const plan = field.boss;
   if (!plan.spells) return;
   const now = state.time;
-  state.visuals = (state.visuals ?? []).filter(v => v.until > now &&
+  state.visuals = (state.visuals ?? []).filter(v => (v.until > now || (v.flash && !v.published)) &&
     (!v.owner || state.mobs.some(m => m.key === v.owner && m.hp)));
   if (state.mist?.until <= now) delete state.mist;
   for (const m of state.mobs) {
@@ -133,7 +133,12 @@ export function finishSpells(state, field, player) {
     if (diseases[rule.id]) {
       if (inRange(m, rule, player)) inflict(state, plan, key);
     } else if (rule.id === 127) {
-      if (inRange(m,rule,player) && roll(state,100)<rule.prop) state.dispelAt = now;
+      if (inRange(m,rule,player) && roll(state,100)<rule.prop) {
+        state.dispelAt = now;
+        const track = rule.tracks.affected;
+        if (track) state.visuals.push({tag:track.tag,flash:key,at:now,until:now+track.duration,
+          source:m.key,serial:m.castSerial});
+      }
     } else if (rule.id === 100) {
       m.buffs = {...m.buffs, [rule.id]:{binding:key,value:rule.x,until}};
     } else if (rule.id === 200) {
@@ -226,7 +231,9 @@ export function projectSpells(state, plan, nodes, add, movement, visual, bodyAtt
     const y = m.worldY + hy + (slot === 'arms' ? 10 : 0);
     // Keep each WZ icon's own origin and center the row on the head anchor.
     buffs.forEach(({binding}, column) => {
-      const tag = plan.spells[binding].tracks.mob.tag + ':' + slot;
+      const track = plan.spells[binding].tracks.mob;
+      if (!track) return;
+      const tag = track.tag + ':' + slot;
       active.set(tag, {at: state.time, x: x + (column - (buffs.length - 1) / 2) * 24, y});
     });
   }
@@ -243,15 +250,20 @@ export function projectSpells(state, plan, nodes, add, movement, visual, bodyAtt
   }
   function showAffected(kind, binding, at) {
     const track = plan.spells[binding].tracks.affected;
+    if (!track) return;
     const anchor = affectedAnchor(kind, track, visual, bodyAttrs, movement);
     active.set(track.tag, {at, x: anchor.worldX, y: anchor.worldY});
   }
+  for (const area of state.pendingAreas ?? []) active.set('area:'+area.sourceOrder,
+    {at:area.at,x:area.sourcePoint.worldX,y:area.sourcePoint.worldY});
   for (const v of state.visuals ?? []) {
+    if (v.flash) showAffected('dispel',v.flash,Math.max(v.at,Math.min(state.time,v.until-1)));
     if (v.mistBinding) showAffected('mist', v.mistBinding, v.at);
   }
   for (const row of state.ailments) showAffected(row.kind, row.binding, row.since);
   for (const [tag, key] of Object.entries(plan.tracks)) {
-    const v = active.get(tag);
+    const row = active.get(tag);
+    const v = row?.at<=state.time ? row : null;
     const age = v && state.time - v.at;
     const frame = v && seekClipPresentation(nodes.get(key).data.clip, age).frameIndex;
     add({key, attrs: {set: !v ? {visible: 'false'} : {visible: 'true', 'world-x': String(Math.round(v.x)),

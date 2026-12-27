@@ -18,6 +18,7 @@ export function preloadPatch(field, before, after) {
 
 export function matchesPreload(event, field, boss, domainId) {
   return event?.channel === PRELOAD_CHANNEL && event.name === 'action.prepared' &&
-    event.source.domainId === domainId && event.source.targetKey === key(field) &&
-    typeof event.data?.token === 'string' && event.data.token === requestedAction(field.boss, boss)?.token;
+    typeof domainId === 'string' && event.source?.domainId === domainId && event.source.targetKey === key(field) &&
+    typeof event.data?.ready === 'boolean' && typeof event.data.token === 'string' &&
+    event.data.token === requestedAction(field.boss, boss)?.token;
 }

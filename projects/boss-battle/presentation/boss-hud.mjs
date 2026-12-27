@@ -4,7 +4,7 @@ import {altarStatus} from '../systems/boss-map/boss/status.mjs';
 const key = field => 'boss-hud:e' + field.sceneEpoch;
 
 export function bossHudTransition(field, departing) {
-  return field.boss?.event.kind === 'altar'
+  return ['altar','sequence'].includes(field.boss?.event.kind)
     ? {key: key(field), attrs: {set: {departing: String(departing)}}} : null;
 }
 

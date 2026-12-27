@@ -147,27 +147,57 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     }
     return buildDamageGlyphPlan(rows, key => versions.get(key), family);
   }
-  const templates = {}, art = new Map(), soundBank = new Map();
+  const templates = {}, art = new Map(), soundBank = new Map(), onDemand = {};
   for (const entry of inputs) {
     const id = entry.source.templateId;
     assert.ok(/^\d+$/.test(id) && !art.has(id), 'invalid or duplicate monster template');
     const {definition, ...display} = await compileTemplate(entry, include, soundBank);
     if (entry.defaults) definition.defaults = entry.defaults;
+    // Compile each template once. Display slots only refer to these immutable groups.
+    const core = event.kind==='altar' && spawns.some(s=>s.templateId===id && s.part==='core');
+    const deferred = entry.onDemand ?? (core ? [...Object.keys(definition.attacks),
+      ...Object.keys(display.poses).filter(name=>name!=='regen')] : []);
+    const resident = {...display.actions};
+    const effects = {};
+    const excluded = new Set();
+    for (const name of deferred) {
+      const pose = display.poses[name];
+      const body = pose ?? display.actions[name];
+      assert.ok(body && (pose || definition.attacks[name]),id+' missing deferred '+name);
+      const group = {body};
+      if (!pose) {
+        delete resident[name];
+        const {effect:frames,...rest} = definition.attacks[name];
+        if (frames) {
+          effects[name] = frames;
+          for (const frame of frames) excluded.add(frame.resource.key);
+          group.effect = effect('',frames.map(({delay,...f})=>({...f,durationMs:delay ?? 100}))).data.clip;
+          validateEffectData({clip:group.effect});
+          definition.attacks[name] = rest;
+        }
+      }
+      (onDemand[id] ??= {})[name] = group;
+    }
     templates[id] = definition;
-    art.set(id, display);
+    art.set(id,{...display,actions:resident,effects,
+      auxiliaryResources:core ? [] : display.auxiliaryResources.filter(r=>!excluded.has(r.key))});
   }
-  const slots = [], onDemand = {};
+  const slots = [];
   for (const [index, {templateId, x, y, depthAnchor, part}] of spawns.entries()) {
     assert.ok(art.has(templateId), 'unknown monster template ' + templateId);
     const {idle, attacks, info} = templates[templateId];
     const directional = spawns[index].capabilities ? !info.noFlip :
       event.kind === 'altar' ? !info.noFlip : idle === 'fly';
-    const {actions, auxiliaryResources, warnings, poses} = art.get(templateId);
-    const deferred = event.kind === 'altar' && part === 'core';
+    const {actions, auxiliaryResources, warnings, poses, effects:deferredEffects} = art.get(templateId);
+    const deferred = onDemand[templateId];
     const key = 'boss:' + templateId + ':' + index, bodyKey = key + ':body';
     const orderKey = spawns[index].orderKey ?? mobWorldOrderKey({placementId: key, sourceOrder: index, depthAnchor});
     const presentation = {sceneEpoch: field.sceneEpoch, bodyKey};
     const effects = {};
+    for (const [name,group] of Object.entries(deferred ?? {})) {
+      if (!poses[name]) validateMobData({presentation,mirroring:directional?'directional':'fixed',
+        actions:{[name]:group.body},auxiliaryResources:[]});
+    }
     // A skill pose replaces the ordinary actor at its own depth. Keep large core poses
     // on the same single-cast lease as the attack clips, outside the resident Mob atlas.
     for (const [name, pose] of Object.entries(poses)) {
@@ -175,8 +205,7 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
       effects[id] = key + ':' + id;
       validateEffectData({clip: pose});
       // All nine opening poses start on the same tick. Prepare them with the scene.
-      const deferPose = deferred && name !== 'regen';
-      if (deferPose) (onDemand[templateId] ??= {})[name] = {body: pose};
+      const deferPose = !!deferred?.[name];
       field.root.children.push(effect(effects[id], deferPose ? pose.frames.slice(0, 1) : pose.frames));
     }
     for (const [name, attack] of Object.entries(attacks)) {
@@ -189,21 +218,15 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
         }
       }
       for (const kind of ['ball', 'effect', 'hit']) {
-        if (!attack[kind]) continue;
+        const frames = attack[kind] ?? (kind === 'effect' && deferredEffects[name]);
+        if (!frames) continue;
         const id = name + ':' + kind;
         effects[id] = key + ':' + id;
         // M8.5 fallback for the two type-2 tracks with no delay. Preserve raw metadata above.
-        const node = effect(effects[id], attack[kind].map(({delay, ...frame}) =>
+        const node = effect(effects[id], frames.map(({delay, ...frame}) =>
           ({...frame, durationMs: delay ?? 100})), kind === 'ball');
-        if (deferred && kind === 'effect') {
-          // The entry scene needs only a valid hidden frame. Larger tracks are admitted one at a time.
-          const body = actions[name];
-          validateMobData({presentation, mirroring: 'fixed', actions: {[name]: body}, auxiliaryResources: []});
-          validateEffectData(node.data);
-          (onDemand[templateId] ??= {})[name] = {body, effect: node.data.clip};
-          delete actions[name];
-          delete attack[kind];
-          node.data.clip = {...node.data.clip, frames: node.data.clip.frames.slice(0, 1)};
+        if (deferred?.[name] && kind === 'effect') {
+          node.data.clip = {...node.data.clip,frames:node.data.clip.frames.slice(0,1)};
         }
         field.root.children.push(node);
       }
@@ -234,7 +257,7 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
       data: {actorVisualId: key, anchor: 'origin', presentation},
       children: [{key: bodyKey, tag: 'ms-mob', children: [],
         attrs: {action: idle, facing: 'left', 'frame-index': '0', 'elapsed-ms': '0'},
-        data: {presentation, mirroring: directional ? 'directional' : 'fixed', actions, auxiliaryResources: deferred ? [] : auxiliaryResources}}]});
+        data: {presentation, mirroring: directional ? 'directional' : 'fixed', actions, auxiliaryResources}}]});
   }
   const glyphs = await damageCatalog('outgoing.red', 'NoRed');
   const incomingGlyphs = await damageCatalog('incoming.violet', 'NoViolet');
@@ -252,10 +275,40 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
   const incomingKey = addNumber('damage:player', incomingGlyphs);
   field.boss = {event, flySpeed, flyForce, templates, slots, damage, glyphs, numbers, linesPerSlot, incomingGlyphs, incomingKey};
   if (Object.keys(onDemand).length) field.boss.onDemand = onDemand;
+  function addTrack(tag,frames,loop=false) {
+    const key = 'encounter:visual:'+tag;
+    const node = effect(key,frames.map(f=>({...image(f),origin:f.origin,durationMs:f.delay,
+      resource:{...image(f).resource,namespace:'resource.Effect'}})),loop);
+    validateEffectData(node.data);
+    (field.boss.tracks ??= {})[tag]=key;
+    field.root.children.push(node);
+  }
+  for (const [i,slot] of slots.entries()) {
+    const marker = slot.capabilities?.explosion?.marker;
+    if (marker) addTrack('area:'+i,marker,true);
+    const entry = inputs.find(input=>input.source.templateId===slot.templateId);
+    for (const [name,extra] of Object.entries(entry?.additional ?? {})) {
+      assert.ok(templates[slot.templateId].attacks[name] && extra.tracks.length && extra.points.length);
+      const durations=extra.tracks.map((frames,variant)=>{
+        extra.points.forEach((_,lane)=>addTrack([i,name,variant,lane].join(':'),frames));
+        return frames.reduce((sum,f)=>sum+f.delay,0);
+      });
+      (templates[slot.templateId].additional ??= {})[name]={durations,points:extra.points,after:extra.after};
+    }
+  }
   if (admission?.levels) {
     field.boss.spells = Object.fromEntries(Object.entries(admission.levels).map(([key,rule]) => {
       const [id,level] = key.split('/').map(Number);
-      const spell = {...rule,id,level,tracks:{}};
+      const {visuals,affectedPos,...metadata} = rule;
+      const spell = {...metadata,id,level,tracks:{}};
+      for (const [kind,frames] of Object.entries(visuals ?? {})) {
+        const tag = key+':'+kind;
+        const duration = frames.reduce((sum,f)=>sum+f.delay,0);
+        spell.tracks[kind] = {tag,duration,...(kind==='affected' && {pos:affectedPos})};
+        const add = suffix=>addTrack(tag+suffix,frames,kind==='mob' || (kind==='affected' && id!==127));
+        if (kind==='mob' && id===100) slots.forEach((slot,i)=>add(':'+i));
+        else add('');
+      }
       if (rule.pool) {
         spell.points = rule.points.flatMap(({x,y})=>{
           const support = field.footholdCollisionPlan.segments.find(s=>s.x1<s.x2 &&

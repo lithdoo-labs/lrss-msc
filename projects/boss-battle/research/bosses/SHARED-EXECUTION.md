@@ -162,3 +162,13 @@ Chromium 153.0.8010.12 完整模式 8/8，`acceptance.json` 的 errors 为空。
 ## T11、T13–T19　技能、召唤和入伤
 
 前置 d03a1e01e 与 T12。沿用 T03 过程包，`npm.cmd test --workspace boss-battle` 152/152，`node --test projects/world-travel/systems/adventure-map/test/incoming-hit-state.test.mjs` 12/12。T11 首次选招、同姿势独立消耗，0 / 810 对应 20 / 820 ms。T13 真实宿主地面 140 px/s，West 满 1 秒保持不触发，新按与 North 同拍解除，龙咆哮首拍剩 1,980 ms。T14 740 / 760 ms 拒绝并重放，方向、14 px 跨步、六段与 2,440 ms 占用一致，超级变身八段含零时首击。T15 200 / 4,100 / 4,120 / 4,140 ms 驱散，召唤请求 0 / 0 / 1 / 1。T16 总量 285,750，治疗端点 300 / 400，满血跳过，100/2 只强化自身。T17 三槽或三点不扣费，四槽四点保留整批至 100 ms 释放，拒绝和父死撤销可重现。T18 余血 5,001 / 5,000 / 4,999 / 1 / 0 及完整多段分开判定，横纵 28 / 24 含边界。T19 400 / 500 / 600 ms，提前 20 ms 清场撤销，正常释放、拒绝再放与受保护次拍只有一次入伤。旧生命已释放区域和新普攻同序按代次比较，0 与 200 端点通过。
+
+## T20–T26　按招准备、表现与交接
+
+前置 76a0f45cc。用 T03 过程包和本树源码隔离验证。命令均从本树根目录运行。原始日志在本树 .work/bb-shared 对应编号下。
+
+- T20、T21 使用 `node --test --test-name-pattern='T20|T21|T11|T10|T02 legacy' projects/boss-battle/test/initialization.test.mjs`，5/5。复用模板准备不污染基础身体。测旧成功迟到、失败重选、就绪失效和全部失败。
+- T22 使用 `node --test projects/boss-battle/test/core-preload.browser.test.mjs`。Chromium 中两轮真实 30 秒超时约 60.4 秒。损坏图片首次断言误把两次 acquire 当成两次读取，改用资源服务计数后证实只读一次缓存，瞬时失败重读两次。引用依次为 1、0、0。会话暂停收到畸形回复与两类相反顺序的冲突终态，首次有效回复为准。
+- T23 使用 `node --test --test-name-pattern='T2[013]|T14' projects/boss-battle/test/initialization.test.mjs`，6/6。八拍首末触发各有一次可见提交。八点共用一轨但位置和抽样独立。
+- T24 使用 `node --test --test-name-pattern='music|T24|standalone HUD' src/presentation/components/ms-audio/test/audio.test.mjs projects/boss-battle/test/hud.browser.test.mjs projects/boss-battle/test/initialization.test.mjs`，6/6。10 种尺寸和 C 提示。真实媒体元素静音播放成功、读取失败、模拟拒播与旧异步请求迟到分开验证。
+- T25、T26 使用 `node --test --test-name-pattern='T25|T26' projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/boss-content.test.mjs`，4/4。静态分析 54 种地图、职业和数量组合，过程包资源并集最大 261,271,176 字节，服务上限 268,435,456。动态引用另测。见 [G5 交接](SHARED-G5.md)。

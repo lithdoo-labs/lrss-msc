@@ -1,7 +1,56 @@
 import assert from 'node:assert/strict';
+import {RENDER_RESOURCE_DEFAULTS} from '../../../src/presentation/resources/render-resource-service.mjs';
+import {MOB_RENDER_LIMITS} from '../../../src/presentation/components/ms-mob/src/limits.mjs';
+import {validateMobData} from '../../../src/presentation/components/ms-mob/src/validate.mjs';
+import {validateEffectData} from '../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 import {SKILL_PRELOAD_LIMITS} from '../../../src/presentation/components/ms-skill-visual/src/skill-preload-policy.mjs';
 import {imageAccounting, marketCosts, recordPeaks, union} from '../../shared/avatar-presets/resource-audit.mjs';
 import {BALROG_COUNTS, configureEncounter} from '../systems/game-settings/encounters.mjs';
+
+// The skill preload minimum can grow. The render service has an independent ceiling.
+export function sceneCosts(base,actions,measure,limit=RENDER_RESOURCE_DEFAULTS.maxDecodedBytes) {
+  const singles=[],pairs=[];
+  function account(...group) {
+    const cost=measure(union(base,...group.map(a=>a.keys)));
+    const names=group.map(a=>a.name);
+    assert.ok(cost.rgba<=limit,'scene decoded limit exceeded '+names.join(' + '));
+    return {actions:names,...cost};
+  }
+  actions.forEach((a,i)=>{
+    singles.push(account(a));
+    for (const b of actions.slice(i)) pairs.push(account(a,b));
+  });
+  return {base:account(),singles,pairs};
+}
+
+export function auditComponents(field) {
+  const counts={bodies:0,effects:0,actions:0};
+  const validate=(key,check)=>{
+    try {check();} catch(cause) {throw new Error(field.mapId+' '+key+' '+cause.message,{cause});}
+  };
+  for (const node of field.root.children) {
+    if (node.tag==='ms-effect') {
+      validate(node.key,()=>validateEffectData(node.data));
+      counts.effects++;
+    }
+    const body=node.children?.find(child=>child.tag==='ms-mob');
+    if (body) {
+      validate(body.key,()=>validateMobData(body.data));
+      counts.bodies++;
+    }
+  }
+  for (const [template,groups] of Object.entries(field.boss?.onDemand ?? {})) {
+    for (const [name,{body,effect}] of Object.entries(groups)) {
+      const key=template+'/'+name;
+      if (name.startsWith('skill')) validate(key,()=>validateEffectData({clip:body}));
+      else validate(key,()=>validateMobData({presentation:{sceneEpoch:field.sceneEpoch,bodyKey:key},
+        mirroring:'fixed',actions:{[name]:body},auxiliaryResources:[]}));
+      if (effect) validate(key+'/effect',()=>validateEffectData({clip:effect}));
+      counts.actions++;
+    }
+  }
+  return counts;
+}
 
 const decode = entry => JSON.parse(Buffer.from(entry.body, 'base64'));
 
@@ -17,9 +66,11 @@ export function auditSkills(content) {
   const {preview, ...presets} = records;
   const roles = {'dragon-knight':null, ...presets};
   const peaks = {}, shipSlots = {}, scenes = [];
+  const components=[],residency=[];
   let market;
   for (const entry of content.filter(e => e.namespace === 'struct.BossBattleField')) {
     const field = decode(entry);
+    components.push({map:field.mapId,...auditComponents(field)});
     const ship = field.boss?.event.kind === 'ship-invasion';
     const deferred = Object.entries(field.boss?.onDemand ?? {}).flatMap(([part, actions]) =>
       Object.entries(actions).map(([key, action]) => ({name:part + '/' + key, keys:render([action.effect, action.body])})));
@@ -46,6 +97,10 @@ export function auditSkills(content) {
           players[role] = union(render(actor), resident);
         }
         scenes.push({...witness, ...measure(resident)});
+        const world = f.root.children.filter(n=>n.key!==f.player.nodeKey && n.tag!=='ms-effect');
+        const body = preset?.avatar ?? f.root.children.find(n=>n.key===f.player.nodeKey);
+        const complete = union(resident,render([world,body]));
+        residency.push({...witness,...sceneCosts(complete,deferred.filter(a=>a.name),measure)});
         for (let i = 0; i < deferred.length; i++) for (let j = i; j < deferred.length; j++) {
           const a = deferred[i], b = deferred[j];
           const cost = measure(union(resident, a.keys, b.keys));
@@ -60,7 +115,8 @@ export function auditSkills(content) {
       market = marketCosts(accounting, scene, players, preview);
     }
   }
-  return {limits, peaks, scenes, shipSlots, market};
+  return {limits,peaks,scenes,shipSlots,market,components,residency,
+    service:RENDER_RESOURCE_DEFAULTS,mobLimits:MOB_RENDER_LIMITS};
 }
 
 export const skillBudget = content => auditSkills(content).limits;

@@ -7,6 +7,7 @@ import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/act
 import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentIntersection} from '../../../../../src/simulation/contact/contact-geometry.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
+import {planAction} from './core-action.mjs';
 import {armArea} from './detonation.mjs';
 import {encounterFor} from './encounter.mjs';
 import {advanceSummonPush, fly, pursueGround, roll} from './motion.mjs';
@@ -23,7 +24,7 @@ function impact(m, action, attack, intersection, castSerial = m.castSerial) {
 }
 
 function setAction(mob, action) {
-  if (action === 'die1') { delete mob.zone; delete mob.pendingSpell; delete mob.planned; }
+  if (action === 'die1') { delete mob.zone; delete mob.pendingSpell; delete mob.planned; delete mob.preparing; delete mob.activePlan; }
   mob.action = action;
   mob.elapsedMs = 0;
   mob.frameIndex = 0;
@@ -205,19 +206,7 @@ function chooseAction(state, m, field, player, movement, preparedName) {
   let choice;
   if (m.capabilities) {
     const choices = [...eligible.map(name=>({name})),...availableSpells(state,plan,m,movement)];
-    const priority = !m.triedFirst && m.capabilities.first;
-    m.triedFirst = true;
-    if (m.planned) {
-      choice = choices.find(c=>c.name===m.planned && c.key===m.plannedKey);
-      if (!choice) { delete m.planned; delete m.plannedKey; }
-    }
-    choice ??= priority && choices.find(c=>c.name===priority && !c.key);
-    if (!choice && choices.length) choice = choices[roll(state,choices.length,'choice')];
-    if (choice && plan.onDemand?.[m.templateId]?.[choice.name] && preparedName !== choice.name) {
-      m.planned = choice.name;
-      m.plannedKey = choice.key;
-      return;
-    }
+    return planAction(state,plan,m,choices,preparedName);
   } else if (!m.part) {
     // Preserve the ship encounter's authored local rotation.
     for (let i = 0; i < names.length; i++) {
@@ -256,6 +245,16 @@ function startAction(state,m,field,player,movement,preparedName) {
   m.castFacing = m.facing;
   m.castSerial++;
   setAction(m, name);
+  const extra = plan.templates[m.templateId].additional?.[name];
+  if (extra) {
+    const at = state.time+extra.after;
+    const index = state.mobs.indexOf(m);
+    extra.points.forEach(({x,y},lane)=>{
+      const variant = roll(state,extra.durations.length,'visual');
+      const tag = [index,name,variant,lane].join(':');
+      state.visuals.push({tag,x,y,at,until:at+extra.durations[variant],source:m.key,serial:m.castSerial});
+    });
+  }
   if (areas) {
     m.zone = {name, areas, serial: m.castSerial, at: state.time};
     m.lastZone = state.time;

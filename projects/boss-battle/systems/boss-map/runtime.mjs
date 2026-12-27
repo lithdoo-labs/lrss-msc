@@ -373,6 +373,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion,loose.dynamics,boss?.mobs))) add({key, attrs: {set: {'stack-rank': rank}}});
     }
     add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
+    if (ticks && boss?.visuals?.some(v=>v.flash && !v.published)) {
+      boss = {...boss,visuals:boss.visuals.map(v=>v.flash ? {...v,published:true} : v)};
+    }
     if (boss) projectSpells(boss, field.boss, bossNodes, add, movement, activeBody.visual, appearanceAttrs.bodyAttrs);
     if (boss) projectBoss(boss, field, bossNodes, add, current.boss);
     if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss, scene);

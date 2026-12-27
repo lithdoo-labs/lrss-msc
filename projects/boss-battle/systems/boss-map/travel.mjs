@@ -99,9 +99,7 @@ async function prepareScene(content, source, target, movement, signal, priorInco
   // Player assets go through the loadout adapter. The core's deferred clips stay on demand.
   const sameMarket = source?.mapId === MARKET && target.mapId === MARKET;
   if (source && !sameMarket) {
-    const children = target.root.children.filter(n => n.key !== target.player.nodeKey && n.tag !== 'ms-effect');
-    const map = {...target, skillSet: null, root: {...target.root, children},
-      boss: target.boss && {...target.boss, onDemand: null}};
+    const map = preflightField(target);
     await verifyRenderResources(map, (r, options) => content.resource('adventure', r.namespace, r.key, options), {signal});
   }
   guard?.();
@@ -124,4 +122,10 @@ async function prepareScene(content, source, target, movement, signal, priorInco
     if (!player) owner.close();
     throw error;
   }
+}
+
+export function preflightField(target) {
+  const children = target.root.children.filter(n => n.key !== target.player.nodeKey && n.tag !== 'ms-effect');
+  return {...target,skillSet:null,root:{...target.root,children},
+    boss:target.boss && {...target.boss,onDemand:null}};
 }

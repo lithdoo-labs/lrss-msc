@@ -60,6 +60,7 @@ const controllers = {
     },
     advance(event,state) {
       if (state.phase === 'waiting' && state.time >= event.spawnMs) {
+        if (event.music) state.musicIntent = {serial:1,track:event.music,at:state.time};
         state.phase = 'active';
         state.stage = 1;
       }

@@ -70,16 +70,26 @@ export async function createBossWorld(scope, session) {
   }
   const input = createMapInput();
   let readyAction = null;
-  const project = ticks => host.publish({ticks, held: input.held, presses: input.presses, jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
-    const hud = bossHudPatch(field, host.state.boss, boss);
-    if (hud) nodes.push(hud);
-    if (host.state.boss?.phase === 'waiting' && boss.phase !== 'waiting' && field.boss.event.music) {
-      nodes.push({key: 'audio:bgm:e' + field.sceneEpoch, data: {set: {track: field.boss.event.music}}});
+  const notify = work => {
+    try { work(); } catch (error) { console.warn('Boss Battle notification failed',error); }
+  };
+  const project = ticks => {
+    const previousMusic = host.state.boss?.musicIntent;
+    const state = host.publish({ticks, held: input.held, presses: input.presses, jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
+      const hud = bossHudPatch(field, host.state.boss, boss);
+      if (hud) nodes.push(hud);
+      if (field.boss?.event.kind === 'altar' && host.state.boss?.phase === 'waiting' && boss.phase !== 'waiting' && field.boss.event.music) {
+        nodes.push({key: 'audio:bgm:e' + field.sceneEpoch, data: {set: {track: field.boss.event.music}}});
+      }
+      const preload = preloadPatch(field, host.state.boss, boss);
+      if (preload) nodes.push(preload);
+      publishSceneChanges(domain, {nodes, edits});
+    }, sound => notify(()=>domain.emit(sound)));
+    const intent = state.boss?.musicIntent;
+    if (intent && intent.serial !== previousMusic?.serial) {
+      notify(()=>domain.update({nodes:[{key:'audio:bgm:e'+field.sceneEpoch,data:{set:{track:intent.track}}}]}));
     }
-    const preload = preloadPatch(field, host.state.boss, boss);
-    if (preload) nodes.push(preload);
-    publishSceneChanges(domain, {nodes, edits});
-  }, sound => domain.emit(sound));
+  };
   let field;
   function activeSettings() {
     const {equipment, attributes} = player.handler.avatar.configuration;
@@ -191,7 +201,8 @@ export async function createBossWorld(scope, session) {
     launcher = scope.createRenderDomain({zIndex: 5, roots: [
       {key: 'settings-launcher', tag: 'bb-settings-launcher', attrs: {}, data: {}, children: []},
     ]});
-    status = pickpocketStatus(launcher);
+    const updateStatus = pickpocketStatus(launcher);
+    status = (...args)=>notify(()=>updateStatus(...args));
     const fallback = () => restored.resolve({});
     const timeout = setTimeout(fallback, 5000);
     signal.addEventListener('abort', fallback, {once: true});
@@ -220,9 +231,12 @@ export async function createBossWorld(scope, session) {
     subscription = await scope.events.subscribe([SCENE_PRESENTATION_CHANNEL, VIEWPORT_RESOLUTION_CHANNEL, PRELOAD_CHANNEL], event => guarded(() => {
       if (event.channel === PRELOAD_CHANNEL) {
         const message = sceneEventFromOwnerPublication(event, 'boss-map');
-        if (matchesPreload(message, field, host.state.boss, gate.diagnostics().domainId)) {
-          readyAction = message.data.ready === true ? message.data.token : null;
-          if (!readyAction) console.warn('Boss Battle skipped unavailable attack', message.data.token);
+        if (matchesPreload(message, field, host.state.boss, gate.diagnostics().domainId) &&
+            readyAction?.token !== message.data.token) {
+          // Keep the first terminal reply through pause, zero-tick draws and a rejected publication.
+          // The committed plan token, never the callback, determines whether it can start.
+          readyAction = {token:message.data.token,ready:message.data.ready};
+          if (!readyAction.ready) console.warn('Boss Battle skipped unavailable attack', message.data.token);
         }
       } else if (event.channel === SCENE_PRESENTATION_CHANNEL) {
         gate.receive(sceneEventFromOwnerPublication(event, 'boss-map'), binding => domain.update({nodes: [{key: 'viewport:frame', data: {set: {presentation: binding}}}]}));

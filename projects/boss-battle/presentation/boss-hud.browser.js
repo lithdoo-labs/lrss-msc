@@ -39,7 +39,7 @@
         <header><b>扎昆</b><small></small><output></output></header>
         <div class="track" role="progressbar" aria-valuemin="0"><i></i></div>
       </div>
-      <div class="cleanse" role="status" hidden>按 W 键解除异常</div>
+      <div class="cleanse" role="status" hidden>按 C 键解除异常</div>
       <div class="result" hidden role="status">
         <small>扎 昆 的 祭 台</small><strong>挑战成功</strong><span></span>
       </div>
@@ -54,9 +54,21 @@
       const el = selector => this.shadowRoot.querySelector(selector);
       this.dataset.phase = phase;
       this.dataset.stage = String(stage);
-      el('section').hidden = phase === 'waiting';
+      const sequence = data.stages !== undefined;
+      const elapsedLabel = [Math.floor(elapsed/60),elapsed%60].map(n=>String(n).padStart(2,'0')).join(':');
+      el('header b').textContent = sequence ? data.label : '扎昆';
+      el('.result small').textContent = sequence ? data.label : '扎 昆 的 祭 台';
+      el('section').hidden = !sequence && phase === 'waiting';
+      el('.track').hidden = phase === 'waiting';
       el('.cleanse').hidden = !data.cleanse;
-      if (phase === 'waiting') return;
+      if (phase === 'waiting') {
+        el('section').className = '';
+        el('.combat').hidden = false;
+        el('.result').hidden = true;
+        el('header small').textContent = '准备中';
+        el('output').textContent = elapsedLabel;
+        return;
+      }
       const won = phase === 'victory';
       el('section').className = won ? 'won' : stage ? 'stage' + stage : 'arms';
       el('.combat').hidden = won;
@@ -66,12 +78,12 @@
         el('.result span').textContent = '用时 ' + clock + '　·　前往左侧光门按 ↑ 返回';
         return;
       }
-      const label = stage ? '本体 ' + ['Ⅰ', 'Ⅱ', 'Ⅲ'][stage - 1] + ' / Ⅲ' : '剩余手臂';
+      const label = sequence ? '阶段 '+stage+' / '+data.stages+'　'+elapsedLabel : stage ? '本体 ' + ['Ⅰ', 'Ⅱ', 'Ⅲ'][stage - 1] + ' / Ⅲ' : '剩余手臂';
       const current = stage ? hp : count, max = stage ? maxHP : total;
       el('header small').textContent = label;
       el('output').textContent = current.toLocaleString('en-US') + ' / ' + max.toLocaleString('en-US');
       const track = el('.track');
-      track.setAttribute('aria-label', '扎昆 ' + label);
+      track.setAttribute('aria-label', el('header b').textContent+' '+label);
       track.setAttribute('aria-valuenow', current);
       track.setAttribute('aria-valuemax', max);
       el('i').style.width = (100 * current / max) + '%';

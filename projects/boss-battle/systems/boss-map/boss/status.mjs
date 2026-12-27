@@ -1,6 +1,14 @@
 import {ailmentPolicy} from '../../../../../src/simulation/actor/ailments.mjs';
 // This projection never advances the encounter. Updates use the same publication as the scene.
 export function altarStatus(plan, state) {
+  if (plan?.event.kind === 'sequence') {
+    const {phase,stage,mobs,time,victoryAt} = state;
+    const label = plan.event.title ?? '挑战';
+    const status = {phase,stage,label,stages:plan.event.sequence.length,elapsed:Math.floor((victoryAt ?? time)/1000)};
+    if (phase === 'waiting' || phase === 'victory') return status;
+    const current = mobs.find(m=>m.capabilities.goal && !m.hidden && !m.retired);
+    return {...status,hp:current.hp,maxHP:current.maxHP,cleanse:ailmentPolicy(state.ailments,time).canCleanse};
+  }
   if (plan?.event.kind !== 'altar') return null;
   const {phase, stage, mobs} = state;
   if (phase === 'victory') return {phase, stage, elapsed: Math.floor(state.victoryAt / 1000)};
