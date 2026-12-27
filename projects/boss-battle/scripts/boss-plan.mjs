@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {admitRoster} from './admit-roster.mjs';
 import {mobWorldOrderKey} from '../../../src/content/map/world-order.mjs';
 import {footholdYAtX} from '../../../src/simulation/movement/foothold-collision-plan.mjs';
 import {readFile} from 'node:fs/promises';
@@ -121,7 +122,9 @@ async function compileTemplate({source, root, idle}, include, soundBank) {
 }
 
 // One compiled template can back many stable slots. Effects belong to each slot. Damage numbers share a scene-wide pool.
-export async function addEncounter(field, event, inputs, spawns, damage, resources = []) {
+export async function addEncounter(field, event, inputs, spawns, damage, resources = [], admission) {
+  if (event.kind === 'sequence') assert.ok(admission, 'sequence requires a source catalog');
+  if (admission) inputs = admitRoster(inputs,{...admission,sequence:event.sequence ?? admission.sequence});
   assert.ok(!field.boss && spawns.length, 'expected a single populated encounter');
   assert.ok(Number.isSafeInteger(damage.min) && Number.isSafeInteger(damage.max) &&
     damage.min > 0 && damage.max >= damage.min && damage.max <= 999999);
@@ -143,6 +146,7 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     const id = entry.source.templateId;
     assert.ok(/^\d+$/.test(id) && !art.has(id), 'invalid or duplicate monster template');
     const {definition, ...display} = await compileTemplate(entry, include, soundBank);
+    if (entry.defaults) definition.defaults = entry.defaults;
     templates[id] = definition;
     art.set(id, display);
   }
@@ -197,7 +201,15 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
         field.root.children.push(node);
       }
     }
-    slots.push({key, bodyKey, orderKey, effects, templateId, x, y, ...(part && {part})});
+    const {capabilities,pool} = spawns[index];
+    if (capabilities) {
+      assert.ok(['fixed','ground','fly'].includes(capabilities.motion),templateId+' invalid motion');
+      for (const flag of ['goal','initial','damage','contact','cast','control']) {
+        assert.equal(typeof capabilities[flag],'boolean',templateId+' capability '+flag);
+      }
+    }
+    slots.push({key, bodyKey, orderKey, effects, templateId, x, y, ...(part && {part}),
+      ...(capabilities && {capabilities,depthAnchor:{layer:depthAnchor.layer,platform:depthAnchor.platform},pool})});
     field.root.children.push({key, tag: 'ms-world-item',
       attrs: {'world-x': String(x), 'world-y': String(y), visible: 'false'},
       data: {actorVisualId: key, anchor: 'origin', presentation},
@@ -221,5 +233,11 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
   const incomingKey = addNumber('damage:player', incomingGlyphs);
   field.boss = {event, flySpeed, flyForce, templates, slots, damage, glyphs, numbers, linesPerSlot, incomingGlyphs, incomingKey};
   if (Object.keys(onDemand).length) field.boss.onDemand = onDemand;
+  if (admission?.levels) {
+    field.boss.spells = Object.fromEntries(Object.entries(admission.levels).map(([key,rule]) => {
+      const [id,level] = key.split('/').map(Number);
+      return [key,{...rule,id,level,tracks:{}}];
+    }));
+  }
   return {resources};
 }

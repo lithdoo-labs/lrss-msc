@@ -9,8 +9,8 @@ export {combatVolume} from '../../../../src/presentation/components/ms-audio/src
 // Render state restores only sustained music. Cues are published after a successful tick commit.
 const skillKey = field => 'audio:skill:e' + field.sceneEpoch;
 const dropKey = field => 'audio:drops:e' + field.sceneEpoch;
-const hitKey = slot => 'audio:player:' + slot.key;
-const mobKey = mob => 'audio:' + mob.key;
+const hitKey = slot => 'audio:player:' + (slot.slotKey ?? slot.key);
+const mobKey = mob => 'audio:' + (mob.slotKey ?? mob.key);
 
 export function skillClips(field) {
   return field.drops?.blastSound ? {...field.skillSet.sounds,hit4211006:field.drops.blastSound} : field.skillSet.sounds;
@@ -50,10 +50,10 @@ export function attackSounds(events, before, boss, listener, plan) {
   for (const [i, mob] of boss.mobs.entries()) {
     if (!before.mobs.length && !mob.hidden && plan.templates[mob.templateId].sounds.Regen)
       events.push(play(mobKey(mob), 'Regen', boss.time));
-    if (mob.castSerial <= (before.mobs[i]?.castSerial ?? 0)) continue;
+    if (mob.castSerial <= (mob.key === before.mobs[i]?.key ? before.mobs[i].castSerial : 0)) continue;
     const clip = mob.action.replace(/^attack/, 'Attack').replace(/^skill/, 'Skill');
     if (plan.templates[mob.templateId].sounds[clip]) {
-      events.push(play(mobKey(mob), clip, mob.castSerial, combatGain(mob, listener)));
+      events.push(play(mobKey(mob), clip, mob.generation ? mob.key + ':' + mob.castSerial : mob.castSerial, combatGain(mob, listener)));
     }
   }
 }

@@ -150,3 +150,7 @@ Chromium 153.0.8010.12 完整模式 8/8，`acceptance.json` 的 errors 为空。
 ## T12　共享减速策略
 
 `node --test tests/regression/avatar-configuration.test.mjs` 11/11，设置上述 M86_HANDOFF_BUNDLE 后 `npm.cmd run test:simulation` 252/252 + 611/611，均无跳过。新增 slow 仅接受有限正数且不大于 1，旧五类参数不变。验证 980 / 1,000 ms 解除、5,000 ms 续期、14,980 / 15,000 ms 到期、眩晕与封印独立时钟。140% × 0.8 在基础 125 的地面为 140 px/s，跳跃初速不变。未接入产品技能。
+
+## T03–T05　构建、模板和身份
+
+`node --test --test-name-pattern='T0[2-5]|mixed formation|incoming feedback' projects/boss-battle/test/initialization.test.mjs` 9/9。新登记路径的五图 `npm.cmd run build --workspace boss-battle` 成功，2,771 条内容，3 个可执行项，非音频 70,560,049 字节。此为过程构建，最终候选需再建。只登记甲板 12 槽与祭台 46 槽。8 槽隔离场、甲板均扩展为 42 个独行客输出位。来源准入独立验证机关链、姿势与绑定、等级与子模板、帧缺失许可、哈希、数值和只含 hit 的攻击。新槽能力显式声明。第 53 场同槽同出生时间替换，5 类旧锁均未抽伤害，区域键已区分，旧场保持原键。

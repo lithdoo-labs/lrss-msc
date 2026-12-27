@@ -3,9 +3,6 @@ import {execFileSync} from 'node:child_process';
 import {mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {adoptContent, adoptField, projectRoot, sourceRoot, sha256} from './content.mjs';
-import {extractBoss} from './boss-input.mjs';
-import {addAltar} from './altar.mjs';
-import {addShipBoss} from './boss-plan.mjs';
 import {stageParser} from '../../shared/avatar-presets/parser.mjs';
 import {readProductInput} from './product-input.mjs';
 import {pathToFileURL} from 'node:url';
@@ -24,7 +21,7 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
     const parserRoot = await stageParser(gameRoot);
     execFileSync(process.env.PYTHON ?? 'python', ['-B', '-X', 'utf8', resolve(projectRoot, 'scripts/extract-maps.py'),
       '--parser-root', parserRoot, '--out', gameRoot], {stdio: 'inherit'});
-    const {playerSkillLevel, mapMonsters, playerDamage} = JSON.parse(await readFile(resolve(projectRoot, 'content/project.json')));
+    const {playerSkillLevel, playerDamage} = JSON.parse(await readFile(resolve(projectRoot, 'content/project.json')));
     const {presets, preview, hashes, parts, resources} = await buildAvatarPresets({
       root: gameRoot, parserRoot, payload, player: hub.player, rank: playerSkillLevel, native: 'dragon-knight',
     });
@@ -34,26 +31,13 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
     for (const name of [...Object.values(locomotionActions), 'ladder']) assert.ok(actions.includes(name), name);
     const children = hub.root.children.map(n => n.key === hub.player.nodeKey ? {...n, children: [avatar]} : n);
     const initialField = {...hub, root: {...hub.root, children}, locomotionActions};
-    const {fields, source} = await buildMaps(gameRoot, initialField, original, writeCatalog);
+    const {fields, source, encounters} = await buildMaps(gameRoot, initialField, original, writeCatalog);
     if (writeCatalog) return;
     const drops = await buildDropContent({root:gameRoot, parserRoot});
     resources.push(...drops.resources);
     const archives = {...source.hashes, ...hashes, ...drops.hashes};
-    for (const placement of mapMonsters) {
-      const arena = fields.find(f => f.mapId === placement.mapId);
-      assert.ok(arena && source.maps[arena.mapId] && !arena.boss, 'missing or duplicate encounter map');
-      const map = source.maps[arena.mapId];
-      if (placement.kind === 'altar') {
-        assert.equal(String(map.reactor?.templateId), '2111001');
-        Object.assign(archives, await addAltar(arena, placement, parserRoot, gameRoot, playerDamage, resources));
-        continue;
-      }
-      assert.equal(placement.kind, 'ship-invasion', 'unregistered encounter');
-      assert.deepEqual(map.life, []);
-      const boss = await extractBoss(parserRoot, gameRoot);
-      const compiledArena = await addShipBoss(arena, placement, boss, map.shipObj, gameRoot, playerDamage);
-      resources.push(...compiledArena.resources);
-      Object.assign(archives, boss.archives);
+    for (const encounter of encounters.values()) {
+      Object.assign(archives,await encounter.compile(fields,{parserRoot,gameRoot,damage:playerDamage,resources}));
     }
     // Supply the menu with the same source values without loading the altar to open it.
     const altar = fields.find(f => f.boss?.event.kind === 'altar').boss;

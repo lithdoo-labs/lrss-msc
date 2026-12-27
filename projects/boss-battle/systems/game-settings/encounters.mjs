@@ -65,6 +65,6 @@ export function configureEncounter(field, settings) {
   const event = field.boss?.event;
   if (event?.kind === 'altar') field = altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
   else if (event?.kind === 'ship-invasion') field = ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
-  else return field;
+  else if (!event) return field;
   return settings?.loadout === 'chief-bandit' ? banditLanes(field) : field;
 }

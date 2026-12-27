@@ -13,31 +13,8 @@ import {advanceSummonPush, fly, roll} from './motion.mjs';
 const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 const duration = clip => clip.frames.reduce((sum, frame) => sum + frame.durationMs, 0);
 
-function box(actor, {lt, rb}) {
-  const {worldX: x, worldY: y, facing} = actor;
-  return {left: x + (facing === 'left' ? lt[0] : -rb[0]), right: x + (facing === 'left' ? rb[0] : -lt[0]),
-    top: y + lt[1], bottom: y + rb[1]};
-}
-
-export function createMonster(slot, template, time, event) {
-  const {key, templateId, x, y} = slot;
-  const {info, idle, geometry} = template;
-  const mob = {key, templateId, part: slot.part, worldX: x, worldY: y, vx: 0, vy: 0,
-    facing: 'left', action: idle, elapsedMs: 0, frameIndex: 0, spawnedAt: time,
-    readyAt: time + (event.attackIntervalMs ?? 2400), nextAttack: 0, castSerial: 0};
-  if (slot.part === 'summon') mob.hidden = true;
-  else if (slot.part === 'core') {
-    mob.locked = true;
-    mob.hidden = templateId !== event.cores[0];
-  } else {
-    mob.hp = info.maxHP;
-    mob.mp = info.maxMP;
-  }
-  // The altar's regen frames carry no contact or damage rectangles.
-  if (!mob.hidden && template.poseTiming?.regen) mob.action = 'regen';
-  mob.body = mob.action === 'regen' ? null : box(mob, geometry[idle][0]);
-  return mob;
-}
+import {box,hittable} from './roster.mjs';
+export {createMonster} from './roster.mjs';
 
 function impact(m, action, attack, intersection, castSerial = m.castSerial) {
   m.impact = {action, sourceType: attack.type, castSerial, intersection,
@@ -196,7 +173,7 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
       const moving = old === m.worldX ? idle : 'move';
       if (m.action !== moving) setAction(m, moving);
     }
-    if (canCast && !m.ball && !m.impact && !m.pendingSpell && state.time >= m.readyAt) {
+    if (canCast && m.capabilities?.cast !== false && !m.ball && !m.impact && !m.pendingSpell && state.time >= m.readyAt) {
       startAction(state, m, field, player, movement, preparedName);
     }
   }
@@ -267,8 +244,8 @@ const crusherTiming = {targetStepMs:70,targetCapMs:280,lineStepMs:120};
 export function receivers(state, plan) {
   const {min, max} = plan.damage;
   const policy = ailmentPolicy(state.ailments ?? [], state.time);
-  return {receivers: state.mobs.filter(m => m.hp > 0 && m.body).map(m => {
-    const target = {...m, active: true, alive: true, boss: m.part !== "summon"};
+  return {receivers: state.mobs.filter(hittable).map(m => {
+    const target = {...m, active: true, alive: true, boss: m.capabilities ? !m.capabilities.control : m.part !== "summon"};
     if (m.part === 'arm' || m.part === 'core') {
       // Each altar part is stationary. Test its current main and extra rectangles separately.
       const frame = plan.templates[m.templateId].geometry[m.action][m.frameIndex];

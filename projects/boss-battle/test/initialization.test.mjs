@@ -3825,3 +3825,132 @@ test('T02 reactor samples the last moving frame and the exact transition boundar
     return [state,frame,moving];
   }),[[0,14,true],[1,15,false]]);
 });
+
+import {planEncounters} from '../scripts/encounters.mjs';
+
+test('T03 registration resolves controller and slots before batching and before role capacity', async () => {
+  const {mapMonsters} = JSON.parse(await readFile(resolve(projectRoot,'content/project.json')));
+  const maps = Object.fromEntries(mapMonsters.map(p=>[p.mapId,{}]));
+  assert.deepEqual([...planEncounters(mapMonsters,maps).values()].map(p=>[p.placement.kind,p.slots.length]),
+    [['ship-invasion',12],['altar',46]]);
+  const arena = emptyTestArena();
+  const {mapId} = arena;
+  const unit = fixedMonster('9900004',100,20,60);
+  const sample = {
+    slots:()=> Array.from({length:8},(_,n)=>({templateId:unit.source.templateId,x:-290+n*50,y:-213,
+      depthAnchor:{layer:5,platform:0}})),
+    insertionKeys:slots=>slots.map(s=>s.depthAnchor),
+    compile:({arena,slots})=>addEncounter(arena,{kind:'formation'},[unit],slots,{min:1,max:1}),
+  };
+  const registry = new Map([['formation',sample],['orphan',sample]]);
+  const plan = (...kinds)=>planEncounters(kinds.map(kind=>({mapId,kind})),maps,registry);
+  for (const [kinds,reason] of [[['formation','formation'],'duplicate'],[['orphan'],'controller'],[['unknown'],'unknown']]) {
+    assert.throws(()=>plan(...kinds),new RegExp(mapId+'.*'+kinds.at(-1)+'.*'+reason));
+  }
+  assert.throws(()=>planEncounters([{mapId,kind:'formation'}],{},registry),/280030000.*formation.*missing/);
+  const entry = plan('formation').get(mapId);
+  assert.equal(entry.insertionKeys.length,8);
+  await entry.compile([arena]);
+  for (const f of [arena,records.get('map200090010')]) {
+    const configured = configureEncounter(f,{balrogCount:8,loadout:'chief-bandit'});
+    assert.equal(configured.boss.numbers.length,42);
+    assert.ok(bindScene(configured,41).boss.numbers.every(key=>key.endsWith(':e41')));
+  }
+});
+
+import {admitRoster} from '../scripts/admit-roster.mjs';
+
+function sourceCatalog(entries) {
+  const catalog = new Map();
+  for (const {source} of entries) {
+    for (const frames of [...Object.values(source.actions),...Object.values(source.attacks)
+      .flatMap(a=>[a.effect,a.hit,a.ball,a.areaWarning]).filter(Boolean)]) {
+      for (const frame of frames) catalog.set(frame.key,{...frame});
+    }
+  }
+  return catalog;
+}
+
+test('T04 scoped frame defaults, closure, hit-only attacks and exact resource identity', async () => {
+  const range = {lt:[-150,-100],rb:[150,100]};
+  const first = fixedMonster('9900010',100,32,80,{attack1:{type:0,attackAfter:0,deadlyAttack:1,range}});
+  const next = fixedMonster('9900011',200,34,80);
+  const {actions,info,attacks} = first.source;
+  info.revive = next.source.templateId;
+  info.skills = [127,123].map((skill,i)=>({skill,level:i?4:1,action:1,effectAfter:0}));
+  actions.skill1 = [{...actions.stand[0],key:'pose',delay:undefined}];
+  actions.stand[1].lt = actions.stand[1].rb = undefined;
+  first.allow = {delays:{'skill1/0':70},empty:['stand/1']};
+  attacks.attack1.hit = [{...actions.stand[0],key:'impact'}];
+  const entries = [first,next];
+  const spec = {catalog:sourceCatalog(entries),first:'9900010',reactor:{first:'9900010'},
+    sequence:['9900010','9900011'],levels:{'127/1':{interval:5},'123/4':{interval:5}}};
+  const [compiled] = admitRoster(entries,spec);
+  assert.equal(actions.skill1[0].delay,undefined);
+  assert.equal(compiled.source.actions.skill1[0].delay,70);
+  assert.equal(compiled.defaults.hpRecovery,0);
+  const arena = emptyTestArena();
+  await addEncounter(arena,{kind:'formation'},entries,entries.map(({source},i)=>({templateId:source.templateId,
+    x:50*i,y:-213,depthAnchor:{layer:5,platform:0}})),{min:1,max:1},[],spec);
+  assert.ok(arena.boss.slots[0].effects['attack1:hit']);
+  assert.equal(arena.boss.slots[0].effects['attack1:effect'],undefined);
+  assert.equal(arena.boss.templates['9900010'].attacks.attack1.attackAfter,0);
+  assert.equal(arena.boss.templates['9900010'].attacks.attack1.deadlyAttack,1);
+  for (const [change,path] of [
+    [([a])=>delete a.source.info.revive,/revive/],
+    [([a,b])=>b.source.info.revive=a.source.templateId,/revive/],
+    [([a,b])=>b.source.templateId=a.source.templateId,/duplicate/],
+    [(_,s)=>s.reactor.first='missing',/reactor/],
+    [([a])=>delete a.source.actions.skill1,/skill1/],
+    [([a])=>delete a.allow.delays,/skill1.0.delay/],
+    [([a])=>delete a.allow.empty,/stand.1.rect/],
+    [([a])=>a.source.actions.unknown=[],/unknown/],
+    [(_,s)=>delete s.levels['127/1'],/127.1/],
+    [(_,s)=>s.catalog.delete('pose'),/image/],
+    [(_,s)=>s.catalog.get('pose').sha256='b'.repeat(64),/sha256/],
+    [([a])=>a.source.attacks.attack1.attackAfter=-1,/attackAfter/],
+    [([a])=>a.source.info.maxHP=NaN,/maxHP/],
+    [([a],s)=>{a.source.info.skills.push({skill:200,level:1,action:1,effectAfter:0});
+      s.levels['200/1']={interval:1,0:'missing'};},/children/],
+  ]) {
+    const args = structuredClone([entries,spec]);
+    change(...args);
+    assert.throws(()=>admitRoster(...args),path);
+  }
+});
+
+import {activateSlot} from '../systems/boss-map/boss/roster.mjs';
+
+function sequenceSlot(templateId,index,override={}) {
+  return {templateId,x:-300+index*40,y:-213,depthAnchor:{layer:5,platform:0},
+    capabilities:{initial:index===0,goal:true,motion:'fixed',damage:true,contact:false,cast:false,control:false,...override}};
+}
+
+test('T05 simultaneous identical templates have separate slots and equal-time replacements break all locks', async () => {
+  const arena = emptyTestArena();
+  const unit = fixedMonster('9900012',100,32,60);
+  const slots = [0,1,2].map(i=>sequenceSlot(unit.source.templateId,i,{initial:i<2}));
+  await addEncounter(arena,{kind:'formation'},[unit],slots,{min:1,max:1});
+  const scene = bindScene(arena,53);
+  const plan = scene.boss;
+  const state = {time:5000,mobs:plan.slots.map(s=>createMonster(s,plan.templates[s.templateId],5000,plan.event))};
+  const [a,b,c] = state.mobs;
+  assert.notEqual(a.key,b.key);
+  assert.equal(c.hidden,true);
+  assert.equal(c.readyAt,undefined);
+  assert.equal(c.spawnedAt,undefined);
+  assert.equal(receivers(state,plan).receivers.length,2);
+  const replacement = activateSlot(state,plan,0,a);
+  assert.equal(replacement.slotKey,a.slotKey);
+  assert.equal(replacement.spawnedAt,a.spawnedAt);
+  assert.notEqual(replacement.key,a.key);
+  const source = {id:'2111003',serial:1};
+  assert.notDeepEqual(areaProbe(source,a,1).key,areaProbe(source,replacement,1).key);
+  const live = receivers(state,plan).receivers;
+  for (const id of ['4211002','4201005','4211006','5121007','2121005']) {
+    const locked = [{key:a.key,spawnedAt:a.spawnedAt,distance:1,mask:1}];
+    assert.deepEqual(resolveTargets({id,lines:1},live,()=>assert.fail('stale draw'),locked),[]);
+  }
+  assert.ok(replacement.key.startsWith(plan.slots[0].key+':'));
+  assert.ok(plan.slots.every(s=>s.bodyKey.endsWith(':e53')));
+});

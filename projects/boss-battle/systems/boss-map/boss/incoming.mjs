@@ -35,14 +35,14 @@ export function receive(state, previous, boss, field, player, movement, hidden =
   const candidates = [], ordinaryCandidates = [], sources = [];
   for (const [sourceOrder, mob] of (boss?.mobs ?? []).entries()) {
     if (!mob.hp) continue;
-    const identity = {sourcePlacementId: mob.key, sourceOrder};
+    const identity = {sourcePlacementId: mob.slotKey ?? mob.key, sourceOrder};
     sources.push({...identity, instanceId: mob.key, alive: true, issuedSerial: mob.castSerial, target: context});
     const template = field.boss.templates[mob.templateId];
     const data = template.geometry[mob.action][mob.frameIndex];
-    const frame = {eligible: !!template.info.bodyAttack && !!data.lt, facing: mob.facing,
+    const frame = {eligible: (mob.capabilities?.contact ?? !!template.info.bodyAttack) && !!data.lt, facing: mob.facing,
       mainRect: data.lt ? contactRectFromPoints(data.lt, data.rb) : null,
       contactRects: (data.rect ?? []).map(({lt, rb}, index) => ({index, ...contactRectFromPoints(lt, rb)}))};
-    const prior = previous.mobs[sourceOrder];
+    const prior = previous.mobs[sourceOrder]?.key === mob.key ? previous.mobs[sourceOrder] : null;
     candidates.push({...identity, instanceId: mob.key, sceneEpoch, active: true, frame,
       motion: {previous: point(prior?.hp ? prior : mob), current: point(mob), discontinuous: !prior?.hp}});
     // Only authored attach tracks follow the player. Replace the candidate value for rollback.
