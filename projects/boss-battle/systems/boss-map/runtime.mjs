@@ -30,7 +30,7 @@ import {cameraForViewport, stepCameraFollow} from '../../../../src/presentation/
 import {projectLocalPlayer} from '../../../../src/simulation/movement/local-player-projection.mjs';
 import {UNCONTACTED_LAYER} from '../../../../src/simulation/movement/movement-sim.mjs';
 import {planWorldRanks} from '../../../../src/presentation/projection/world-rank-plan.mjs';
-import {attachedEffectOrderKey, playerWorldOrderKey} from '../../../../src/content/map/world-order.mjs';
+import {attachedEffectOrderKey, playerWorldOrderKey, mobWorldOrderKey} from '../../../../src/content/map/world-order.mjs';
 import {presentationTimingAttrs} from '../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs';
 
 import {avatarActionFor as actionFor} from '../../../../src/simulation/avatar/avatar-equipment.mjs';
@@ -49,7 +49,7 @@ export function ambientNpcState(data, timeMs, sequence) {
     mediaPhaseMs: media?.phase ?? null, mediaFrame: media?.frame ?? null};
 }
 
-export function worldRanks(field, movement, companion, dropKeys = []) {
+export function worldRanks(field, movement, companion, dropKeys = [], mobs = []) {
   const player = projectLocalPlayer(field.player, movement);
   // Before first contact, draw the falling player on the exit's authored layer.
   const owner = playerWorldOrderKey(player.layer === UNCONTACTED_LAYER && field.arrivalLayer !== undefined
@@ -61,11 +61,14 @@ export function worldRanks(field, movement, companion, dropKeys = []) {
       relation: behind ? 'before' : 'after', castSerial: 0, componentIndex, skillId, particle, branch, clip,
     })});
   };
-  for (const slot of field.boss?.slots ?? []) {
-    dynamics.push({key: slot.key, orderKey: slot.orderKey});
+  for (const [index,slot] of (field.boss?.slots ?? []).entries()) {
+    const m = mobs[index];
+    const orderKey = m?.capabilities && Number.isInteger(m.layer) ? mobWorldOrderKey({
+      placementId:slot.orderKey.stableOwnerId,sourceOrder:index,depthAnchor:m}) : slot.orderKey;
+    dynamics.push({key:slot.key,orderKey});
     let pose = 0;
     for (const [id, key] of Object.entries(slot.effects)) {
-      if (id.endsWith(':pose')) attach(key, slot.orderKey, pose++);
+      if (id.endsWith(':pose')) attach(key, orderKey, pose++);
       else foreground.push(key);
     }
   }
@@ -168,7 +171,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (skills?.pickpocketMs > 0 && skills.pickpocketMs <= 20) skills = {...skills,pickpocketMs:0};
       // Decide once from the live pre-cleanse state, including the exact removable/expiry tick.
       const cleanse = west && boss?.ailments && ailmentPolicy(boss.ailments,boss.time+20).canCleanse;
-      if (boss?.ailments) boss = {...boss, ailments: stepAilments(boss.ailments, boss.time + 20, cleanse)};
+      const completed = boss?.phase === 'victory' && field.boss.event.kind === 'sequence';
+      if (boss?.ailments && !completed) boss = {...boss, ailments: stepAilments(boss.ailments, boss.time + 20, cleanse)};
       // Advance landings and resolve West before North. The body uses this full 20 ms tick.
       const tickStart = drops.timeMs;
       if (drops.items.length) {
@@ -180,6 +184,16 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       const policy = skills?.selfStunMs > 0
         ? {...external, stunned: true, canCast: false, canJump: false} : external;
       const intent = ailmentIntent(policy, rawIntent);
+      // Resolve the sequence's frame once before first lock. An unaccepted intent must
+      // still leave the normal movement step available, with no speculative damage roll.
+      const before = boss;
+      const sequence = field.boss?.event.kind === 'sequence';
+      if (sequence && !completed) {
+        const currentBody = bodyFor(skills);
+        const {bodyAttrs} = appearance(incoming,movement,skills,action,elapsedMs);
+        const sample = playerContact(incoming,movement,movement,bodyAttrs,currentBody.visual,currentBody.geometry);
+        boss = stepBoss(boss,field,bossNodes,movement,sample,readyAction);
+      }
       const dismiss = i === 0 && skills?.summon && presses.some(key => {
         const command = bindings.command(skills.form ?? 'normal',key);
         return skillOperation(command,skills.summon) === 'dismiss' &&
@@ -206,7 +220,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           }
           // Travel turns before processing North. Here admission precedes movement,
           // so capture this tick's turn for both the item selection and the cast.
-          const aim = command.skillId === MESO_BOMB && intent.facing
+          const aim = (sequence || command.skillId === MESO_BOMB) && intent.facing
             ? {...movement,facing:intent.facing} : movement;
           const next = admitCommand(skills, command, aim, {field, canCast: policy.canCast,drops,tickStart,
             receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
@@ -250,7 +264,6 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         relocated = true;
         if (skills?.rush) skills = {...skills, rush: null};
       }
-      const before = boss;
       let player;
       if (incoming) {
         const pose = casting?.skill.action ?? actionFor(movement, body.locomotion);
@@ -260,20 +273,25 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         player = playerContact(incoming, recovery ?? previous, movement, bodyAttrs, body.visual, body.geometry);
       }
       if (boss) {
-        boss = stepBoss(boss, field, bossNodes, movement, player, readyAction);
+        if (!sequence) boss = stepBoss(boss, field, bossNodes, movement, player, readyAction);
         if (fighting) attackSounds(sounds, before, boss, movement, field.boss);
       }
       const firstRequest = requests.length;
-      if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, 20, requests,
-        fighting ? receivers(boss, field.boss) : combat, movement);
+      const targets = fighting ? receivers(boss,field.boss) : combat;
+      if (fighting) targets.submit = request => {
+        const committed = settle(boss,request,field);
+        // Each subsequent request sees the previous settlement before evaluating any damage.
+        Object.assign(targets,receivers(boss,field.boss));
+        return committed;
+      };
+      if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, 20, requests, targets, movement);
       for (let j = firstRequest; fighting && j < requests.length; j++) {
         const request = requests[j];
         if (skills.pickpocketMs > 0) for (const hit of request.targets) {
           const mob = boss.mobs.find(m=>m.key===hit.key);
-          if (mob?.hp && hit.hit) drops = pickpocket(drops,field.footholdCollisionPlan.segments,
+          if (mob && hit.hit) drops = pickpocket(drops,field.footholdCollisionPlan.segments,
             request.id,hit.damage,{x:mob.worldX,y:mob.worldY},set.pickpocket.prop,boss.time+request.serial);
         }
-        settle(boss, requests[j], field);
         damageSounds(sounds, boss, requests[j], movement, field.boss, field);
         skills = hitEffects(skills, set, requests[j], boss);
       }
@@ -281,9 +299,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         skills = advanceBossAreas(skills, set.definitions, requests.slice(firstRequest),
           () => fighting ? receivers(boss, field.boss) : combat, field.sceneEpoch, movement.simulationTimeMs,
           (state, request) => {
+            if (fighting) request = settle(boss,request,field);
             requests.push(request);
             if (!fighting) return state;
-            settle(boss, request, field);
             damageSounds(sounds, boss, request, movement, field.boss, field);
             return hitEffects(state, set, request, boss);
           },field,movement);
@@ -293,7 +311,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       // deal contact or ordinary damage on its killing tick.
       if (incoming) {
         const result = receive(incoming, before, fighting ? boss : null, field, player, movement, skills?.darkSightMs > 0);
-        if (boss?.ailments) {
+        if (boss?.ailments && !completed && boss.phase !== 'victory') {
           finishSpells(boss, field, movement);
           const outcome = result.outcome;
           if (outcome?.kind === 'damage' && outcome.amount > 0 && outcome.sourceKind === 'ordinary') {
@@ -341,9 +359,11 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       set?.blasts ?? field.drops?.blasts);
     const previousKeys = current.drops.items.filter(d=>d.state!=='waiting');
     const changed = previousKeys.length !== loose.nodes.length || loose.nodes.some(n=>!scene.get(n.key));
-    if (changed || !current.viewport || skills?.companion?.layer !== current.skills?.companion?.layer ||
+    const movedLayer = boss?.mobs.some((m,i)=>m.capabilities &&
+      (m.layer !== current.boss.mobs[i]?.layer || m.platform !== current.boss.mobs[i]?.platform));
+    if (changed || movedLayer || !current.viewport || skills?.companion?.layer !== current.skills?.companion?.layer ||
         skills?.companion?.platform !== current.skills?.companion?.platform || movement.layer !== current.movement.layer || movement.platform !== current.movement.platform) {
-      for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion,loose.dynamics))) add({key, attrs: {set: {'stack-rank': rank}}});
+      for (const [key, rank] of Object.entries(worldRanks(field, movement, skills?.companion,loose.dynamics,boss?.mobs))) add({key, attrs: {set: {'stack-rank': rank}}});
     }
     add({key: field.player.nodeKey, attrs: {set: {'world-x': String(movement.worldX), 'world-y': String(movement.worldY)}}});
     if (boss) projectSpells(boss, field.boss, bossNodes, add, movement, activeBody.visual, appearanceAttrs.bodyAttrs);

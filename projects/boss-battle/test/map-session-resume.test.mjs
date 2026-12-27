@@ -27,7 +27,7 @@ const initial = {key: 'initial'}, resume = {key: 'resume'};
 
 // Drive real player, travel, encounter and renderer protocols using the installed
 // content. Advance simulation time explicitly, including a long gap between Frames.
-function harness(t, x = 520) {
+function harness(t, x = 520, adapt = value=>value) {
   const listeners = new Set(), domains = [], timers = new Set(), events = [], reads = [];
   const owner = new AbortController();
   const arrivals = t.mock.method(Handler.prototype, 'prepareArrival');
@@ -56,7 +56,7 @@ function harness(t, x = 520) {
           await pending.release.promise;
         }
         const value = records.get(namespace + '/' + key);
-        if (key !== 'bootstrap') return {value};
+        if (key !== 'bootstrap') return {value:adapt(value,key)};
         return {value: {...value, player: {...value.player, worldX: x}}};
       },
       async resource(db, namespace, key) { return resources.get(namespace + '/' + key); },
@@ -407,4 +407,27 @@ test('Zakum final load failure leaves contact active and the next stage can stil
   assert.equal(h.state.boss.mobs[9].action, 'attack1');
   assert.equal(h.state.boss.mobs[9].castSerial, 1);
   await h.shutdown();
+});
+
+test('T06 accepted exit freezes before black and a failed read resumes without catch-up', async t => {
+  const h = harness(t,520,(value,key)=>key === 'map200090010'
+    ? {...value,boss:{...value.boss,event:{kind:'sequence',spawnMs:100000,sequence:['8150000']}}} : value);
+  await h.enter();
+  for (let i=0;i<30;i++) h.advance(20);
+  await h.travel();
+  for (let i=0;i<25;i++) h.advance(20);
+  const before = h.state;
+  t.mock.method(console,'warn',()=>{});
+  h.failRead('bootstrap');
+  h.press('up');
+  h.advance(20);
+  h.advance(40);
+  assert.equal(h.state,before);
+  h.advance(COVER_MS);
+  await delay(COVER_MS+40);
+  assert.equal(h.state,before);
+  h.advance(20);
+  assert.equal(h.state.boss.time,before.boss.time+20);
+  await h.travel(2);
+  assert.equal(h.state.boss,null);
 });

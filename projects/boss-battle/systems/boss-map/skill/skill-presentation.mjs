@@ -17,6 +17,8 @@ export function hitEffects(state, set, request, boss) {
   for (const target of request.targets) {
     if (!target.hit) continue;
     const mob = boss.mobs.find(m => m.key === target.key);
+    if (!mob || (target.spawnedAt !== undefined && mob.spawnedAt !== target.spawnedAt) ||
+        (mob.capabilities && !mob.body)) continue;
     const impact = {id, lane:target.targetIndex, facing:request.facing, elapsedMs:0, endMs,
       target:mob.key, spawnedAt:mob.spawnedAt};
     if (request.id === SAVAGE_BLOW.id) {

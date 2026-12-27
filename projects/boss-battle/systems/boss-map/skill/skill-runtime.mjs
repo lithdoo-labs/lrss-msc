@@ -152,7 +152,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     const shot = state.projectile;
     // A live parent can move during temporary immunity. resolveTargets checks
     // damage eligibility on arrival. Piercing still skips immune contacts.
-    const candidates = (combat?.receivers ?? []).filter(t => t.active && t.alive && (shot.lock ||
+    const candidates = ((shot.lock && combat?.live) || combat?.receivers || []).filter(t => t.active && t.alive && (shot.lock ||
       (!t.invincible && !t.fault && (!t.allowedSkills?.length || t.allowedSkills.includes(shot.id)))));
     const {next, impacts} = advanceProjectile(shot, delta, candidates);
     if (impacts.length) {
@@ -160,7 +160,8 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
         originX:shot.originX, originY:shot.originY, range:shot.spec.range, atMs:movement.simulationTimeMs + delta};
       const targets = resolveTargets(request, candidates, combat.evaluate, impacts);
       for (const target of targets) target.targetIndex = impacts[target.targetIndex].lane;
-      requests.push({...request, targets});
+      const result = {...request,targets};
+      requests.push(combat.submit ? combat.submit(result) : result);
     }
     state = {...state, projectile:next};
   }
@@ -185,7 +186,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     if (combat && !cast.locked) cast.locked = lockTargets(request, combat.receivers);
     if (cast.skill.projectile) {
       const projectile = launchProjectile(cast.skill.projectile, request.id, request.serial, cast.facing,
-        cast.origin, cast.projectileLock, combat?.receivers);
+        cast.origin, cast.projectileLock, combat?.live ?? combat?.receivers);
       state = {...state, projectile};
       cast.nodeIndex++;
       continue;
@@ -195,8 +196,10 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     const locked = targetsAt ? cast.locked?.filter((_, i) => targetsAt[i] === nodes[cast.nodeIndex].atMs) : cast.locked;
     const targets = combat ? resolveTargets(request, combat.receivers, combat.evaluate, locked) : [];
     if (targetsAt) for (const t of targets) t.targetIndex = cast.locked.findIndex(item => item.key === t.key);
-    requests.push({...request, targets});
-    if (request.id === '1321003' && targets.some(t => t.hit)) {
+    const result = {...request,targets};
+    const committed = combat?.submit ? combat.submit(result) : result;
+    requests.push(committed);
+    if (request.id === '1321003' && committed.targets.some(t => t.hit)) {
       state = {...state, rush: startRush(request), rushReadyMs: request.atMs + 1770};
     }
     cast.nodeIndex++;
@@ -218,8 +221,9 @@ export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs
       origin:{worldX:request.originX, worldY:request.originY}});
   }
   if (!placement && !areas && !impacts.length && !state.summon && !state.companion) return state;
-  const receivers = combat()?.receivers.filter(t => t.active && t.alive) ?? [];
-  const next = stepAreas(areas,{receivers, placement, impacts});
+  const roster = combat();
+  const receivers = roster?.receivers.filter(t => t.active && t.alive) ?? [];
+  const next = stepAreas(areas,{receivers:roster?.attachments ?? receivers, placement, impacts});
   if (state.summon || state.companion) {
     const {entity,strike} = stepSummon(state.companion,{toggle:state.summon,
       spec:definitions[(state.summon ?? state.companion).id].summon,receivers,mapId:field.mapId,

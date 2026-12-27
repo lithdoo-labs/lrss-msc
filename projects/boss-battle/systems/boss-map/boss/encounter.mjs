@@ -1,4 +1,5 @@
 import {roll} from './motion.mjs';
+import {activateSlot} from './roster.mjs';
 
 // Controllers own scene events only. The roster, hit ordering and projection stay in boss-runtime.
 const controllers = {
@@ -51,6 +52,48 @@ const controllers = {
         spawnedAt: state.time, readyAt: state.time + plan.event.attackIntervalMs, planned: 'attack1'});
       state.stage++;
       state.phase = 'core';
+    },
+  },
+  sequence: {
+    enter(event, state) {
+      Object.assign(state,{phase:'waiting',stage:0,ailments:[],visuals:[],streams:{}});
+    },
+    advance(event,state) {
+      if (state.phase === 'waiting' && state.time >= event.spawnMs) {
+        state.phase = 'active';
+        state.stage = 1;
+      }
+      return state.phase !== 'waiting';
+    },
+    afterDamage(state) {
+      if (state.phase !== 'active') return;
+      const goal = state.mobs.find(m => m.capabilities.goal && !m.hidden && !m.retired);
+      if (goal && !goal.hp) state.phase = 'dying';
+    },
+    afterStep(plan,state) {
+      if (state.phase !== 'dying') return;
+      const oldId = plan.event.sequence[state.stage-1];
+      const old = state.mobs.find(m => m.capabilities.goal && m.templateId === oldId);
+      if (!old.retired) return;
+      const nextId = plan.event.sequence[state.stage];
+      if (!nextId) {
+        state.phase = 'victory';
+        state.victoryAt = state.time;
+        state.ailments = [];
+        state.visuals = [];
+      } else {
+        const index = plan.slots.findIndex(s=>s.capabilities.goal && s.templateId === nextId);
+        activateSlot(state,plan,index,old);
+        state.stage++;
+        state.phase = 'active';
+      }
+      if (!nextId || plan.event.clearOnStage) {
+        for (const m of state.mobs) if (!m.capabilities.goal) {
+          Object.assign(m,{hidden:true,retired:true,hp:0});
+          delete m.pendingSpell;
+          delete m.impact;
+        }
+      }
     },
   },
   formation: {

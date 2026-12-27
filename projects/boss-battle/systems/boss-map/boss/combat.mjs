@@ -8,12 +8,12 @@ import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentInt
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
 import {encounterFor} from './encounter.mjs';
-import {advanceSummonPush, fly, roll} from './motion.mjs';
+import {advanceSummonPush, fly, pursueGround, roll} from './motion.mjs';
 
 const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 const duration = clip => clip.frames.reduce((sum, frame) => sum + frame.durationMs, 0);
 
-import {box,hittable} from './roster.mjs';
+import {box,hittable,living} from './roster.mjs';
 export {createMonster} from './roster.mjs';
 
 function impact(m, action, attack, intersection, castSerial = m.castSerial) {
@@ -163,30 +163,38 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
     if (!m.part || !/^(attack|skill)/.test(m.action)) setAction(m,'hit1');
   }
   const frozen = advanceFreeze(m,20);
-  const pushing = m.push && m.part === 'summon';
+  const pushing = m.push && (m.capabilities?.control ?? m.part === 'summon');
   if (pushing) advanceSummonPush(m,field,idle);
   if (!pushing && !frozen && !(m.stunnedUntil > state.time) && (m.action === idle || m.action === 'move')) {
-    if (idle === 'fly') fly(m, state, field, movement, info);
-    if (m.part === 'summon' && idle === 'stand') {
+    const motion = m.capabilities?.motion;
+    if (motion === 'fly' || (!motion && idle === 'fly')) fly(m, state, field, movement, info);
+    if (motion === 'ground') {
+      const moving = pursueGround(m,field,movement) && actions.move ? 'move' : idle;
+      if (m.action !== moving) setAction(m,moving);
+    } else if (!motion && m.part === 'summon' && idle === 'stand') {
       const old = m.worldX;
       walkSummon(m, field, movement);
       const moving = old === m.worldX ? idle : 'move';
       if (m.action !== moving) setAction(m, moving);
     }
-    if (canCast && m.capabilities?.cast !== false && !m.ball && !m.impact && !m.pendingSpell && state.time >= m.readyAt) {
+    if (canCast && !m.airborne && m.capabilities?.cast !== false && !m.ball && !m.impact && !m.pendingSpell && state.time >= m.readyAt) {
       startAction(state, m, field, player, movement, preparedName);
     }
   }
   m.frameIndex = seekClipPresentation(clip(), bodyElapsed(m, clip())).frameIndex;
   const frame = geometry[m.action][m.frameIndex];
   m.previousBody = m.body;
+  if (m.capabilities && m.body) {
+    m.lastBody = {left:m.body.left-m.worldX,right:m.body.right-m.worldX,
+      top:m.body.top-m.worldY,bottom:m.body.bottom-m.worldY};
+  }
   m.body = frame.lt ? box(m, frame) : null;
 }
 
 function startAction(state, m, field, player, movement, preparedName) {
   const plan = field.boss;
   const {attacks, idle} = plan.templates[m.templateId];
-  if (idle === 'fly') m.facing = movement.worldX < m.worldX ? 'left' : 'right';
+  if (idle === 'fly' || m.capabilities?.aim) m.facing = movement.worldX < m.worldX ? 'left' : 'right';
   const names = Object.keys(attacks);
   const eligible = names.filter(name => {
     const a = attacks[name];
@@ -206,7 +214,7 @@ function startAction(state, m, field, player, movement, preparedName) {
       choice = choices.find(c => c.name === m.planned && c.key === m.plannedKey);
       if (!choice) { delete m.planned; delete m.plannedKey; return; }
     } else if (choices.length) {
-      choice = choices[roll(state, choices.length)];
+      choice = choices[roll(state, choices.length,'choice')];
     }
     if (choice && m.part === 'core' && plan.onDemand?.[m.templateId] && preparedName !== choice.name) {
       m.planned = choice.name;
@@ -244,32 +252,46 @@ const crusherTiming = {targetStepMs:70,targetCapMs:280,lineStepMs:120};
 export function receivers(state, plan) {
   const {min, max} = plan.damage;
   const policy = ailmentPolicy(state.ailments ?? [], state.time);
-  return {receivers: state.mobs.filter(hittable).map(m => {
+  const targets = state.mobs.filter(hittable).map(m => {
     const target = {...m, active: true, alive: true, boss: m.capabilities ? !m.capabilities.control : m.part !== "summon"};
-    if (m.part === 'arm' || m.part === 'core') {
+    if (m.capabilities || m.part === 'arm' || m.part === 'core') {
       // Each altar part is stationary. Test its current main and extra rectangles separately.
       const frame = plan.templates[m.templateId].geometry[m.action][m.frameIndex];
       target.hitBoxes = [frame, ...(frame.rect ?? [])].map(rect => box(m, rect));
     }
     return target;
-  }),
+  });
+  // A locked shot can follow a living parent. An existing status may transfer its
+  // source using the last local footprint. Neither path admits a strike or a refresh.
+  const closed = state.mobs.filter(m=>m.capabilities && living(m) && !hittable(m))
+    .map(m=>({...m,active:true,alive:true,invincible:true,hitBoxes:[]}));
+  const live = closed.length ? targets.concat(closed) : targets;
+  const attachments = closed.length ? targets.concat(closed.map(m=>m.lastBody ? {...m,hitBoxes:[{
+    left:m.worldX+m.lastBody.left,right:m.worldX+m.lastBody.right,
+    top:m.worldY+m.lastBody.top,bottom:m.worldY+m.lastBody.bottom}]} : m)) : targets;
+  return {receivers:targets,live,attachments,
     evaluate: (request, target) => {
       if (target.immunity?.until > state.time && target.immunity.id === (request.magic ? 141 : 140)) return 0;
-      if (missesInDarkness(policy, n => roll(state, n), 75)) return 0;
-      return min + roll(state, max - min + 1);
+      if (missesInDarkness(policy, n => roll(state, n,'damage'), 75)) return 0;
+      return min + roll(state, max - min + 1,'damage');
     }};
 }
 
 export function settle(state, request, field) {
   const plan = field.boss;
-  const stacks = [];
+  const stacks = [], accepted = [];
+  if (request.epoch != null && request.epoch !== field.sceneEpoch) return {...request,targets:[]};
   const savage = request.id === SAVAGE_BLOW.id, crusher = request.id === '1311001';
   const bomb = request.id === MESO_BOMB;
   const lineStep = savage || bomb ? SAVAGE_BLOW.lineStepPx : 40;
   for (const result of request.targets) {
     const index = state.mobs.findIndex(m => m.key === result.key);
     const m = state.mobs[index];
-    if (!m?.hp || !result.damage.length || (!result.hit && !m.part && !savage && !bomb)) continue;
+    if (!living(m) || !result.damage.length ||
+        (result.spawnedAt !== undefined && result.spawnedAt !== m.spawnedAt) ||
+        (m.capabilities && !hittable(m))) continue;
+    accepted.push(result);
+    if (!result.hit && !m.part && !m.capabilities && !savage && !bomb) continue;
     const template = plan.templates[m.templateId];
     const head = template.geometry[m.action][m.frameIndex].head;
     const x = m.worldX + (m.facing === 'left' ? head[0] : -head[0]), y = m.worldY + head[1];
@@ -277,7 +299,7 @@ export function settle(state, request, field) {
     const rows = bomb ? bombRows(result.damage) : result.damage;
     m.hp = Math.max(0,m.hp-result.damage.reduce((sum,n)=>sum+n,0));
     rows.forEach((amount, line) => {
-      const jitter = amount ? Array.from(String(amount), () => roll(state, 2)) : [];
+      const jitter = amount ? Array.from(String(amount), () => roll(state, 2,'jitter')) : [];
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
         eventId: m.key + ':' + request.serial + ':' + (request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
@@ -288,9 +310,10 @@ export function settle(state, request, field) {
         ...(!savage && field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
     });
     stacks.push(stack);
-    if (m.hp && result.hit && request.freezeMs) applyFreeze(m,request.freezeMs,m.part !== 'summon',m.templateId);
+    const controlled = m.capabilities?.control ?? (m.part === 'summon');
+    if (m.hp && result.hit && request.freezeMs && controlled) applyFreeze(m,request.freezeMs,false,m.templateId);
     // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
-    if (m.hp && result.hit && m.part === 'summon') {
+    if (m.hp && result.hit && controlled) {
       if (request.stun && roll(state,100) < request.stun.chance) {
         m.stunnedUntil = state.time + request.stun.durationMs;
         m.assaultAt = state.time;
@@ -308,12 +331,12 @@ export function settle(state, request, field) {
         }
       }
     }
-    if (m.hp && result.pushX && m.part === 'summon') m.push = {remaining:result.pushX,age:0};
+    if (m.hp && result.pushX && controlled) m.push = {remaining:result.pushX,age:0};
     if (!m.hp) {
       delete m.freezeMs;
       setAction(m, 'die1');
       m.ball = null;
-      if (m.part) {
+      if (m.part || m.capabilities) {
         m.impact = null;
         m.hit = null;
       }
@@ -325,7 +348,7 @@ export function settle(state, request, field) {
       if (savage || crusher) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
     }
   }
-  encounterFor(plan.event).afterDamage?.(state);
+  if (accepted.length) encounterFor(plan.event).afterDamage?.(state);
   displayDamage(state, plan, stacks, bomb);
   // Preserve each target's position, separating only overlapping digit columns.
   if (stacks.length > 2) separateStacks(stacks);
@@ -338,6 +361,7 @@ export function settle(state, request, field) {
       for (const n of right) n.x += overlap / 2;
     }
   }
+  return {...request,targets:accepted};
 }
 
 // Keep closely spaced part labels near their heads without moving an entire side of the boss.
@@ -362,13 +386,36 @@ function separateStacks(stacks) {
 // Allocate lanes per target, then stagger each line inside its wave.
 function displayDamage(state, plan, stacks, bomb) {
   if (!stacks.length) return;
-  const free = plan.numbers.map((_, i) => i).sort((a, b) =>
-    (state.numbers[a]?.at ?? -Infinity) - (state.numbers[b]?.at ?? -Infinity));
+  // Never overwrite a queued wave. Prefer a lane with no pending deadline.
+  const deadline = i => state.numbers[i]?.next?.at ?? state.numbers[i]?.at ?? -Infinity;
+  const free = plan.numbers.map((_, i) => i).sort((a,b)=>deadline(a)-deadline(b));
+  function schedule(lane,row) {
+    const current = state.numbers[lane];
+    if (!current || (!current.next && current.at < state.time)) {
+      state.numbers[lane] = row;
+      return;
+    }
+    // Rebuild the chain without mutating rows in the last published snapshot.
+    const queue = [];
+    for (let n=current;n;n=n.next) queue.push(n);
+    queue.push(row);
+    queue.sort((a,b)=>a.at-b.at);
+    let prior;
+    for (const item of queue) {
+      const {next,...copy} = item;
+      if (!prior) state.numbers[lane] = copy;
+      else {
+        copy.at = Math.max(prior.at+20,copy.at);
+        prior.next = copy;
+      }
+      prior = copy;
+    }
+  }
   if (bomb) {
     // Each mask has its own row count, with no extra delay between targets.
     const rows = stacks.flat();
     if (rows.length > free.length) throw new RangeError('insufficient bomb damage lanes');
-    rows.forEach((row,i)=>{ state.numbers[free[i]]=row; });
+    rows.forEach((row,i)=>schedule(free[i],row));
     return;
   }
   const lines = stacks[0].length;
@@ -376,16 +423,13 @@ function displayDamage(state, plan, stacks, bomb) {
   if (!capacity) throw new RangeError('skill exceeds available damage lanes');
   const waves = Math.ceil(stacks.length / capacity);
   const interval = Math.ceil(1000 / waves / 20) * 20;
-  const tails = [];
   for (const [i, stack] of stacks.entries()) {
     const wave = Math.floor(i / capacity);
     for (const [line, row] of stack.entries()) {
       const lane = free[(i % capacity) * lines + line];
       // Multiline attacks already have one deadline per lane. Rotate on that deadline.
       if (lines === 1) row.at += wave * interval;
-      if (wave) tails[lane].next = row;
-      else state.numbers[lane] = row;
-      tails[lane] = row;
+      schedule(lane,row);
     }
   }
 }

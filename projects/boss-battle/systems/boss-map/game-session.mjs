@@ -73,7 +73,7 @@ export async function createBossWorld(scope, session) {
   const project = ticks => host.publish({ticks, held: input.held, presses: input.presses, jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
     const hud = bossHudPatch(field, host.state.boss, boss);
     if (hud) nodes.push(hud);
-    if (host.state.boss?.phase === 'waiting' && boss.phase !== 'waiting') {
+    if (host.state.boss?.phase === 'waiting' && boss.phase !== 'waiting' && field.boss.event.music) {
       nodes.push({key: 'audio:bgm:e' + field.sceneEpoch, data: {set: {track: field.boss.event.music}}});
     }
     const preload = preloadPatch(field, host.state.boss, boss);
@@ -261,7 +261,9 @@ export async function createBossWorld(scope, session) {
     resetClock();
     timer = setInterval(() => guarded(() => {
       const now = performance.now(), elapsed = Math.max(0, now - last); last = now;
-      if (!session.running || !transition.running) { accumulator = 0; return; }
+      // Sequence fights freeze as soon as departure is accepted, even during the cover fade.
+      if (!session.running || !transition.running ||
+          (field.boss?.event.kind === 'sequence' && !transition.playable)) { accumulator = 0; return; }
       if (transition.playable && input.start) { pause(); return; }
       if (transition.playable && input.portal &&
           !(field.skillSet?.teleport && (input.held.includes('east') || input.presses.includes('east')))) {

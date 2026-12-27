@@ -1,6 +1,13 @@
 import {advanceOnGround} from '../../../../../src/simulation/skills/ground-motion.mjs';
 // The transaction owns its random state: retrying a failed publication replays the same draws.
-export function roll(state, count) {
+const salts = {choice:0x51a1,damage:0x215b,jitter:0xa223,visual:0xe011,control:0x7a85,motion:0x986b};
+export function roll(state, count, stream='control') {
+  if (state.streams) {
+    const previous = state.streams[stream];
+    const seed = (Math.imul(previous?.seed ?? (state.seed ^ salts[stream]),1664525)+1013904223) >>> 0;
+    state.streams = {...state.streams,[stream]:{seed,cursor:(previous?.cursor ?? 0)+1}};
+    return Math.floor(seed*count/4294967296);
+  }
   state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0;
   return Math.floor(state.seed * count / 4294967296);
 }
@@ -14,11 +21,14 @@ export function fly(m, state, field, player, info) {
   const {left, right, top, bottom} = field.root.data.bounds.sourceBounds;
   if (!m.goal || Math.abs(m.goal.x - m.worldX) < 11 && Math.abs(m.goal.y - m.worldY) < 11 ||
       Math.abs(player.worldX - m.goal.x) > 150 || Math.abs(player.worldY - m.goal.y) > 150) {
-    m.goal = {x: Math.trunc(player.worldX) + roll(state, 240) - 120,
-      y: Math.trunc(player.worldY) + roll(state, 80) - 40};
+    m.goal = {x: Math.trunc(player.worldX) + roll(state, 240,'motion') - 120,
+      y: Math.trunc(player.worldY) + roll(state, 80,'motion') - 40};
+  }
+  if (m.capabilities) {
+    m.goal = {x:bound(m.goal.x,left,right),y:bound(m.goal.y,top,bottom)};
   }
   const dx = m.goal.x - m.worldX, dy = m.goal.y - m.worldY;
-  const limit = flySpeed * (100 + info.flySpeed) / 100;
+  const limit = flySpeed * (100 + (info.flySpeed ?? 0)) / 100;
   const accel = flyForce / 100 * 0.02;
   const horizontal = Math.abs(dx) < 10 ? 0 : Math.sign(dx);
   const vx = approach(m.vx, horizontal * limit, horizontal ? accel : field.movementConfig.floatDrag1 / 100 * 0.02);
@@ -48,4 +58,29 @@ export function advanceSummonPush(m,field,idle) {
     m.layer = next.layer;
   }
   m.push = dx === remaining || age+20 >= duration ? null : {...m.push,remaining:remaining-dx,age:age+20};
+}
+
+export function pursueGround(m,field,player) {
+  const segments = field.footholdCollisionPlan.segments;
+  const speed = m.capabilities.speed;
+  const delta = bound(player.worldX-m.worldX,-speed/50,speed/50);
+  const grounded = {...m,grounded:true};
+  const support = advanceOnGround(grounded,segments,0,8);
+  if (!support) {
+    // Never substitute the former Y for a missing foothold. Fall until support is found.
+    m.vy = Math.min(m.vy+40,670);
+    m.worldY += m.vy/50;
+    m.airborne = true;
+    return false;
+  }
+  const next = advanceOnGround(support,segments,delta,8) ?? support;
+  const moved = next.worldX !== m.worldX;
+  m.worldX = next.worldX;
+  m.worldY = next.worldY;
+  m.vy = 0;
+  m.airborne = false;
+  m.layer = next.layer;
+  m.platform = next.platform;
+  if (delta) m.facing = delta < 0 ? 'left' : 'right';
+  return moved;
 }

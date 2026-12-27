@@ -14,6 +14,7 @@ export function createBoss(field) {
 
 // Stage all state, including random draws, before the host publishes any changes.
 export function stepBoss(previous, field, nodes, player, target, readyAction = null) {
+  if (field.boss.event.kind === 'sequence' && previous.phase === 'victory') return previous;
   const state = {...previous, time: previous.time + 20, numbers: previous.numbers.slice(),
     mobs: previous.mobs.map(m => ({...m}))};
   state.numbers.forEach((row, index) => {

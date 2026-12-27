@@ -123,7 +123,13 @@ async function compileTemplate({source, root, idle}, include, soundBank) {
 
 // One compiled template can back many stable slots. Effects belong to each slot. Damage numbers share a scene-wide pool.
 export async function addEncounter(field, event, inputs, spawns, damage, resources = [], admission) {
-  if (event.kind === 'sequence') assert.ok(admission, 'sequence requires a source catalog');
+  if (event.kind === 'sequence') {
+    assert.ok(admission && event.sequence?.length, 'sequence requires a source catalog and successors');
+    assert.ok(Number.isSafeInteger(event.spawnMs) && event.spawnMs >= 0, 'invalid activation time');
+    const goals = spawns.filter(s=>s.capabilities?.goal);
+    assert.deepEqual(goals.map(s=>s.templateId),event.sequence,'invalid goal roster');
+    assert.deepEqual(goals.map(s=>s.capabilities.initial),goals.map((_,i)=>i===0),'invalid initial goal');
+  }
   if (admission) inputs = admitRoster(inputs,{...admission,sequence:event.sequence ?? admission.sequence});
   assert.ok(!field.boss && spawns.length, 'expected a single populated encounter');
   assert.ok(Number.isSafeInteger(damage.min) && Number.isSafeInteger(damage.max) &&
@@ -154,7 +160,8 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
   for (const [index, {templateId, x, y, depthAnchor, part}] of spawns.entries()) {
     assert.ok(art.has(templateId), 'unknown monster template ' + templateId);
     const {idle, attacks, info} = templates[templateId];
-    const directional = event.kind === 'altar' ? !info.noFlip : idle === 'fly';
+    const directional = spawns[index].capabilities ? !info.noFlip :
+      event.kind === 'altar' ? !info.noFlip : idle === 'fly';
     const {actions, auxiliaryResources, warnings, poses} = art.get(templateId);
     const deferred = event.kind === 'altar' && part === 'core';
     const key = 'boss:' + templateId + ':' + index, bodyKey = key + ':body';
@@ -204,6 +211,8 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
     const {capabilities,pool} = spawns[index];
     if (capabilities) {
       assert.ok(['fixed','ground','fly'].includes(capabilities.motion),templateId+' invalid motion');
+      if (capabilities.motion === 'ground') assert.ok(Number.isFinite(capabilities.speed) && capabilities.speed > 0,
+        templateId+' invalid ground speed');
       for (const flag of ['goal','initial','damage','contact','cast','control']) {
         assert.equal(typeof capabilities[flag],'boolean',templateId+' capability '+flag);
       }

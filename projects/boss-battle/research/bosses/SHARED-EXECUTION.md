@@ -154,3 +154,7 @@ Chromium 153.0.8010.12 完整模式 8/8，`acceptance.json` 的 errors 为空。
 ## T03–T05　构建、模板和身份
 
 `node --test --test-name-pattern='T0[2-5]|mixed formation|incoming feedback' projects/boss-battle/test/initialization.test.mjs` 9/9。新登记路径的五图 `npm.cmd run build --workspace boss-battle` 成功，2,771 条内容，3 个可执行项，非音频 70,560,049 字节。此为过程构建，最终候选需再建。只登记甲板 12 槽与祭台 46 槽。8 槽隔离场、甲板均扩展为 42 个独行客输出位。来源准入独立验证机关链、姿势与绑定、等级与子模板、帧缺失许可、哈希、数值和只含 hit 的攻击。新槽能力显式声明。第 53 场同槽同出生时间替换，5 类旧锁均未抽伤害，区域键已区分，旧场保持原键。
+
+## T06–T10　顺序生命与最终结算
+
+以 48846c5de 为前置，使用 T03 过程安装内容和本树源码宿主。运行 `npm.cmd test --workspace boss-battle` 141/141，`node --test --test-isolation=none --test-reporter=tap projects/boss-battle/test/map-session-resume.test.mjs tests/regression/game-flow.test.mjs` 43/43，`npm.cmd run test:drops` 18/18。T06 测 3,700 ms 激活与 1,200 / 1,140 / 840 ms 退场，6,880 ms 停表，回城遮罩期间不走拍，准备失败只走下一拍。T07 覆盖 1.2 px、墙、边界、缺支撑、飞行和换层整树。T08 首次按键在第 50 / 51 / 52 拍，左转光速拳分别受理、拒绝、受理，受理后走一拍冷却余 3,210 ms。T09 主线三键抽值 82 / 52 / 99，3,500 ms 周期 0 / 1 / 0。两种区域单区到期回收，重叠交接在 40,000 ms 剩 500 ms，40,500 ms 一次。9+1 共 10 个事件。T10 初始源 42，入伤 200、99。40 拍后每 160 拍首拍 North，三次扣血、三次退场分别拒绝。单拍与最多 8 拍以及从合法初态重走前缀比较最终快照、请求与声音。资源、召唤、驱散的实装故障继续随各自任务测。
