@@ -69,8 +69,9 @@ function canGrab(state, verticalKey) {
 }
 
 function attachRope(state, segment, worldY) {
+  const {airJumpReady, ...motion} = state;
   return Object.freeze({
-    ...state,
+    ...motion,
     worldX: q(segment.x),
     worldY: q(worldY),
     velocityX: 0,
@@ -115,8 +116,9 @@ function grabUp(state, segments, previous) {
 }
 
 function advance(state, patch) {
+  const {flashJump, ...motion} = state;
   return Object.freeze({
-    ...state,
+    ...motion,
     ...patch,
     tickIndex: state.tickIndex + 1,
     simulationTimeMs: state.simulationTimeMs + BUSINESS_TICK_MS,

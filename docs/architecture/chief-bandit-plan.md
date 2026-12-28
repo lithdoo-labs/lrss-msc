@@ -8,8 +8,17 @@ World Travel（WT）和 Boss Battle（BB）已共用独行客预设。在自由�
 | RB / E | `rightBumper` | 回旋斩 `4201005`，30 级 | 近身锁定一怪，一次施放结算六段，伤害数字依次出现 |
 | East / X | `east` | 隐身术 `4001003`，20 级 | 按下隐身，再按解除。最多 200 秒，隐身时禁用 Q 和 E，免怪物碰撞伤害。可使用 V，保留隐身 |
 | North / V | `north` | 敛财术 `4211003`，20 级 · 金钱炸弹 `4211006`，30 级 | 未敛财时开启敛财，敛财期间再按则关闭敛财并施放金钱炸弹。长按不连发 |
+| South / Z | 复用跳跃键 | 二段跳 `4111006`，20 级 | 在陆地起跳后松开，空中再按一次，朝当前面向跃出。水下仍为上浮 |
 
 [MSC 掉落、拾取与独行客双技能考证任务](msc-drops-research-task.md)已完成[通用掉落与拾取](msc-drops-research.md)和 [North／V 敛财术与金钱炸弹](msc-meso-skills-research.md)两阶段考证。
+
+## 二段跳
+
+两款游戏都把二段跳作为独行客的移动能力，保留四个技能位。只有从地面正常起跳才获得一次空中跳跃机会。上升和下落时都能发动，第二次按键时可同时转身。长按不会自动发动。落地、抓住梯绳或换图后需重新起跳。走出平台、下跳和单独受击腾空都不会获得这次机会。施法动作、封印和眩晕期间不能发动。水下沿用游泳逻辑，按住跳跃每 300 ms 上浮一次。
+
+- [062 的技能分支](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001ef.c#L272-L454)与 [OpenMS 的冲量公式](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-world-controller.js#L328-L345)一致。20 级请求水平速度 ±550 px/s、竖直速度 −350 px/s。[移动模拟](../../src/simulation/movement/movement-sim.mjs)先合并已有速度，再推进一次 20 ms 的重力与碰撞。按键时机、原有动量及地形会影响落点。
+- 采用 062 的移动技能地图限制 `fieldLimit & 2`。BB 的[飞船甲板](../../projects/boss-battle/systems/boss-map/deck.mjs)与落叶斩一样放开该限制。复用跳跃键、只在陆地启用、允许在主动跳跃的下落阶段发动均为本项目的操作规则。062 的游泳判断本身未直接禁止此技能。
+- [共享预设](../../projects/shared/avatar-presets/extract_bandit.py)读取 CMS079 的 `Effect.wz/BasicEff.img/Flying` 和 `Sound.wz/Skill.img/4111006/Use`。[特效对应关系](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-world-effects.js#L10-L16)与 OpenMS 一致。特效固定在二段跳发动处，按当时的朝向播放 5 帧，每帧 120 ms。只播放一次技能音效，保持原跳跃姿势，不新增攻击和动作锁。
 
 ## 敛财与引爆
 

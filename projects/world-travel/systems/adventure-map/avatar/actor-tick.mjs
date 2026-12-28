@@ -20,7 +20,8 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
       stunned=Boolean(prior.stun) || body.stunnedUntil > body.elapsedMs;
       const locked=body.activeCast!=null||stunned,pressed=!locked&&jump;
       const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):intent;
-      let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1);
+      const sealed = Boolean(prior.seal) || !ready || travelPending(field);
+      let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1,sealed);
       if (body.rush) {
         if (stunned || !moved.grounded) body.rush = null;
         else ({movement:moved, rush:body.rush} = stepRush(moved, body.rush, 20, segments));

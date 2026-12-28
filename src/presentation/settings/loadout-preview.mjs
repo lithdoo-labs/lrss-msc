@@ -17,6 +17,8 @@ export const previewStyle = `
   .group:first-child{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
   .group:last-child:not(:first-child){border-left:1px solid #364256}
   .group strong{grid-column:1/-1;color:#acb9cb;font-weight:500}
+  .jump-hint{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;color:#c6d4e4}
+  .jump-hint canvas{width:22px;height:22px;border-radius:4px}
   .skill{position:relative;display:grid;justify-items:center;gap:5px;white-space:nowrap}
   .skill canvas{image-rendering:pixelated;border-radius:5px}
   .skill kbd{position:absolute;top:21px;left:50%;font-size:10px;line-height:13px;padding:0 4px;
@@ -91,6 +93,16 @@ export function showLoadout(container, context, {actor, forms, skills}) {
       drawIcon(item.querySelector('canvas'), icon);
     }
     view.querySelector('.skills').append(group);
+  }
+  const jump = skills['4111006'];
+  if (jump) {
+    const hint = document.createElement('div');
+    hint.className = 'jump-hint';
+    hint.title = jump.name + ' Lv.' + jump.level + ' · 水下仍为上浮';
+    const icon = document.createElement('canvas');
+    hint.append(icon, jump.name + ' · 跳起后再按一次跳跃键');
+    view.querySelector('.skills').append(hint);
+    drawIcon(icon, jump.icon);
   }
   container.prepend(view);
 

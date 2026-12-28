@@ -89,6 +89,7 @@ import {
   markPresentationBodyReady,
   markTransformEffectReady,
   morphRenderNode,
+  movementEffect,
   presentationPhase,
   rekeyAvatarNode, allocateBodyKey,
 } from "./presentation/combat/skill-presentation.mjs";
@@ -587,14 +588,19 @@ export default defineSubsystem(scope => {
         repeatButton = repeatBody = null;
       }
 
-      const stepAvatarMovement=(state,intent,jumpPressed,activeMotionScale)=>lrss.stepMovement(
+      const stepAvatarMovement=(state,intent,jumpPressed,activeMotionScale,sealed=!sceneGate.ready)=>lrss.stepMovement(
         state,intent,footholdCollisionPlan,ropeCollisionPlan,movementConfig,activePlan.mapEnvironment,
         {jumpPressed:jumpPressed&&!intent.down,jumpHeld:intent.jump===true,dropPressed:jumpPressed&&intent.down===true,
+          flashJump:skillPlan?.flashJump,sealed,
           ...(activeMotionScale===undefined?{}:{activeMotionScale}),portalEntries:portalIndex?.entries,fieldLimit:activePlan.mapEnvironment?.fieldLimit??0});
 
       const locomotionBodyAction=()=>displayedBodyAction({kind:presentation.activeBody.kind,
         locomotion:fieldState.player.locomotion,ropeLadder:fieldState.movement?.ropeContact?.l===1,
         avatarAction:projectAvatarLocomotionAttrs(fieldState).action,skillAction:null});
+
+      function collectMovementSound(cues, movement) {
+        if (sound && movement.flashJump) cues.push(sound.cue('skill','player',movement.flashJump.id,movement.tickIndex));
+      }
 
       function advanceDrops(previous, player, pickup, cues) {
         if (!previous.items.length) return previous;
@@ -618,6 +624,7 @@ export default defineSubsystem(scope => {
           ordinaryPrepared:sceneGate.ready&&ordinaryPlan!==null,travelPending:field=>field.portalTravel?.phase==='preparing',
           avatar:avatarTemplate,skillPlan,visuals:contactVisuals,
           afterTick(result,{body,field,movement,stunned,runtime}){
+            collectMovementSound(cues,movement);
             nextDrops = advanceDrops(nextDrops,field.player,pickup,cues);
             nextDrops = earnDrops(nextDrops,footholdCollisionPlan.segments,body,skillPlan,combatBusiness(result)?.outgoing);
             pickup = false;
@@ -720,6 +727,7 @@ export default defineSubsystem(scope => {
           const previousMobs = contactMobPositions(lrss.maps?.active.runtime);
           const previousBodyKey = presentation.activeBody.key;
           lrss.movement=stepAvatarMovement(lrss.movement,intent,jumpPressed);
+          collectMovementSound(cues,lrss.movement);
           fieldState = applyMovementToFieldState(fieldState, lrss.movement);
           lrss.maps?.tick();
           let locomotionName = locomotionBodyAction();
@@ -973,9 +981,7 @@ export default defineSubsystem(scope => {
         get movement(){ return lrss.movement; }, get intent(){ return movementIntent; },
         land({movement, readyAt}, skillId) {
           const prior = {movement:lrss.movement, fieldState, effects:presentation.effects, serial:presentation.effectSerial};
-          const flash = {...skillPlan.effects[skillId], skillId, elapsedMs:0,
-            facing:movement.facing, key:'player:adventure:skill:e'+sceneEpoch+':fx'+(++presentation.effectSerial),
-            orderSerial:presentation.effectSerial};
+          const flash = movementEffect(presentation,skillPlan,{id:skillId,facing:movement.facing});
           try {
             presentation.effects = [...prior.effects, flash];
             lrss.movement = movement;

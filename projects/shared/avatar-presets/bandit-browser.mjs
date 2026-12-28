@@ -50,4 +50,16 @@ export async function checkBanditButtons(page, pad, pose) {
   await page.keyboard.press('e',{delay:45});
   await pose('savage');
   await pose('stand1');
+  const start = Number(await position());
+  await pad(0);
+  await pose('jump');
+  await page.keyboard.press('z',{delay:45});
+  await page.waitForFunction(x => {
+    const effect = [...document.querySelectorAll('ms-effect[visible=true]')].find(e =>
+      e._data?.clip?.frames[0].resource.key.startsWith('skill/4111006/effect/'));
+    const avatar = document.querySelector('ms-avatar');
+    return effect?.dataset.renderState === 'ready' && Math.abs(Number(effect.getAttribute('world-x')) - x) <= 1 &&
+      Math.abs(Number(avatar.parentElement.getAttribute('world-x')) - x) > 20;
+  },start,{timeout:3000});
+  await pose('stand1');
 }

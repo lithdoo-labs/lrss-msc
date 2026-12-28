@@ -87,6 +87,11 @@ export function markTransformEffectReady(state, binding, failed = false) {
 
 export function endMorph(state,context) { return endBodyMorph(state,context,bodyChanged); }
 export function tickMorph(state,deltaMs,context) { return tickBodyMorph(state,deltaMs,context,bodyChanged); }
+export function movementEffect(state, plan, {id, facing, origin}) {
+  const orderSerial = ++state.effectSerial;
+  return {...plan.effects[id], skillId:id, elapsedMs:0, facing, origin, orderSerial,
+    key:'player:adventure:skill:e'+state.sceneEpoch+':fx'+orderSerial};
+}
 function attackStarted(state,admission,plan,player) {
   const {columns=[],tracks:layers,...primary} = plan.effects[admission.skillId];
   const {wave} = admission;

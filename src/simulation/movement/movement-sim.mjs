@@ -323,6 +323,20 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
   let fallLanding = null;
   const dir = horizontalDirection(intent);
   let ranFoothold = false;
+  let airJumpReady = !grounded && state.airJumpReady === true && Boolean(edges.flashJump);
+  let flashJump;
+
+  // GMS062 007BC270, 007BC3F9. Merge the request before the ordinary air
+  // sweep, using this tick's facing. Only a fresh press can spend a jump.
+  if (airJumpReady && edges.jumpPressed && !intent.down && !edges.sealed
+    && !(edges.fieldLimit & 2) && !state.ropeContact && !seat) {
+    const {id, rank, effectEndMs} = edges.flashJump;
+    const tier = Math.trunc(rank / 4);
+    const vx = (facing === "left" ? -1 : 1) * (350 + 40 * tier);
+    ({velocityX, velocityY} = applyExternalImpulse(state, vx, -(250 + 20 * tier)));
+    flashJump = {id, facing, origin:{worldX, worldY}, elapsedMs:0, endMs:effectEndMs};
+    airJumpReady = false;
+  }
 
   if (seat) {
     const leaving = intent.left || intent.right || intent.up || intent.down
@@ -400,6 +414,7 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
         contact = null;
         mode = "fall";
       } else if (wantsJump) {
+        airJumpReady = Boolean(edges.flashJump);
         velocityY = -jumpSpeed;
         velocityX = jumpHorizontal(velocityX, dir, walkSpeed);
         grounded = false;
@@ -499,6 +514,8 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
 
   const locomotion = mode === "walk" ? "walk" : (mode === "stand" ? "stand" : (mode === "prone" ? "prone" : "jump"));
   return finishMovement(state, {
+    airJumpReady: airJumpReady && !grounded,
+    flashJump,
     worldX,
     worldY,
     velocityX,
@@ -580,6 +597,8 @@ function finishMovement(state, fields) {
     spacePlatform: fields.spacePlatform,
     fallTerminalTicks: fields.fallTerminalTicks,
     fallLanding: fields.fallLanding,
+    ...(fields.airJumpReady && {airJumpReady:true}),
+    ...(fields.flashJump && {flashJump:fields.flashJump}),
     seat: fields.seat,
   });
 }

@@ -5,7 +5,7 @@ import { hashFieldState } from "../validation/field-state-hash.mjs";
 import { createStaticFieldState } from "../../../../../src/presentation/components/ms-field/src/field-state.mjs";
 import {BUSINESS_TICK_MS} from "../../../../../src/simulation/movement/movement-sim.mjs";
 import {applyMovementToFieldState} from "../avatar/movement-field-projection.mjs";
-import { createMovementStateForMap } from "../../../../../src/simulation/movement/movement-step.mjs";
+import { createMovementStateForMap, stepMovementForMap } from "../../../../../src/simulation/movement/movement-step.mjs";
 import {
   WATER_JUMP_SPEED_MULTIPLIER,
   createWaterMovementState,
@@ -144,6 +144,23 @@ test("horizontal swim accelerates to the cap and releases toward zero", () => {
   const released = stepWaterMovement(movement, movementIntentFromHeld([]), movementConfig);
   assert.ok(released.velocityX < movement.velocityX);
   assert.ok(released.velocityX > 0);
+});
+
+test("equipping Flash Jump leaves swim presses, release and held buoyancy unchanged", () => {
+  const flashJump = {id:"4111006", rank:20, effectEndMs:600};
+  const segments = [{layer:0, platform:0, id:1, x1:-1000, y1:0, x2:1000, y2:0}];
+  const mapEnvironment = {swim:1};
+  let normal = createMovementStateForMap({mapEnvironment, worldX:0, worldY:-20, segments});
+  let bandit = normal;
+  for (let i=0; i<24; i++) {
+    const intent = movementIntentFromHeld(i === 3 ? [] : ["south","right"]);
+    const step = (state, skill) => stepMovementForMap(state,intent,{segments},null,movementConfig,
+      mapEnvironment,{jumpHeld:intent.jump,jumpPressed:i===0 || i===4,flashJump:skill});
+    normal = step(normal);
+    bandit = step(bandit,flashJump);
+    assert.deepEqual(bandit,normal);
+    if (i===0 || i===4 || i===19) assert.equal(bandit.jumpRepeatMs,300);
+  }
 });
 
 test("holding jump waits 300ms before repeating the buoyant impulse", () => {
