@@ -52,6 +52,7 @@ import {createAvatarEquipmentLoader, projectAvatarBody} from '../../../src/prese
 import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.mjs';
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
+import {registerBaseline} from './shared-baseline.mjs';
 import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
@@ -773,6 +774,7 @@ const content = {
 };
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
+registerBaseline({payload, field, records, content, viewport, signal, ordinaryAltar, armHost});
 
 test('ship knockback follows the frozen sweep until bottom recovery returns the player to the deck', () => {
   const ship = records.get('map200090010');
