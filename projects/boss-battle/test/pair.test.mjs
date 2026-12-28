@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {pair,viewport,ids,replies} from './pair-fixture.mjs';
 import {settle,receivers} from '../systems/boss-map/boss/combat.mjs';
-import {commitStarts,availableSpells,queueSpell,finishSpells,previewBatch} from '../systems/boss-map/boss/spells.mjs';
+import {commitStarts,availableSpells,queueSpell,finishSpells,inflict,previewBatch} from '../systems/boss-map/boss/spells.mjs';
 import {activateSlot,createMonster} from '../systems/boss-map/boss/roster.mjs';
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
 import {preloadRoots,preloadPatches,matchesPreload,PRELOAD_CHANNEL} from '../presentation/core-preload.mjs';
@@ -44,6 +44,29 @@ function inject(b,field,m,key,after=0) {
   queueSpell(b,field.boss,m,{key,after});
   if (!after) finishSpells(b,field,m);
 }
+
+test('either Pianus seal blocks Flash Jump without spending it before the cleanse tick', async t => {
+  const jump = {held:['right','south'], jumpPressed:true};
+  for (const spell of ['120/5','120/6']) {
+    const {host,plan,b} = await run(t,'chief-bandit');
+    inflict(b,plan,spell);
+    const seal = b.ailments.find(a => a.binding === spell);
+    assert.equal(seal.removable - b.time,1000);
+    advance(host,45);
+    assert.ok(tick(host,null,jump).movement.airJumpReady);
+    tick(host);
+    const blocked = tick(host,null,jump);
+    assert.equal(blocked.movement.flashJump,undefined);
+    assert.ok(blocked.movement.airJumpReady);
+    assert.equal(blocked.skills.effects.length,0);
+    tick(host);
+    const clean = tick(host,null,{...jump,presses:['west']});
+    assert.equal(clean.boss.time,seal.removable);
+    assert.equal(clean.boss.ailments.length,0);
+    assert.equal(clean.movement.flashJump.id,'4111006');
+    assert.equal(clean.skills.effects.filter(e => e.id === '4111006').length,1);
+  }
+});
 
 test('in04 opens both actual bodies and admits both full replacements per loadout',async t=>{
   const {host,field}=await pair();

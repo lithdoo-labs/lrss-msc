@@ -64,6 +64,40 @@ const field = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
 const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub/free-market-field.json')));
 const viewport = {width: 1000, height: 700};
 
+test('Chief Bandit Flash Jump commits one stationary effect and one cue even after a rejected frame', async t => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const map = equipLoadout(field,preset);
+  assert.equal(map.skillSet.sounds['4111006'].key,'skill/4111006/Use');
+  const host = createMapHost(map);
+  t.after(() => host.close());
+  const cues = [];
+  const send = (ticks,held=[],jumpPressed=false,render=()=>{}) =>
+    host.publish({viewport,ticks,held,jumpPressed},render,e=>cues.push(e.data.clip));
+  for (let i=0; i<10 && !host.state.movement.grounded; i++) send(8);
+  send(1,['south'],true);
+  send(6,['south']);
+  const {worldX,worldY} = send(2).movement;
+  assert.throws(()=>send(1,['left','south'],true,()=>{throw new Error('reject');}),/reject/);
+  assert.deepEqual(cues,[]);
+  assert.ok(host.state.movement.airJumpReady);
+  const boost = send(1,['left','south'],true);
+  assert.equal(boost.movement.velocityX,-550);
+  assert.equal(boost.skills.activeCast,null);
+  assert.equal(boost.action,'jump');
+  assert.equal(boost.requests.length,0);
+  send(1);
+  const third = send(1,['right','south'],true);
+  const [effect] = third.skills.effects;
+  assert.equal(effect.id,'4111006');
+  assert.equal(effect.facing,'left');
+  assert.deepEqual(effect.origin,{worldX,worldY});
+  assert.ok(third.movement.worldX < worldX);
+  for (let i=0;i<3;i++) send(8);
+  assert.equal(send(2).skills.effects[0].elapsedMs,580);
+  assert.deepEqual(send(1).skills.effects,[]);
+  assert.deepEqual(cues,['4111006']);
+});
+
 test('Chief Bandit locks one target, leaves the afterimage behind and cancels Dark Sight explicitly', async t => {
   const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
   assert.deepEqual(preset.set.buttons,{leftBumper:'4211002',rightBumper:'4201005',north:'4211006',east:'4001003'});
@@ -124,6 +158,14 @@ test('Chief Bandit uses the deck exception, rolls back on rejection and never re
   assert.equal(ship.boss.numbers.length,17);
   const start = buildArrivalMovementState({x:240,y:161},ship.footholdCollisionPlan,
     {mapEnvironment:ship.mapEnvironment,facing:'right'});
+  const jumper = createMapHost({...ship,boss:null},start);
+  t.after(()=>jumper.close());
+  const jump = (ticks,jumpPressed=false) => jumper.publish({viewport,ticks,jumpPressed,held:jumpPressed?['south']:[]},()=>{});
+  for (let i=0;i<10 && !jumper.state.movement.grounded;i++) jump(8);
+  assert.ok(ship.mapEnvironment.fieldLimit & 2);
+  jump(1,true);
+  jump(5);
+  assert.equal(jump(1,true).movement.flashJump.id,'4111006');
   const combat = {receivers:[{key:'a',active:true,alive:true,spawnedAt:1,worldX:300,
     body:{left:290,right:310,top:100,bottom:162}}],evaluate:()=>10};
   const host = createMapHost({...ship,boss:null},start);
@@ -550,7 +592,8 @@ test('original hub physics and four level 30 skills on five maps with configurab
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 36);
+  assert.equal(cues.length, 37);
+  assert.equal(cues.filter(c => c.key === 'skill/4111006/Use').length, 1);
   assert.deepEqual(Object.keys(field.drops.sounds).sort(), ['DropItem', 'PickUpItem']);
   cues.push(...Object.values(field.drops.sounds));
   assert.equal(songs.length, 56 + 18 + 1 + 17 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));

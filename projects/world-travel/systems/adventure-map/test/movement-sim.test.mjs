@@ -216,6 +216,49 @@ test("holding jump jumps again on the next grounded tick", () => {
   assert.ok(again.velocityY < 0);
 });
 
+test("Flash Jump spends one fresh press per ground jump and uses the new facing before the air sweep", () => {
+  const segments = [{layer:0, platform:0, id:1, x1:-1000, y1:0, x2:1000, y2:0}];
+  const flashJump = {id:"4111006", rank:20, effectEndMs:600};
+  const step = (state, held, edges = {}) => stepMovement(state, movementIntentFromHeld(held),
+    {segments}, movementConfig, {flashJump, jumpHeld:held.includes("south"), ...edges});
+  const press = {jumpPressed:true};
+  const ground = createMovementState({worldX:0, worldY:0, segments});
+  const air = step(ground, ["south"], press);
+  assert.ok(air.airJumpReady && !air.flashJump);
+  const held = step(air, ["south"]);
+  assert.ok(held.airJumpReady && !held.flashJump);
+  const released = step(held, []);
+  const jump = step(released, ["left","south"], press);
+  assert.deepEqual(jump.flashJump, {id:"4111006", facing:"left", elapsedMs:0, endMs:600,
+    origin:{worldX:released.worldX,worldY:released.worldY}});
+  assert.equal(jump.worldX, -11);
+  assert.equal(jump.velocityX, -550);
+  assert.equal(jump.velocityY, released.velocityY + 40, "preserve a faster rising velocity");
+  assert.equal(jump.tickIndex, released.tickIndex + 1);
+  const third = step(step(jump, []), ["south","right"], press);
+  assert.ok(!third.flashJump && third.velocityX < 0);
+  let landed = third;
+  for (let i=0; i<60 && !landed.grounded; i++) landed = step(landed, []);
+  assert.ok(landed.grounded && !landed.airJumpReady);
+  // Neutral takeoff after braking. An immediate reverse would keep lateral momentum.
+  for (let i=0; i<30 && landed.velocityX; i++) landed = step(landed, []);
+  assert.equal(landed.velocityX, 0);
+  let next = step(landed, ["south"], press);
+  for (let i=0; i<12; i++) next = step(next, []);
+  const boost = step(next, ["right","south"], press);
+  assert.equal(boost.velocityX, 550);
+  assert.equal(boost.velocityY, -310, "apply -350 and integrate gravity once");
+  assert.ok(boost.flashJump);
+  for (const denied of [{sealed:true}, {fieldLimit:2}, {flashJump:undefined}]) {
+    assert.ok(!step(next, ["south"], {...press,...denied}).flashJump);
+  }
+  assert.ok(!step(next, ["down","south"], {dropPressed:true}).flashJump);
+  const fall = createMovementState({worldX:0,worldY:-100,segments});
+  assert.ok(!step(fall, ["south"], press).flashJump);
+  const hit = applyExternalImpulse(ground, -270, -270);
+  assert.ok(!step(hit, ["south"], press).flashJump);
+});
+
 test("opposite directions are neutral and preserve facing", () => {
   const intent = movementIntentFromHeld(["left", "right"]);
   assert.equal(intent.left, true);

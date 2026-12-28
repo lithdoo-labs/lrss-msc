@@ -18,7 +18,7 @@ import {enterIncoming, playerContact, receive, projectIncoming} from './boss/inc
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
 import {playerBodies, projectBody} from './skill/loadout.mjs';
 import {projectContactFeedbackAttrs} from '../../../../src/presentation/projection/contact/contact-feedback-projection.mjs';
-import {createFallRecovery, deckDropLimit} from './deck.mjs';
+import {createFallRecovery, deckDropLimit, skillLimit} from './deck.mjs';
 import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
@@ -260,7 +260,13 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       const dropPressed = policy.canJump && !casting && i === 0 && jumpPressed && intent.down;
       movement = stepMovementForMap(movement, stepIntent, field.footholdCollisionPlan, field.ropeCollisionPlan,
         physics, field.mapEnvironment, {jumpPressed: policy.canJump && !casting && i === 0 && jumpPressed && !intent.down,
-          activeMotionScale:policy.activeMotionScale, jumpHeld: stepIntent.jump, dropPressed, fieldLimit: dropPressed ? deckDropLimit(field, movement) : field.mapEnvironment.fieldLimit ?? 0});
+          activeMotionScale: policy.activeMotionScale, flashJump: set?.flashJump, sealed: !policy.canCast,
+          jumpHeld: stepIntent.jump, dropPressed,
+          fieldLimit: dropPressed ? deckDropLimit(field, movement) : skillLimit(field, set?.flashJump?.id)});
+      if (movement.flashJump) {
+        skills = {...skills, serial:skills.serial + 1, effects:[...skills.effects, movement.flashJump]};
+        sounds.push(skillSound(field,skills,movement.flashJump.id));
+      }
       if (casting?.skill.id === '5121007' && casting.elapsedMs < 750 && casting.elapsedMs + 20 >= 750) {
         const stride = casting.facing === 'left' ? -14 : 14;
         movement = advanceOnGround(movement, field.footholdCollisionPlan.segments, stride, 14) ?? movement;

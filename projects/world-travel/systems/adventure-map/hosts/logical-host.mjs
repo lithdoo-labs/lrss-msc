@@ -135,10 +135,11 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
           morph:field=>tickMorph(state,20,{...bodyContext(field),plan:skillPlan}),
           dispel:field=>endMorph(state,{...bodyContext(field),plan:skillPlan}),
         }),
-        stepMovement:(movement,input,pressed,activeMotionScale)=>handler.stepMovement(movement,input,
+        stepMovement:(movement,input,pressed,activeMotionScale,sealed)=>handler.stepMovement(movement,input,
           fieldPlan.footholdCollisionPlan,fieldPlan.ropeCollisionPlan,fieldPlan.movementConfig,fieldPlan.mapEnvironment,
           {jumpPressed:pressed&&!input.down,jumpHeld:input.jump===true,dropPressed:pressed&&input.down===true,
-            activeMotionScale,portalEntries:fieldPlan.portalLogicalIndex?.entries,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0}),
+            activeMotionScale,sealed,flashJump:skillPlan?.flashJump,
+            portalEntries:fieldPlan.portalLogicalIndex?.entries,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0}),
         afterTick(result,{body:next,field:nextField,movement:nextMovement,stunned}){
           business.push(combatBusiness(result));
           if(nextDrops.items.length)nextDrops=stepDrops(nextDrops,20,{player:nextField.player}).field;

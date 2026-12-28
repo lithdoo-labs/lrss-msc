@@ -124,6 +124,11 @@ function prepareVariant(preset, preview, base, attacks) {
     requireMob(smoke && smoke.endMs === effectEndMs &&
       actions[action]?.frames.reduce((ms,f) => ms + f.durationMs,0) === body.durationMs, 'invalid dark sight');
     effects[id] = effect(smoke.clip.frames);
+    if (set.flashJump) {
+      const jump = set.flashJump;
+      effects[jump.id] = effect(set.tracks.find(t => t.id === jump.id).clip.frames);
+      requireMob(effects[jump.id].durationMs === jump.effectEndMs, 'invalid flash jump');
+    }
     const buff = set.pickpocket;
     if (buff) {
       limits[set.buttons.north] = 6;
@@ -173,7 +178,7 @@ function prepareVariant(preset, preview, base, attacks) {
       ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
   const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, darkSight:set.darkSight, transformEffects:{},
-    pickpocket:set.pickpocket, blasts:set.blasts,
+    pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
     forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

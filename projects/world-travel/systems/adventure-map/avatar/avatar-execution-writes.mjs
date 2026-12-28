@@ -1,5 +1,5 @@
 import { BUSINESS_TICK_MS } from '../../../../../src/simulation/movement/movement-sim.mjs';
-import { advancePresentation, tickMorph, endMorph } from '../presentation/combat/skill-presentation.mjs';
+import { advancePresentation, movementEffect, tickMorph, endMorph } from '../presentation/combat/skill-presentation.mjs';
 import { projectAvatarLocomotionAttrs } from './avatar-locomotion.mjs';
 
 export function avatarBodyContext(field) {
@@ -12,6 +12,7 @@ export function avatarExecutionWrites(presentation,plan) {
   const bodyInput=field=>({plan,...avatarBodyContext(field)});
   return {
     advance(previous,current) {
+      if (current.flashJump) presentation.effects.push(movementEffect(presentation,plan,current.flashJump));
       const climbing=current.mode==='climb'&&presentation.activeCast==null;
       return advancePresentation(presentation,{player:current,deltaMs:BUSINESS_TICK_MS,climbing,
         ...(climbing?{climbStepMs:previous.mode==='climb'&&current.worldY!==previous.worldY?BUSINESS_TICK_MS:0}:{})});

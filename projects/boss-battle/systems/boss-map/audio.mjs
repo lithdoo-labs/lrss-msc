@@ -38,7 +38,8 @@ function play(targetKey, clip, serial, volume = 1) {
 }
 
 export function skillSound(field, skills, id = skills.activeCast.skill.id) {
-  return play(skillKey(field), id, skills.activeCast || id === field.skillSet?.teleport?.id ? skills.serial : skills.bodySerial);
+  const movement = id === field.skillSet?.teleport?.id || id === field.skillSet?.flashJump?.id;
+  return play(skillKey(field), id, skills.activeCast || movement ? skills.serial : skills.bodySerial);
 }
 
 export function dropSound(field, event, listener) {

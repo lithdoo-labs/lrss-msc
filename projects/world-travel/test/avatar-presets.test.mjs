@@ -162,7 +162,10 @@ test('Travel blocks hidden dagger attacks but still casts Meso Explosion without
   assert.deepEqual(menu,preview['chief-bandit']);
   assert.equal(menu.parts.weapon,1332027);
   assert.deepEqual(menu.forms.normal.bindings,{leftBumper:'4211002',rightBumper:'4201005',north:'4211006',east:'4001003'});
-  assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,20,30,30,30]);
+  assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,20,20,30,30,30]);
+  assert.deepEqual(plan.flashJump,{id:'4111006',rank:20,effectEndMs:600});
+  assert.equal(menu.skills['4111006'].name,'二段跳');
+  assert.deepEqual(plan.effects['4111006'].clip.frames.map(f=>f.durationMs), [120,120,120,120,120]);
   assert.deepEqual(plan.attacks['4211006'].nodeTimesMs,[611]);
   assert.equal(plan.blasts.length,9);
   assert.deepEqual(plan.attacks['4211002'].nodeTimesMs,[525]);

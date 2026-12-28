@@ -322,6 +322,28 @@ test('actual long and short shells age poison without new hits, refreshes or cat
   }
 });
 
+test('Time Tower slow reduces steering without weakening the Chief Bandit Flash Jump', async t => {
+  async function jump(slow) {
+    const {host,field} = await enterTower('chief-bandit');
+    t.after(() => host.close());
+    const {boss,movement} = advance(host,100);
+    assert.ok(movement.grounded);
+    if (slow) inflict(boss,field.boss,'126/1');
+    const takeoff = tick(host,[],['south'],{jumpPressed:true});
+    assert.ok(takeoff.movement.airJumpReady);
+    const turn = tick(host,[],['right']).movement;
+    const boost = tick(host,[],['right','south'],{jumpPressed:true}).movement;
+    assert.equal(boost.flashJump.id,'4111006');
+    return {turn,boost};
+  }
+  const normal = await jump(false);
+  const slowed = await jump(true);
+  assert.ok(slowed.turn.velocityX > 0 && slowed.turn.velocityX < normal.turn.velocityX);
+  assert.equal(slowed.turn.velocityY,normal.turn.velocityY);
+  assert.equal(slowed.boost.velocityX,550);
+  assert.equal(slowed.boost.velocityY,normal.boost.velocityY);
+});
+
 test('mine retreat from rest uses the actual player body, speed and slow status',async t=>{
   const roles=['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','chief-bandit'];
   for (const job of roles) for (const slow of [false,true]) {

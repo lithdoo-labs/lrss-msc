@@ -44,12 +44,18 @@ export async function buildChiefBandit({root, parserRoot, player, wzRoot}) {
       ...(status && {slots:4, pos:source.pos, repeat:source.repeat})});
   }
   const definitions = {}, skills = {};
-  let darkSight, pickpocket;
+  let darkSight, pickpocket, flashJump;
   assert.equal(evidence.speed,4);
   for (const [key, {action, name, level, rank}] of Object.entries(evidence.skills)) {
     skills[key] = skill(key, rank, name, resources.find(e => e.key === 'skill/' + key + '/icon'));
-    const clip = avatar.children.find(n => n.attrs.name === action).data.clip;
     const effectEndMs = Math.max(...tracks.filter(t => t.id === key).map(t => t.endMs));
+    if (key === '4111006') {
+      assert.deepEqual([action,rank,effectEndMs],[null,20,600]);
+      assert.deepEqual(clips[key + '/effect'].frames.map(f=>f.durationMs),[120,120,120,120,120]);
+      flashJump = {id:key, rank, effectEndMs};
+      continue;
+    }
+    const clip = avatar.children.find(n => n.attrs.name === action).data.clip;
     if (key === '4211003') {
       pickpocket = {id:key,action,rank,durationMs:level.time*1000,prop:level.prop,
         body:{durationMs:actionDuration(clip)},effectEndMs,icon:skills[key].icon};
@@ -69,7 +75,7 @@ export async function buildChiefBandit({root, parserRoot, player, wzRoot}) {
   const bomb = definitions[buttons.north];
   assert.deepEqual([bomb.action,bomb.body.durationMs,bomb.nodes[0].atMs,bomb.level.attackCount,bomb.level.mobCount,
     blasts.filter(Boolean).length,pickpocket.action,pickpocket.body.durationMs],['prone2',874,611,20,6,9,'alert4',900]);
-  const set = versionSkillSet(id,{sounds, buttons, definitions, tracks, darkSight, pickpocket, blasts});
+  const set = versionSkillSet(id,{sounds, buttons, definitions, tracks, darkSight, pickpocket, blasts, flashJump});
   const locomotionActions = {...locomotion,sit:'sit'};
   const equipment = equipmentReference(id, avatar, locomotionActions);
   const preset = {avatar, set, equipment, locomotionActions};
