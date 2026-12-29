@@ -1,4 +1,5 @@
 import {summonFrame,summonOrderKey} from '../../../../../../src/presentation/projection/player-summon.mjs';
+import {isCrossbowAttack,PHOENIX,PIERCE,ICE_ARROW} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {areaEffects} from '../../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
@@ -15,7 +16,7 @@ import { mobDecimalAttr } from "../field/mob-render-projection.mjs";
 import { applyProjectionPatches } from "../render-node-patches.mjs";
 import { applyWorldRankPlan } from "../field/world-rank-plan.mjs";
 import { validateFieldTree } from "../../../../../../src/presentation/components/ms-field/src/validate.mjs";
-import { validateSkillResources, skillImage } from "../../../../../../src/presentation/components/ms-skill-visual/src/skill-resource-cache.mjs";
+import { validateSkillResources, skillImage, skillResourceKey } from "../../../../../../src/presentation/components/ms-skill-visual/src/skill-resource-cache.mjs";
 import { freezeDeep, requireMob } from "../../combat/mob/mob-contract.mjs";
 import { attackFeedbackReactionActive, attackAnchor } from "../../combat/player/attack-feedback.mjs";
 import { playerDynamicOrderKey } from "../field/world-depth-plan.mjs";
@@ -26,10 +27,24 @@ export function withAttackResources(manifest, inputContent, skillResources=[], r
   requireMob(manifest.tag === "ms-skill-resources", "expected existing shared skill manifest");
   // Combat can resolve every preset, but the visual cache belongs to the equipped role.
   const ids = role?.forms && new Set(Object.values(role.forms).flatMap(form => Object.values(form.bindings)));
+  if (role?.summonBindings) {
+    ids.add(role.summonBindings.leftBumper);
+    ids.add(role.summonBindings.rightBumper);
+  }
   const skills = ids ? [...ids].map(id => content.skills[id]).filter(Boolean) : Object.values(content.skills);
   const all = [...manifest.data.resources, ...skills.flatMap(s => Object.values(s.effects).flatMap(e => e.clip.frames)), ...content.glyphs,
     ...skillResources.map(({width,height,...resource})=>({width,height,resource}))];
-  const resources = [...validateSkillResources({ resources: all.map(skillImage) }).values()];
+  // Count one retained image per identity. The damage glyphs and shared atlas
+  // pages can appear in several clips, even though they occupy a single slot.
+  const images = new Map();
+  for (const frame of all) {
+    const image = skillImage(frame);
+    const key = skillResourceKey(image), previous = images.get(key);
+    requireMob(!previous || previous.width === image.width && previous.height === image.height,
+      'conflicting skill resource dimensions');
+    images.set(key,image);
+  }
+  const resources = [...validateSkillResources({resources:[...images.values()]}).values()];
   return freezeDeep(structuredClone({ ...manifest, data: { resources } }));
 }
 
@@ -163,11 +178,20 @@ export function grenadeTracks(state, epoch) {
 }
 
 export function projectileTrack(shot, content, epoch) {
-  const {clip,durationMs} = content.skills[shot.id].effects.ball;
+  const {clip,durationMs} = content.skills[shot.id].effects[shot.phase ?? 'ball'];
   const origin = projectileFrame(shot,durationMs);
-  const orderSerial = shot.index === undefined ? shot.serial : shot.serial*6+shot.index;
-  return {key:'player:adventure:ball:e'+epoch+':'+orderSerial, clip, origin, facing:shot.facing,
-    timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial, componentIndex:1, relation:'after'};
+  // Lanes may be recycled. A retired Render key must never be inserted again in this scene.
+  const crossbow = isCrossbowAttack(shot.id) || shot.id === PHOENIX;
+  // Distinct keys for overlapping ice variants, rising arrows and successive
+  // summon rounds. Visual lanes may be reused, retired Render keys may not.
+  const orderSerial = crossbow ? shot.serial*64+shot.index :
+    shot.index === undefined ? shot.serial : shot.serial*32+(shot.phase ? 31 : shot.index);
+  const emission = crossbow ? [shot.phase ?? 'ball',shot.emission ?? 0].join(':') : shot.phase ?? shot.emission;
+  const key = 'player:adventure:ball:e'+epoch+':'+orderSerial+(emission===undefined ? '' : ':'+emission);
+  const componentIndex = shot.id === ICE_ARROW && shot.phase?.startsWith('special') ? 2+Number(shot.phase.at(-1)) : 1;
+  if (shot.id===PIERCE && !shot.phase) origin.elapsedMs = Math.min(shot.elapsedMs,durationMs-1);
+  return {key, clip, origin, facing:shot.facing,
+    timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial, componentIndex, relation:'after'};
 }
 
 import {mistClip} from '../../../../../../src/presentation/projection/mist-layout.mjs';

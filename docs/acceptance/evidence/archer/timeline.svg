@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 630" role="img" aria-labelledby="t d">
+<title id="t">神射手技能时序对照</title>
+<desc id="d">速度六，候选出箭点距脚点三十像素。箭雨命中晚于动作，箭扫射有四次发射，暴风箭雨独立计时。</desc>
+<rect width="1100" height="630" fill="#f7fafc"/>
+<g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="15">
+<text x="30" y="42" font-size="25" text-anchor="start" fill="#102d45">神射手   /   出手、到达与持续发射</text>
+<text x="30" y="74" font-size="15" text-anchor="start" fill="#486379">候选时间表，单位 ms。速度 6，朝右。出箭 X = 30，单体瞄准 X = 260，飞龙另有 X = 400 的目标。</text>
+<path d="M178 120 V558" stroke="#d7e3eb"/>
+<text x="178" y="110" font-size="14" text-anchor="middle" fill="#486379">0</text>
+<path d="M244 120 V558" stroke="#d7e3eb"/>
+<text x="244" y="110" font-size="14" text-anchor="middle" fill="#486379">100</text>
+<path d="M310 120 V558" stroke="#d7e3eb"/>
+<text x="310" y="110" font-size="14" text-anchor="middle" fill="#486379">200</text>
+<path d="M376 120 V558" stroke="#d7e3eb"/>
+<text x="376" y="110" font-size="14" text-anchor="middle" fill="#486379">300</text>
+<path d="M442 120 V558" stroke="#d7e3eb"/>
+<text x="442" y="110" font-size="14" text-anchor="middle" fill="#486379">400</text>
+<path d="M508 120 V558" stroke="#d7e3eb"/>
+<text x="508" y="110" font-size="14" text-anchor="middle" fill="#486379">500</text>
+<path d="M574 120 V558" stroke="#d7e3eb"/>
+<text x="574" y="110" font-size="14" text-anchor="middle" fill="#486379">600</text>
+<path d="M640 120 V558" stroke="#d7e3eb"/>
+<text x="640" y="110" font-size="14" text-anchor="middle" fill="#486379">700</text>
+<path d="M706 120 V558" stroke="#d7e3eb"/>
+<text x="706" y="110" font-size="14" text-anchor="middle" fill="#486379">800</text>
+<path d="M772 120 V558" stroke="#d7e3eb"/>
+<text x="772" y="110" font-size="14" text-anchor="middle" fill="#486379">900</text>
+<path d="M838 120 V558" stroke="#d7e3eb"/>
+<text x="838" y="110" font-size="14" text-anchor="middle" fill="#486379">1000</text>
+<path d="M904 120 V558" stroke="#d7e3eb"/>
+<text x="904" y="110" font-size="14" text-anchor="middle" fill="#486379">1100</text>
+<path d="M970 120 V558" stroke="#d7e3eb"/>
+<text x="970" y="110" font-size="14" text-anchor="middle" fill="#486379">1200</text>
+<text x="30" y="149" font-size="15" text-anchor="start" fill="#102d45">常规射击动作</text>
+<rect x="178" y="130" width="297" height="28" rx="4" fill="#1854a2"/>
+<text x="326" y="149" font-size="14" text-anchor="middle" fill="#ffffff">shoot1   ·   出手 450</text>
+<rect x="475" y="130" width="231" height="28" rx="4" fill="#486379"/>
+<text x="590" y="149" font-size="14" text-anchor="middle" fill="#ffffff">收招至 800</text>
+<text x="30" y="205" font-size="15" text-anchor="start" fill="#102d45">箭雨</text>
+<rect x="475" y="186" width="264" height="28" rx="4" fill="#007464"/>
+<text x="607" y="205" font-size="14" text-anchor="middle" fill="#ffffff">按出手加 400 推算</text>
+<circle cx="739" cy="200" r="5" fill="#aa4517"/>
+<text x="739" y="226" font-size="13" text-anchor="middle" fill="#aa4517">850</text>
+<text x="30" y="271" font-size="15" text-anchor="start" fill="#102d45">箭扫射</text>
+<circle cx="475" cy="266" r="5" fill="#1854a2"/>
+<text x="475" y="292" font-size="13" text-anchor="middle" fill="#1854a2">450</text>
+<circle cx="703" cy="266" r="5" fill="#aa4517"/>
+<text x="703" y="292" font-size="13" text-anchor="middle" fill="#aa4517">795</text>
+<circle cx="515" cy="266" r="5" fill="#1854a2"/>
+<text x="515" y="292" font-size="13" text-anchor="middle" fill="#1854a2">510</text>
+<circle cx="742" cy="266" r="5" fill="#aa4517"/>
+<text x="742" y="292" font-size="13" text-anchor="middle" fill="#aa4517">855</text>
+<circle cx="554" cy="266" r="5" fill="#1854a2"/>
+<text x="554" y="292" font-size="13" text-anchor="middle" fill="#1854a2">570</text>
+<circle cx="782" cy="266" r="5" fill="#aa4517"/>
+<text x="782" y="292" font-size="13" text-anchor="middle" fill="#aa4517">915</text>
+<circle cx="594" cy="266" r="5" fill="#1854a2"/>
+<text x="594" y="292" font-size="13" text-anchor="middle" fill="#1854a2">630</text>
+<circle cx="822" cy="266" r="5" fill="#aa4517"/>
+<text x="822" y="292" font-size="13" text-anchor="middle" fill="#aa4517">975</text>
+<text x="30" y="337" font-size="15" text-anchor="start" fill="#102d45">飞龙冲击波</text>
+<circle cx="475" cy="332" r="5" fill="#1854a2"/>
+<text x="475" y="358" font-size="13" text-anchor="middle" fill="#1854a2">450</text>
+<circle cx="703" cy="332" r="5" fill="#aa4517"/>
+<text x="703" y="358" font-size="13" text-anchor="middle" fill="#aa4517">795</text>
+<circle cx="841" cy="332" r="5" fill="#aa4517"/>
+<text x="841" y="358" font-size="13" text-anchor="middle" fill="#aa4517">1005</text>
+<text x="30" y="405" font-size="15" text-anchor="start" fill="#102d45">暴风箭雨</text>
+<circle cx="257" cy="400" r="5" fill="#1854a2"/>
+<text x="257" y="426" font-size="13" text-anchor="middle" fill="#1854a2">120</text>
+<circle cx="336" cy="400" r="5" fill="#1854a2"/>
+<text x="336" y="426" font-size="13" text-anchor="middle" fill="#1854a2">240</text>
+<circle cx="416" cy="400" r="5" fill="#1854a2"/>
+<text x="416" y="426" font-size="13" text-anchor="middle" fill="#1854a2">360</text>
+<circle cx="495" cy="400" r="5" fill="#1854a2"/>
+<text x="495" y="426" font-size="13" text-anchor="middle" fill="#1854a2">480</text>
+<circle cx="574" cy="400" r="5" fill="#1854a2"/>
+<text x="574" y="426" font-size="13" text-anchor="middle" fill="#1854a2">600</text>
+<circle cx="653" cy="400" r="5" fill="#1854a2"/>
+<text x="653" y="426" font-size="13" text-anchor="middle" fill="#1854a2">720</text>
+<circle cx="732" cy="400" r="5" fill="#1854a2"/>
+<text x="732" y="426" font-size="13" text-anchor="middle" fill="#1854a2">840</text>
+<circle cx="812" cy="400" r="5" fill="#1854a2"/>
+<text x="812" y="426" font-size="13" text-anchor="middle" fill="#1854a2">960</text>
+<text x="846" y="405" font-size="15" text-anchor="start" fill="#007464">松键</text>
+<text x="30" y="474" font-size="15" text-anchor="start" fill="#102d45">准备图层</text>
+<rect x="178" y="455" width="647" height="28" rx="4" fill="#486379"/>
+<text x="501" y="474" font-size="14" text-anchor="middle" fill="#ffffff">prepare   ·   14 × 70 = 980   /   time 字段 960</text>
+<text x="30" y="536" font-size="15" text-anchor="start" fill="#102d45">循环与收尾</text>
+<rect x="178" y="517" width="275" height="28" rx="4" fill="#007464"/>
+<text x="315" y="536" font-size="14" text-anchor="middle" fill="#ffffff">keydown   ·   420</text>
+<rect x="455" y="517" width="275" height="28" rx="4" fill="#007464"/>
+<text x="592" y="536" font-size="14" text-anchor="middle" fill="#ffffff">keydown</text>
+<rect x="732" y="517" width="106" height="28" rx="4" fill="#007464"/>
+<text x="785" y="536" font-size="14" text-anchor="middle" fill="#ffffff">keydown</text>
+<rect x="838" y="517" width="185" height="28" rx="4" fill="#486379"/>
+<text x="930" y="536" font-size="14" text-anchor="middle" fill="#ffffff">keydownend   ·   280</text>
+<text x="30" y="589" font-size="15" text-anchor="start" fill="#1854a2">●  出箭</text>
+<text x="148" y="589" font-size="15" text-anchor="start" fill="#aa4517">●  首次命中或分行反馈</text>
+<text x="390" y="589" font-size="14" text-anchor="start" fill="#486379">下方三行独立于常规射击。按住 1 秒的样例采用 OpenMS 控制器与 20 ms 步长。</text>
+<text x="30" y="614" font-size="14" text-anchor="start" fill="#486379">飞龙采用待核的动作释放方案。这里未叠加 ball.delay。图层长度、伤害期限与输入锁分别计时。</text>
+</g>
+</svg>

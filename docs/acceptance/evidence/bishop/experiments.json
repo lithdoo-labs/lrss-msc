@@ -1,0 +1,1616 @@
+{
+  "timing": {
+    "2301002": {
+      "kind": "heal",
+      "action": "alert2",
+      "speed": 6,
+      "bodyMs": 600,
+      "releaseMs": 0,
+      "firstStepAtOrAfterMs": 20,
+      "releaseMSC": 0,
+      "projectile": false,
+      "lineCount": 1,
+      "percentOpenMS": 300
+    },
+    "2301005": {
+      "kind": "magic",
+      "action": "shoot1",
+      "speed": 6,
+      "bodyMs": 800,
+      "releaseMs": 450,
+      "firstStepAtOrAfterMs": 460,
+      "releaseMSC": 450,
+      "projectile": true,
+      "lineCount": 1,
+      "percentOpenMS": 80
+    },
+    "2311004": {
+      "kind": "magic",
+      "action": "magic2",
+      "speed": 6,
+      "bodyMs": 1050,
+      "releaseMs": 350,
+      "firstStepAtOrAfterMs": 360,
+      "releaseMSC": 350,
+      "projectile": false,
+      "lineCount": 1,
+      "percentOpenMS": 105
+    },
+    "2321007": {
+      "kind": "magic",
+      "action": "shoot1",
+      "speed": 6,
+      "bodyMs": 800,
+      "releaseMs": 450,
+      "firstStepAtOrAfterMs": 460,
+      "releaseMSC": 450,
+      "projectile": true,
+      "lineCount": 1,
+      "percentOpenMS": 240
+    }
+  },
+  "predicted062": {
+    "inferred062": {
+      "healScale": {
+        "address": "008ecb60",
+        "inferredLittleEndian": "33 33 33 33 33 33 e3 3f",
+        "candidate": 0.6
+      },
+      "healCountFactor": {
+        "address": "008ed700",
+        "inferredLittleEndian": "33 33 33 33 33 33 d3 3f",
+        "candidate": 0.3
+      },
+      "flightMsPerPx": {
+        "address": "008ed708",
+        "inferredLittleEndian": "00 00 00 00 00 00 f8 3f",
+        "candidate": 1.5
+      }
+    },
+    "predictedHeal": {
+      "lt": {
+        "x": -180,
+        "y": -120
+      },
+      "rb": {
+        "x": 180,
+        "y": 120
+      }
+    },
+    "slowBound": 400,
+    "delayedArrow": {
+      "target": [
+        299,
+        301,
+        -29,
+        -27
+      ],
+      "castEndMs": 800,
+      "nextHealFirstStepMs": 820,
+      "arrowEndMs": 823,
+      "arrowStepMs": 840
+    },
+    "deadlinesFromActionMs": {
+      "light": [
+        350,
+        400,
+        450,
+        500,
+        550,
+        600
+      ],
+      "soloHeal": [
+        0,
+        50,
+        100,
+        150,
+        200
+      ],
+      "dragon": [
+        990,
+        1040,
+        1090
+      ]
+    }
+  },
+  "overlapBound": 340,
+  "drift": {
+    "aim": {
+      "x": 250,
+      "y": -27
+    },
+    "at125Ms": 149,
+    "at125MsWith40pxTranslation": 189
+  },
+  "rays": [
+    {
+      "id": 2301005,
+      "direction": "right",
+      "box": [
+        48,
+        50,
+        -30,
+        -26
+      ],
+      "strip": null,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2301005,
+      "direction": "right",
+      "box": [
+        49,
+        51,
+        -30,
+        -26
+      ],
+      "strip": 50,
+      "openEnd": [
+        50,
+        -28
+      ],
+      "openFlightMs": 1,
+      "mscEnd": [
+        50,
+        -27
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 1,
+      "predicted062EndStepMs": 460
+    },
+    {
+      "id": 2301005,
+      "direction": "right",
+      "box": [
+        51,
+        53,
+        -42,
+        -40
+      ],
+      "strip": null,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2301005,
+      "direction": "right",
+      "box": [
+        51,
+        53,
+        -41,
+        -39
+      ],
+      "strip": 50,
+      "openEnd": [
+        52,
+        -40
+      ],
+      "openFlightMs": 18,
+      "mscEnd": [
+        52,
+        -39
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 16,
+      "predicted062EndStepMs": 480
+    },
+    {
+      "id": 2301005,
+      "direction": "right",
+      "box": [
+        151,
+        160,
+        -55,
+        -48
+      ],
+      "strip": 150,
+      "openEnd": [
+        155.5,
+        -51.5
+      ],
+      "openFlightMs": 162,
+      "mscEnd": [
+        155,
+        -48
+      ],
+      "mscFlightStepMs": 140,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 160,
+      "predicted062EndStepMs": 620
+    },
+    {
+      "id": 2301005,
+      "direction": "right",
+      "box": [
+        299,
+        301,
+        -29,
+        -27
+      ],
+      "strip": 290,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        299,
+        -27
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 373,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2301005,
+      "direction": "right",
+      "box": [
+        300,
+        302,
+        -29,
+        -27
+      ],
+      "strip": null,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2301005,
+      "direction": "left",
+      "box": [
+        -50,
+        -48,
+        -30,
+        -26
+      ],
+      "strip": null,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2301005,
+      "direction": "left",
+      "box": [
+        -51,
+        -49,
+        -30,
+        -26
+      ],
+      "strip": 50,
+      "openEnd": [
+        -50,
+        -28
+      ],
+      "openFlightMs": 1,
+      "mscEnd": [
+        -50,
+        -27
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 1,
+      "predicted062EndStepMs": 460
+    },
+    {
+      "id": 2301005,
+      "direction": "left",
+      "box": [
+        -53,
+        -51,
+        -42,
+        -40
+      ],
+      "strip": null,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2301005,
+      "direction": "left",
+      "box": [
+        -53,
+        -51,
+        -41,
+        -39
+      ],
+      "strip": 50,
+      "openEnd": [
+        -52,
+        -40
+      ],
+      "openFlightMs": 18,
+      "mscEnd": [
+        -52,
+        -39
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 16,
+      "predicted062EndStepMs": 480
+    },
+    {
+      "id": 2301005,
+      "direction": "left",
+      "box": [
+        -160,
+        -151,
+        -55,
+        -48
+      ],
+      "strip": 150,
+      "openEnd": [
+        -155.5,
+        -51.5
+      ],
+      "openFlightMs": 162,
+      "mscEnd": [
+        -155,
+        -48
+      ],
+      "mscFlightStepMs": 140,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 160,
+      "predicted062EndStepMs": 620
+    },
+    {
+      "id": 2301005,
+      "direction": "left",
+      "box": [
+        -301,
+        -299,
+        -29,
+        -27
+      ],
+      "strip": 290,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -299,
+        -27
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 373,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2301005,
+      "direction": "left",
+      "box": [
+        -302,
+        -300,
+        -29,
+        -27
+      ],
+      "strip": null,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "right",
+      "box": [
+        48,
+        50,
+        -30,
+        -26
+      ],
+      "strip": null,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "right",
+      "box": [
+        49,
+        51,
+        -30,
+        -26
+      ],
+      "strip": 50,
+      "openEnd": [
+        50,
+        -28
+      ],
+      "openFlightMs": 1,
+      "mscEnd": [
+        50,
+        -27
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 1,
+      "predicted062EndStepMs": 460
+    },
+    {
+      "id": 2321007,
+      "direction": "right",
+      "box": [
+        51,
+        53,
+        -42,
+        -40
+      ],
+      "strip": null,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "right",
+      "box": [
+        51,
+        53,
+        -41,
+        -39
+      ],
+      "strip": 50,
+      "openEnd": [
+        52,
+        -40
+      ],
+      "openFlightMs": 18,
+      "mscEnd": [
+        52,
+        -39
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 16,
+      "predicted062EndStepMs": 480
+    },
+    {
+      "id": 2321007,
+      "direction": "right",
+      "box": [
+        151,
+        160,
+        -55,
+        -48
+      ],
+      "strip": 150,
+      "openEnd": [
+        155.5,
+        -51.5
+      ],
+      "openFlightMs": 162,
+      "mscEnd": [
+        155,
+        -48
+      ],
+      "mscFlightStepMs": 140,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 160,
+      "predicted062EndStepMs": 620
+    },
+    {
+      "id": 2321007,
+      "direction": "right",
+      "box": [
+        299,
+        301,
+        -29,
+        -27
+      ],
+      "strip": 290,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        299,
+        -27
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 373,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "right",
+      "box": [
+        300,
+        302,
+        -29,
+        -27
+      ],
+      "strip": null,
+      "openEnd": [
+        300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "left",
+      "box": [
+        -50,
+        -48,
+        -30,
+        -26
+      ],
+      "strip": null,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "left",
+      "box": [
+        -51,
+        -49,
+        -30,
+        -26
+      ],
+      "strip": 50,
+      "openEnd": [
+        -50,
+        -28
+      ],
+      "openFlightMs": 1,
+      "mscEnd": [
+        -50,
+        -27
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 1,
+      "predicted062EndStepMs": 460
+    },
+    {
+      "id": 2321007,
+      "direction": "left",
+      "box": [
+        -53,
+        -51,
+        -42,
+        -40
+      ],
+      "strip": null,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "left",
+      "box": [
+        -53,
+        -51,
+        -41,
+        -39
+      ],
+      "strip": 50,
+      "openEnd": [
+        -52,
+        -40
+      ],
+      "openFlightMs": 18,
+      "mscEnd": [
+        -52,
+        -39
+      ],
+      "mscFlightStepMs": 20,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 16,
+      "predicted062EndStepMs": 480
+    },
+    {
+      "id": 2321007,
+      "direction": "left",
+      "box": [
+        -160,
+        -151,
+        -55,
+        -48
+      ],
+      "strip": 150,
+      "openEnd": [
+        -155.5,
+        -51.5
+      ],
+      "openFlightMs": 162,
+      "mscEnd": [
+        -155,
+        -48
+      ],
+      "mscFlightStepMs": 140,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 160,
+      "predicted062EndStepMs": 620
+    },
+    {
+      "id": 2321007,
+      "direction": "left",
+      "box": [
+        -301,
+        -299,
+        -29,
+        -27
+      ],
+      "strip": 290,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -299,
+        -27
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 1,
+      "predicted062FlightMs": 373,
+      "predicted062EndStepMs": 840
+    },
+    {
+      "id": 2321007,
+      "direction": "left",
+      "box": [
+        -302,
+        -300,
+        -29,
+        -27
+      ],
+      "strip": null,
+      "openEnd": [
+        -300,
+        -28
+      ],
+      "openFlightMs": 375,
+      "mscEnd": [
+        -300,
+        -28
+      ],
+      "mscFlightStepMs": 320,
+      "mscImpacts": 0,
+      "predicted062FlightMs": 375,
+      "predicted062EndStepMs": 840
+    }
+  ],
+  "limits": [
+    {
+      "id": 2311004,
+      "body": {
+        "active": true,
+        "left": -171,
+        "right": -170,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 0,
+      "bb": 0
+    },
+    {
+      "id": 2311004,
+      "body": {
+        "active": true,
+        "left": 169,
+        "right": 171,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 1,
+      "bb": 1
+    },
+    {
+      "id": 2311004,
+      "body": {
+        "active": true,
+        "left": 170,
+        "right": 172,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 0,
+      "bb": 0
+    },
+    {
+      "id": 2311004,
+      "body": {
+        "active": true,
+        "left": 0,
+        "right": 1,
+        "top": 50,
+        "bottom": 52
+      },
+      "open": 0,
+      "bb": 0
+    },
+    {
+      "id": 2311004,
+      "body": {
+        "active": true,
+        "left": 0,
+        "right": 1,
+        "top": -51,
+        "bottom": -49
+      },
+      "open": 1,
+      "bb": 1
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 299,
+        "right": 301,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 0
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 300,
+        "right": 301,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 0,
+      "bb": 0,
+      "candidateBB": 0
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 0,
+        "right": 1,
+        "top": -201,
+        "bottom": -200
+      },
+      "open": 0,
+      "bb": 0,
+      "candidateBB": 0
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 179,
+        "right": 181,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 1
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 180,
+        "right": 181,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 0
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": -181,
+        "right": -180,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 0
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": -180,
+        "right": -179,
+        "top": -30,
+        "bottom": -26
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 1
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 0,
+        "right": 1,
+        "top": 119,
+        "bottom": 120
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 1
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 0,
+        "right": 1,
+        "top": 120,
+        "bottom": 121
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 0
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 0,
+        "right": 1,
+        "top": -121,
+        "bottom": -120
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 0
+    },
+    {
+      "id": 2301002,
+      "body": {
+        "active": true,
+        "left": 0,
+        "right": 1,
+        "top": -120,
+        "bottom": -119
+      },
+      "open": 1,
+      "bb": 1,
+      "candidateBB": 1
+    }
+  ],
+  "heal": {
+    "offlineRecovery": [
+      900
+    ],
+    "party": [
+      {
+        "count": 1,
+        "changes": [
+          {
+            "actorId": 1,
+            "hp": 900
+          }
+        ],
+        "openMonsterSlots": 6,
+        "inferred062NonnegativeSlots": 5
+      },
+      {
+        "count": 2,
+        "changes": [
+          {
+            "actorId": 1,
+            "hp": 900
+          },
+          {
+            "actorId": 2,
+            "hp": 900
+          }
+        ],
+        "openMonsterSlots": 6,
+        "inferred062NonnegativeSlots": 4
+      },
+      {
+        "count": 3,
+        "changes": [
+          {
+            "actorId": 1,
+            "hp": 900
+          },
+          {
+            "actorId": 2,
+            "hp": 900
+          },
+          {
+            "actorId": 3,
+            "hp": 900
+          }
+        ],
+        "openMonsterSlots": 6,
+        "inferred062NonnegativeSlots": 3
+      },
+      {
+        "count": 4,
+        "changes": [
+          {
+            "actorId": 1,
+            "hp": 750
+          },
+          {
+            "actorId": 2,
+            "hp": 750
+          },
+          {
+            "actorId": 3,
+            "hp": 750
+          },
+          {
+            "actorId": 4,
+            "hp": 750
+          }
+        ],
+        "openMonsterSlots": 6,
+        "inferred062NonnegativeSlots": 2
+      },
+      {
+        "count": 5,
+        "changes": [
+          {
+            "actorId": 1,
+            "hp": 600
+          },
+          {
+            "actorId": 2,
+            "hp": 600
+          },
+          {
+            "actorId": 3,
+            "hp": 600
+          },
+          {
+            "actorId": 4,
+            "hp": 600
+          },
+          {
+            "actorId": 5,
+            "hp": 600
+          }
+        ],
+        "openMonsterSlots": 6,
+        "inferred062NonnegativeSlots": 1
+      },
+      {
+        "count": 6,
+        "changes": [
+          {
+            "actorId": 1,
+            "hp": 500
+          },
+          {
+            "actorId": 2,
+            "hp": 500
+          },
+          {
+            "actorId": 3,
+            "hp": 500
+          },
+          {
+            "actorId": 4,
+            "hp": 500
+          },
+          {
+            "actorId": 5,
+            "hp": 500
+          },
+          {
+            "actorId": 6,
+            "hp": 500
+          }
+        ],
+        "openMonsterSlots": 6,
+        "inferred062NonnegativeSlots": 0
+      }
+    ],
+    "fullFourthMember": {
+      "count": 4,
+      "changes": [
+        {
+          "actorId": 1,
+          "hp": 750
+        },
+        {
+          "actorId": 2,
+          "hp": 750
+        },
+        {
+          "actorId": 3,
+          "hp": 750
+        },
+        {
+          "actorId": 4,
+          "hp": 0
+        }
+      ],
+      "openMonsterSlots": 6,
+      "inferred062NonnegativeSlots": 2
+    },
+    "travel": [
+      {
+        "id": "6090003",
+        "name": "书生鬼",
+        "undead": 1,
+        "holy": "-",
+        "encounter": null,
+        "heal": true,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "5100004",
+        "name": "三尾狐",
+        "undead": 0,
+        "holy": "3",
+        "encounter": null,
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 150,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8140600",
+        "name": "骨骸鱼",
+        "undead": 1,
+        "holy": "3",
+        "encounter": null,
+        "heal": true,
+        "arrow": true,
+        "openHolyOn100": 150,
+        "openHealElementOn100": 100
+      }
+    ],
+    "bosses": [
+      {
+        "id": "6130104",
+        "name": "魔精灵",
+        "undead": 0,
+        "holy": "2",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 50,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "6230101",
+        "name": "石像鬼",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "6300003",
+        "name": "石像鬼将",
+        "undead": 0,
+        "holy": "2",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 50,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "6300004",
+        "name": "帕兹",
+        "undead": 0,
+        "holy": "2",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 50,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "6400003",
+        "name": "石像鬼王",
+        "undead": 0,
+        "holy": "2",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 50,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "6400004",
+        "name": "帕兹王",
+        "undead": 0,
+        "holy": "2",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 50,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8150000",
+        "name": "蝙蝠魔",
+        "undead": 0,
+        "holy": "3",
+        "encounter": "deck",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 150,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8500000",
+        "name": "时间球",
+        "undead": 1,
+        "holy": "-",
+        "encounter": "clock",
+        "heal": true,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8500001",
+        "name": "帕普拉图斯的座钟",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "clock",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8500002",
+        "name": "帕普拉图斯",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "clock",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8500003",
+        "name": "小黑水雷",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "clock",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8500004",
+        "name": "大黑水雷",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "clock",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8510000",
+        "name": "皮亚奴斯",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "pianus",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8510100",
+        "name": "嗜血单眼怪",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "pianus",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8520000",
+        "name": "皮亚奴斯",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "pianus",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800000",
+        "name": "扎昆1",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800001",
+        "name": "扎昆2",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800002",
+        "name": "扎昆",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800003",
+        "name": "扎昆手臂1",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800004",
+        "name": "扎昆手臂2",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800005",
+        "name": "扎昆手臂3",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800006",
+        "name": "扎昆手臂4",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800007",
+        "name": "扎昆手臂5",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800008",
+        "name": "扎昆手臂6",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800009",
+        "name": "扎昆手臂7",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      },
+      {
+        "id": "8800010",
+        "name": "扎昆手臂8",
+        "undead": 0,
+        "holy": "-",
+        "encounter": "zakum",
+        "heal": false,
+        "arrow": true,
+        "openHolyOn100": 100,
+        "openHealElementOn100": 100
+      }
+    ]
+  },
+  "dragon": {
+    "ties": [
+      {
+        "casterX": -20,
+        "chosenX": 30
+      },
+      {
+        "casterX": 0,
+        "chosenX": -30
+      },
+      {
+        "casterX": 20,
+        "chosenX": -30
+      }
+    ],
+    "externalCount": 3,
+    "manualSummon": {
+      "samples": [
+        {
+          "ms": 600,
+          "wt": 1,
+          "bb": 1,
+          "action": "summoned",
+          "round": 0
+        },
+        {
+          "ms": 720,
+          "wt": 1,
+          "bb": 1,
+          "action": "stand",
+          "round": 0
+        },
+        {
+          "ms": 159980,
+          "wt": 1,
+          "bb": 1,
+          "action": "stand",
+          "round": 52
+        },
+        {
+          "ms": 160000,
+          "wt": 1,
+          "bb": 1,
+          "action": "stand",
+          "round": 52
+        },
+        {
+          "ms": 160020,
+          "wt": 1,
+          "bb": 1,
+          "action": "stand",
+          "round": 52
+        },
+        {
+          "ms": 180000,
+          "wt": 1,
+          "bb": 1,
+          "action": "stand",
+          "round": 59
+        }
+      ],
+      "lastStrikeMs": 179180,
+      "bbRounds": 59,
+      "bbLastStrikeMs": 179180,
+      "departureSerial": 1,
+      "afterCancel": "die",
+      "renewedSerial": 2,
+      "heldWithoutReset": "leftBumper",
+      "bbDispelClearsSummon": true
+    },
+    "openMS": {
+      "posesThrough4200": [
+        [
+          0,
+          "summon/summoned"
+        ],
+        [
+          720,
+          "summon/attack1"
+        ],
+        [
+          2340,
+          "summon/attack1"
+        ],
+        [
+          3960,
+          "summon/attack1"
+        ]
+      ],
+      "impacts": [
+        1700,
+        3320
+      ],
+      "movement": {
+        "x": -18,
+        "y": 0,
+        "action": "summon/stand"
+      }
+    },
+    "mscStationary": {
+      "starts": [
+        3020,
+        6040
+      ],
+      "strikes": [
+        {
+          "ms": 4020,
+          "facing": "right",
+          "round": 1
+        },
+        {
+          "ms": 7040,
+          "facing": "right",
+          "round": 2
+        }
+      ],
+      "exitAge": 900
+    }
+  },
+  "travelCases": [
+    [
+      214,
+      600
+    ],
+    "reuse",
+    [
+      214,
+      1200
+    ],
+    "field-limit",
+    "field-limit"
+  ],
+  "missingPianus": []
+}

@@ -2,7 +2,11 @@
 // The signed fraction applies only to the separately timed attack clip.
 export function castTimeline(rows, attackMs, prepare) {
   const total = rows.reduce((sum,f) => sum + Math.abs(f.delay), 0);
-  const lead = rows.reduce((sum,f) => sum + Math.max(0,-f.delay), 0);
+  // Direct clips (shoot1) release on the last frame. Redirects use the
+  // signed lead, including a zero lead for the all-positive alert2.
+  const lead = rows.some(f => f.action || f.delay < 0)
+    ? rows.reduce((sum,f) => sum + Math.max(0,-f.delay), 0)
+    : total - rows.at(-1).delay;
   const transition = prepare?.durationMs ?? 0;
   return {body:{durationMs:transition + attackMs, ...(prepare && {prepare})},
     atMs:transition + Math.trunc(attackMs * lead / total)};

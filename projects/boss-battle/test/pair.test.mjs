@@ -8,6 +8,7 @@ import {altarStatus} from '../systems/boss-map/boss/status.mjs';
 import {bossHudPatch} from '../presentation/boss-hud.mjs';
 import {preloadRoots,preloadPatches,matchesPreload,PRELOAD_CHANNEL} from '../presentation/core-preload.mjs';
 import {resolveTargets} from '../systems/boss-map/skill/attack-targets.mjs';
+import {admitSkill,advanceBossAreas,initialSkills,releasePierce,stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
 import {stepAreas} from '../../../src/simulation/skills/area-status.mjs';
 import {roll} from '../systems/boss-map/boss/motion.mjs';
 import {drawGroundAreas} from '../../../src/simulation/contact/ground-areas.mjs';
@@ -56,6 +57,163 @@ test('paired HUD only publishes elapsed time at victory and still ticks immunity
   assert.equal(status.leftSeconds,undefined);
   assert.ok(!('elapsed' in status));
   assert.equal(altarStatus(plan,{...b,phase:'victory',victoryAt:73400,time:90000}).elapsed,73);
+});
+
+test('Hurricane stops before the release tick and drains the same in-flight hits in single and batched updates', async t => {
+  async function fire(batch) {
+    const {host,goals}=await run(t,'archer');
+    const start=goals.map(m=>m.hp);
+    const shoot={held:['east'],presses:['east']};
+    const hold=n=>{
+      while (n>0) {
+        const ticks=Math.min(batch,n);
+        tick(host,null,{held:['east'],ticks});
+        n-=ticks;
+      }
+    };
+    tick(host,null,shoot);
+    hold(4);
+    tick(host);
+    // Release at 100 ms: the tick ending at 120 ms must not emit an arrow.
+    assert.equal(host.state.skills.volleys.channel.pulse,0);
+    advance(host,15);
+    assert.equal(host.state.skills.volleys,null);
+    assert.deepEqual(host.state.boss.mobs.slice(0,2).map(m=>m.hp),start);
+    tick(host,null,shoot);
+    hold(49);
+    const {skills,boss}=host.state;
+    assert.equal(skills.volleys.channel.pulse,8);
+    assert.ok(skills.volleys.pending.length>0);
+    const atRelease=boss.mobs[0].hp;
+    assert.ok(atRelease<start[0]);
+    assert.equal(tick(host).skills.activeCast,null);
+    advance(host,32);
+    const [right,left]=host.state.boss.mobs;
+    assert.equal(host.state.skills.volleys,null);
+    assert.ok(right.hp<atRelease);
+    assert.equal(left.hp,start[1]);
+    return [atRelease,right.hp,left.hp];
+  }
+  assert.deepEqual(await fire(8),await fire(1));
+});
+
+test('Marksman evaluates each actual Pianus at impact for all four attacks, including independent ice', async t=>{
+  const {field,plan,b,goals} = await run(t,'marksman');
+  const fixed = {...plan,damage:{min:3000,max:3000}};
+  const {definitions} = field.skillSet;
+  for (const [side,m] of goals.entries()) {
+    const body = receivers(b,fixed).receivers.find(r=>r.key===m.key).body;
+    const origin = {worldX:side?body.right+100:body.left-100, worldY:m.worldY,
+      facing:side?'left':'right', grounded:true, layer:1, platform:1, simulationTimeMs:0};
+    for (const id of Object.values(field.skillSet.buttons)) for (const shield of [140,141]) {
+      const roster = ()=>receivers(b,fixed);
+      m.immunity={id:shield===140?141:140,until:b.time+12000};
+      const requests=[];
+      let state=admitSkill(initialSkills(),definitions[id],origin,0,roster().receivers);
+      if (id==='3221001') state=releasePierce(state,origin,roster().receivers);
+      if (id==='3221005') state={...state,summon:{id,serial:state.serial}};
+      const finish=id==='3221005' ? 4600 : 1600;
+      const switchAt=id==='3221005' ? 4100 : 280;
+      for (let ms=0;ms<=finish;ms+=20) {
+        if (ms===switchAt) {
+          assert.equal(requests.length,0);
+          m.immunity={id:shield,until:b.time+12000};
+        }
+        state=stepSkills(state,{...origin,simulationTimeMs:ms},1,20,requests,roster());
+        if (state.summon) state=advanceBossAreas(state,definitions,[],roster,1,ms,
+          (s,r)=>{requests.push(r);return s;},field,origin);
+      }
+      assert.equal(requests.length,1,side+'/'+id);
+      assert.equal(requests[0].magic,false);
+      const target=requests[0].targets.find(t=>t.key===m.key);
+      assert.deepEqual(target?.damage,[shield===141?3000:0],side+'/'+id);
+      assert.equal(target.pushX,0);
+    }
+  }
+});
+
+test('Marksman releases exactly once against paired Pianus and ordinary taps keep their one-target cap', async t => {
+  const shot = async (batch,age) => {
+    const {host,goals} = await run(t,'marksman');
+    const before = goals.map(m=>m.hp);
+    for (let i=0; i<age; i+=batch) {
+      const row = tick(host,null,{ticks:Math.min(batch,age-i),held:['east'],presses:i?[]:['east']});
+      assert.equal(row.skills.volleys,undefined);
+      assert.equal(row.repeatButton,null);
+      assert.equal(row.requests.length,0);
+      assert.equal(row.action,'dash');
+    }
+    const release = {eastReleased:true,presses:age ? [] : ['east']};
+    const previous = host.state;
+    assert.throws(()=>tick(host,null,release,()=>{throw Error('reject release');}),/reject release/);
+    assert.equal(host.state,previous);
+    const fired = tick(host,null,release);
+    assert.equal(fired.action,'shoot2');
+    assert.equal(fired.skills.serial,1);
+    const rows = [];
+    for(let i=0;i<48;i+=batch) rows.push(...tick(host,null,{ticks:batch,eastReleased:true}).requests);
+    assert.ok(rows.length);
+    for(const row of rows) {
+      assert.equal(row.id,'3221001');
+      assert.equal(row.magic,false);
+      assert.equal(row.lines,1);
+    }
+    assert.equal(host.state.skills.activeCast,null);
+    assert.equal(host.state.skills.volleys,null);
+    const [right,left] = host.state.boss.mobs;
+    assert.ok(right.hp < before[0]);
+    assert.equal(left.hp,before[1]);
+    return before[0]-right.hp;
+  };
+  const tap = await shot(8,0);
+  assert.deepEqual(await shot(1,20),tap);
+  assert.deepEqual(await shot(8,20),tap);
+  assert.deepEqual(await shot(8,100),tap);
+});
+
+test('either Pianus 127 dismisses the Marksman Phoenix without releasing or cancelling Piercing Arrow',async t=>{
+  for (const [side,dispel] of ['127/2','127/4'].entries()) {
+    const {host,plan}=await run(t,'marksman');
+    tick(host,null,{presses:['north']});
+    const b=advance(host,32);
+    const m=b.mobs[side];
+    m.immunity={id:140,until:b.time+12000};
+    queueSpell(b,plan,m,{key:dispel,after:200});
+    const hold=(ticks,presses=[])=>tick(host,null,{ticks,held:['east'],presses});
+    hold(1,['east']);
+    assert.equal(hold(8).skills.summon.id,'3221005');
+    const dispelled=hold(1);
+    assert.equal(dispelled.skills.summon,null);
+    assert.equal(dispelled.skills.companion.action,'die');
+    assert.equal(dispelled.boss.mobs[side].immunity.id,140);
+    assert.equal(dispelled.skills.activeCast.chargeMs,200);
+    assert.equal(dispelled.skills.volleys,undefined);
+    hold(8);
+    hold(8);
+    const held=hold(8);
+    assert.equal(held.skills.companion,null);
+    assert.equal(held.skills.activeCast.chargeMs,680);
+    const fired=tick(host,null,{eastReleased:true});
+    assert.equal(fired.action,'shoot2');
+    assert.equal(fired.skills.volleys.pending.length,1);
+  }
+});
+
+test('Pianus seal cancels a charge and permits dismissal without a delayed arrow', async t => {
+  const {host,plan} = await run(t,'marksman');
+  const summoned = tick(host,null,{presses:['north']});
+  assert.equal(summoned.skills.summon.id,'3221005');
+  advance(host,32);
+  const hold = tick(host,null,{presses:['east'],held:['east']});
+  assert.equal(hold.skills.activeCast.chargeMs,20);
+  inflict(hold.boss,plan,'120/5');
+  const cancel = tick(host,null,{eastReleased:true,presses:['north']});
+  assert.equal(cancel.skills.activeCast,null);
+  assert.equal(cancel.skills.summon,null);
+  assert.equal(cancel.skills.companion.action,'die');
+  assert.equal(cancel.skills.volleys,undefined);
+  advance(host,30);
+  assert.equal(host.state.skills.companion,null);
 });
 
 test('either Pianus seal blocks Flash Jump without spending it before the cleanse tick', async t => {

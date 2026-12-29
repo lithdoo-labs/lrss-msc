@@ -12,13 +12,24 @@ const choice = {loadout: 'brawler', speed: 140, jump: 123};
 test('Travel shares only avatar choices, with independent defaults, persistence and market activation', () => {
   assert.deepEqual(travel.fields.map(f => f.key), ['loadout', 'speed', 'jump']);
   assert.deepEqual(travel.fields.slice(1), battle.fields.slice(1, 3));
-  assert.deepEqual(travel.fields[0].options.map(item => item.value), ['dragon-knight', 'brawler', 'ice-lightning', 'fire-poison', 'blaze-wizard', 'night-lord', 'chief-bandit', 'captain']);
-  assert.equal(createSettings({...choice,loadout:'captain'}).saved.loadout,'captain');
+  assert.deepEqual(travel.fields[0].options.map(({value,label}) => [value,label]), [
+    ['dragon-knight','龙骑士'], ['brawler','拳手'], ['ice-lightning','冰雷巫师'], ['fire-poison','火毒巫师'],
+    ['blaze-wizard','炎术士'], ['bishop','主教'], ['archer','神射手'], ['marksman','箭神'],
+    ['night-lord','隐士'], ['chief-bandit','侠盗'], ['captain','船长'],
+  ]);
   assert.deepEqual(travel.fields[0].options,battle.fields[0].options);
   const dagger = travel.fields[0].options.find(item=>item.value==='chief-bandit');
-  assert.equal(dagger.label,'侠盗');
   assert.match(dagger.description,/暗杀/);
-  assert.equal(createSettings({...choice,loadout:'chief-bandit'}).saved.loadout,'chief-bandit');
+  for (const {value:loadout} of travel.fields[0].options) {
+    const restored = {...choice, loadout};
+    const defaults = {zakumHpDivisor:500, balrogCount:1};
+    const sessions = [createSettings(restored), battle.createSettings(defaults, restored)];
+    for (const session of sessions) {
+      assert.equal(session.saved.loadout, loadout);
+      session.arrived('910000000');
+      assert.equal(session.active.loadout, loadout);
+    }
+  }
   assert.equal(travel.validSettings({...choice, loadout: 'dragon-knight'}), true);
   assert.equal(createSettings({loadout: 'dragon-knight'}).saved.loadout, 'dragon-knight');
   for (const key of ['storageKey', 'namespace', 'channel', 'tag']) assert.notEqual(travel[key], battle[key]);

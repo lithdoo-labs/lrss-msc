@@ -1,13 +1,14 @@
 import {GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {ASSASSINATE} from '../../../../../../src/simulation/skills/assassinate.mjs';
 import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
+import {PHOENIX} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {impactBatch} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {combatGain} from '../../../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
 import {combatMobPosition} from '../../combat/mob/mob-combat-state.mjs';
 import {audioWarning} from './scene-audio.mjs';
 
 // Capture positions on the private tick. Never retain a draft or consult live mobs after commit.
-export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys, bursts = [], numbers = [], incoming, starts = [], skills = false}) {
+export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys, companion, bursts = [], numbers = [], incoming, starts = [], skills = false}) {
   if (!sound || !runtime) return;
   try {
     function add(instanceId, clip, serial, group = 'mob') {
@@ -15,6 +16,10 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys
       if (!mob) return;
       const gain = combatGain(combatMobPosition(runtime.plan, mob), listener);
       const cue = sound.cue(group, mob.templateId, clip, instanceId + ':' + serial, gain);
+      if (cue) cues.push(cue);
+    }
+    if (companion?.id===PHOENIX && companion.action==='attack1' && companion.elapsedMs===0) {
+      const cue = sound.cue('skill','player',PHOENIX,companion.serial+':'+companion.round);
       if (cue) cues.push(cue);
     }
     for (const {clip,serial} of volleys?.cues ?? []) {
@@ -29,7 +34,7 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys
     // Only the first visible tick of each positive line emits a cue. Numbers outlive lethal reactions.
     for (const {outcome, ageMs} of numbers) {
       if (ageMs !== 0 || (outcome.skillId !== SAVAGE_BLOW.id && !outcome.perLineSound) || outcome.kind !== 'damage' || !(outcome.amount > 0)) continue;
-      if (outcome.perLineSound && (outcome.skillId === ASSASSINATE || outcome.skillId === '4111005' || outcome.melee)) {
+      if (outcome.perLineSound && (outcome.skillId === ASSASSINATE || outcome.skillId === '4111005' || outcome.skillId === '3111006' || outcome.melee)) {
         if (runtime.mobs.some(m=>m.instanceId === outcome.targetInstanceId && m.combat.life === 'alive'))
           add(outcome.targetInstanceId,'Damage',outcome.eventId);
         continue;

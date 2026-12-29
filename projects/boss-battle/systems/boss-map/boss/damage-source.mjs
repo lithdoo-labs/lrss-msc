@@ -1,11 +1,21 @@
-// G6 is opt-in. Keep the existing altar and deck requests on their old policy.
+import {isBowAttack} from '../../../../../src/simulation/skills/bow.mjs';
+import {isCrossbowAttack, PHOENIX} from '../../../../../src/simulation/skills/crossbow.mjs';
+const isArcherSource = id => isBowAttack(id) || isCrossbowAttack(id) || id === PHOENIX;
+// Pianus classifies every attack. Other arenas retain the old policy for existing roles.
 const physical = new Set([
   '1311001','1311003','1311006','1321003',
   '5001001','5001002','5111006','5121004','5121005','5121007',
   '5201004','5210000','5201002','5221007','5221008',
   '4201005','4211002','4211006','4221001','4111005','4121007',
 ]);
+const bishop = new Set(['2301002','2301005','2311004','2321003','2321007']);
+export function classifyRequest(request, combat) {
+  if (combat?.classify) request.magic = combat.classify(request.id);
+  else if (bishop.has(request.id)) request.magic = true;
+  else if (isArcherSource(request.id)) request.magic = false;
+}
 const magical = new Set([
+  ...bishop,
   '2121005','2211002','2211003',
   '2111002','2111003','2111006',
   '12101006','12111005','12111006',
@@ -13,6 +23,6 @@ const magical = new Set([
 
 export function isMagicSource(id) {
   if (magical.has(id)) return true;
-  if (physical.has(id)) return false;
+  if (isArcherSource(id) || physical.has(id)) return false;
   throw new Error('Missing Pianus damage source: '+id);
 }

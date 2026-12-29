@@ -116,6 +116,10 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
                 require({"stand1", "walk1"} <= data["37"].keys() and
                         not {"stand2", "walk2"} & data["37"].keys(), "ambiguous mage weapon stance")
                 data = {"info": {**data["info"], "stand": 1, "walk": 1}, **data["37"]}
+            if kind == "weapon" and item == 1462050 and "dash" in additional_actions:
+                # Piercing Arrow's dash aliases walk1/0. The crossbow only has walk2.
+                require("walk1" not in data and "0" in data["walk2"], "unexpected crossbow stance")
+                data = {**data, "walk1": {"0": data["walk2"]["0"]}}
             branch, actual = avatar.KIND[data["info"]["islot"]]
             require(actual == kind, f"{path} is {actual}, expected {kind}")
             looks[kind] = (branch, stem, data)

@@ -1,0 +1,1184 @@
+{
+  "commit": "07994de02756356e3e025e3aca9e79433898d2c8",
+  "tick": 30,
+  "input": {
+    "hashes": {
+      "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+      "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074"
+    },
+    "samples": {
+      "3211003": {
+        "info": {
+          "hs": "h30",
+          "mpCon": 30,
+          "damage": 140,
+          "time": 3,
+          "lt": {
+            "x": -150,
+            "y": -100
+          },
+          "rb": {
+            "x": 150,
+            "y": 100
+          },
+          "mobCount": 6,
+          "x": 50
+        },
+        "properties": {
+          "weapon": 46,
+          "elemAttr": "i"
+        },
+        "actions": [],
+        "visuals": [
+          "effect",
+          "special",
+          "hit"
+        ]
+      },
+      "3211004": {
+        "info": {
+          "hs": "h30",
+          "mobCount": 6,
+          "mpCon": 28,
+          "damage": 160,
+          "lt": {
+            "x": -210,
+            "y": -100
+          },
+          "rb": {
+            "x": 210,
+            "y": 100
+          }
+        },
+        "properties": {
+          "weapon": 46
+        },
+        "actions": [],
+        "visuals": [
+          "effect",
+          "special",
+          "hit"
+        ]
+      },
+      "3221001": {
+        "info": {
+          "hs": "h30",
+          "mpCon": 33,
+          "damage": 850,
+          "mobCount": 6
+        },
+        "properties": {
+          "weapon": 46
+        },
+        "actions": [],
+        "visuals": [
+          "prepare",
+          "keydown",
+          "effect",
+          "ball",
+          "hit"
+        ]
+      },
+      "3221005": {
+        "info": {
+          "hs": "h30",
+          "mpCon": 100,
+          "time": 200,
+          "x": 3,
+          "pad": 500
+        },
+        "properties": {
+          "elemAttr": "i",
+          "summon": {
+            "attack1": {
+              "info": {
+                "range": {
+                  "lt": {
+                    "x": -100,
+                    "y": -60
+                  },
+                  "rb": {
+                    "x": 100,
+                    "y": 60
+                  },
+                  "sp": {
+                    "x": -24,
+                    "y": -37
+                  },
+                  "r": 270
+                },
+                "type": 1,
+                "mobCount": 4,
+                "attackAfter": 1440
+              }
+            }
+          }
+        },
+        "actions": [
+          "alert2"
+        ],
+        "visuals": [
+          "hit"
+        ]
+      }
+    },
+    "speed": 6,
+    "eye": 120,
+    "body": [
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 150
+      }
+    ],
+    "summonMs": {
+      "summoned": 500,
+      "fly": 500,
+      "stand": 1000,
+      "attack1": 1830,
+      "die": 450
+    }
+  },
+  "reach": 420,
+  "admissions": [
+    {
+      "id": 3211004,
+      "fieldLimit": [
+        null,
+        null
+      ],
+      "movement": {
+        "ground": null,
+        "air": null,
+        "swim": null,
+        "ladder": "Cannot attack while climbing"
+      },
+      "kind": "ranged",
+      "projectile": false,
+      "lines": 1,
+      "action": "shoot2",
+      "releaseMs": 670,
+      "durationMs": 820,
+      "rectangle": true
+    },
+    {
+      "id": 3211003,
+      "fieldLimit": [
+        null,
+        "This skill is forbidden by the field movement restriction"
+      ],
+      "movement": {
+        "ground": null,
+        "air": null,
+        "swim": null,
+        "ladder": "Cannot attack while climbing"
+      },
+      "kind": "ranged",
+      "projectile": true,
+      "lines": 1,
+      "action": "shoot2",
+      "releaseMs": 670,
+      "durationMs": 820,
+      "rectangle": false
+    },
+    {
+      "id": 3221001,
+      "fieldLimit": [
+        null,
+        null
+      ],
+      "movement": {
+        "ground": null,
+        "air": null,
+        "swim": null,
+        "ladder": "Cannot attack while climbing"
+      },
+      "kind": "charge",
+      "projectile": true,
+      "lines": 1,
+      "action": "shoot2",
+      "releaseMs": 670,
+      "durationMs": 820,
+      "rectangle": false
+    },
+    {
+      "id": 3221005,
+      "fieldLimit": [
+        null,
+        null
+      ]
+    }
+  ],
+  "selection": {
+    "erupt": [
+      0,
+      -1,
+      209,
+      -210
+    ],
+    "left": [
+      -66,
+      -420
+    ],
+    "right": [
+      65,
+      419
+    ],
+    "pierce": [
+      90,
+      120,
+      140,
+      180,
+      240,
+      300
+    ],
+    "iceNoPrimary": [],
+    "iceBeyondRay": [
+      400,
+      430,
+      549
+    ],
+    "ice": [
+      -58,
+      92,
+      120,
+      180,
+      239
+    ],
+    "icePrimaryCanDrop": [
+      10,
+      15,
+      20,
+      25,
+      30,
+      35
+    ]
+  },
+  "examples": {
+    "erupt": {
+      "events": [
+        {
+          "time": 690,
+          "id": 3211004,
+          "target": "near",
+          "amount": 176
+        },
+        {
+          "time": 690,
+          "id": 3211004,
+          "target": "behind",
+          "amount": 176
+        }
+      ],
+      "missiles": [],
+      "freeze": [
+        0,
+        0
+      ]
+    },
+    "ice": {
+      "events": [
+        {
+          "time": 780,
+          "id": 3211003,
+          "target": "main",
+          "amount": 154
+        },
+        {
+          "time": 840,
+          "id": 3211003,
+          "target": "behind",
+          "amount": 154
+        },
+        {
+          "time": 960,
+          "id": 3211003,
+          "target": "splash",
+          "amount": 154
+        }
+      ],
+      "missiles": [
+        {
+          "target": "behind",
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            -19.5,
+            -28
+          ],
+          "duration": 126
+        },
+        {
+          "target": "main",
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            120.5,
+            -28
+          ],
+          "duration": 83
+        },
+        {
+          "target": "splash",
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            230.5,
+            -28
+          ],
+          "duration": 248
+        }
+      ],
+      "freeze": [
+        6000,
+        6000,
+        6000
+      ]
+    },
+    "pierce": {
+      "events": [
+        {
+          "time": 720,
+          "id": 3221001,
+          "target": "near",
+          "amount": 935
+        },
+        {
+          "time": 1200,
+          "id": 3221001,
+          "target": "far",
+          "amount": 935
+        }
+      ],
+      "missiles": [
+        {
+          "target": "near",
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            80.5,
+            -28
+          ],
+          "duration": 23
+        },
+        {
+          "target": "far",
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            400.5,
+            -28
+          ],
+          "duration": 503
+        }
+      ],
+      "freeze": [
+        0,
+        0
+      ]
+    },
+    "stale": {
+      "events": [],
+      "missiles": [
+        {
+          "target": "respawn",
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            250.5,
+            -28
+          ],
+          "duration": 278
+        }
+      ],
+      "freeze": [
+        0
+      ]
+    }
+  },
+  "status": [
+    {
+      "flags": {},
+      "amount": 154,
+      "freezeMs": 6000
+    },
+    {
+      "flags": {
+        "boss": 1
+      },
+      "amount": 154,
+      "freezeMs": 0
+    },
+    {
+      "flags": {
+        "elemAttr": "I1"
+      },
+      "amount": 0,
+      "freezeMs": 0
+    },
+    {
+      "flags": {
+        "elemAttr": "I2"
+      },
+      "amount": 77,
+      "freezeMs": 0
+    },
+    {
+      "flags": {
+        "elemAttr": "I3"
+      },
+      "amount": 231,
+      "freezeMs": 6000
+    },
+    {
+      "flags": {
+        "physicalImmune": true
+      },
+      "amount": 0,
+      "freezeMs": 0
+    },
+    {
+      "flags": {
+        "magicImmune": true
+      },
+      "amount": 154,
+      "freezeMs": 6000
+    }
+  ],
+  "holds": [
+    {
+      "length": 0,
+      "exit": "release",
+      "phase": "attack",
+      "calls": 1,
+      "commits": 1,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": 30,
+      "targetOrder": [
+        90,
+        120,
+        140,
+        180,
+        240,
+        300
+      ],
+      "damage": [
+        112,
+        112,
+        112,
+        112,
+        112,
+        112
+      ]
+    },
+    {
+      "length": 30,
+      "exit": "release",
+      "phase": "attack",
+      "calls": 1,
+      "commits": 1,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": 30,
+      "targetOrder": [
+        90,
+        120,
+        140,
+        180,
+        240,
+        300
+      ],
+      "damage": [
+        112,
+        112,
+        112,
+        112,
+        112,
+        112
+      ]
+    },
+    {
+      "length": 480,
+      "exit": "release",
+      "phase": "attack",
+      "calls": 1,
+      "commits": 1,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": 480,
+      "targetOrder": [
+        90,
+        120,
+        140,
+        180,
+        240,
+        300
+      ],
+      "damage": [
+        495,
+        495,
+        495,
+        495,
+        495,
+        495
+      ]
+    },
+    {
+      "length": 990,
+      "exit": "release",
+      "phase": "attack",
+      "calls": 1,
+      "commits": 1,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": 990,
+      "targetOrder": [
+        90,
+        120,
+        140,
+        180,
+        240,
+        300
+      ],
+      "damage": [
+        925,
+        925,
+        925,
+        925,
+        925,
+        925
+      ]
+    },
+    {
+      "length": 1020,
+      "exit": "release",
+      "phase": "attack",
+      "calls": 1,
+      "commits": 1,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": 1000,
+      "targetOrder": [
+        90,
+        120,
+        140,
+        180,
+        240,
+        300
+      ],
+      "damage": [
+        935,
+        935,
+        935,
+        935,
+        935,
+        935
+      ]
+    },
+    {
+      "length": 2010,
+      "exit": "release",
+      "phase": "attack",
+      "calls": 1,
+      "commits": 1,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": 1000,
+      "targetOrder": [
+        90,
+        120,
+        140,
+        180,
+        240,
+        300
+      ],
+      "damage": [
+        935,
+        935,
+        935,
+        935,
+        935,
+        935
+      ]
+    },
+    {
+      "length": 480,
+      "exit": "death",
+      "phase": "dead",
+      "calls": 0,
+      "commits": 0,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": -1,
+      "targetOrder": [],
+      "damage": []
+    },
+    {
+      "length": 480,
+      "exit": "ladder",
+      "phase": "idle",
+      "calls": 0,
+      "commits": 0,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": -1,
+      "targetOrder": [],
+      "damage": []
+    },
+    {
+      "length": 480,
+      "exit": "seal",
+      "phase": "idle",
+      "calls": 0,
+      "commits": 0,
+      "phases": [
+        [
+          "prepare",
+          false
+        ],
+        [
+          "keydown",
+          true
+        ]
+      ],
+      "chargeMs": -1,
+      "targetOrder": [],
+      "damage": []
+    }
+  ],
+  "acquisition": {
+    "movement": "circle",
+    "edge270": true,
+    "edge271": false,
+    "fartherAlone": "farther",
+    "nearOutOfReach": null,
+    "eleventhNearest": 0,
+    "invincibleIsCandidate": "blocked"
+  },
+  "summons": [
+    {
+      "mode": "move",
+      "lifetime": 200000,
+      "poses": [
+        [
+          0,
+          "summoned",
+          0,
+          0,
+          null
+        ],
+        [
+          510,
+          "stand",
+          -3.8184,
+          -3.8184,
+          null
+        ],
+        [
+          1230,
+          "attack1",
+          -60,
+          -60,
+          "target"
+        ],
+        [
+          3060,
+          "attack1",
+          -54.6,
+          -60,
+          "oldNeighbour"
+        ],
+        [
+          4890,
+          "attack1",
+          -49.2,
+          -60,
+          "oldNeighbour"
+        ]
+      ],
+      "impacts": [
+        {
+          "time": 2640,
+          "elapsed": 1440,
+          "target": "target",
+          "center": "target",
+          "box": [
+            250,
+            -60,
+            450,
+            60
+          ],
+          "ids": [
+            "target",
+            "newNeighbour",
+            "boss",
+            "resist"
+          ]
+        },
+        {
+          "time": 4470,
+          "elapsed": 1440,
+          "target": "oldNeighbour",
+          "center": "oldNeighbour",
+          "box": [
+            20,
+            -60,
+            220,
+            60
+          ],
+          "ids": [
+            "oldNeighbour"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "target",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "newNeighbour",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "boss",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "resist",
+          "amount": 275
+        },
+        {
+          "time": 4470,
+          "id": 3221005,
+          "target": "oldNeighbour",
+          "amount": 550
+        }
+      ],
+      "freeze": [
+        4000,
+        4000,
+        4000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "active": true
+    },
+    {
+      "mode": "dead",
+      "lifetime": 200000,
+      "poses": [
+        [
+          0,
+          "summoned",
+          0,
+          0,
+          null
+        ],
+        [
+          510,
+          "stand",
+          -3.8184,
+          -3.8184,
+          null
+        ],
+        [
+          1230,
+          "attack1",
+          -60,
+          -60,
+          "target"
+        ],
+        [
+          3060,
+          "attack1",
+          -54.6,
+          -60,
+          "oldNeighbour"
+        ],
+        [
+          4890,
+          "attack1",
+          -49.2,
+          -60,
+          "oldNeighbour"
+        ]
+      ],
+      "impacts": [
+        {
+          "time": 2640,
+          "elapsed": 1440,
+          "target": "target",
+          "center": "target",
+          "box": [
+            250,
+            -60,
+            450,
+            60
+          ],
+          "ids": [
+            "newNeighbour",
+            "boss",
+            "resist",
+            "reserve"
+          ]
+        },
+        {
+          "time": 4470,
+          "elapsed": 1440,
+          "target": "oldNeighbour",
+          "center": "oldNeighbour",
+          "box": [
+            20,
+            -60,
+            220,
+            60
+          ],
+          "ids": [
+            "oldNeighbour"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "newNeighbour",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "boss",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "resist",
+          "amount": 275
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "reserve",
+          "amount": 550
+        },
+        {
+          "time": 4470,
+          "id": 3221005,
+          "target": "oldNeighbour",
+          "amount": 550
+        }
+      ],
+      "freeze": [
+        0,
+        4000,
+        4000,
+        0,
+        0,
+        4000,
+        0
+      ],
+      "active": true
+    },
+    {
+      "mode": "reused",
+      "lifetime": 200000,
+      "poses": [
+        [
+          0,
+          "summoned",
+          0,
+          0,
+          null
+        ],
+        [
+          510,
+          "stand",
+          -3.8184,
+          -3.8184,
+          null
+        ],
+        [
+          1230,
+          "attack1",
+          -60,
+          -60,
+          "target"
+        ],
+        [
+          3060,
+          "attack1",
+          -54.6,
+          -60,
+          "oldNeighbour"
+        ],
+        [
+          4890,
+          "attack1",
+          -49.2,
+          -60,
+          "oldNeighbour"
+        ]
+      ],
+      "impacts": [
+        {
+          "time": 2640,
+          "elapsed": 1440,
+          "target": "target",
+          "center": "target",
+          "box": [
+            250,
+            -60,
+            450,
+            60
+          ],
+          "ids": [
+            "target",
+            "newNeighbour",
+            "boss",
+            "resist"
+          ]
+        },
+        {
+          "time": 4470,
+          "elapsed": 1440,
+          "target": "oldNeighbour",
+          "center": "oldNeighbour",
+          "box": [
+            20,
+            -60,
+            220,
+            60
+          ],
+          "ids": [
+            "oldNeighbour"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "target",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "newNeighbour",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "boss",
+          "amount": 550
+        },
+        {
+          "time": 2640,
+          "id": 3221005,
+          "target": "resist",
+          "amount": 275
+        },
+        {
+          "time": 4470,
+          "id": 3221005,
+          "target": "oldNeighbour",
+          "amount": 550
+        }
+      ],
+      "freeze": [
+        4000,
+        4000,
+        4000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "active": true
+    },
+    {
+      "mode": "cancel",
+      "lifetime": 200000,
+      "poses": [
+        [
+          0,
+          "summoned",
+          0,
+          0,
+          null
+        ],
+        [
+          510,
+          "stand",
+          -3.8184,
+          -3.8184,
+          null
+        ],
+        [
+          1230,
+          "attack1",
+          -60,
+          -60,
+          "target"
+        ]
+      ],
+      "impacts": [],
+      "events": [],
+      "freeze": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "active": false
+    },
+    {
+      "mode": "expire",
+      "lifetime": 200000,
+      "poses": [
+        [
+          0,
+          "summoned",
+          0,
+          0,
+          null
+        ],
+        [
+          510,
+          "stand",
+          -3.8184,
+          -3.8184,
+          null
+        ],
+        [
+          1230,
+          "attack1",
+          -60,
+          -60,
+          "target"
+        ]
+      ],
+      "impacts": [],
+      "events": [],
+      "freeze": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "active": false
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import {playerDefinitions} from '../../hosts/logical-definitions.mjs';
 import {stepSummon} from '../../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../../src/simulation/skills/area-status.mjs';
 import {planThrow, enqueueThrow, stepThrows} from '../../../../../../src/simulation/skills/throwing.mjs';
+import {chargeLimit,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {launchProjectile, advanceProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { targetViews, projectileReceiver, selectAttack, resolveAttackNode, resolveAttackTermination } from './player-attack-resolver.mjs';
 import { executionNodeDue,advanceExecution } from '../../../../../../src/simulation/skills/skill-execution.mjs';
@@ -97,7 +98,10 @@ export function planPlayerAttack(state,map,admission,player,targets) {
   }
   if (skill.throwing) {
     const receivers = [...targetViews(context,map,targets).values()].filter(v=>v.eligible && v.bounds).map(projectileReceiver);
-    const volley = planThrow(admission.skillId,skill.throwing,player,admission.facing,receivers,admission.prone,state.throwIndex,admission.partner);
+    const spec = admission.skillId === PIERCE
+      ? {...skill.throwing,limit:Math.min(skill.throwing.limit,chargeLimit(admission.chargeMs))}
+      : skill.throwing;
+    const volley = planThrow(admission.skillId,spec,player,admission.facing,receivers,admission.prone,state.throwIndex,admission.partner);
     return freezeDeep({volley,targets:volley.locks.map(l=>l.key)});
   }
   if (skill.prepare) return undefined;
@@ -165,7 +169,7 @@ export function finishPlayerAttack(state, kind = "stepped", preserveOngoing = fa
     mobs: map.mobs.map(m => replacements.get(m.instanceId) ?? m) }) : map;
   const {projectile, volleys, grenades, areas, companion, ...rest} = state;
   return result(kind, ownState({ ...rest, ...(preserveOngoing && volleys && {volleys}), ...(preserveOngoing && grenades && {grenades}),
-    ...(preserveOngoing && areas && {areas}), ...(preserveOngoing && companion && {companion}), mapRevision: nextMap.revision, cast: null }, { ...context, map: nextMap }),
+    ...(preserveOngoing && projectile && {projectile}), ...(preserveOngoing && areas && {areas}), ...(preserveOngoing && companion && {companion}), mapRevision: nextMap.revision, cast: null }, { ...context, map: nextMap }),
     nextMap, state.eventSequenceFloor, [], reactions, settlements);
 }
 
@@ -179,7 +183,7 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
     stale:()=>input?.sceneEpoch !== state.sceneEpoch || input?.mapGeneration !== state.mapGeneration
       || map !== context.map || input?.atMs <= state.atMs,
     validate(progress){
-      record(input, ["sceneEpoch", "mapGeneration", "atMs", "player", "targets", "cancel", "eventSequence", "numberSlots"], ["summon","castFacing"]);
+      record(input, ["sceneEpoch", "mapGeneration", "atMs", "player", "targets", "cancel", "eventSequence", "numberSlots"], ["summon","castFacing","bowSerial"]);
       clock(input.atMs); requireMob(input.atMs === state.atMs + 20, "attack requires every executed 20ms tick");
       progress(input.atMs,state.eventSequenceFloor);
       requireMob(map.revision === state.mapRevision, "attack map transaction revision mismatch");
@@ -231,8 +235,10 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
   });
   if (tick.kind !== 'stepped' || input.cancel || tick.state.error) return tick;
   try {
-    if (state.volleys || state.grenades) return advanceShots(tick,input,darkness);
-    const direct = state.projectile ? advanceFlight(tick, input, darkness) : tick;
+    // A summon has its own clock even while a volley is travelling. Commit
+    // shots first so a summon sees their updated counts and surviving bodies.
+    const direct = (state.volleys || state.grenades) ? advanceShots(tick,input,darkness) :
+      state.projectile ? advanceFlight(tick, input, darkness) : tick;
     if (!input.summon && !state.companion && !state.areas && !placement && !context.content.skills[state.projectile?.id]?.poison) return direct;
     return advanceOngoingAttacks(direct, input, darkness, placement, state.projectile);
   } catch (error) {
@@ -248,7 +254,7 @@ function advanceShots(tick,input,darkness) {
   let impacts = [];
   if (volleys) {
     const live = [...targetViews(context,map,input.targets).values()].filter(v=>v.eligible).map(projectileReceiver);
-    const step = stepThrows(volleys,PLAYER_ATTACK_TICK_MS,live);
+    const step = stepThrows(volleys,PLAYER_ATTACK_TICK_MS,live,{player:input.player,held:input.bowSerial});
     if (step.next) base.volleys = freezeDeep(step.next);
     impacts = step.impacts;
   }
@@ -297,7 +303,9 @@ function advanceFlight(tick, input, darkness) {
     tick.outcomes,tick.reactions,tick.settlements);
   const cast = {castSerial:shot.serial, skillId:shot.id, facing:shot.facing, nextNodeIndex:0, targetSummaries:[],
     selection:{originX:shot.originX, originY:shot.originY, targets:impacts.map(t=>t.key)}};
-  return settleIndependent(tick,base,cast,input,darkness);
+  const flight = settleIndependent(tick,base,cast,input,darkness);
+  // A zero-node heal can land on the same tick as the preceding arrow.
+  return tick.outcomes.length ? combineBatches(flight,[tick,flight]) : flight;
 }
 
 function settleIndependent(tick,base,cast,input,darkness) {
@@ -313,8 +321,8 @@ function settleIndependent(tick,base,cast,input,darkness) {
 function advanceOngoingAttacks(direct, input, darkness, placement, shot) {
   const {state,map} = direct, context = contextOf(state);
   const receivers = [];
-  for (const {eligible, mob, bounds} of targetViews(context,map,input.targets).values()) {
-    if (eligible) receivers.push({key:mob.instanceId,body:bounds});
+  for (const view of targetViews(context,map,input.targets).values()) {
+    if (view.eligible) receivers.push(projectileReceiver(view));
   }
   const spec = context.content.skills[shot?.id]?.poison;
   const impacts = spec ? direct.outcomes.filter(o => o.amount > 0 && o.castSerial === shot.serial)
@@ -335,11 +343,12 @@ function advanceOngoingAttacks(direct, input, darkness, placement, shot) {
   if (next.state) base.areas = freezeDeep(next.state);
   let current = Object.freeze({...direct,state:ownState(base,context)});
   if (strike) next.pulses.unshift(strike);
-  if (!next.pulses.length) return current;
-  const batches = [current];
+  if (!next.pulses.length && !direct.batches) return current;
+  const batches = direct.batches ? [...direct.batches.slice(0,-1),
+    Object.freeze({...direct.batches.at(-1),state:current.state})] : [current];
   for (const {id,serial,facing,origin,targets} of next.pulses) {
     const cast = {castSerial:serial,skillId:id,facing,nextNodeIndex:0,targetSummaries:[],
-      selection:{originX:origin.worldX,originY:origin.worldY,targets:targets.map(t=>t.key)}};
+      selection:{originX:origin.worldX,originY:origin.worldY,targets:targets.map(t=>t.key),locks:targets}};
     current = settleIndependent(current,current.state,cast,input,darkness);
     batches.push(Object.freeze({...current,periodic:true}));
   }

@@ -82,7 +82,7 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
   await page.locator(menu+'-launcher button').click();
   await panel.locator('dialog[open]').waitFor();
   const selected = await panel.evaluate(el=>{
-    for (let i=0;i<6 && el.values.loadout!=='chief-bandit';i++)
+    for (let i=0;i<el.data.fields[0].options.length && el.values.loadout!=='chief-bandit';i++)
       el.shadowRoot.querySelector('section .next').click();
     return el.values.loadout;
   });

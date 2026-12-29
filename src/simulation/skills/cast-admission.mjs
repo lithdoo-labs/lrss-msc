@@ -1,3 +1,5 @@
+import {PIERCE} from './crossbow.mjs';
+
 // Evidence applies to manual starts, never charge release or an active toggle.
 // OpenMS skill-world-controller.js 215 is an explicit compatibility decision.
 const rules = new Map();
@@ -16,11 +18,17 @@ bind('blaze-wizard','leftBumper','12101006','attack','free','unverified');
 bind('blaze-wizard','rightBumper','12111006','attack','free','unverified');
 bind('blaze-wizard','north','12111005','attack','ground','OpenMS:area');
 bind('blaze-wizard','east','12101003','teleport','landing','shared:teleport');
+bind('bishop','leftBumper','2301005','attack','support','062:007AB37E');
+bind('bishop','rightBumper','2301002','attack','free','062:007BAC94');
+bind('bishop','leftBumper','2321007','attack','support','062:007AB37E');
+bind('bishop','rightBumper','2311004','attack','support','062:007AB37E');
+bind('bishop','north','2321003','summon','ground','062:007BB613');
+bind('bishop','east','2301001','teleport','landing','shared:teleport');
 
 export const mageRule = id => rules.get(id);
 
 // Validate actual resolved content, including teleport which has no attack node.
-export function validateMageBindings(commands) {
+export function validateMageBindings(commands, summoned = false) {
   const mage = [...commands.values()].map(c => rules.get(c.skillId)).find(Boolean);
   if (!mage) throw new TypeError('Unrecognized mage controls');
   if (commands.size !== 4) throw new TypeError('Incomplete mage controls');
@@ -29,6 +37,12 @@ export function validateMageBindings(commands) {
     if (rule?.role !== mage.role || rule.button !== button || rule.kind !== command.kind)
       throw new TypeError('Invalid mage binding: ' + button + ' / ' + command.skillId);
   }
+  if (mage.role === 'bishop') {
+    if (commands.get('leftBumper').skillId !== (summoned ? '2321007' : '2301005') ||
+        commands.get('rightBumper').skillId !== (summoned ? '2311004' : '2301002'))
+      throw new TypeError('Invalid bishop spell pair');
+  }
+  return mage.role;
 }
 
 export function canStartMagic(id, grounded, swimming = false) {
@@ -69,5 +83,6 @@ export function controlDenial(command, canCast, {summon, dismissWhenSealed = fal
 }
 
 export function canRepeatCommand(command) {
-  return skillOperation(command) === 'attack' && command.skillId !== '4211006' && command.skillId !== '5201002';
+  return skillOperation(command) === 'attack' && command.skillId !== '4211006' &&
+    command.skillId !== '5201002' && command.skillId !== '3121004' && command.skillId !== PIERCE;
 }

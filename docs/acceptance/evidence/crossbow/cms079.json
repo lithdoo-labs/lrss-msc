@@ -1,0 +1,1699 @@
+{
+  "parserPin": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "parserFilesChecked": 23,
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Item.wz": "0c58678973dbcdd12e5d936e03a060ee606f80416722dbb530797a8584a182d3",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505"
+  },
+  "skills": {
+    "3211004": {
+      "name": "升龙弩",
+      "source": "321.img/skill/3211004",
+      "description": "[最高等级:30]\\n向地下射箭然后钻上来攻击怪物。最多攻击6个怪物,只有装备弩弓才能使用.\\n必需技能 : #c贯穿箭等级5以上#",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mobCount": 6,
+        "mpCon": 28,
+        "damage": 160,
+        "lt": [
+          -210,
+          -100
+        ],
+        "rb": [
+          210,
+          100
+        ]
+      },
+      "tooltip": "消费MP28, 造成伤害160%",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "effect",
+        "special",
+        "hit",
+        "req"
+      ],
+      "actions": [],
+      "weapon": 46,
+      "elemAttr": null,
+      "invisible": null,
+      "req": {
+        "3210001": 5
+      },
+      "csvLine": 22079,
+      "sound": {
+        "Use": {
+          "sha256": "196ad962d862870ad0f7c849ea6da899343c8b30b2585d2b8392fa193af645a2",
+          "durationMs": 1733,
+          "source": "Skill.img/3211004/Use",
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 70,
+            "lastWindowMs": 1720
+          }
+        }
+      },
+      "clips": {
+        "effect": {
+          "frames": 12,
+          "totalMs": 780,
+          "metadata": {}
+        },
+        "special/0": {
+          "frames": 1,
+          "totalMs": null,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 3,
+          "totalMs": 360,
+          "metadata": {}
+        }
+      },
+      "specialParams": {
+        "x": 0,
+        "y": -150,
+        "fall": 150,
+        "start": 0,
+        "interval": 90,
+        "count": 3,
+        "duration": 500
+      },
+      "hitParams": {}
+    },
+    "3211003": {
+      "name": "寒冰箭",
+      "source": "321.img/skill/3211003",
+      "description": "[最高等级:30]\\n用冰属性的箭攻击多个怪物。最多攻击6个怪物，只有装备弩弓才能使用.",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 30,
+        "damage": 140,
+        "time": 3,
+        "lt": [
+          -150,
+          -100
+        ],
+        "rb": [
+          150,
+          100
+        ],
+        "mobCount": 6,
+        "x": 50
+      },
+      "tooltip": "消费MP30, 造成伤害140%, 持续3秒把怪物冻结",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "elemAttr",
+        "level",
+        "effect",
+        "effect0",
+        "special",
+        "hit"
+      ],
+      "actions": [],
+      "weapon": 46,
+      "elemAttr": "i",
+      "invisible": null,
+      "req": null,
+      "csvLine": 22078,
+      "sound": {
+        "Use": {
+          "sha256": "15521c47dc001de12f1455c92d6585245f385c96dca4b7201ba6848b0ae273a7",
+          "durationMs": 1264,
+          "source": "Skill.img/3211003/Use",
+          "relativeMinus30dB": {
+            "firstWindowMs": 80,
+            "peakWindowMs": 100,
+            "lastWindowMs": 940
+          }
+        },
+        "Hit": {
+          "sha256": "04c1888a24d1403e8eda3d872852063511c5131ddfc41ae93db2e801eaf4ad16",
+          "durationMs": 2606,
+          "source": "Skill.img/3211003/Hit",
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 360,
+            "lastWindowMs": 2380
+          }
+        }
+      },
+      "clips": {
+        "effect": {
+          "frames": 9,
+          "totalMs": 990,
+          "metadata": {}
+        },
+        "effect0": {
+          "frames": 2,
+          "totalMs": 400,
+          "metadata": {}
+        },
+        "special/0": {
+          "frames": 3,
+          "totalMs": 300,
+          "metadata": {}
+        },
+        "special/1": {
+          "frames": 3,
+          "totalMs": 300,
+          "metadata": {}
+        },
+        "special/2": {
+          "frames": 3,
+          "totalMs": 300,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 6,
+          "totalMs": 1300,
+          "metadata": {
+            "pos": 3
+          }
+        }
+      },
+      "specialParams": {
+        "x": 105,
+        "y": 130,
+        "fall": 400,
+        "start": 150,
+        "interval": 90,
+        "count": 5,
+        "duration": 500
+      },
+      "hitParams": {}
+    },
+    "3221005": {
+      "name": "冰凤凰",
+      "source": "322.img/skill/3221005",
+      "description": "一定时间内召唤冰属性的冰凤凰. 最多可攻击4只怪物.\\n必要技能 : #c金鹰召唤 15级 以上#",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 100,
+        "time": 200,
+        "x": 3,
+        "pad": 500
+      },
+      "tooltip": "消耗MP 100 , 攻击力 500, 持续时间 200秒",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "summon",
+        "hit",
+        "tile",
+        "req",
+        "elemAttr",
+        "invisible"
+      ],
+      "actions": [
+        "alert2"
+      ],
+      "weapon": null,
+      "elemAttr": "i",
+      "invisible": 1,
+      "req": {
+        "3211005": 15
+      },
+      "csvLine": 22087,
+      "sound": {
+        "Summon": {
+          "sha256": "27594cb7cce3573049d61c21934d3d177b66c9d54ded4de7f998ed0959eefc62",
+          "durationMs": 1191,
+          "source": "Skill.img/3211005/Summon",
+          "link": "../3211005/Summon",
+          "relativeMinus30dB": {
+            "firstWindowMs": 90,
+            "peakWindowMs": 220,
+            "lastWindowMs": 800
+          }
+        },
+        "Use": {
+          "sha256": "152011ce83e90bd05756f09a1e8239cb13d3286fe2b508ff13154e68e4217390",
+          "durationMs": 2856,
+          "source": "Skill.img/3121006/Use",
+          "link": "../3121006/Use",
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 240,
+            "lastWindowMs": 1790
+          }
+        }
+      },
+      "clips": {
+        "summon/summoned": {
+          "frames": 5,
+          "totalMs": 500,
+          "metadata": {}
+        },
+        "summon/fly": {
+          "frames": 5,
+          "totalMs": 500,
+          "metadata": {}
+        },
+        "summon/stand": {
+          "frames": 10,
+          "totalMs": 1000,
+          "metadata": {}
+        },
+        "summon/attack1": {
+          "frames": 11,
+          "totalMs": 1830,
+          "metadata": {
+            "info": {
+              "range": {
+                "lt": [
+                  -100,
+                  -60
+                ],
+                "rb": [
+                  100,
+                  60
+                ],
+                "sp": [
+                  -24,
+                  -37
+                ],
+                "r": 270
+              },
+              "type": 1,
+              "mobCount": 4,
+              "attackAfter": 1440
+            }
+          }
+        },
+        "summon/die": {
+          "frames": 5,
+          "totalMs": 450,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 16,
+          "totalMs": 1560,
+          "metadata": {
+            "pos": 1,
+            "hitAfter": 1080
+          }
+        },
+        "hit/1": {
+          "frames": 7,
+          "totalMs": 780,
+          "metadata": {
+            "pos": 1
+          }
+        },
+        "tile/0": {
+          "frames": 6,
+          "totalMs": 1080,
+          "metadata": {}
+        },
+        "tile/1": {
+          "frames": 9,
+          "totalMs": 1440,
+          "metadata": {}
+        },
+        "tile/2": {
+          "frames": 6,
+          "totalMs": 1080,
+          "metadata": {}
+        }
+      },
+      "hitParams": {},
+      "tileParams": {
+        "effectDistance": 20
+      }
+    },
+    "3221001": {
+      "name": "穿透箭",
+      "source": "322.img/skill/3221001",
+      "description": "复活龙的灵魂射箭.穿越敌人时吸收能量,变的更强.",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 33,
+        "damage": 850,
+        "mobCount": 6
+      },
+      "tooltip": "消耗MP33, 最大攻击力 850%, 最多攻击6只",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "prepare",
+        "keydown",
+        "effect",
+        "ball",
+        "hit",
+        "weapon",
+        "invisible"
+      ],
+      "actions": [],
+      "weapon": 46,
+      "elemAttr": null,
+      "invisible": 1,
+      "req": null,
+      "csvLine": 22085,
+      "sound": {
+        "Use": {
+          "sha256": "3ee28981f79d2ad402019f5ed26a51859d0f423467aa5495e92956e4198617e2",
+          "durationMs": 942,
+          "source": "Skill.img/3221001/Use",
+          "relativeMinus30dB": {
+            "firstWindowMs": 70,
+            "peakWindowMs": 280,
+            "lastWindowMs": 870
+          }
+        },
+        "Loop": {
+          "sha256": "081c21b6f20280a6c22397c870cb1e236e617d1be01792181a1a5bf4b4e68e9e",
+          "durationMs": 702,
+          "source": "Skill.img/3221001/Loop",
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 120,
+            "lastWindowMs": 760
+          }
+        },
+        "Hit": {
+          "sha256": "598f540d84fd03c253609b339ca5544d5377f1e6f7d58b1edc013d51865f85eb",
+          "durationMs": 966,
+          "source": "Skill.img/3221001/Hit",
+          "relativeMinus30dB": {
+            "firstWindowMs": 50,
+            "peakWindowMs": 380,
+            "lastWindowMs": 930
+          }
+        }
+      },
+      "clips": {
+        "prepare": {
+          "frames": 20,
+          "totalMs": 1200,
+          "metadata": {
+            "action": "dash",
+            "time": 1200
+          }
+        },
+        "keydown": {
+          "frames": 8,
+          "totalMs": 480,
+          "metadata": {}
+        },
+        "effect": {
+          "frames": 5,
+          "totalMs": 500,
+          "metadata": {}
+        },
+        "ball": {
+          "frames": 5,
+          "totalMs": 500,
+          "metadata": {
+            "delay": 300
+          }
+        },
+        "hit/0": {
+          "frames": 6,
+          "totalMs": 600,
+          "metadata": {}
+        },
+        "hit/1": {
+          "frames": 6,
+          "totalMs": 600,
+          "metadata": {}
+        },
+        "hit/2": {
+          "frames": 6,
+          "totalMs": 600,
+          "metadata": {}
+        },
+        "hit/3": {
+          "frames": 6,
+          "totalMs": 600,
+          "metadata": {}
+        },
+        "hit/4": {
+          "frames": 6,
+          "totalMs": 600,
+          "metadata": {}
+        },
+        "hit/5": {
+          "frames": 6,
+          "totalMs": 600,
+          "metadata": {}
+        }
+      },
+      "hitParams": {
+        "order": 1
+      }
+    }
+  },
+  "controls": {
+    "3201005": {
+      "name": "穿透箭",
+      "source": "320.img/skill/3201005",
+      "description": "[最高等级 : 30]\\n使用钢铁弩箭贯穿怪物，最多能同时攻击6个怪物，但怪物伤害依数量而減少",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 28,
+        "damage": 180,
+        "mobCount": 6
+      },
+      "tooltip": "消耗MP28, 攻击力180%",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "finalAttack",
+        "effect",
+        "ball",
+        "hit"
+      ],
+      "actions": [],
+      "weapon": 46,
+      "elemAttr": null,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22073
+    },
+    "3210001": {
+      "name": "贯穿箭",
+      "source": "321.img/skill/3210001",
+      "description": "[最高等级:20]\\n即使怪物靠得很近的时候也能发射弩，一定几率必杀怪物。",
+      "rank": 20,
+      "last": {
+        "hs": "h20",
+        "prop": 90,
+        "damage": 250,
+        "x": 50,
+        "y": 10
+      },
+      "tooltip": "90%几率发动, 造成伤害250%, 假如敌的HP在50%以下时10%几率出现必杀怪物",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "special"
+      ],
+      "actions": [],
+      "weapon": null,
+      "elemAttr": null,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22076
+    },
+    "3111004": {
+      "name": "箭雨",
+      "source": "311.img/skill/3111004",
+      "description": "[最高等级:30]\\n向天空射多支箭以攻击多个怪物。最多攻击6个,只有装备弓箭才能使用。\\n必需技能 : #c贯穿箭等级5以上#",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mobCount": 6,
+        "mpCon": 28,
+        "damage": 160,
+        "lt": [
+          -210,
+          -100
+        ],
+        "rb": [
+          210,
+          100
+        ]
+      },
+      "tooltip": "消费MP28, 造成伤害160%",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "effect",
+        "special",
+        "hit",
+        "req"
+      ],
+      "actions": [],
+      "weapon": 45,
+      "elemAttr": null,
+      "invisible": null,
+      "req": {
+        "3110001": 5
+      },
+      "csvLine": 22053
+    },
+    "3000002": {
+      "name": "远程箭",
+      "source": "300.img/skill/3000002",
+      "description": "[最高等级 : 8]\\n增加射程距离.\\n必需技能 : #c精准箭等级3以上#",
+      "rank": 8,
+      "last": {
+        "hs": "h8",
+        "range": 120
+      },
+      "tooltip": "弓与弩的射程距离增加120",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "req"
+      ],
+      "actions": [],
+      "weapon": null,
+      "elemAttr": null,
+      "invisible": null,
+      "req": {
+        "3000000": 3
+      },
+      "csvLine": 22037,
+      "range": [
+        15,
+        30,
+        45,
+        60,
+        75,
+        90,
+        105,
+        120
+      ]
+    }
+  },
+  "jobBooks": {
+    "300": "弓箭手技能",
+    "320": "弩弓手技能",
+    "321": "游侠技能",
+    "322": "弩箭神"
+  },
+  "actions": {
+    "alert2": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": 200
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": 200
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 200
+      }
+    ],
+    "dash": [
+      {
+        "action": "walk1",
+        "frame": 0,
+        "delay": 1
+      }
+    ],
+    "fly": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "jump": [
+      {
+        "face": 1,
+        "delay": 200
+      }
+    ],
+    "ladder": [
+      {
+        "face": 0,
+        "delay": 250
+      },
+      {
+        "face": 0,
+        "delay": 250
+      }
+    ],
+    "prone": [
+      {
+        "face": 1
+      }
+    ],
+    "proneStab": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 400
+      }
+    ],
+    "rope": [
+      {
+        "face": 0,
+        "delay": 250
+      },
+      {
+        "face": 0,
+        "delay": 250
+      }
+    ],
+    "shoot2": [
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 150
+      }
+    ],
+    "shootF": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 250
+      }
+    ],
+    "sit": [
+      {
+        "face": 1
+      }
+    ],
+    "stabT1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "stand2": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "swingT1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "walk2": [
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      }
+    ],
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "walk1": [
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      }
+    ]
+  },
+  "weapon": {
+    "id": 1462050,
+    "name": "永恒冥雷弩",
+    "info": {
+      "attack": 4,
+      "attackSpeed": 6,
+      "afterImage": "crossBow",
+      "sfx": "cBow",
+      "incPAD": 110,
+      "knockback": 68,
+      "reqLevel": 120,
+      "stand": 2,
+      "walk": 2
+    },
+    "fields": [
+      "info",
+      "walk2",
+      "stand2",
+      "alert",
+      "swingT1",
+      "stabT1",
+      "shoot2",
+      "proneStab",
+      "prone",
+      "fly",
+      "jump"
+    ]
+  },
+  "afterimage": {
+    "0": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "1": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "2": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "3": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "4": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "5": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "6": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "7": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "8": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "9": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "10": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "11": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "12": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "13": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "14": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "15": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    },
+    "16": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "stabT1": {
+        "lt": [
+          -30,
+          -26
+        ],
+        "rb": [
+          0,
+          -10
+        ],
+        "frames": [
+          2
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -85,
+          -12
+        ],
+        "rb": [
+          -20,
+          3
+        ],
+        "frames": [
+          1
+        ]
+      },
+      "shoot2": {
+        "lt": null,
+        "rb": null,
+        "frames": [
+          4
+        ]
+      }
+    }
+  },
+  "ammunition": {
+    "id": 2061000,
+    "name": "弩矢",
+    "info": {
+      "incPAD": null,
+      "slotMax": 9999
+    },
+    "bullet": {
+      "frames": 1,
+      "totalMs": null,
+      "metadata": {}
+    }
+  },
+  "weaponSound": {
+    "Attack": {
+      "sha256": "a55cbc89d09975249c2f8842a387df36bbbc77cb93e984110627c54be600bfb9",
+      "durationMs": 377,
+      "source": "Weapon.img/cBow/Attack",
+      "relativeMinus30dB": {
+        "firstWindowMs": 130,
+        "peakWindowMs": 160,
+        "lastWindowMs": 290
+      }
+    },
+    "Attack2": {
+      "sha256": "bf82e904765efcfb2e6b093521f04dc1b44d595c1f88c57c1ec2ca98b7e64810",
+      "durationMs": 514,
+      "source": "Weapon.img/cBow/Attack2",
+      "relativeMinus30dB": {
+        "firstWindowMs": 100,
+        "peakWindowMs": 120,
+        "lastWindowMs": 390
+      }
+    }
+  }
+}

@@ -10,9 +10,10 @@ export function avatarCombatQueries(args) {
       const {movement} = args;
       return Object.freeze({
         ...(presentation.summon && {support:Object.freeze({footholdId:movement.contact?.footholdId,
-          layer:movement.layer,facing:movement.facing})}),
+          layer:movement.layer,platform:movement.platform,facing:movement.facing})}),
         presentation: Object.freeze({sceneEpoch:presentation.sceneEpoch,elapsedMs:presentation.elapsedMs,
           ...(presentation.activeCast && {castSerial:presentation.activeCast.serial}),
+          ...(presentation.activeCast?.channel && {bowSerial:presentation.activeCast.serial}),
           ...(presentation.summon && {summon:Object.freeze({...presentation.summon})}),
           activeBody:Object.freeze({...presentation.activeBody}),morphRemainingMs:presentation.morphRemainingMs}),
         player:Object.freeze({worldX:fieldState.player.worldX,worldY:fieldState.player.worldY, facing:movement.facing}),

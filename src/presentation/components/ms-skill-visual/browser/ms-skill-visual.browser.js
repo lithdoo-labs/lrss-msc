@@ -1813,6 +1813,21 @@ function validateEffectData(data) {
       || !Number.isSafeInteger(binding.sceneEpoch) || binding.sceneEpoch < 0) fail("ms-effect presentation is invalid");
   }
   clip(data.clip, "clip", true);
+  const {frames, zoom} = data.clip;
+  if (zoom !== undefined) {
+    if (data.clip.playback.mode !== 'hold' || data.clip.particles || data.clip.rotatePeriod ||
+        !Array.isArray(zoom) || zoom.length !== frames.length) fail('invalid effect zoom track');
+    for (const [i,span] of zoom.entries()) {
+      if (span === null) continue;
+      const {width,height,durationMs,resource} = frames[i];
+      if (!durationMs || resource.namespace !== 'resource.Skill' || !span ||
+          Object.keys(span).sort().join() !== 'z0,z1') fail('invalid effect zoom frame');
+      const scale = Math.max(integer(span.z0,'z0',1,200),integer(span.z1,'z1',1,200))/100;
+      const w = Math.ceil(width*scale), h = Math.ceil(height*scale);
+      if (w > SKILL_VISUAL_LIMITS.maxDimension || h > SKILL_VISUAL_LIMITS.maxDimension ||
+          w*h > SKILL_VISUAL_LIMITS.maxPixels) fail('effect zoom exceeds visual budget');
+    }
+  }
   if (data.clip.rotatePeriod !== undefined) {
     integer(data.clip.rotatePeriod, "clip.rotatePeriod", 1, SKILL_VISUAL_LIMITS.maxDurationMs);
     const [f] = data.clip.frames;
@@ -1868,7 +1883,7 @@ function validateEffectAttrs(attrs, data) {
     || !Number.isInteger(opacity) || opacity < 0 || opacity > 255) fail('ms-effect opacity is invalid');
   let instances;
   if (attrs.instances !== undefined) {
-    if (typeof attrs.instances !== 'string' || attrs.instances.length > 512 || data.clip.particles) fail('invalid effect instances');
+    if (typeof attrs.instances !== 'string' || attrs.instances.length > 512 || data.clip.particles || data.clip.zoom) fail('invalid effect instances');
     try { instances = JSON.parse(attrs.instances); } catch { fail('invalid effect instances'); }
     if (!Array.isArray(instances) || instances.length > 16) fail('invalid instance count');
     const {width,height} = data.clip.frames[frameIndex];
@@ -2340,6 +2355,30 @@ class MsSkillResources extends SkillResourcesHTMLElement {
 
 if (globalThis.customElements && !customElements.get("ms-skill-resources")) customElements.define("ms-skill-resources", MsSkillResources);
 
+// Positive WZ z0/z1, zero rotation. Gr2D 5040B72B computes two integer
+// rectangles. Shape2D 51408125 interpolates each component independently.
+// See docs/acceptance/evidence/crossbow/gr2d.md for the flip correction.
+function frameZoom(clip, index, mirror) {
+  const span = clip.zoom?.[index];
+  if (!span) return null;
+  const {width:w,height:h,origin:[ox,oy],durationMs} = clip.frames[index];
+  let start = 0;
+  for (let i = 0; i < index; i++) start += clip.frames[i].durationMs;
+  const endpoint = z => ({
+    x: -ox - Math.trunc((z-100)*w/200) + (mirror ? Math.trunc((2*ox-w)*(100-z)/100) : 0),
+    y: -oy - Math.trunc((z-100)*h/200),
+    width: Math.trunc(w*z/100), height: Math.trunc(h*z/100),
+  });
+  const a = endpoint(span.z0), b = endpoint(span.z1);
+  return elapsed => {
+    const age = Math.max(0,Math.min(durationMs,elapsed-start));
+    const mix = (from,to) => from + Math.trunc((to-from)*age/durationMs);
+    const width = mix(a.width,b.width);
+    const left = mix(a.x,b.x) + (mirror ? 2*Math.trunc(ox*width/w)-width : 0);
+    return {left,top:mix(a.y,b.y),width,height:mix(a.height,b.height)};
+  };
+}
+
 const HTMLElementBase = globalThis.HTMLElement ?? class {};
 
 function placement(frame, facing, sourceFacing) {
@@ -2355,8 +2394,22 @@ function placement(frame, facing, sourceFacing) {
 // The host itself has zero size and the renderer can switch between img and canvas.
 function effectBounds(clip, facing, instances) {
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const frame of clip.frames) {
+  for (let i = 0; i < clip.frames.length; i++) {
+    const frame = clip.frames[i];
     const box = placement(frame, facing, clip.sourceFacing);
+    if (clip.zoom?.[i]) {
+      // Include both endpoints. Integer division can move an intermediate
+      // edge outside their union, particularly for a mirrored remote origin.
+      const sample = frameZoom(clip,i,box.mirror);
+      const pad = box.mirror ? 4 + Math.ceil(2*Math.abs(frame.origin[0])/frame.width) : 1;
+      for (const b of [sample(0),sample(Infinity)]) {
+        left = Math.min(left,b.left-pad);
+        top = Math.min(top,b.top);
+        right = Math.max(right,b.left+b.width+pad);
+        bottom = Math.max(bottom,b.top+b.height+1);
+      }
+      continue;
+    }
     left = Math.min(left, box.left);
     top = Math.min(top, box.top);
     right = Math.max(right, box.left + box.width);
@@ -2512,6 +2565,7 @@ class SkillSprite extends HTMLElementBase {
     this._hasPaint = false;
     this._effectPreparation = null;
     if (this._kind === "effect") {
+      this._zoom = null;
       if (this._canvas) { showSpriteImage(this._canvas); this._canvas.width = this._canvas.height = 0; }
     }
   }
@@ -2528,6 +2582,7 @@ class SkillSprite extends HTMLElementBase {
       const previous = this._data;
       this._data = this._kind === "morph" ? validateMorphData(data) : validateEffectData(data);
       const clip = this._data.clip;
+      this._zoom = null;
       this._surface = clipSurface(clip);
       this._segments = clip && !clip.particles && !clip.fixedSurface &&
         (clip.frames[0]?.resource.key.startsWith("mob/") || clip.frames[0]?.resource.key.includes("/hit/"))
@@ -2591,6 +2646,7 @@ class SkillSprite extends HTMLElementBase {
     }
     if (name === "elapsed-ms") {
       this.setAttribute("data-elapsed-ms", newValue ?? "");
+      if (this._zoom) this._placeCanvas(this._zoom(Number(newValue)));
       if (this._data?.clip?.rotatePeriod) this._rotateEffect();
       if (this._particleBox && (Number(newValue) >= this._nextParticleMs || Number(newValue) < Number(oldValue))) {
         this._schedule();
@@ -2812,7 +2868,11 @@ class SkillSprite extends HTMLElementBase {
       throw new TypeError("unavailable effect bitmap");
     }
     if (this._data?.clip?.rotatePeriod || this._canvas.style.rotate) this._rotateEffect();
-    const standalone = !selection.instances && !sourceX && !sourceY &&
+    const clip = this._data?.clip;
+    // Crop once to the native canvas. Only change its CSS rectangle as the
+    // clock advances. An atlas neighbour or surface padding must never scale.
+    this._zoom = clip?.zoom ? frameZoom(clip,clip.frames.indexOf(selection.frame),box.mirror) : null;
+    const standalone = !this._zoom && !selection.instances && !sourceX && !sourceY &&
       width === bitmap.width && height === bitmap.height && selection.surface;
     // All four drop animations share a small atlas. Cropping a leased image
     // avoids uploading a separate canvas per coin on every animation frame.
@@ -2834,7 +2894,7 @@ class SkillSprite extends HTMLElementBase {
       this._placeCanvas(box);
       return;
     }
-    const size = selection.surface ?? this._surface;
+    const size = !this._zoom && (selection.surface ?? this._surface);
     if (size && (selection.surface || size.width * size.height <= 4 * width * height)) {
       box.width = size.width;
       box.height = size.height;
@@ -2842,7 +2902,7 @@ class SkillSprite extends HTMLElementBase {
     const context = prepareSurface(this._canvas, box.width, box.height, true);
     if (box.mirror) context.setTransform(-1, 0, 0, 1, width, 0);
     context.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
-    this._placeCanvas(box);
+    this._placeCanvas(this._zoom ? this._zoom(Number(this.getAttribute("elapsed-ms"))) : box);
   }
 
   _rotateEffect() {

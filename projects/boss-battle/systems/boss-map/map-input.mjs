@@ -9,6 +9,7 @@ export function createMapInput() {
   const presses = [];
   let northReleased = false, northPending = false;
   let northCancelled = false, queuedGrenade = false;
+  let charging = false, eastReleased = false;
   let active = false;
   let session = createSessionInput(false, updateHeld);
   function updateHeld(next) {
@@ -32,6 +33,7 @@ export function createMapInput() {
     presses.length = 0;
     queuedGrenade = false;
     northReleased = false;
+    charging = eastReleased = false;
     jump = start = launcher = false;
     portal = null;
   }
@@ -41,6 +43,7 @@ export function createMapInput() {
     get northReleased() { return northReleased; },
     get northPending() { return northPending; },
     get northCancelled() { return northCancelled; },
+    get eastReleased() { return eastReleased; },
     get jump() { return jump; },
     get start() { return start; },
     get launcher() { return launcher; },
@@ -48,9 +51,10 @@ export function createMapInput() {
     clear,
     // Resetting the wall clock clears buffered buttons, but only a successful
     // simulation step can retire an invalidation of the old host's charge.
-    consume() {
+    consume(skills) {
       clear();
       northCancelled = false;
+      charging = skills?.activeCast?.chargeMs !== undefined;
     },
     pause() {
       clear();
@@ -71,6 +75,13 @@ export function createMapInput() {
       if (active && skill && northPending && event.action === 'up' && button === 'north' && session.accept(event)) {
         northReleased = true;
         northPending = false;
+        return;
+      }
+      if (button === 'east' && event.action === 'up' && enabled && !event.repeat && session.accept(event)) {
+        // An inherited up edge must not fire the next down within this drain.
+        // Only the last committed charge or an earlier tap owns the release.
+        eastReleased ||= charging || presses.includes(button);
+        return;
       }
       if (event.action !== 'down' || event.repeat || !session.accept(event)) return;
       if (!active) return;

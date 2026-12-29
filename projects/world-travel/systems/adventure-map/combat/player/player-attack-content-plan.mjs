@@ -31,8 +31,11 @@ export function withFormAttacks(base,plan) {
     skills[id] = {...base.skills[id],...attack};
   }
   // Bomb rows can overlap both the previous and the following six-hit cast.
-  const numberLimit = Math.max(skills['4211006'] ? 42 : plan.shadowPartner ? 36 : 8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
-  const hitCapacity = Math.max(plan.hitCapacity ?? 8, (skills[GRENADE]?.maxTargets ?? 0) * GRENADE_LIMIT);
+  const numberLimit = Math.max(skills['4211006'] ? 42 : skills['3121004'] ? 24 : plan.shadowPartner ? 36 : plan.summonBindings ? 16 : 8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
+  // The combat catalog survives loadout changes. A player entering as Brawler
+  // can then produce three overlapping six-target ice hits and one bird strike.
+  const crossbowHits = skills['3221005'] ? 3*skills['3211003'].maxTargets + skills['3221005'].maxTargets : 0;
+  const hitCapacity = Math.max(plan.hitCapacity ?? 8, crossbowHits, (skills[GRENADE]?.maxTargets ?? 0) * GRENADE_LIMIT);
   const extended = freezeDeep({...base,skills,numberLimit,hitCapacity,basePolicy:base.policy,compatibilityStamp:plan.stamp,
     policy:{...base.policy,skills:policies}});
   validated.add(extended);

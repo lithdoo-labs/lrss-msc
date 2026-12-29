@@ -1,4 +1,5 @@
 import {effectSlots, impactMetadata} from '../../../../../src/simulation/skills/cast-effects.mjs';
+import {ICE_ARROW} from '../../../../../src/simulation/skills/crossbow.mjs';
 import {skillTracks} from '../../../../../src/simulation/skills/skill-particles.mjs';
 import {avatarReference} from '../../../../../src/presentation/projection/avatar-catalog.mjs';
 import {buildBodyVisualPlan} from '../../../../../src/presentation/projection/contact/body-visual-plan.mjs';
@@ -11,6 +12,8 @@ export function equipLoadout(field, {avatar, locomotionActions, set, equipment})
   const tracks = [];
   for (const {clip, ...track} of skillTracks(set)) {
     for (const slot of effectSlots(track, set.definitions)) {
+      // Ice hit slots already include overlapping casts and are allocated by lifetime.
+      if (track.id === 'hit'+ICE_ARROW && slot.copy > 0) continue;
       children.push({key: 'use:' + set.id + ':' + tracks.length, tag: 'ms-effect', children: [], data: {clip},
         attrs: {'world-x': '0', 'world-y': '0', 'frame-index': '0', 'elapsed-ms': '0',
           facing: 'left', opacity: '255', visible: 'false'}});

@@ -14,7 +14,8 @@ export const previewStyle = `
   .stage ms-avatar{left:var(--origin,50%);top:97px}
   .skills{display:grid;grid-template-columns:1fr 1fr;row-gap:12px;font-size:12px;text-align:center}
   .group{display:grid;grid-template-columns:repeat(2,1fr);row-gap:6px}
-  .group:first-child{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+  .group:first-child,.group.common{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+  .group.common{grid-template-columns:repeat(2,1fr)}
   .group:last-child:not(:first-child){border-left:1px solid #364256}
   .group.armed:last-child{grid-column:1/-1;border:0;padding-inline:15%}
   .group strong{grid-column:1/-1;color:#acb9cb;font-weight:500}
@@ -51,7 +52,7 @@ function idleAvatar(context, actor) {
   return avatar;
 }
 
-export function showLoadout(container, context, {actor, forms, skills}) {
+export function showLoadout(container, context, {actor, forms, skills, summonBindings}) {
   const view = document.createElement('div');
   view.className = 'preview';
   view.innerHTML = '<div class="stage"></div><div class="skills"></div>';
@@ -74,13 +75,17 @@ export function showLoadout(container, context, {actor, forms, skills}) {
       if (pending.delete(lease)) lease.release();
     }
   }
-  for (const [form, label] of Object.entries(labels)) {
-    if (!forms[form]) continue;
+  const groups = summonBindings ? [
+    ['common', '强化圣龙 · 再按取消', {north:forms.normal.bindings.north, east:forms.normal.bindings.east}],
+    ['normal', '未召唤', {leftBumper:forms.normal.bindings.leftBumper, rightBumper:forms.normal.bindings.rightBumper}],
+    ['summoned', '圣龙生效', summonBindings],
+  ] : Object.entries(labels).filter(([form]) => forms[form]).map(([form,label]) => [form,label,forms[form].bindings]);
+  for (const [form, label, bindings] of groups) {
     const group = document.createElement('div');
     group.className = 'group ' + form;
     group.innerHTML = '<strong>' + label + '</strong>';
     for (const [button, key] of Object.entries(buttons)) {
-      const id = forms[form].bindings[button];
+      const id = bindings[button];
       if (!id || id === 'cancel' || id === 'inherit') continue;
       const toggle = id === '4211006' && skills['4211003'];
       const next = toggle ? skills[id] : id === '4001003' && skills['4221001'];

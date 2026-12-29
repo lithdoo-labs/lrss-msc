@@ -1,4 +1,4 @@
-"""Audit all twelve bindings. Export only the MG0-MG7 playable resources."""
+"""Audit and export the playable mage skills, including summon-dependent bindings."""
 import argparse
 import json
 from contextlib import ExitStack, redirect_stdout
@@ -42,7 +42,8 @@ def extract(root):
             dest = root / role if root else None
             parts = spec["parts"]
             images, skills, poses = {}, {}, {}
-            for key in (spec[slot] for slot in ("attack", "secondary", "zone", "summon", "teleport") if slot in spec):
+            keys = [spec[slot] for slot in ("attack", "secondary", "zone", "summon", "teleport") if slot in spec]
+            for key in keys + list(spec.get("summonBindings", {}).values()):
                 require(key.isdecimal() and len(key) in (7, 8) and key not in audit, key)
                 book = key[:-4] + ".img"
                 node = books[book].parse().get("skill").get(key)
@@ -68,7 +69,7 @@ def extract(root):
                 canvases = {}
                 data = {}
                 for branch in node.children():
-                    if branch.name in ("icon", "prepare", "effect", "special", "hit", "ball", "tile", "mob", "summon"):
+                    if branch.name in ("icon", "prepare", "effect", "affected", "special", "hit", "ball", "tile", "mob", "summon"):
                         data[branch.name] = record(branch, key + "/" + branch.name, canvases, out)
                 if key == spec["teleport"]:
                     require(not actions and level["range"] == 150, key)

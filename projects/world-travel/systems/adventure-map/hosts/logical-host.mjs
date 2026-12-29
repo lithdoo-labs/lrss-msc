@@ -10,7 +10,7 @@ import {createLogicalMapSession} from './logical-map-lifecycle.mjs';
 import {prepareHandoff} from '../../../../../src/simulation/orchestration/handoff.mjs';
 import {carryPortalControls} from '../portal/logic/portal-control-carry.mjs';
 import {resolveSkillCommand,canUseFormCommand} from '../avatar/form-skills.mjs';
-import {AVATAR_BODY_KEY,prepareBodyArrival} from '../avatar/avatar-body-action.mjs';
+import {AVATAR_BODY_KEY,prepareBodyArrival,cancelCharge} from '../avatar/avatar-body-action.mjs';
 /** Independent World Travel host with synchronous publication. No AdventureSubsystem, MapSession,
  * Render domain, paint readiness, wall clock or background loop. Callers supply
  * already admitted original content and a runtime; policy remains in this project.
@@ -83,15 +83,20 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       slow:combat.slow,stun:combat.stun,seal:combat.seal,playerEffects:combat.playerEffects}));},
     admit(request,{ready=true,travelPending=field.portalTravel?.phase==='preparing'}={}) {
       open();
-      const command = skillPlan.forms && resolveSkillCommand(skillPlan,body.activeBody,request.button);
-      if (request.action === 'up') {
+      const releasing = request.action === 'up' && request.button === 'east' && body.activeCast?.chargeMs !== undefined;
+      const denied = () => {
+        if (releasing && cancelCharge(body)) revision++;
+        return false;
+      };
+      const command = skillPlan.forms && resolveSkillCommand(skillPlan,body.activeBody,request.button,body.summon);
+      if (request.action === 'up' && !releasing) {
         if (command?.skillId !== GRENADE || body.grenadeAt === undefined) return false;
         request = {...request,chargeMs:takeGrenadeCharge(body)};
         revision++;
       }
       if (command?.skillId === GRENADE && (combat.attack.state.grenades?.length ?? 0) +
         (combat.attack.feedback.bursts?.length ?? 0) >= GRENADE_LIMIT) return false;
-      if (skillPlan.forms && !canUseFormCommand(command,{ready,travelPending,combat,attack:combat.attack})) return false;
+      if (skillPlan.forms && !canUseFormCommand(command,{ready,travelPending,combat,attack:combat.attack})) return denied();
       let attacking = command ? command.kind === 'attack' : request.button!=='west';
       if(!command&&(combat.stun||combat.seal)&&(attacking||body.activeBody.kind!=='morph'))return false;
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
@@ -101,7 +106,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         selectReveal:attack=>canUseFormCommand(attack,{ready,travelPending,combat,attack:combat.attack})
           ? planMapAttack(runtime,combat.attack.state,attack,field.player) : null,
         fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
-      if(!admission.accepted)return false;
+      if(!admission.accepted)return denied();
       if(command)attacking=admission.kind==='attack';
       if (command?.kind === 'teleport') {
         const result = teleport(handler.movement, request.intent ?? {}, command.range, fieldPlan,
@@ -129,7 +134,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       if(old!==body.activeBody.key)combat.bodyChanged(skillPlan.forms?.armed && body.activeBody.key);
       revision++;return true;
     },
-    prepareTicks(count,{intent={},jumpPressed=false,ready=true,travelPending=field.portalTravel?.phase==='preparing',portals=false}={}) {
+    prepareTicks(count,{intent={},heldButtons=[],jumpPressed=false,ready=true,travelPending=field.portalTravel?.phase==='preparing',portals=false}={}) {
       open();const stamp=revision,config=handler.avatar.configuration;
       const assertTickCurrent=()=>{
         current(stamp);
@@ -140,7 +145,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       const gate=portalGate.fork();
       let clock=transportMs;
       const {ticket,body:next,field:nextField,movement:nextMovement}=prepareActorTicks({
-        handler,combat,count,body,field,segments:fieldPlan.footholdCollisionPlan.segments,mapPlan:fieldPlan,runtime,
+        holdingBow:heldButtons.includes('east'),handler,combat,count,body,field,segments:fieldPlan.footholdCollisionPlan.segments,mapPlan:fieldPlan,runtime,
         movement:handler.movement,jump:jumpPressed,intent,contactView,
         ready,ordinaryPrepared:ready,travelPending:()=>travelPending,avatar,skillPlan,visuals,
         writes:state=>({
@@ -232,6 +237,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         authority.assertBinding(map);
         combat.publishTransition(ticket,callback);
         body.grenadeAt=undefined;
+        cancelCharge(body);
         field=commit.fieldState;handler.movement=commit.movementState;
         portalGate.arrive(fieldPlan.portalLogicalIndex,field.player);revision++;
       }});

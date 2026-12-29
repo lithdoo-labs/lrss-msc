@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import sys
 from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
@@ -9,6 +10,12 @@ from pathlib import Path
 PRESETS = Path(__file__).resolve().parent
 TRAVEL = PRESETS.parents[1] / "world-travel"
 WZ = PRESETS.parents[2] / "source-assets/cms079"
+if os.environ.get("CMS079_ROOT"):
+    # Linked worktrees may only have pointers. Keep the worktree's own pins.
+    archives = Path(os.environ["CMS079_ROOT"]).resolve()
+    if json.loads((archives / "manifest.json").read_bytes()) != json.loads((WZ / "manifest.json").read_bytes()):
+        raise ValueError("CMS079_ROOT does not match the reviewed CMS079 manifest")
+    WZ = archives
 sys.path.insert(0, str(TRAVEL / "scripts/wz_fsdb"))
 import convert_cms as cms
 from audit_helios import require

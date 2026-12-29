@@ -2,6 +2,7 @@ import {ASSASSINATE} from '../../../../src/simulation/skills/assassinate.mjs';
 import {GRENADE} from '../../../../src/simulation/skills/captain.mjs';
 import {SAVAGE_BLOW} from '../../../../src/simulation/skills/skill-timing.mjs';
 import {impactBatch} from '../../../../src/simulation/skills/cast-effects.mjs';
+import {PIERCE} from '../../../../src/simulation/skills/crossbow.mjs';
 import {audioMixer, trackPlayer, clipPlayer} from '../../../../src/presentation/components/ms-audio/src/scene-audio.mjs';
 import {playCue} from '../../../../src/presentation/components/ms-audio/src/audio-event.mjs';
 import {combatGain} from '../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
@@ -42,6 +43,17 @@ function play(targetKey, clip, serial, volume = 1) {
 export function skillSound(field, skills, id = skills.activeCast.skill.id, serial) {
   const movement = id === field.skillSet?.teleport?.id || id === field.skillSet?.flashJump?.id;
   return play(skillKey(field), id, serial ?? (skills.activeCast || movement ? skills.serial : skills.bodySerial));
+}
+
+// Loop is a 702 ms cue. Restart at the nearest 20 ms boundary while held.
+// The same event ID also stops a pending asynchronous audio decode.
+export function chargeSound(field, skills, stop = false) {
+  const cast = skills?.activeCast;
+  const age = cast?.chargeAgeMs ?? 0;
+  if (cast?.chargeMs === undefined || (!stop && age % 700)) return;
+  const cycle = Math.floor(Math.max(0,age-(stop ? 1 : 0))/700);
+  const cue = skillSound(field, skills, 'loop'+PIERCE, skills.serial+':'+cycle);
+  return stop ? {targetKey:cue.targetKey,name:'stop',data:{eventId:cue.data.eventId}} : cue;
 }
 
 export function dropSound(field, event, listener) {

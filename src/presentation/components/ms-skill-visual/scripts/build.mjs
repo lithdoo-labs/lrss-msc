@@ -28,6 +28,7 @@ const sources = [
   path.join(componentRoot, "src", "skill-resource-cache.mjs"),
   path.join(componentRoot, "src", "handoff-cache.mjs"),
   path.join(componentRoot, "src", "ms-skill-resources.mjs"),
+  path.join(componentRoot, "src", "effect-zoom.mjs"),
   path.join(componentRoot, "src", "ms-skill-visual.mjs"),
   path.join(componentRoot, "src", "ms-damage-number.mjs"),
 ];

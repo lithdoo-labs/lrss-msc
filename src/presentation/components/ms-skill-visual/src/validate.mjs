@@ -129,6 +129,21 @@ export function validateEffectData(data) {
       || !Number.isSafeInteger(binding.sceneEpoch) || binding.sceneEpoch < 0) fail("ms-effect presentation is invalid");
   }
   clip(data.clip, "clip", true);
+  const {frames, zoom} = data.clip;
+  if (zoom !== undefined) {
+    if (data.clip.playback.mode !== 'hold' || data.clip.particles || data.clip.rotatePeriod ||
+        !Array.isArray(zoom) || zoom.length !== frames.length) fail('invalid effect zoom track');
+    for (const [i,span] of zoom.entries()) {
+      if (span === null) continue;
+      const {width,height,durationMs,resource} = frames[i];
+      if (!durationMs || resource.namespace !== 'resource.Skill' || !span ||
+          Object.keys(span).sort().join() !== 'z0,z1') fail('invalid effect zoom frame');
+      const scale = Math.max(integer(span.z0,'z0',1,200),integer(span.z1,'z1',1,200))/100;
+      const w = Math.ceil(width*scale), h = Math.ceil(height*scale);
+      if (w > SKILL_VISUAL_LIMITS.maxDimension || h > SKILL_VISUAL_LIMITS.maxDimension ||
+          w*h > SKILL_VISUAL_LIMITS.maxPixels) fail('effect zoom exceeds visual budget');
+    }
+  }
   if (data.clip.rotatePeriod !== undefined) {
     integer(data.clip.rotatePeriod, "clip.rotatePeriod", 1, SKILL_VISUAL_LIMITS.maxDurationMs);
     const [f] = data.clip.frames;
@@ -184,7 +199,7 @@ export function validateEffectAttrs(attrs, data) {
     || !Number.isInteger(opacity) || opacity < 0 || opacity > 255) fail('ms-effect opacity is invalid');
   let instances;
   if (attrs.instances !== undefined) {
-    if (typeof attrs.instances !== 'string' || attrs.instances.length > 512 || data.clip.particles) fail('invalid effect instances');
+    if (typeof attrs.instances !== 'string' || attrs.instances.length > 512 || data.clip.particles || data.clip.zoom) fail('invalid effect instances');
     try { instances = JSON.parse(attrs.instances); } catch { fail('invalid effect instances'); }
     if (!Array.isArray(instances) || instances.length > 16) fail('invalid instance count');
     const {width,height} = data.clip.frames[frameIndex];

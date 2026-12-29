@@ -4,13 +4,14 @@ import {createDropField,spawnDrops} from '../../../../src/simulation/drops/field
 import {mapAttackTargetViews} from '../../systems/adventure-map/combat/map-attack-runtime.mjs';
 import {contactWorldRect} from '../../systems/adventure-map/combat/contact/contact-geometry.mjs';
 import {areaRoll} from '../../../../src/simulation/skills/area-status.mjs';
+import {ERUPTION,ICE_ARROW,PHOENIX,phoenixTiles} from '../../../../src/simulation/skills/crossbow.mjs';
 import {createHash} from 'node:crypto';
 import {decodeEntry} from './field-codec.mjs';
-import {createPresentationState,applyAdmission as showCast,advancePresentation,presentationPhase,loadSkillPresentationPlan,skillResourcesRenderNode} from '../../systems/adventure-map/presentation/combat/skill-presentation.mjs';
+import {createPresentationState,applyAdmission as showCast,advancePresentation,presentationPhase,loadSkillPresentationPlan,skillResourcesRenderNode,effectRenderNode,forkPresentation} from '../../systems/adventure-map/presentation/combat/skill-presentation.mjs';
 import {loadFormPlan,loadTravelLoadouts} from '../../systems/adventure-map/presentation/combat/form-plan.mjs';
 import {prepareSkillMap,loadSkillPlayer} from '../../systems/adventure-map/combat/mob/mob-skill-content.mjs';
 import {withFormAttacks} from '../../systems/adventure-map/combat/player/player-attack-content-plan.mjs';
-import {areaTracks,createAttackFeedbackProjection,withAttackResources} from '../../systems/adventure-map/presentation/combat/attack-feedback-projection.mjs';
+import {areaTracks,createAttackFeedbackProjection,withAttackResources,projectileTrack} from '../../systems/adventure-map/presentation/combat/attack-feedback-projection.mjs';
 import {createAttackRandomSequence} from '../../systems/adventure-map/combat/player/player-attack-random.mjs';
 import {createAttackMapState,createPlayerAttackState,planPlayerAttack,beginPlayerAttack,stepPlayerAttackTick} from '../../systems/adventure-map/combat/player/player-attack-state.mjs';
 import {prepareContactVisuals} from '../../systems/adventure-map/combat/contact/contact-runtime.mjs';
@@ -147,23 +148,28 @@ export async function verifyFormSkills(payload) {
 // Use stationary targets so reactions from the first cast cannot move later casts out of range.
 function verifyMageHits(plan, attacks, map) {
   for (const button of ['leftBumper','rightBumper']) verifyMageButton(plan, attacks, map, button);
-  if (plan.forms.normal.bindings.north === '2121005') verifySummon(attacks,map);
+  const id = plan.forms.normal.bindings.north;
+  if (attacks.skills[id]?.summon) verifySummon(attacks,map,id);
+  if (plan.summonBindings) {
+    for (const button of ['leftBumper','rightBumper']) verifyMageButton(plan,attacks,map,button,true);
+  }
   if (plan.forms.normal.bindings.rightBumper === '2111006') verifyPoison(plan,attacks,map);
 }
 
-function verifySummon(attacks,map) {
+function verifySummon(attacks,map,id) {
+  const firstStrike = id === '2321003' ? 4040 : 4120;
   let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
   let state = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
   const floor = map.footholdCollisionPlan.segments.find(s=>s.x2-s.x1>64);
   const player = {worldX:floor.x1+64,worldY:floor.y1};
-  const summon = {toggle:{id:'2121005',serial:1},support:{layer:floor.layer,footholdId:floor.id,facing:'right'}};
+  const summon = {toggle:{id,serial:1},support:{layer:floor.layer,footholdId:floor.id,facing:'right'}};
   const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:floor.x1+60,worldY:floor.y1,
     facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
   const pulses = [];
   while (state.atMs < 10160) {
     const input = {sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,player,targets,summon,cancel:null,
       eventSequence:state.eventSequenceFloor,numberSlots:0};
-    if (input.atMs === 4120) {
+    if (input.atMs === firstStrike) {
       const dismiss = stepPlayerAttackTick(state,view,{...input,summon:null});
       assert.equal(dismiss.state.companion.action,'die');
       assert.equal(dismiss.outcomes.length,0);
@@ -180,8 +186,74 @@ function verifySummon(attacks,map) {
     state = next.state;
     view = next.map;
   }
-  assert.deepEqual(pulses,[4120,7140,10160]);
+  assert.deepEqual(pulses,[firstStrike,firstStrike+3020,firstStrike+6040]);
   assert.ok(view.mobs.some(m=>m.skillHitCount===3 && m.life==='dying'));
+}
+
+function verifyIceEffect(plan) {
+  const context={plan,locomotion:'stand',facing:'right'};
+  const body=createPresentationState(1);
+  showCast(body,admitSkill(body,{...context,button:'rightBumper'}),plan,context);
+  const candidate=forkPresentation(body);
+  for (const [age,frame,opacity] of [[0,0,0],[200,1,212],[220,1,198],[300,1,138]]) {
+    advancePresentation(candidate,{deltaMs:age-candidate.elapsedMs});
+    const effects=presentationPhase(candidate,context).effects;
+    const overlay=effects.find(e=>e.clip.zoom);
+    assert.equal(overlay.skillId,ICE_ARROW);
+    const node=effectRenderNode({...overlay,worldX:0,worldY:0,rank:1});
+    assert.deepEqual(node.data.clip.zoom,[null,{z0:100,z1:200}]);
+    assert.equal(node.attrs['elapsed-ms'],String(age));
+    assert.equal(node.attrs['frame-index'],String(frame));
+    assert.equal(node.attrs.opacity,String(opacity));
+  }
+  advancePresentation(candidate,{deltaMs:100});
+  assert.equal(candidate.effects.length,1);
+  assert.equal(candidate.effects[0].clip.zoom,undefined);
+  assert.equal(body.elapsedMs,0);
+}
+
+// Align the eruption's first damage tick with the bird's first independent hit.
+// Both use the same committed targets and random sequence, in player-first order.
+function verifyPhoenix(attacks,map) {
+  let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
+  let state = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
+  const floor = map.footholdCollisionPlan.segments.find(s=>s.x2-s.x1>64);
+  const player = {worldX:floor.x1+64,worldY:floor.y1};
+  const summon = {toggle:{id:PHOENIX,serial:1},support:{layer:floor.layer,platform:floor.platform,footholdId:floor.id,facing:'right'}};
+  const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:player.worldX+110,worldY:player.worldY,
+    facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
+  let peakShots=0,peakTiles=0;
+  while (state.atMs<5300) {
+    if (state.atMs===3520) {
+      const cast={skillId:ERUPTION,sceneEpoch:1,serial:2,facing:'right',startedAtMs:state.atMs,attackSpeed:6,elapsedMs:0};
+      const selection=planPlayerAttack(state,view,cast,player,targets);
+      assert.equal(selection.targets.length,Math.min(6,targets.length));
+      state=beginPlayerAttack(state,cast,{ready:true,crossMapPreparing:false,selection}).state;
+    }
+    const input={sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,player,targets,summon,cancel:null,
+      eventSequence:state.eventSequenceFloor,numberSlots:0};
+    const next=stepPlayerAttackTick(state,view,input);
+    assert.equal(next.kind,'stepped',JSON.stringify(next.state.error));
+    if (input.atMs===4600) {
+      const dismissed=stepPlayerAttackTick(state,view,{...input,summon:null});
+      assert.equal(dismissed.state.companion.action,'die');
+      assert.ok(dismissed.outcomes.every(hit=>hit.skillId===ERUPTION));
+      assert.deepEqual(next.batches.map(b=>b.outcomes[0].skillId),[ERUPTION,PHOENIX]);
+      const bird=next.batches[1];
+      assert.deepEqual(bird.outcomes.map(hit=>hit.variant),[0,1,1,1].slice(0,targets.length));
+      assert.ok(bird.reactions.some(r=>r.freezeMs===2000));
+      assert.equal(new Set(next.outcomes.map(hit=>hit.eventId)).size,next.outcomes.length);
+    } else assert.equal(next.outcomes.length,0);
+    state=next.state;
+    view=next.map;
+    const tiles=phoenixTiles(state.companion), shots=state.volleys?.shots ?? [];
+    const projected=[...shots,...tiles].map(shot=>projectileTrack(shot,attacks,1));
+    assert.equal(new Set(projected.map(t=>t.key)).size,projected.length);
+    peakShots=Math.max(peakShots,shots.length);
+    peakTiles=Math.max(peakTiles,tiles.length);
+  }
+  assert.equal(peakShots,6*Math.min(6,targets.length));
+  assert.equal(peakTiles,11);
 }
 
 function verifyPoison(plan, attacks, map) {
@@ -237,13 +309,14 @@ function verifyPersistentHits(plan, attacks, map, button, id) {
   assert.ok(!state.areas?.statuses.some(s=>s.key===key));
 }
 
-function verifyMageButton(plan, attacks, map, button) {
+function verifyMageButton(plan, attacks, map, button, summoned=false) {
   const player = {worldX:0,worldY:0};
   for (const facing of ['left','right']) {
     let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
     let state = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
     let sequence = 0;
     const body = createBodyActionState(1);
+    if (summoned) body.summon = {id:plan.summonBindings.summonId,serial:++body.castSerial};
     for (let count=0; count<=3; count++) {
       const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:(facing==='left'?-1:1)*(count ? 60 : 600),
         worldY:0,facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
@@ -253,6 +326,7 @@ function verifyMageButton(plan, attacks, map, button) {
       let selection = planPlayerAttack(state,view,body.activeCast,player,targets);
       const preparation = body.activeCast.body.prepare;
       if (preparation) assert.equal(selection,undefined);
+      else if (admission.skillId === '2301002') assert.deepEqual(selection.targets,[]); // No undead on this map.
       else assert.equal(selection.targets.length,count ? Math.min(view.mobs.length,attacks.skills[admission.skillId].maxTargets) : 0);
       const begin = beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection});
       assert.equal(begin.accepted,true);
@@ -419,6 +493,8 @@ function verifyPreset({plan, avatar}, base, map, field) {
   playerBodies(plan,avatar,plan.stamp);
   const visuals = prepareContactVisuals(avatar,plan);
   if (plan.teleport) verifyMageHits(plan, attacks, map);
+  if (plan.forms.normal.bindings.rightBumper===ICE_ARROW) verifyIceEffect(plan);
+  if (plan.forms.normal.bindings.north===PHOENIX) verifyPhoenix(attacks,map);
   if (plan.shadowPartner) verifyPartner(plan, attacks, map);
   if (plan.revealAttackId) verifyAssassinate(plan, attacks, map);
   const main = plan.specs[plan.forms.normal.bindings.leftBumper];
@@ -445,14 +521,14 @@ function verifyPreset({plan, avatar}, base, map, field) {
     if (plan.teleport) {
       for (const locomotion of ['jump','fall']) {
         const admission = admitSkill(createPresentationState(1),{plan,button,locomotion,facing:'right'});
-        assert.equal(admission.accepted,['12101006','12111006'].includes(id),id);
+        assert.equal(admission.accepted,['12101006','12111006','2301002'].includes(id),id);
       }
     }
     const runtime = createMapRuntime(map, createMapInstanceAllocator(), {skillSeed:1,
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
       attackRngState:createAttackRandomSequence(Array(64).fill(id==='4211006' ? 200 : 42))});
     const placement = map.placements[0];
-    const movement = createMovementState({worldX:placement.worldX-(attacks.skills[id]?.throwing ? 260 : id === '4201005' ? 50 : id === '5201002' ? 20 : 100),worldY:placement.worldY+1,
+    const movement = createMovementState({worldX:placement.worldX-(['3111004','3211004'].includes(id) ? 120 : attacks.skills[id]?.throwing ? 260 : id === '4201005' ? 50 : id === '5201002' ? 20 : 100),worldY:placement.worldY+1,
       facing:'right',segments:field.footholdCollisionPlan.segments});
     const source={x:placement.worldX,y:placement.worldY};
     const initialDrops=id==='4211006' ? spawnDrops(createDropField(),[],{source,
@@ -479,6 +555,40 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.ok(host.admit({button,action:'up'}));
         assert.equal(host.admit({button,action:'up'}),false);
         assert.equal(host.inspect().attack.state.grenades.length,1);
+      }
+      if (id === '3221001') {
+        assert.equal(host.inspect().body.activeCast.chargeMs,0);
+        const trial = host.prepareTicks(8,{heldButtons:[button]});
+        assert.throws(()=>trial.publish(()=>{throw Error('reject charge');}),/reject charge/);
+        assert.equal(host.inspect().body.activeCast.chargeMs,0);
+        // Let go before this map's first incoming knockback removes support.
+        for (let i=0;i<5;i++) host.prepareTicks(8,{heldButtons:[button]}).commit();
+        const held = host.inspect();
+        assert.equal(held.body.activeCast.chargeMs,800);
+        assert.equal(held.body.activeCast.body.action,'dash');
+        assert.ok(!held.attack.state.volleys);
+        assert.equal(host.admit({button,action:'up'}),true);
+        assert.equal(host.inspect().body.activeCast.serial,held.body.activeCast.serial);
+        assert.equal(host.inspect().body.activeCast.body.action,'shoot2');
+        assert.ok(host.inspect().attack.state.volleys.pending[0].locks.length <= 3);
+        assert.equal(host.admit({button,action:'up'}),false);
+      }
+      if (id === '3121004') {
+        const results = [];
+        for (let i=0;i<10;i++) {
+          const tick = host.prepareTicks(8,{heldButtons:i<6 ? [button] : []});
+          tick.commit();
+          for (const {outgoing} of tick.preparedBusiness) results.push(...outgoing.outcomes);
+          if (i===5) {
+            assert.ok(host.inspect().body.activeCast.channel);
+            assert.equal(host.inspect().attack.state.volleys.channel.pulse,8);
+          }
+        }
+        assert.equal(host.inspect().body.activeCast,null);
+        assert.ok(!host.inspect().attack.state.volleys);
+        assert.ok(results.length>=3);
+        assert.equal(new Set(results.map(r=>r.eventId)).size,results.length);
+        continue;
       }
       if (id === plan.shadowPartner?.id) {
         assert.equal(host.inspect().body.partner.remainingMs,180000);
@@ -603,7 +713,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
         host.prepareTicks(1).commit();
         const cancelled = host.inspect();
         assert.equal(cancelled.attack.state.companion.action,'die');
-        assert.equal(cancelled.body.activeCast.skillId,'2211003');
+        assert.equal(cancelled.body.activeCast.skillId,plan.summonBindings?.leftBumper ?? plan.forms.normal.bindings.leftBumper);
         for (let i=0;i<10;i++) host.prepareTicks(8).commit();
         assert.ok(!host.inspect().attack.state.companion);
         continue;
@@ -695,10 +805,11 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.deepEqual(outcomes.map(o=>o.targetInstanceId),[aim.key]);
         assert.ok(aim.aim.point.x >= aim.aim.box.left && aim.aim.point.x <= aim.aim.box.right);
       }
-      assert.ok(outcomes.length, id);
+      if (id === '2301002') assert.deepEqual(outcomes,[]);
+      else assert.ok(outcomes.length, id);
       assert.equal(attack.state.cast, null);
       assert.ok(!attack.state.projectile);
-      if (id === '2211002') assert.ok(runtime.mobs.some(m=>m.combat.freezeMs > 0));
+      if (id === '2211002' || id === '3211003') assert.ok(runtime.mobs.some(m=>m.combat.freezeMs > 0));
       const targets = new Set(outcomes.map(o=>o.targetInstanceId));
       assert.equal(outcomes.length,targets.size * attacks.skills[id].lines);
       if (id === '5201004') assert.ok(runtime.mobs.some(m=>m.combat.stunMs > 0));

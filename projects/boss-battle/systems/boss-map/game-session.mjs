@@ -10,7 +10,7 @@ import {wrapSceneWithViewportFrame, logicalViewportFromScreen, logicalViewportFr
 import {DEFAULT_VIEWPORT_RANGE, resolveViewportFrame} from '../../../../src/presentation/components/ms-viewport/src/layout.mjs';
 import {entrance, prepareTravel, prepareMarketChange, prepareStartup} from './travel.mjs';
 import {createBossPlayer} from './skill/player.mjs';
-import {sceneAudio, skillClips} from './audio.mjs';
+import {chargeSound, sceneAudio, skillClips} from './audio.mjs';
 import {preloadRoots, preloadPatches, matchesPreload, PRELOAD_CHANNEL} from '../../presentation/core-preload.mjs';
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../../presentation/boss-hud.mjs';
 import {CHANNEL, MARKET, createSettings} from '../game-settings/settings.mjs';
@@ -68,15 +68,27 @@ export async function createBossWorld(scope, session) {
     try { work(); } catch (error) { fatal(error); }
   }
   const input = createMapInput();
+  let cancelCharge = false;
   const replies = new Map();
   const notify = work => {
     try { work(); } catch (error) { console.warn('Boss Battle notification failed',error); }
   };
+  function interruptCharge() {
+    cancelCharge = Boolean(host?.state.skills?.activeCast?.chargeMs !== undefined || input.presses.includes('east'));
+    const stop = chargeSound(field,host?.state.skills,true);
+    if (stop) notify(()=>domain.emit(stop));
+  }
+  function projectStatus() {
+    const {skills} = host.state;
+    status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, skills.partner?.remainingMs ?? skills.pickpocketMs,
+      {phoenix:skills.summon?.id==='3221005',chargeMs:skills.activeCast?.chargeMs});
+  }
   const project = ticks => {
     const previousMusic = host.state.boss?.musicIntent;
     const readyAction = field.boss?.event.parallel ? replies : replies.values().next().value;
     const state = host.publish({ticks, held: input.held, presses: input.presses,
       northReleased: input.northReleased, northPending: input.northPending, northCancelled: input.northCancelled,
+      eastReleased: input.eastReleased, cancelCharge,
       jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
       const hud = bossHudPatch(field, host.state.boss, boss);
       if (hud) nodes.push(hud);
@@ -86,6 +98,7 @@ export async function createBossWorld(scope, session) {
       nodes.push(...preloadPatches(field,host.state.boss,boss));
       publishSceneChanges(domain, {nodes, edits});
     }, sound => notify(()=>domain.emit(sound)));
+    if (ticks) cancelCharge = false;
     // Consume only after publication. Zero-tick and paused scenes keep their replies.
     if (ticks && field.boss?.event.parallel && replies.size) {
       for (const token of replies.keys()) {
@@ -174,7 +187,8 @@ export async function createBossWorld(scope, session) {
       replies.clear();
       field = next.field;
       host = next.host;
-      status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, host.state.skills.partner?.remainingMs ?? host.state.skills.pickpocketMs);
+      cancelCharge = false;
+      projectStatus();
       settings.arrived(field.mapId);
       previous.close();
     } catch (error) {
@@ -197,6 +211,7 @@ export async function createBossWorld(scope, session) {
       if (source.subsystemKey !== 'boss-map' || source.targetKey !== 'settings-launcher') return;
       if (name === 'settings.loaded' && !settings) restored.resolve(data.values);
       if (name === 'settings.open' && acceptsInput()) input.open();
+      if (name === 'settings.cancelCharge') interruptCharge();
     });
   }
 
@@ -291,6 +306,7 @@ export async function createBossWorld(scope, session) {
           !(field.skillSet?.teleport && (input.held.includes('east') || input.presses.includes('east')))) {
         const portal = entrance(field, host.state.movement, input.portal);
         if (portal) {
+          interruptCharge();
           input.clear();
           void travel(portal).catch(fatal);
           return;
@@ -299,8 +315,8 @@ export async function createBossWorld(scope, session) {
       const drain = planSchedulerDrain(elapsed, accumulator);
       if (drain.ticksToRun) {
         project(drain.ticksToRun);
-        status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, host.state.skills.partner?.remainingMs ?? host.state.skills.pickpocketMs);
-        input.consume();
+        projectStatus();
+        input.consume(host.state.skills);
       }
       accumulator = drain.nextAccumulatorMs;
     }), 4);
@@ -313,6 +329,7 @@ export async function createBossWorld(scope, session) {
     controls = null;
     menuEvents?.close();
     menuEvents = null;
+    interruptCharge();
     input.pause();
   }
 

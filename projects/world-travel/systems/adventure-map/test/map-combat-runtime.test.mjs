@@ -1241,7 +1241,11 @@ test('Ice Strike refreshes only freeze and preserves a separate stun deadline an
   assert.deepEqual(mobPosition(runtime.plan,mob),start);
   step(1);
   assert.equal(mob.combat.freezeMs,undefined);
+  apply({freezeMs:3000});
+  step(10);
   apply({freezeMs:2000});
+  assert.equal(mob.combat.freezeMs,2800);
+  assert.throws(()=>apply({freezeMs:3020}),/number outside contract range/);
   apply({action:'die1',terminal:true,clearTargetEffects:true});
   assert.equal(mob.combat.freezeMs,undefined);
   assert.equal(mob.combat.life,'dying');

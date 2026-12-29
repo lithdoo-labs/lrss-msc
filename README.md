@@ -23,7 +23,7 @@ World Travel 的[离线地图导航](docs/architecture/world-map.md)支持十字
 - `src/simulation/`（保留 `lrss/index.mjs` 与 `lrss/index.d.ts`）提供公开 Host/类型、定义与双 Registry、Handler/Avatar/Actor、Map/Slot、持续执行、业务候选与交接协调，以及原运动内核。
 - `src/presentation/` 包含七个组件、浏览器脚本、共享资源服务、渲染准备和地图投影。组件直接从 `src/presentation/components/` 加载，两个产品仍按各自的清单顺序打包浏览器脚本。
 - `src/content/` 将[浏览器可用的地图数据与校验](src/content/index.mjs)和 [Node 文件读取与摘要计算](src/content/node.mjs)分开。地图解析和排序位于 `src/content/map/`，由[离线装配入口](src/presentation/projection/map-adapter/build.node.mjs)连接布局和投影。旧地图适配器保留转导出。
-- [共享角色预设](projects/shared/avatar-presets/)供两个产品在构建时装配装备、技能和面板预览。运行时复用[配置面板](src/presentation/settings/)。两款游戏均可在自由市场的「角色配置」中选择[侠盗](docs/architecture/chief-bandit-plan.md)、[船长](docs/architecture/captain-plan.md)等八个职业。
+- [共享角色预设](projects/shared/avatar-presets/)供两个产品在构建时装配装备、技能和面板预览。运行时复用[配置面板](src/presentation/settings/)。两款游戏均可在自由市场的「角色配置」中选择[侠盗](docs/architecture/chief-bandit-plan.md)、[船长](docs/architecture/captain-plan.md)、[主教](docs/architecture/bishop-research.md)、[神射手](docs/architecture/archer-research.md)、[箭神](docs/architecture/crossbow-research.md)等 11 个职业。
 - `projects/world-travel/` 保留游戏入口、内容和规则。[地图子系统](projects/world-travel/systems/adventure-map/)按宿主、传送、地图、角色、战斗、NPC、表现与离线处理分组。旧文件位置见 [M6 路径对照](docs/architecture/m6-world-travel.md)。
 - `projects/boss-battle/`：[Boss Battle](projects/boss-battle/README.md) 从自由市场一层四扇门往返飞船甲板、扎昆祭台、时间塔本源和皮亚奴斯洞穴。
 - `frameworks/loom-realm/` 是两款产品使用的固定版本子模块。首次检出请先执行 `git submodule update --init --recursive`。
@@ -47,7 +47,11 @@ npm run dev -- --port 4174
 
 ## 验证
 
-法师技能日常修改从 `npm run test:mage` 开始。按[技能测试计划](docs/acceptance/skill-test-plan.md)选择受影响的产品、画面或真机场景。下列仓库级命令供按需选用。
+[神射手](docs/architecture/archer-research.md)在两款游戏中用 LB / Q 放箭雨，RB / E 放箭扫射，North / V 放飞龙冲击波，按住 East / X 持续发射暴风箭雨。用 `npm run test:archer` 复核选敌、弹道和长按时序。
+
+[箭神](docs/architecture/crossbow-research.md)用 LB / Q 放升龙弩，RB / E 放寒冰箭，North / V 召唤或收回冰凤凰，按住 East / X 蓄力，松开射出穿透箭。蓄力只增加穿透目标上限。用 `npm run test:marksman` 复核四招、召唤和双产品输入。
+
+[主教技能与强化圣龙开关](docs/architecture/bishop-research.md)在两款游戏中共用同一套操作。法师技能日常修改从 `npm run test:mage` 开始。按[技能测试计划](docs/acceptance/skill-test-plan.md)选择受影响的产品、画面或真机场景。下列仓库级命令供按需选用。
 
 [兼容路径和命令对照](docs/architecture/m8-cleanup.md)记录旧命令的替代入口及保留的公开合同。
 

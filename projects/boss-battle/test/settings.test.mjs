@@ -66,6 +66,53 @@ test('resume filters inherited movement, portal, skill and Start until a fresh e
   assert.equal(input.portal.button, 'up');
 });
 
+test('Marksman ignores inherited East releases after a pause, rejected cast or map transition', () => {
+  const input = createMapInput();
+  const down = () => {
+    input.state(['east'],true);
+    input.press({button:'east',action:'down'},true,true);
+  };
+  const up = () => {
+    input.state([],true);
+    input.press({button:'east',action:'up'},true,true);
+  };
+  const skills = {activeCast:{chargeMs:20}};
+  down();
+  input.consume(skills);
+  up();
+  assert.ok(input.eastReleased);
+  input.consume({activeCast:null});
+  for (const interrupt of [()=>input.pause(), ()=>input.clear(), ()=>input.consume({activeCast:{}})]) {
+    down();
+    input.consume(skills);
+    interrupt();
+    up();
+    down();
+    assert.equal(input.eastReleased,false);
+    up();
+    assert.ok(input.eastReleased);
+    input.consume({activeCast:null});
+  }
+});
+
+test('a lost North release cannot discard a summon or disarm a committed East charge', () => {
+  for (const summon of ['2121005','2321003','3221005']) {
+    const input = createMapInput();
+    input.state(['north','east'],true);
+    input.press({button:'north',action:'down'},true,summon);
+    input.state(['east'],true);
+    input.state(['east'],true);
+    assert.equal(input.northCancelled,true);
+    assert.deepEqual(input.presses,['north']);
+    input.consume(summon==='3221005' ? {activeCast:{chargeMs:180}} : {});
+    input.state([],true);
+    input.press({button:'east',action:'up'},true,true);
+    assert.equal(input.eastReleased,summon==='3221005');
+    assert.equal(input.northCancelled,false);
+    assert.equal(input.northReleased,false);
+  }
+});
+
 const ship = '200090010', altar = '280030000';
 const defaults = {zakum: [], zakumHpDivisor: 500, balrogCount: 2};
 

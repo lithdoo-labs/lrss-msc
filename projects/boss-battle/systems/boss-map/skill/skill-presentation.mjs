@@ -1,6 +1,7 @@
 import {PARTNER_LAYER,partnerFrame} from '../../../../../src/simulation/skills/shadow-partner.mjs';
+import {chargeFrames, isCrossbowAttack, PHOENIX, phoenixTiles, PIERCE} from '../../../../../src/simulation/skills/crossbow.mjs';
 import {throwHit, throwAnchor} from '../../../../../src/simulation/skills/throwing.mjs';
-import {SAVAGE_BLOW, lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {bishopImpactDelay, SAVAGE_BLOW, lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {GRENADE} from '../../../../../src/simulation/skills/captain.mjs';
 import {impactAnchor, effectInstance, castPlacement, visibleAge} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {summonFrame} from '../../../../../src/presentation/projection/player-summon.mjs';
@@ -13,8 +14,9 @@ import {effectOpacity} from '../../../../../src/presentation/components/ms-skill
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 
 export function hitEffects(state, set, request, boss) {
-  const id = 'hit' + (request.melee ? '4111005' : request.id);
-  if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone && !set.definitions[request.id].summon)) return state;
+  const claw = request.melee && !isCrossbowAttack(request.id) && set.definitions[request.id].throwing?.weapon !== 'bow';
+  const id = 'hit' + (claw ? '4111005' : request.id);
+  if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && !request.throwing && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone && !set.definitions[request.id].summon)) return state;
   const endMs = Math.max(...set.tracks.filter(t => t.id === id).map(t => t.endMs));
   const effects = [...state.effects];
   for (const target of request.targets) {
@@ -22,17 +24,22 @@ export function hitEffects(state, set, request, boss) {
     const mob = boss.mobs.find(m => m.key === target.key);
     if (!mob || (target.spawnedAt !== undefined && mob.spawnedAt !== target.spawnedAt) ||
         (mob.capabilities && !mob.body && !target.anchor)) continue;
-    const impact = {id, lane:target.targetIndex, facing:request.facing, elapsedMs:0, endMs,
+    const impact = {id, lane:target.targetIndex, facing:request.facing,
+      elapsedMs:-bishopImpactDelay(request.id,target.targetIndex) || 0, endMs,
       target:mob.key, spawnedAt:mob.spawnedAt};
-    if (request.throwing) {
+    if (request.id === PHOENIX) {
+      const variant = target.targetIndex ? 1 : 0;
+      effects.push({...impact, variant, lane:target.targetIndex-variant});
+    } else if (request.throwing) {
       const baseCount = request.baseCount ?? request.lines;
       target.damage.forEach((amount,line) => {
         if (!(amount>0)) return;
         const elapsedMs = -line*lineIntervalMs(request.id);
         // Even a jump can advance the cast serial. Allocate by actual overlapping
         // lifetimes so two volleys cannot replace one another's pending flashes.
+        if (request.id === PIERCE) impact.variant = target.targetIndex;
         let lane = 0;
-        while (effects.some(e=>e.id===id && e.lane===lane && Math.abs(e.elapsedMs-elapsedMs)<endMs)) lane++;
+        while (effects.some(e=>e.id===id && e.variant===impact.variant && e.lane===lane && Math.abs(e.elapsedMs-elapsedMs)<endMs)) lane++;
         effects.push({...impact,elapsedMs,lane,anchor:target.anchor,throwPoint:throwHit(target.impact,line,baseCount)});
       });
     } else if (request.id === GRENADE || request.id === '5201004') {
@@ -54,6 +61,11 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
   const areas = state.areas ? areaEffects(state.areas) : [];
   const byLane = new Map();
   for (const row of areas) byLane.set(row.id + ':' + row.lane, row);
+  // Project each active particle once even with dozens of independent static hosts.
+  const missiles = new Map();
+  for (const shot of state.volleys?.shots ?? []) missiles.set((shot.phase ?? 'ball') + shot.id + ':' + shot.index,shot);
+  for (const shot of chargeFrames(state.activeCast,movement)) missiles.set(shot.phase + shot.id + ':' + shot.index,shot);
+  for (const tile of phoenixTiles(state.companion)) missiles.set(tile.phase + ':' + tile.index,tile);
   const mobs = new Map(boss?.mobs?.map(m=>[m.key,m]));
   const stunned = boss?.mobs?.filter(m => m.hp > 0 && m.assaultAt !== undefined && m.stunnedUntil > boss.time);
   // Keep indices aligned with the fixed host table, but do not allocate
@@ -68,13 +80,15 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
       return add({key,attrs:{set:{visible:'true',facing:shadow.facing,opacity:shadow.opacity,...shadow.timing,
         'world-x':String(shadow.origin.worldX),'world-y':String(shadow.origin.worldY)}}});
     }
-    const shot = track.id === 'ball'+GRENADE ? state.grenades?.[track.lane] :
-      state.volleys?.shots.find(s => track.id === 'ball' + s.id && s.index === track.lane);
-    if (shot || (state.projectile && track.id === 'ball' + state.projectile.id)) {
-      const {worldX, worldY, facing, elapsedMs} = projectileFrame(shot ?? state.projectile, track.endMs);
+    const star = track.id === 'ball'+GRENADE ? state.grenades?.[track.lane] : missiles.get(track.id + ':' + track.lane);
+    if (star || (state.projectile && track.id === 'ball' + state.projectile.id)) {
+      const frame = projectileFrame(star ?? state.projectile, track.endMs);
+      const {worldX, worldY, facing} = frame;
+      const elapsedMs = star?.id === PIERCE && !star.phase ? Math.min(track.endMs-1,star.elapsedMs) : frame.elapsedMs;
       const {frameIndex} = seekClipPresentation(data.clip, elapsedMs);
+      const opacity = track.alpha ? effectOpacity(data.clip,track.alpha,elapsedMs) : 255;
       return add({key, attrs:{set:{visible:'true', facing, 'world-x':String(worldX), 'world-y':String(worldY),
-        'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
+        'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:String(opacity)}}});
     }
     const area = areas.length && track.lane !== undefined && byLane.get(track.id + ':' + track.lane);
     const status = (track.id === 'mob4211002' || track.id === 'mob5201004') && stunned?.[track.lane];
@@ -100,7 +114,7 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
       const current = mobs.get(active.target);
       const mob = active.anchor && (!current?.hp || current.retired || current.spawnedAt!==active.spawnedAt || !current.body)
         ? {...active.anchor,spawnedAt:active.spawnedAt} : current;
-      if (!mob?.body || (track.variant !== undefined && !mob.hp) || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
+      if (!mob?.body || (track.variant !== undefined && !mob.hp && !active.anchor) || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
       if (active.throwPoint) {
         ({worldX,worldY} = throwAnchor(active.throwPoint,mob.worldX,mob.worldY,mob.body));
       } else {

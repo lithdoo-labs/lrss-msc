@@ -43,6 +43,21 @@ test('combat filters misses and contact, replaces simultaneous damage with death
   assert.deepEqual(sent,batch);
 });
 
+test('Travel plays each phoenix attack once, independently of simultaneous crossbow sounds', () => {
+  const sounds=prepareAudio({...plan,skills:{3221005:'a',cBowAttack:'a',hit3211004:'b',hit3221005:'b'}},field(1),7);
+  const companion={id:'3221005',serial:8,action:'attack1',round:1,elapsedMs:0};
+  const runtime={mobs:[]},batch=[];
+  collectSounds(batch,sounds,runtime,{}, {companion,volleys:{cues:[{clip:'cBowAttack',serial:9}]}});
+  collectSounds(batch,sounds,runtime,{}, {companion:{...companion,elapsedMs:20}});
+  const outcomes=['3211004','3211004','3221005','3221005'].map((skillId,i)=>({
+    castSerial:i<2 ? 9 : 8,nodeIndex:0,eventId:'7:'+i,skillId,kind:'damage',amount:42,targetInstanceId:String(i%2),
+  }));
+  collectSounds(batch,sounds,runtime,{}, {outgoing:{outcomes}});
+  collectSounds(batch,sounds,runtime,{}, {companion:{...companion,round:2}});
+  assert.deepEqual(batch.map(c=>c.data.clip),['3221005','cBowAttack','hit3211004','hit3221005','3221005']);
+  assert.equal(new Set(batch.map(c=>c.data.eventId)).size,5);
+});
+
 test('Savage Blow sounds on each positive line at age zero, with no extra mob Damage', () => {
   const sound = prepareAudio({...plan,skills:{4201005:'a',hit4201005:'b'}},field(1),7);
   const listener = {worldX:0,worldY:0};

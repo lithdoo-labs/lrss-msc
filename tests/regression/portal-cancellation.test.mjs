@@ -7,6 +7,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {Handler} from '../../src/simulation/orchestration/handler.mjs';
 import {resumeFieldAttack} from '../../projects/world-travel/systems/adventure-map/combat/player/player-attack-runtime.mjs';
+import {cancelCharge} from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
 import {root,baselineCommit} from '../helpers/baseline-map-runtime.mjs';
 const path='projects/world-travel/systems/adventure-map/subsystem.mjs';
 const original=execFileSync('git',['show',`${baselineCommit}:${path}`],{cwd:root,encoding:'utf8'});
@@ -31,6 +32,8 @@ function run(reference,{legacy=false,fail,presentation={}}={}){
   const deps={presentation,sound:undefined,sceneRoots:(tree,binding)=>[{tree,binding}],transition:{data:null},lrss,contactRuntime:contact,nextCombatContext:c=>({...c,contextRevision:1}),sceneGate:{binding:{epoch:1}},portalIndex:{mapId:'source'},
     cancelPlayerAttackRuntime:(owner,options)=>{hit('cancel',owner,options);return {feedback:{id:'cancelled'},ticket:{runtime:{id:'cancel-draft'},
       assertCurrent(){hit('assert-cancel');},commit(){hit('install-cancel');}}};},
+    // Legacy traces have no charged action. Still exercise the real no-op.
+    cancelPierce:()=>assert.equal(cancelCharge({activeCast:null}),false),
     resumeFieldAttack,
     // Match the host's default options when the legacy path omits the argument.
     stagePresentation(field,incoming,camera,feedback,runtime,ordinary,options={}){hit('stage',field,incoming,camera,feedback,runtime,ordinary??null,options);

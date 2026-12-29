@@ -1,3 +1,6 @@
+import {checkArcherButtons} from '../../shared/avatar-presets/archer-browser.mjs';
+import {checkMarksmanButtons} from '../../shared/avatar-presets/marksman-browser.mjs';
+import {checkBishopButtons} from '../../shared/avatar-presets/bishop-browser.mjs';
 import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {travelControls} from './travel-controls.mjs';
@@ -10,7 +13,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips eight roles only in the market and restores offline', {timeout: 540000}, async t => {
+test('installed Travel pauses for Start, equips eleven roles only in the market and restores offline', {timeout: 540000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -151,7 +154,18 @@ test('installed Travel pauses for Start, equips eight roles only in the market a
     await page.waitForFunction(() => Number(document.querySelector('ms-avatar').parentElement.getAttribute('world-x')) >= 514);
   } finally { await page.keyboard.up('ArrowRight'); }
   await page.keyboard.press('ArrowUp', {delay: 40});
-  await ready('200000000');
+  try {
+    await ready('200000000');
+  } catch (cause) {
+    const portal = await page.evaluate(() => {
+      const frame = document.querySelector('ms-viewport-frame')?.diagnostics();
+      const actor = document.querySelector('ms-avatar,ms-morph')?.parentElement;
+      return {map:document.querySelector('ms-scene-view')?._data?.mapId,
+        x:actor?.getAttribute('world-x'), y:actor?.getAttribute('world-y'),
+        state:frame?.presentation?.state, transition:frame?.transition?.phase};
+    });
+    throw new Error(`Market exit failed: ${JSON.stringify({portal,errors})}`, {cause});
+  }
   await action('stand2');
   await enterForm(50);
   await panel.locator('section').first().locator('.next').click();
@@ -195,7 +209,7 @@ test('installed Travel pauses for Start, equips eight roles only in the market a
   await close();
   // Visit every pair of roles in both directions.
   const ids = settings.fields[0].options.map(o => o.value);
-  assert.equal(ids.length, 8);
+  assert.equal(ids.length, 11);
   const visits = new Map();
   let last = 0;
   const poses = {'ice-lightning':'magic1','fire-poison':'magic3','blaze-wizard':'magic5'};
@@ -213,7 +227,7 @@ test('installed Travel pauses for Start, equips eight roles only in the market a
       },(index-last+ids.length)%ids.length);
       last = index;
       assert.equal((await state()).values.loadout,id);
-      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : id==='captain' ? 6 : 4);
+      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : ['captain','bishop'].includes(id) ? 6 : 4);
       if (id==='chief-bandit' || id==='night-lord') {
         const east = await panel.locator('.skill').last().getAttribute('title');
         assert.equal(east,id==='chief-bandit' ? 'E · 隐身术 Lv.20 → 暗杀 Lv.30' : 'E · 隐身术 Lv.20');
@@ -221,11 +235,15 @@ test('installed Travel pauses for Start, equips eight roles only in the market a
       try {
         await close();
         await ready(market);
-        await action(id==='dragon-knight'?'stand2':'stand1');
+        await action(id==='dragon-knight' || id==='marksman' ?'stand2':'stand1');
       } catch (cause) {
         throw new Error(`Failed to resume ${id} on visit ${visit}. ${errors.join(' ')}`,{cause});
       }
-      if (visit===1 && id==='night-lord') await checkNightLordButtons(page,button,action);
+      if (visit===1 && id==='marksman') await checkMarksmanButtons(page,button,action,resolve(sourceRoot,'.work/settings'));
+      if (visit===1 && id==='archer') await checkArcherButtons(page,button,action,resolve(sourceRoot,'.work/settings'));
+      if (visit===1 && id==='bishop') await checkBishopButtons(page,button,action,resolve(sourceRoot,'.work/settings'));
+      // The three crossbow releases complete one rotation of this map's ranged poses.
+      if (visit===1 && id==='night-lord') await checkNightLordButtons(page,button,action,'swingO2');
       if (visit===1 && id==='chief-bandit') await checkBanditButtons(page,button,action);
       if (visit===1 && id==='captain') {
         const pose = name => page.waitForFunction(name => document.querySelector('ms-morph')?.getAttribute('action') === name,

@@ -1,0 +1,654 @@
+{
+  "openms": {
+    "reach": [
+      300,
+      315,
+      330,
+      345,
+      360,
+      375,
+      390,
+      405,
+      420
+    ],
+    "prepared": {
+      "3111004": {
+        "kind": "ranged",
+        "action": "shoot1",
+        "projectile": false,
+        "ammunition": true,
+        "costIfAmmoHook": 1,
+        "area": true,
+        "box": {
+          "active": true,
+          "left": -210,
+          "top": -100,
+          "right": 210,
+          "bottom": 100
+        },
+        "admission": {
+          "ground": null,
+          "air": null,
+          "swim": null,
+          "ladder": "Cannot attack while climbing"
+        },
+        "lines": 1,
+        "percent": 160,
+        "numberOffsets": [
+          0
+        ]
+      },
+      "3111006": {
+        "kind": "ranged",
+        "action": "shoot1",
+        "projectile": true,
+        "ammunition": true,
+        "costIfAmmoHook": 4,
+        "area": false,
+        "box": {
+          "active": true,
+          "left": 0,
+          "top": -28,
+          "right": 420,
+          "bottom": -27
+        },
+        "admission": {
+          "ground": null,
+          "air": null,
+          "swim": null,
+          "ladder": "Cannot attack while climbing"
+        },
+        "lines": 4,
+        "percent": 100,
+        "numberOffsets": [
+          0,
+          60,
+          120,
+          180
+        ]
+      },
+      "3121003": {
+        "kind": "ranged",
+        "action": "shoot1",
+        "projectile": true,
+        "ammunition": true,
+        "costIfAmmoHook": 1,
+        "area": false,
+        "box": {
+          "active": true,
+          "left": 0,
+          "top": -28,
+          "right": 440,
+          "bottom": -27
+        },
+        "admission": {
+          "ground": null,
+          "air": null,
+          "swim": null,
+          "ladder": "Cannot attack while climbing"
+        },
+        "lines": 1,
+        "percent": 100,
+        "numberOffsets": [
+          0
+        ]
+      },
+      "3121004": {
+        "kind": "continuous",
+        "action": "shoot1",
+        "projectile": true,
+        "ammunition": true,
+        "costIfAmmoHook": 1,
+        "area": false,
+        "box": {
+          "active": true,
+          "left": 0,
+          "top": -28,
+          "right": 420,
+          "bottom": -27
+        },
+        "admission": {
+          "ground": null,
+          "air": null,
+          "swim": null,
+          "ladder": "Cannot attack while climbing"
+        },
+        "lines": 1,
+        "percent": 100,
+        "numberOffsets": [
+          0
+        ]
+      }
+    },
+    "timing": [
+      {
+        "speed": 6,
+        "duration": 800,
+        "release": 450,
+        "firstTick": 460,
+        "endTick": 800,
+        "inferredRain": 850,
+        "rainTick": 860
+      },
+      {
+        "speed": 5,
+        "duration": 749,
+        "release": 421,
+        "firstTick": 440,
+        "endTick": 760,
+        "inferredRain": 821,
+        "rainTick": 840
+      },
+      {
+        "speed": 4,
+        "duration": 699,
+        "release": 393,
+        "firstTick": 400,
+        "endTick": 700,
+        "inferredRain": 793,
+        "rainTick": 800
+      }
+    ],
+    "packed": [
+      [
+        "m0",
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5"
+      ],
+      [
+        "m0"
+      ],
+      [
+        "m0",
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5"
+      ],
+      [
+        "m0"
+      ]
+    ],
+    "grouped": [
+      {
+        "id": 3111004,
+        "selected": [
+          "x0",
+          "x29",
+          "x30",
+          "x64",
+          "x65",
+          "nearHigh"
+        ]
+      },
+      {
+        "id": 3111006,
+        "selected": [
+          "x65"
+        ]
+      },
+      {
+        "id": 3121003,
+        "selected": [
+          "x65",
+          "nearTop",
+          "maxRain",
+          "afterRain",
+          "above",
+          "farTop"
+        ]
+      },
+      {
+        "id": 3121004,
+        "selected": [
+          "x65"
+        ]
+      }
+    ],
+    "volley": {
+      "start": [
+        65,
+        -28
+      ],
+      "end": [
+        260,
+        -28
+      ],
+      "duration": 292,
+      "traces": [
+        {
+          "path": "ball",
+          "delay": 0,
+          "spread": -21,
+          "duration": 292
+        },
+        {
+          "path": "ball",
+          "delay": 0,
+          "spread": -7,
+          "duration": 292
+        },
+        {
+          "path": "ball",
+          "delay": 0,
+          "spread": 7,
+          "duration": 292
+        },
+        {
+          "path": "ball",
+          "delay": 0,
+          "spread": 21,
+          "duration": 292
+        }
+      ]
+    },
+    "holds": [
+      {
+        "step": 20,
+        "len": 100,
+        "end": "release",
+        "checks": 0,
+        "shots": [],
+        "published": [],
+        "phases": [
+          [
+            0,
+            "prepare",
+            null
+          ],
+          [
+            0,
+            "keydown",
+            true
+          ],
+          [
+            100,
+            "keydownend",
+            null
+          ]
+        ],
+        "calls": [
+          "KeyDown"
+        ],
+        "exitPhase": "idle"
+      },
+      {
+        "step": 20,
+        "len": 1000,
+        "end": "release",
+        "checks": 8,
+        "shots": [
+          120,
+          240,
+          360,
+          480,
+          600,
+          720,
+          840,
+          960
+        ],
+        "published": [
+          120
+        ],
+        "phases": [
+          [
+            0,
+            "prepare",
+            null
+          ],
+          [
+            0,
+            "keydown",
+            true
+          ],
+          [
+            1000,
+            "keydownend",
+            null
+          ]
+        ],
+        "calls": [
+          "KeyDown"
+        ],
+        "exitPhase": "idle"
+      },
+      {
+        "step": 30,
+        "len": 600,
+        "end": "release",
+        "checks": 5,
+        "shots": [
+          120,
+          240,
+          360,
+          480,
+          600
+        ],
+        "published": [
+          120
+        ],
+        "phases": [
+          [
+            0,
+            "prepare",
+            null
+          ],
+          [
+            0,
+            "keydown",
+            true
+          ],
+          [
+            600,
+            "keydownend",
+            null
+          ]
+        ],
+        "calls": [
+          "KeyDown"
+        ],
+        "exitPhase": "idle"
+      },
+      {
+        "step": 16,
+        "len": 480,
+        "end": "release",
+        "checks": 4,
+        "shots": [
+          112,
+          224,
+          336,
+          448
+        ],
+        "published": [
+          112
+        ],
+        "phases": [
+          [
+            0,
+            "prepare",
+            null
+          ],
+          [
+            0,
+            "keydown",
+            true
+          ],
+          [
+            480,
+            "keydownend",
+            null
+          ]
+        ],
+        "calls": [
+          "KeyDown"
+        ],
+        "exitPhase": "idle"
+      },
+      {
+        "step": 20,
+        "len": 320,
+        "end": "ladder",
+        "checks": 2,
+        "shots": [
+          120,
+          240
+        ],
+        "published": [
+          120
+        ],
+        "phases": [
+          [
+            0,
+            "prepare",
+            null
+          ],
+          [
+            0,
+            "keydown",
+            true
+          ]
+        ],
+        "calls": [
+          "KeyDown"
+        ],
+        "exitPhase": "idle"
+      },
+      {
+        "step": 20,
+        "len": 320,
+        "end": "death",
+        "checks": 2,
+        "shots": [
+          120,
+          240
+        ],
+        "published": [
+          120
+        ],
+        "phases": [
+          [
+            0,
+            "prepare",
+            null
+          ],
+          [
+            0,
+            "keydown",
+            true
+          ]
+        ],
+        "calls": [
+          "KeyDown"
+        ],
+        "exitPhase": "idle"
+      },
+      {
+        "step": 20,
+        "len": 420,
+        "end": "cost",
+        "checks": 3,
+        "shots": [
+          120,
+          240
+        ],
+        "published": [
+          120
+        ],
+        "phases": [
+          [
+            0,
+            "prepare",
+            null
+          ],
+          [
+            0,
+            "keydown",
+            true
+          ]
+        ],
+        "calls": [
+          "KeyDown"
+        ],
+        "exitPhase": "idle"
+      }
+    ]
+  },
+  "existingDeck": {
+    "raw": 401530,
+    "rush": 401528,
+    "pulse": 401528
+  },
+  "existingReceiver": {
+    "flags": [
+      {
+        "templateId": "6130104",
+        "receiverBoss": false,
+        "wzBoss": false
+      },
+      {
+        "templateId": "6230101",
+        "receiverBoss": false,
+        "wzBoss": false
+      },
+      {
+        "templateId": "6300003",
+        "receiverBoss": false,
+        "wzBoss": false
+      },
+      {
+        "templateId": "6400003",
+        "receiverBoss": false,
+        "wzBoss": false
+      },
+      {
+        "templateId": "6400004",
+        "receiverBoss": false,
+        "wzBoss": true
+      },
+      {
+        "templateId": "6300004",
+        "receiverBoss": false,
+        "wzBoss": true
+      }
+    ],
+    "physicalAgainst": {
+      "140": false,
+      "141": true
+    },
+    "rush": [
+      {
+        "key": "test",
+        "spawnedAt": 1,
+        "damage": [
+          1
+        ],
+        "hit": true,
+        "pushX": 180,
+        "targetIndex": 0
+      },
+      {
+        "key": "boss",
+        "spawnedAt": 1,
+        "damage": [
+          1
+        ],
+        "hit": true,
+        "pushX": 0,
+        "targetIndex": 1
+      },
+      {
+        "key": "still",
+        "spawnedAt": 1,
+        "damage": [
+          1
+        ],
+        "hit": true,
+        "pushX": 0,
+        "targetIndex": 2
+      }
+    ],
+    "pulse": [
+      {
+        "key": "test",
+        "spawnedAt": 1,
+        "damage": [
+          1
+        ],
+        "hit": true,
+        "pushX": 183,
+        "targetIndex": 0
+      },
+      {
+        "key": "boss",
+        "spawnedAt": 1,
+        "damage": [
+          1
+        ],
+        "hit": true,
+        "pushX": 0,
+        "targetIndex": 1
+      },
+      {
+        "key": "still",
+        "spawnedAt": 1,
+        "damage": [
+          1
+        ],
+        "hit": true,
+        "pushX": 0,
+        "targetIndex": 2
+      }
+    ],
+    "expiredLocks": 0,
+    "miss": [
+      0,
+      0,
+      0
+    ]
+  },
+  "candidate": {
+    "distance": 30,
+    "salvo": [
+      {
+        "index": 0,
+        "launch": 450,
+        "spread": -21,
+        "due": 795,
+        "stepDue": 800
+      },
+      {
+        "index": 1,
+        "launch": 510,
+        "spread": -7,
+        "due": 855,
+        "stepDue": 860
+      },
+      {
+        "index": 2,
+        "launch": 570,
+        "spread": 7,
+        "due": 915,
+        "stepDue": 920
+      },
+      {
+        "index": 3,
+        "launch": 630,
+        "spread": 21,
+        "due": 975,
+        "stepDue": 980
+      }
+    ],
+    "onTick510WithUnchangedThrowing": {
+      "oldCues": [
+        "clawAttack",
+        "clawAttack2"
+      ],
+      "arrows": 1
+    },
+    "immediatePulseAtBoundary": {
+      "due": 0,
+      "impacts": 0
+    },
+    "projectileLifeFullRangeMs": 585,
+    "peakFlyingAt120ms": 5,
+    "pulse": {
+      "action": "shoot1",
+      "keys": [
+        "test",
+        "far"
+      ],
+      "timers": [
+        345,
+        555
+      ]
+    },
+    "bit2Arenas": [
+      "200090010"
+    ]
+  }
+}

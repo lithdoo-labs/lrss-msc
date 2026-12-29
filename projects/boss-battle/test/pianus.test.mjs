@@ -384,20 +384,24 @@ for (const side of sides) {
   test(side+' all installed sources, locked strikes and bombs evaluate their recipient at release',async t=>{
     const {b,m,plan,field}=await start(t,side,'ice-lightning');
     const fixed={...plan,damage:{min:3000,max:3000}};
-    const magic=['2211002','2211003','2121005','2111002','2111003','2111006','12101006','12111005','12111006'];
+    const magic=['2301005','2321007','2311004','2321003','2211002','2211003','2121005','2111002','2111003','2111006','12101006','12111005','12111006'];
     const physical=['1311001','1311003','1311006','1321003','5001001','5001002','5111006','5121004',
-      '5121005','5121007','4211002','4201005','4211006','5201002','5201004','5210000','5221007','5221008'];
+      '5121005','5121007','4211002','4201005','4211006','4221001','5201002','5201004','5210000','5221007','5221008','3111004','3111006','3121003','3121004','3211003','3211004','3221001','3221005'];
     for (const shield of [140,141]) {
       m.immunity={id:shield,until:b.time+12000};
       const roster=receivers(b,fixed);
+      assert.equal(isMagicSource('2301002'),true);
+      assert.deepEqual(resolveTargets({id:'2301002',lines:1},roster.receivers,()=>assert.fail('Pianus is not undead'),
+        [{key:m.key,spawnedAt:m.spawnedAt}]),[]);
       for (const skill of [...physical,...magic]) {
         assert.equal(isMagicSource(skill),magic.includes(skill));
-        const lines=['4201005','4211006'].includes(skill)?6:skill==='5210000'?3:skill==='5221007'?4:1;
+        const lines=['4201005','4211006'].includes(skill)?6:skill==='5210000'?3:['5221007','3111006'].includes(skill)?4:1;
         const [out]=resolveTargets({id:skill,lines},roster.receivers,roster.evaluate,
           [{key:m.key,spawnedAt:m.spawnedAt,mask:63}]);
         const blocked=shield===(magic.includes(skill)?141:140);
         assert.deepEqual(out.damage,Array(lines).fill(blocked?0:3000));
         assert.equal(out.hit,!blocked);
+        if (skill==='3121003') assert.equal(out.pushX,0);
       }
       const origin={worldX:m.worldX+(right?-250:250),worldY:138,facing:right?'right':'left',grounded:true,simulationTimeMs:0};
       const skill=field.skillSet.definitions['2211003'];
@@ -409,6 +413,37 @@ for (const side of sides) {
       assert.deepEqual(requests[0].targets[0].damage,[shield===140?3000:0]);
       const legacy=receivers(b,{...fixed,event:{kind:'altar'}});
       assert.equal(legacy.evaluate({id:'2211003'},legacy.receivers[0]),shield===140?0:3000);
+    }
+  });
+
+  test(side+' installed archer checks the current shield on impact, including the last arrow after release',async t=>{
+    const {b,m,plan,field}=await start(t,side,'archer');
+    const fixed={...plan,damage:{min:3000,max:3000}};
+    const {body}=receivers(b,fixed).receivers[0];
+    const origin={worldX:right?body.left-100:body.right+100,worldY:m.worldY,
+      facing:right?'right':'left',grounded:true,simulationTimeMs:0};
+    for (const id of ['3111004','3111006','3121003','3121004']) for (const shield of [140,141]) {
+      const skill=field.skillSet.definitions[id];
+      m.immunity={id:shield===140?141:140,until:b.time+12000};
+      const before=receivers(b,fixed), requests=[];
+      let state=admitSkill(initialSkills(),skill,origin,0,before.receivers);
+      const switchAt=id==='3121004'?120:460;
+      const step=(ms,roster)=>{state=stepSkills(state,{...origin,simulationTimeMs:ms},1,20,requests,roster)};
+      for (let ms=0;ms<switchAt;ms+=20) step(ms,before);
+      assert.equal(requests.length,0);
+      if (id==='3121004') {
+        assert.ok(state.activeCast.channel);
+        state={...state,activeCast:null};
+      }
+      m.immunity={id:shield,until:b.time+12000};
+      const after=receivers(b,fixed);
+      for (let ms=switchAt;ms<1440;ms+=20) step(ms,after);
+      assert.equal(requests.length,1,id);
+      const [shot]=requests;
+      assert.deepEqual([shot.id,shot.magic,shot.melee,shot.targets.length],[id,false,false,1]);
+      const [target]=shot.targets;
+      assert.deepEqual([target.key,target.pushX,target.hit],[m.key,0,shield===141]);
+      assert.deepEqual(target.damage,Array(id==='3111006'?4:1).fill(shield===141?3000:0));
     }
   });
 

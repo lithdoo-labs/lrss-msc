@@ -1,6 +1,7 @@
 import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {PARTNER_LAYER} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {ASSASSINATE, ASSASSINATE_FINISH, FINISH_ACTION} from '../../../../../../src/simulation/skills/assassinate.mjs';
+import {ERUPTION,ICE_ARROW,PIERCE,PHOENIX} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {effectCopies,impactMetadata} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {skillTracks} from '../../../../../../src/simulation/skills/skill-particles.mjs';
 import {canonicalJson} from '../../../../../../src/content/identity/canonical-json.mjs';
@@ -116,7 +117,12 @@ function prepareVariant(preset, preview, base, attacks) {
   for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing preset pose');
   const effects = {}, specs = {};
   let hitCapacity = 0;
+  requireMob(JSON.stringify(preview[set.id].summonBindings) === JSON.stringify(set.summonBindings),
+    'inconsistent summon bindings');
   const limits = {
+    archer:{'3111004':6,'3111006':1,'3121003':6,'3121004':1},
+    marksman:{[ERUPTION]:6,[ICE_ARROW]:6,[PIERCE]:6,[PHOENIX]:4},
+    bishop:{'2301005':1,'2301002':5,'2321007':1,'2311004':6,'2321003':3},
     captain:{'5201004':3,'5210000':1,[GRENADE]:6,'5221007':1,'5221008':6},
     'night-lord':{'4121007':1,'4111005':6},'chief-bandit':{'4211002':1,'4201005':1},
     'ice-lightning':{'2211003':1,'2211002':6,'2121005':3},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},
@@ -171,9 +177,9 @@ function prepareVariant(preset, preview, base, attacks) {
       requireMob(set.blasts.length===9 && buff.prop===60 && buff.durationMs===180000, 'invalid pickpocket');
       for (const clip of set.blasts) validateEffectData({clip});
     }
-  } else requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
+  } else if (set.id !== 'archer' && set.id !== 'marksman') requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
-    const {action, nodes, rank, level, area, body, stun, throwing, projectile, freezeMs, zone, poison, summon, form='normal'} = set.definitions[id];
+    const {action, nodes, rank, level, area, body, stun, throwing, charge, projectile, freezeMs, zone, poison, summon, heal, form='normal'} = set.definitions[id];
     const lines = id==='4211006' ? 5 : throwing?.count ?? level.attackCount ?? 1;
     const {prepare} = body;
     const length = name => forms[form].actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
@@ -186,7 +192,7 @@ function prepareVariant(preset, preview, base, attacks) {
         nodes[0].lines === 3 && nodes[1]?.lines === 1 && nodes[1].operation === 'release' &&
         nodes[1].atMs >= duration && nodes[1].atMs < duration + finisher.durationMs, 'invalid assassination follow-up');
     }
-    const expected = {'5210000':3,'5221007':4,'4121007':3,'1311001':3,'4201005':6,'4211006':5}[id] ?? (finisher ? 3 : 1);
+    const expected = {'3111006':4,'5210000':3,'5221007':4,'4121007':3,'1311001':3,'4201005':6,'4211006':5}[id] ?? (finisher ? 3 : 1);
     requireMob(duration === body.durationMs && nodes.length === (finisher ? 2 : 1) && nodes[0].operation === (summon ? 'summon' : 'release') &&
       nodes[0].atMs < duration && level.mobCount === maxTargets && lines === expected,
       'invalid preset skill ' + id);
@@ -199,9 +205,13 @@ function prepareVariant(preset, preview, base, attacks) {
         validateEffectData({clip:source});
         impacts[owner] = {clip:source, durationMs:endMs, ...(mist && {mist}), ...(alpha && {alpha})};
       }
+      if (owner === 'keydown' + id || owner === 'keydownend' + id || owner === 'prepare' + id ||
+          (owner === track.branch + id && track.branch.startsWith('special')))
+        impacts[track.branch] = {...effect(source.frames), clip:source};
       if (owner === 'ball' + id) impacts.ball = {...effect(source.frames), clip:source};
       if (owner === 'special' + id) impacts.special = effect(source.frames);
       if (owner === 'hit' + id) impacts[track.variant ? 'hit' + track.variant : 'hit'] = {...effect(source.frames), ...impactMetadata(track), ...(alpha && {alpha})};
+      if (owner === 'affected' + id) impacts.affected = {...effect(source.frames), ...(alpha && {alpha})};
       if (owner !== id) return;
       const clip = source ?? preset.effects[i].data.clip;
       validateEffectData({clip});
@@ -213,19 +223,25 @@ function prepareVariant(preset, preview, base, attacks) {
       'invalid shared grenade');
     requireMob(summon ? Object.keys(summon.durations).every(name =>
       impacts['summon/'+name]?.durationMs === summon.durations[name]) : tracks.length, 'missing preset effects');
+    if (throwing?.periodMs) requireMob(impacts.keydown && impacts.keydownend,'missing channel effects');
+    if (id === PIERCE) requireMob(length(charge?.action) > 0 && impacts.keydown && impacts.prepare?.durationMs === charge.prepareMs &&
+      [1,2,3,4,5].every(i=>impacts['hit'+i]), 'incomplete charged crossbow poses');
+    if (id === ICE_ARROW) requireMob([0,1,2].every(i=>impacts['special'+i]), 'missing ice splash');
+    if (id === PHOENIX) requireMob(summon?.mobCount === maxTargets && impacts.hit1 &&
+      [0,1,2].every(i=>impacts['tile'+id+'/'+i]), 'missing phoenix effects');
     if (impacts.hit && !zone) hitCapacity += maxTargets * (throwing ? 4*lines : 1) * effectCopies(impacts.hit.durationMs, duration);
     effects[id] = {tracks, durationMs:summon ? duration : Math.max(...tracks.map(t => t.durationMs))};
     const times = nodes.map(node=>node.atMs);
-    specs[id] = {action, ...(prepare && {prepare}), nodes:times, form, extraReuseMs:0,
-      groundOnly:id === '4211002' || id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
+    specs[id] = {action, ...(prepare && {prepare}), ...(charge && {charge}), nodes:times, form, extraReuseMs:0,
+      groundOnly:throwing?.weapon === 'bow' || set.id === 'marksman' || id === '4211002' || id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
     attacks[id] = {action, ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank,
       body:form==='normal'?'avatar':'morph/'+forms[form].morphId,
       ...(finisher && {finisher, nodeLines:nodes.map(node=>node.lines)}),
       ...(throwing && {throwing}), ...(stun && {stun}), ...(id==='4211002' && {assaultRange:Math.abs(area.lt[0])}),
       sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
-      ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
+      ...(heal && {heal}), ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
-  const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, darkSight:set.darkSight, transformEffects:{},
+  const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, summonBindings:set.summonBindings, darkSight:set.darkSight, transformEffects:{},
     ...(set.revealAttackId && {revealAttackId:set.revealAttackId}), presetId:set.id,
     shadowPartner:set.shadowPartner, pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
     forms, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};

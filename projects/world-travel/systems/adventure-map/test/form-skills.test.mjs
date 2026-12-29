@@ -6,7 +6,7 @@ import {applyMovementToFieldState} from '../avatar/movement-field-projection.mjs
 import {evaluatePortalOnUpEdge} from '../portal/logic/portal-decision.mjs';
 import {createMovementState,stepMovement} from '../../../../../src/simulation/movement/movement-sim.mjs';
 import {FORM_ATTACKS,validateFormConfig,bindTravelSkills,resolveSkillCommand,canUseFormCommand} from '../avatar/form-skills.mjs';
-import {createBodyActionState,prepareBodyArrival,advanceBodyAction,admitSkill,applyAdmission,tickMorph,endMorph} from '../avatar/avatar-body-action.mjs';
+import {createBodyActionState,prepareBodyArrival,advanceBodyAction,admitSkill,applyAdmission,cancelCharge,tickMorph,endMorph} from '../avatar/avatar-body-action.mjs';
 import {freezeDeep} from '../combat/mob/mob-contract.mjs';
 import {createSceneProjection} from '../../../../../src/presentation/projection/scene-projection.mjs';
 import {effectRenderNode,forkPresentation,createPresentationState,presentationPhase,applyAdmission as applyPresentation,advancePresentation} from '../presentation/combat/skill-presentation.mjs';
@@ -92,6 +92,50 @@ test('all three forms resolve bumpers, consume forbidden swaps and only cancel o
       }
     }
   }
+});
+
+test('Travel only releases a live piercing charge on the final East up edge',()=>{
+  const bindings={leftBumper:'3211004',rightBumper:'3211003',north:'3221005',east:'3221001'};
+  const clip=durationMs=>({playback:{mode:'hold'},frames:[{durationMs}]});
+  const actions={shoot2:clip(820),dash:clip(1)};
+  const spec={form:'normal',action:'shoot2',nodes:[300],groundOnly:true,extraReuseMs:0};
+  const specs=Object.fromEntries(Object.values(bindings).map(id=>[id,spec]));
+  specs[bindings.east]={...spec,charge:{action:'dash'}};
+  const skillPlan={forms:{normal:{bindings,actions}},specs,effects:{[bindings.east]:{durationMs:600}}};
+  const presentation=createPresentationState(), released=[];
+  const host={skillPlan,presentation,activePlan:{},movement:{grounded:true},fieldState:{player:{locomotion:'stand'}},
+    sceneGate:{ready:true},fatalCode:null,onWallClock(){},cancelCharge(){cancelCharge(presentation);},
+    withWrites(run){run({write(name,admission){
+      if(name==='applyAdmission') {
+        applyAdmission(presentation,admission,skillPlan);
+        if(admission.kind==='attack') released.push(admission.chargeMs);
+      }
+    }});}};
+  const admit=createAvatarSkillAdmission(host);
+  const down={action:'down',button:'east'},up={action:'up',button:'east'};
+  host.heldButtons=['east'];
+  admit(down);
+  host.cancelCharge();
+  admit(down);
+  admit(up); // old device released while the new one still holds East
+  assert.equal(presentation.activeCast.body.action,'dash');
+  assert.equal(presentation.activeCast.serial,2);
+  assert.equal(admit({...down,repeat:true}),false);
+  for(let i=0;i<120;i++)advanceBodyAction(presentation,{deltaMs:20});
+  assert.equal(presentation.activeCast.chargeMs,2000);
+  assert.deepEqual(released,[]);
+  host.heldButtons=[];
+  admit(up);
+  assert.equal(presentation.activeCast.body.action,'shoot2');
+  assert.equal(presentation.activeCast.serial,2);
+  assert.equal(admit(up),false);
+  assert.deepEqual(released,[2000]);
+  for(let i=0;i<42;i++)advanceBodyAction(presentation,{deltaMs:20});
+  admit(down);
+  host.sceneGate.ready=false;
+  admit(up);
+  assert.equal(presentation.activeCast,null);
+  assert.deepEqual(released,[2000]);
 });
 
 test('Blaze Wizard teleport keeps its original 600ms cooldown across a same-map portal',()=>{

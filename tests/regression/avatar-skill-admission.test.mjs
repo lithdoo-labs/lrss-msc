@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {cancelCharge} from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -60,6 +61,7 @@ function world(reference,options={}) {
   const record=(name,...args)=>{events.push([name,...plain(args)]);if(options.fail===name)throw Error(name+' failed');};
   const deps={
     GRENADE, GRENADE_LIMIT,
+    cancelPierce:()=>cancelCharge(state.presentation),
     SKILL_BY_BUTTON:{c:'5121003',x:'5121004',v:'5121005'},
     projectAvatarLocomotionAttrs:field=>({facing:field.player.facing}),
     admitSkill(presentation,input){

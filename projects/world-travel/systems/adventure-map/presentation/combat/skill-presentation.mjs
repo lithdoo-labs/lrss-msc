@@ -1,4 +1,6 @@
 import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
+import {advanceBowPose} from '../../../../../../src/simulation/skills/bow.mjs';
+import {advanceCharge} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
@@ -149,7 +151,7 @@ export function advancePresentation(state, { player, deltaMs = 0, climbStepMs = 
     const snapshot = castSnapshot(cast.body.prepare,cast.elapsedMs,cast.elapsedMs+delta,player);
     if (snapshot?.facing) cast.facing = snapshot.facing;
   }
-  advanceActionState(state,delta,climbStep,climbing);
+  if (!advanceCharge(cast,delta) && !advanceBowPose(cast,delta)) advanceActionState(state,delta,climbStep,climbing);
   return state;
 }
 
