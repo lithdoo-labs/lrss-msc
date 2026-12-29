@@ -49,7 +49,9 @@ const m6Surface = [
   ['movement/movement-rope', 'CLIMB_DELTA_PER_TICK stepClimbMovement stepLandMovementWithRope verticalAxisFromIntent'],
   ['movement/movement-sim', 'BUSINESS_TICK_MS BUSINESS_TICK_S GROUND_EPSILON_PX UNCONTACTED_LAYER applyExternalImpulse createMovementState findDropTarget findLandingSegment findSpawnSupportSegment findSupportSegment heldFootholdSupport spacePlatformOf stepMovement'],
   ['movement/movement-step', 'createMovementStateForMap stepMovementForMap'],
-  ['movement/movement-water', 'WATER_JUMP_SPEED_MULTIPLIER createWaterMovementState physicalBoundsFromFootholds stepSwimMapMovement stepWaterMovement'],
+  // Captain projectiles use the same internal swim integrator on a 30 ms step.
+  // The public Simulation v1 entry below remains unchanged.
+  ['movement/movement-water', 'WATER_JUMP_SPEED_MULTIPLIER createWaterMovementState integrateSwim physicalBoundsFromFootholds stepSwimMapMovement stepWaterMovement'],
   ['movement/rope-collision-plan', 'ROPE_COLLISION_PLAN_MAX_SEGMENTS ROPE_HIT_HALF_WIDTH_PX finiteRopeSegment queryRopeSegments validateRopeCollisionPlan'],
   ['movement/simulation-scheduler', 'MAX_CATCH_UP_TICKS SCHEDULER_PURGE_DIAGNOSTIC planSchedulerDrain'],
   ['orchestration/handler', 'Avatar Handler'],

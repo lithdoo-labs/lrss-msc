@@ -25,6 +25,7 @@ const playerFields = (loadouts) => [
     {value: 'blaze-wizard', label: '炎术士', description: '火柱、瞬间移动'},
     {value: 'night-lord', label: '隐士', description: '装备龙之拳与月牙镖。Q 三连环光击破，E 多重飞镖，贴身时用拳套刺击。V 影分身，X 隐身，跳起后再按 Z 二段跳。'},
     {value: 'chief-bandit', label: '侠盗', description: '按 X 隐身，再按解除。前方攻击范围内有怪时施放暗杀。按 V 开启敛财术，Q 落叶斩和 E 回旋斩命中时有机会掉落财物。再按 V 结束敛财并引爆前方财物。'},
+    {value: 'captain', label: '船长', description: 'Q 迷惑射击，E 三连射杀。按 X 武装后，Q 急速射，E 重量炮击。再按 X 下船。按住 V 蓄力，松开投弹，船上也能使用。'},
   ].filter(({value}) => !loadouts || loadouts.includes(value))},
   movementField('speed', '移动速度', SPEED_OPTIONS, '影响角色在地面行走和跳跃时的水平速度。拳手变身后沿用所选移速。'),
   movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，跳得越高。拳手变身后沿用所选跳跃力。'),

@@ -1,3 +1,4 @@
+import {BATTLESHIP, GRENADE, CHARGE_MS} from '../../../../../src/simulation/skills/captain.mjs';
 import {startPartner, stepPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {magicStartDenied, skillOperation} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -154,6 +155,33 @@ function reject(code) {
   return Object.freeze({ accepted: false, code });
 }
 
+// The held snapshot arrives before the button event on a different channel.
+// A tick between those two deliveries must not swallow an actual release.
+// Blur sends just the snapshot. The next snapshot supersedes this candidate.
+export function grenadeReleaseInput() {
+  let pending;
+  return {
+    snapshot(state, down, epoch) {
+      pending = undefined;
+      if (state.grenadeAt === undefined || down.includes('north')) return;
+      pending = {start:state.grenadeAt, epoch};
+      state.grenadeAt = undefined;
+    },
+    event(state, event, epoch) {
+      if (event.button !== 'north' || event.repeat) return;
+      if (event.action === 'up' && pending && pending.epoch === epoch) state.grenadeAt = pending.start;
+      pending = undefined;
+    },
+  };
+}
+
+// Only a real release consumes the charge. A denied release still ends the hold.
+export function takeGrenadeCharge(state) {
+  const start = state.grenadeAt;
+  state.grenadeAt = undefined;
+  return start === undefined ? undefined : Math.min(CHARGE_MS, state.elapsedMs - start);
+}
+
 /**
  * First-press admission. A rejection drops only the request.
  * @param {object} state
@@ -170,6 +198,13 @@ export function admitSkill(state, request) {
   const climbing = request.locomotion === "climb";
   if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
   if (state.activeCast) return reject("busy");
+  if (state.grenadeAt !== undefined && skillId !== BATTLESHIP) return reject('charging');
+  if (skillId === GRENADE && request.chargeMs === undefined) {
+    if (climbing || request.action === 'up') return reject('not-chargeable');
+    return {accepted:true,kind:'charge',skillId};
+  }
+  if (skillId === BATTLESHIP && command.kind === 'enter' && ['jump','fall'].includes(request.locomotion))
+    return reject('ground-only');
   if (skillId === MESO_BOMB) {
     if (climbing) return reject('climb');
     if (!(state.pickpocketMs > 0))
@@ -205,19 +240,28 @@ export function admitSkill(state, request) {
   const spec = (command ? request.plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[skillId];
   const canUseAirPose = command && !spec.groundOnly && spec.form === 'normal';
   if (!canUseAirPose && ['jump','fall'].includes(request.locomotion)) return reject('ground-only');
-  const denied = magicStartDenied(skillId, request.movement, request.locomotion ?? 'unknown');
+  // Travel's legacy pose gate excludes swimming. The captain can fire either
+  // weapon and release a grenade in water without standing on a foothold.
+  const denied = request.plan.forms?.armed && request.locomotion === 'swim'
+    ? null : magicStartDenied(skillId, request.movement, request.locomotion ?? 'unknown');
   if (denied) return reject(denied);
   if ((skillId === "5121005" || skillId === "1321003" || skillId === "4211002") && (request.fieldLimit & 2)) return reject("field-limit");
   const clip = activeForm(request.plan,state.activeBody)?.actions?.[spec.action];
   if ((!command && request.plan.morph?.id !== "1001") || !(clipDuration(clip) > 0)
     || !(request.plan.effects?.[skillId]?.durationMs > 0)) return reject("missing-plan");
   if ((state.reuseDeadlineBySkill[skillId] ?? 0) > state.elapsedMs) return reject("reuse");
-  return Object.freeze({ accepted: true, ...(command && {kind:command.kind}), ...(state.partner?.remainingMs > 0 && {partner:state.partner}), ...(request.locomotion === 'prone' && {prone:true}), skillId, facing: request.facing === "right" ? "right" : "left",
+  return Object.freeze({ accepted: true, ...(command && {kind:command.kind}), ...(state.partner?.remainingMs > 0 && {partner:state.partner}), ...(request.locomotion === 'prone' && {prone:true}),
+    ...(skillId === GRENADE && {chargeMs:request.chargeMs}), skillId, facing: request.facing === "right" ? "right" : "left",
     attackSpeed: PRESENTATION_ATTACK_SPEED });
 }
 
 export function applyAdmission(state, admission, plan, context = {}, changed, started) {
   if (!admission.accepted) return state;
+  if (admission.kind === 'charge') {
+    state.grenadeAt = state.elapsedMs;
+    state.revision++;
+    return state;
+  }
   if (admission.revealSelection) state.darkSightMs = 0;
   if (admission.skillId === MESO_BOMB) state.pickpocketMs = 0;
   if (admission.kind === 'reveal') {

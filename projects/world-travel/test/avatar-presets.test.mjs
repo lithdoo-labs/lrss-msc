@@ -1,3 +1,4 @@
+import {checkCaptainCombat} from './captain-combat.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -10,7 +11,7 @@ import {equipmentReference, sourceRoot} from '../../shared/avatar-presets/conten
 import {output, travelPresetEntries} from '../scripts/build-avatar-presets.mjs';
 import {decodeEntry} from '../scripts/test-hub/field-codec.mjs';
 import {loadFormPlan, loadTravelLoadouts} from '../systems/adventure-map/presentation/combat/form-plan.mjs';
-import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction} from '../systems/adventure-map/avatar/avatar-body-action.mjs';
+import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction, takeGrenadeCharge, tickMorph} from '../systems/adventure-map/avatar/avatar-body-action.mjs';
 import {createSettings, settings} from '../systems/game-settings/settings.mjs';
 import {finishBody} from '../../../src/simulation/skills/assassinate.mjs';
 import {avatarExecutionWrites} from '../systems/adventure-map/avatar/avatar-execution-writes.mjs';
@@ -44,7 +45,7 @@ test('Travel preset compilation has no imports from Boss Battle', async () => {
 
 test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
   assert.equal(pack.source, source.steps.product.payloadSha256);
-  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'chief-bandit', 'dragon-knight', 'fire-poison', 'ice-lightning', 'night-lord']);
+  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dragon-knight', 'fire-poison', 'ice-lightning', 'night-lord']);
   const {actor, forms, skills} = preview.brawler;
   assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
   assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
@@ -75,7 +76,7 @@ test('Travel presets extend the verified payload without replacing its native ou
   assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
 });
 
-test('Travel panel and subsystem build independently and preview all seven outfits in Chromium', async t => {
+test('Travel panel and subsystem build independently and preview all eight outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
     bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
@@ -134,6 +135,10 @@ test('Travel panel and subsystem build independently and preview all seven outfi
   await checkPreview('stand1', 4);
   assert.match(await panel.locator('.skill[title*="敛财"]').getAttribute('title'),/金钱炸弹/);
   await panel.locator('.next').first().click();
+  await checkPreview('stand1', 6);
+  assert.equal(await panel.locator('.skill[title*="武装"]').count(),1);
+  assert.equal(await panel.locator('.skill[title*="投弹"]').count(),1);
+  await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);
   await panel.locator('.next').first().click();
   await checkPreview('stand1', 8);
@@ -163,6 +168,61 @@ async function installedRoles() {
   const base = await loadFormPlan(content, null, skillStamp, avatar, {});
   return loadTravelLoadouts(content, null, avatar, base);
 }
+
+test('Travel resolves the same gun and grenade rules against Orbis and Aqua Road geometry',async () => {
+  const {plan} = (await installedRoles()).captain;
+  const content = {async record(_, namespace, key) {
+    return {value:decodeEntry(payload.content.find(e=>e.namespace===namespace && e.key===key))};
+  }};
+  const elapsed=[];
+  for(const id of ['200010000','230030200']) {
+    const {value:field}=await content.record(null,'struct.AdventureFieldPlan','map'+id);
+    assert.equal(field.mapEnvironment.swim,elapsed.length);
+    elapsed.push(await checkCaptainCombat(content,plan,field));
+  }
+  assert.ok(elapsed[1]>elapsed[0]);
+});
+
+test('Travel keeps the ship and the shared grenade while switching guns, including underwater',async () => {
+  const {plan} = (await installedRoles()).captain;
+  assert.deepEqual(installedPreview.captain,preview.captain);
+  assert.equal(preview.captain.parts.weapon,1492010);
+  const state=createPresentationState(1);
+  const context={plan,facing:'right',locomotion:'stand'};
+  const request=(button,extra)=>admitSkill(state,{button,...context,...extra});
+  function press(button,extra) {
+    const a=request(button,extra);
+    assert.equal(a.accepted,true,a.code);
+    present(state,a,plan,context);
+    return a;
+  }
+  assert.equal(request('leftBumper').skillId,'5201004');
+  assert.equal(request('rightBumper').skillId,'5210000');
+  assert.equal(request('east',{locomotion:'jump'}).accepted,false);
+  press('east',{locomotion:'swim'});
+  assert.equal(state.activeBody.morphId,'1932000');
+  assert.equal(state.morphRemainingMs,null);
+  assert.equal(tickMorph(state,600000,context),false);
+  assert.equal(request('leftBumper').skillId,'5221007');
+  assert.equal(request('rightBumper').skillId,'5221008');
+  assert.equal(request('leftBumper',{locomotion:'jump'}).accepted,false);
+  assert.equal(request('leftBumper',{locomotion:'swim'}).accepted,true);
+  assert.equal(press('north').kind,'charge');
+  assert.equal(state.activeCast,null);
+  assert.equal(presentationPhase(state,context).action,'dash');
+  assert.equal(request('leftBumper').code,'charging');
+  advancePresentation(state,{deltaMs:1600});
+  assert.equal(press('east').kind,'cancel');
+  assert.equal(state.activeBody.kind,'avatar');
+  const chargeMs=takeGrenadeCharge(state);
+  assert.equal(chargeMs,1000);
+  assert.equal(takeGrenadeCharge(state),undefined);
+  assert.equal(press('north',{chargeMs}).skillId,'5201002');
+  assert.equal(state.activeCast.body.durationMs,300);
+  assert.deepEqual(['5210000','5221007','5221008'].map(id=>plan.attacks[id].lines),[3,4,1]);
+  assert.deepEqual(plan.attacks['5201004'].stun,{chance:100,durationMs:4000});
+  assert.equal(plan.attacks['5201004'].assaultRange,undefined);
+});
 
 test('Travel installs the claw and star clips with shared mobility and Shadow Partner on North',async () => {
   const roles=await installedRoles();

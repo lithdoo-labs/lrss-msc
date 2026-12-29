@@ -1,6 +1,11 @@
 export const THROW_INTERVAL_MS = 120;
 export const THROW_LINE_PX = 30;
 
+// GMS062 0079D11C. Keep the feedback clock in step with each muzzle.
+export function lineIntervalMs(id) {
+  return id === '5210000' ? 240 : THROW_INTERVAL_MS;
+}
+
 // Savage Blow resolves once. Its six lines appear in order above the first hit.
 export const SAVAGE_BLOW = Object.freeze({id:'4201005', lineStepMs:120, lineStepPx:30});
 

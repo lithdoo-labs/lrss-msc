@@ -1,5 +1,5 @@
 import {aimAxis, projectileAim, rayContact} from './ray.mjs';
-import {THROW_INTERVAL_MS} from './skill-timing.mjs';
+import {lineIntervalMs} from './skill-timing.mjs';
 
 // The two flight calculations share the OpenMS coefficient. Its value in
 // the 062 client is inferred. See docs/architecture/night-lord-projectiles-research.md.
@@ -56,10 +56,13 @@ export function planThrow(id,spec,origin,facing,receivers,prone=false, index=0, 
     if (selected.length || prone) { melee=pose; break; }
   }
   const single = spec.mode === 'single';
-  if (!melee) selected = single ? pickSingle(receivers,spec,origin,facing)
+  const gun = spec.weapon === 'gun';
+  if (!melee) selected = single ? pickSingle(receivers,gun ? {...spec,start:spec.hitStart} : spec,origin,facing)
     : pickRect(receivers,x,y,d,spec.hitStart ?? spec.start,spec.range,spec.top,spec.bottom,spec.limit,spec.start);
-  const startX = x+d*spec.start, startY = y+spec.y;
+  const startY = y+spec.y;
   const end = !melee && single && selected.length ? selected[0].point : {x:x+d*spec.range,y:startY};
+  // A target inside the muzzle is hit on release. Never shoot backwards to it.
+  const startX = x+d*(gun && single ? Math.min(spec.start, Math.abs(end.x-x)) : spec.start);
   const locks = selected.map(({receiver,point,atRelease},lane) => ({
     key:receiver.key, ...(receiver.spawnedAt !== undefined && {spawnedAt:receiver.spawnedAt}), lane,
     x:point.x, y:point.y, parentX:receiver.worldX, parentY:receiver.worldY,
@@ -69,10 +72,10 @@ export function planThrow(id,spec,origin,facing,receivers,prone=false, index=0, 
   // Freeze the copy operation at admission. The second origin is not the moving
   // shadow sprite. Both groups keep the base spread, flight time and target locks.
   const baseCount = melee ? 1 : spec.count;
-  const extra = partner?.remainingMs > 0 && {partnerPercent:melee ? partner.x : partner.y,
+  const extra = !gun && partner?.remainingMs > 0 && {partnerPercent:melee ? partner.x : partner.y,
     partnerRank:partner.rank, partnerX:startX-30*d};
   return {id,action,facing,originX:x,originY:y,startX,startY,end,locks,
-    ...(melee && {melee}), follow:!melee && single, baseCount, count:extra ? baseCount*2 : baseCount, ...extra,
+    ...(gun && {gun:true}), ...(melee && {melee}), follow:!melee && single, baseCount, count:extra ? baseCount*2 : baseCount, ...extra,
     durationMs:melee ? 0 : flightMs(Math.hypot(end.x-startX,end.y-startY))};
 }
 
@@ -91,15 +94,16 @@ export function stepThrows(queue, delta, live) {
     const parent = lock && live.find(r=>same(r,lock));
     const due = row.locks.filter(r => row.ageMs < r.dueMs && ageMs >= r.dueMs);
     if (due.length) impacts.push({row,locks:due});
-    if (row.ageMs < 0 && ageMs >= 0) cues.push({clip:'clawAttack',serial:row.serial});
+    if (!row.gun && row.ageMs < 0 && ageMs >= 0) cues.push({clip:'clawAttack',serial:row.serial});
     if (row.melee) {
       if (ageMs < 0) pending.push({...row,ageMs});
       continue;
     }
+    const interval = lineIntervalMs(row.id);
     for (let i=0; i<row.count; i++) {
-      const offset = i * THROW_INTERVAL_MS, elapsedMs = ageMs-offset;
+      const offset = i * interval, elapsedMs = ageMs-offset;
       if (elapsedMs < 0) continue;
-      if (row.ageMs < offset) cues.push({clip:'clawAttack2',serial:row.serial+':'+i});
+      if (!row.gun && row.ageMs < offset) cues.push({clip:'clawAttack2',serial:row.serial+':'+i});
       if (elapsedMs >= row.durationMs) continue;
       const t = elapsedMs / row.durationMs, spread = 7*(2*i+1-row.baseCount);
       const sx = i < row.baseCount ? row.startX : row.partnerX;
@@ -109,7 +113,7 @@ export function stepThrows(queue, delta, live) {
         worldX:Math.round(sx + (row.end.x-sx)*t + dx),
         worldY:Math.round(row.startY + (row.end.y+spread-row.startY)*t + dy)});
     }
-    if (ageMs < row.durationMs+(row.count-1)*THROW_INTERVAL_MS) {
+    if (ageMs < row.durationMs+(row.count-1)*interval) {
       pending.push({...row,ageMs,...(parent && {dx:parent.worldX-lock.parentX,dy:parent.worldY-lock.parentY})});
     }
   }

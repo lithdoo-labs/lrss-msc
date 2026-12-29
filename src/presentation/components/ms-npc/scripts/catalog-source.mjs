@@ -12,7 +12,12 @@ export function catalogSource(catalog, {compact = false} = {}) {
     return factories.get(fields) + '(' + Object.values(value).map(encode).join(',') + ')';
   }
   const records=[],indices=new Map();
+  const hashes = new Map();
   const encode=value=>{
+    if (compact && typeof value === 'string' && value.startsWith('sha256:')) {
+      if (!hashes.has(value)) hashes.set(value, hashes.size);
+      return 'npcHashes[' + hashes.get(value) + ']';
+    }
     if(Array.isArray(value))return '['+value.map(encode).join(',')+']';
     if(value && typeof value==='object'){
       if(typeof value.namespace==='string' && typeof value.key==='string' && typeof value.contentVersion==='string'){
@@ -42,5 +47,6 @@ export function catalogSource(catalog, {compact = false} = {}) {
   return '/* Generated from verified DR02 plans; edit scripts/permissions.mjs. */\n'
     +'function npcFreezeCatalog(v){if(v&&typeof v==="object"&&!Object.isFrozen(v)){Object.values(v).forEach(npcFreezeCatalog);Object.freeze(v);}return v;}\n'
     +Array.from(factories, ([fields,name]) => `function ${name}(${fields}){return {${fields}};}\n`).join('')
+    +(hashes.size ? `const npcHashes=${JSON.stringify([...hashes.keys()])};\n` : '')
     +`const resources=[${records.join(',')}];\nexport const NPC_RENDER_CATALOG = npcFreezeCatalog(${body});\n`;
 }

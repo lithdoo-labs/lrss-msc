@@ -1,0 +1,217 @@
+{
+  "currentBindings": {
+    "armedNorthUnbound": {
+      "travel": {
+        "enter": "enter",
+        "cancel": "cancel",
+        "repeatsNorth": false,
+        "armedNorth": "blocked"
+      },
+      "boss": {
+        "enter": "enter",
+        "cancel": "cancel",
+        "repeatsNorth": false,
+        "armedNorth": "blocked"
+      }
+    },
+    "sameGrenadeBothForms": {
+      "travel": "INVALID_SKILL_BINDINGS",
+      "boss": "INVALID_SKILL_BINDINGS"
+    },
+    "inheritedGrenade": {
+      "travel": {
+        "enter": "enter",
+        "cancel": "cancel",
+        "repeatsNorth": false,
+        "armedNorth": "attack"
+      },
+      "boss": {
+        "enter": "enter",
+        "cancel": "cancel",
+        "repeatsNorth": false,
+        "armedNorth": "attack"
+      }
+    },
+    "bossQuickTap": {
+      "held": [],
+      "presses": [
+        "north"
+      ],
+      "northReleased": true
+    },
+    "defaultNodes": {
+      "fake": 0,
+      "triplefire": 0,
+      "cannon": 0,
+      "torpedo": 0
+    }
+  },
+  "currentProducts": {
+    "physicalPianus": [
+      "5201004",
+      "5210000",
+      "5201002",
+      "5221007",
+      "5221008"
+    ],
+    "existingBossLocks": {
+      "5201002": {
+        "originX": 200,
+        "rect": {
+          "left": 150,
+          "right": 250,
+          "top": -50,
+          "bottom": 20
+        },
+        "onePixelProbeX": [
+          149,
+          150,
+          249,
+          250
+        ],
+        "picked": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fromEightDoubleBoxTargets": 6,
+        "afterAllReplaced": 0
+      },
+      "5201004": {
+        "originX": 0,
+        "rect": {
+          "left": 20,
+          "right": 250,
+          "top": -80,
+          "bottom": 30
+        },
+        "onePixelProbeX": [
+          19,
+          20,
+          249,
+          250
+        ],
+        "picked": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fromEightDoubleBoxTargets": 3,
+        "afterAllReplaced": 0
+      },
+      "5221008": {
+        "originX": 0,
+        "rect": {
+          "left": 10,
+          "right": 400,
+          "top": -80,
+          "bottom": 20
+        },
+        "onePixelProbeX": [
+          9,
+          10,
+          399,
+          400
+        ],
+        "picked": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fromEightDoubleBoxTargets": 6,
+        "afterAllReplaced": 0
+      }
+    },
+    "mscRayStudy": [
+      {
+        "start": 0,
+        "distances": [
+          0,
+          1,
+          49,
+          50,
+          64,
+          65,
+          349,
+          350
+        ],
+        "matches": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      {
+        "start": 50,
+        "distances": [
+          0,
+          1,
+          49,
+          50,
+          64,
+          65,
+          349,
+          350
+        ],
+        "matches": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      {
+        "start": 65,
+        "distances": [
+          0,
+          1,
+          49,
+          50,
+          64,
+          65,
+          349,
+          350
+        ],
+        "matches": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          true,
+          false
+        ]
+      }
+    ],
+    "travelSingleSummary": [
+      {
+        "countBefore": 0,
+        "countAfter": 1,
+        "lethal": false
+      },
+      {
+        "countBefore": 1,
+        "countAfter": 2,
+        "lethal": false
+      },
+      {
+        "countBefore": 2,
+        "countAfter": 3,
+        "lethal": true
+      }
+    ]
+  }
+}

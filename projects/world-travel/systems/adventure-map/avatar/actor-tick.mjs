@@ -25,6 +25,7 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,mapP
       const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):intent;
       const sealed = Boolean(prior.seal) || !ready || travelPending(field);
       let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1,sealed);
+      if (body.grenadeAt !== undefined && (stunned || sealed || moved.mode === 'climb')) body.grenadeAt = undefined;
       if (body.rush) {
         if (stunned || !moved.grounded) body.rush = null;
         else ({movement:moved, rush:body.rush} = stepRush(moved, body.rush, 20, segments));

@@ -41,8 +41,14 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
       return () => {state.install(patch);driver.invalidate();return attack;};
     },
     admit(cast,admission){return owner.prepareAdmission(cast,admission)();},
-    bodyChanged(){
+    bodyChanged(retainBodyKey){
       active();const {state:incoming,attack,ordinary}=state.current,nextIncoming=resetIncomingHitContext(incoming,{kind:'body'});
+      // A ship toggle changes the exposed body, not the owner of projectiles already in flight.
+      if (retainBodyKey) {
+        state.install(state.preparePatch({state:nextIncoming,attack:{...attack,bodyKey:retainBodyKey}}));
+        driver.invalidate();
+        return;
+      }
       if (attack.dispelledCast) {state.install(state.preparePatch({state:nextIncoming}));driver.invalidate();return;}
       const candidate=session.prepareBusiness(draft=>{
         const next=cancelPlayerAttackRuntime(attack,{runtime:draft});next.ticket.commit();

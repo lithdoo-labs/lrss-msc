@@ -5,7 +5,7 @@ export const RAY_START = 50;
 export function rayContact(x, y, facing, range, boxes, startX = RAY_START) {
   const left = facing === 'left';
   for (let start = startX; start < range; start += 20) {
-    const end = Math.min(start + 20, range), height = Math.trunc(start / 4);
+    const end = Math.min(start + 20, range), height = Math.max(1, Math.trunc(start / 4));
     for (const box of boxes) {
       const near = left ? x - box.right : box.left - x;
       const far = left ? x - box.left : box.right - x;

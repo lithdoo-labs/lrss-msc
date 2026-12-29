@@ -82,6 +82,15 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
         row.set(button, Object.freeze({kind: 'cancel', skillId: form.enterSkill}));
       } else if (skillId === null) {
         row.set(button, blocked);
+      } else if (skillId === 'inherit') {
+        // An explicit same-button reference keeps the normal definition unique.
+        // Check both actions here, independent of the order of the form records.
+        const source = forms.normal.bindings[button];
+        const attack = definitions.get(source);
+        requireContract(name !== 'normal' && attack?.form === 'normal' && !attack.definition.summon,
+          'INVALID_SKILL_BINDINGS');
+        requireContract(actionsByForm[name].includes(attack.definition.action), 'MISSING_SKILL_ACTION');
+        row.set(button, Object.freeze({kind:'attack', skillId:source, definition:attack.definition}));
       } else {
         requireContract(skillId !== 'cancel' && !used.has(skillId), 'INVALID_SKILL_BINDINGS');
         used.add(skillId);

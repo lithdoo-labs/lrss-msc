@@ -19,7 +19,8 @@ import {Handler} from '../../../../../src/simulation/orchestration/handler.mjs';
 import {createMapCombatRuntime,nextCombatContext} from '../combat/map-combat-runtime.mjs';
 import {mapRuntimeFor} from '../map/lrss-map-runtime.mjs';
 import {validateMapRuntime} from '../map/map-runtime-state.mjs';
-import {createBodyActionState,admitSkill,applyAdmission,advanceBodyAction,tickMorph,endMorph} from '../avatar/avatar-body-action.mjs';
+import {createBodyActionState,admitSkill,applyAdmission,advanceBodyAction,tickMorph,endMorph,takeGrenadeCharge} from '../avatar/avatar-body-action.mjs';
+import {GRENADE, GRENADE_LIMIT} from '../../../../../src/simulation/skills/captain.mjs';
 import {requireContract} from '../../../../../src/simulation/contracts/definitions.mjs';
 import {projectAvatarLocomotionAttrs} from '../avatar/avatar-locomotion.mjs';
 import {applyMovementToFieldState} from '../avatar/movement-field-projection.mjs';
@@ -83,12 +84,19 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
     admit(request,{ready=true,travelPending=field.portalTravel?.phase==='preparing'}={}) {
       open();
       const command = skillPlan.forms && resolveSkillCommand(skillPlan,body.activeBody,request.button);
+      if (request.action === 'up') {
+        if (command?.skillId !== GRENADE || body.grenadeAt === undefined) return false;
+        request = {...request,chargeMs:takeGrenadeCharge(body)};
+        revision++;
+      }
+      if (command?.skillId === GRENADE && (combat.attack.state.grenades?.length ?? 0) +
+        (combat.attack.feedback.bursts?.length ?? 0) >= GRENADE_LIMIT) return false;
       if (skillPlan.forms && !canUseFormCommand(command,{ready,travelPending,combat,attack:combat.attack})) return false;
       let attacking = command ? command.kind === 'attack' : request.button!=='west';
       if(!command&&(combat.stun||combat.seal)&&(attacking||body.activeBody.kind!=='morph'))return false;
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
       const context = bodyContext(field);
-      if (skillPlan.attacks?.[command?.skillId]?.throwing && request.intent?.facing) context.facing = request.intent.facing;
+      if ((skillPlan.attacks?.[command?.skillId]?.throwing || skillPlan.forms?.armed) && request.intent?.facing) context.facing = request.intent.facing;
       const admission=admitSkill(body,{...request,movement:handler.movement,drops,...context,plan:skillPlan,
         selectReveal:attack=>canUseFormCommand(attack,{ready,travelPending,combat,attack:combat.attack})
           ? planMapAttack(runtime,combat.attack.state,attack,field.player) : null,
@@ -118,7 +126,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         handler.movement = landing;
         field = applyMovementToFieldState(field,landing);
       }
-      if(old!==body.activeBody.key)combat.bodyChanged();
+      if(old!==body.activeBody.key)combat.bodyChanged(skillPlan.forms?.armed && body.activeBody.key);
       revision++;return true;
     },
     prepareTicks(count,{intent={},jumpPressed=false,ready=true,travelPending=field.portalTravel?.phase==='preparing',portals=false}={}) {
@@ -223,6 +231,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         current(stamp);
         authority.assertBinding(map);
         combat.publishTransition(ticket,callback);
+        body.grenadeAt=undefined;
         field=commit.fieldState;handler.movement=commit.movementState;
         portalGate.arrive(fieldPlan.portalLogicalIndex,field.player);revision++;
       }});

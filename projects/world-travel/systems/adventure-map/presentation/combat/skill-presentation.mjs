@@ -1,3 +1,4 @@
+import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
@@ -56,6 +57,10 @@ export function displayedBodyOpacity(state) {
 /** Reapplying the same form leaves its body, action and fade intact. */
 function bodyChanged(state, {plan,locomotion,facing}) {
   state.effects = [];
+  if (plan?.forms?.armed) {
+    if (state.activeBody.kind === 'morph') attackStarted(state,{skillId:BATTLESHIP,facing},plan);
+    return;
+  }
   state.bodyFade = { ready: false, elapsedMs: 0, durationMs: MORPH_BODY_FADE_MS, targetOpacity: state.bodyOpacity };
   // The web climb anchor uses the ladder-origin sequence; selection is frozen
   // at creation, as is facing. Subsequent motion only updates its world origin.
@@ -94,6 +99,7 @@ export function movementEffect(state, plan, {id, facing, origin}) {
     key:'player:adventure:skill:e'+state.sceneEpoch+':fx'+orderSerial};
 }
 function attackStarted(state,admission,plan,player) {
+  if (admission.skillId === GRENADE) return; // The keydown clip belongs to the hold only.
   const {columns=[],tracks:layers,...primary} = plan.effects[admission.skillId];
   const {wave} = admission;
   const tracks = layers ?? (wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary]);
@@ -176,7 +182,10 @@ function bodyPose({body, elapsedMs}) {
 }
 
 export function presentationPhase(state, { locomotion, ropeLadder = false, avatarClip, avatarAction, plan }) {
-  const skillBody = state.activeCast && bodyPose(state.activeCast);
+  const charging = state.grenadeAt !== undefined;
+  const skillBody = charging
+    ? {action:'dash',clip:activeForm(plan,state.activeBody).actions.dash,elapsedMs:0}
+    : state.activeCast && bodyPose(state.activeCast);
   const action = skillBody
     ? skillBody.action
     : (state.activeBody.kind === "morph"
@@ -191,6 +200,12 @@ export function presentationPhase(state, { locomotion, ropeLadder = false, avata
   const effects = state.effects.filter(e => visibleAge(e,e.elapsedMs) !== null).map((effect) => ({
     ...effect, ...castPlacement(effect,effect), timing: presentationTimingAttrs(effect.clip, visibleAge(effect,effect.elapsedMs)),
   }));
+  if (charging) {
+    const track = plan.effects[GRENADE].tracks[0];
+    effects.push({...track, key:'player:adventure:charge:e'+state.sceneEpoch+':'+state.grenadeAt,
+      orderSerial:state.castSerial+1,componentIndex:4,
+      timing:presentationTimingAttrs(track.clip,(state.elapsedMs-state.grenadeAt)%track.durationMs)});
+  }
   if (state.transformEffect) effects.push({
     ...state.transformEffect,
     visible: state.transformEffect.ready && (!state.bodyFade || state.bodyFade.ready),
@@ -367,7 +382,7 @@ export function buildSkillPresentationPlan({ morphFrames, effectFrames, contentV
 export function skillResourcesRenderNode(plan) {
   const resources = new Map();
   // Current locomotion first, then attack bodies/Use effects and the remaining poses.
-  const actions = plan.forms?.super?.actions ?? plan.morph?.actions ?? {};
+  const actions = plan.forms?.super?.actions ?? plan.forms?.armed?.actions ?? plan.morph?.actions ?? {};
   const clips = [actions.stand, actions.walk, actions.jump,
     ...(plan.blasts ?? []),
     ...Object.values(plan.transformEffects).map((effect) => effect.clip),

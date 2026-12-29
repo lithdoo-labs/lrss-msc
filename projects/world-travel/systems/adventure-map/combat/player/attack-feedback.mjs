@@ -1,7 +1,8 @@
 /** Bounded business feedback. No DOM, ready callbacks, wall clock or random draws. */
 import {throwAnchor} from '../../../../../../src/simulation/skills/throwing.mjs';
 import {assassinateLineDelay} from '../../../../../../src/simulation/skills/assassinate.mjs';
-import {SAVAGE_BLOW, THROW_INTERVAL_MS} from '../../../../../../src/simulation/skills/skill-timing.mjs';
+import {SAVAGE_BLOW, lineIntervalMs} from '../../../../../../src/simulation/skills/skill-timing.mjs';
+import {GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
@@ -47,7 +48,7 @@ export function advanceAttackFeedback(state, runtime, atMs) {
     // The six committed skill flashes finish at the last anchor even on a killing cast.
     if (record.keepHit && mob && mob.combat.life !== 'alive')
       return ageMs < state.contentPlan.skills[record.skillId].effects.hit.durationMs ? [{...record,ageMs}] : [];
-    if (!mob || mob.combat.life !== "alive" || (type === "mob" ? (record.skillId === '4211002' ? !mob.combat.stunMs : !attackFeedbackReactionActive(state.contentPlan, mob))
+    if (!mob || mob.combat.life !== "alive" || (type === "mob" ? (state.contentPlan.skills[record.skillId].stun ? !mob.combat.stunMs : !attackFeedbackReactionActive(state.contentPlan, mob))
       : ageMs >= Math.max(...Object.entries(state.contentPlan.skills[record.skillId].effects)
         .filter(([name])=>name.startsWith('hit')).map(([,effect])=>effect.durationMs)))) return [];
     return [{ ...record, ageMs, anchor: attackAnchor(runtime, mob, type, record.anchor, record.throwPoint) }];
@@ -63,12 +64,15 @@ export function advanceAttackFeedback(state, runtime, atMs) {
     return {...row,ageMs,anchor:{worldX:start.worldX + (now.worldX-follow.worldX),
       worldY:start.worldY + (now.worldY-follow.worldY)}};
   });
-  return own({ ...state, atMs, numbers,
+  const {bursts, ...rest} = state;
+  const active = bursts?.map(b => ({...b,elapsedMs:b.elapsedMs+20}))
+    .filter(b => b.elapsedMs < state.contentPlan.skills[GRENADE].effects.special.durationMs);
+  return own({ ...rest, atMs, numbers, ...(active?.length && {bursts:active}),
     hits: update(state.hits, "hit"), markers: update(state.markers, "mob") });
 }
 
 /** Pure node candidate: preflight before its owner's final synchronous commit. No partial feedback on error. */
-export function commitAttackFeedback(state, runtime, { outcomes, reactions, settlements = [], state:attack, periodic = false }) {
+export function commitAttackFeedback(state, runtime, { outcomes, reactions, settlements = [], state:attack, periodic = false, burst }) {
   check(state); assertMap(state, runtime);
   const bomb = outcomes?.[0]?.skillId === '4211006';
   requireMob(Array.isArray(outcomes) && outcomes.length <= (periodic ? 128 : bomb ? 30 : 15) && Array.isArray(reactions), "invalid feedback node");
@@ -96,7 +100,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     validateContactPoint(outcome.numberAnchor);
     const savage = outcome.skillId === SAVAGE_BLOW.id;
     const ageMs = skill.finisher && count ? -assassinateLineDelay(count)
-      : outcome.throwPoint ? -THROW_INTERVAL_MS * count : (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
+      : outcome.throwPoint ? -lineIntervalMs(outcome.skillId) * count : (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
     const follow = outcome.perLineSound && count && mob.combat.life === 'alive' && mobPosition(runtime.plan,mob);
     numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs,
       ...(follow && {follow:{worldX:follow.worldX,worldY:follow.worldY}}) });
@@ -130,7 +134,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
   const settledTargets = new Set();
   const settledSerial = settlements[0]?.castSerial ?? state.lastSettledCastSerial;
   const inFlight = state.projectile?.serial === settledSerial;
-  if (settlements.length && !periodic && !outcomes[0]?.throwPoint) number(settledSerial, state.lastSettledCastSerial + (inFlight ? 0 : 1), Number.MAX_SAFE_INTEGER, true);
+  if (settlements.length && !periodic && !burst && !outcomes[0]?.throwPoint) number(settledSerial, state.lastSettledCastSerial + (inFlight ? 0 : 1), Number.MAX_SAFE_INTEGER, true);
   for (const settled of settlements) {
     requireMob(settled.castSerial === settledSerial, "mixed cast settlements");
     const mob = mobs.get(settled.targetInstanceId);
@@ -155,8 +159,10 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     if (markers.length > 8) markers.splice(0,markers.length-8);
   }
   requireMob(numbers.length <= limit && hits.length <= hitLimit && markers.length <= 8, "attack feedback capacity exceeded");
-  const {projectile, volleys, areas, companion, ...rest} = state;
+  const {projectile, volleys, areas, companion, grenades, ...rest} = state;
   return own({ ...rest, lastEventSequence: sequence, lastSettledCastSerial: periodic ? state.lastSettledCastSerial : Math.max(state.lastSettledCastSerial,settledSerial),
+    ...(attack?.grenades && {grenades:attack.grenades}),
+    ...(burst && {bursts:[...(state.bursts ?? []), {...burst,elapsedMs:0}]}),
     ...(attack?.volleys && {volleys:attack.volleys}),
     ...(attack?.companion && {companion:attack.companion}),
     ...(attack?.areas && {areas:attack.areas}),
@@ -166,7 +172,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
 /** Morph clears targets only; successful portal/close also clear numbers. Never reset event deduplication. */
 export function clearAttackFeedback(state, { numbers = false } = {}) {
   check(state); oneOf(numbers, [true, false]);
-  const {projectile, volleys, areas, companion, ...rest} = state;
+  const {projectile, volleys, areas, companion, grenades, bursts, ...rest} = state;
   return own({ ...rest, hits: [], markers: [], numbers: numbers ? [] : state.numbers });
 }
 

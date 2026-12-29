@@ -1,6 +1,7 @@
 import {PARTNER_LAYER,partnerFrame} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {throwHit, throwAnchor} from '../../../../../src/simulation/skills/throwing.mjs';
-import {SAVAGE_BLOW, THROW_INTERVAL_MS} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {SAVAGE_BLOW, lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {GRENADE} from '../../../../../src/simulation/skills/captain.mjs';
 import {impactAnchor, effectInstance, castPlacement, visibleAge} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {summonFrame} from '../../../../../src/presentation/projection/player-summon.mjs';
 import {batchEffectSlots} from '../../../../../src/presentation/projection/effect-batch.mjs';
@@ -27,13 +28,18 @@ export function hitEffects(state, set, request, boss) {
       const baseCount = request.baseCount ?? request.lines;
       target.damage.forEach((amount,line) => {
         if (!(amount>0)) return;
-        const elapsedMs = -line*THROW_INTERVAL_MS;
+        const elapsedMs = -line*lineIntervalMs(request.id);
         // Even a jump can advance the cast serial. Allocate by actual overlapping
         // lifetimes so two volleys cannot replace one another's pending flashes.
         let lane = 0;
         while (effects.some(e=>e.id===id && e.lane===lane && Math.abs(e.elapsedMs-elapsedMs)<endMs)) lane++;
         effects.push({...impact,elapsedMs,lane,anchor:target.anchor,throwPoint:throwHit(target.impact,line,baseCount)});
       });
+    } else if (request.id === GRENADE || request.id === '5201004') {
+      // Explosions and long stun flashes from different casts can overlap.
+      let lane = 0;
+      while (effects.some(e=>e.id===id && e.lane===lane)) lane++;
+      effects.push({...impact,lane});
     } else if (request.id === SAVAGE_BLOW.id) {
       target.damage.forEach((amount,line) => {
         if (amount > 0) effects.push({...impact,variant:line % 3,elapsedMs:-SAVAGE_BLOW.lineStepMs * line});
@@ -62,16 +68,19 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
       return add({key,attrs:{set:{visible:'true',facing:shadow.facing,opacity:shadow.opacity,...shadow.timing,
         'world-x':String(shadow.origin.worldX),'world-y':String(shadow.origin.worldY)}}});
     }
-    const star = state.volleys?.shots.find(s => track.id === 'ball' + s.id && s.index === track.lane);
-    if (star || (state.projectile && track.id === 'ball' + state.projectile.id)) {
-      const {worldX, worldY, facing, elapsedMs} = projectileFrame(star ?? state.projectile, track.endMs);
+    const shot = track.id === 'ball'+GRENADE ? state.grenades?.[track.lane] :
+      state.volleys?.shots.find(s => track.id === 'ball' + s.id && s.index === track.lane);
+    if (shot || (state.projectile && track.id === 'ball' + state.projectile.id)) {
+      const {worldX, worldY, facing, elapsedMs} = projectileFrame(shot ?? state.projectile, track.endMs);
       const {frameIndex} = seekClipPresentation(data.clip, elapsedMs);
       return add({key, attrs:{set:{visible:'true', facing, 'world-x':String(worldX), 'world-y':String(worldY),
         'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
     }
     const area = areas.length && track.lane !== undefined && byLane.get(track.id + ':' + track.lane);
-    const status = track.id === 'mob4211002' && stunned?.[track.lane];
-    const active = status ? {target:status.key,spawnedAt:status.spawnedAt,facing:status.facing,
+    const status = (track.id === 'mob4211002' || track.id === 'mob5201004') && stunned?.[track.lane];
+    const held = track.id === GRENADE && state.chargeStartedAt !== undefined;
+    const active = held ? {facing:movement.facing,elapsedMs:(movement.simulationTimeMs-state.chargeStartedAt)%track.endMs} :
+      status ? {target:status.key,spawnedAt:status.spawnedAt,facing:status.facing,
       elapsedMs:(boss.time-status.assaultAt)%track.endMs} : companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : effectInstance(track, state.effects);
     const mist = active && track.mist && mistClip(data.clip, track.mist, active, state.areas.zones);
     if (!active || (track.mist && !mist)) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});

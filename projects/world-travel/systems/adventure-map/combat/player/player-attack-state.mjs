@@ -1,3 +1,4 @@
+import {GRENADE, launchGrenade, stepGrenade} from '../../../../../../src/simulation/skills/captain.mjs';
 import {areaPlacement, castSnapshot, retainedFieldEffects} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {playerDefinitions} from '../../hosts/logical-definitions.mjs';
 import {stepSummon} from '../../../../../../src/simulation/skills/player-summon.mjs';
@@ -90,6 +91,10 @@ export function planPlayerAttack(state,map,admission,player,targets) {
   const context = contextOf(state);
   requireMob(map.plan === context.mapPlan && map.instanceGeneration === state.mapGeneration,'foreign attack map');
   const skill = context.content.skills[admission.skillId];
+  if (admission.skillId === GRENADE) {
+    const {worldX,worldY} = player;
+    return {grenade:{worldX,worldY,chargeMs:admission.chargeMs},targets:[]};
+  }
   if (skill.throwing) {
     const receivers = [...targetViews(context,map,targets).values()].filter(v=>v.eligible && v.bounds).map(projectileReceiver);
     const volley = planThrow(admission.skillId,skill.throwing,player,admission.facing,receivers,admission.prone,state.throwIndex,admission.partner);
@@ -110,6 +115,11 @@ export function beginPlayerAttack(state, activeCast, { ready, crossMapPreparing,
   requireMob(activeCast.attackSpeed === 6 && activeCast.startedAtMs === state.atMs && activeCast.elapsedMs === 0, "attack must register at existing cast birth");
   const registered = ownState({ ...state, lastCastSerial: activeCast.serial }, context);
   if (!ready || crossMapPreparing || state.error || state.cast) return Object.freeze({ accepted: false, state: registered, reason: "closed-or-busy" });
+  if (selection?.grenade) {
+    const shot = launchGrenade(selection.grenade,activeCast.facing,selection.grenade.chargeMs,activeCast.serial);
+    const grenades = freezeDeep([...(state.grenades ?? []),shot]);
+    return Object.freeze({accepted:true,reason:'registered',state:ownState({...registered,grenades},context)});
+  }
   if (selection?.volley) {
     const release = context.content.policy.skills[activeCast.skillId].nodeTimesMs[0];
     const volleys = freezeDeep(enqueueThrow(state.volleys,selection.volley,activeCast.serial,release));
@@ -132,8 +142,8 @@ export function retainFieldEffects(state, previous) {
 export function cancelPlayerAttack(state) {
   const context = contextOf(state);
   requireMob(!state.cast?.targetSummaries.length, "positive cast requires transactional settlement");
-  if (!state.cast && !state.volleys && !state.projectile && !state.areas && !state.companion) return state;
-  const {projectile, volleys, areas, companion, ...rest} = state;
+  if (!state.cast && !state.volleys && !state.grenades && !state.projectile && !state.areas && !state.companion) return state;
+  const {projectile, volleys, grenades, areas, companion, ...rest} = state;
   return ownState({...rest,cast:null},context);
 }
 
@@ -153,8 +163,9 @@ export function finishPlayerAttack(state, kind = "stepped", preserveOngoing = fa
   const {replacements,settlements,reactions}=resolveAttackTermination(state,map);
   const nextMap = replacements.size ? ownMap({ ...map, revision: map.revision + 1,
     mobs: map.mobs.map(m => replacements.get(m.instanceId) ?? m) }) : map;
-  const {projectile, volleys, areas, companion, ...rest} = state;
-  return result(kind, ownState({ ...rest, ...(preserveOngoing && areas && {areas}), ...(preserveOngoing && companion && {companion}), mapRevision: nextMap.revision, cast: null }, { ...context, map: nextMap }),
+  const {projectile, volleys, grenades, areas, companion, ...rest} = state;
+  return result(kind, ownState({ ...rest, ...(preserveOngoing && volleys && {volleys}), ...(preserveOngoing && grenades && {grenades}),
+    ...(preserveOngoing && areas && {areas}), ...(preserveOngoing && companion && {companion}), mapRevision: nextMap.revision, cast: null }, { ...context, map: nextMap }),
     nextMap, state.eventSequenceFloor, [], reactions, settlements);
 }
 
@@ -220,7 +231,7 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
   });
   if (tick.kind !== 'stepped' || input.cancel || tick.state.error) return tick;
   try {
-    if (state.volleys) return advanceThrows(tick,input,darkness);
+    if (state.volleys || state.grenades) return advanceShots(tick,input,darkness);
     const direct = state.projectile ? advanceFlight(tick, input, darkness) : tick;
     if (!input.summon && !state.companion && !state.areas && !placement && !context.content.skills[state.projectile?.id]?.poison) return direct;
     return advanceOngoingAttacks(direct, input, darkness, placement, state.projectile);
@@ -231,14 +242,30 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
 
 // An impact uses the existing hit/darkness RNG, count settlement and reaction
 // transaction. Never substitute the body cast (which may already be another spell).
-function advanceThrows(tick,input,darkness) {
+function advanceShots(tick,input,darkness) {
   const {state,map} = tick, context = contextOf(state);
-  const live = [...targetViews(context,map,input.targets).values()].filter(v=>v.eligible).map(projectileReceiver);
-  const {next,impacts} = stepThrows(state.volleys,PLAYER_ATTACK_TICK_MS,live);
-  const {volleys,...base} = state;
-  if (next) base.volleys = freezeDeep(next);
-  let current = result('stepped',ownState(base,context),map,tick.eventSequence);
+  const {volleys,grenades,...base} = state;
+  let impacts = [];
+  if (volleys) {
+    const live = [...targetViews(context,map,input.targets).values()].filter(v=>v.eligible).map(projectileReceiver);
+    const step = stepThrows(volleys,PLAYER_ATTACK_TICK_MS,live);
+    if (step.next) base.volleys = freezeDeep(step.next);
+    impacts = step.impacts;
+  }
+  const bursts = [];
+  if (grenades) {
+    const flying = [], {footholdCollisionPlan,mapEnvironment} = context.mapPlan;
+    for (const shot of grenades) {
+      const {next,impact} = stepGrenade(shot,PLAYER_ATTACK_TICK_MS,footholdCollisionPlan.segments,mapEnvironment.swim===1);
+      if (next) flying.push(next);
+      if (impact) bursts.push(impact);
+    }
+    if (flying.length) base.grenades = freezeDeep(flying);
+  }
+  // A direct hit, an older volley and a terrain contact may all settle on this tick.
+  let current = {...tick,state:ownState(base,context)};
   const batches = [];
+  if (tick.outcomes.length || tick.settlements.length) batches.push(Object.freeze(current));
   for (const {row,locks} of impacts) {
     const cast = {castSerial:row.serial,skillId:row.id,facing:row.facing,nextNodeIndex:0,targetSummaries:[],
       selection:{originX:row.originX,originY:row.originY,targets:locks.map(l=>l.key),locks,
@@ -246,6 +273,14 @@ function advanceThrows(tick,input,darkness) {
     current = settleIndependent(current,current.state,cast,input,darkness);
     batches.push(current);
   }
+  for (const impact of bursts) {
+    const {id,facing,serial} = impact;
+    const selection = selectAttack(context,current.map,id,facing,impact,input.targets);
+    const cast = {castSerial:serial,skillId:id,facing,nextNodeIndex:0,targetSummaries:[],selection};
+    current = Object.freeze({...settleIndependent(current,current.state,cast,input,darkness),burst:impact});
+    batches.push(current);
+  }
+  if (!batches.length) return Object.freeze(current);
   return batches.length < 2 ? current : combineBatches(current,batches);
 }
 

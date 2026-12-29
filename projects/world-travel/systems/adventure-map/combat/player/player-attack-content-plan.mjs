@@ -10,6 +10,7 @@ import { buildDamageGlyphPlan, validateDamageGlyphRows } from "../../presentatio
 export const PLAYER_ATTACK_PLAN_NAMESPACE = "struct.AdventurePlayerAttackPlan";
 export const PLAYER_ATTACK_PLAN_KEY = "m84.player-attack";
 export const M85_PLAYER_ATTACK_PLAN_KEY = "m85.player-attack";
+import {GRENADE,GRENADE_LIMIT} from '../../../../../../src/simulation/skills/captain.mjs';
 import {isFormPlan} from '../../presentation/combat/form-plan.mjs';
 import {FORM_ATTACKS,waveDeadlines} from '../../avatar/form-skills.mjs';
 
@@ -31,7 +32,8 @@ export function withFormAttacks(base,plan) {
   }
   // Bomb rows can overlap both the previous and the following six-hit cast.
   const numberLimit = Math.max(skills['4211006'] ? 42 : plan.shadowPartner ? 36 : 8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
-  const extended = freezeDeep({...base,skills,numberLimit,hitCapacity:plan.hitCapacity ?? 8,basePolicy:base.policy,compatibilityStamp:plan.stamp,
+  const hitCapacity = Math.max(plan.hitCapacity ?? 8, (skills[GRENADE]?.maxTargets ?? 0) * GRENADE_LIMIT);
+  const extended = freezeDeep({...base,skills,numberLimit,hitCapacity,basePolicy:base.policy,compatibilityStamp:plan.stamp,
     policy:{...base.policy,skills:policies}});
   validated.add(extended);
   return extended;

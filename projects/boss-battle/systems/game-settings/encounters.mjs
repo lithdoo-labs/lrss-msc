@@ -47,11 +47,14 @@ function ship(field, count, loadout) {
 
 // Six targets × five bomb rows, plus room for two overlapping six-line blows.
 // Reserve damage labels before binding the scene. Two volleys can overlap.
-function thiefLanes(field, loadout) {
+function extraLanes(field, loadout) {
   const {boss,root} = field;
   const numbers = [...boss.numbers], children = [...root.children];
   const example = children.find(node => node.key === numbers[0]);
-  const count = loadout === 'night-lord' ? 36 : Math.min(6,boss.slots.length)*5+12;
+  // Up to eight grenades plus two volleys. The field accepts 42 outgoing
+  // lanes and one incoming lane. displayDamage queues coincident overflow.
+  const count = loadout === 'captain' ? Math.min(42,8*Math.min(6,boss.slots.length)+8)
+    : loadout === 'night-lord' ? 36 : Math.min(6,boss.slots.length)*5+12;
   while (numbers.length < count) {
     const key = 'damage:' + numbers.length;
     numbers.push(key);
@@ -66,5 +69,5 @@ export function configureEncounter(field, settings) {
   if (event?.kind === 'altar') field = altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
   else if (event?.kind === 'ship-invasion') field = ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
   else if (!event) return field;
-  return ['chief-bandit','night-lord'].includes(settings?.loadout) ? thiefLanes(field,settings.loadout) : field;
+  return ['chief-bandit','night-lord','captain'].includes(settings?.loadout) ? extraLanes(field,settings.loadout) : field;
 }

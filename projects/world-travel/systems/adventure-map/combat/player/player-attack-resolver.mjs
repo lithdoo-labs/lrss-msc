@@ -146,7 +146,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
           ...(bomb && line===0 && {raw}),
           ...(skill.finisher && {perLineSound:true}),
           ...(impact && {throwPoint:point,perLineSound:lines>1,partnerLine,melee:cast.selection.melee}),
-          ...(baseCount===3 && amount>0 && {hitAnchor:throwAnchor(point,view.worldX,view.worldY,view.bounds)}),
+          ...(baseCount>=3 && amount>0 && {hitAnchor:throwAnchor(point,view.worldX,view.worldY,view.bounds)}),
           ...((cast.skillId==='4211002' || cast.skillId===SAVAGE_BLOW.id) && {dropSource:{x:view.worldX,y:view.worldY}}),
           jitter: attackNumberJitter(eventId, amount, bomb) }));
         if (amount !== 0) {

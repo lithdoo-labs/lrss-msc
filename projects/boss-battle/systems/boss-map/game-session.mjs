@@ -75,7 +75,9 @@ export async function createBossWorld(scope, session) {
   const project = ticks => {
     const previousMusic = host.state.boss?.musicIntent;
     const readyAction = field.boss?.event.parallel ? replies : replies.values().next().value;
-    const state = host.publish({ticks, held: input.held, presses: input.presses, jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
+    const state = host.publish({ticks, held: input.held, presses: input.presses,
+      northReleased: input.northReleased, northPending: input.northPending,
+      jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
       const hud = bossHudPatch(field, host.state.boss, boss);
       if (hud) nodes.push(hud);
       if (field.boss?.event.kind === 'altar' && host.state.boss?.phase === 'waiting' && boss.phase !== 'waiting' && field.boss.event.music) {

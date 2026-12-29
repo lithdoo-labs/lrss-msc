@@ -438,7 +438,9 @@ function verifyPreset({plan, avatar}, base, map, field) {
     for (const row of sparks.effects) assert.deepEqual(row.origin,{worldX:45,worldY:-30});
     assert.equal(sparks.facing,'left');
   }
-  for (const [button,id] of Object.entries(plan.forms.normal.bindings)) {
+  const buttons = Object.entries(plan.forms.normal.bindings);
+  if (plan.forms.armed) buttons.push(...Object.entries(plan.forms.armed.bindings).filter(([,id])=>plan.specs[id]));
+  for (const [button,id] of buttons) {
     if (!id || id === plan.teleport?.id) continue;
     if (plan.teleport) {
       for (const locomotion of ['jump','fall']) {
@@ -450,7 +452,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
       attackRngState:createAttackRandomSequence(Array(64).fill(id==='4211006' ? 200 : 42))});
     const placement = map.placements[0];
-    const movement = createMovementState({worldX:placement.worldX-(attacks.skills[id]?.throwing ? 260 : id === '4201005' ? 50 : 100),worldY:placement.worldY+1,
+    const movement = createMovementState({worldX:placement.worldX-(attacks.skills[id]?.throwing ? 260 : id === '4201005' ? 50 : id === '5201002' ? 20 : 100),worldY:placement.worldY+1,
       facing:'right',segments:field.footholdCollisionPlan.segments});
     const source={x:placement.worldX,y:placement.worldY};
     const initialDrops=id==='4211006' ? spawnDrops(createDropField(),[],{source,
@@ -463,7 +465,21 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.equal(host.admit({button:'north'}),true);
         for (let i=0;i<9;i++) host.prepareTicks(5).commit();
       }
+      if (plan.specs[id]?.form === 'armed') assert.ok(host.admit({button:'east'}));
       assert.equal(host.admit({button}),true,id);
+      if (id === '5221006') {
+        assert.equal(host.inspect().body.activeBody.morphId,'1932000');
+        assert.equal(host.admit({button,repeat:true}),false);
+        assert.ok(host.admit({button}));
+        assert.equal(host.inspect().body.activeBody.kind,'avatar');
+        continue;
+      }
+      if (id === '5201002') {
+        assert.equal(host.inspect().body.grenadeAt,0);
+        assert.ok(host.admit({button,action:'up'}));
+        assert.equal(host.admit({button,action:'up'}),false);
+        assert.equal(host.inspect().attack.state.grenades.length,1);
+      }
       if (id === plan.shadowPartner?.id) {
         assert.equal(host.inspect().body.partner.remainingMs,180000);
         assert.equal(host.inspect().attack.state.cast,null);
@@ -684,7 +700,9 @@ function verifyPreset({plan, avatar}, base, map, field) {
       assert.ok(!attack.state.projectile);
       if (id === '2211002') assert.ok(runtime.mobs.some(m=>m.combat.freezeMs > 0));
       const targets = new Set(outcomes.map(o=>o.targetInstanceId));
-      assert.equal(outcomes.length,targets.size * (id === '4121007' || id === '1311001' ? 3 : id === '4201005' ? 6 : 1));
+      assert.equal(outcomes.length,targets.size * attacks.skills[id].lines);
+      if (id === '5201004') assert.ok(runtime.mobs.some(m=>m.combat.stunMs > 0));
+      if (plan.specs[id]?.form === 'armed') assert.equal(body.activeBody.morphId,'1932000');
       assert.equal(runtime.mobs.filter(m=>m.combat.skillHitCount===1).length,targets.size);
       if (zone) {
         assert.deepEqual(attack.state.areas.zones[0].origin,{worldX:movement.worldX,worldY:movement.worldY});

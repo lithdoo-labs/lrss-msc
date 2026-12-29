@@ -1,0 +1,735 @@
+{
+  "mscTestMannequin": {
+    "alert2": {
+      "raw": [
+        200,
+        200,
+        200
+      ],
+      "built": [
+        200,
+        200,
+        200
+      ],
+      "matches": true
+    },
+    "alert3": {
+      "raw": [
+        500,
+        500,
+        500
+      ],
+      "built": [
+        500,
+        500,
+        500
+      ],
+      "matches": true
+    },
+    "cannon": {
+      "raw": [
+        780
+      ],
+      "built": [
+        780
+      ],
+      "matches": true
+    },
+    "dash": {
+      "raw": [
+        1
+      ],
+      "built": [
+        1
+      ],
+      "matches": true
+    },
+    "doublefire": {
+      "raw": [
+        90,
+        360,
+        0
+      ],
+      "built": [
+        90,
+        360,
+        0
+      ],
+      "matches": true
+    },
+    "fake": {
+      "raw": [
+        90,
+        720,
+        0
+      ],
+      "built": [
+        90,
+        720,
+        0
+      ],
+      "matches": true
+    },
+    "proneStab": {
+      "raw": [
+        300,
+        400
+      ],
+      "built": [
+        300,
+        400
+      ],
+      "matches": true
+    },
+    "sit": {
+      "raw": [
+        null
+      ],
+      "built": [
+        0
+      ],
+      "matches": false
+    },
+    "swingT1": {
+      "raw": [
+        300,
+        150,
+        350
+      ],
+      "built": [
+        300,
+        150,
+        350
+      ],
+      "matches": true
+    },
+    "swingT2": {
+      "raw": [
+        300,
+        150,
+        350
+      ],
+      "built": [
+        300,
+        150,
+        350
+      ],
+      "matches": true
+    },
+    "swingT3": {
+      "raw": [
+        300,
+        150,
+        350
+      ],
+      "built": [
+        300,
+        150,
+        350
+      ],
+      "matches": true
+    },
+    "torpedo": {
+      "raw": [
+        990
+      ],
+      "built": [
+        990
+      ],
+      "matches": true
+    },
+    "triplefire": {
+      "raw": [
+        90,
+        720,
+        0
+      ],
+      "built": [
+        90,
+        720,
+        0
+      ],
+      "matches": true
+    },
+    "alert": {
+      "raw": [
+        500,
+        500,
+        500
+      ],
+      "built": [
+        500,
+        500,
+        500
+      ],
+      "matches": true
+    },
+    "walk1": {
+      "raw": [
+        180,
+        180,
+        180,
+        180
+      ],
+      "built": [
+        180,
+        180,
+        180,
+        180
+      ],
+      "matches": true
+    },
+    "shoot2": {
+      "raw": [
+        160,
+        160,
+        250,
+        100,
+        150
+      ],
+      "built": [
+        160,
+        160,
+        250,
+        100,
+        150
+      ],
+      "matches": true
+    },
+    "stabO1": {
+      "raw": [
+        350,
+        450
+      ],
+      "built": [
+        350,
+        450
+      ],
+      "matches": true
+    }
+  },
+  "currentBindings": {
+    "armedNorthUnbound": {
+      "travel": {
+        "enter": "enter",
+        "cancel": "cancel",
+        "repeatsNorth": true,
+        "armedNorth": "blocked"
+      },
+      "boss": {
+        "enter": "enter",
+        "cancel": "cancel",
+        "repeatsNorth": true,
+        "armedNorth": "blocked"
+      }
+    },
+    "sameGrenadeBothForms": {
+      "travel": "INVALID_SKILL_BINDINGS",
+      "boss": "INVALID_SKILL_BINDINGS"
+    },
+    "bossQuickTap": {
+      "held": [],
+      "presses": [
+        "north"
+      ]
+    },
+    "defaultNodes": {
+      "fake": 0,
+      "triplefire": 0,
+      "cannon": 0,
+      "torpedo": 0
+    }
+  },
+  "currentProducts": {
+    "missingPianus": [
+      "5201004",
+      "5210000",
+      "5201002",
+      "5221007",
+      "5221008"
+    ],
+    "existingBossLocks": {
+      "5201002": {
+        "originX": 200,
+        "rect": {
+          "left": 150,
+          "right": 250,
+          "top": -50,
+          "bottom": 20
+        },
+        "onePixelProbeX": [
+          149,
+          150,
+          249,
+          250
+        ],
+        "picked": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fromEightDoubleBoxTargets": 6,
+        "afterAllReplaced": 0
+      },
+      "5201004": {
+        "originX": 0,
+        "rect": {
+          "left": 20,
+          "right": 250,
+          "top": -80,
+          "bottom": 30
+        },
+        "onePixelProbeX": [
+          19,
+          20,
+          249,
+          250
+        ],
+        "picked": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fromEightDoubleBoxTargets": 3,
+        "afterAllReplaced": 0
+      },
+      "5221008": {
+        "originX": 0,
+        "rect": {
+          "left": 10,
+          "right": 400,
+          "top": -80,
+          "bottom": 20
+        },
+        "onePixelProbeX": [
+          9,
+          10,
+          399,
+          400
+        ],
+        "picked": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fromEightDoubleBoxTargets": 6,
+        "afterAllReplaced": 0
+      }
+    },
+    "mscRayStudy": [
+      {
+        "start": 0,
+        "distances": [
+          0,
+          1,
+          49,
+          50,
+          64,
+          65,
+          349,
+          350
+        ],
+        "matches": [
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      {
+        "start": 50,
+        "distances": [
+          0,
+          1,
+          49,
+          50,
+          64,
+          65,
+          349,
+          350
+        ],
+        "matches": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          false
+        ]
+      },
+      {
+        "start": 65,
+        "distances": [
+          0,
+          1,
+          49,
+          50,
+          64,
+          65,
+          349,
+          350
+        ],
+        "matches": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          true,
+          false
+        ]
+      }
+    ],
+    "travelSingleSummary": [
+      {
+        "countBefore": 0,
+        "countAfter": 1,
+        "lethal": false
+      },
+      {
+        "countBefore": 1,
+        "countAfter": 2,
+        "lethal": false
+      },
+      {
+        "countBefore": 2,
+        "countAfter": 3,
+        "lethal": true
+      }
+    ]
+  },
+  "openms": {
+    "riding": {
+      "profileLevel": 120,
+      "gate": {
+        "air": "Riding requires ground",
+        "swim": "Riding requires ground",
+        "restricted": "Riding is forbidden in this field",
+        "ground": null
+      },
+      "initial": {
+        "active": true,
+        "hp": 4000,
+        "cooldownMs": 0,
+        "remainingMs": 2100000000
+      },
+      "manualOff": {
+        "active": false,
+        "hp": 3999,
+        "cooldownMs": 0,
+        "remainingMs": null
+      },
+      "manualOn": {
+        "active": true,
+        "hp": 3999,
+        "cooldownMs": 0,
+        "remainingMs": 2100000000
+      },
+      "broken": {
+        "active": false,
+        "hp": 0,
+        "cooldownMs": 90000,
+        "remainingMs": null
+      },
+      "recovery": "Battleship is recovering from destruction",
+      "expired": {
+        "active": false,
+        "hp": 4000,
+        "cooldownMs": 0,
+        "remainingMs": null
+      }
+    },
+    "attacks": {
+      "5001003": {
+        "spec": {
+          "kind": "ranged",
+          "ammunition": true,
+          "projectile": true
+        },
+        "usesRectangle": false,
+        "lines": 2,
+        "transformationError": {
+          "off": null,
+          "on": null
+        },
+        "projectileCallbackWith2330000": [
+          [
+            0,
+            -7
+          ],
+          [
+            0,
+            7
+          ]
+        ]
+      },
+      "5201004": {
+        "spec": {
+          "kind": "ranged",
+          "ammunition": true,
+          "projectile": true
+        },
+        "usesRectangle": true,
+        "lines": 1,
+        "transformationError": {
+          "off": null,
+          "on": null
+        },
+        "projectileCallbackWith2330000": [
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "5210000": {
+        "spec": {
+          "kind": "ranged",
+          "ammunition": true,
+          "projectile": true
+        },
+        "usesRectangle": false,
+        "lines": 3,
+        "transformationError": {
+          "off": null,
+          "on": null
+        },
+        "projectileCallbackWith2330000": [
+          [
+            0,
+            -14
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            14
+          ]
+        ]
+      },
+      "5221007": {
+        "spec": {
+          "kind": "ranged",
+          "ammunition": true,
+          "projectile": true
+        },
+        "usesRectangle": false,
+        "lines": 4,
+        "transformationError": {
+          "off": "Battleship is required",
+          "on": null
+        },
+        "projectileCallbackWith2330000": [
+          [
+            0,
+            -21
+          ],
+          [
+            0,
+            -7
+          ],
+          [
+            0,
+            7
+          ],
+          [
+            0,
+            21
+          ]
+        ]
+      },
+      "5221008": {
+        "spec": {
+          "kind": "ranged",
+          "ammunition": true,
+          "projectile": true
+        },
+        "usesRectangle": true,
+        "lines": 1,
+        "transformationError": {
+          "off": "Battleship is required",
+          "on": null
+        },
+        "projectileCallbackWith2330000": [
+          [
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "statuses": [
+      {
+        "boss": false,
+        "applied": true,
+        "stunned": true,
+        "duration": 4000
+      },
+      {
+        "boss": true,
+        "applied": false,
+        "stunned": false,
+        "duration": 0
+      }
+    ],
+    "flatFloor": {
+      "stepMs": 30,
+      "contactCountPerRun": 1,
+      "leftRightMirrored": true,
+      "flights": [
+        {
+          "swim": 0,
+          "held": 0,
+          "actorY": 0,
+          "charge": 30,
+          "impulse": 18,
+          "elapsed": 150,
+          "x": 3,
+          "y": 0
+        },
+        {
+          "swim": 0,
+          "held": 30,
+          "actorY": 0,
+          "charge": 30,
+          "impulse": 18,
+          "elapsed": 150,
+          "x": 3,
+          "y": 0
+        },
+        {
+          "swim": 0,
+          "held": 250,
+          "actorY": 0,
+          "charge": 250,
+          "impulse": 150,
+          "elapsed": 240,
+          "x": 35.3,
+          "y": 0
+        },
+        {
+          "swim": 0,
+          "held": 500,
+          "actorY": 0,
+          "charge": 500,
+          "impulse": 300,
+          "elapsed": 360,
+          "x": 107.449,
+          "y": 0
+        },
+        {
+          "swim": 0,
+          "held": 1000,
+          "actorY": 0,
+          "charge": 1000,
+          "impulse": 600,
+          "elapsed": 660,
+          "x": 386.689,
+          "y": 0
+        },
+        {
+          "swim": 0,
+          "held": 1500,
+          "actorY": 0,
+          "charge": 1000,
+          "impulse": 600,
+          "elapsed": 660,
+          "x": 386.689,
+          "y": 0
+        },
+        {
+          "swim": 0,
+          "held": 1000,
+          "actorY": -100,
+          "charge": 1000,
+          "impulse": 600,
+          "elapsed": 780,
+          "x": 467,
+          "y": 0
+        },
+        {
+          "swim": 1,
+          "held": 0,
+          "actorY": 0,
+          "charge": 30,
+          "impulse": 18,
+          "elapsed": 240,
+          "x": 1,
+          "y": 0
+        },
+        {
+          "swim": 1,
+          "held": 30,
+          "actorY": 0,
+          "charge": 30,
+          "impulse": 18,
+          "elapsed": 240,
+          "x": 1,
+          "y": 0
+        },
+        {
+          "swim": 1,
+          "held": 250,
+          "actorY": 0,
+          "charge": 250,
+          "impulse": 150,
+          "elapsed": 390,
+          "x": 11,
+          "y": 0
+        },
+        {
+          "swim": 1,
+          "held": 500,
+          "actorY": 0,
+          "charge": 500,
+          "impulse": 300,
+          "elapsed": 540,
+          "x": 27,
+          "y": 0
+        },
+        {
+          "swim": 1,
+          "held": 1000,
+          "actorY": 0,
+          "charge": 1000,
+          "impulse": 600,
+          "elapsed": 1140,
+          "x": 94,
+          "y": 0
+        },
+        {
+          "swim": 1,
+          "held": 1500,
+          "actorY": 0,
+          "charge": 1000,
+          "impulse": 600,
+          "elapsed": 1140,
+          "x": 94,
+          "y": 0
+        },
+        {
+          "swim": 1,
+          "held": 1000,
+          "actorY": -100,
+          "charge": 1000,
+          "impulse": 600,
+          "elapsed": 1860,
+          "x": 94,
+          "y": 0
+        }
+      ]
+    }
+  }
+}

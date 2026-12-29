@@ -111,7 +111,7 @@ function accelerateTowardLimit(speed, acceleration, limit, dt) {
   return speed;
 }
 
-function integrateSwim(velocityX, velocityY, horizontal, vertical, config, dt, activeScale = 1) {
+export function integrateSwim(velocityX, velocityY, horizontal, vertical, config, dt, activeScale = 1) {
   const limit = config.swimSpeed;
   const force = config.swimForce / 100;
   const brake = (config.floatDrag1 / 100) * dt;

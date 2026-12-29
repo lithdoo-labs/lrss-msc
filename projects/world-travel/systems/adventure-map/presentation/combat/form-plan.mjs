@@ -1,3 +1,4 @@
+import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {PARTNER_LAYER} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {ASSASSINATE, ASSASSINATE_FINISH, FINISH_ACTION} from '../../../../../../src/simulation/skills/assassinate.mjs';
 import {effectCopies,impactMetadata} from '../../../../../../src/simulation/skills/cast-effects.mjs';
@@ -115,8 +116,24 @@ function prepareVariant(preset, preview, base, attacks) {
   for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing preset pose');
   const effects = {}, specs = {};
   let hitCapacity = 0;
-  const limits = {'night-lord':{'4121007':1,'4111005':6},'chief-bandit':{'4211002':1,'4201005':1},'ice-lightning':{'2211003':1,'2211002':6,'2121005':3},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},'blaze-wizard':{'12101006':6,'12111006':6,'12111005':1}}[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
-  if (set.teleport) {
+  const limits = {
+    captain:{'5201004':3,'5210000':1,[GRENADE]:6,'5221007':1,'5221008':6},
+    'night-lord':{'4121007':1,'4111005':6},'chief-bandit':{'4211002':1,'4201005':1},
+    'ice-lightning':{'2211003':1,'2211002':6,'2121005':3},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},
+    'blaze-wizard':{'12101006':6,'12111006':6,'12111005':1}
+  }[set.id] ?? {'1311001':3, '1311003':6, '1311006':15, '1321003':15};
+  const forms = {normal:{bindings:set.buttons, actions}};
+  if (set.id === 'captain') {
+    const ship = forms.armed = set.forms.armed;
+    validateMorphData({actions:ship.actions});
+    requireMob(ship.enterSkill === BATTLESHIP && ship.morphId === '1932000' &&
+      ship.actions.dash && ship.actions.cannon && ship.actions.torpedo, 'invalid ship');
+    const tracks = set.tracks.filter(t=>t.id===BATTLESHIP).map(t=>({
+      ...effect(t.clip.frames),relation:t.behind?'before':'after',
+    }));
+    requireMob(tracks.length===2 && tracks.every(track=>track.durationMs===990), 'invalid boarding tracks');
+    effects[BATTLESHIP] = {tracks, durationMs:990};
+  } else if (set.teleport) {
     const move = set.tracks.find(t => t.id === set.teleport.id);
     requireMob(move && !move.slots && set.teleport.range === 150, 'invalid teleport');
     effects[set.teleport.id] = effect(move.clip.frames);
@@ -156,10 +173,10 @@ function prepareVariant(preset, preview, base, attacks) {
     }
   } else requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
-    const {action, nodes, rank, level, area, body, stun, throwing, projectile, freezeMs, zone, poison, summon} = set.definitions[id];
+    const {action, nodes, rank, level, area, body, stun, throwing, projectile, freezeMs, zone, poison, summon, form='normal'} = set.definitions[id];
     const lines = id==='4211006' ? 5 : throwing?.count ?? level.attackCount ?? 1;
     const {prepare} = body;
-    const length = name => actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
+    const length = name => forms[form].actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
     if (prepare) requireMob(length(prepare.action) === prepare.durationMs, 'invalid preparation ' + id);
     const duration = length(action) + (prepare?.durationMs ?? 0);
     const finisher = id === ASSASSINATE && set.definitions[id].finisher;
@@ -169,8 +186,9 @@ function prepareVariant(preset, preview, base, attacks) {
         nodes[0].lines === 3 && nodes[1]?.lines === 1 && nodes[1].operation === 'release' &&
         nodes[1].atMs >= duration && nodes[1].atMs < duration + finisher.durationMs, 'invalid assassination follow-up');
     }
+    const expected = {'5210000':3,'5221007':4,'4121007':3,'1311001':3,'4201005':6,'4211006':5}[id] ?? (finisher ? 3 : 1);
     requireMob(duration === body.durationMs && nodes.length === (finisher ? 2 : 1) && nodes[0].operation === (summon ? 'summon' : 'release') &&
-      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (finisher || id === '4121007' || id === '1311001' ? 3 : id === '4201005' ? 6 : id==='4211006' ? 5 : 1),
+      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === expected,
       'invalid preset skill ' + id);
     const tracks = [], impacts = {};
     skillTracks(set).forEach((track,i) => {
@@ -182,6 +200,7 @@ function prepareVariant(preset, preview, base, attacks) {
         impacts[owner] = {clip:source, durationMs:endMs, ...(mist && {mist}), ...(alpha && {alpha})};
       }
       if (owner === 'ball' + id) impacts.ball = {...effect(source.frames), clip:source};
+      if (owner === 'special' + id) impacts.special = effect(source.frames);
       if (owner === 'hit' + id) impacts[track.variant ? 'hit' + track.variant : 'hit'] = {...effect(source.frames), ...impactMetadata(track), ...(alpha && {alpha})};
       if (owner !== id) return;
       const clip = source ?? preset.effects[i].data.clip;
@@ -189,23 +208,26 @@ function prepareVariant(preset, preview, base, attacks) {
       requireMob(startMs >= 0 && endMs > startMs, 'invalid preset track');
       tracks.push({clip, startMs, ...(anchor && {anchor}), ...(particle && {particle}), ...(alpha && {alpha}), durationMs:endMs, relation:behind ? 'before' : 'after'});
     });
-    requireMob(Boolean(projectile || throwing) === Boolean(impacts.ball), 'unmatched projectile');
+    requireMob(Boolean(projectile || throwing || id===GRENADE) === Boolean(impacts.ball), 'unmatched projectile');
+    if (id === GRENADE) requireMob(impacts.special && forms.armed.actions[action].frames.reduce((ms,f)=>ms+f.durationMs,0)===duration,
+      'invalid shared grenade');
     requireMob(summon ? Object.keys(summon.durations).every(name =>
       impacts['summon/'+name]?.durationMs === summon.durations[name]) : tracks.length, 'missing preset effects');
     if (impacts.hit && !zone) hitCapacity += maxTargets * (throwing ? 4*lines : 1) * effectCopies(impacts.hit.durationMs, duration);
     effects[id] = {tracks, durationMs:summon ? duration : Math.max(...tracks.map(t => t.durationMs))};
     const times = nodes.map(node=>node.atMs);
-    specs[id] = {action, ...(prepare && {prepare}), nodes:times, form:'normal', extraReuseMs:0,
+    specs[id] = {action, ...(prepare && {prepare}), nodes:times, form, extraReuseMs:0,
       groundOnly:id === '4211002' || id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
-    attacks[id] = {action, ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank, body:'avatar',
+    attacks[id] = {action, ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank,
+      body:form==='normal'?'avatar':'morph/'+forms[form].morphId,
       ...(finisher && {finisher, nodeLines:nodes.map(node=>node.lines)}),
-      ...(throwing && {throwing}), ...(stun && {stun, assaultRange:Math.abs(area.lt[0])}),
+      ...(throwing && {throwing}), ...(stun && {stun}), ...(id==='4211002' && {assaultRange:Math.abs(area.lt[0])}),
       sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
       ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
   const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, darkSight:set.darkSight, transformEffects:{},
-    ...(set.revealAttackId && {revealAttackId:set.revealAttackId, presetId:set.id}),
+    ...(set.revealAttackId && {revealAttackId:set.revealAttackId}), presetId:set.id,
     shadowPartner:set.shadowPartner, pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
-    forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
+    forms, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

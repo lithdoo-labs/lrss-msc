@@ -1,3 +1,4 @@
+import {GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {ASSASSINATE} from '../../../../../../src/simulation/skills/assassinate.mjs';
 import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {impactBatch} from '../../../../../../src/simulation/skills/cast-effects.mjs';
@@ -6,7 +7,7 @@ import {combatMobPosition} from '../../combat/mob/mob-combat-state.mjs';
 import {audioWarning} from './scene-audio.mjs';
 
 // Capture positions on the private tick. Never retain a draft or consult live mobs after commit.
-export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys, numbers = [], incoming, starts = [], skills = false}) {
+export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys, bursts = [], numbers = [], incoming, starts = [], skills = false}) {
   if (!sound || !runtime) return;
   try {
     function add(instanceId, clip, serial, group = 'mob') {
@@ -18,6 +19,10 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys
     }
     for (const {clip,serial} of volleys?.cues ?? []) {
       const cue = sound.cue('skill','player',clip,serial);
+      if (cue) cues.push(cue);
+    }
+    for (const burst of bursts) if (!burst.elapsedMs) {
+      const cue = sound.cue('skill','player','hit'+GRENADE,burst.serial);
       if (cue) cues.push(cue);
     }
     const deaths = outgoing?.settlements?.filter(s => s.lethal) ?? [];
@@ -43,7 +48,7 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys
         played.add(key);
         continue;
       }
-      if (!hit.melee && !played.has(batch)) {
+      if (!hit.melee && hit.skillId !== GRENADE && !played.has(batch)) {
         played.add(batch);
         const cue = sound.cue('skill', 'player', 'hit' + hit.skillId, hit.eventId);
         if (cue) cues.push(cue);

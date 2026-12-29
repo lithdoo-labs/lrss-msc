@@ -1,4 +1,5 @@
 import {ASSASSINATE} from '../../../../src/simulation/skills/assassinate.mjs';
+import {GRENADE} from '../../../../src/simulation/skills/captain.mjs';
 import {SAVAGE_BLOW} from '../../../../src/simulation/skills/skill-timing.mjs';
 import {impactBatch} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {audioMixer, trackPlayer, clipPlayer} from '../../../../src/presentation/components/ms-audio/src/scene-audio.mjs';
@@ -79,9 +80,10 @@ export function lineHitSounds(events, boss, field, listener) {
 
 export function damageSounds(events, boss, request, listener, plan, field) {
   const lineSound = request.id === SAVAGE_BLOW.id || request.id === ASSASSINATE || (request.throwing && request.lines>1);
-  const serial = impactBatch(request.serial, request.nodeIndex ?? 0);
+  // The torpedo has one release but separate contact batches down its path.
+  const serial = impactBatch(request.serial, request.id === '5221008' ? request.atMs : request.nodeIndex ?? 0);
   const hit = 'hit' + request.id;
-  if (!lineSound && !request.melee && request.id !== '4211006' && field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit))
+  if (!lineSound && !request.melee && request.id !== GRENADE && request.id !== '4211006' && field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit))
     events.push(play(skillKey(field), hit, serial));
   // One cue per target, independent of the number of displayed lines or the knockback threshold.
   for (const target of request.targets) {

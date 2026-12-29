@@ -40,7 +40,7 @@ export function contactBodySelection(state, presentation, fieldState, avatar, pl
     avatarClip:presentation.activeCast?.body?.clip ?? findAvatarActionClip(avatar,locomotion.action),plan};
   const phase = presentationPhase(presentation,context);
   const feedback = projectContactFeedbackAttrs(state,{bodyKind:phase.bodyKind,
-    locomotion:context.locomotion,skillActive:presentation.activeCast != null,
+    locomotion:context.locomotion,skillActive:presentation.activeCast != null || presentation.grenadeAt !== undefined,
     bodyAttrs:{action:phase.action,facing:phase.facing ?? locomotion.facing,opacity:phase.opacity,...phase.timing},
     actionClips:{alert:findAvatarActionClip(avatar,'alert')}});
   return {phase,context,...feedback};

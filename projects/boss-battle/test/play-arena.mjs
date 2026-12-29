@@ -12,7 +12,7 @@ async function selectRole(page,role) {
   await page.locator('bb-settings-launcher button').click();
   const panel=page.locator('bb-settings');
   await panel.locator('dialog[open]').waitFor();
-  for (let i=0;i<6 && await panel.evaluate(n=>n.values.loadout)!==role;i++) {
+  for (let i=0;i<7 && await panel.evaluate(n=>n.values.loadout)!==role;i++) {
     await panel.locator('section .next').first().click();
   }
   assert.equal(await panel.evaluate(n=>n.values.loadout),role);

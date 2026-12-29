@@ -1,4 +1,5 @@
 import {ASSASSINATE_FINISH,finishBody,finishLanding} from '../../../../../src/simulation/skills/assassinate.mjs';
+import {BATTLESHIP, GRENADE, GRENADE_LIMIT, launchGrenade, stepGrenade} from '../../../../../src/simulation/skills/captain.mjs';
 import {startPartner, stepPartner, endPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {controlDenial, magicStartDenied} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,bombTargets,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -64,7 +65,7 @@ export function dispelPlayer(state, definitions) {
     const {entity} = stepSummon(state.companion,{toggle:null,spec});
     state = {...state,summon:null,companion:entity};
   }
-  if (!state?.form || state.form === 'normal') return state;
+  if (!state?.form || state.form === 'normal' || state.form === 'armed') return state;
   return {...state,form:'normal',bodySerial:state.bodySerial+1,fadeMs:0,
     activeCast:state.activeCast && {...state.activeCast,dispelled:true},
     effects:state.effects.filter(e=>e.id!=='Transform' && e.id!=='TransformOnLadder')};
@@ -77,8 +78,27 @@ function changeBody(state, form, movement) {
 }
 
 export function admitCommand(state, command, movement, {field, receivers, canAttach, canCast, drops, tickStart}) {
-  if (state.activeCast || movement.mode === 'climb') return state;
+  if (state.activeCast || (movement.mode === 'climb' && !(command.skillId === BATTLESHIP && command.kind === 'cancel'))) return state;
   if (controlDenial(command, canCast)) return state;
+  if (command.skillId === BATTLESHIP) {
+    const enter = command.kind === 'enter';
+    if (enter && !movement.grounded) return state;
+    // No morph timer or displacement. Changing seats preserves a held V,
+    // airborne rounds and explosions already committed to this scene.
+    const effects = state.effects.filter(e=>e.id !== BATTLESHIP);
+    if (enter) {
+      const track = field.skillSet.tracks.find(t=>t.id === BATTLESHIP);
+      effects.push({id:BATTLESHIP, facing:movement.facing, elapsedMs:0, endMs:track.endMs});
+    }
+    return {...state,form:enter ? command.target : 'normal',bodySerial:state.bodySerial+1,effects};
+  }
+  if (state.chargeStartedAt !== undefined) return state;
+  if (command.skillId === GRENADE) {
+    // A flight reserves its explosion lane until the last frame of special.
+    const bursts = state.effects.filter(e=>e.id==='special'+GRENADE).length;
+    if ((state.grenades?.length ?? 0)+bursts >= GRENADE_LIMIT) return state;
+    return {...state,chargeStartedAt:movement.simulationTimeMs};
+  }
   const meso = command.skillId === MESO_BOMB;
   if (meso && state.pickpocketMs > 0) {
     const off = {...state,pickpocketMs:0};
@@ -130,6 +150,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
       (skill.form !== 'normal' && !movement.grounded) ||
       (skill.id === '5121005' && (fieldLimit & 2)))) return state;
   if (skill.id === '1311006' && !movement.grounded) return state;
+  if (skill.id === '5201004' && (fieldLimit & 2)) return state;
   if (skill.id === '1321003' && (!movement.grounded || (fieldLimit & 2) ||
       movement.simulationTimeMs < state.rushReadyMs)) return state;
   // HP and MP are unrestricted in Boss Battle, including the Roar threshold.
@@ -205,8 +226,50 @@ export function finishAssassinate(state, movement, field, targets) {
     effects:[...state.effects,effect]}};
 }
 
+// Drop the pose immediately on a missing held button. Retain the start only
+// while the matching up event can still arrive. Blur alone never throws.
+export function updateGrenadeHold(state, skill, movement, held, released, canCast, pending) {
+  const {chargeStartedAt, pendingChargeAt, ...rest} = state;
+  const start = chargeStartedAt ?? pendingChargeAt;
+  if (!canCast || movement.mode === 'climb' || state.activeCast || start === undefined) return rest;
+  if (!released) {
+    if (held && chargeStartedAt !== undefined) return state;
+    if (!pending) return rest;
+    return pendingChargeAt === start ? state : {...rest,pendingChargeAt:start};
+  }
+  const {facing,simulationTimeMs} = movement;
+  const serial = state.serial + 1;
+  const shot = launchGrenade(movement,facing,simulationTimeMs-start,serial);
+  return {...rest, serial, grenades:[...(state.grenades ?? []),shot],
+    activeCast:{skill,body:skill.body,elapsedMs:0,facing}};
+}
+
+function stepGrenades(state, field, epoch, delta, atMs, requests, combat) {
+  const {footholdCollisionPlan,skillSet} = field;
+  const grenades = [], effects = [...state.effects];
+  const skill = skillSet.definitions[GRENADE];
+  for (const shot of state.grenades) {
+    const {next,impact} = stepGrenade(shot,delta,footholdCollisionPlan.segments,false);
+    if (next) grenades.push(next);
+    if (!impact) continue;
+    const {worldX,worldY,facing,serial} = impact;
+    const id = 'special'+GRENADE;
+    const track = skillSet.tracks.find(t=>t.id===id);
+    let lane = 0;
+    while (effects.some(e=>e.id===id && e.lane===lane)) lane++;
+    effects.push({id,lane,serial,facing,origin:{worldX,worldY},elapsedMs:0,endMs:track.endMs});
+    const request = release({skill,facing,nodeIndex:0,elapsedMs:0},impact,serial,epoch,atMs);
+    if (combat?.classify) request.magic = combat.classify(GRENADE);
+    // Sample the current life and immunity at contact, never at key-down.
+    const targets = combat ? resolveTargets(request,combat.receivers,combat.evaluate) : [];
+    const result = {...request,targets};
+    requests.push(combat?.submit ? combat.submit(result) : result);
+  }
+  return {...state,grenades:grenades.length ? grenades : undefined,effects};
+}
+
 // One release describes an attack request, never a fabricated hit or damage result.
-export function stepSkills(state, movement, epoch, delta, requests, combat, player = movement) {
+export function stepSkills(state, movement, epoch, delta, requests, combat, player = movement, field) {
   if (state.form) {
     const reuse = {};
     for (const [id, ms] of Object.entries(state.reuse)) if (ms > delta) reuse[id] = ms - delta;
@@ -216,6 +279,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
   if (state.darkSightMs > 0) state = {...state,darkSightMs:Math.max(0,state.darkSightMs-delta)};
   if (state.pickpocketMs > 0) state = {...state,pickpocketMs:Math.max(0,state.pickpocketMs-delta)};
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
+  if (state.grenades) state = stepGrenades(state,field,epoch,delta,movement.simulationTimeMs+delta,requests,combat);
   if (state.volleys) {
     const {next,impacts} = stepThrows(state.volleys,delta,combat?.live ?? combat?.receivers ?? []);
     state = {...state,volleys:next};
@@ -229,7 +293,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
         const lock = locks[target.targetIndex];
         target.targetIndex = lock.lane;
         target.impact = lock;
-        if (row.baseCount===3) {
+        if (row.gun || row.baseCount===3) {
           const receiver = combat.receivers.find(r=>r.key===target.key);
           target.anchor = {worldX:receiver.worldX,worldY:receiver.worldY,body:receiver.body};
         }
@@ -265,7 +329,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     const request = release(cast, cast.origin, state.serial, epoch, movement.simulationTimeMs);
     cast.locked = lockTargets(request, combat?.receivers ?? []);
   }
-  while (cast && !cast.skill.throwing && cast.skill.nodes && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
+  while (cast && cast.skill.id !== GRENADE && !cast.skill.throwing && cast.skill.nodes && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
     const request = release(cast, cast.origin ?? movement, state.serial, epoch, movement.simulationTimeMs);
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
     const {targetsAt, nodes} = cast.skill;

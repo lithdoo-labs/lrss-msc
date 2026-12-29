@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { resolve } from 'node:path';
 import { Handler } from '../../src/simulation/index.mjs';
+import { GRENADE, GRENADE_LIMIT } from '../../src/simulation/skills/captain.mjs';
 import { root, baselineCommit } from '../helpers/baseline-map-runtime.mjs';
 
 import {createBodyActionState,prepareBodyArrival,advanceBodyAction}
@@ -58,6 +59,7 @@ function world(reference,options={}) {
     activePlan:{mapEnvironment:{fieldLimit:42}},sceneGate:{ready:true},attackOwner:{state:{error:null,serial:0}},...options.state};
   const record=(name,...args)=>{events.push([name,...plain(args)]);if(options.fail===name)throw Error(name+' failed');};
   const deps={
+    GRENADE, GRENADE_LIMIT,
     SKILL_BY_BUTTON:{c:'5121003',x:'5121004',v:'5121005'},
     projectAvatarLocomotionAttrs:field=>({facing:field.player.facing}),
     admitSkill(presentation,input){

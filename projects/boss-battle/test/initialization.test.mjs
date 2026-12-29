@@ -53,7 +53,8 @@ import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.m
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
 import {registerBaseline} from './shared-baseline.mjs';
-import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel} from './avatar-loadout.mjs';
+import {registerCaptain} from './captain.mjs';
+import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel, checkCaptainTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
@@ -761,7 +762,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  assert.equal(payload.content.filter(e => e.kind === 'record').length, 12);
+  // The native Dragon Knight is in each field. The menu has seven other presets and one preview.
+  const installed = payload.content.filter(e => e.kind === 'record');
+  assert.equal(installed.length, 5 + 7 + 1);
+  assert.deepEqual(installed.filter(e => e.namespace === 'struct.BossBattleLoadouts').map(e => e.key).sort(),
+    ['blaze-wizard','brawler','captain','chief-bandit','fire-poison','ice-lightning','night-lord','preview']);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -806,15 +811,16 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   const {peaks, shipSlots, scenes, market} = report.skillAudit;
-  assert.equal(scenes.length, 7 * (4 + 5));
+  assert.equal(scenes.length, 8 * (4 + 5));
   assert.equal(peaks.rgba.map, '280030000');
   assert.equal(peaks.rgba.actions.length, 2);
   assert.equal(peaks.rgba.rgba, report.skillCache.maxBytes);
   assert.equal(peaks.images.images, report.skillCache.maxResources);
   assert.ok(market.panel.rgba.rgba > 0 && market.swap.rgba.rgba > 0);
-  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','night-lord','chief-bandit']) {
+  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','night-lord','chief-bandit','captain']) {
     assert.deepEqual(shipSlots[role], role === 'night-lord' ? {1:36,2:36,4:36,8:36,12:36}
       : role === 'chief-bandit' ? {1:17,2:22,4:32,8:42,12:42}
+      : role === 'captain' ? {1:16,2:24,4:40,8:42,12:42}
       : {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
   }
   assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 256});
@@ -839,6 +845,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
   assert.equal(cues.length, 47);
+  const captain = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'captain');
+  const captainCues = JSON.parse(Buffer.from(captain.body,'base64')).set.sounds;
+  assert.deepEqual(Object.keys(captainCues).sort(),['5201002','5201004','5210000','5221006','5221007','5221008',
+    'hit5201002','hit5201004','hit5210000','hit5221007','hit5221008']);
+  cues.push(...Object.values(captainCues));
   assert.deepEqual(cues.filter(c=>c.key.startsWith('skill/4221001/')).map(c=>c.key).sort(),
     ['skill/4221001/Use','skill/4221001/Use2']);
   assert.equal(cues.filter(c => c.key === 'skill/4111006/Use').length, 2);
@@ -1022,6 +1033,9 @@ const content = {
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
 registerBaseline({payload, field, records, content, viewport, signal, ordinaryAltar, armHost});
+registerCaptain({records, content, viewport});
+test('Captain retains the ship across a round trip, dropping the old hold, attack and projectiles',
+  t=>checkCaptainTravel(t,field,content,viewport));
 
 test('ship knockback follows the frozen sweep until bottom recovery returns the player to the deck', () => {
   const ship = records.get('map200090010');
@@ -4010,9 +4024,9 @@ test('legacy receiver treats the installed Thunder Spear as physical under 140 a
   }
 });
 
-test('seven loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
+test('eight loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
   const rows = [];
-  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit']) {
+  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','captain']) {
     const settings = {...createSettings(field.settings).active, loadout, balrogCount:12};
     for (const portal of [null, ...field.portals]) {
       for (const ticks of [0,8]) {
@@ -4023,6 +4037,7 @@ test('seven loadouts on five installed maps validate the first published tree an
           assert.equal(scene.equipment.id, loadout);
           assert.equal(scene.drops?.batches, undefined);
           if (scene.boss && loadout === 'chief-bandit') assert.equal(scene.boss.numbers.length,42);
+          if (scene.boss && loadout === 'captain') assert.equal(scene.boss.numbers.length,42);
           const publish = (count, size) => {
             let candidate;
             const state = host.publish({ticks:count, viewport:size}, (_, root) => {
@@ -4043,7 +4058,7 @@ test('seven loadouts on five installed maps validate the first published tree an
       }
     }
   }
-  assert.equal(rows.length,70);
+  assert.equal(rows.length,80);
   t.diagnostic(JSON.stringify({columns:['map','loadout','firstTicks','children'],rows}));
 });
 

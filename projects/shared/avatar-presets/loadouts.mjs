@@ -10,6 +10,7 @@ import {compileSkills} from './skill-plan.mjs';
 import {buildChiefBandit, buildNightLord} from './chief-bandit.mjs';
 import {buildMages} from './mages.mjs';
 import {compileBrawler} from './brawler.mjs';
+import {buildCaptain} from './captain.mjs';
 
 function travelRecord(payload, namespace, key) {
   const entry = payload.content.find(e => e.kind === 'record' && e.namespace === namespace && e.key === key);
@@ -107,14 +108,19 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
   }
   Object.assign(preview, mages.preview);
   resources.push(...mages.resources);
-  const presets = {'dragon-knight': dragon, brawler, 'chief-bandit':bandit.preset, 'night-lord':lord.preset, ...mages.presets};
+  const captain = await buildCaptain({root, parserRoot, player});
+  preview.captain = captain.preview;
+  resources.push(...captain.resources);
+  const presets = {'dragon-knight': dragon, brawler, 'chief-bandit':bandit.preset, 'night-lord':lord.preset,
+    ...mages.presets, captain:captain.preset};
   for (const [id, {equipment, set}] of Object.entries(presets)) {
     const item = preview[id];
     item.equipment = equipment;
     item.skillSet = {id: set.id, revision: set.revision};
     for (const [form, {bindings}] of Object.entries(item.forms)) {
       assert.deepEqual(bindings, set.forms?.[form]?.bindings ?? set.buttons);
-      for (const skillId of Object.values(bindings)) {
+      for (const [button, binding] of Object.entries(bindings)) {
+        const skillId = binding === 'inherit' ? set.buttons[button] : binding;
         if (skillId && skillId !== 'cancel') assert.ok(item.skills[skillId], 'Missing preview ' + skillId);
       }
     }

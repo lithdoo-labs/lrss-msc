@@ -386,13 +386,13 @@ for (const side of sides) {
     const fixed={...plan,damage:{min:3000,max:3000}};
     const magic=['2211002','2211003','2121005','2111002','2111003','2111006','12101006','12111005','12111006'];
     const physical=['1311001','1311003','1311006','1321003','5001001','5001002','5111006','5121004',
-      '5121005','5121007','4211002','4201005','4211006'];
+      '5121005','5121007','4211002','4201005','4211006','5201002','5201004','5210000','5221007','5221008'];
     for (const shield of [140,141]) {
       m.immunity={id:shield,until:b.time+12000};
       const roster=receivers(b,fixed);
       for (const skill of [...physical,...magic]) {
         assert.equal(isMagicSource(skill),magic.includes(skill));
-        const lines=['4201005','4211006'].includes(skill)?6:1;
+        const lines=['4201005','4211006'].includes(skill)?6:skill==='5210000'?3:skill==='5221007'?4:1;
         const [out]=resolveTargets({id:skill,lines},roster.receivers,roster.evaluate,
           [{key:m.key,spawnedAt:m.spawnedAt,mask:63}]);
         const blocked=shield===(magic.includes(skill)?141:140);

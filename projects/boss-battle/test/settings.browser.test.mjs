@@ -165,7 +165,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.deepEqual(await arrow.boundingBox(), position);
     assert.ok(await brawlerRefs() > 0);
     await arrow.evaluate(button => {
-      for (let i = 0; i < 14; i++) button.click();
+      for (let i = 0; i < 16; i++) button.click();
     });
     await page.setViewportSize({width: 360, height: 640});
     await preview('stand1', brawler, 'brawler-mobile.png');
@@ -183,6 +183,9 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await selected('侠盗');
     await preview('stand1', ['落叶斩', '回旋斩', '敛财术', '隐身术'], 'bandit-mobile.png');
     assert.equal(await panel.locator('.skill').last().getAttribute('title'),'E · 隐身术 Lv.20 → 暗杀 Lv.30');
+    await arrow.click();
+    await selected('船长');
+    await preview('stand1', ['迷惑射击', '三连射杀', '投弹攻击', '武装', '急速射', '重量炮击'], 'captain-mobile.png');
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
     assert.equal(await brawlerRefs(), 0);
@@ -362,12 +365,48 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'dragon-knight', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 12});
-    for (const [direction, expected] of [[14, 'chief-bandit'], [14, 'night-lord'], [14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'night-lord'], [15, 'chief-bandit'], [15, 'dragon-knight']]) {
+    for (const [direction, expected] of [[14, 'captain'], [14, 'chief-bandit'], [14, 'night-lord'], [14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'night-lord'], [15, 'chief-bandit'], [15, 'captain'], [15, 'dragon-knight']]) {
       await pad(direction);
       await pad(9);
       await waitClose();
       await pose(expected === 'dragon-knight' ? 'stand2' : 'stand1');
       // Several presets share stand1. Wait for the requested skill set as well.
+      if (expected === 'captain') {
+        await page.waitForFunction(() => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]
+          .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/5201004/')));
+        await ready('910000000');
+        if (direction === 14) {
+          await pad(4);
+          await pose('fake');
+          await pose('stand1');
+          await pad(5);
+          await pose('triplefire');
+          await pose('stand1');
+          await page.keyboard.down('v');
+          try {
+            await pose('dash');
+            await pad(1);
+            await pose('dash','ms-morph');
+            await page.waitForTimeout(450);
+          } finally { await page.keyboard.up('v'); }
+          await pose('stand','ms-morph');
+          await page.waitForFunction(() => [...document.querySelectorAll('ms-effect[visible=true]')]
+            .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/5201002/special/')),null,{timeout:5000});
+          await page.keyboard.press('q');
+          await pose('cannon','ms-morph');
+          await page.screenshot({path:resolve(output,'captain-cannon.png')});
+          await pose('stand','ms-morph');
+          await page.keyboard.press('e');
+          await pose('torpedo','ms-morph');
+          await pose('stand','ms-morph');
+          await page.keyboard.press('x');
+          await pose('stand1');
+        }
+        await pad(9);
+        await waitOpen();
+        assert.equal(await panel.evaluate(el => el.data.active.loadout),expected);
+        continue;
+      }
       if (expected === 'chief-bandit' || expected === 'night-lord') {
         const lord = expected === 'night-lord';
         await page.waitForFunction(id => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]

@@ -3,7 +3,7 @@ import {isMagicSource} from './damage-source.mjs';
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {ASSASSINATE,assassinateLineDelay} from '../../../../../src/simulation/skills/assassinate.mjs';
-import {impactOffset,SAVAGE_BLOW,THROW_LINE_PX,THROW_INTERVAL_MS} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {impactOffset,SAVAGE_BLOW,THROW_LINE_PX,lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombRows} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
 import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/actor/ailments.mjs';
@@ -381,7 +381,7 @@ export function settle(state, request, field) {
         eventId: m.key + ':' + request.serial + ':' + (request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
       const delay = assassination ? assassinateLineDelay(line) :
-        request.throwing ? line * THROW_INTERVAL_MS : savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
+        request.throwing ? line * lineIntervalMs(request.id) : savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
         crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
       stack.push({x, y: y - (request.throwing ? 15 : 0) - lineStep * line, at: state.time + delay, data,
         ...(request.throwing && line > 0 && {follow:{key:m.key,spawnedAt:m.spawnedAt,x:m.worldX,y:m.worldY}}),

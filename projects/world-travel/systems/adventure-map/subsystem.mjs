@@ -3,7 +3,7 @@ import {createFeedbackSlots} from '../../../../src/presentation/projection/feedb
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops, dropVolume} from '../../../../src/presentation/projection/field-drops.mjs';
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
-import {summonTrack, projectileTrack} from './presentation/combat/attack-feedback-projection.mjs';
+import {summonTrack, projectileTrack, grenadeTracks} from './presentation/combat/attack-feedback-projection.mjs';
 import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
 import {createGameSession} from './game-session.mjs';
 import {worldMapCandidate} from './portal/logic/world-map-travel.mjs';
@@ -29,6 +29,7 @@ import {decimalAttr} from './presentation/render-attribute.mjs';
 import { portalExecutionWrites } from './portal/logic/portal-execution-writes.mjs';
 import { avatarExecutionWrites } from './avatar/avatar-execution-writes.mjs';
 import { createAvatarSkillAdmission, avatarSkillWrites } from './avatar/avatar-skill-admission.mjs';
+import { grenadeReleaseInput } from './avatar/avatar-body-action.mjs';
 import {Handler} from "../../../../src/simulation/index.mjs";
 import { createContactRuntime, contactMobPositions, contactBodySelection, prepareContactVisuals } from "./combat/contact/contact-runtime.mjs";
 import { createDamageNumberProjection } from "./presentation/combat/damage-number-projection.mjs";
@@ -256,6 +257,7 @@ export default defineSubsystem(scope => {
     let initialized = false;
 
     function resetInput() {
+      if (presentation) presentation.grenadeAt = undefined;
       heldButtons = [];
       repeatButton = repeatBody = null;
       movementIntent = movementIntentFromHeld([]);
@@ -485,6 +487,7 @@ export default defineSubsystem(scope => {
           clip:skillPlan.effects[PARTNER_LAYER].clip,orderSerial:0,componentIndex:3,relation:'before'}];
         if (outgoing?.volleys?.shots.length) playerTracks = [...playerTracks,
           ...outgoing.volleys.shots.map(shot=>projectileTrack(shot,outgoing.contentPlan,sceneEpoch))];
+        if (outgoing?.grenades || outgoing?.bursts) playerTracks = [...playerTracks,...grenadeTracks(outgoing,sceneEpoch)];
         if (outgoing?.companion) playerTracks = [...playerTracks,summonTrack(outgoing,sceneEpoch)];
         if (attack.tiles) playerTracks = [...playerTracks, ...attack.tiles];
         const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
@@ -641,6 +644,7 @@ export default defineSubsystem(scope => {
             pickup = false;
             if (sound) collectSounds(cues, sound, runtime, field.player, {
               outgoing: combatBusiness(result)?.outgoing, numbers: result.attack.feedback.numbers, volleys: result.attack.feedback.volleys,
+              bursts: result.attack.feedback.bursts,
               incoming: result.outcome, starts: result.source.starts, skills: true,
             });
             clock+=BUSINESS_TICK_MS;
@@ -750,7 +754,8 @@ export default defineSubsystem(scope => {
             const attack = stepPlayerAttackRuntime(lrss.maps, attackOwner, { presentation, player: fieldState.player, eventSequence,
               support:{footholdId:lrss.movement.contact?.footholdId,layer:lrss.movement.layer,facing:lrss.movement.facing} });
             if (sound) collectSounds(cues, sound, lrss.maps.active.runtime, fieldState.player,
-              {outgoing: attackBusiness(attack), numbers: attack.owner.feedback.numbers, volleys: attack.owner.feedback.volleys});
+              {outgoing: attackBusiness(attack), numbers: attack.owner.feedback.numbers, volleys: attack.owner.feedback.volleys,
+                bursts: attack.owner.feedback.bursts});
             if (attack.error && !attackOwner.state.error) {
               try { globalThis.console?.error?.('[adventure-map] attack settlement error', attack.error); }
               catch { /* Diagnostics cannot change an already settled business transaction. */ }
@@ -817,7 +822,8 @@ export default defineSubsystem(scope => {
         const nextAttack=combat?ticket.attack:writes.write('cancel',{sameMap:true});
         const staged=stagePresentation(commit.fieldState,ticket.state,commit.camera,
           combat?ticket.attack.feedback:nextAttack?.feedback,combat?ticket.runtime:nextAttack?.ticket.runtime,
-          combat?ticket.ordinary:undefined,combat?{playerEffects:ticket.playerEffects}:undefined);
+          combat?ticket.ordinary:undefined,{...(combat && {playerEffects:ticket.playerEffects}),
+            ...(presentation.grenadeAt !== undefined && {playerPresentation:{...presentation,grenadeAt:undefined}})});
         if(!combat)nextAttack?.ticket.assertCurrent();
         // Keep the installed scene, its transition gate and decoded resources on an intra-field move.
         try {
@@ -832,6 +838,7 @@ export default defineSubsystem(scope => {
           nextAttack?.ticket.commit();
           attackOwner=nextAttack;
         }
+        presentation.grenadeAt = undefined;
         fieldState=commit.fieldState;lrss.movement=commit.movementState;
         if(combat)ordinaryProjection.clear();
         automaticPortalGate.arrive(portalIndex,fieldState.player);
@@ -897,6 +904,7 @@ export default defineSubsystem(scope => {
       };
 
       const startCrossMapPortalPrepare = decision => {
+        presentation.grenadeAt = undefined;
         repeatButton = null;
         return prepareCrossMap(decision);
       };
@@ -1092,9 +1100,11 @@ export default defineSubsystem(scope => {
         if (lrss.maps?.active.npc) npcFrameOwners.set(frame, lrss.maps);
         frameSnapshots.set(frame, snapshot);
         resetInput();
+        const grenade = grenadeReleaseInput();
         wallClockHandle = globalThis.setInterval(onWallClock, WALL_CLOCK_POLL_MS);
         const acceptsInput = () => session.running && session.frame === frame;
         const input = createSessionInput(resume, down => {
+          grenade.snapshot(presentation,down,sceneEpoch);
           heldButtons = down;
           if (!heldButtons.includes(repeatButton)) repeatButton = null;
           const nextIntent = movementIntentFromHeldForState(down);
@@ -1129,6 +1139,7 @@ export default defineSubsystem(scope => {
                   pickupPressed = true;
                 return;
               }
+              grenade.event(presentation,event,sceneEpoch);
               if (admitAvatarSkill(event)) {
                 if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
                   repeatBody = presentation.activeBody.key;

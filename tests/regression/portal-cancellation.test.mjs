@@ -16,7 +16,7 @@ const source=await readFile(resolve(root,'projects/world-travel/systems/adventur
 const moduleCode=source.replace(/^import .*;\r?\n/gm,'').replace('export function','function');
 const plain=value=>JSON.parse(JSON.stringify(value));
 class PublicationError extends Error {}
-function run(reference,{legacy=false,fail}={}){
+function run(reference,{legacy=false,fail,presentation={}}={}){
   const events=[],hit=(name,...args)=>{events.push([name,...plain(args)]);if(name===fail)throw name==='render'?new PublicationError('render'):Error(name);};
   const state={fieldState:{player:{worldX:1,worldY:2}},attackOwner:{id:'source',state:{}},eventSequence:0,
     cameraX:'0',cameraY:'0'};
@@ -28,11 +28,12 @@ function run(reference,{legacy=false,fail}={}){
   const lrss={combat:legacy?null:contact,maps:{active:{runtime:{id:'source-map'}}},
     withAvatarWrites:(providers,work)=>handler.withAvatarWrites(providers,work),
     get movement(){return movement;},set movement(value){hit('movement',value);movement=value;}};
-  const deps={sound:undefined,sceneRoots:(tree,binding)=>[{tree,binding}],transition:{data:null},lrss,contactRuntime:contact,nextCombatContext:c=>({...c,contextRevision:1}),sceneGate:{binding:{epoch:1}},portalIndex:{mapId:'source'},
+  const deps={presentation,sound:undefined,sceneRoots:(tree,binding)=>[{tree,binding}],transition:{data:null},lrss,contactRuntime:contact,nextCombatContext:c=>({...c,contextRevision:1}),sceneGate:{binding:{epoch:1}},portalIndex:{mapId:'source'},
     cancelPlayerAttackRuntime:(owner,options)=>{hit('cancel',owner,options);return {feedback:{id:'cancelled'},ticket:{runtime:{id:'cancel-draft'},
       assertCurrent(){hit('assert-cancel');},commit(){hit('install-cancel');}}};},
     resumeFieldAttack,
-    stagePresentation(field,incoming,camera,feedback,runtime,ordinary,options){hit('stage',field,incoming,camera,feedback,runtime,ordinary??null,options??null);
+    // Match the host's default options when the legacy path omits the argument.
+    stagePresentation(field,incoming,camera,feedback,runtime,ordinary,options={}){hit('stage',field,incoming,camera,feedback,runtime,ordinary??null,options);
       return {root:{id:'render'},publish(){assert.ok(!reference);hit('render');},commit(){hit('stage-install');}};},
     applyCrossMapPortalRenderReplace:(commit,domain,binding)=>{
       assert.ok(reference);assert.deepEqual(plain(commit),{renderRoot:{id:'render'}});
@@ -72,6 +73,15 @@ function assertLegacyTrace(pinned, actual, fail) {
   const commands=trace=>trace.events.filter(([name])=>name!=='stage-install' && name!=='source-install');
   assert.deepEqual(commands(actual),commands(pinned));
 }
+test('a rejected same-map portal preserves Captain charge until the teleport commits',()=>{
+  for (const legacy of [false,true]) {
+    const presentation={grenadeAt:0};
+    run(false,{legacy,presentation,fail:'render'});
+    assert.equal(presentation.grenadeAt,0);
+    assert.equal(run(false,{legacy,presentation}).error,undefined);
+    assert.equal(presentation.grenadeAt,undefined);
+  }
+});
 test('pinned same-map cancellation and staged formal/legacy installation failure order',async()=>{
   const rows=[];
   for(const legacy of [false,true])for(const fail of [undefined,'prepare','stage','publish','render','stage-install','source-install','set:attackOwner','set:fieldState','movement','arrive','set:cameraX','set:cameraY',...(legacy?['cancel','assert-cancel','install-cancel']:['clear-ordinary','set:eventSequence'])]){

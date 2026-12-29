@@ -2,7 +2,7 @@ import {getRenderResourceService} from '../resources/render-resource-service.mjs
 import {seekClipPresentation, nextClipBoundaryMs} from '../components/ms-avatar/src/presentation-timing.mjs';
 
 const buttons = {leftBumper: 'LB', rightBumper: 'RB', north: 'N', east: 'E'};
-const labels = {normal: '普通形态', transform: '超人变形', super: '超级变身'};
+const labels = {normal: '普通形态', transform: '超人变形', super: '超级变身', armed: '武装'};
 
 export const previewStyle = `
   .preview{display:grid;grid-template-columns:1fr min(65%,260px);align-items:center;min-height:170px;margin:0 0 18px}
@@ -16,6 +16,7 @@ export const previewStyle = `
   .group{display:grid;grid-template-columns:repeat(2,1fr);row-gap:6px}
   .group:first-child{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
   .group:last-child:not(:first-child){border-left:1px solid #364256}
+  .group.armed:last-child{grid-column:1/-1;border:0;padding-inline:15%}
   .group strong{grid-column:1/-1;color:#acb9cb;font-weight:500}
   .jump-hint{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;color:#c6d4e4}
   .jump-hint canvas{width:22px;height:22px;border-radius:4px}
@@ -76,11 +77,11 @@ export function showLoadout(container, context, {actor, forms, skills}) {
   for (const [form, label] of Object.entries(labels)) {
     if (!forms[form]) continue;
     const group = document.createElement('div');
-    group.className = 'group';
+    group.className = 'group ' + form;
     group.innerHTML = '<strong>' + label + '</strong>';
     for (const [button, key] of Object.entries(buttons)) {
       const id = forms[form].bindings[button];
-      if (!id || id === 'cancel') continue;
+      if (!id || id === 'cancel' || id === 'inherit') continue;
       const toggle = id === '4211006' && skills['4211003'];
       const next = toggle ? skills[id] : id === '4001003' && skills['4221001'];
       const {name, level, icon} = toggle || skills[id];

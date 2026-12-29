@@ -1,0 +1,1028 @@
+{
+  "parserPin": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "parserFilesChecked": 23,
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "TamingMob.wz": "64756585542455417e2de696395700e430a2510bd45cc1a4c22677cb273953a4",
+    "Item.wz": "0c58678973dbcdd12e5d936e03a060ee606f80416722dbb530797a8584a182d3",
+    "Map.wz": "9e0d2a0fcecac2c99ee3cb15b03c41b5617d7d0637b55fb132f0eeed27155f69",
+    "Base.wz": "8040f3ab36d2fb02b31ae04d794f36699c0f6c58e5cd7b87cd81d361da0aad7d"
+  },
+  "skills": {
+    "5001003": {
+      "name": "双弹射击",
+      "desc": "[最高等级 : 20]\\n同时发射二颗子弹，攻击敌人.",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "weapon ",
+        "effect",
+        "ball",
+        "hit",
+        "action",
+        "CharLevel"
+      ],
+      "params": {
+        "weapon ": 49,
+        "action": {
+          "0": "doublefire"
+        }
+      },
+      "maxLevel": 20,
+      "max": {
+        "hs": "h20",
+        "mpCon": 7,
+        "damage": 80,
+        "bulletCount": 2,
+        "range": 350
+      },
+      "tracks": {
+        "effect": {
+          "frameCount": 6,
+          "rawMs": 660,
+          "meta": {}
+        },
+        "ball": {
+          "frameCount": 1,
+          "rawMs": 60,
+          "meta": {}
+        },
+        "hit/0": {
+          "frameCount": 4,
+          "rawMs": 240,
+          "meta": {}
+        }
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "74abf068d3e0fc0d2fa97f44f8e840ec97417fcb34cb5add9163b2be18958563",
+          "durationMs": 1163,
+          "link": null
+        },
+        "Hit": {
+          "sha256": "52d739d69b996ef56a7b5d4f833146427ac3ec4014e258a5e77b0a57b60f8bb6",
+          "durationMs": 647,
+          "link": null
+        }
+      }
+    },
+    "5201004": {
+      "name": "迷惑射击",
+      "desc": "[最高等级 : 20]\\n假装射击的同时发射迷惑旗，使多数怪物们惊慌。同时能攻击3只以下的怪物。",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "action",
+        "level",
+        "hit",
+        "mob",
+        "effect"
+      ],
+      "params": {
+        "weapon": 49,
+        "action": {
+          "0": "fake"
+        }
+      },
+      "maxLevel": 20,
+      "max": {
+        "hs": "h20",
+        "mpCon": 25,
+        "damage": 120,
+        "time": 4,
+        "mobCount": 3,
+        "lt": [
+          -250,
+          -80
+        ],
+        "rb": [
+          -20,
+          30
+        ],
+        "prop": 100
+      },
+      "tracks": {
+        "effect": {
+          "frameCount": 11,
+          "rawMs": null,
+          "meta": {}
+        },
+        "hit/0": {
+          "frameCount": 11,
+          "rawMs": 1320,
+          "meta": {
+            "pos": 2
+          }
+        },
+        "mob": {
+          "frameCount": 3,
+          "rawMs": 300,
+          "meta": {
+            "pos": 2,
+            "repeat": 1
+          }
+        }
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "21bcf4161bc92e0b9f367f3a07fbfedf881b790756d5b0a09a576d88f8e3fbe7",
+          "durationMs": 1166,
+          "link": null
+        },
+        "Hit": {
+          "sha256": "56f72917ac2223323d20e5e35a99954ac7b54c96ff80a267321bdfd52c4b616a",
+          "durationMs": 1168,
+          "link": null
+        }
+      }
+    },
+    "5210000": {
+      "name": "三连射杀",
+      "desc": "[最高等级 : 20]\\n双弹射杀使用时的弹数和攻击力增加。\\n必要技能 : #c双弹射击 20等级#   ",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "effect",
+        "ball",
+        "hit",
+        "req",
+        "action"
+      ],
+      "params": {
+        "weapon": 49,
+        "req": {
+          "5001003": 20
+        },
+        "action": {
+          "0": "triplefire"
+        }
+      },
+      "maxLevel": 20,
+      "max": {
+        "hs": "h20",
+        "mpCon": 22,
+        "damage": 210,
+        "bulletCount": 3,
+        "range": 350
+      },
+      "tracks": {
+        "effect": {
+          "frameCount": 8,
+          "rawMs": 900,
+          "meta": {}
+        },
+        "ball": {
+          "frameCount": 1,
+          "rawMs": 60,
+          "meta": {}
+        },
+        "hit/0": {
+          "frameCount": 4,
+          "rawMs": 240,
+          "meta": {}
+        }
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "c3dde20d555bfd0aa13b1346c96d13c4e9b8260bc99047a161c76e09950b11b3",
+          "durationMs": 1458,
+          "link": null
+        },
+        "Hit": {
+          "sha256": "52d739d69b996ef56a7b5d4f833146427ac3ec4014e258a5e77b0a57b60f8bb6",
+          "durationMs": 647,
+          "link": "../5001003/Hit"
+        }
+      }
+    },
+    "5201002": {
+      "name": "投弹攻击",
+      "desc": "[最高等级 : 20]\\n扔炸弹攻击敌人，根据按键时间决定射程。",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "prepare",
+        "keydown",
+        "ball",
+        "special",
+        "hit"
+      ],
+      "params": {
+        "prepare": {
+          "action": "dash",
+          "time": 0
+        }
+      },
+      "maxLevel": 20,
+      "max": {
+        "hs": "h20",
+        "mpCon": 27,
+        "damage": 140,
+        "mobCount": 6,
+        "lt": [
+          -50,
+          -50
+        ],
+        "rb": [
+          50,
+          20
+        ]
+      },
+      "tracks": {
+        "ball": {
+          "frameCount": 8,
+          "rawMs": 240,
+          "meta": {}
+        },
+        "hit/0": {
+          "frameCount": 7,
+          "rawMs": 840,
+          "meta": {}
+        },
+        "keydown": {
+          "frameCount": 1,
+          "rawMs": 120,
+          "meta": {}
+        },
+        "special": {
+          "frameCount": 7,
+          "rawMs": 1020,
+          "meta": {}
+        }
+      },
+      "sounds": {
+        "Use2": {
+          "sha256": "60d235dbfb5f2057ada38b0da82d609adfb64e1a1e134c8e5039eba39819ee8e",
+          "durationMs": 2056,
+          "link": null
+        },
+        "Hit": {
+          "sha256": "9bde16250ea6b38a232dd9b498879483a6d1f5c48d8964a341466ce7cca04eda",
+          "durationMs": 1860,
+          "link": null
+        }
+      }
+    },
+    "5221006": {
+      "name": "武装",
+      "desc": "登上海盗船。受到伤害时耐久度减少，耐久度为0时，一定时间内将不能乘坐海盗船。\\n可使用技能 : 武装, 投弹攻击, 速射, 烈焰喷射, 寒冰喷射, 海鸥空袭, 章鱼炮台, 冒险岛勇士, 勇士的意志 \\n#c耐久度耗尽后冷却时间 : 90秒#",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "effect",
+        "effect0",
+        "invisible",
+        "level"
+      ],
+      "params": {
+        "invisible": 1
+      },
+      "maxLevel": 10,
+      "max": {
+        "hs": "h10",
+        "mpCon": 40,
+        "time": 2100000,
+        "pdd": 100,
+        "mdd": 100,
+        "x": 1,
+        "cooltime": 90
+      },
+      "tracks": {
+        "effect": {
+          "frameCount": 11,
+          "rawMs": 990,
+          "meta": {}
+        },
+        "effect0": {
+          "frameCount": 7,
+          "rawMs": 990,
+          "meta": {
+            "z": -1
+          }
+        }
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "56b388fd4b0a7388d4558e9907b0efc6ecae09012d28ea55381f52cfec01d467",
+          "durationMs": 2163,
+          "link": null
+        }
+      }
+    },
+    "5221007": {
+      "name": "急速射",
+      "desc": "连续发射数发炮弹。只能是“武装”技能使用后的状态下才可使用。\\n必要技能 : #c武装 1级以上#",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "effect",
+        "ball",
+        "hit",
+        "action",
+        "req",
+        "invisible"
+      ],
+      "params": {
+        "weapon": 49,
+        "action": {
+          "0": "cannon"
+        },
+        "req": {
+          "5221006": 1
+        },
+        "invisible": 1
+      },
+      "maxLevel": 30,
+      "max": {
+        "hs": "h30",
+        "mpCon": 40,
+        "damage": 380,
+        "bulletCount": 4,
+        "range": 400
+      },
+      "tracks": {
+        "effect": {
+          "frameCount": 1,
+          "rawMs": 60,
+          "meta": {}
+        },
+        "ball": {
+          "frameCount": 1,
+          "rawMs": null,
+          "meta": {}
+        },
+        "hit/0": {
+          "frameCount": 4,
+          "rawMs": 480,
+          "meta": {}
+        }
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "af0d06ca203809a0c732bee820a7eddf7266aeff153e03c267eba72bd630eb86",
+          "durationMs": 2304,
+          "link": null
+        },
+        "Hit": {
+          "sha256": "befd528e410de8ecc7fdb92b06025369b2d23b1ed9b033a6b9e5388571e21264",
+          "durationMs": 2304,
+          "link": null
+        }
+      }
+    },
+    "5221008": {
+      "name": "重量炮击",
+      "desc": "向敌人发射结实的炮弹。只能是“武装”技能使用后的状态下才可使用。\\n必要技能 : #c武装 1级以上#",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "effect",
+        "ball",
+        "hit",
+        "action",
+        "req",
+        "invisible"
+      ],
+      "params": {
+        "weapon": 49,
+        "action": {
+          "0": "torpedo"
+        },
+        "req": {
+          "5221006": 1
+        },
+        "invisible": 1
+      },
+      "maxLevel": 30,
+      "max": {
+        "hs": "h30",
+        "mpCon": 40,
+        "damage": 780,
+        "mobCount": 6,
+        "lt": [
+          -400,
+          -80
+        ],
+        "rb": [
+          -10,
+          20
+        ]
+      },
+      "tracks": {
+        "effect": {
+          "frameCount": 1,
+          "rawMs": 60,
+          "meta": {}
+        },
+        "ball": {
+          "frameCount": 6,
+          "rawMs": 180,
+          "meta": {}
+        },
+        "hit/0": {
+          "frameCount": 6,
+          "rawMs": 720,
+          "meta": {}
+        }
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "6ae444ccbf7c6e8abd031c499fc1fea200dfe220dd8b6e129d2729d957026d9a",
+          "durationMs": 2304,
+          "link": null
+        },
+        "Hit": {
+          "sha256": "cfe1b6e1971782448ad5683ca22ea7b9a2e8e842c7ddd72680a7e5d04da4a2f0",
+          "durationMs": 2304,
+          "link": null
+        }
+      }
+    }
+  },
+  "books": {
+    "2290119": {
+      "name": "[能手册]急速射",
+      "desc": "70%的可能性可以使#c急速射#等级上升至20。\\n职业：船长。\\n条件：技巧等级5以上。",
+      "info": {
+        "slotMax": 1,
+        "price": 1,
+        "masterLevel": 20,
+        "success": 70,
+        "reqSkillLevel": 5,
+        "skill": {
+          "0": 5221007
+        }
+      }
+    },
+    "2290120": {
+      "name": "[能手册]急速射",
+      "desc": "50%的可能性可以使#c急速射#等级上升至30。\\n职业：船长。\\n条件：技巧等级15以上。",
+      "info": {
+        "slotMax": 1,
+        "price": 1,
+        "masterLevel": 30,
+        "success": 50,
+        "reqSkillLevel": 15,
+        "skill": {
+          "0": 5221007
+        }
+      }
+    },
+    "2290121": {
+      "name": "[能手册]重量炮击",
+      "desc": "70%的可能性可以使#c重量炮击#等级上升至20。\\n职业：船长。\\n条件：技巧等级5以上",
+      "info": {
+        "slotMax": 1,
+        "price": 1,
+        "masterLevel": 20,
+        "success": 70,
+        "reqSkillLevel": 5,
+        "skill": {
+          "0": 5221008
+        }
+      }
+    },
+    "2290122": {
+      "name": "[能手册]重量炮击",
+      "desc": "50%的可能性可以使#c重量炮击#等级上升至30。\\n职业：船长。\\n条件：技巧等级15以上。",
+      "info": {
+        "slotMax": 1,
+        "price": 1,
+        "masterLevel": 30,
+        "success": 50,
+        "reqSkillLevel": 15,
+        "skill": {
+          "0": 5221008
+        }
+      }
+    }
+  },
+  "maps": {
+    "200010100": {
+      "swim": null,
+      "fly": null,
+      "fieldLimit": 0,
+      "swimArea": false,
+      "bit512": false
+    },
+    "230000000": {
+      "swim": 1,
+      "fly": null,
+      "fieldLimit": 0,
+      "swimArea": false,
+      "bit512": false
+    },
+    "910000000": {
+      "swim": 0,
+      "fly": 0,
+      "fieldLimit": 232,
+      "swimArea": false,
+      "bit512": false
+    },
+    "200090010": {
+      "swim": 0,
+      "fly": null,
+      "fieldLimit": 401530,
+      "swimArea": false,
+      "bit512": false
+    },
+    "280030000": {
+      "swim": 0,
+      "fly": null,
+      "fieldLimit": 74364,
+      "swimArea": false,
+      "bit512": true
+    },
+    "220080001": {
+      "swim": 0,
+      "fly": null,
+      "fieldLimit": 8440,
+      "swimArea": false,
+      "bit512": false
+    },
+    "230040420": {
+      "swim": 0,
+      "fly": null,
+      "fieldLimit": 8312,
+      "swimArea": false,
+      "bit512": false
+    }
+  },
+  "otherNames": {
+    "5201003": "速射",
+    "5221004": "金属风暴"
+  },
+  "ship": {
+    "item": {
+      "islot": "Tm",
+      "vslot": "Tm",
+      "reqJob": 0,
+      "reqLevel": 70,
+      "tuc": 0,
+      "tamingMob": 4,
+      "tradeBlock": 1,
+      "notSale": 1,
+      "only": 1
+    },
+    "physicsFile": "0004.img",
+    "movement": {
+      "speed": 80,
+      "jump": 100,
+      "fs": 10.0,
+      "swim": 80.0,
+      "fatigue": 5
+    },
+    "actions": {
+      "walk1": {
+        "frameCount": 6,
+        "rawMs": 1260
+      },
+      "walk2": {
+        "frameCount": 6,
+        "rawMs": 1260
+      },
+      "stand1": {
+        "frameCount": 6,
+        "rawMs": 1260
+      },
+      "stand2": {
+        "frameCount": 6,
+        "rawMs": 1260
+      },
+      "cannon": {
+        "frameCount": 6,
+        "rawMs": 780
+      },
+      "torpedo": {
+        "frameCount": 12,
+        "rawMs": 990
+      },
+      "tired": {
+        "frameCount": 6,
+        "rawMs": 1260
+      },
+      "jump": {
+        "frameCount": 6,
+        "rawMs": 301050
+      },
+      "prone": {
+        "frameCount": 6,
+        "rawMs": 1260
+      },
+      "fly": {
+        "frameCount": 6,
+        "rawMs": 1260
+      },
+      "alert2": {
+        "frameCount": 6,
+        "rawMs": 600
+      },
+      "alert3": {
+        "frameCount": 6,
+        "rawMs": 1500
+      },
+      "fireburner": {
+        "frameCount": 6,
+        "rawMs": 600
+      },
+      "coolingeffect": {
+        "frameCount": 6,
+        "rawMs": 600
+      }
+    }
+  },
+  "body": {
+    "alert2": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": 200
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": 200
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 200
+      }
+    ],
+    "alert3": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": -500
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": -500
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 500
+      }
+    ],
+    "cannon": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": 780
+      }
+    ],
+    "dash": [
+      {
+        "action": "walk1",
+        "frame": 0,
+        "delay": 1
+      }
+    ],
+    "doublefire": [
+      {
+        "action": "shoot2",
+        "frame": 0,
+        "delay": 90
+      },
+      {
+        "action": "stabO1",
+        "frame": 0,
+        "delay": 360,
+        "move": [
+          2,
+          0
+        ]
+      },
+      {
+        "action": "shoot2",
+        "frame": 0,
+        "delay": 0
+      }
+    ],
+    "fake": [
+      {
+        "action": "shoot2",
+        "frame": 0,
+        "delay": 90
+      },
+      {
+        "action": "stabO1",
+        "frame": 0,
+        "delay": 720,
+        "move": [
+          2,
+          0
+        ]
+      },
+      {
+        "action": "shoot2",
+        "frame": 0,
+        "delay": 0
+      }
+    ],
+    "proneStab": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 400
+      }
+    ],
+    "sit": [
+      {
+        "face": 1
+      }
+    ],
+    "swingT1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingT2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingT3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "torpedo": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": 990
+      }
+    ],
+    "triplefire": [
+      {
+        "action": "shoot2",
+        "frame": 0,
+        "delay": 90
+      },
+      {
+        "action": "stabO1",
+        "frame": 0,
+        "delay": 720,
+        "move": [
+          2,
+          0
+        ]
+      },
+      {
+        "action": "shoot2",
+        "frame": 0,
+        "delay": 0
+      }
+    ],
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "walk1": [
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      }
+    ],
+    "shoot2": [
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 150
+      }
+    ],
+    "stabO1": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ]
+  },
+  "gun": {
+    "islot": "Wp",
+    "vslot": "Wp",
+    "walk": 1,
+    "stand": 1,
+    "attack": 9,
+    "afterImage": "gun",
+    "sfx": "gun",
+    "reqJob": 16,
+    "reqLevel": 80,
+    "reqSTR": 80,
+    "reqDEX": 245,
+    "reqINT": 0,
+    "reqLUK": 0,
+    "incPAD": 66,
+    "tuc": 7,
+    "price": 350000,
+    "attackSpeed": 5,
+    "cash": 0,
+    "name": "雷明顿",
+    "afterimage": {
+      "groups": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "boxes": {
+        "swingT1": {
+          "lt": [
+            -63,
+            -54
+          ],
+          "rb": [
+            -31,
+            -5
+          ]
+        },
+        "swingT2": {
+          "lt": [
+            -61,
+            -36
+          ],
+          "rb": [
+            -15,
+            -5
+          ]
+        },
+        "swingT3": {
+          "lt": [
+            -43,
+            -55
+          ],
+          "rb": [
+            -13,
+            -9
+          ]
+        },
+        "proneStab": {
+          "lt": [
+            -80,
+            -11
+          ],
+          "rb": [
+            -20,
+            2
+          ]
+        }
+      }
+    }
+  },
+  "ammoSample": {
+    "id": "2330000",
+    "info": {
+      "price": 250,
+      "slotMax": 800,
+      "unitPrice": 0.3,
+      "incPAD": 10,
+      "reqLevel": 10
+    },
+    "name": "子弹"
+  },
+  "physics": {
+    "walkForce": 140000.0,
+    "walkSpeed": 125.0,
+    "walkDrag": 80000.0,
+    "slipForce": 60000.0,
+    "slipSpeed": 120.0,
+    "floatDrag1": 100000.0,
+    "floatDrag2": 10000.0,
+    "floatCoefficient": 0.01,
+    "swimForce": 120000.0,
+    "swimSpeed": 140.0,
+    "flyForce": 120000.0,
+    "flySpeed": 200.0,
+    "gravityAcc": 2000.0,
+    "fallSpeed": 670.0,
+    "jumpSpeed": 555.0,
+    "maxFriction": 2.0,
+    "minFriction": 0.05,
+    "swimSpeedDec": 0.9,
+    "flyJumpDec": 0.3499999940395355
+  },
+  "testParts": {
+    "head": 12000,
+    "body": 2000,
+    "hair": 38330,
+    "face": 21001,
+    "weapon": 1492010,
+    "cap": 1002249,
+    "cape": 1102035,
+    "coat": 1041096,
+    "glove": 1082105,
+    "pants": 1061095,
+    "shoes": 1072174,
+    "faceAcc": 1011000
+  }
+}

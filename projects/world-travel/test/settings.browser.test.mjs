@@ -10,7 +10,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips seven roles only in the market and restores offline', {timeout: 540000}, async t => {
+test('installed Travel pauses for Start, equips eight roles only in the market and restores offline', {timeout: 540000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -195,7 +195,7 @@ test('installed Travel pauses for Start, equips seven roles only in the market a
   await close();
   // Visit every pair of roles in both directions.
   const ids = settings.fields[0].options.map(o => o.value);
-  assert.equal(ids.length, 7);
+  assert.equal(ids.length, 8);
   const visits = new Map();
   let last = 0;
   const poses = {'ice-lightning':'magic1','fire-poison':'magic3','blaze-wizard':'magic5'};
@@ -213,16 +213,63 @@ test('installed Travel pauses for Start, equips seven roles only in the market a
       },(index-last+ids.length)%ids.length);
       last = index;
       assert.equal((await state()).values.loadout,id);
-      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : 4);
+      assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : id==='captain' ? 6 : 4);
       if (id==='chief-bandit' || id==='night-lord') {
         const east = await panel.locator('.skill').last().getAttribute('title');
         assert.equal(east,id==='chief-bandit' ? 'E · 隐身术 Lv.20 → 暗杀 Lv.30' : 'E · 隐身术 Lv.20');
       }
-      await close();
-      await ready(market);
-      await action(id==='dragon-knight'?'stand2':'stand1');
+      try {
+        await close();
+        await ready(market);
+        await action(id==='dragon-knight'?'stand2':'stand1');
+      } catch (cause) {
+        throw new Error(`Failed to resume ${id} on visit ${visit}. ${errors.join(' ')}`,{cause});
+      }
       if (visit===1 && id==='night-lord') await checkNightLordButtons(page,button,action);
       if (visit===1 && id==='chief-bandit') await checkBanditButtons(page,button,action);
+      if (visit===1 && id==='captain') {
+        const pose = name => page.waitForFunction(name => document.querySelector('ms-morph')?.getAttribute('action') === name,
+          name, {timeout:5000});
+        const visible = path => page.waitForFunction(path => [...document.querySelectorAll('ms-effect[visible=true]')]
+          .some(e => e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith('skill/'+path+'/')),
+          path, {timeout:4000});
+        await button(4);
+        await action('fake');
+        await visible('5201004/effect');
+        await action('stand1');
+        await page.keyboard.press('e',{delay:50});
+        await action('triplefire');
+        await visible('5210000/ball');
+        await action('stand1');
+        await button(3);
+        await visible('5201002/special');
+        await action('stand1');
+        await page.keyboard.press('x',{delay:50});
+        await pose('stand');
+        await visible('5221006/effect');
+        await visible('5221006/effect0');
+        await page.keyboard.press('q',{delay:50});
+        await pose('cannon');
+        await visible('5221007/ball');
+        await page.screenshot({path:resolve(sourceRoot,'.work/settings/captain-cannon.png')});
+        await pose('stand');
+        await button(5);
+        await pose('torpedo');
+        await visible('5221008/ball');
+        await pose('stand');
+        await page.keyboard.down('v');
+        try {
+          await pose('dash');
+          await visible('5201002/keydown');
+          await page.waitForTimeout(400);
+        } finally { await page.keyboard.up('v'); }
+        await visible('5201002/ball');
+        await visible('5201002/special');
+        await pose('stand');
+        await button(1);
+        await action('stand1');
+        assert.equal(await page.locator('ms-morph').count(),0);
+      }
       if (visit===1 && poses[id]) {
         await checkMageButtons(page, button, action, resolve(sourceRoot,'.work/settings'), id);
       }
