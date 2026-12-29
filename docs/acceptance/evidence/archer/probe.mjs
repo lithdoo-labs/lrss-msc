@@ -5,6 +5,7 @@ import {registerHooks} from 'node:module';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {castTimeline} from '../../../../src/simulation/skills/cast-effects.mjs';
+import {bowSpec} from '../../../../src/simulation/skills/bow.mjs';
 import {planThrow, enqueueThrow, stepThrows} from '../../../../src/simulation/skills/throwing.mjs';
 import {receivers as bossReceivers} from '../../../../projects/boss-battle/systems/boss-map/boss/combat.mjs';
 import {skillLimit} from '../../../../projects/boss-battle/systems/boss-map/deck.mjs';
@@ -201,14 +202,23 @@ const boundaries = needles.map(m=>{
 });
 const aim=receiver('test',250,270);
 const plan=planThrow(String(STRAFE),spec(STRAFE,distance),at,'right',[aim]);
-const queue=enqueueThrow(null,plan,1,timing[0].release);
-const unchanged=stepThrows(queue,timing[0].release+60,[aim]);
+// Preserve the pre-bow throwing comparison independently of today's skill timing table.
+const legacyQueue=enqueueThrow(null,{...plan,intervalMs:120},1,timing[0].release);
+const unchanged=stepThrows(legacyQueue,timing[0].release+60,[aim]);
 const oldCues=unchanged.next.cues.map(c=>c.clip);
 const salvo=prepared[STRAFE].numberOffsets.map((dt,i)=>({
   index:i,launch:timing[0].release+dt,spread:7*(2*i+1-plan.count),
   due:timing[0].release+dt+plan.locks[0].dueMs,stepDue:tick(timing[0].release+dt+plan.locks[0].dueMs)}));
 assert.equal(unchanged.next.shots.length,1);
 assert.equal(salvo[1].launch,510);
+const liveSpec=bowSpec(String(STRAFE),skills[STRAFE].last,reach.at(-1),melee);
+const livePlan=planThrow(String(STRAFE),liveSpec,at,'right',[aim]);
+const liveQueue=enqueueThrow(null,livePlan,1,timing[0].release);
+for (const {index,launch} of salvo) {
+  const live=stepThrows(liveQueue,launch,[aim]).next;
+  assert.deepEqual(live.shots.map(s=>s.elapsedMs),salvo.slice(0,index+1).map(s=>launch-s.launch));
+  assert.deepEqual(live.cues.map(c=>c.clip),['bowAttack',...Array(index+1).fill('bowAttack2')]);
+}
 const near=receiver('touch',30,31);
 const zero=planThrow(String(HURRICANE),spec(HURRICANE,distance),at,'right',[near]);
 const atZero=stepThrows(enqueueThrow(null,zero,2,0),20,[near]);
