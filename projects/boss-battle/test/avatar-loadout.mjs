@@ -21,7 +21,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
   assert.deepEqual(value.equipment, equipmentReference('brawler', value.avatar, value.locomotionActions));
   const keys = new Set();
   let active;
-  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','captain'];
+  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
   // Visit every ordered pair even when the role count is composite.
   const route = [ids[0]];
   for (let i=1; i<ids.length; i++) {
@@ -83,11 +83,14 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     const mage = next.field.skillSet.teleport;
     const button = mage ? 'leftBumper' : 'rightBumper';
     const command = combat.bindings.command('normal', button);
-    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : id === 'chief-bandit' ? '4201005' : id === 'night-lord' ? '4111005' : id === 'captain' ? '5210000' : '1311001');
+    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : id === 'chief-bandit' ? '4201005' : id === 'night-lord' ? '4111005' : id === 'captain' ? '5210000' : id === 'dawn-warrior' ? '11001002' : ['paladin','hero'].includes(id) ? '1001004' : '1311001');
     assert.ok(combat.bodyFor(result.skills).geometry[command.definition.action][0].mainRect);
     const press = () => next.host.publish({viewport, ticks: 1, held: [button], presses: [button]}, () => {});
     const cast = press();
-    assert.equal(cast.skills.activeCast.skill, command.definition);
+    if (id==='dawn-warrior') assert.equal(cast.skills.activeCast.dawn.id,command.skillId);
+    else if (id==='hero') assert.equal(cast.skills.activeCast.hero.id,command.skillId);
+    else if (id==='paladin') assert.equal(cast.skills.activeCast.paladin.id,command.skillId);
+    else assert.equal(cast.skills.activeCast.skill, command.definition);
     const requests = [];
     let snapshot = result.movement;
     if (command.definition.body.prepare) {

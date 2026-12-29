@@ -1,3 +1,4 @@
+import {heroFollowUp} from '../../../../src/simulation/skills/hero.mjs';
 /** Exercise the installed content through the same decoders and attack transactions as the game. */
 import assert from 'node:assert/strict';
 import {createDropField,spawnDrops} from '../../../../src/simulation/drops/field-drops.mjs';
@@ -15,7 +16,7 @@ import {createAttackRandomSequence} from '../../systems/adventure-map/combat/pla
 import {createAttackMapState,createPlayerAttackState,planPlayerAttack,beginPlayerAttack,stepPlayerAttackTick} from '../../systems/adventure-map/combat/player/player-attack-state.mjs';
 import {prepareContactVisuals} from '../../systems/adventure-map/combat/contact/contact-runtime.mjs';
 import {playerBodies} from '../../systems/adventure-map/hosts/logical-definitions.mjs';
-import {createBodyActionState,admitSkill,applyAdmission} from '../../systems/adventure-map/avatar/avatar-body-action.mjs';
+import {createBodyActionState,admitSkill,applyAdmission,applyHeroRelease,prepareBodyArrival} from '../../systems/adventure-map/avatar/avatar-body-action.mjs';
 
 import {createMapRuntime,createMapInstanceAllocator} from '../../systems/adventure-map/map/map-runtime-state.mjs';
 import {createWorldTravelLogicalHost} from '../../systems/adventure-map/hosts/logical-host.mjs';
@@ -418,6 +419,9 @@ function verifyPreset({plan, avatar}, base, map, field) {
   const attacks = withFormAttacks(base,plan);
   playerBodies(plan,avatar,plan.stamp);
   const visuals = prepareContactVisuals(avatar,plan);
+  if (plan.hero) return verifyHero(plan,avatar,visuals,attacks,map,field);
+  if (plan.enchant) return verifyPaladin(plan,avatar,visuals,attacks,map,field);
+  if (plan.combo) return verifyDawn(plan,avatar,visuals,attacks,map,field);
   if (plan.teleport) verifyMageHits(plan, attacks, map);
   if (plan.shadowPartner) verifyPartner(plan, attacks, map);
   if (plan.revealAttackId) verifyAssassinate(plan, attacks, map);
@@ -718,4 +722,309 @@ function verifyPreset({plan, avatar}, base, map, field) {
       }
     } finally { host.close(0); }
   }
+}
+
+function verifyDawn(plan,avatar,visuals,attacks,map,field) {
+  const moves = {leftBumper:['11001003','11101004'],rightBumper:['11001002','11111004'],east:['1111008','11111006']};
+  const placement = map.placements[0];
+  for (const [button,ids] of Object.entries(moves)) for (const [on,id] of ids.entries()) {
+    const runtime = createMapRuntime(map,createMapInstanceAllocator(),{skillSeed:1,
+      combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
+      attackRngState:createAttackRandomSequence(Array(128).fill(200))});
+    const movement = createMovementState({worldX:placement.worldX-(id==='11101004' ? 180 : 50),
+      worldY:placement.worldY+1,facing:'right',segments:field.footholdCollisionPlan.segments});
+    const host = createWorldTravelLogicalHost({runtime,fieldPlan:{...field,mobPlan:map},movement,skillPlan:plan,
+      avatar,visuals,contentPlan:attacks,resultRandom:createContactRandomSequence({id:'result',words:Array(1000).fill(200)}),
+      jitterRandom:createContactRandom({id:'jitter',seed:7})});
+    const inspect=()=>host.inspect();
+    const run=ticks=>{
+      const rows=[];
+      while (ticks>0) {
+        const n=Math.min(ticks,5), step=host.prepareTicks(n);
+        for (const {outgoing} of step.preparedBusiness) rows.push(...outgoing.outcomes);
+        step.commit();
+        assert.equal(inspect().attack.state.error,null,id);
+        ticks-=n;
+      }
+      return rows;
+    };
+    const press=key=>assert.equal(host.admit({button:key}),true,id+' '+key);
+    try {
+      if (on) {
+        press('north');
+        assert.equal(inspect().body.combo.orbs,0);
+        assert.equal(host.admit({button:'north'}),false);
+        run(45);
+        assert.equal(host.admit({button:'north',repeat:true}),false);
+        if (button==='rightBumper') {
+          press('north');
+          assert.equal(inspect().body.combo,null);
+          assert.equal(inspect().body.activeCast,null);
+          press('north');
+          run(45);
+        }
+      }
+      press(button);
+      const cast=inspect().body.activeCast;
+      assert.equal(cast.skillId,id);
+      const due=Math.ceil(cast.dawn.atMs/20);
+      assert.equal(run(due-1).length,0);
+      const attempt=host.prepareTicks(1);
+      assert.throws(()=>attempt.publish(()=>{throw Error('reject release');}),/reject release/);
+      assert.equal(inspect().body.combo?.orbs,on ? 0 : undefined);
+      const rows=run(Math.ceil(cast.body.durationMs/20)-due+1);
+      assert.ok(rows.length,id+' hit');
+      const n=attacks.skills[id].lines;
+      assert.equal(rows.length,new Set(rows.map(r=>r.targetInstanceId)).size*n,id+' lines');
+      assert.equal(inspect().attack.state.cast,null);
+      assert.ok(!inspect().attack.state.projectile);
+      createAttackFeedbackProjection(attacks).project(inspect().attack.feedback,runtime);
+      if (!on) {
+        if (id==='1111008') assert.ok(inspect().attack.feedback.markers.length);
+        continue;
+      }
+      const before=inspect().body.combo.orbs;
+      assert.ok([1,2].includes(before),id+' once per cast');
+      press('north');
+      const panic=inspect().body.activeCast;
+      assert.equal(panic.skillId,'11111002');
+      run(Math.ceil(panic.dawn.atMs/20)-1);
+      assert.equal(inspect().body.combo.orbs,before);
+      run(1);
+      assert.equal(inspect().body.combo,null);
+      assert.equal(inspect().body.activeCast.skillId,'11111002');
+      run(25);
+      press('east');
+      assert.equal(inspect().body.activeCast.skillId,'1111008');
+    } finally {host.close();}
+  }
+}
+
+function warriorHarness(plan,avatar,visuals,attacks,map,field) {
+  const placement=map.placements[0];
+  return (gap=50,word=42)=> {
+    const runtime=createMapRuntime(map,createMapInstanceAllocator(),{skillSeed:1,
+      combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
+      attackRngState:createAttackRandomSequence(Array(128).fill(word))});
+    const movement=createMovementState({worldX:placement.worldX-gap,worldY:placement.worldY+1,
+      facing:'right',segments:field.footholdCollisionPlan.segments});
+    const host=createWorldTravelLogicalHost({runtime,fieldPlan:{...field,mobPlan:map},movement,skillPlan:plan,
+      avatar,visuals,contentPlan:attacks,resultRandom:createContactRandomSequence({id:'result',words:Array(1000).fill(200)}),
+      jitterRandom:createContactRandom({id:'jitter',seed:7})});
+    const run=ticks=>{
+      const outgoing=[];
+      while (ticks>0) {
+        const n=Math.min(ticks,5),step=host.prepareTicks(n);
+        for (const row of step.preparedBusiness) outgoing.push(row.outgoing);
+        step.commit();
+        ticks-=n;
+      }
+      assert.equal(host.inspect().attack.state.error,null);
+      return outgoing;
+    };
+    return {runtime,host,run};
+  };
+}
+
+function verifyHero(plan,avatar,visuals,attacks,map,field) {
+  // Drive the actual visual adapter as well as the logical host. The toggle
+  // and the automatic swing share an ID but must not play each other's clips.
+  const visual=createPresentationState(1);
+  const pressVisual=button=>{
+    const admission=admitSkill(visual,{plan,button,facing:'right',locomotion:'stand'});
+    assert.ok(admission.accepted,button);
+    showCast(visual,admission,plan);
+  };
+  const tick=deltaMs=>advancePresentation(visual,{plan,deltaMs});
+  pressVisual('east');
+  assert.equal(visual.effects.length,1);
+  assert.equal(visual.effects[0].pose,undefined);
+  assert.equal(visual.activeCast.body.action,'alert2');
+  tick(600);
+  pressVisual('rightBumper');
+  tick(800);
+  pressVisual('rightBumper');
+  const {hero}=visual.activeCast;
+  assert.ok(hero.proc);
+  applyHeroRelease(visual,{hero,hit:true,follow:heroFollowUp(hero,plan.hero.final)});
+  tick(800);
+  assert.deepEqual(visual.effects.map(e=>e.pose),['stabOF']);
+  assert.equal(visual.activeCast.body.action,'stabOF');
+  tick(700);
+  pressVisual('north');
+  tick(900);
+  assert.ok(!visual.finalAttack && !visual.combo.orbs);
+  pressVisual('leftBumper');
+  assert.deepEqual(visual.effects.map(e=>e.finish).filter(Boolean),[1]);
+  applyHeroRelease(visual,{hero:visual.activeCast.hero,hit:true});
+  tick(800);
+  const orbs=visual.combo.orbs;
+  assert.ok([1,2].includes(orbs));
+  pressVisual('east');
+  tick(900);
+  pressVisual('north');
+  const arrival=prepareBodyArrival(visual,createPresentationState(2));
+  assert.equal(arrival.stanceMs,orbs*5000-900);
+  assert.ok(!arrival.combo && !arrival.activeCast);
+  advancePresentation(arrival,{deltaMs:arrival.stanceMs});
+  assert.equal(arrival.stanceMs,0);
+
+  const start=warriorHarness(plan,avatar,visuals,attacks,map,field);
+  for (const [button,skill,condition] of [['leftBumper','1111006','stunMs'],['rightBumper','1111004','blindMs']]) {
+    const {host,run,runtime}=start();
+    const press=button=>assert.ok(host.admit({button,intent:{facing:'right'}}),skill+' '+button);
+    try {
+      press('north');
+      assert.equal(host.inspect().body.combo.orbs,0);
+      assert.ok(!host.admit({button:'north'}));
+      run(45);
+      assert.ok(!host.admit({button:'east'}));
+      press(button);
+      const cast=host.inspect().body.activeCast;
+      assert.equal(cast.skillId,skill);
+      const due=Math.ceil(cast.hero.atMs/20);
+      run(due-1);
+      assert.equal(host.inspect().body.combo.orbs,0);
+      const rejected=host.prepareTicks(1);
+      assert.throws(()=>rejected.publish(()=>{throw Error('reject release');}),/reject release/);
+      assert.equal(host.inspect().body.combo.orbs,0);
+      const rows=run(1)[0].outcomes;
+      assert.ok(rows.length && rows.every(r=>r.amount===42 && r.skillId===skill),skill+' hit');
+      assert.ok(runtime.mobs.some(m=>m.combat[condition]>0),condition);
+      const before=host.inspect().body.combo.orbs;
+      assert.ok([1,2].includes(before));
+      createAttackFeedbackProjection(attacks).project(host.inspect().attack.feedback,runtime);
+      run(40-due);
+      press('east');
+      assert.equal(host.inspect().body.combo.orbs,0);
+      assert.equal(host.inspect().body.stanceMs,5000*before);
+      run(45);
+      press('north');
+      assert.equal(host.inspect().body.combo,null);
+      assert.equal(host.inspect().body.stanceMs,5000*before-900);
+      press('east');
+      assert.ok(host.inspect().body.finalAttack);
+      run(30);
+      press('north');
+      assert.equal(host.inspect().body.finalAttack,false);
+      assert.ok(host.inspect().body.stanceMs>0);
+    } finally {host.close();}
+  }
+  // A pre-rolled follow-up cannot start on a miss or acquire a new target.
+  {
+    const {host,run}=start(50,0);
+    try {
+      assert.ok(host.admit({button:'east'}));
+      run(30);
+      for (const button of ['leftBumper','rightBumper']) {
+        assert.ok(host.admit({button,intent:{facing:'right'}}));
+        const rows=run(40).flatMap(row=>row.outcomes);
+        assert.ok(rows.length && rows.every(hit=>hit.kind==='miss'));
+        assert.equal(host.inspect().body.activeCast,null);
+        assert.equal(host.inspect().attack.state.cast,null);
+      }
+    } finally {host.close();}
+  }
+  for (const [button,id] of [['leftBumper','1001005'],['rightBumper','1001004']]) {
+    const {host,run,runtime}=start();
+    try {
+      // Serial 2 misses the proc roll, serial 3 succeeds.
+      assert.ok(host.admit({button:'east'}));
+      run(30);
+      for (let serial=2;serial<=3;serial++) {
+        assert.ok(host.admit({button,intent:{facing:'right'}}));
+        const cast=host.inspect().body.activeCast;
+        assert.equal(cast.skillId,id);
+        assert.equal(cast.hero.proc,serial===3);
+        const rows=run(40).flatMap(r=>r.outcomes);
+        assert.ok(rows.length && rows.every(r=>r.amount===42 && r.skillId===id),id+' hit');
+        if (serial===2) {
+          assert.equal(host.inspect().body.activeCast,null);
+          continue;
+        }
+        const follow=host.inspect().body.activeCast;
+        assert.equal(follow.skillId,'1100003');
+        assert.equal(follow.body.durationMs,700);
+        assert.ok(!host.admit({button:'north'}));
+        const hits=run(35).flatMap(r=>r.outcomes);
+        assert.ok(hits.length && hits.every(r=>r.amount===42 && r.skillId==='1100003'));
+        assert.deepEqual(hits.map(r=>r.targetInstanceId),rows.map(r=>r.targetInstanceId));
+        assert.equal(host.inspect().attack.state.cast,null);
+        assert.equal(host.inspect().body.activeCast,null);
+        createAttackFeedbackProjection(attacks).project(host.inspect().attack.feedback,runtime);
+      }
+    } finally {host.close();}
+  }
+}
+
+function verifyPaladin(plan,avatar,visuals,attacks,map,field) {
+  const start=warriorHarness(plan,avatar,visuals,attacks,map,field);
+  for (const [level,button,id] of [[0,'leftBumper','1001005'],[0,'rightBumper','1001004'],
+    [1,'leftBumper','1211002'],[1,'rightBumper','1221009'],[2,'leftBumper','1211002'],[2,'rightBumper','1221009']]) {
+    const {runtime,host,run}=start();
+    try {
+      for (let i=0;i<level;i++) {
+        assert.ok(host.admit({button:'north'}));
+        assert.ok(!host.admit({button:'north'}));
+        run(45);
+      }
+      assert.ok(host.admit({button,intent:{facing:'right'}}));
+      const cast=host.inspect().body.activeCast;
+      assert.equal(cast.skillId,id);
+      const rows=run(Math.ceil(cast.paladin.atMs/20)).flatMap(r=>r.outcomes);
+      assert.ok(rows.length,id+' hit');
+      assert.equal(rows.length,new Set(rows.map(r=>r.targetInstanceId)).size);
+      assert.ok(rows.every(r=>r.amount===42 && r.skillId===id));
+      const {body,attack}=host.inspect();
+      assert.equal(body.enchant,[undefined,'1211004','1211006'][level]);
+      if (level) assert.ok(rows.every(r=>r.variant===(level===1?2:1)));
+      if (level===2) {
+        assert.ok(runtime.mobs.some(m=>m.combat.freezeMs>0));
+        assert.ok(runtime.mobs.every(m=>!m.combat.stunMs));
+      }
+      if (level===1 && button==='leftBumper') assert.ok(runtime.mobs.some(m=>m.combat.stunMs>0));
+      assert.equal(attack.state.cast,null);
+      createAttackFeedbackProjection(attacks).project(attack.feedback,runtime);
+    } finally {host.close();}
+  }
+  const {runtime,host,run}=start(140);
+  try {
+    assert.ok(host.admit({button:'east'}));
+    run(50);
+    assert.equal(host.inspect().body.magnet.elapsedMs,1000);
+    assert.ok(host.admit({button:'east',action:'up',intent:{facing:'right'}}));
+    const attempt=host.prepareTicks(1);
+    assert.throws(()=>attempt.publish(()=>{throw Error('reject magnet');}),/reject magnet/);
+    assert.equal(runtime.attackRngState.cursor,0);
+    const [released]=run(1);
+    assert.ok(released.catches.some(c=>c.success));
+    assert.equal(released.outcomes.length+released.settlements.length,0);
+    assert.equal(runtime.attackRngState.cursor,released.catches.length);
+    assert.ok(runtime.mobs.every(m=>m.combat.skillHitCount===0));
+    assert.ok(runtime.mobs.some(m=>m.combat.recoil?.kind==='pull'));
+    assert.ok(!host.admit({button:'east',action:'up'}));
+    assert.ok(!host.admit({button:'east'}));
+    const projection=createAttackFeedbackProjection(attacks).project(host.inspect().attack.feedback,runtime);
+    assert.ok(projection.nodes.some(n=>n.key.endsWith(':catch')));
+    const [{targetInstanceId}]=released.catches;
+    const before=mapAttackTargetViews(runtime).find(m=>m.instanceId===targetInstanceId);
+    run(2);
+    const after=mapAttackTargetViews(runtime).find(m=>m.instanceId===targetInstanceId);
+    assert.ok(after.worldX<before.worldX);
+  } finally {host.close();}
+  // A tap uses one chance draw. Resistance spends that slot without dealing damage or moving the target.
+  const tap=start(140,99);
+  try {
+    assert.ok(tap.host.admit({button:'east'}));
+    assert.ok(tap.host.admit({button:'east',action:'up',intent:{facing:'right'}}));
+    const [release]=tap.run(1);
+    assert.deepEqual(release.catches.map(c=>c.success),[false]);
+    assert.equal(release.outcomes.length+release.settlements.length,0);
+    assert.equal(tap.runtime.attackRngState.cursor,1);
+    assert.ok(tap.runtime.mobs.every(m=>!m.combat.recoil && !m.combat.skillHitCount));
+    const {feedback}=tap.host.inspect().attack;
+    assert.equal(feedback.hits[0].catchTrack,'catchFail');
+    assert.equal(feedback.numbers.length,0);
+    createAttackFeedbackProjection(attacks).project(feedback,tap.runtime);
+  } finally {tap.host.close();}
 }

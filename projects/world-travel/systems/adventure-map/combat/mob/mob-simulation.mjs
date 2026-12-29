@@ -138,11 +138,12 @@ export function advanceCombatMotion(runtime, intents) {
     mob.ai.aggroRemainingMs = Math.max(0, mob.ai.aggroRemainingMs - 20);
     mob.ai.cooldownRemainingMs = Math.max(0, mob.ai.cooldownRemainingMs - 20);
     if (c.life === 'dying') { stepReaction(plan, mob, t, idx, 20); continue; }
+    if (c.blindMs && (c.blindMs-=20)<=0) delete c.blindMs;
     const frozen = advanceFreeze(c,20);
     const wasHit = c.pose === 'hit'; c.reactionRemainingMs = Math.max(0, c.reactionRemainingMs - 20);
     if (c.stunMs) {
       c.stunMs -= 20;
-      if (!c.stunMs) delete c.stunMs;
+      if (!c.stunMs) { delete c.stunMs; delete c.stunSource; }
       else c.reactionRemainingMs = Math.max(c.reactionRemainingMs,Math.min(c.stunMs,mobActionDuration(t.actions.hit1)));
     }
     const intent = byId.get(mob.instanceId), currentIntent = intent && sameMobTargetContext(intent.target, mob.ai.target) ? intent : null;

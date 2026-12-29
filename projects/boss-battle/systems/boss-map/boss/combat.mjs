@@ -1,3 +1,7 @@
+import {HERO, heroDelay} from '../../../../../src/simulation/skills/hero.mjs';
+import {DAWN,dawnDelay} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {paladinDelay} from '../../../../../src/simulation/skills/paladin.mjs';
+import {mobileSummon} from '../skill/magnet.mjs';
 import {footholdYAtX} from '../../../../../src/simulation/movement/foothold-collision-plan.mjs';
 import {isMagicSource} from './damage-source.mjs';
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
@@ -358,7 +362,8 @@ export function settle(state, request, field) {
   const savage = request.id === SAVAGE_BLOW.id, crusher = request.id === '1311001';
   const assassination = request.id === ASSASSINATE;
   const bomb = request.id === MESO_BOMB;
-  const lineStep = request.throwing ? THROW_LINE_PX : savage || bomb || assassination ? SAVAGE_BLOW.lineStepPx : 40;
+  const staggered = request.dawn || request.paladin || request.hero;
+  const lineStep = request.throwing || staggered ? THROW_LINE_PX : savage || bomb || assassination ? SAVAGE_BLOW.lineStepPx : 40;
   for (const result of request.targets) {
     const index = state.mobs.findIndex(m => m.key === result.key);
     const m = state.mobs[index];
@@ -366,41 +371,48 @@ export function settle(state, request, field) {
         (result.spawnedAt !== undefined && result.spawnedAt !== m.spawnedAt) ||
         (m.capabilities && !hittable(m))) continue;
     accepted.push(result);
-    if (!result.hit && !m.part && !m.capabilities && !savage && !bomb && !assassination && !request.throwing) continue;
+    if (!result.hit && !m.part && !m.capabilities && !savage && !bomb && !assassination && !request.throwing && !staggered) continue;
     const template = plan.templates[m.templateId];
     const head = template.geometry[m.action][m.frameIndex].head;
     const x = m.worldX + (m.facing === 'left' ? head[0] : -head[0]), y = m.worldY + head[1];
     const stack = [];
-    const lineSound = assassination || (request.throwing && request.lines>1);
-    const weaponHit = assassination || (lineSound && (request.melee || request.id === '4111005'));
+    const lineSound = assassination || request.hero || request.paladin || (request.throwing && request.lines>1) || request.id===DAWN.brandish || request.id===DAWN.blade;
+    const weaponHit = assassination || (lineSound && request.id !== HERO.final && (request.paladin || request.hero || request.melee || request.id === '4111005'));
     const rows = bomb ? bombRows(result.damage) : result.damage;
     m.hp = Math.max(0,m.hp-result.damage.reduce((sum,n)=>sum+n,0));
     rows.forEach((amount, line) => {
       const jitter = amount ? Array.from(String(amount), () => roll(state, 2,'jitter')) : [];
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
-        eventId: m.key + ':' + request.serial + ':' + (request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
+        eventId: m.key + ':' + request.serial + ':' + (request.id === HERO.final ? 'final' : request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
-      const delay = assassination ? assassinateLineDelay(line) :
+      const delay = request.hero ? heroDelay(result.targetIndex ?? 0) :
+        request.paladin ? paladinDelay(result.targetIndex ?? 0) :
+        request.dawn ? dawnDelay(request.id,result.targetIndex??0,line) :
+        assassination ? assassinateLineDelay(line) :
         request.throwing ? line * lineIntervalMs(request.id) : savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
         crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
-      stack.push({x, y: y - (request.throwing ? 15 : 0) - lineStep * line, at: state.time + delay, data,
-        ...(request.throwing && line > 0 && {follow:{key:m.key,spawnedAt:m.spawnedAt,x:m.worldX,y:m.worldY}}),
+      stack.push({x, y: y - (request.throwing || staggered ? 15 : 0) - lineStep * line, at: state.time + delay, data,
+        ...((request.throwing && line > 0 || staggered && delay>0) && {follow:{key:m.key,spawnedAt:m.spawnedAt,x:m.worldX,y:m.worldY}}),
         ...((savage || lineSound) && amount > 0 && (weaponHit
           ? {damageTarget:{key:m.key,spawnedAt:m.spawnedAt}} : {hitSkill:request.id})),
-        ...(!savage && field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
+        ...(!request.dawn && !savage && field.skillSet?.forms && {target: m.key + ':' + m.spawnedAt})});
     });
     stacks.push(stack);
     if (m.hp > 0 && result.hit && m.hp <= m.capabilities?.explosion?.threshold) {
       armArea(state,m,index,field,'damage');
       continue;
     }
-    const controlled = m.capabilities?.control ?? (m.part === 'summon');
+    const controlled = request.hero || request.paladin ? mobileSummon(m,template) : (m.capabilities?.control ?? (m.part === 'summon'));
     if (m.hp && result.hit && request.freezeMs && controlled) applyFreeze(m,request.freezeMs,false,m.templateId);
     // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
     if (m.hp && result.hit && controlled) {
+      if (request.blind && roll(state,100) < request.blind.chance) {
+        m.blindUntil = state.time + request.blind.durationMs;
+      }
       if (request.stun && roll(state,100) < request.stun.chance) {
         m.stunnedUntil = state.time + request.stun.durationMs;
         m.assaultAt = state.time;
+        m.stunSource = request.id;
         m.impact = null;
         if (template.geometry.hit1) setAction(m,'hit1');
       }
@@ -429,11 +441,11 @@ export function settle(state, request, field) {
       const impacts = bomb ? (result.damage.some(reacts) ? [stack[0]] : [])
         : stack.filter((_,line) => reacts(result.damage[line]));
       if (impacts[0]?.at === state.time && (!m.part || !/^(attack|skill)/.test(m.action))) setAction(m,'hit1');
-      if (savage || assassination || crusher || request.throwing) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
+      if (savage || assassination || crusher || request.throwing || staggered) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
     }
   }
   if (accepted.length) encounterFor(plan.event).afterDamage?.(state,plan);
-  displayDamage(state, plan, stacks, bomb);
+  displayDamage(state, plan, stacks, bomb,staggered);
   // Preserve each target's position, separating only overlapping digit columns.
   if (stacks.length > 2) separateStacks(stacks);
   if (stacks.length === 2) {
@@ -468,7 +480,14 @@ function separateStacks(stacks) {
 
 // Only presentation is staggered. All damage lines have already settled in the same tick.
 // Allocate lanes per target, then stagger each line inside its wave.
-function displayDamage(state, plan, stacks, bomb) {
+function displayDamage(state, plan, stacks, bomb, staggered) {
+  if (staggered) {
+    const available=plan.numbers.map((_,i)=>i).filter(i=>!state.numbers[i] || state.numbers[i].at+1000<=state.time);
+    const rows=stacks.flat();
+    if (rows.length>available.length) throw new RangeError('insufficient staggered damage lanes');
+    rows.forEach((row,i)=>{state.numbers[available[i]]=row;});
+    return;
+  }
   if (!stacks.length) return;
   // Never overwrite a queued wave. Prefer a lane with no pending deadline.
   const deadline = i => state.numbers[i]?.next?.at ?? state.numbers[i]?.at ?? -Infinity;

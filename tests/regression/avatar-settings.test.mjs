@@ -12,7 +12,7 @@ const choice = {loadout: 'brawler', speed: 140, jump: 123};
 test('Travel shares only avatar choices, with independent defaults, persistence and market activation', () => {
   assert.deepEqual(travel.fields.map(f => f.key), ['loadout', 'speed', 'jump']);
   assert.deepEqual(travel.fields.slice(1), battle.fields.slice(1, 3));
-  assert.deepEqual(travel.fields[0].options.map(item => item.value), ['dragon-knight', 'brawler', 'ice-lightning', 'fire-poison', 'blaze-wizard', 'night-lord', 'chief-bandit', 'captain']);
+  assert.deepEqual(travel.fields[0].options.map(item => item.value), ['dragon-knight', 'brawler', 'ice-lightning', 'fire-poison', 'blaze-wizard', 'night-lord', 'chief-bandit', 'captain', 'dawn-warrior', 'paladin', 'hero']);
   assert.equal(createSettings({...choice,loadout:'captain'}).saved.loadout,'captain');
   assert.deepEqual(travel.fields[0].options,battle.fields[0].options);
   const dagger = travel.fields[0].options.find(item=>item.value==='chief-bandit');

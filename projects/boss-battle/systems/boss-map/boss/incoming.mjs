@@ -29,12 +29,13 @@ export function playerContact(state, before, movement, attrs, visual, geometry) 
 
 // Adapt only the encounter's roster and attack tracks. MSC owns candidate priority,
 // hit/MISS resolution, independent random streams, timers and impulse merging.
-export function receive(state, previous, boss, field, player, movement, hidden = false) {
+export function receive(state, previous, boss, field, player, movement, hidden = false, stanceMs = 0) {
   const context = incomingHitContext(state);
   const {nextTick: tick, geometryRevision, sceneEpoch} = state;
-  const candidates = [], ordinaryCandidates = [], sources = [];
+  const candidates = [], ordinaryCandidates = [], sources = [], blindSources = [];
   for (const [sourceOrder, mob] of (boss?.mobs ?? []).entries()) {
     if (!mob.hp || mob.detonating || mob.retired || mob.hidden) continue;
+    if (mob.blindUntil > boss.time) blindSources.push(mob.key);
     const identity = {sourcePlacementId: mob.slotKey ?? mob.key, sourceOrder};
     sources.push({...identity,...(mob.generation && {generation:mob.generation}),instanceId: mob.key, alive: true, issuedSerial: mob.castSerial, target: context});
     const template = field.boss.templates[mob.templateId];
@@ -63,7 +64,7 @@ export function receive(state, previous, boss, field, player, movement, hidden =
       areaId,sourcePoint,sourceOrder,sourceInstanceId,sourcePlacementId,generation,serial,rect,
       tick,geometryRevision,target:context}));
   const result = stepIncomingHitTick(state, {tick, geometryRevision, sceneEpoch, player, context,
-    sources, candidates:hidden ? [] : candidates, ordinaryCandidates,releasedAreas});
+    sources, candidates:hidden ? [] : candidates, ordinaryCandidates,releasedAreas,stanceMs,blindSources});
   const {outcome} = result;
   if (outcome) {
     boss.hits++;
@@ -76,7 +77,8 @@ export function receive(state, previous, boss, field, player, movement, hidden =
       }
     }
   }
-  return {outcome, incoming: result.state, movement: applyContactOutcomeToMovement(movement, outcome)};
+  return {outcome, incoming:result.state, resisted:result.resisted,
+    movement:result.resisted ? movement : applyContactOutcomeToMovement(movement,outcome)};
 }
 
 export function projectIncoming(state, previous, plan, add) {

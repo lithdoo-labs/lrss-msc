@@ -158,10 +158,16 @@ test('effect surface reuse resets mirrors and transparency, retaining the visibl
     try { draw('right', null); } catch { failed = true; }
     const retained = pixels();
     draw('right');
-    return {mirrored, plain, resized, failed, retained, again:pixels(), left:effect._canvas.style.left};
+    const again = pixels(), left = effect._canvas.style.left;
+    const tiled = {pageWidth:4,pageHeight:1,width:3,height:1,origin:[1,0],
+      pieces:[[1,0,1,1,0,0],[1,0,1,1,1,0]]};
+    effect._draw({frame:tiled,facing:'left',sourceFacing:'left'},image);
+    const slices=pixels();
+    effect._draw({frame:tiled,facing:'right',sourceFacing:'left'},image);
+    return {mirrored, plain, resized, failed, retained, again, left, slices, flipped:pixels()};
   });
   assert.deepEqual(actual, {mirrored:[0,0,255], plain:[255,0,0], resized:0, failed:true,
-    retained:[255,0,0], again:[0,0,255], left:'-2px'});
+    retained:[255,0,0], again:[0,0,255], left:'-2px', slices:[255,255,0], flipped:[0,255,255]});
 });
 
 test('a drop crop resets on a whole image and falls back to the same pixels on ImageBitmap', async t => {

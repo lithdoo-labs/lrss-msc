@@ -1,0 +1,1897 @@
+{
+  "skills": {
+    "1001005": {
+      "name": "群体攻击",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "hpCon": 16,
+        "mpCon": 14,
+        "damage": 130,
+        "range": 150,
+        "mobCount": 6
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "req",
+        "finalAttack",
+        "effect",
+        "hit",
+        "CharLevel"
+      ],
+      "req": {
+        "1001004": 1
+      },
+      "finalAttack": {
+        "1100002": {
+          "0": 30,
+          "1": 40
+        },
+        "1100003": {
+          "0": 31,
+          "1": 41
+        },
+        "1200002": {
+          "0": 30,
+          "1": 40
+        },
+        "1200003": {
+          "0": 32,
+          "1": 42
+        },
+        "1300002": {
+          "0": 43
+        },
+        "1300003": {
+          "0": 44
+        }
+      }
+    },
+    "1001004": {
+      "name": "强力攻击",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 12,
+        "damage": 260
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "finalAttack",
+        "hit",
+        "effect",
+        "CharLevel"
+      ],
+      "finalAttack": {
+        "1100002": {
+          "0": 30,
+          "1": 40
+        },
+        "1100003": {
+          "0": 31,
+          "1": 41
+        },
+        "1200002": {
+          "0": 30,
+          "1": 40
+        },
+        "1200003": {
+          "0": 32,
+          "1": 42
+        },
+        "1300002": {
+          "0": 43
+        },
+        "1300003": {
+          "0": 44
+        }
+      }
+    },
+    "1211002": {
+      "name": "属性攻击",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "hpCon": 25,
+        "mpCon": 26,
+        "damage": 250,
+        "prop": 90,
+        "mobCount": 6,
+        "time": 4,
+        "range": 150
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "hit",
+        "mob"
+      ]
+    },
+    "1220010": {
+      "name": "万佛归一破",
+      "rank": 10,
+      "level": {
+        "hs": "h10",
+        "x": 100,
+        "damage": 350
+      },
+      "keys": [
+        "level",
+        "req",
+        "invisible",
+        "icon",
+        "iconMouseOver",
+        "iconDisabled"
+      ],
+      "req": {
+        "1211002": 30
+      }
+    },
+    "1221009": {
+      "name": "连环环破",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 24,
+        "damage": 550
+      },
+      "keys": [
+        "level",
+        "hit",
+        "effect",
+        "action",
+        "masterLevel",
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "afterimage"
+      ],
+      "action": {
+        "0": "blast"
+      }
+    },
+    "1211004": {
+      "name": "烈焰钝器",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 120,
+        "mad": 38,
+        "time": 200,
+        "lt": [
+          -55,
+          -40
+        ],
+        "rb": [
+          55,
+          40
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    },
+    "1211006": {
+      "name": "寒冰钝器",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 110,
+        "mad": 27,
+        "time": 200,
+        "lt": [
+          -55,
+          -40
+        ],
+        "rb": [
+          55,
+          40
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "y": 2,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "effect",
+        "level"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    },
+    "1211008": {
+      "name": "雷电之击：钝器",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 125,
+        "mad": 40,
+        "time": 200,
+        "lt": [
+          -55,
+          -40
+        ],
+        "rb": [
+          55,
+          40
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    },
+    "1221004": {
+      "name": "圣灵之锤",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 30,
+        "damage": 140,
+        "mad": 30,
+        "time": 300,
+        "lt": [
+          -50,
+          -35
+        ],
+        "rb": [
+          50,
+          35
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect",
+        "invisible"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    },
+    "1221001": {
+      "name": "磁石",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 21,
+        "prop": 95,
+        "range": 400,
+        "mobCount": 6
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "prepare",
+        "level",
+        "effect",
+        "masterLevel"
+      ],
+      "prepare": {
+        "action": "dash",
+        "time": 0
+      }
+    }
+  },
+  "references": {
+    "1220006": {
+      "name": "寒冰掌",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "prop": 150,
+        "time": 2
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "special",
+        "mob",
+        "invisible"
+      ]
+    },
+    "1121001": {
+      "name": "磁石",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 21,
+        "prop": 95,
+        "range": 400,
+        "mobCount": 6
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "prepare",
+        "level",
+        "effect",
+        "masterLevel"
+      ],
+      "prepare": {
+        "action": "dash",
+        "time": 0
+      }
+    },
+    "1321001": {
+      "name": "磁石",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 21,
+        "prop": 95,
+        "range": 400,
+        "mobCount": 6
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "prepare",
+        "level",
+        "effect",
+        "masterLevel"
+      ],
+      "prepare": {
+        "action": "dash",
+        "time": 0
+      }
+    },
+    "5121005": {
+      "name": "索命",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 40,
+        "damage": 600,
+        "mobCount": 6,
+        "time": 1,
+        "lt": [
+          -300,
+          -100
+        ],
+        "rb": [
+          -50,
+          15
+        ]
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "hit",
+        "mob",
+        "action",
+        "req",
+        "invisible"
+      ],
+      "action": {
+        "0": "snatch"
+      },
+      "req": {
+        "5121003": 1
+      }
+    },
+    "1211003": {
+      "name": "烈焰之剑",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 120,
+        "mad": 38,
+        "time": 200,
+        "lt": [
+          -55,
+          -40
+        ],
+        "rb": [
+          55,
+          40
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    },
+    "1211005": {
+      "name": "寒冰之剑",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 110,
+        "mad": 27,
+        "time": 200,
+        "lt": [
+          -55,
+          -40
+        ],
+        "rb": [
+          55,
+          40
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "y": 2,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "effect",
+        "level"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    },
+    "1211007": {
+      "name": "雷电之击：剑",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 125,
+        "mad": 40,
+        "time": 200,
+        "lt": [
+          -55,
+          -40
+        ],
+        "rb": [
+          55,
+          40
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    },
+    "1221003": {
+      "name": "圣灵之剑",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 30,
+        "damage": 140,
+        "mad": 30,
+        "time": 300,
+        "lt": [
+          -50,
+          -35
+        ],
+        "rb": [
+          50,
+          35
+        ],
+        "mobCount": 6,
+        "x": 1,
+        "z": 100
+      },
+      "keys": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect",
+        "invisible"
+      ],
+      "action": {
+        "0": "alert4"
+      }
+    }
+  },
+  "tracks": {
+    "1001005/effect": {
+      "count": 5,
+      "ms": 450
+    },
+    "1001005/hit/0": {
+      "count": 2,
+      "ms": 140
+    },
+    "1001005/hit/1": {
+      "count": 2,
+      "ms": 140
+    },
+    "1001005/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1001005/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1001005/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1001005/CharLevel/10/hit/0": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/10/hit/1": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/10/hit/2": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/10/effect": {
+      "count": 5,
+      "ms": null
+    },
+    "1001005/CharLevel/15/hit/0": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/15/hit/1": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/15/hit/2": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/15/effect": {
+      "count": 5,
+      "ms": null
+    },
+    "1001005/CharLevel/20/hit/0": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/20/hit/1": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/20/hit/2": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/20/effect": {
+      "count": 5,
+      "ms": null
+    },
+    "1001005/CharLevel/25/hit/0": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/25/hit/1": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/25/hit/2": {
+      "count": 4,
+      "ms": null
+    },
+    "1001005/CharLevel/25/effect": {
+      "count": 5,
+      "ms": null
+    },
+    "1001004/effect": {
+      "count": 6,
+      "ms": 300
+    },
+    "1001004/hit/0": {
+      "count": 2,
+      "ms": 180
+    },
+    "1001004/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1001004/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1001004/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1001004/CharLevel/10/hit/0": {
+      "count": 5,
+      "ms": 690
+    },
+    "1001004/CharLevel/10/effect": {
+      "count": 8,
+      "ms": 1140
+    },
+    "1001004/CharLevel/15/hit/0": {
+      "count": 5,
+      "ms": 450
+    },
+    "1001004/CharLevel/15/effect": {
+      "count": 8,
+      "ms": 720
+    },
+    "1001004/CharLevel/20/hit/0": {
+      "count": 5,
+      "ms": 450
+    },
+    "1001004/CharLevel/20/effect": {
+      "count": 8,
+      "ms": 640
+    },
+    "1001004/CharLevel/25/hit/0": {
+      "count": 5,
+      "ms": null
+    },
+    "1001004/CharLevel/25/effect": {
+      "count": 8,
+      "ms": 640
+    },
+    "1211002/effect/1": {
+      "count": 6,
+      "ms": 480
+    },
+    "1211002/effect/2": {
+      "count": 6,
+      "ms": 480
+    },
+    "1211002/effect/3": {
+      "count": 6,
+      "ms": 480
+    },
+    "1211002/effect/5": {
+      "count": 13,
+      "ms": 1300
+    },
+    "1211002/hit/0/1": {
+      "count": 4,
+      "ms": 400
+    },
+    "1211002/hit/0/2": {
+      "count": 4,
+      "ms": 400
+    },
+    "1211002/hit/0/3": {
+      "count": 4,
+      "ms": 400
+    },
+    "1211002/hit/0/5": {
+      "count": 8,
+      "ms": 800
+    },
+    "1211002/mob": {
+      "count": 3,
+      "ms": 300,
+      "pos": 2,
+      "repeat": 1
+    },
+    "1211002/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211002/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211002/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1220010/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1220010/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1220010/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221009/effect/0": {
+      "count": 14,
+      "ms": 840
+    },
+    "1221009/effect/1": {
+      "count": 14,
+      "ms": 840
+    },
+    "1221009/effect/2": {
+      "count": 14,
+      "ms": 840
+    },
+    "1221009/effect/3": {
+      "count": 14,
+      "ms": 840
+    },
+    "1221009/effect/5": {
+      "count": 14,
+      "ms": 840
+    },
+    "1221009/hit/0/0": {
+      "count": 3,
+      "ms": 270
+    },
+    "1221009/hit/0/1": {
+      "count": 3,
+      "ms": 270
+    },
+    "1221009/hit/0/2": {
+      "count": 3,
+      "ms": 270
+    },
+    "1221009/hit/0/3": {
+      "count": 3,
+      "ms": 270
+    },
+    "1221009/hit/0/5": {
+      "count": 3,
+      "ms": 270
+    },
+    "1221009/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221009/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221009/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221009/afterimage/mace/stabO2/1": {
+      "count": 1,
+      "ms": 60
+    },
+    "1211004/effect": {
+      "count": 15,
+      "ms": 900
+    },
+    "1211004/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211004/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211004/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211006/effect": {
+      "count": 15,
+      "ms": 900
+    },
+    "1211006/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211006/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211006/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211008/effect": {
+      "count": 15,
+      "ms": 900
+    },
+    "1211008/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211008/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1211008/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221004/effect": {
+      "count": 17,
+      "ms": 1020
+    },
+    "1221004/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221004/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221004/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221001/effect": {
+      "count": 18,
+      "ms": 1080
+    },
+    "1221001/icon": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221001/iconMouseOver": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "1221001/iconDisabled": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    },
+    "mace/0/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/0/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/0/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/0/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/0/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/0/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/0/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/0/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/1/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/1/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/1/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/1/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/1/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/1/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/1/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/1/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/2/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/2/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/2/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/2/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/2/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/2/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/2/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/2/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/3/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/3/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/3/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/3/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/3/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/3/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/3/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/3/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/4/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/4/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/4/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/4/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/4/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/4/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/4/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/4/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/5/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/5/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/5/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/5/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/5/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/5/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/5/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/5/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/6/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/6/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/6/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/6/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/6/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/6/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/6/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/6/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/7/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/7/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/7/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/7/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/7/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/7/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/7/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/7/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/8/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/8/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/8/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/8/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/8/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/8/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/8/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/8/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/9/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/9/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/9/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/9/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/9/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/9/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/9/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/9/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/10/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/10/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/10/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/10/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/10/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/10/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/10/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/10/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/charge/1/swingO1/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/1/swingO2/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/1/swingO3/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/1/swingOF/3": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/1/stabO1/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/1/stabO2/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/1/stabOF/2": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/1/proneStab/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/2/swingO1/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/2/swingO2/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/2/swingO3/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/2/swingOF/3": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/2/stabO1/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/2/stabO2/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/2/stabOF/2": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/2/proneStab/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/3/swingO1/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/3/swingO2/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/3/swingO3/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/3/swingOF/3": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/3/stabO1/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/3/stabO2/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/3/stabOF/2": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/3/proneStab/1": {
+      "count": 2,
+      "ms": 350
+    },
+    "mace/charge/5/swingO1/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/5/swingO2/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/5/swingO3/2": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/5/swingOF/3": {
+      "count": 1,
+      "ms": 300
+    },
+    "mace/charge/5/stabO1/1": {
+      "count": 1,
+      "ms": 50
+    },
+    "mace/charge/5/stabO2/1": {
+      "count": 1,
+      "ms": 50
+    },
+    "mace/charge/5/stabOF/2": {
+      "count": 1,
+      "ms": 50
+    },
+    "mace/charge/5/proneStab/1": {
+      "count": 1,
+      "ms": 50
+    },
+    "mace/11/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/11/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/11/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/11/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/11/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/11/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/11/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/11/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/12/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/12/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/12/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/12/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/12/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/12/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/12/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/12/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/13/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/13/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/13/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/13/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/13/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/13/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/13/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/13/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/14/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/14/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/14/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/14/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/14/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/14/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/14/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/14/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/15/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/15/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/15/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/15/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/15/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/15/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/15/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/15/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/16/swingO1/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/16/swingO2/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/16/swingO3/2": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/16/swingOF/3": {
+      "count": 1,
+      "ms": 200
+    },
+    "mace/16/stabO1/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/16/stabO2/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/16/stabOF/2": {
+      "count": 2,
+      "ms": 230
+    },
+    "mace/16/proneStab/1": {
+      "count": 2,
+      "ms": 230
+    },
+    "Catch/Success": {
+      "count": 8,
+      "ms": 480
+    },
+    "Catch/Fail": {
+      "count": 1,
+      "ms": null,
+      "static": true
+    }
+  },
+  "sounds": {
+    "1001005/Use": {
+      "sha256": "97437e9613b347352cf224a2f8645b6b4c00ef8da94c6b8f53a7b3c09ce082a6",
+      "durationMs": 1048,
+      "firstMs": 120,
+      "peakMs": 380,
+      "lastMs": 860
+    },
+    "1001004/Use": {
+      "sha256": "0072c005f3b010c61ffb5c60bce4d845cbc8dc1b3177eff233632c1c527364d1",
+      "durationMs": 643,
+      "firstMs": 140,
+      "peakMs": 190,
+      "lastMs": 540
+    },
+    "1211002/Use": {
+      "sha256": "47a9beb81f73854b418e65db2ca7e62d17f71f659b8be82a9776da82c51e9807",
+      "durationMs": 1597,
+      "firstMs": 60,
+      "peakMs": 540,
+      "lastMs": 1250
+    },
+    "1221009/Use": {
+      "sha256": "63e000a74c887cede3fab2f9a13e3bb67fae7339b5df2c48210c3558812ef558",
+      "durationMs": 1316,
+      "firstMs": 70,
+      "peakMs": 640,
+      "lastMs": 980
+    },
+    "1221009/Use2": {
+      "sha256": "339b254c7a2bf627425a16eb7386bcadd53520f406cabc96b6d6ae14fdb3142b",
+      "durationMs": 1466,
+      "firstMs": 60,
+      "peakMs": 640,
+      "lastMs": 1240
+    },
+    "1221009/Use3": {
+      "sha256": "47a1bf6d0bbee594b282df3847fd611b773b8f291236f494b9ddb4f55cb2e4e6",
+      "durationMs": 1491,
+      "firstMs": 70,
+      "peakMs": 640,
+      "lastMs": 1160
+    },
+    "1221009/Use4": {
+      "sha256": "9fc7004908ba315c36180f4e1d4e76cddfae05ad7001b4528cb52cab5074ff86",
+      "durationMs": 1432,
+      "firstMs": 70,
+      "peakMs": 640,
+      "lastMs": 1150
+    },
+    "1221009/Use5": {
+      "sha256": "f084d1f0be61c3b15bda03055d6233fa038fa2ff4a498e8e6eaa6425e325fe5d",
+      "durationMs": 1541,
+      "firstMs": 70,
+      "peakMs": 640,
+      "lastMs": 1120
+    },
+    "1211004/Use": {
+      "sha256": "b105f46ba531a22f29cd1d77578fd2dec1f24b3b5b872803d0a231fe3deb99db",
+      "durationMs": 2090,
+      "firstMs": 80,
+      "peakMs": 530,
+      "lastMs": 1500
+    },
+    "1211006/Use": {
+      "sha256": "43c21d72fbb61364d09b6ed5d3881529f96fe6e7728d79a2dd2cea675760430d",
+      "durationMs": 3240,
+      "firstMs": 120,
+      "peakMs": 1490,
+      "lastMs": 3230
+    },
+    "1211008/Use": {
+      "sha256": "f18aa74079681a0a0821fbb5e4b281d16f1a8e71334a3d22939ec23c715815b2",
+      "durationMs": 2347,
+      "firstMs": 90,
+      "peakMs": 490,
+      "lastMs": 1950
+    },
+    "1221004/Use": {
+      "sha256": "088068deb9e0becfe58a0a63eb1c16fb7bed73d3042902c4eb6f2f1fb4702dc2",
+      "durationMs": 1323,
+      "firstMs": 90,
+      "peakMs": 430,
+      "lastMs": 1110
+    },
+    "1221001/Use": {
+      "sha256": "4db08c9312db34ae68fe8bb2f4ac9ac4c51084c09b0e6e7168ad7feb13f260f4",
+      "durationMs": 1740,
+      "firstMs": 90,
+      "peakMs": 670,
+      "lastMs": 1350
+    },
+    "mace/Attack": {
+      "sha256": "a55cbc89d09975249c2f8842a387df36bbbc77cb93e984110627c54be600bfb9",
+      "durationMs": 377,
+      "firstMs": 130,
+      "peakMs": 160,
+      "lastMs": 290
+    }
+  },
+  "body": {
+    "alert4": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": -300
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": -300
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 300
+      }
+    ],
+    "blast": [
+      {
+        "action": "stabO2",
+        "frame": 0,
+        "delay": -540
+      },
+      {
+        "action": "stabO2",
+        "frame": 1,
+        "delay": 300
+      }
+    ],
+    "dash": [
+      {
+        "action": "walk1",
+        "frame": 0,
+        "delay": 1
+      }
+    ],
+    "proneStab": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 400
+      }
+    ],
+    "stabO1": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "stabO2": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "stabOF": [
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "swingO1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingOF": [
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 0,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "walk1": [
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      }
+    ]
+  },
+  "archives": {
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Effect.wz": "46702f06c45a3198c36d810aabc4241ad267ee30346f541b76d802b64078ad82"
+  },
+  "parser": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "pins": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  }
+}

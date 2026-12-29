@@ -1,0 +1,4 @@
+id,name,reqLevel,reqJob,attackSpeed,stand,walk,afterImage,incPAD,incPDD
+1322052,狂龙地锤,110,1,6,1,1,mace,103,
+1302059,狂龙闪电剑,110,1,5,1,1,swordOL,103,
+1092028,金圣十字盾,90,1,,,,,,70

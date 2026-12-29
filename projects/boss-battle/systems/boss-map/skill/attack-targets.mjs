@@ -1,3 +1,4 @@
+import {dawnDamage} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {partnerDamage} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {rayDistance} from '../../../../../src/simulation/skills/ray.mjs';
 import {MESO_BOMB,bombDamage} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -48,7 +49,7 @@ export function resolveTargets(request, receivers, evaluate, locked = lockTarget
     const target = current.get(key);
     if (!target?.active || target.spawnedAt !== spawnedAt || !target.alive || target.invincible || target.fault ||
         (target.allowedSkills?.length && !target.allowedSkills.includes(request.id))) return [];
-    const draw = line => evaluate(request,target,line);
+    const draw = line => dawnDamage(evaluate(request,target,line),request.dawn);
     const damage = request.id === MESO_BOMB ? bombDamage(mask,draw)
       : Array.from({length:request.baseCount ?? request.lines},(_,line)=>draw(line));
     if (request.partnerPercent) {

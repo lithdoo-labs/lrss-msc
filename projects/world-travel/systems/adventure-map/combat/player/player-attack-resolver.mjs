@@ -1,3 +1,8 @@
+import {HERO,heroControl,heroDelay,heroHit} from '../../../../../../src/simulation/skills/hero.mjs';
+import {PALADIN, paladinControl, paladinDelay, paladinHit, magnetTargets, MAGNET_CHANCE}
+  from '../../../../../../src/simulation/skills/paladin.mjs';
+import {DAWN,dawnDamage,dawnDelay,dawnHit,groupArea} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {contactRectFromPoints} from '../contact/contact-plan.mjs';
 /** Original DR-02 business resolver: selection, random amounts, hit reactions and
  * positive-summary settlement. It returns facts; it never writes a live Map.
  * All original rules stay in World Travel, separate from execution scheduling.
@@ -6,7 +11,7 @@ import {partnerDamage} from '../../../../../../src/simulation/skills/shadow-part
 import {throwHit, throwAnchor} from '../../../../../../src/simulation/skills/throwing.mjs';
 import {SAVAGE_BLOW, THROW_LINE_PX} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombTargets,bombDamage,bombRows} from '../../../../../../src/simulation/skills/meso-skills.mjs';
-import {lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
+import {lockBlade,lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import {rayDistance} from '../../../../../../src/simulation/skills/ray.mjs';
 import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
 import { waveReach } from '../../../../../../src/simulation/skills/wave-reach.mjs';
@@ -44,7 +49,39 @@ export function projectileReceiver({mob,worldX,worldY,bounds}) {
   return {key:mob.instanceId,worldX,worldY,body:bounds};
 }
 
-export function selectAttack(context,map,skillId,facing,player,targets,centers,originalId) {
+function magnetEligible(context,view) {
+  return view?.eligible && view.mob.life === 'alive' && view.bounds &&
+    (view.placement.kind === 'free' || view.placement.kind === 'ground') &&
+    !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled');
+}
+
+// Lock the exact release geometry. A dead or replaced receiver cannot be substituted on the next tick.
+export function selectMagnet(context,map,admission,player,targets) {
+  const candidates=[];
+  for (const view of targetViews(context,map,targets).values()) {
+    if (magnetEligible(context,view)) candidates.push({key:view.mob.instanceId,boxes:[view.bounds]});
+  }
+  const hits=magnetTargets(player,admission.facing,admission.magnet.elapsedMs,candidates);
+  return freezeDeep({originX:player.worldX,originY:player.worldY,targets:hits.map(target=>target.key)});
+}
+
+// A control attempt consumes only the existing chance stream, never a damage or digit sample.
+export function resolveMagnet(context,map,cast,targets) {
+  const views=targetViews(context,map,targets);
+  let random=map.attackRngState;
+  const catches=[];
+  for (const key of cast.selection.targets) {
+    const view=views.get(key);
+    if (!magnetEligible(context,view)) continue;
+    const draw=drawAttackChance(random,MAGNET_CHANCE);
+    random=draw.source;
+    catches.push({targetInstanceId:key,castSerial:cast.castSerial,success:draw.success,
+      x:cast.selection.originX,y:cast.selection.originY});
+  }
+  return {catches:freezeDeep(catches),random};
+}
+
+export function selectAttack(context,map,skillId,facing,player,targets,centers,melee,originalId) {
   const {worldX,worldY} = player;
   if (skillId === MESO_BOMB) {
     const locks = centers?.length
@@ -52,7 +89,19 @@ export function selectAttack(context,map,skillId,facing,player,targets,centers,o
       : [];
     return freezeDeep({originX:worldX,originY:worldY,targets:locks.map(l=>l.key),locks});
   }
-  const skill = context.content.skills[skillId], range = contactWorldRect(skill.range,facing,player);
+  const skill = context.content.skills[skillId];
+  if (skill.projectile?.mode==='blade') {
+    const live=[...targetViews(context,map,targets).values()].filter(v=>v.eligible).map(projectileReceiver);
+    const locks=lockBlade(skill.projectile,player,facing,live);
+    return freezeDeep({originX:worldX,originY:worldY,locks,targets:locks.map(l=>l.key)});
+  }
+  const area=melee?.area;
+  let range=contactWorldRect(area ? contactRectFromPoints(area.lt,area.rb) : skill.range,facing,player);
+  if ([DAWN.group,PALADIN.group,PALADIN.blow,HERO.coma].includes(skillId) && area && [...targetViews(context,map,targets).values()].some(v=>
+      v.eligible && contactRectsIntersect(range,v.bounds))) {
+    const wide=groupArea(area,150);
+    range=contactWorldRect(contactRectFromPoints(wide.lt,wide.rb),facing,player);
+  }
   if (skill.zone) return freezeDeep({originX:worldX, originY:worldY, targets:[]});
   const wave = skillId === '5111006', direction = facing === 'left' ? -1 : 1;
   let waveSteps;
@@ -114,11 +163,12 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
     if (!forms) requireMob(input.numberSlots >= selected.length, "attack number capacity exceeded");
     const lines = skill.nodeLines?.[cast.nextNodeIndex] ?? cast.selection?.throwLines ?? skill.lines ?? 1;
     const bomb = cast.skillId === MESO_BOMB;
-    const lineStep = skill.throwing ? THROW_LINE_PX : bomb || skill.finisher || cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
+    const lineStep = skill.throwing || cast.dawn ? THROW_LINE_PX : bomb || skill.finisher || cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
     requireMob(input.eventSequence <= Number.MAX_SAFE_INTEGER - selected.length * lines, "attack event sequence exhausted");
     requireMob(selected.length === 0 || map.revision < Number.MAX_SAFE_INTEGER, "attack map revision exhausted");
     let random = map.attackRngState, sequence = input.eventSequence;
     const outcomes = [], reactions = [];
+    const {stun,blind,freezeMs} = cast.hero ? heroControl(cast.hero) : cast.paladin ? paladinControl(cast.paladin) : skill;
     const draw = () => {
       const drawn = drawOutcome201(random,darkness); random = drawn.source;
       return drawn.amount;
@@ -133,8 +183,10 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
         const partnerLine = impact && line >= baseCount;
         // World Travel's 201-way draw includes the ordinary MISS gate. Only use
         // that gate for the extra line. Its damage comes from this receiver.
-        const amount = bomb ? rows[line] : partnerLine
+        const baseAmount = bomb ? rows[line] : partnerLine
           ? partnerDamage(original[line-baseCount],cast.selection.partnerPercent,draw()>0) : draw();
+        const amount=dawnDamage(baseAmount,cast.dawn);
+        const lane=cast.dawn || cast.paladin || cast.hero ? nextCast.selection.targets.indexOf(view.mob.instanceId) : 0;
         if (impact && !partnerLine) original.push(amount);
         const point = impact && throwHit(impact,line,baseCount);
         const eventId = `${state.sceneEpoch}:${++sequence}`;
@@ -145,21 +197,30 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
             worldY: view.bounds.top - 15 - lineStep * line - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
           ...(bomb && line===0 && {raw}),
           ...(skill.finisher && {perLineSound:true}),
+          ...((cast.dawn || cast.paladin || cast.hero) && {line,
+            delay:cast.hero ? heroDelay(lane) : cast.paladin ? paladinDelay(lane) : dawnDelay(cast.skillId,lane,line),
+            variant:cast.hero ? heroHit(cast.hero,lane) : cast.paladin ? paladinHit(cast.paladin,lane) : dawnHit(cast.skillId,cast.castSerial,lane),
+            perLineSound:Boolean(cast.paladin || cast.hero) || cast.skillId===DAWN.brandish || cast.skillId===DAWN.blade,
+            ...(amount>0 && {hitAnchor:{worldX:(view.bounds.left+view.bounds.right)/2,worldY:(view.bounds.top+view.bounds.bottom)/2}})}),
           ...(impact && {throwPoint:point,perLineSound:lines>1,partnerLine,melee:cast.selection.melee}),
           ...(baseCount>=3 && amount>0 && {hitAnchor:throwAnchor(point,view.worldX,view.worldY,view.bounds)}),
           ...((cast.skillId==='4211002' || cast.skillId===SAVAGE_BLOW.id) && {dropSource:{x:view.worldX,y:view.worldY}}),
-          jitter: attackNumberJitter(eventId, amount, bomb) }));
+          jitter: attackNumberJitter(eventId, amount, bomb,cast.skillId) }));
         if (amount !== 0) {
           const first = !nextCast.targetSummaries.some(s => s.targetInstanceId === view.mob.instanceId);
           if (bomb && !first) continue;
           const control = {};
-          if (skill.stun && first && view.mob.skillHitCount < 2 &&
+          if ((stun || blind) && first && view.mob.skillHitCount < 2 &&
               !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
-            const roll = drawAttackChance(random,skill.stun.chance);
+            const roll = drawAttackChance(random,(blind ?? stun).chance);
             random = roll.source;
-            if (roll.success) control.stunMs = skill.stun.durationMs;
+            if (roll.success && blind) control.blindMs = blind.durationMs;
+            else if (roll.success) {
+              control.stunMs = stun.durationMs;
+              if (cast.skillId===DAWN.shout) control.stunSource=DAWN.shout;
+            }
           }
-          if (skill.freezeMs) control.freezeMs = skill.freezeMs;
+          if (freezeMs) control.freezeMs = freezeMs;
           if (cast.skillId === '1321003' && ['ground','free'].includes(view.placement.kind) &&
               !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
             const distance = Math.max(0, 250 - Math.abs(view.worldX - origin.worldX));
@@ -174,10 +235,10 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
           if (forms && cast.skillId === '5121007') control.motion = {
             kind:'punch',dx:FORM_ATTACKS[cast.skillId].offsets[cast.nextNodeIndex]*(cast.facing==='left'?-1:1)};
           nextCast.targetSummaries = nextCast.targetSummaries.filter(s => s.targetInstanceId !== view.mob.instanceId);
-          nextCast.targetSummaries.push({ targetInstanceId: view.mob.instanceId, hasPositive: true, eventId, amount, direction: cast.facing === "left" ? -1 : 1 });
+          nextCast.targetSummaries.push({ targetInstanceId: view.mob.instanceId, hasPositive: true, eventId, amount:baseAmount, direction: cast.facing === "left" ? -1 : 1 });
           reactions.push(freezeDeep({ eventId, targetInstanceId: view.mob.instanceId, action: "hit1",
             ...control, restart: true, direction: cast.facing === "left" ? -1 : 1,
-            recoil: control.freezeMs ? 'preserve' : cast.skillId === '1321003' ? 'clear' : amount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
+            recoil: control.freezeMs ? 'preserve' : cast.skillId === '1321003' ? 'clear' : baseAmount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
         }
       }
     }

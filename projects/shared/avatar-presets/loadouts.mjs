@@ -9,6 +9,9 @@ import {extractSkills, verifySkills} from './skill-input.mjs';
 import {compileSkills} from './skill-plan.mjs';
 import {buildChiefBandit, buildNightLord} from './chief-bandit.mjs';
 import {buildMages} from './mages.mjs';
+import {buildDawnWarrior} from './dawn-warrior.mjs';
+import {buildPaladin} from './paladin.mjs';
+import {buildHero} from './hero.mjs';
 import {compileBrawler} from './brawler.mjs';
 import {buildCaptain} from './captain.mjs';
 
@@ -16,6 +19,17 @@ function travelRecord(payload, namespace, key) {
   const entry = payload.content.find(e => e.kind === 'record' && e.namespace === namespace && e.key === key);
   assert.ok(entry, 'Missing Travel record ' + namespace + '/' + key);
   return JSON.parse(Buffer.from(entry.body, 'base64'));
+}
+
+// Shared attacks can use the same icon and voice in different presets. Never
+// replace a matching key with another weapon's image or a different sound.
+function addDistinct(resources, installed, incoming) {
+  const shared = new Map(installed.map(r => [r.namespace + '/' + r.key, r]));
+  for (const entry of incoming) {
+    const existing = shared.get(entry.namespace + '/' + entry.key);
+    if (existing) assert.equal(entry.body, existing.body, 'Conflicting preset resource ' + entry.key);
+    else resources.push(entry);
+  }
 }
 
 function travelActor(payload, resources, player, native) {
@@ -70,9 +84,10 @@ export async function buildDragonPreset({root, parserRoot, player, rank, native,
   return {dragon, preview, resources, hashes: {...assets.hashes, ...evidence.archives}, parts: assets.parts};
 }
 
-export async function buildAvatarPresets({root, parserRoot, payload, player, rank, native}) {
+export async function buildAvatarPresets({root, parserRoot, payload, player, rank, native, wzRoot}) {
+  const options = {root, parserRoot, player, wzRoot};
   const {dragon, preview: dragonPreview, resources, hashes, parts: dragonParts} =
-    await buildDragonPreset({root, parserRoot, player, rank, native});
+    await buildDragonPreset({...options, rank, native});
   const {parts, transparent} = travelRecord(payload, 'struct.AdventureInitialAvatar', 'default');
   const {config} = travelRecord(payload, 'struct.AdventurePlayerSkillPlan', 'travel.v1');
   for (const [file, value] of [['initial-avatar', parts], ['skills', config]]) {
@@ -94,25 +109,30 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
     brawler: {parts, transparent, actor: idleActor(brawler),
       forms: config.forms, skills: brawlerSkills},
   };
-  const mages = await buildMages({root, parserRoot, player});
-  const bandit = await buildChiefBandit({root, parserRoot, player});
+  const mages = await buildMages(options);
+  const dawn = await buildDawnWarrior(options);
+  preview['dawn-warrior'] = dawn.preview;
+  resources.push(...dawn.resources);
+  const paladin = await buildPaladin(options);
+  preview.paladin = paladin.preview;
+  resources.push(...paladin.resources);
+  const hero = await buildHero(options);
+  preview.hero = hero.preview;
+  addDistinct(resources, paladin.resources, hero.resources);
+  const bandit = await buildChiefBandit(options);
   preview['chief-bandit'] = bandit.preview;
   resources.push(...bandit.resources);
-  const lord = await buildNightLord({root, parserRoot, player});
+  const lord = await buildNightLord(options);
   preview['night-lord'] = lord.preview;
-  const shared = new Map(bandit.resources.map(r => [r.namespace + '/' + r.key,r]));
-  for (const entry of lord.resources) {
-    const existing = shared.get(entry.namespace + '/' + entry.key);
-    if (existing) assert.equal(entry.body,existing.body,'Conflicting thief resource ' + entry.key);
-    else resources.push(entry);
-  }
+  addDistinct(resources, bandit.resources, lord.resources);
   Object.assign(preview, mages.preview);
   resources.push(...mages.resources);
-  const captain = await buildCaptain({root, parserRoot, player});
+  const captain = await buildCaptain(options);
   preview.captain = captain.preview;
   resources.push(...captain.resources);
   const presets = {'dragon-knight': dragon, brawler, 'chief-bandit':bandit.preset, 'night-lord':lord.preset,
-    ...mages.presets, captain:captain.preset};
+    ...mages.presets, captain:captain.preset,
+    'dawn-warrior':dawn.preset, paladin:paladin.preset, hero:hero.preset};
   for (const [id, {equipment, set}] of Object.entries(presets)) {
     const item = preview[id];
     item.equipment = equipment;

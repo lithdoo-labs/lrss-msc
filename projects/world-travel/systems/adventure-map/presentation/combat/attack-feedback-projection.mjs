@@ -26,6 +26,8 @@ export function withAttackResources(manifest, inputContent, skillResources=[], r
   requireMob(manifest.tag === "ms-skill-resources", "expected existing shared skill manifest");
   // Combat can resolve every preset, but the visual cache belongs to the equipped role.
   const ids = role?.forms && new Set(Object.values(role.forms).flatMap(form => Object.values(form.bindings)));
+  if (ids && (role.combo || role.enchant || role.hero)) for (const id of Object.keys(role.specs)) ids.add(id);
+  if (ids && role.hero) ids.add(role.hero.final.id);
   const skills = ids ? [...ids].map(id => content.skills[id]).filter(Boolean) : Object.values(content.skills);
   const all = [...manifest.data.resources, ...skills.flatMap(s => Object.values(s.effects).flatMap(e => e.clip.frames)), ...content.glyphs,
     ...skillResources.map(({width,height,...resource})=>({width,height,resource}))];
@@ -51,8 +53,8 @@ export function createAttackFeedbackProjection(inputContent) {
       const mob = mobs.get(record.targetInstanceId);
       if (!mob || (!record.keepHit && mob.combat.life !== "alive") || type === "mob" &&
         !(content.skills[record.skillId].stun ? mob.combat.stunMs : attackFeedbackReactionActive(content, mob))) continue;
-      if (record.ageMs < 0 || (record.variant !== undefined && type !== 'hit')) continue;
-      const track = content.skills[record.skillId].effects[record.variant ? 'hit' + record.variant : type];
+      if (record.ageMs < 0 || ((record.catchTrack || record.variant !== undefined) && type !== 'hit')) continue;
+      const track = content.skills[record.skillId].effects[record.catchTrack ?? (record.variant ? 'hit' + record.variant : type)];
       if (!track || (type !== 'mob' && record.ageMs >= track.durationMs)) continue;
       const clip = track.clip, key = componentIndex < 2 ? record.key : record.key + ':' + type;
       const placement = mobPlacement(runtime.plan,mob);
@@ -67,7 +69,7 @@ export function createAttackFeedbackProjection(inputContent) {
       projected.nodes.push(Object.freeze({ ...node, data }));
       projected.dynamics.push({ key, orderKey: attachedEffectOrderKey(owner,
         { relation: "after", castSerial: record.castSerial, componentIndex: targetComponentBase +
-          (record.throwLine === undefined ? componentIndex : record.throwLine % (record.skillId === '5221007' ? 4 : 3)) }) });
+          (record.catchTrack ? 4 : record.throwLine === undefined ? componentIndex : record.throwLine % (record.skillId === '5221007' ? 4 : 3)) }) });
     }
     if (state.areas) {
       projected.tiles = [];

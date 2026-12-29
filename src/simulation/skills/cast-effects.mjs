@@ -1,3 +1,4 @@
+import {HERO} from './hero.mjs';
 // 00406336, 007BB506 and 007AB541. The preparation runs in full.
 // The signed fraction applies only to the separately timed attack clip.
 export function castTimeline(rows, attackMs, prepare) {
@@ -99,6 +100,9 @@ export function effectInstance(track, effects) {
   let index = 0, last;
   for (const row of effects) {
     if (row.id !== track.id || row.lane !== track.lane || (row.variant !== undefined && track.variant !== row.variant) ||
+        (track.id===HERO.final && track.branch==='effect' && row.pose) ||
+        (track.finish && track.finish!==row.orbs) || (track.pose && track.pose!==row.pose) ||
+        (track.element && track.element!==row.element) ||
         (track.column && !(row.columns > track.column)) || visibleAge(track,row.elapsedMs) === null) continue;
     if (track.copy !== undefined && index++ === track.copy) return row;
     last = row;

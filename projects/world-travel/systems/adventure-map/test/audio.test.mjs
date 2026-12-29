@@ -111,3 +111,38 @@ test('old and compressed fields agree across Node and Worker readers, including 
   for (const patch of [{format:'unknown'},{bytes:1},{bytes:99999999},{mapId:'222000000'},{sha256:'0'.repeat(64)}])
     await assert.rejects(unpackField({...record,...patch}));
 });
+
+test('Paladin and Hero play monster Damage only on each visible hit, never on a miss, death or expired target', () => {
+  const listener={worldX:0,worldY:0};
+  for (const skillId of ['1001005','1001004','1211002','1221009','1111004','1111006']) {
+    const mobs=['a','b','c','d','e','f'].map(instanceId=>({instanceId,templateId:'100',placementId:instanceId,
+      combat:{life:instanceId==='c'?'dying':'alive'},motion:{kind:'free',...listener}}));
+    const runtime={mobs,plan:{placements:mobs}};
+    const delays=['1001004','1221009','1111004'].includes(skillId)?[0]:[0,80,140,220,280,280];
+    const outcomes=delays.map((delay,i)=>({skillId,castSerial:1,nodeIndex:0,targetInstanceId:mobs[i].instanceId,
+      perLineSound:true,delay,kind:i===1?'miss':'damage',amount:i===1?0:12,eventId:'7:'+(i+1)}));
+    const settlements=outcomes.length===1 ? [] : [{...outcomes[2],lethal:true}];
+    const played=[];
+    for (let ms=0;ms<=320;ms+=20) {
+      if (ms===200) mobs[3].combat.life='retired';
+      const numbers=outcomes.map(outcome=>({outcome,ageMs:ms-outcome.delay}));
+      const cues=[];
+      collectSounds(cues,scene,runtime,listener,{numbers,outgoing:ms===0?{outcomes,settlements}:undefined});
+      for (const cue of cues) played.push([ms,cue.data.clip]);
+    }
+    assert.deepEqual(played,outcomes.length===1 ? [[0,'Damage']] :
+      [[0,'Damage'],[0,'Die'],[280,'Damage'],[280,'Damage']]);
+  }
+});
+
+test('Hero Final Attack plays its own impact only once on a visible positive line',()=>{
+  const sound=prepareAudio({...plan,skills:{1100003:'a',hit1100003:'b'}},field(1),7);
+  const listener={worldX:0,worldY:0};
+  const outcome={skillId:'1100003',kind:'damage',eventId:'7:1',amount:42,perLineSound:true};
+  const cues=[];
+  for (const ageMs of [-20,0,20]) {
+    const numbers=[{outcome,ageMs},{outcome:{...outcome,kind:'miss',amount:0,eventId:'7:2'},ageMs}];
+    collectSounds(cues,sound,{mobs:[]},listener,{numbers});
+  }
+  assert.deepEqual(cues.map(c=>c.data.clip),['hit1100003']);
+});

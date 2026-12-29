@@ -1,4 +1,4 @@
-import {RAY_START, projectileAim} from './ray.mjs';
+import {RAY_START, projectileAim, rayContact} from './ray.mjs';
 import {directedTrace} from '../movement/directed-trace.mjs';
 
 // Include one pixel of truncation per axis in the single-slot check.
@@ -9,6 +9,32 @@ export function projectileLifetimeBound({range, speed, mode}, tickMs) {
 
 function same(a,b) {
   return a.key === b.key && a.spawnedAt === b.spawnedAt;
+}
+
+// A single moving blade with a fixed roster. Aim is the first intersecting
+// box's centre, not the near edge used to rank the widening search strips.
+export function lockBlade(spec,origin,facing,receivers) {
+  const locks = [], seen = new Set();
+  for (const receiver of receivers) {
+    const {key,spawnedAt} = receiver;
+    if (seen.has(key) || receiver.invincible || receiver.fault || receiver.active===false || receiver.alive===false ||
+        (receiver.allowedSkills?.length && !receiver.allowedSkills.includes('11101004'))) continue;
+    const contact = rayContact(origin.worldX,origin.worldY+spec.top,facing,spec.range,receiver.hitBoxes ?? [receiver.body],0);
+    if (!contact) continue;
+    seen.add(key);
+    const {box,distance} = contact;
+    const aim = Math.min(spec.range,Math.abs(Math.trunc((box.left+box.right)/2)-origin.worldX));
+    locks.push({key,...(spawnedAt!==undefined && {spawnedAt}),distance,atMs:Math.floor(Math.max(0,aim-spec.start)*1.5)});
+  }
+  return locks.sort((a,b)=>a.distance-b.distance).slice(0,spec.limit).map((lock,lane)=>({...lock,lane}));
+}
+
+export function launchBlade(spec,cast,origin,facing,locks,receivers) {
+  const eligible = locks.filter(lock=>receivers.some(r=>same(r,lock) && r.active!==false && r.alive!==false &&
+    !r.invincible && !r.fault && (!r.allowedSkills?.length || r.allowedSkills.includes(cast.id))));
+  return {spec,id:cast.id,serial:cast.serial,dawn:cast,facing,originX:origin.worldX,originY:origin.worldY,
+    worldX:origin.worldX+(facing==='left'?-spec.start:spec.start),worldY:origin.worldY+spec.top,
+    elapsedMs:0,locks:eligible};
 }
 
 // Keep the birth-time box and aim together. Never acquire a replacement
@@ -66,6 +92,12 @@ export function advanceProjectile(shot, deltaMs, receivers) {
   const {spec, originX, originY} = shot;
   const direction = shot.facing === 'left' ? -1 : 1;
   const elapsedMs = shot.elapsedMs + deltaMs;
+  if (spec.mode==='blade') {
+    const impacts = shot.locks.filter(lock=>lock.atMs<=elapsedMs && receivers.some(r=>same(lock,r)));
+    const locks = shot.locks.filter(lock=>lock.atMs>elapsedMs);
+    const distance = spec.start + elapsedMs * spec.speed / 1000;
+    return {next:distance>=spec.range ? null : {...shot,locks,elapsedMs,worldX:originX+direction*Math.trunc(distance)},impacts};
+  }
   if (shot.flight) return advanceLocked(shot,elapsedMs,receivers);
   const end = spec.range;
   const distance = Math.min(end, spec.speed * elapsedMs / 1000);

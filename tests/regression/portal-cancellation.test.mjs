@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {Handler} from '../../src/simulation/orchestration/handler.mjs';
+import {cancelMagnet} from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
 import {resumeFieldAttack} from '../../projects/world-travel/systems/adventure-map/combat/player/player-attack-runtime.mjs';
 import {root,baselineCommit} from '../helpers/baseline-map-runtime.mjs';
 const path='projects/world-travel/systems/adventure-map/subsystem.mjs';
@@ -28,7 +29,7 @@ function run(reference,{legacy=false,fail,presentation={}}={}){
   const lrss={combat:legacy?null:contact,maps:{active:{runtime:{id:'source-map'}}},
     withAvatarWrites:(providers,work)=>handler.withAvatarWrites(providers,work),
     get movement(){return movement;},set movement(value){hit('movement',value);movement=value;}};
-  const deps={presentation,sound:undefined,sceneRoots:(tree,binding)=>[{tree,binding}],transition:{data:null},lrss,contactRuntime:contact,nextCombatContext:c=>({...c,contextRevision:1}),sceneGate:{binding:{epoch:1}},portalIndex:{mapId:'source'},
+  const deps={presentation,cancelMagnet,closed:false,updateSkillStatus:()=>hit('refresh',presentation),sound:undefined,sceneRoots:(tree,binding)=>[{tree,binding}],transition:{data:null},lrss,contactRuntime:contact,nextCombatContext:c=>({...c,contextRevision:1}),sceneGate:{binding:{epoch:1}},portalIndex:{mapId:'source'},
     cancelPlayerAttackRuntime:(owner,options)=>{hit('cancel',owner,options);return {feedback:{id:'cancelled'},ticket:{runtime:{id:'cancel-draft'},
       assertCurrent(){hit('assert-cancel');},commit(){hit('install-cancel');}}};},
     resumeFieldAttack,
@@ -45,7 +46,8 @@ function run(reference,{legacy=false,fail,presentation={}}={}){
     ordinaryProjection:{clear:()=>hit('clear-ordinary')},automaticPortalGate:{arrive:(...args)=>hit('arrive',...args)},decimalAttr:String};
   deps.portalExecutionWrites=runInNewContext(moduleCode+'\nportalExecutionWrites',deps);
   for(const key of Object.keys(state))Object.defineProperty(deps,key,{get:()=>state[key],set:value=>{hit('set:'+key,value);state[key]=value;},enumerable:true});
-  const apply=runInNewContext(extract(reference?original:current)+'\napplySameMapPortalCommit',deps);
+  const cancelHold=reference?'':current.slice(current.indexOf('    function cancelHeldMagnet()'),current.indexOf('    function resetInput()'));
+  const apply=runInNewContext(cancelHold+extract(reference?original:current)+'\napplySameMapPortalCommit',deps);
   let error;
   try{apply({fieldState:{player:{worldX:20,worldY:30}},movementState:{worldX:20,worldY:30,velocityX:0,velocityY:0},camera:{cameraX:2,cameraY:3}});}catch(e){error={name:e.name,message:e.message};}
   handler.close();return plain({events,state,movement,error});
@@ -93,4 +95,12 @@ test('pinned same-map cancellation and staged formal/legacy installation failure
   const out=resolve(root,'.work/lrss-execution');await mkdir(out,{recursive:true});
   await writeFile(resolve(out,'portal-cancellation-comparison.json'),JSON.stringify({status:'passed',baselineCommit,rows,
     scope:'Verbatim pinned and current same-map host code, actual product cancellation command adapter, controlled publication ports, legacy staging before source install and retryable render rejection.'},null,2)+'\n');
+});
+test('same-map portal cancels a held magnet once and preserves the permanent enchantment',()=>{
+  const presentation={magnet:{elapsedMs:640},activeCast:{},revision:7,enchant:'1211004'};
+  const {events,error}=run(false,{presentation});
+  assert.equal(error,undefined);
+  assert.deepEqual(presentation,{magnet:null,activeCast:null,grenadeAt:undefined,locomotionElapsedMs:0,revision:8,enchant:'1211004'});
+  assert.deepEqual(events.filter(([name])=>name==='refresh'),[['refresh',plain(presentation)]]);
+  assert.equal(events[0][0],'refresh');
 });

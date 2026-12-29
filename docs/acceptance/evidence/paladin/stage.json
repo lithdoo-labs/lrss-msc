@@ -1,0 +1,89 @@
+{
+  "mapInput": "AdventureFieldPlan except bootstrap, mapId -> [[templateId,kind],...]",
+  "placementsSha256": "4aca5da9287976af551adc135187a37bbb2ebc17933d3e77ce46e63793b47ac8",
+  "maps": 271,
+  "populated": 193,
+  "placements": 4736,
+  "templates": 121,
+  "bossSamples": 20,
+  "candidateMaps": 186,
+  "candidatePlacements": {
+    "ground": 4032,
+    "free": 455
+  },
+  "affinities": {
+    "F": {
+      "0": {
+        "templates": 63,
+        "placements": 2832
+      },
+      "1": {
+        "templates": 0,
+        "placements": 0
+      },
+      "2": {
+        "templates": 32,
+        "placements": 1082
+      },
+      "3": {
+        "templates": 26,
+        "placements": 822
+      }
+    },
+    "I": {
+      "0": {
+        "templates": 80,
+        "placements": 3413
+      },
+      "1": {
+        "templates": 2,
+        "placements": 28
+      },
+      "2": {
+        "templates": 28,
+        "placements": 908
+      },
+      "3": {
+        "templates": 11,
+        "placements": 387
+      }
+    },
+    "L": {
+      "0": {
+        "templates": 104,
+        "placements": 4237
+      },
+      "1": {
+        "templates": 0,
+        "placements": 0
+      },
+      "2": {
+        "templates": 14,
+        "placements": 415
+      },
+      "3": {
+        "templates": 3,
+        "placements": 84
+      }
+    },
+    "H": {
+      "0": {
+        "templates": 99,
+        "placements": 4057
+      },
+      "1": {
+        "templates": 0,
+        "placements": 0
+      },
+      "2": {
+        "templates": 5,
+        "placements": 285
+      },
+      "3": {
+        "templates": 17,
+        "placements": 394
+      }
+    }
+  },
+  "mobSha256": "6d5503fb78ec5a94f9f714d8712ab36b47257ac0b9ad8640e016e10fe67826ec"
+}

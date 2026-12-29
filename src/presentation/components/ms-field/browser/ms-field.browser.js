@@ -4097,9 +4097,34 @@ function skillResourceRef(visualFrame, label, effect = false) {
   }
 }
 
+// Cropped pieces share a page. The authored frame retains its full size and
+// origin for mirroring, so every slice needs both page and local bounds.
+function slices(value) {
+  const {pieces,width,height,pageWidth,pageHeight} = value;
+  if ("sourceX" in value || "sourceY" in value || !Array.isArray(pieces) ||
+      !pieces.length || pieces.length > 128) fail("invalid effect slices");
+  integer(pageWidth, "pageWidth", 1, SKILL_VISUAL_LIMITS.maxDimension);
+  integer(pageHeight, "pageHeight", 1, SKILL_VISUAL_LIMITS.maxDimension);
+  if (pageWidth * pageHeight > SKILL_VISUAL_LIMITS.maxPixels) fail("effect page exceeds budget");
+  let pixels = 0;
+  for (const piece of pieces) {
+    if (!Array.isArray(piece) || piece.length !== 6) fail("invalid effect slice");
+    const [x,y,w,h,dx,dy] = piece;
+    integer(w, "slice width", 1, width);
+    integer(h, "slice height", 1, height);
+    integer(x, "slice source x", 0, pageWidth-w);
+    integer(y, "slice source y", 0, pageHeight-h);
+    integer(dx, "slice destination x", 0, width-w);
+    integer(dy, "slice destination y", 0, height-h);
+    pixels += w*h;
+  }
+  if (pixels > width*height) fail("effect slices exceed frame area");
+}
+
 function frame(value, label, effect = false) {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(`${label} must be an object`);
   const allowed = new Set(["durationMs", "width", "height", "origin", "resource", "pageWidth", "pageHeight", "sourceX", "sourceY"]);
+  if (effect) allowed.add("pieces");
   for (const key of Object.keys(value)) if (!allowed.has(key)) fail(`${label}.${key} is not allowed`);
   integer(value.durationMs, `${label}.durationMs`, 0, SKILL_VISUAL_LIMITS.maxDurationMs);
   integer(value.width, `${label}.width`, 1, SKILL_VISUAL_LIMITS.maxDimension);
@@ -4108,7 +4133,10 @@ function frame(value, label, effect = false) {
   if (!Array.isArray(value.origin) || value.origin.length !== 2) fail(`${label}.origin must be a pair`);
   integer(value.origin[0], `${label}.origin.x`, -SKILL_VISUAL_LIMITS.maxCoordinate, SKILL_VISUAL_LIMITS.maxCoordinate);
   integer(value.origin[1], `${label}.origin.y`, -SKILL_VISUAL_LIMITS.maxCoordinate, SKILL_VISUAL_LIMITS.maxCoordinate);
-  if (["pageWidth", "pageHeight", "sourceX", "sourceY"].some(key => key in value)) {
+  if ("pieces" in value) {
+    if (value.resource?.namespace !== "resource.Skill") fail("unsupported sprite sheet");
+    slices(value);
+  } else if (["pageWidth", "pageHeight", "sourceX", "sourceY"].some(key => key in value)) {
     if (value.resource?.namespace !== "resource.Skill") fail("unsupported sprite sheet");
     integer(value.pageWidth, "pageWidth", value.width, SKILL_VISUAL_LIMITS.maxDimension);
     integer(value.pageHeight, "pageHeight", value.height, SKILL_VISUAL_LIMITS.maxDimension);
@@ -4200,7 +4228,10 @@ function validateEffectData(data) {
     if (data.clip.frames.length !== 1 || f.width !== f.origin[0]*2 || f.height !== f.origin[1]*2)
       fail("rotation requires one centered frame");
   }
-  if (data.clip.particles !== undefined) particleBounds(data.clip);
+  if (data.clip.particles !== undefined) {
+    if (data.clip.frames.some(f=>"pieces" in f)) fail("unsupported particle slices");
+    particleBounds(data.clip);
+  }
   if (data.clip.fixedSurface !== undefined) {
     const {frames, particles, fixedSurface} = data.clip;
     if (fixedSurface !== true || particles || frames.some(f=>f.width>438 || f.height>309)) {
@@ -4231,6 +4262,11 @@ function validateEffectAttrs(attrs, data) {
   const allowed = ["elapsed-ms", "facing", "frame-index", "stack-rank", "visible", "world-x", "world-y"];
   if (attrs?.opacity !== undefined) allowed.push('opacity');
   if (attrs?.instances !== undefined) allowed.push('instances');
+  if (attrs?.['scale-percent'] !== undefined) {
+    allowed.push('scale-percent');
+    const percent=attrs['scale-percent'];
+    if (typeof percent !== 'string' || !/^(?:[1-9][0-9]?|[12][0-9]{2}|300)$/u.test(percent)) fail('invalid effect scale');
+  }
   if (!attrs || Object.keys(attrs).sort().join() !== allowed.sort().join()) fail("ms-effect attrs are not the closed set");
   if (attrs.visible !== "true" && attrs.visible !== "false") fail("ms-effect visible is invalid");
   if (attrs.facing !== "left" && attrs.facing !== "right") fail("ms-effect facing is invalid");

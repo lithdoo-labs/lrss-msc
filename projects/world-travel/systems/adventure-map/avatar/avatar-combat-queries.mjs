@@ -13,6 +13,8 @@ export function avatarCombatQueries(args) {
           layer:movement.layer,facing:movement.facing})}),
         presentation: Object.freeze({sceneEpoch:presentation.sceneEpoch,elapsedMs:presentation.elapsedMs,
           ...(presentation.activeCast && {castSerial:presentation.activeCast.serial}),
+          ...(presentation.finalAttack && {finalAttack:true}),
+          ...(presentation.combo && {comboSerial:presentation.combo.serial}),
           ...(presentation.summon && {summon:Object.freeze({...presentation.summon})}),
           activeBody:Object.freeze({...presentation.activeBody}),morphRemainingMs:presentation.morphRemainingMs}),
         player:Object.freeze({worldX:fieldState.player.worldX,worldY:fieldState.player.worldY, facing:movement.facing}),

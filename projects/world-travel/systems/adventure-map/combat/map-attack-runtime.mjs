@@ -3,7 +3,7 @@ import { hasOrdinaryCombat } from "./mob/mob-skill-content.mjs";
 /** Business transaction adapter; the formal owner supplies the feedback preflight. */
 import { requireMob } from "./mob/mob-contract.mjs";
 import { validateMapRuntime, mobPosition, mobActionFrame, mobFacing } from "../map/map-runtime-state.mjs";
-import { applyMobCombatReaction, sameMobTargetContext } from './mob/mob-combat-state.mjs';
+import { applyMagnetControl, applyMobCombatReaction, sameMobTargetContext } from './mob/mob-combat-state.mjs';
 import { planPlayerAttack, createAttackMapState, createPlayerAttackState, synchronizePlayerAttackMap, stepPlayerAttackTick, rejectPlayerAttackTick, finishPlayerAttack } from "./player/player-attack-state.mjs";
 
 import { mapRuntimeFor } from '../map/lrss-map-runtime.mjs';
@@ -57,13 +57,15 @@ function react(plan, mob, reaction, count, context) {
 }
 
 function prepareResult(runtime, result, prepareFeedback) {
-  const changed = result.reactions.length || result.settlements.length;
+  const changed = result.reactions.length || result.settlements.length || result.catches?.some(row=>row.success);
   const draft = { ...runtime, attackRngState: result.map.attackRngState,
     mobs: changed ? structuredClone(runtime.mobs) : runtime.mobs };
   const byId = new Map(draft.mobs.map(m => [m.instanceId, m]));
   // Preflight each source against the preceding counts, publish only the final draft.
   let feedback;
   for (const batch of result.batches ?? [result]) {
+    for (const attempt of batch.catches ?? []) if (attempt.success)
+      applyMagnetControl(runtime.plan,byId.get(attempt.targetInstanceId),attempt,runtime.combatContext);
     for (const reaction of batch.reactions) react(runtime.plan, byId.get(reaction.targetInstanceId), reaction,
       byId.get(reaction.targetInstanceId).combat.skillHitCount, runtime.combatContext);
     for (const settled of batch.settlements) byId.get(settled.targetInstanceId).combat.skillHitCount = settled.countAfter;

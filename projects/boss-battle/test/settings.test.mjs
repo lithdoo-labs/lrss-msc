@@ -46,6 +46,41 @@ test('pending actions survive release until a tick, but cannot leak across trans
   assert.equal(input.start, false);
 });
 
+test('Magnet distinguishes a quick release from lost focus, repeats and pause', () => {
+  const input = createMapInput();
+  const send = (action, repeat=false) => input.press({button:'east',action,repeat},true,true);
+  input.state(['east'],true);
+  send('down');
+  send('down',true);
+  input.state([],true);
+  assert.deepEqual(input.presses,['east']);
+  assert.deepEqual(input.releases,[]);
+  send('up');
+  assert.deepEqual(input.releases,['east']);
+  input.pause();
+  assert.deepEqual(input.releases,[]);
+  input.state(['east'],true);
+  assert.deepEqual(input.held,[]);
+  input.press({button:'east',action:'up'},false,true);
+  assert.deepEqual(input.releases,[]);
+});
+
+test('Paladin East release survives an unmatched North snapshot until the next committed tick', () => {
+  const input = createMapInput();
+  input.state(['north','east'],true);
+  input.press({button:'north',action:'down'},true,'1211004');
+  input.press({button:'east',action:'down'},true,'1221001');
+  input.state([],true);
+  input.press({button:'east',action:'up'},true,'1221001');
+  input.state([],true);
+  assert.deepEqual(input.presses,['north','east']);
+  assert.deepEqual(input.releases,['east']);
+  assert.equal(input.northReleased,false);
+  input.consume();
+  assert.deepEqual(input.releases,[]);
+  assert.equal(input.northCancelled,false);
+});
+
 test('resume filters inherited movement, portal, skill and Start until a fresh edge', () => {
   const input = createMapInput();
   input.open();

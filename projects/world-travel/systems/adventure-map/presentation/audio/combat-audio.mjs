@@ -1,5 +1,7 @@
 import {GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {ASSASSINATE} from '../../../../../../src/simulation/skills/assassinate.mjs';
+import {heroLimits} from '../../../../../../src/simulation/skills/hero.mjs';
+import {paladinLimits} from '../../../../../../src/simulation/skills/paladin.mjs';
 import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {impactBatch} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {combatGain} from '../../../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
@@ -29,7 +31,7 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys
     // Only the first visible tick of each positive line emits a cue. Numbers outlive lethal reactions.
     for (const {outcome, ageMs} of numbers) {
       if (ageMs !== 0 || (outcome.skillId !== SAVAGE_BLOW.id && !outcome.perLineSound) || outcome.kind !== 'damage' || !(outcome.amount > 0)) continue;
-      if (outcome.perLineSound && (outcome.skillId === ASSASSINATE || outcome.skillId === '4111005' || outcome.melee)) {
+      if (outcome.perLineSound && (outcome.skillId === ASSASSINATE || outcome.skillId === '4111005' || outcome.melee || Object.hasOwn(paladinLimits,outcome.skillId) || Object.hasOwn(heroLimits,outcome.skillId))) {
         if (runtime.mobs.some(m=>m.instanceId === outcome.targetInstanceId && m.combat.life === 'alive'))
           add(outcome.targetInstanceId,'Damage',outcome.eventId);
         continue;
@@ -41,7 +43,7 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys
     for (const hit of outgoing?.outcomes ?? []) {
       if (hit.skillId === SAVAGE_BLOW.id || hit.perLineSound || hit.kind !== 'damage' || !(hit.amount > 0)) continue;
       const batch = hit.skillId + ':' + impactBatch(hit.castSerial, hit.nodeIndex);
-      if (hit.skillId === '4211006') {
+      if (hit.skillId === '4211006' || hit.delay!==undefined) {
         const key = batch + ':' + hit.targetInstanceId;
         if (!played.has(key) && !deaths.some(s=>s.targetInstanceId===hit.targetInstanceId))
           add(hit.targetInstanceId,'Damage',hit.eventId);

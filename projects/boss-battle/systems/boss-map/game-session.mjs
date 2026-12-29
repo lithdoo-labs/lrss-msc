@@ -75,7 +75,7 @@ export async function createBossWorld(scope, session) {
   const project = ticks => {
     const previousMusic = host.state.boss?.musicIntent;
     const readyAction = field.boss?.event.parallel ? replies : replies.values().next().value;
-    const state = host.publish({ticks, held: input.held, presses: input.presses,
+    const state = host.publish({ticks, held: input.held, presses: input.presses, releases:input.releases,
       northReleased: input.northReleased, northPending: input.northPending, northCancelled: input.northCancelled,
       jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
       const hud = bossHudPatch(field, host.state.boss, boss);
@@ -98,6 +98,12 @@ export async function createBossWorld(scope, session) {
     }
   };
   let field;
+  function refreshSkillStatus() {
+    const {skills} = host.state, set = field.skillSet;
+    if (set.hero) return status(set.hero,skills.stanceMs,skills.combo,null,null,skills.finalAttack);
+    status(set.enchant ?? set.combo ?? set.shadowPartner ?? set.pickpocket,
+      skills.partner?.remainingMs ?? skills.pickpocketMs,skills.combo,skills.enchant,skills.magnet);
+  }
   function activeSettings() {
     const {equipment, attributes} = player.handler.avatar.configuration;
     return {...settings.active, loadout: equipment.id, ...attributes};
@@ -174,7 +180,7 @@ export async function createBossWorld(scope, session) {
       replies.clear();
       field = next.field;
       host = next.host;
-      status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, host.state.skills.partner?.remainingMs ?? host.state.skills.pickpocketMs);
+      refreshSkillStatus();
       settings.arrived(field.mapId);
       previous.close();
     } catch (error) {
@@ -299,7 +305,7 @@ export async function createBossWorld(scope, session) {
       const drain = planSchedulerDrain(elapsed, accumulator);
       if (drain.ticksToRun) {
         project(drain.ticksToRun);
-        status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, host.state.skills.partner?.remainingMs ?? host.state.skills.pickpocketMs);
+        refreshSkillStatus();
         input.consume();
       }
       accumulator = drain.nextAccumulatorMs;

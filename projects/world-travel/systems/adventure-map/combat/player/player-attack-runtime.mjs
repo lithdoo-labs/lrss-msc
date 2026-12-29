@@ -1,4 +1,6 @@
 import {ASSASSINATE} from '../../../../../../src/simulation/skills/assassinate.mjs';
+import {HERO} from '../../../../../../src/simulation/skills/hero.mjs';
+import {DAWN} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 const business=new WeakMap();
 export const attackBusiness=result=>business.get(result);
 /** Formal attack owner: called once after MapSession.tick and before incoming contact. */
@@ -36,9 +38,12 @@ export function stepPlayerAttackRuntime(session, owner, { presentation, player, 
   const runtime = session.active.runtime;
   const expired = morphExpired ?? (presentation.activeBody.kind === "morph" && presentation.morphRemainingMs !== null && presentation.morphRemainingMs <= 20);
   const changed = owner.bodyKey ? owner.bodyKey !== presentation.activeBody.key : !presentation.summon && !owner.state.companion && presentation.activeBody.kind !== 'morph';
-  const cancelled = !owner.dispelledCast && (expired || changed);
   const cast = owner.state.cast;
   const noFinish = cast?.skillId === ASSASSINATE && cast.castSerial !== presentation.castSerial;
+  const dawn=cast?.dawn;
+  const lostCombo=dawn?.id===DAWN.panic && dawn.comboSerial!==(presentation.comboSerial ?? presentation.combo?.serial);
+  const lostFinal=cast?.hero?.id===HERO.final && !presentation.finalAttack;
+  const cancelled = !owner.dispelledCast && (expired || changed || lostCombo || lostFinal);
   let feedback = advanceAttackFeedback(owner.feedback, runtime, atMs);
   if (cancelled) feedback = clearAttackFeedback(feedback);
   const result = session.settleAttack(owner.state, { sceneEpoch: presentation.sceneEpoch,
@@ -52,8 +57,8 @@ export function stepPlayerAttackRuntime(session, owner, { presentation, player, 
     ...(owner.dispelledCast && result.state.cast && { dispelledCast: true }) },
     eventSequence: result.eventSequence, error: result.state.error };
   const advanced=owner.state.cast && (!result.state.cast || result.state.cast.nextNodeIndex!==owner.state.cast.nextNodeIndex);
-  business.set(stepped,Object.freeze({outcomes:result.outcomes,reactions:result.reactions,settlements:result.settlements,
-    status:result.state.error?'error':cancelled&&owner.state.cast?'cancelled':result.outcomes.some(o=>o.kind==='damage')?'applied':advanced?'miss':'noop',
-    reason:result.state.error?.code??(cancelled&&owner.state.cast?'morph-expired':advanced&&!result.outcomes.length?'empty-selection':null)}));
+  business.set(stepped,Object.freeze({...(result.catches && {catches:result.catches}),...(result.released && {released:result.released}),outcomes:result.outcomes,reactions:result.reactions,settlements:result.settlements,
+    status:result.state.error?'error':cancelled&&owner.state.cast?'cancelled':result.outcomes.some(o=>o.kind==='damage')?'applied':result.catches?.some(row=>row.success)?'control':advanced?'miss':'noop',
+    reason:result.state.error?.code??(cancelled&&owner.state.cast?'morph-expired':advanced&&!result.outcomes.length&&!result.catches?.length?'empty-selection':null)}));
   return stepped;
 }

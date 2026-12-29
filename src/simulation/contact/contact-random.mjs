@@ -46,12 +46,18 @@ function trace(before, after, words) {
     cursorBefore: before.cursor, cursorAfter: after.cursor,
     stateBefore: before.wordState ?? null, stateAfter: after.wordState ?? null, words });
 }
-export function drawContactAmount(source) {
+// A blinded attacker uses the same 75% MISS / 200 positive outcomes as
+// ordinary attacks under darkness. Keep the normal stream untouched otherwise.
+const BLIND_BUCKETS = 800;
+const BLIND_LIMIT = Math.floor(0x100000000 / BLIND_BUCKETS) * BLIND_BUCKETS;
+export function drawContactAmount(source, blinded = false) {
   assertContactRandom(source);
   const before = source, words = [];
   for (let i = 0; i < MAX_CONTACT_RANDOM_DRAWS; i++) {
     const next = draw(source); source = next.source; words.push(next.word);
-    if (next.word < CONTACT_RANDOM_LIMIT) return Object.freeze({ amount: next.word % 201, source, trace: trace(before, source, words) });
+    if (next.word >= (blinded ? BLIND_LIMIT : CONTACT_RANDOM_LIMIT)) continue;
+    const amount = blinded ? Math.max(0,next.word % BLIND_BUCKETS - 599) : next.word % 201;
+    return Object.freeze({ amount, source, trace: trace(before, source, words) });
   }
   throw new ContactRandomError('CONTACT_RANDOM_REJECTION_LIMIT');
 }

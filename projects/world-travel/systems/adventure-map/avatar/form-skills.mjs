@@ -78,19 +78,19 @@ export function bindTravelSkills(plan) {
     [name, raw && !form.actions
       ? Object.values(FORM_ATTACKS).filter(spec=>spec.form===name).map(spec=>spec.action)
       : Object.keys(form.actions ?? {})]));
-  const bound = registry.bindSet({version:1,id:plan.presetId ?? FORM_KEY,revision,attacks,teleport:plan.teleport,
+  const bound = registry.bindSet({version:1,id:plan.presetId ?? FORM_KEY,revision,attacks,hero:plan.hero,enchant:plan.enchant,combo:plan.combo,teleport:plan.teleport,
     darkSight:plan.darkSight,revealAttackId:plan.revealAttackId,shadowPartner:plan.shadowPartner,forms:plan.forms},
     {buttons:FORM_BUTTONS,actionsByForm});
   if (Object.isFrozen(plan)) bindings.set(plan,bound);
   return bound;
 }
 
-export function resolveSkillCommand(plan, body, button) {
+export function resolveSkillCommand(plan, body, button, status) {
   if (!FORM_BUTTONS.includes(button)) return null;
   const bound = bindings.get(plan) ?? bindTravelSkills(plan);
   const form = body.kind === 'avatar' ? 'normal' : bound.formForMorph(body.morphId);
-  const command = bound.command(form,button);
+  const command = bound.command(form,button,status);
   if (command.kind === 'enter') return {...command,target:plan.forms[command.target]};
-  if (command.kind === 'attack' || command.kind === 'summon') return {kind:command.kind,skillId:command.skillId};
+  if (command.kind === 'attack' || command.kind === 'summon') return {kind:command.kind,skillId:command.skillId,...(command.repeatable===false && {repeatable:false})};
   return command;
 }

@@ -111,6 +111,9 @@ class SkillRealSource(unittest.TestCase):
         if not source:
             self.skipTest("set M86_IMPORT_SOURCE_ROOT for real CMS079 source acceptance")
         parser = Path(os.environ.get("M86_IMPORT_PARSER_ROOT", REPO / ".work/tools/wz-python")).resolve()
+        # Verify against the same frozen FSDB tree used by the source-build overlay.
+        view = os.environ.get("SOURCE_VIEW_ROOT")
+        baseline = Path(view).resolve() / "formal/[FSDB]adventure" if view else skill.BASE
         with tempfile.TemporaryDirectory(dir=REPO / ".work", prefix="m86-acceptance-") as temporary:
             temp = Path(temporary).resolve(); self.assertTrue(temp.is_relative_to((REPO / ".work").resolve()))
             parent = Path(os.environ.get("M86_IMPORT_ACCEPTANCE_OUT", temporary)).resolve()
@@ -120,11 +123,12 @@ class SkillRealSource(unittest.TestCase):
                 self.assertFalse(output.exists(), "use a new acceptance directory")
                 result = subprocess.run([sys.executable, str(Path(skill.__file__)),
                     "--mob-wz", str(Path(source) / "Mob.wz"), "--skill-wz", str(Path(source) / "Skill.wz"),
+                    "--source-fsdb", str(baseline),
                     "--wzpy-root", str(parser), "--out", str(output)], cwd=REPO,
                     capture_output=True, encoding="utf-8", timeout=180)
                 self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(files(first), files(second), "all metadata, source rows, PNGs and manifest bytes")
-            report = skill.verify_stage(first)
+            report = skill.verify_stage(first, baseline)
             self.assertEqual([report[k] for k in ("definitions", "definitionGroups", "repairedTemplates", "references", "bodyFramesVerified", "canvasReferences", "resources", "missingDelay", "publicationBlockers")],
                              [22, 17, 16, 24, 172, 202, 202, 9, 9])
             audit = skill.read_json(skill.AUDIT); registry = skill.read_json(skill.REGISTRY)
@@ -143,7 +147,7 @@ class SkillRealSource(unittest.TestCase):
             for template in audit["templates"]:
                 if not template["sourceSkillReferences"]: continue
                 path = f"[struct]mob.Mob/mob.{template['templateId']}.json"
-                old, new = skill.read_json(skill.BASE / path), skill.read_json(first / path)
+                old, new = skill.read_json(baseline / path), skill.read_json(first / path)
                 correct = copy.deepcopy(old); correct["info"]["skill"] = template["sourceSkillReferences"]
                 self.assertEqual(new, correct)
             linked = skill.read_json(first / "[struct]mob.Mob/mob.3000002.json")
@@ -159,13 +163,13 @@ class SkillRealSource(unittest.TestCase):
             manifest["contentIdentity"] = skill.tree_identity(damaged, (skill.MANIFEST,))
             skill.write_json(damaged / skill.MANIFEST, manifest)
             with self.assertRaisesRegex(ValueError, "serialized source definition"):
-                skill.verify_stage(damaged)
+                skill.verify_stage(damaged, baseline)
             manifest = skill.read_json(first / skill.MANIFEST); manifest["blockedDefinitions"] = []
             skill.write_json(damaged / skill.MANIFEST, manifest)
             # Restore the damaged definition so the explicit blocker check is the failing boundary.
             shutil.copyfile(first / "[group]mob.SkillLevel/skill.100.jsonl", path)
             with self.assertRaisesRegex(ValueError, "lost publication blockers"):
-                skill.verify_stage(damaged)
+                skill.verify_stage(damaged, baseline)
 
 
 if __name__ == "__main__":

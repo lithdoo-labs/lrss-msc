@@ -1,5 +1,6 @@
 import {ASSASSINATE} from '../../../../src/simulation/skills/assassinate.mjs';
 import {GRENADE} from '../../../../src/simulation/skills/captain.mjs';
+import {DAWN} from '../../../../src/simulation/skills/dawn-warrior.mjs';
 import {SAVAGE_BLOW} from '../../../../src/simulation/skills/skill-timing.mjs';
 import {impactBatch} from '../../../../src/simulation/skills/cast-effects.mjs';
 import {audioMixer, trackPlayer, clipPlayer} from '../../../../src/presentation/components/ms-audio/src/scene-audio.mjs';
@@ -79,7 +80,8 @@ export function lineHitSounds(events, boss, field, listener) {
 }
 
 export function damageSounds(events, boss, request, listener, plan, field) {
-  const lineSound = request.id === SAVAGE_BLOW.id || request.id === ASSASSINATE || (request.throwing && request.lines>1);
+  const lineSound = request.hero || request.paladin || request.id === DAWN.blade || request.id === DAWN.brandish ||
+    request.id === SAVAGE_BLOW.id || request.id === ASSASSINATE || (request.throwing && request.lines>1);
   // The torpedo has one release but separate contact batches down its path.
   const serial = impactBatch(request.serial, request.id === '5221008' ? request.atMs : request.nodeIndex ?? 0);
   const hit = 'hit' + request.id;

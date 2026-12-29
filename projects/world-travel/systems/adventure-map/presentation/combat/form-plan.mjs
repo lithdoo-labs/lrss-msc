@@ -1,4 +1,7 @@
 import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
+import {HERO, heroLimits} from '../../../../../../src/simulation/skills/hero.mjs';
+import {paladinLimits, chargeIds} from '../../../../../../src/simulation/skills/paladin.mjs';
+import {dawnLimits,dawnLines} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {PARTNER_LAYER} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {ASSASSINATE, ASSASSINATE_FINISH, FINISH_ACTION} from '../../../../../../src/simulation/skills/assassinate.mjs';
 import {effectCopies,impactMetadata} from '../../../../../../src/simulation/skills/cast-effects.mjs';
@@ -117,6 +120,7 @@ function prepareVariant(preset, preview, base, attacks) {
   const effects = {}, specs = {};
   let hitCapacity = 0;
   const limits = {
+    hero:heroLimits,paladin:paladinLimits,'dawn-warrior':dawnLimits,
     captain:{'5201004':3,'5210000':1,[GRENADE]:6,'5221007':1,'5221008':6},
     'night-lord':{'4121007':1,'4111005':6},'chief-bandit':{'4211002':1,'4201005':1},
     'ice-lightning':{'2211003':1,'2211002':6,'2121005':3},'fire-poison':{'2111002':6,'2111006':1,'2111003':1},
@@ -171,9 +175,55 @@ function prepareVariant(preset, preview, base, attacks) {
       requireMob(set.blasts.length===9 && buff.prop===60 && buff.durationMs===180000, 'invalid pickpocket');
       for (const clip of set.blasts) validateEffectData({clip});
     }
+  } else if (set.enchant) {
+    const {charges, magnet} = set.enchant;
+    for (const id of [...chargeIds, magnet.id, 'catchSuccess', 'catchFail']) {
+      const track = set.tracks.find(t => t.id === id);
+      effects[id] = effect(track.clip.frames);
+      requireMob(effects[id].durationMs === track.endMs, 'invalid paladin effect '+id);
+    }
+    for (const id of chargeIds) requireMob(charges[id].action === 'alert4' && charges[id].body.durationMs === 900 &&
+      effects[id].durationMs >= 900, 'invalid charge '+id);
+    requireMob(actions[magnet.action]?.frames.length && effects[magnet.id].durationMs === 1080,'invalid magnet');
+    // X uses a zero-time release node to commit control on the map's next transaction.
+    // Do not register a fifth attack binding or an ordinary damage skill for it.
+    attacks[magnet.id] = {action:magnet.action, nodeTimesMs:[0], maxTargets:magnet.level.mobCount, level:magnet.rank,
+      body:'avatar', sourceFacing:'left', range:contactRectFromPoints([-magnet.level.range,-28],[-50,-27]),
+      effects:{catchSuccess:effects.catchSuccess,catchFail:effects.catchFail}};
+  } else if (set.hero) {
+    const {combo, final, stance}=set.hero;
+    for (const skill of [combo,final,stance]) {
+      const {action,body,id}=skill;
+      const cast=set.tracks.find(t=>t.id===id && !t.pose);
+      effects[id]=effect(cast.clip.frames);
+      requireMob(actions[action]?.frames.reduce((ms,f)=>ms+f.durationMs,0)===body.durationMs,
+        'invalid Hero support '+id);
+    }
+    effects.comboOrbit=effect(set.tracks.find(t=>t.id==='comboOrbit').clip.frames);
+    requireMob(effects.comboOrbit.clip.frames.length===12,'invalid Hero orbit');
+    effects.special1121002=effect(set.tracks.find(t=>t.id==='special1121002').clip.frames);
+    // Follow-up is a separate hit, never a fifth bindable attack. Its victims
+    // come from the committed positive targets of the original sweep.
+    const hit=set.tracks.find(t=>t.id==='hit'+HERO.final);
+    const {action,area,atMs}=final.variants[0];
+    for (const v of final.variants) requireMob(actions[v.action]?.frames.reduce((ms,f)=>ms+f.durationMs,0)===v.durationMs &&
+      v.atMs<v.durationMs,'invalid final swing');
+    attacks[HERO.final]={action, variants:final.variants, nodeTimesMs:[atMs], maxTargets:6, level:final.rank, body:'avatar',sourceFacing:'left',
+      range:contactRectFromPoints(area.lt,area.rb),effects:{hit:{...effect(hit.clip.frames), ...impactMetadata(hit)}}};
+    effects.finalSwing={tracks:set.tracks.filter(t=>t.id===HERO.final && t.pose).map(t=>({
+      clip:t.clip,pose:t.pose,durationMs:t.endMs,startMs:t.startMs,relation:t.behind?'before':'after',
+      ...(t.alpha && {alpha:t.alpha}),
+    }))};
+    hitCapacity+=6;
+  } else if (set.combo) {
+    const cast=set.tracks.find(t=>t.id===set.combo.id);
+    effects[set.combo.id]=effect(cast.clip.frames);
+    effects.comboOrbit=effect(set.tracks.find(t=>t.id==='comboOrbit').clip.frames);
+    requireMob(effects.comboOrbit.clip.frames.length===12 && effects[set.combo.id].durationMs===900,
+      'invalid Combo clips');
   } else requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
-    const {action, nodes, rank, level, area, body, stun, throwing, projectile, freezeMs, zone, poison, summon, form='normal'} = set.definitions[id];
+    const {action, nodes, rank, level, area, body, dawn, paladin, hero, stun, throwing, projectile, freezeMs, zone, poison, summon, form='normal'} = set.definitions[id];
     const lines = id==='4211006' ? 5 : throwing?.count ?? level.attackCount ?? 1;
     const {prepare} = body;
     const length = name => forms[form].actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
@@ -186,7 +236,7 @@ function prepareVariant(preset, preview, base, attacks) {
         nodes[0].lines === 3 && nodes[1]?.lines === 1 && nodes[1].operation === 'release' &&
         nodes[1].atMs >= duration && nodes[1].atMs < duration + finisher.durationMs, 'invalid assassination follow-up');
     }
-    const expected = {'5210000':3,'5221007':4,'4121007':3,'1311001':3,'4201005':6,'4211006':5}[id] ?? (finisher ? 3 : 1);
+    const expected = {'5210000':3,'5221007':4,'4121007':3,'1311001':3,'4201005':6,'4211006':5}[id] ?? (dawn ? dawnLines(id) : finisher ? 3 : 1);
     requireMob(duration === body.durationMs && nodes.length === (finisher ? 2 : 1) && nodes[0].operation === (summon ? 'summon' : 'release') &&
       nodes[0].atMs < duration && level.mobCount === maxTargets && lines === expected,
       'invalid preset skill ' + id);
@@ -194,7 +244,7 @@ function prepareVariant(preset, preview, base, attacks) {
     skillTracks(set).forEach((track,i) => {
       const {id:owner, startMs, endMs, behind, anchor, particle, mist, alpha, clip:source} = track;
       if (summon && owner.startsWith('summon/')) impacts[owner] = {...effect(source.frames), ...(alpha && {alpha})};
-      if (owner === 'mob' + id) impacts[stun ? 'mob' : 'status'] = {...effect(source.frames), ...impactMetadata(track)};
+      if (owner === 'mob' + id) impacts[stun || id===HERO.coma ? 'mob' : 'status'] = {...effect(source.frames), ...impactMetadata(track)};
       if (owner.startsWith('tile' + id + '/')) {
         validateEffectData({clip:source});
         impacts[owner] = {clip:source, durationMs:endMs, ...(mist && {mist}), ...(alpha && {alpha})};
@@ -206,28 +256,34 @@ function prepareVariant(preset, preview, base, attacks) {
       const clip = source ?? preset.effects[i].data.clip;
       validateEffectData({clip});
       requireMob(startMs >= 0 && endMs > startMs, 'invalid preset track');
-      tracks.push({clip, startMs, ...(anchor && {anchor}), ...(particle && {particle}), ...(alpha && {alpha}), durationMs:endMs, relation:behind ? 'before' : 'after'});
+      tracks.push({clip, startMs, ...(track.pose && {pose:track.pose}), ...(track.element && {element:track.element}), ...(track.finish && {finish:track.finish}), ...(anchor && {anchor}), ...(particle && {particle}), ...(alpha && {alpha}), durationMs:endMs, relation:behind ? 'before' : 'after'});
     });
     requireMob(Boolean(projectile || throwing || id===GRENADE) === Boolean(impacts.ball), 'unmatched projectile');
     if (id === GRENADE) requireMob(impacts.special && forms.armed.actions[action].frames.reduce((ms,f)=>ms+f.durationMs,0)===duration,
       'invalid shared grenade');
     requireMob(summon ? Object.keys(summon.durations).every(name =>
       impacts['summon/'+name]?.durationMs === summon.durations[name]) : tracks.length, 'missing preset effects');
+    if (paladin) {
+      // Charged attacks have only element-indexed impact tracks. Keep the longest as the tail bound.
+      const hits=Object.entries(impacts).filter(([name])=>name.startsWith('hit')).map(([,track])=>track);
+      requireMob(hits.length>0,'missing paladin impact '+id);
+      impacts.hit ??= hits.sort((a,b)=>b.durationMs-a.durationMs)[0];
+    }
     if (impacts.hit && !zone) hitCapacity += maxTargets * (throwing ? 4*lines : 1) * effectCopies(impacts.hit.durationMs, duration);
     effects[id] = {tracks, durationMs:summon ? duration : Math.max(...tracks.map(t => t.durationMs))};
     const times = nodes.map(node=>node.atMs);
-    specs[id] = {action, ...(prepare && {prepare}), nodes:times, form, extraReuseMs:0,
+    specs[id] = {action, ...(hero && {hero}), ...(paladin && {paladin}), ...(dawn && {dawn}), ...(prepare && {prepare}), nodes:times, form, extraReuseMs:0,
       groundOnly:id === '4211002' || id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
-    attacks[id] = {action, ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank,
+    attacks[id] = {action, ...(dawn && {dawn}), ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank,
       body:form==='normal'?'avatar':'morph/'+forms[form].morphId,
       ...(finisher && {finisher, nodeLines:nodes.map(node=>node.lines)}),
-      ...(throwing && {throwing}), ...(stun && {stun}), ...(id==='4211002' && {assaultRange:Math.abs(area.lt[0])}),
+      ...(throwing && {throwing}), ...((stun || id===HERO.coma) && {stun:stun ?? {chance:level.prop,durationMs:level.time*1000}}), ...(id==='4211002' && {assaultRange:Math.abs(area.lt[0])}),
       sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
       ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
   const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, darkSight:set.darkSight, transformEffects:{},
     ...(set.revealAttackId && {revealAttackId:set.revealAttackId}), presetId:set.id,
-    shadowPartner:set.shadowPartner, pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
+    hero:set.hero, enchant:set.enchant, combo:set.combo, shadowPartner:set.shadowPartner, pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
     forms, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

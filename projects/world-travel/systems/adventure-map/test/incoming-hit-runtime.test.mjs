@@ -81,3 +81,21 @@ test('failed transition and body changes do not rewind incoming clocks; only suc
   owner.publishTransition(ticket,()=>{});assert.equal(owner.state.numbers.length,0);assert.equal(owner.state.protectionRemainingMs,before.protectionRemainingMs);assert.equal(owner.state.resultRandom,before.resultRandom);
   owner.close();assert.equal(owner.state,null);assert.throws(()=>owner.step(args),/closed/);
 });
+
+test('Hero stance keeps ordinary damage, and blind only reduces accuracy until expiry',()=>{
+  for (const [word,blind,resisted,amount] of [[42,false,true,42],[1851,false,false,42],[42,true,false,0],[641,true,true,42]]) {
+    const {owner,args,presentation}=setup({words:[word]});
+    presentation.stanceMs=5000;
+    if (blind) first(args.runtime).combat.blindMs=20;
+    const result=owner.step(args);
+    assert.equal(result.outcome.sourceKind,'ordinary');
+    assert.equal(result.outcome.amount,amount);
+    assert.equal(!!result.outcome.resisted,resisted);
+    assert.equal(!!result.outcome.blinded,blind);
+    assert.equal(result.movement===args.movement,resisted || !amount);
+    assert.equal(owner.state.resultRandom.cursor,1);
+    stepMobSimulation(args.runtime,20);
+    assert.equal(first(args.runtime).combat.blindMs,undefined);
+    owner.close();
+  }
+});

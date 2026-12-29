@@ -18,13 +18,18 @@ function reference(entry, bytes) {
 // Source clips are independent. No assumption about cast timing, hit order or eligibility.
 export async function buildSkillContent(root, evidence, player = {nodeKey: 'player:preview'}) {
   const resources = [], clips = {}, sounds = {};
-  for (const [path, {size: [width, height]}] of Object.entries(evidence.images)) {
+  const pages = new Map();
+  for (const [path, {size: [width, height],page,sourceY,pieces}] of Object.entries(evidence.images)) {
     const [id, ...parts] = path.split('/');
-    const bytes = await readFile(resolve(root, path + '.png'));
-    assert.equal(bytes.readUInt32BE(16), width);
-    assert.equal(bytes.readUInt32BE(20), height);
-    const entry = resourceEntry('resource.Skill', 'skill/' + path, 'image/png', bytes);
-    resources.push(entry);
+    const name = page ?? path;
+    if (!pages.has(name)) {
+      const bytes = await readFile(resolve(root, name + '.png'));
+      const entry = resourceEntry('resource.Skill', 'skill/' + name, 'image/png', bytes);
+      resources.push(entry);
+      pages.set(name,{resource:reference(entry,bytes),pageWidth:bytes.readUInt32BE(16),pageHeight:bytes.readUInt32BE(20)});
+    }
+    const {resource,pageWidth,pageHeight} = pages.get(name);
+    if (!page) assert.ok(pageWidth===width && pageHeight===height,path);
     if (parts[0].startsWith('icon')) continue;
     const properties = parts.reduce((node, key) => node[key], evidence.skills[id].data);
     const clipKey = path.slice(0, path.lastIndexOf('/'));
@@ -34,17 +39,24 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
     const pose = id === '4111002' && parts[0] === 'special';
     const durationMs = pose ? 0 : Number(properties.delay);
     assert.ok(Number.isSafeInteger(durationMs) && (pose || durationMs > 0), path);
-    clip.frames.push({durationMs, width, height, origin: properties.origin, resource: reference(entry, bytes)});
+    clip.frames.push({durationMs, width, height, origin: properties.origin, resource,
+      ...(page && {pageWidth,pageHeight,...(pieces ? {pieces} : {sourceX:0,sourceY})})});
   }
   for (const clip of Object.values(clips)) validateEffectData({clip});
-  for (const [id, {useSound, useSound2, hitSound}] of Object.entries(evidence.skills)) {
-    for (const [name, tag, sound] of [['Hit','hit',hitSound],['Use','',useSound],['Use2','finish',useSound2]]) {
-      if (name !== 'Use' && !sound) continue;
-      const bytes = await readFile(resolve(root, id, name + '.mp3'));
-      assert.equal(sha256(bytes), sound.sha256, id);
-      const entry = resourceEntry('resource.Sound', 'skill/' + id + '/' + name, 'audio/mpeg', bytes);
+  for (const [id, {useSound, useSound2, hitSound, useVariants}] of Object.entries(evidence.skills)) {
+    if (id === '11110005' || id === '1220010' || id === '1120003') {
+      assert.ok(!useSound && !useSound2 && !hitSound && !useVariants, 'Passive skill has audio: ' + id);
+      continue;
+    }
+    const cues = {...(useVariants ?? {[id]: {cue:'Use', ...useSound}})};
+    if (hitSound) cues['hit'+id] = {cue:'Hit', ...hitSound};
+    if (useSound2) cues['finish'+id] = {cue:'Use2', ...useSound2};
+    for (const [key, {cue, sha256: hash}] of Object.entries(cues)) {
+      const bytes = await readFile(resolve(root, id, cue + '.mp3'));
+      assert.equal(sha256(bytes), hash, key);
+      const entry = resourceEntry('resource.Sound', 'skill/' + id + '/' + cue, 'audio/mpeg', bytes);
       resources.push(entry);
-      sounds[tag + id] = reference(entry, bytes);
+      sounds[key] = reference(entry, bytes);
     }
   }
   for (const [name, meta] of Object.entries(evidence.weaponSounds ?? {})) {

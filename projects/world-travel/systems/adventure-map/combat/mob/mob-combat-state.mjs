@@ -1,3 +1,5 @@
+import {magnetPull} from '../../../../../../src/simulation/skills/paladin.mjs';
+import {DAWN,DAWN_STUN_MS} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {applyFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
 import { actionDuration as duration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { contactWorldRect } from '../contact/contact-geometry.mjs';
@@ -92,11 +94,27 @@ export function beginMobOrdinaryOccupancy(plan, mob, actionIndex, facing, areas)
   return mob.ordinaryAttack;
 }
 
+// Movement and aggro only. Preserve life, hit count and existing stun/freeze timers.
+export function applyMagnetControl(plan,mob,attempt,context) {
+  validateMobTargetContext(context);
+  requireMob(mob?.combat.life==='alive' && mob.instanceId===attempt.targetInstanceId &&
+    ['ground','free'].includes(mob.motion.kind),'invalid magnet receiver');
+  const {x,y}=attempt;
+  const pos=combatMobPosition(plan,mob);
+  finishMobSkill(plan,mob);
+  if (mob.ordinaryAttack) leaveMobOrdinaryOccupancy(plan,mob);
+  mob.ai.target={...context};
+  mob.ai.aggroRemainingMs=policy.aggroLeaseMs;
+  mob.ai.blockedMs=0;
+  if (magnetPull(x,pos.worldX)) mob.combat.recoil={kind:'pull',x,y,stop:50};
+  if (mob.motion.kind==='free') mob.motion.velocityX=mob.motion.velocityY=0;
+}
+
 /** Apply only a committed player node/terminal reaction to the owner's PRIVATE candidate. */
 export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   validateMobTargetContext(context);
   requireMob(hasOrdinaryCombat(plan) && mob?.combat.life === 'alive', 'reaction requires a living source on a combat-enabled map');
-  record(reaction, ['eventId', 'targetInstanceId', 'action', 'restart', 'direction', 'recoil', 'terminal', 'clearTargetEffects'], ['stunMs','motion','freezeMs']);
+  record(reaction, ['eventId', 'targetInstanceId', 'action', 'restart', 'direction', 'recoil', 'terminal', 'clearTargetEffects'], ['stunMs','stunSource','motion','freezeMs','blindMs']);
   id(reaction.eventId); oneOf(reaction.restart, [true]); oneOf(reaction.terminal, [true, false]);
   oneOf(reaction.direction, [-1, 1]); oneOf(reaction.recoil, ['replace', 'preserve', 'clear']);
   oneOf(reaction.clearTargetEffects, [reaction.terminal]);
@@ -108,18 +126,28 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   c.recoil = reaction.recoil === 'replace' ? { direction: reaction.direction, elapsedMs: 0 } : reaction.recoil === 'clear' ? null : c.recoil;
   if (mob.motion.kind === 'free') mob.motion.velocityX = mob.motion.velocityY = 0;
   if (reaction.motion) c.recoil = ['ground','free'].includes(mob.motion.kind) ? {...reaction.motion} : null;
+  if (reaction.blindMs) {
+    tickValue(reaction.blindMs,9000);
+    if (!template.diagnostics?.includes('boss-behavior-disabled')) c.blindMs=reaction.blindMs;
+  }
   if (reaction.freezeMs) {
     tickValue(reaction.freezeMs,2000);
     applyFreeze(c,reaction.freezeMs,template.diagnostics?.includes('boss-behavior-disabled'),mob.templateId);
   }
+  if (reaction.stunSource!==undefined)
+    requireMob(reaction.stunSource===DAWN.shout && reaction.stunMs===DAWN_STUN_MS,'invalid shout stun');
   if (reaction.stunMs) {
-    tickValue(reaction.stunMs,4000);
+    tickValue(reaction.stunMs,reaction.stunSource===DAWN.shout ? DAWN_STUN_MS : 4000);
+    if (reaction.stunSource) c.stunSource=reaction.stunSource;
+    else delete c.stunSource;
     c.stunMs = reaction.stunMs;
     mob.ordinaryAttack = null;
     if (mob.skill) mob.skill.cast = null;
   }
   if (reaction.terminal) {
     delete c.stunMs;
+    delete c.stunSource;
+    delete c.blindMs;
     delete c.freezeMs;
     if (c.recoil?.kind) c.recoil = null;
     if(mob.skill)mob.skill.cast=null;
@@ -149,17 +177,22 @@ export function validateMobAiState(ai, template, { snapshot = false } = {}) {
 
 export function validateMobCombatState(plan, mob, template, placement, { snapshot = false, context } = {}) {
   const c = mob.combat;
-  record(c, ['life', 'skillHitCount', 'pose', 'reactionFacing', 'recoil', 'reactionRemainingMs'], ['stunMs','freezeMs']);
+  record(c, ['life', 'skillHitCount', 'pose', 'reactionFacing', 'recoil', 'reactionRemainingMs'], ['stunMs','stunSource','freezeMs','blindMs']);
   validateMobAiState(mob.ai, template, { snapshot });
   oneOf(c.life, ['alive', 'dying', 'retired']); number(c.skillHitCount, 0, 3, true);
   requireMob(c.life === 'alive' ? c.skillHitCount < 3 : c.skillHitCount === 3, 'inconsistent life/count');
   number(c.reactionRemainingMs, 0, duration(template.actions.hit1), true);
+  if (c.blindMs !== undefined) {
+    tickValue(c.blindMs,9000);
+    requireMob(c.blindMs > 0 && c.life === 'alive','invalid blind');
+  }
   if (c.freezeMs !== undefined) {
     tickValue(c.freezeMs,2000);
     requireMob(c.freezeMs > 0 && c.life === 'alive','invalid freeze');
   }
+  if (c.stunSource!==undefined) requireMob(c.stunSource===DAWN.shout && c.stunMs>0,'invalid shout source');
   if (c.stunMs !== undefined) {
-    tickValue(c.stunMs,4000);
+    tickValue(c.stunMs,c.stunSource===DAWN.shout ? DAWN_STUN_MS : 4000);
     requireMob(c.stunMs > 0 && c.life === 'alive' && c.pose === 'hit','invalid stun occupancy');
   }
   if (c.recoil?.kind === 'pull') {
@@ -377,3 +410,7 @@ export function decideMobCombat(runtime, input) {
   }
   decisionClocks.set(runtime, runtime.simulationTimeMs); return freezeDeep({ intents, disengaged: reasons });
 }
+
+// Blind follows the mob instance, independently of its current pose.
+export const blindSources = runtime => (runtime?.mobs ?? [])
+  .filter(m=>m.combat.blindMs>0).map(m=>m.instanceId);

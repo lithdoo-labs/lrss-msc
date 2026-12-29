@@ -1,3 +1,4 @@
+import {DAWN,orbitFrame,releaseCombo} from '../../../../src/simulation/skills/dawn-warrior.mjs';
 import {PARTNER_LAYER,partnerFrame} from '../../../../src/simulation/skills/shadow-partner.mjs';
 import {createFeedbackSlots} from '../../../../src/presentation/projection/feedback-slots.mjs';
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
@@ -29,7 +30,7 @@ import {decimalAttr} from './presentation/render-attribute.mjs';
 import { portalExecutionWrites } from './portal/logic/portal-execution-writes.mjs';
 import { avatarExecutionWrites } from './avatar/avatar-execution-writes.mjs';
 import { createAvatarSkillAdmission, avatarSkillWrites } from './avatar/avatar-skill-admission.mjs';
-import { grenadeReleaseInput } from './avatar/avatar-body-action.mjs';
+import { grenadeReleaseInput, cancelMagnet, applyHeroRelease } from './avatar/avatar-body-action.mjs';
 import {Handler} from "../../../../src/simulation/index.mjs";
 import { createContactRuntime, contactMobPositions, contactBodySelection, prepareContactVisuals } from "./combat/contact/contact-runtime.mjs";
 import { createDamageNumberProjection } from "./presentation/combat/damage-number-projection.mjs";
@@ -256,8 +257,22 @@ export default defineSubsystem(scope => {
 
     let initialized = false;
 
+    function updateSkillStatus() {
+      const {combo,enchant,magnet,partner,pickpocketMs}=presentation;
+      if (skillPlan.hero) return menu?.status(skillPlan.hero,presentation.stanceMs,combo,null,null,presentation.finalAttack);
+      menu?.status(skillPlan.enchant ?? skillPlan.combo ?? skillPlan.shadowPartner ?? skillPlan.pickpocket,
+        partner?.remainingMs ?? pickpocketMs,combo,enchant,magnet);
+    }
+
+    function cancelHeldMagnet() {
+      if (!presentation?.magnet) return;
+      cancelMagnet(presentation);
+      if (!closed) updateSkillStatus();
+    }
+
     function resetInput() {
       if (presentation) presentation.grenadeAt = undefined;
+      cancelHeldMagnet();
       heldButtons = [];
       repeatButton = repeatBody = null;
       movementIntent = movementIntentFromHeld([]);
@@ -433,6 +448,8 @@ export default defineSubsystem(scope => {
         return structuredClone({
           player: fieldState.player, cameraX, cameraY, movement: lrss.movement,
           contact: contactRuntime.state, context: lrss.combat?.context, eventSequence,
+          ...(skillPlan?.hero && {combo:presentation.combo,finalAttack:!!presentation.finalAttack,stanceMs:presentation.stanceMs ?? 0}),
+          ...(skillPlan?.enchant && {enchant:presentation.enchant,magnet:presentation.magnet}),
           numbers: feedback?.numbers, markers: feedback?.markers, hits: feedback?.hits,
           ordinary: lrss.combat?.ordinary,
           mapId: activePlan.mapId, sceneEpoch, playerSessionToken, transportMs,
@@ -482,6 +499,18 @@ export default defineSubsystem(scope => {
             {...placed.data,presentation:{sceneEpoch,bodyKey:body.key}},children:[body]};
         let playerTracks = outgoing?.projectile
           ? [...phase.effects, projectileTrack(outgoing.projectile, outgoing.contentPlan, sceneEpoch)] : phase.effects;
+        if (playerPresentation.orbit && (skillPlan.combo || skillPlan.hero)) {
+          playerTracks=[...playerTracks];
+          for (let i=0;i<=10;i++) {
+            const orb=orbitFrame(playerPresentation.orbit,i,nextField.player);
+            if (!orb) continue;
+            const frame=orb.book*6+orb.frame;
+            playerTracks.push({key:'player:adventure:orb:e'+sceneEpoch+':'+i,
+              clip:skillPlan.effects.comboOrbit.clip,origin:{worldX:orb.x,worldY:orb.y},facing:'left',
+              opacity:String(orb.opacity),scale:orb.scale,timing:{'frame-index':String(frame),'elapsed-ms':String(frame*300)},
+              orderSerial:0,componentIndex:4+i,relation:'after'});
+          }
+        }
         const shadow = partnerFrame(playerPresentation.partner,skillPlan?.shadowPartner,nextField.player,body.attrs);
         if (shadow) playerTracks = [...playerTracks, {...shadow, key:'player:adventure:partner:e'+sceneEpoch+':'+playerPresentation.partner.serial,
           clip:skillPlan.effects[PARTNER_LAYER].clip,orderSerial:0,componentIndex:3,relation:'before'}];
@@ -493,7 +522,7 @@ export default defineSubsystem(scope => {
         const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
           worldY:effect.origin?.worldY ?? nextField.player.worldY,rank:'1',
-          facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,alpha:effect.alpha,opacity:effect.opacity,
+          facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,alpha:effect.alpha,opacity:effect.opacity,scale:effect.scale,
           presentation:effect.presentation ?? {sceneEpoch,effectKey:effect.key},visible:effect.visible ?? true}));
         const skillEffects = projectCasterEffects(attackRuntime);
         for (const slot of [seal, stun, slow, ...playerEffects]) if (slot) skillEffects.push(
@@ -592,7 +621,7 @@ export default defineSubsystem(scope => {
           throw error;
         }
         installBodyCarrier(lrss, next);
-        menu?.status(plan.shadowPartner ?? plan.pickpocket,next.partner?.remainingMs ?? next.pickpocketMs);
+        updateSkillStatus();
         contactRuntime.bodyChanged();
         attackOwner = lrss.combat.attack;
         repeatButton = repeatBody = null;
@@ -608,6 +637,11 @@ export default defineSubsystem(scope => {
         locomotion:fieldState.player.locomotion,ropeLadder:fieldState.movement?.ropeContact?.l===1,
         avatarAction:projectAvatarLocomotionAttrs(fieldState).action,skillAction:null});
 
+      function showStance(body, movement, cues, outcome) {
+        if (!outcome?.resisted || !skillPlan.hero) return;
+        body.effects.push(movementEffect(body,skillPlan,{id:'special1121002',facing:movement.facing}));
+        if (sound) cues.push(sound.cue('skill','player','1121002_1',outcome.eventId));
+      }
       function collectMovementSound(cues, movement) {
         if (sound && movement.flashJump) cues.push(sound.cue('skill','player',movement.flashJump.id,movement.tickIndex));
       }
@@ -635,6 +669,7 @@ export default defineSubsystem(scope => {
           ordinaryPrepared:sceneGate.ready&&ordinaryPlan!==null,travelPending:field=>field.portalTravel?.phase==='preparing',
           avatar:avatarTemplate,skillPlan,visuals:contactVisuals,
           afterTick(result,{body,field,movement,stunned,runtime}){
+            showStance(body,movement,cues,result.outcome);
             collectMovementSound(cues,movement);
             const cast = body.activeCast;
             if (sound && cast?.body.offsetMs && cast.elapsedMs - cast.body.offsetMs < BUSINESS_TICK_MS)
@@ -687,12 +722,14 @@ export default defineSubsystem(scope => {
         staged.commit();
         drops = nextDrops;
         pickupPressed = pickup;
+        if (presentation.enchant !== nextPresentation.enchant ||
+            skillPlan?.hero && !!presentation.combo !== !!nextPresentation.combo) repeatButton = null;
         fieldState=nextField;lrss.movement=nextMovement;presentation=installBodyCarrier(lrss,nextPresentation);jumpLatch=jump;
         attackOwner=lrss.combat.attack;eventSequence=lrss.combat.eventSequence;automaticPortalGate=gate;
         cameraX=staged.root.attrs['camera-x'];cameraY=staged.root.attrs['camera-y'];
         if(relayout){projectedViewportWidth=logicalViewport.width;projectedViewportHeight=logicalViewport.height;}
         emitSounds(domain, cues);
-        menu?.status(skillPlan.shadowPartner ?? skillPlan.pickpocket,presentation.partner?.remainingMs ?? presentation.pickpocketMs);
+        updateSkillStatus();
         if(portalDecision){
           if(portalDecision.type==='same-map'){
             simAccumulatorMs+=(count-ticket.executed)*BUSINESS_TICK_MS;
@@ -760,13 +797,21 @@ export default defineSubsystem(scope => {
               try { globalThis.console?.error?.('[adventure-map] attack settlement error', attack.error); }
               catch { /* Diagnostics cannot change an already settled business transaction. */ }
             }
+            const release=attackBusiness(attack).released;
+            if (release?.hero) applyHeroRelease(presentation,release);
+            else if (release && presentation.combo) presentation.combo=releaseCombo(presentation.combo,release.cast,release.count);
             attackOwner = attack.owner; eventSequence = attack.eventSequence;
+          } else if (presentation.activeCast?.dawn?.id===DAWN.panic) {
+            const {elapsedMs,dawn}=presentation.activeCast;
+            if (elapsedMs<dawn.atMs && elapsedMs+20>=dawn.atMs)
+              presentation.combo=releaseCombo(presentation.combo,dawn,0);
           }
           const contact = contactRuntime.step({ready:sceneGate.ready,previousPlayer,movement:lrss.movement,
             runtime:lrss.maps?.active.runtime,previousMobs,presentation,fieldState,avatar:avatarTemplate,
             skillPlan,visuals:contactVisuals,eventSequence});
           eventSequence = contact.state.eventSequence;
           lrss.movement=contact.movement;
+          showStance(presentation,lrss.movement,cues,contact.outcome);
           fieldState=applyMovementToFieldState(fieldState,lrss.movement);
           const afterContactAction=locomotionBodyAction();
           if(presentation.activeCast==null && afterContactAction!==locomotionName) presentation.locomotionElapsedMs=0;
@@ -813,6 +858,7 @@ export default defineSubsystem(scope => {
 
       const applySameMapPortalCommit = commit => {
         repeatButton = null;
+        cancelHeldMagnet();
         return commitSameMap(commit);
       };
       const commitSameMap = (commit) => lrss.withAvatarWrites(
@@ -901,11 +947,13 @@ export default defineSubsystem(scope => {
         }, commit, skillSeed, banish, preparedResources);
         handoff.commit();
         menu?.arrived();
+        if (skillPlan?.enchant || skillPlan?.hero) updateSkillStatus();
       };
 
       const startCrossMapPortalPrepare = decision => {
         presentation.grenadeAt = undefined;
         repeatButton = null;
+        cancelHeldMagnet();
         return prepareCrossMap(decision);
       };
       const prepareCrossMap = createPortalPreparation({
@@ -954,12 +1002,15 @@ export default defineSubsystem(scope => {
         return true;
       };
 
-      const onWallClock = () => {
+      const onWallClock = (releasingMagnet=false) => {
         if (!session.running || closed || fatalCode !== null) return;
         const now = performance.now();
         const elapsed = wallClockLast === null ? WALL_CLOCK_POLL_MS : Math.max(0, now - wallClockLast);
         wallClockLast = now;
         applySafely(() => {
+          // A focus reset drops the held state without emitting an Up. A normal release
+          // publishes the new held state first, then explicitly settles the hold here.
+          if (!heldButtons.includes('east') && !releasingMagnet) cancelHeldMagnet();
           if (transition.running) drainSimulation(elapsed);
           else { simAccumulatorMs = 0; jumpLatch = false; }
           lrss.maps?.cleanup(now);
@@ -1028,7 +1079,7 @@ export default defineSubsystem(scope => {
         get attackOwner(){return attackOwner;},set attackOwner(value){attackOwner=value;},
         withWrites(work, landing, reserved){
           const writes = avatarSkillWrites(skillAdmissionHost);
-          if (!skillPlan?.darkSight) return lrss.withAvatarWrites(writes,work);
+          if (!skillPlan?.darkSight && !skillPlan?.enchant && !skillPlan?.hero) return lrss.withAvatarWrites(writes,work);
           // Publish the old-position lock, new position and cast as one change.
           const prior = {presentation,fieldState,drops,movement:lrss.movement};
           presentation = forkPresentation(presentation);
@@ -1141,10 +1192,11 @@ export default defineSubsystem(scope => {
               }
               grenade.event(presentation,event,sceneEpoch);
               if (admitAvatarSkill(event)) {
+                if (skillPlan?.enchant || skillPlan?.hero) updateSkillStatus();
                 if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
                   repeatBody = presentation.activeBody.key;
                   repeatButton = repeatAttack(null,[event.button],heldButtons,
-                    key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key)));
+                    key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key,presentation.combo ?? presentation.enchant)));
                 }
                 return;
               }

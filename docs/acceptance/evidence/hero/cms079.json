@@ -1,0 +1,341 @@
+{
+  "archives": {
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505"
+  },
+  "parser": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "stringOnly": {
+    "1121009": [
+      "英雄之斧",
+      "用闪光的斧子砍敌人3次.最多可攻击3只怪."
+    ]
+  },
+  "tracks": {
+    "1111002": {
+      "effect": {
+        "frames": 7,
+        "sha256": "7f7cfc51299bc87c8e7ea5dd79347be148e83686d518d2543fc9ac11f5ccac8d"
+      },
+      "state": {
+        "frames": 6,
+        "sha256": "b8bd9cc86bb60f8587981bdf43968c57b6fc417987e3c239edb22db18c77a179"
+      },
+      "sounds": {
+        "Use": "0a1c599916b7d5998539d731a4ef1b2fa7437b632cdfe9764c967124636a7a9c"
+      }
+    },
+    "1111004": {
+      "finish": {
+        "frames": 142,
+        "sha256": "6dd7914cfcda82152b1666948ad477b8262c2c96f4caa1f9e65abed7b1ee5a34"
+      },
+      "hit": {
+        "frames": 10,
+        "sha256": "d5c024cd26c8883b09722182829e8dbc51cdf1571f814ae08c69166b566f066f"
+      },
+      "sounds": {
+        "Use": "54508ffb7e843e5588a3f20ba4ee5fe833006d8fa17f20f43a4bc125368a491c"
+      }
+    },
+    "1111006": {
+      "finish": {
+        "frames": 150,
+        "sha256": "c682d52ef871aa6e23ecec6cac27498cd8f2be54d4de808c67f556b1612768a8"
+      },
+      "hit": {
+        "frames": 6,
+        "sha256": "a20ce8ace57c21d431c46b2407807b5ff4dcddecc04cc33d9dcc83c339a91939"
+      },
+      "mob": {
+        "frames": 3,
+        "sha256": "d067fbde362d07c33e282d820d49c1650bd4cc0f1a0801a7f0ecaea0add41d56"
+      },
+      "sounds": {
+        "Use": "bc95551f03e625796ea10b41b4bb2c442c78e634ed4aa605d00f01d6e55cf45d"
+      }
+    },
+    "1120003": {
+      "state": {
+        "frames": 6,
+        "sha256": "5b586bb7fb0174ecc4f8e361dff12c0fc29d689d7901619b8c5281b19df8aae7"
+      },
+      "sounds": {}
+    },
+    "1121006": {
+      "effect": {
+        "frames": 7,
+        "sha256": "bc58dbd255d9314c932328c05e569772d26626ca6a73f746410beabeb8646a12"
+      },
+      "effect0": {
+        "frames": 6,
+        "sha256": "4791e335406260081e2c33b207267789b46fdc1673662307e88edcbdf42697b9"
+      },
+      "sounds": {
+        "Use": "a6eaeb87944cdbefeddf381b71a8431de24cfcfdba473740da4537274694986e"
+      }
+    },
+    "1121008": {
+      "effect": {
+        "frames": 18,
+        "sha256": "1f8571dbba98301cea1edf95569140bc82b9fa4c0868ea8b02fb4268a8ec88f3"
+      },
+      "hit": {
+        "frames": 2,
+        "sha256": "9befb45d86bc9d310926869b56794bbfa1b2b50171c4bc6da10ed91eacc6211e"
+      },
+      "sounds": {
+        "Use": "7d055c50de4ef2e1c83441a03bfbfb978ac6e6a2b371afb5a2ddc2339defc8ce",
+        "Hit": "1676d923e308e25d4ee6f69d521d7712553e2b895e74382bef82be93b5e99560"
+      }
+    },
+    "11111001": {
+      "effect": {
+        "frames": 7,
+        "sha256": "7f7cfc51299bc87c8e7ea5dd79347be148e83686d518d2543fc9ac11f5ccac8d"
+      },
+      "state": {
+        "frames": 6,
+        "sha256": "b8bd9cc86bb60f8587981bdf43968c57b6fc417987e3c239edb22db18c77a179"
+      },
+      "sounds": {
+        "Use": "0a1c599916b7d5998539d731a4ef1b2fa7437b632cdfe9764c967124636a7a9c"
+      }
+    },
+    "11110005": {
+      "state": {
+        "frames": 6,
+        "sha256": "5b586bb7fb0174ecc4f8e361dff12c0fc29d689d7901619b8c5281b19df8aae7"
+      },
+      "sounds": {}
+    },
+    "11111002": {
+      "finish": {
+        "frames": 142,
+        "sha256": "6dd7914cfcda82152b1666948ad477b8262c2c96f4caa1f9e65abed7b1ee5a34"
+      },
+      "hit": {
+        "frames": 10,
+        "sha256": "d5c024cd26c8883b09722182829e8dbc51cdf1571f814ae08c69166b566f066f"
+      },
+      "sounds": {
+        "Use": "54508ffb7e843e5588a3f20ba4ee5fe833006d8fa17f20f43a4bc125368a491c"
+      }
+    },
+    "11111003": {
+      "finish": {
+        "frames": 150,
+        "sha256": "c682d52ef871aa6e23ecec6cac27498cd8f2be54d4de808c67f556b1612768a8"
+      },
+      "hit": {
+        "frames": 6,
+        "sha256": "a20ce8ace57c21d431c46b2407807b5ff4dcddecc04cc33d9dcc83c339a91939"
+      },
+      "mob": {
+        "frames": 3,
+        "sha256": "d067fbde362d07c33e282d820d49c1650bd4cc0f1a0801a7f0ecaea0add41d56"
+      },
+      "sounds": {
+        "Use": "bc95551f03e625796ea10b41b4bb2c442c78e634ed4aa605d00f01d6e55cf45d"
+      }
+    },
+    "11111004": {
+      "effect": {
+        "frames": 18,
+        "sha256": "1f8571dbba98301cea1edf95569140bc82b9fa4c0868ea8b02fb4268a8ec88f3"
+      },
+      "hit": {
+        "frames": 2,
+        "sha256": "9befb45d86bc9d310926869b56794bbfa1b2b50171c4bc6da10ed91eacc6211e"
+      },
+      "sounds": {
+        "Use": "7d055c50de4ef2e1c83441a03bfbfb978ac6e6a2b371afb5a2ddc2339defc8ce",
+        "Hit": "1676d923e308e25d4ee6f69d521d7712553e2b895e74382bef82be93b5e99560"
+      }
+    },
+    "1321003": {
+      "effect": {
+        "frames": 7,
+        "sha256": "bc58dbd255d9314c932328c05e569772d26626ca6a73f746410beabeb8646a12"
+      },
+      "effect0": {
+        "frames": 6,
+        "sha256": "4791e335406260081e2c33b207267789b46fdc1673662307e88edcbdf42697b9"
+      },
+      "sounds": {
+        "Use": "a6eaeb87944cdbefeddf381b71a8431de24cfcfdba473740da4537274694986e"
+      }
+    }
+  },
+  "axes": {
+    "1412010": {
+      "name": "项羽之斧",
+      "reqLevel": 90,
+      "attackSpeed": 6,
+      "afterImage": "axe",
+      "stand": 2,
+      "walk": 2
+    },
+    "1412026": {
+      "name": "炼狱魔龙斧",
+      "reqLevel": 110,
+      "attackSpeed": 7,
+      "afterImage": "axe",
+      "stand": 2,
+      "walk": 2
+    },
+    "1412033": {
+      "name": "永恒碎鼋斧",
+      "reqLevel": 120,
+      "attackSpeed": 6,
+      "afterImage": "axe",
+      "stand": 2,
+      "walk": 2
+    },
+    "1412034": {
+      "name": "重生碎鼋斧",
+      "reqLevel": 120,
+      "attackSpeed": 6,
+      "afterImage": "axe",
+      "stand": 2,
+      "walk": 2
+    }
+  },
+  "matchingTracks": {
+    "1111002": "11111001",
+    "1120003": "11110005",
+    "1111004": "11111002",
+    "1111006": "11111003",
+    "1121008": "11111004",
+    "1121006": "1321003"
+  },
+  "actions": {
+    "alert4": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": -300
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": -300
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 300
+      }
+    ],
+    "brandish2": [
+      {
+        "action": "swingT3",
+        "frame": 0,
+        "delay": -120
+      },
+      {
+        "action": "swingT3",
+        "frame": 1,
+        "delay": -120
+      },
+      {
+        "action": "swingT3",
+        "frame": 2,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 0,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 1,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 2,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 3,
+        "delay": 120
+      }
+    ],
+    "rush2": [
+      {
+        "action": "stabOF",
+        "frame": 0,
+        "delay": 100
+      },
+      {
+        "action": "stabOF",
+        "frame": 2,
+        "delay": 500
+      }
+    ],
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "swingT3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingTF": [
+      {
+        "face": 0,
+        "delay": 200
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 200
+      }
+    ],
+    "stabOF": [
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ]
+  }
+}

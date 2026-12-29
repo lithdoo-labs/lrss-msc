@@ -11,7 +11,9 @@ import {equipmentReference, sourceRoot} from '../../shared/avatar-presets/conten
 import {output, travelPresetEntries} from '../scripts/build-avatar-presets.mjs';
 import {decodeEntry} from '../scripts/test-hub/field-codec.mjs';
 import {loadFormPlan, loadTravelLoadouts} from '../systems/adventure-map/presentation/combat/form-plan.mjs';
-import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction, takeGrenadeCharge, tickMorph} from '../systems/adventure-map/avatar/avatar-body-action.mjs';
+import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction, takeGrenadeCharge, tickMorph,
+  prepareBodyArrival, cancelMagnet} from '../systems/adventure-map/avatar/avatar-body-action.mjs';
+import {releaseCombo} from '../../../src/simulation/skills/dawn-warrior.mjs';
 import {createSettings, settings} from '../systems/game-settings/settings.mjs';
 import {finishBody} from '../../../src/simulation/skills/assassinate.mjs';
 import {avatarExecutionWrites} from '../systems/adventure-map/avatar/avatar-execution-writes.mjs';
@@ -45,7 +47,8 @@ test('Travel preset compilation has no imports from Boss Battle', async () => {
 
 test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
   assert.equal(pack.source, source.steps.product.payloadSha256);
-  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dragon-knight', 'fire-poison', 'ice-lightning', 'night-lord']);
+  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dawn-warrior', 'dragon-knight', 'fire-poison',
+    'hero', 'ice-lightning', 'night-lord', 'paladin']);
   const {actor, forms, skills} = preview.brawler;
   assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
   assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
@@ -76,7 +79,7 @@ test('Travel presets extend the verified payload without replacing its native ou
   assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
 });
 
-test('Travel panel and subsystem build independently and preview all eight outfits in Chromium', async t => {
+test('Travel panel and subsystem build independently and preview all eleven outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
     bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
@@ -138,6 +141,21 @@ test('Travel panel and subsystem build independently and preview all eight outfi
   await checkPreview('stand1', 6);
   assert.equal(await panel.locator('.skill[title*="武装"]').count(),1);
   assert.equal(await panel.locator('.skill[title*="投弹"]').count(),1);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand2', 8);
+  assert.equal(await panel.locator('.skill[title*="恐慌"]').count(),1);
+  assert.equal(await panel.locator('.skill[title*="虎咆哮"]').count(),1);
+  assert.match(await panel.locator('.jump-hint').textContent(),/进阶斗气/);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand1', 8);
+  assert.equal(await panel.locator('.skill[title*="磁石"]').count(),2);
+  assert.match(await panel.locator('.jump-hint').textContent(),/火.*冰.*雷.*圣.*解除/);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand2', 8);
+  assert.equal(await panel.locator('.skill[title*="气绝斧"]').count(),1);
+  const charged = panel.locator('.group.charged .skill');
+  assert.equal(await charged.filter({hasText: '解除斗气'}).getAttribute('title'), 'V · 解除斗气，保留稳如泰山');
+  assert.equal(await charged.filter({hasText: '稳如泰山'}).getAttribute('title'), 'E · 稳如泰山 Lv.30');
   await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);
   await panel.locator('.next').first().click();
@@ -348,4 +366,112 @@ test('Travel applies the installed dragon bindings, field restrictions and self-
   advanceBodyAction(body,{deltaMs:1});
   assert.equal(press('east').skillId,'1321003');
   assert.equal(admitSkill(body,{plan:roles.brawler.plan, button:'east',locomotion:'stand'}).kind,'enter');
+});
+
+test('Travel switches all three sword buttons at zero, then spends one full Driver cast on a single Panic',async()=>{
+  const {plan}=(await installedRoles())['dawn-warrior'];
+  const menu=installedPreview['dawn-warrior'];
+  assert.deepEqual(menu,preview['dawn-warrior']);
+  assert.equal(menu.parts.weapon,1402036);
+  assert.equal(menu.skills['1111008'].name,'虎咆哮');
+  assert.equal(menu.skills['11110005'].name,'进阶斗气');
+  assert.deepEqual(plan.attacks['1111008'].stun,{chance:95,durationMs:10000});
+  assert.deepEqual(['11101004','11111004','11111006'].map(id=>{
+    const {maxTargets,lines}=plan.attacks[id];
+    return [maxTargets,lines];
+  }),[[5,1],[3,2],[8,4]]);
+  const body=createBodyActionState();
+  const press=(button,repeat=false)=>admitSkill(body,{plan,button,repeat,locomotion:'stand',facing:'left'});
+  const buttons=()=>['leftBumper','rightBumper','east'].map(key=>press(key).skillId);
+  const off=['11001003','11001002','1111008'];
+  const start=()=>{
+    assert.deepEqual(buttons(),off);
+    applyAdmission(body,press('north'),plan);
+    assert.equal(press('north').code,'busy');
+    advanceBodyAction(body,{deltaMs:360000});
+    assert.equal(body.combo.orbs,0);
+    assert.deepEqual(buttons(),['11101004','11111004','11111006']);
+    assert.equal(press('north',true).code,'repeat');
+  };
+  start();
+  assert.equal(press('north').kind,'endCombo');
+  applyAdmission(body,press('north'),plan);
+  assert.equal(body.activeCast,null);
+  start();
+  applyAdmission(body,press('east'),plan);
+  const driver=body.activeCast;
+  assert.equal(driver.body.action,'souldriver');
+  body.combo=releaseCombo(body.combo,driver.dawn,8);
+  assert.ok([1,2].includes(body.combo.orbs));
+  advanceBodyAction(body,{deltaMs:driver.body.durationMs});
+  const finish=press('north');
+  assert.equal(finish.skillId,'11111002');
+  assert.equal(finish.dawn.orbs,body.combo.orbs);
+  applyAdmission(body,finish,plan);
+  const {dawn,body:{durationMs}}=body.activeCast;
+  advanceBodyAction(body,{deltaMs:dawn.atMs});
+  body.combo=releaseCombo(body.combo,dawn,0);
+  assert.equal(body.combo,null);
+  assert.equal(press('east').code,'busy');
+  advanceBodyAction(body,{deltaMs:durationMs-dawn.atMs});
+  assert.deepEqual(buttons(),off);
+});
+
+test('Travel cycles permanent blunt charges, keeps Magnet on East and only carries its remaining cooldown', async () => {
+  const {plan}=(await installedRoles()).paladin;
+  const menu=installedPreview.paladin;
+  assert.deepEqual(menu,preview.paladin);
+  assert.deepEqual([menu.parts.weapon,menu.parts.shield],[1322052,1092028]);
+  assert.deepEqual(plan.attacks['1211002'].stun,{chance:90,durationMs:4000});
+  let body=createBodyActionState(1);
+  const press=(button,opts={})=>admitSkill(body,{plan,button,locomotion:'stand',facing:'right',...opts});
+  const apply=button=>{
+    const request=press(button);
+    assert.ok(request.accepted,request.code);
+    applyAdmission(body,request,plan);
+  };
+  const tick=deltaMs=>advanceBodyAction(body,{deltaMs});
+  const keys=()=>['leftBumper','rightBumper','east'].map(key=>press(key).skillId);
+  const basic=['1001005','1001004','1221001'];
+  assert.deepEqual(keys(),basic);
+  assert.equal(press('east',{action:'up'}).accepted,false);
+  for (const [id,branch] of [['1211004',2],['1211006',1],['1211008',3],['1221004',5]]) {
+    assert.equal(press('north',{repeat:true}).code,'repeat');
+    assert.equal(press('north',{locomotion:'climb'}).code,'climb');
+    apply('north');
+    assert.equal(body.activeCast.body.action,'alert4');
+    assert.equal(press('north').code,'busy');
+    tick(360000);
+    assert.equal(body.enchant,id);
+    assert.deepEqual(keys(),['1211002','1221009','1221001']);
+    for (const button of ['leftBumper','rightBumper']) {
+      apply(button);
+      const {paladin,body:{durationMs}}=body.activeCast;
+      assert.deepEqual([paladin.element,paladin.branch],[id,branch]);
+      assert.ok(plan.attacks[paladin.id].effects['hit'+branch]);
+      tick(durationMs);
+      assert.equal(body.enchant,id);
+    }
+  }
+  apply('east');
+  tick(620);
+  assert.equal(body.magnet.elapsedMs,620);
+  assert.equal(body.activeCast.elapsedMs,0);
+  assert.equal(press('north').code,'busy');
+  body=prepareBodyArrival(body,createBodyActionState(2));
+  assert.equal(body.enchant,'1221004');
+  assert.ok(!body.magnet && !body.activeCast);
+  assert.equal(press('east',{action:'up'}).accepted,false);
+  tick(1379);
+  assert.equal(press('east').code,'reuse');
+  tick(1);
+  apply('east');
+  tick(2300);
+  assert.equal(body.magnet.elapsedMs,1000);
+  cancelMagnet(body);
+  assert.equal(press('east',{action:'up'}).accepted,false);
+  assert.equal(press('north').kind,'endEnchant');
+  apply('north');
+  assert.equal(body.enchant,null);
+  assert.deepEqual(keys(),basic);
 });

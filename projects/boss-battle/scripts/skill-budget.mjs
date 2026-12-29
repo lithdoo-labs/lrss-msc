@@ -105,6 +105,7 @@ export function auditSkills(content) {
         if (ship) {
           const actual = f.boss.numbers.length;
           const expected = role==='captain' ? Math.min(42,8+8*Math.min(6,count))
+            : role==='hero' ? 18 : role==='paladin' ? 12 : role==='dawn-warrior' ? 42
             : role==='chief-bandit' ? 12+5*Math.min(6,count)
             : Math.max(role==='night-lord' ? 36 : 0, Math.min(field.boss.numbers.length, Math.max(count*f.boss.linesPerSlot, role === 'brawler' ? 5 : 0)));
           assert.equal(actual, expected);

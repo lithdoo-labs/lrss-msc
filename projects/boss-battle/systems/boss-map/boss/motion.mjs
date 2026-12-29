@@ -54,13 +54,26 @@ export function advanceSummonPush(m,field,idle) {
     m.worldX = bound(m.worldX+dx,left,right);
     m.vx = 0;
   } else {
-    const next = advanceOnGround({...m,grounded:true},field.footholdCollisionPlan.segments,dx,8);
+    const segments = field.footholdCollisionPlan.segments;
+    let next = {...m,grounded:true};
+    if (m.push.magnet) {
+      // A strong pull can cover more than one ledge in a tick. Require support
+      // along the full path, including short gaps between level platforms.
+      next = advanceOnGround(next,segments,0,8);
+      if (!next) { m.push = null; return; }
+      for (let walked = 0; walked < Math.abs(dx); walked++) {
+        const distance = Math.sign(dx) * Math.min(1,Math.abs(dx)-walked);
+        const step = advanceOnGround(next,segments,distance,8);
+        if (!step) { m.push = null; break; }
+        next = step;
+      }
+    } else next = advanceOnGround(next,segments,dx,8);
     if (!next) { m.push = null; return; }
     m.worldX = next.worldX;
     m.worldY = next.worldY;
     m.layer = next.layer;
   }
-  m.push = dx === remaining || age+20 >= duration ? null : {...m.push,remaining:remaining-dx,age:age+20};
+  m.push = !m.push || dx === remaining || age+20 >= duration ? null : {...m.push,remaining:remaining-dx,age:age+20};
 }
 
 export function pursueGround(m,field,player) {

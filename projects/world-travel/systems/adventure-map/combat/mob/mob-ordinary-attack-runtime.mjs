@@ -5,7 +5,7 @@ import { admittedSkillBinding, isImmunity, hasOrdinaryCombat } from './mob-skill
 import { freezeDeep, list, number, oneOf, record, requireMob } from './mob-contract.mjs';
 import { ordinaryPlayerWorldRect, ordinaryRelativeSegmentIntersection, ordinaryPointInside,
   validateContactMotion, validateContactShape, validateContactPoint } from '../contact/contact-geometry.mjs';
-import { beginMobOrdinaryOccupancy, combatMobPosition, disengageMobCombat, decideMobCombat,
+import { beginMobOrdinaryOccupancy, blindSources, combatMobPosition, disengageMobCombat, decideMobCombat,
   finishMobOrdinaryOccupancy, finishMobSkill, sameMobTargetContext, validateMobTargetContext, mobOrdinaryGeometryReaches, mobSkillGeometryReaches } from './mob-combat-state.mjs';
 import { validateMapRuntime, sealCombatFrame, spawnSkillMobs } from '../../map/map-runtime-state.mjs';
 import { incomingHitContext, incomingMobSources, stepIncomingHitTick, synchronizeIncomingHitSequence, setIncomingHitAdmission } from '../contact/incoming-hit-state.mjs';
@@ -217,7 +217,7 @@ export function prepareMobIncomingTick(runtime,state,input) {
 // The formal tick owns an isolated map draft already. No nested transaction,
 // fingerprint or copy-back is needed. A failure discards the outer draft.
 export function advanceMobIncomingDraft(draft,state,input) {
-  record(input,['context','tick','geometryRevision','player','candidates','ready','ordinaryPrepared','travelPending','movement','eventSequence']);
+  record(input,['context','tick','geometryRevision','player','candidates','ready','ordinaryPrepared','travelPending','movement','eventSequence'],['stanceMs']);
   list(input.candidates,128);
   requireMob(sameMobTargetContext(incomingHitContext(state),input.context),'stale incoming owner context');
   const baseState=setIncomingHitAdmission(synchronizeIncomingHitSequence(state,input.eventSequence),input.ready?'ready':'loading');
@@ -247,6 +247,7 @@ export function advanceMobIncomingDraft(draft,state,input) {
     area.inside=inside;
   }
   const result=stepIncomingHitTick(baseState,{tick:input.tick,sceneEpoch:input.context.sceneEpoch,geometryRevision:input.geometryRevision,
+    stanceMs:input.stanceMs ?? 0,blindSources:blindSources(draft),
     context:input.context,player:input.player,candidates:contacts,ordinaryCandidates:ordinary.candidates,sources:incomingMobSources(draft)},entry);
   const movement=applyContactOutcomeToMovement(input.movement,result.outcome);
   for (const mob of draft.mobs) {

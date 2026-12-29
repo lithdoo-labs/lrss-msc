@@ -123,6 +123,9 @@ class OrdinaryRealSource(unittest.TestCase):
         if not source:
             self.skipTest("set WZ_IMPORT_SOURCE_ROOT for real CMS079 acceptance")
         parser = Path(os.environ.get("WZ_IMPORT_PARSER_ROOT", REPO / ".work/tools/wz-python")).resolve()
+        # The audited 122-map baseline excludes the Free Market overlay.
+        view = os.environ.get("SOURCE_VIEW_ROOT")
+        baseline = Path(view).resolve() / "formal/[FSDB]adventure" if view else REPO / "content/[FSDB]adventure"
         # Optional persistent outputs retain the exact two acceptance artifacts for publication.
         with tempfile.TemporaryDirectory(prefix="ordinary-acceptance-") as temporary:
             parent = Path(os.environ.get("M85_IMPORT_ACCEPTANCE_OUT", temporary)).resolve()
@@ -133,6 +136,7 @@ class OrdinaryRealSource(unittest.TestCase):
             for output in (first, second):
                 result = subprocess.run([sys.executable, str(REPO / "scripts/wz_fsdb/import_mob_content.py"),
                                          "--ordinary-only", "--mob-wz", str(Path(source) / "Mob.wz"),
+                                         "--source-fsdb", str(baseline),
                                          "--wzpy-root", str(parser), "--out", str(output)], cwd=REPO,
                                         capture_output=True, encoding="utf-8", timeout=180)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -201,7 +205,6 @@ class OrdinaryRealSource(unittest.TestCase):
                 for (template, action), attack in facts.items():
                     for frame in attack["bodyFrames"]:
                         self.assertEqual(body[(template, action, frame["frame"])]["rgbaSha256"], frame["rgbaSha256"])
-                baseline = REPO / "content/[FSDB]adventure"
                 for name, expected in manifest["inputFilesSha256"].items():
                     self.assertEqual(hashlib.sha256((baseline / name).read_bytes()).hexdigest(), expected, name)
             finally:

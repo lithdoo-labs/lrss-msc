@@ -55,7 +55,9 @@ export function resetContactContext(state, { kind, sceneEpoch = state.sceneEpoch
 
 export function validateContactTickInput(state, input) {
   assertState(state);
-  record(input, ['tick', 'sceneEpoch', 'geometryRevision', 'player', 'candidates']);
+  record(input, ['tick', 'sceneEpoch', 'geometryRevision', 'player', 'candidates'], ['stanceMs','blindSources']);
+  if (input.stanceMs !== undefined) number(input.stanceMs,0,50000,true);
+  if (input.blindSources !== undefined) for (const key of list(input.blindSources,128)) id(key);
   requireMob(input.tick === state.nextTick && input.sceneEpoch === state.sceneEpoch
     && input.geometryRevision === state.geometryRevision, 'stale contact tick or context');
   const player = input.player;
@@ -89,12 +91,13 @@ export function stepContactTick(state, input) {
     intersection = contactPairIntersection(input.player.frame, input.player.motion, candidate.frame, candidate.motion);
     if (intersection) { selected = candidate; break; }
   }
-  return settleIncomingSelection(state, { player: input.player, selected, intersection, reason });
+  return settleIncomingSelection(state, { player: input.player, selected, intersection, reason,
+    stanceMs:input.stanceMs, blindSources:input.blindSources });
 }
 
 /** Shared result/jitter/protection/feedback reduction. Selection is private business input. */
 export function settleIncomingSelection(state, { player, selected, intersection, reason,
-  rulesVersion = CONTACT_RULES_VERSION, sourceKind, ordinaryIdentity }) {
+  rulesVersion = CONTACT_RULES_VERSION, sourceKind, ordinaryIdentity, stanceMs, blindSources }) {
   assertState(state); requireMob(state.nextTick < MAX_TICK, 'contact tick counter exhausted');
   let outcome = null, next = { ...state, nextTick: state.nextTick + 1 };
   let numbers = state.numbers;
@@ -103,13 +106,20 @@ export function settleIncomingSelection(state, { player, selected, intersection,
     requireMob(numbers.length < CONTACT_MAX_NUMBERS, 'contact number capacity exceeded');
     // Both streams advance only in the returned candidate state. Any exception
     // (including jitter exhaustion) leaves the owner and all cursors untouched.
-    const result = drawContactAmount(state.resultRandom);
+    const direct = !sourceKind || sourceKind === 'ordinary' || sourceKind === 'contact';
+    const blinded = direct && blindSources?.includes(selected.instanceId);
+    const result = drawContactAmount(state.resultRandom,blinded);
+    // The quotient is independent of the damage bucket. A resisted hit still
+    // consumes its normal draw, protection and feedback, including on replay.
+    const resisted = direct && stanceMs > 0 && result.amount > 0 &&
+      Math.floor(result.trace.words.at(-1) / (blinded ? 800 : 201)) % 10 < 9;
     const jitter = drawContactJitter(state.jitterRandom, result.amount === 0 ? 0 : String(result.amount).length);
     const eventSequence = state.eventSequence + 1, kind = result.amount === 0 ? 'miss' : 'damage';
     outcome = freezeDeep({ eventId: `${state.sceneEpoch}:${eventSequence}`, sceneEpoch: state.sceneEpoch,
       tick: state.nextTick, contactAtMs: state.nextTick * CONTACT_TICK_MS,
       sourcePlacementId: selected.sourcePlacementId, sourceInstanceId: selected.instanceId, targetId: state.targetId,
       rulesVersion, randomTrace: result.trace, kind, amount: result.amount,
+      ...(resisted && {resisted:true}), ...(blinded && {blinded:true}),
       ...(sourceKind ? { sourceKind, ...(ordinaryIdentity ?? {}) } : {}),
       reason: 'random-preview', numberAnchor: { ...player.numberAnchor },
       jitter: jitter.values, jitterTrace: jitter.trace, intersection,
@@ -128,7 +138,7 @@ export function settleIncomingSelection(state, { player, selected, intersection,
     next.blinkPhase = (next.blinkPhase + Math.floor(elapsed / 30)) % 4;
     next.blinkRemainderMs = elapsed % 30;
   }
-  return Object.freeze({ state: own(next), outcome, reason });
+  return Object.freeze({ state: own(next), outcome, reason, ...(outcome?.resisted && {resisted:true}) });
 }
 
 /** The scheduler supplies only actually executed snapshots, at most eight. */

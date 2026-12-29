@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {settings} from '../systems/game-settings/settings.mjs';
 import {createGameServer,prefix} from '../scripts/serve.mjs';
 
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json',import.meta.url))('playwright');
@@ -12,14 +13,15 @@ async function selectRole(page,role) {
   await page.locator('bb-settings-launcher button').click();
   const panel=page.locator('bb-settings');
   await panel.locator('dialog[open]').waitFor();
-  for (let i=0;i<7 && await panel.evaluate(n=>n.values.loadout)!==role;i++) {
+  for (let i=0;i<settings.fields[0].options.length-1 && await panel.evaluate(n=>n.values.loadout)!==role;i++) {
     await panel.locator('section .next').first().click();
   }
   assert.equal(await panel.evaluate(n=>n.values.loadout),role);
   await panel.locator('header button').click();
   await panel.waitFor({state:'detached'});
   // Closing the dialog precedes the new avatar's scene handoff.
-  await page.waitForFunction(()=>document.querySelector('ms-avatar,ms-morph')?.getAttribute('action')==='stand1');
+  const idle = ['dragon-knight','dawn-warrior','hero'].includes(role) ? 'stand2' : 'stand1';
+  await page.waitForFunction(action=>document.querySelector('ms-avatar,ms-morph')?.getAttribute('action')===action,idle);
 }
 
 export async function playArena({role,out,stage,traceName,context},play) {

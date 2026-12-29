@@ -1,11 +1,65 @@
+import {HERO, heroOff, heroOn, heroLimits} from './hero.mjs';
 import {validateMageBindings} from './cast-admission.mjs';
 import {ASSASSINATE, FINISH_ACTION} from './assassinate.mjs';
+import {DAWN,dawnOff,dawnOn,dawnLimits} from './dawn-warrior.mjs';
+import {PALADIN,chargeIds,nextCharge,paladinOff,paladinOn,paladinLimits} from './paladin.mjs';
 import {CONTRACT_VERSION, identity, requireContract} from '../contracts/definitions.mjs';
 
 const bound = new WeakSet();
 const blocked = Object.freeze({kind: 'blocked'});
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const isBoundPlayerSkillSet = value => bound.has(value);
+
+// Each charge selects the same two attacks, but North always names the next
+// operation. Keep the five rows immutable and independent of session state.
+function bindEnchant(spec, definitions, actions, bindings) {
+  const {charges,advanced,magnet} = spec;
+  requireContract(Object.entries(paladinOff).every(([key,value])=>bindings[key]===value) &&
+    definitions.size===4 && Object.keys(paladinLimits).every(key=>definitions.has(key)) &&
+    advanced?.id===PALADIN.advanced && advanced.rank===10 && advanced.level?.x===100 &&
+    magnet?.id===PALADIN.magnet && magnet.rank===30 && magnet.action==='dash' &&
+    magnet.level?.range===400 && magnet.level.mobCount===6 && magnet.level.prop===95 &&
+    actions.includes('alert4') && actions.includes('dash') &&
+    record(charges) && Object.keys(charges).length===4 && chargeIds.every(id=>{
+      const skill=charges[id];
+      return skill?.id===id && skill.rank===(id===PALADIN.holy ? 20 : 30) &&
+        skill.action==='alert4' && skill.body?.durationMs===900;
+    }), 'INVALID_ENCHANT');
+  const attack = skillId => Object.freeze({kind:'attack',skillId,definition:definitions.get(skillId).definition});
+  const operation = (kind,skillId) => Object.freeze({kind,skillId,repeatable:false});
+  const east = operation('magnet',magnet.id);
+  const rows = new Map();
+  for (const id of [null,...chargeIds]) {
+    const {leftBumper,rightBumper} = id ? paladinOn : paladinOff;
+    const next = nextCharge(id);
+    const north = next ? operation('enchant',next) : operation('endEnchant',id);
+    rows.set(id,{leftBumper:attack(leftBumper),rightBumper:attack(rightBumper),north,east});
+  }
+  return rows;
+}
+
+function bindHero(spec,definitions,actions,bindings) {
+  const {combo,final,stance} = spec;
+  requireContract(Object.entries(heroOff).every(([k,v])=>bindings[k]===v) &&
+    definitions.size===4 && Object.keys(heroLimits).every(id=>definitions.has(id)) &&
+    combo?.id===HERO.combo && combo.rank===30 && combo.action==='alert4' && combo.body?.durationMs===900 &&
+    combo.advanced?.id===HERO.advanced && combo.advanced.rank===30 &&
+    combo.advanced.level?.x===10 && combo.advanced.level.prop===60 &&
+    stance?.id===HERO.stance && stance.rank===30 && stance.action==='alert4' &&
+    stance.level?.prop===90 && stance.body?.durationMs===900 &&
+    final?.id===HERO.final && final.rank===30 && final.action==='alert2' && final.body?.durationMs===600 &&
+    final.level?.prop===60 && Array.isArray(final.variants) && final.variants.length===2 &&
+    ['swingTF','stabOF'].every(action=>actions.includes(action) &&
+      final.variants.some(v=>v.action===action && v.durationMs===700)) &&
+    actions.includes('alert2') && actions.includes('alert4'), 'INVALID_HERO');
+  const attack = skillId => Object.freeze({kind:'attack',skillId,definition:definitions.get(skillId).definition});
+  const op = (kind,skillId) => Object.freeze({kind,skillId,repeatable:false});
+  return new Map([heroOff,heroOn].map(row=>[row===heroOn,{
+    leftBumper:attack(row.leftBumper),rightBumper:attack(row.rightBumper),
+    north:op(row===heroOn ? 'endCombo' : 'heroCombo',combo.id),
+    east:op(row===heroOn ? 'heroStance' : 'heroFinal',row.east),
+  }]));
+}
 
 /** Resolve every attack once. Transforms are form transitions, not attack executions. */
 export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm}) {
@@ -73,6 +127,40 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
     // This registered attack is reachable only from the existing Dark Sight toggle.
     used.add(revealAttackId);
   }
+  const combo = manifest.combo;
+  if (manifest.enchant || manifest.hero) {
+    const hero = manifest.hero;
+    requireContract(!hero || !manifest.enchant, 'INVALID_HERO');
+    requireContract(!combo && !teleport && !darkSight && !shadowPartner && buttons.length===4 &&
+      Object.keys(forms).length===1, 'INVALID_ENCHANT');
+    const rows = hero ? bindHero(hero,definitions,actionsByForm.normal,forms.normal.bindings)
+      : bindEnchant(manifest.enchant,definitions,actionsByForm.normal,forms.normal.bindings);
+    const result = Object.freeze({
+      version:CONTRACT_VERSION, id, revision, formForMorph:()=>undefined,
+      command(form, button, active) {
+        if (!allowed.has(button)) return null;
+        return form==='normal' ? rows.get(hero ? !!active : active ?? null)?.[button] ?? blocked : blocked;
+      },
+    });
+    bound.add(result);
+    return result;
+  }
+  let charged;
+  if (combo) {
+    requireContract(Object.keys(forms).length===1 && buttons.length===4 &&
+      Object.entries(dawnOff).every(([key,value])=>forms.normal.bindings[key]===value) &&
+      combo.id===DAWN.combo && combo.rank===20 && combo.action==='alert4' && combo.body.durationMs===900 &&
+      combo.advanced.id===DAWN.advanced && combo.advanced.rank===20 && combo.advanced.level.x===10 &&
+      combo.advanced.level.prop===30 && actionsByForm.normal.includes(combo.action) &&
+      definitions.size===7 && Object.keys(dawnLimits).every(key=>definitions.has(key)) &&
+      !teleport && !darkSight && !shadowPartner, 'INVALID_COMBO');
+    charged = new Map();
+    for (const [key,skillId] of Object.entries(dawnOn)) {
+      charged.set(key,Object.freeze({kind:'attack',skillId,definition:definitions.get(skillId).definition,
+        repeatable:key!=='north'}));
+      used.add(skillId);
+    }
+  }
   for (const [name, form] of Object.entries(forms)) {
     const row = new Map();
     for (const button of buttons) {
@@ -94,7 +182,9 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
       } else {
         requireContract(skillId !== 'cancel' && !used.has(skillId), 'INVALID_SKILL_BINDINGS');
         used.add(skillId);
-        if (teleport && teleport.id === skillId) {
+        if (combo && combo.id === skillId) {
+          row.set(button,Object.freeze({kind:'combo',skillId,repeatable:false}));
+        } else if (teleport && teleport.id === skillId) {
           requireContract(name === 'normal', 'INVALID_SKILL_FORM');
           row.set(button, Object.freeze({kind: 'teleport', skillId, range: teleport.range}));
         } else if (darkSight && darkSight.id === skillId) {
@@ -114,11 +204,19 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
     if (name === 'normal' && teleport && buttons.length === 4) validateMageBindings(row);
     commands.set(name, row);
   }
-  requireContract(used.size === definitions.size + entries.size + Number(!!teleport) + Number(!!darkSight) + Number(!!shadowPartner), 'UNBOUND_SKILL');
+  requireContract(used.size === definitions.size + entries.size + Number(!!teleport) + Number(!!darkSight) + Number(!!shadowPartner) + Number(!!combo), 'UNBOUND_SKILL');
   const result = Object.freeze({
     version: CONTRACT_VERSION, id, revision,
     formForMorph: morphId => morphs.get(morphId),
-    command: (form, button) => allowed.has(button) ? commands.get(form)?.get(button) ?? blocked : null,
+    command(form, button, activeCombo) {
+      if (!allowed.has(button)) return null;
+      if (charged && form==='normal' && activeCombo) {
+        if (button==='north' && !activeCombo.orbs)
+          return Object.freeze({kind:'endCombo',skillId:combo.id,repeatable:false});
+        return charged.get(button);
+      }
+      return commands.get(form)?.get(button) ?? blocked;
+    },
   });
   bound.add(result);
   return result;

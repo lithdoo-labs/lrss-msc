@@ -12,7 +12,7 @@ import { morphRenderNode, presentationPhase } from '../../presentation/combat/sk
 import { createIncomingHitState, incomingHitContext, setIncomingHitAdmission, synchronizeIncomingHitSequence, resetIncomingHitContext } from './incoming-hit-state.mjs';
 import { prepareMobIncomingTick } from '../mob/mob-ordinary-attack-runtime.mjs';
 import { MobContractError, requireMob } from '../mob/mob-contract.mjs';
-import { sameMobTargetContext } from '../mob/mob-combat-state.mjs';
+import { blindSources, sameMobTargetContext } from '../mob/mob-combat-state.mjs';
 
 const point = value => ({ worldX: value.worldX, worldY: value.worldY });
 
@@ -68,6 +68,8 @@ export function buildMapContactTickInput({state,runtime,previousMobs,player}) {
 
 export function buildContactTickInput(args) {
   const input = buildMapContactTickInput({...args,player:selectAvatarContactInput(args)});
+  input.stanceMs=args.presentation.stanceMs ?? 0;
+  input.blindSources=blindSources(args.runtime);
   return args.presentation.darkSightMs > 0 ? {...input,candidates:[]} : input;
 }
 
@@ -117,7 +119,7 @@ export function createIncomingHitRuntime({combatContext,resultRandom,jitterRando
       const legacy=buildContactTickInput({...args,state:base});
       const prepared=prepareMobIncomingTick(runtime,base,{context,tick:legacy.tick,geometryRevision:legacy.geometryRevision,player:legacy.player,
         candidates:legacy.candidates,ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,travelPending:args.travelPending??false,
-        movement:args.movement,eventSequence:base.eventSequence});
+        stanceMs:legacy.stanceMs,movement:args.movement,eventSequence:base.eventSequence});
       const ticket=Object.freeze({state:prepared.state,outcome:prepared.outcome,runtime:prepared.runtime,movement:prepared.movement,ordinary:prepared.ordinary,ai:prepared.ai});
       tickets=new WeakMap();tickets.set(ticket,{base:state,prepared,runtime,context,args,
         presentation:JSON.stringify(args.presentation),player:JSON.stringify(args.fieldState.player)});return ticket;

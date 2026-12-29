@@ -68,17 +68,30 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
           :host{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:8}
           button{background:#111928cf;border:1px solid #fff3;box-shadow:0 2px 8px #0003}
           button:hover{background:#181e29}
-          .buff{position:absolute;right:48px;top:1px;width:32px;height:32px;background:#111928cf;
+          .buff,.stance{position:absolute;right:48px;top:1px;width:32px;height:32px;background:#111928cf;
             box-shadow:0 0 0 1px #ffffff70,0 2px 5px #0007;border-radius:4px;overflow:hidden;pointer-events:none}
-          .buff canvas{image-rendering:pixelated}
+          .stance{right:87px}
+          .buff[hidden]+.stance{right:48px}
+          .buff canvas,.stance canvas{image-rendering:pixelated}
           .buff:before{content:"";position:absolute;inset:0;background:#060a1da8;height:var(--elapsed)}
-          .buff span{position:absolute;inset:auto 0 0;color:#fff;font:bold 12px/14px Arial;text-align:center;
+          .buff span,.stance span{position:absolute;inset:auto 0 0;color:#fff;font:bold 12px/14px Arial;text-align:center;
             text-shadow:1px 1px #000,-1px 1px #000,0 -1px #000;background:linear-gradient(transparent,#0009)}
+          .charge{position:absolute;right:87px;top:2px;display:grid;justify-items:end;align-content:center;
+            gap:4px;height:30px;pointer-events:none;font-size:12px;color:#e7f8ff;white-space:nowrap}
+          .charge:has(+ .buff[hidden]){right:48px}
+          .charge:has(~ .stance:not([hidden])){right:126px}
+          .next:not(:empty),.magnet{padding:2px 6px;background:#101c2cdb;border-radius:5px;box-shadow:0 1px 4px #0004}
+          .magnet{width:68px;height:7px;padding:3px 4px}
+          .magnet:before{display:block;content:"";height:100%;border-radius:2px;
+            background:linear-gradient(to right,#7bf1d5 var(--filled),#54677a var(--filled));
+            mask:repeating-linear-gradient(to right,#000 0 10px,transparent 10px 12px)}
           output:not(:empty){position:absolute;right:0;top:44px;width:max-content;max-width:80vw;
             background:#181e29;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px #0005}
         </style>
         <button type="button" tabindex="-1" aria-label="游戏配置">${sliders}</button>
+        <div class="charge"><span class="next"></span><div class="magnet" role="status" hidden></div></div>
         <div class="buff" hidden><canvas width="32" height="32"></canvas><span></span></div>
+        <div class="stance" hidden><canvas width="32" height="32"></canvas><span></span></div>
         <output role="status"></output>`;
       const button = this.shadowRoot.querySelector('button');
       button.title = launcherTitle;
@@ -98,33 +111,61 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       catch { /* Missing permission or invalid JSON leaves defaults in effect. */ }
       this.context.emitCustomEvent('settings.loaded', {values}, routing);
     }
-    disconnectedCallback() { clearTimeout(this.timer); this.icon?.release(); this.icon = null; }
-    async showBuff({seconds,step,icon,partner}) {
+    disconnectedCallback() {
+      clearTimeout(this.timer);
+      for (const box of this.shadowRoot.querySelectorAll('.buff,.stance')) {
+        box.icon?.release();
+        box.icon=null;
+      }
+    }
+    showBuff({seconds,step,icon,partner,orbs,symbol,name,next,limit,stance,hint}) {
+      this.shadowRoot.querySelector('.next').textContent = next ? 'V → '+next : hint ?? '';
+      const timer = this.shadowRoot.querySelector('.stance');
+      timer.hidden = !stance;
+      if (stance) {
+        timer.setAttribute('aria-label','稳如泰山 剩余'+stance.seconds+'秒');
+        timer.querySelector('span').textContent = stance.seconds;
+      }
+      this.showIcon(timer,stance?.icon);
+      const meter = this.shadowRoot.querySelector('.magnet');
+      meter.hidden = !limit;
+      if (limit) {
+        meter.setAttribute('aria-label','磁石 '+limit+' / 6');
+        meter.style.setProperty('--filled',(12*limit-2)+'px');
+      }
       const box = this.shadowRoot.querySelector('.buff');
-      box.hidden = !seconds;
-      if (!seconds) return;
-      box.setAttribute('aria-label',(partner ? '影分身' : '敛财术') + ' 剩余' + seconds + '秒');
-      box.querySelector('span').textContent = seconds;
-      box.style.setProperty('--elapsed',(15-step)*100/16 + '%');
-      if (this.iconKey !== icon.resource.key) {
-        this.icon?.release();
-        this.icon = null;
-        this.drawn = false;
-        this.iconKey = icon.resource.key;
+      box.hidden = !seconds && orbs===undefined && !symbol;
+      if (box.hidden) return this.showIcon(box);
+      box.setAttribute('aria-label',name ?? (orbs!==undefined ? '斗气集中 '+orbs+' / 10' : (partner ? '影分身' : '敛财术') + ' 剩余' + seconds + '秒'));
+      box.querySelector('span').textContent = symbol ?? (orbs!==undefined ? orbs+'/10' : seconds);
+      box.style.setProperty('--elapsed',seconds ? (15-step)*100/16 + '%' : '0%');
+      this.showIcon(box,icon);
+    }
+    async showIcon(box, icon) {
+      if (box.hidden) {
+        box.icon?.release();
+        box.icon = null;
+        return;
+      }
+      if (box.iconKey !== icon.resource.key) {
+        box.icon?.release();
+        box.icon = null;
+        box.drawn = false;
+        box.iconKey = icon.resource.key;
         box.querySelector('canvas').getContext('2d').clearRect(0,0,32,32);
       }
-      if (this.icon || this.drawn) return;
+      if (box.icon || box.drawn) return;
       const {width,height,resource} = icon;
-      const lease = this.icon = getRenderResourceService(this.context.resources).acquire(resource,
+      const lease = box.icon = getRenderResourceService(this.context.resources).acquire(resource,
         {width,height,exactSize:true,mime:'image/png'});
       try {
         const bitmap = await lease.ready;
-        if (lease === this.icon) {
+        if (lease === box.icon) {
           box.querySelector('canvas').getContext('2d').drawImage(bitmap,0,0,32,32);
-          this.drawn = true;
+          box.drawn = true;
         }
       } catch { /* Keep the timer visible if the icon cannot be loaded. */ }
-      finally { if (lease === this.icon) { lease.release(); this.icon = null; } }
+      finally { if (lease === box.icon) { lease.release(); box.icon = null; } }
     }
     receiveRenderEvent({name, data}) {
       if (name === 'settings.pickpocket') void this.showBuff(data);

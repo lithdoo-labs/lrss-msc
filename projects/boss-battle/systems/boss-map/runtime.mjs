@@ -8,6 +8,9 @@ import {summonOrderKey} from '../../../../src/presentation/projection/player-sum
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection} from '../../../../src/presentation/projection/scene-projection.mjs';
 import {repeatAttack} from '../../../../src/simulation/skills/skill-timing.mjs';
+import {HERO} from '../../../../src/simulation/skills/hero.mjs';
+import {PALADIN} from '../../../../src/simulation/skills/paladin.mjs';
+import {cancelMagnet,releaseMagnet} from './skill/magnet.mjs';
 import {advanceOnGround} from '../../../../src/simulation/skills/ground-motion.mjs';
 import {finishSpells, inflict, projectSpells} from './boss/spells.mjs';
 import {ailmentIntent, ailmentPolicy, stepAilments} from '../../../../src/simulation/actor/ailments.mjs';
@@ -168,7 +171,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     if (pending) prepared.guard?.();
     pending?.assertCurrent();
   }
-  function stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction, northReleased, northPending, northCancelled) {
+  function stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, northReleased, northPending, northCancelled) {
     assertActive();
     if (!Number.isInteger(ticks) || ticks < 0 || ticks > 8) throw new TypeError('invalid tick drain');
     let {movement, action, elapsedMs, skills, boss, incoming, repeatButton, drops} = current;
@@ -185,8 +188,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         const {chargeStartedAt, pendingChargeAt, ...rest} = skills;
         skills = rest;
       }
-      repeatButton = skills?.activeCast?.dispelled ? null : repeatAttack(repeatButton, presses, held,
-        key => !(skills.darkSightMs > 0) && canRepeatCommand(bindings.command(skills.form ?? 'normal', key)));
+      repeatButton = skills?.activeCast?.dispelled || skills?.magnet ? null : repeatAttack(repeatButton, presses, held,
+        key => !(skills.darkSightMs > 0) && canRepeatCommand(bindings.command(skills.form ?? 'normal', key,skills.combo ?? skills.enchant)));
     }
     for (let i = 0; i < ticks; i++) {
       let previous = movement;
@@ -224,10 +227,10 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       });
       if (dismiss) skills = {...skills,summon:null};
       if (set && !dismiss && !skills.activeCast) {
-        const buttons = i === 0 ? presses : [];
+        const buttons = i===0 ? (set.combo || set.enchant || set.hero ? ['north','east','leftBumper','rightBumper'].filter(k=>presses.includes(k)) : presses) : [];
         let paired;
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
-          const command = bindings.command(skills.form ?? 'normal', button);
+          const command = bindings.command(skills.form ?? 'normal', button,skills.combo ?? skills.enchant);
           if (!command || (paired && command.skillId !== paired)) continue;
           if (command.kind === 'teleport') {
             if (skills.rush || controlDenial(command, policy.canCast)) continue;
@@ -244,15 +247,17 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           }
           // Travel turns before processing North. Here admission precedes movement,
           // so capture this tick's turn for both the item selection and the cast.
-          const aim = ((sequence && !command.revealAttack) || command.skillId === MESO_BOMB || command.definition?.throwing || set.id === 'captain') && intent.facing
+          const aim = ((sequence && !command.revealAttack) || set.combo || set.enchant || set.hero ||
+            command.skillId === MESO_BOMB || command.definition?.throwing || set.id === 'captain') && intent.facing
             ? {...movement,facing:intent.facing} : movement;
           const targets = fighting ? receivers(boss,field.boss) : combat;
           const next = admitCommand(skills, command, aim, {field, canCast: policy.canCast,drops,tickStart,
             receivers:targets?.receivers, canAttach:targets?.canAttach});
           if (next === skills) continue;
-          const toggle = command.kind === 'darkSight' || command.skillId === MESO_BOMB;
-          if (toggle || command.skillId === GRENADE) repeatButton = null;
-          const cue = next.activeCast?.melee ? null : toggle ? next.activeCast?.skill.id : command.skillId;
+          const toggle = ((set.combo || set.enchant) && button==='north') || (set.hero && (button==='north' || button==='east')) || command.kind === 'darkSight' || command.skillId === MESO_BOMB;
+          if (toggle || next.magnet || command.skillId === GRENADE) repeatButton = null;
+          const cue = next.activeCast?.melee || next.magnet ? null : command.skillId === PALADIN.blast
+            ? PALADIN.blast + '_' + next.activeCast.paladin.branch : toggle ? next.activeCast?.skill.id : command.skillId;
           if (command.kind !== 'cancel' && command.skillId !== GRENADE && set.sounds?.[cue]) sounds.push(skillSound(field, next, cue));
           if (skills.form !== next.form) {
             repeatButton = null;
@@ -283,6 +288,14 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         skills = updateGrenadeHold(skills,set.definitions[GRENADE],aim,held.includes('north'),i===0 && northReleased,
           policy.canCast,northPending);
         if (skills.activeCast?.skill.id === GRENADE) sounds.push(skillSound(field,skills,GRENADE));
+      }
+      const released = i === 0 && releases.includes('east');
+      if (skills?.magnet) {
+        if (!policy.canCast || movement.mode === 'climb' || (!released && !held.includes('east'))) {
+          skills = cancelMagnet(skills);
+        } else if (intent.facing && intent.facing !== skills.activeCast.facing) {
+          skills = {...skills,activeCast:{...skills.activeCast,facing:intent.facing}};
+        }
       }
       const casting = skills?.activeCast;
       const body = bodyFor(skills);
@@ -315,6 +328,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         movement = recovery;
         relocated = true;
         if (skills?.rush) skills = {...skills, rush: null};
+        if (skills?.magnet) skills = cancelMagnet(skills);
       }
       let player;
       if (incoming) {
@@ -329,6 +343,11 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         if (fighting) attackSounds(sounds, before, boss, movement, field.boss);
       }
       const firstRequest = requests.length;
+      if (released && skills?.magnet) {
+        const {serial} = skills.magnet;
+        skills = releaseMagnet(skills,movement,boss,field);
+        sounds.push(skillSound(field,skills,PALADIN.magnet,serial));
+      }
       const targets = fighting ? receivers(boss,field.boss) : combat;
       if (fighting) targets.submit = request => {
         const committed = settle(boss,request,field);
@@ -368,10 +387,19 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       // Match World Travel's simultaneous-hit order. A defeated mob cannot
       // deal contact or ordinary damage on its killing tick.
       if (incoming) {
-        const result = receive(incoming, before, fighting ? boss : null, field, player, movement, skills?.darkSightMs > 0);
+        const result = receive(incoming, before, fighting ? boss : null, field, player, movement, skills?.darkSightMs > 0, skills?.stanceMs);
+        if (result.resisted) {
+          const id = 'special' + HERO.stance;
+          const {endMs} = set.tracks.find(t=>t.id===id);
+          skills = {...skills,effects:[...skills.effects,{id,facing:movement.facing,elapsedMs:0,endMs}]};
+          sounds.push(skillSound(field,skills,HERO.stance+'_1',incoming.nextTick));
+        }
         if (boss?.ailments && !completed && boss.phase !== 'victory') {
           finishSpells(boss, field, movement);
-          if (boss.dispelAt === boss.time) skills = dispelPlayer(skills,set.definitions);
+          if (boss.dispelAt === boss.time) {
+            if (skills.enchant || set.hero) repeatButton = null;
+            skills = dispelPlayer(skills,set.definitions);
+          }
           const outcome = result.outcome;
           if (outcome?.kind === 'damage' && outcome.amount > 0 && outcome.sourceKind === 'ordinary') {
             const caster = boss.mobs.find(m => m.key === outcome.sourceInstanceId);
@@ -493,8 +521,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (pending) throw new Error('Map not yet published');
       handler.prepareAvatarConfiguration({attributes: {speed, jump}}).commit();
     },
-    publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], combat, readyAction, northReleased, northPending, northCancelled}, publish, emit) {
-      const candidate = stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction, northReleased, northPending, northCancelled);
+    publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], releases = [], combat, readyAction, northReleased, northPending, northCancelled}, publish, emit) {
+      const candidate = stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, northReleased, northPending, northCancelled);
       const updateActor = pending || ticks > 0;
       const render = () => publish(candidate.batch.nodes, candidate.next.root, candidate.next.boss, candidate.batch.edits);
       if (pending) {

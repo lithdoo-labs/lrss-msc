@@ -1716,9 +1716,34 @@ function skillResourceRef(visualFrame, label, effect = false) {
   }
 }
 
+// Cropped pieces share a page. The authored frame retains its full size and
+// origin for mirroring, so every slice needs both page and local bounds.
+function slices(value) {
+  const {pieces,width,height,pageWidth,pageHeight} = value;
+  if ("sourceX" in value || "sourceY" in value || !Array.isArray(pieces) ||
+      !pieces.length || pieces.length > 128) fail("invalid effect slices");
+  integer(pageWidth, "pageWidth", 1, SKILL_VISUAL_LIMITS.maxDimension);
+  integer(pageHeight, "pageHeight", 1, SKILL_VISUAL_LIMITS.maxDimension);
+  if (pageWidth * pageHeight > SKILL_VISUAL_LIMITS.maxPixels) fail("effect page exceeds budget");
+  let pixels = 0;
+  for (const piece of pieces) {
+    if (!Array.isArray(piece) || piece.length !== 6) fail("invalid effect slice");
+    const [x,y,w,h,dx,dy] = piece;
+    integer(w, "slice width", 1, width);
+    integer(h, "slice height", 1, height);
+    integer(x, "slice source x", 0, pageWidth-w);
+    integer(y, "slice source y", 0, pageHeight-h);
+    integer(dx, "slice destination x", 0, width-w);
+    integer(dy, "slice destination y", 0, height-h);
+    pixels += w*h;
+  }
+  if (pixels > width*height) fail("effect slices exceed frame area");
+}
+
 function frame(value, label, effect = false) {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(`${label} must be an object`);
   const allowed = new Set(["durationMs", "width", "height", "origin", "resource", "pageWidth", "pageHeight", "sourceX", "sourceY"]);
+  if (effect) allowed.add("pieces");
   for (const key of Object.keys(value)) if (!allowed.has(key)) fail(`${label}.${key} is not allowed`);
   integer(value.durationMs, `${label}.durationMs`, 0, SKILL_VISUAL_LIMITS.maxDurationMs);
   integer(value.width, `${label}.width`, 1, SKILL_VISUAL_LIMITS.maxDimension);
@@ -1727,7 +1752,10 @@ function frame(value, label, effect = false) {
   if (!Array.isArray(value.origin) || value.origin.length !== 2) fail(`${label}.origin must be a pair`);
   integer(value.origin[0], `${label}.origin.x`, -SKILL_VISUAL_LIMITS.maxCoordinate, SKILL_VISUAL_LIMITS.maxCoordinate);
   integer(value.origin[1], `${label}.origin.y`, -SKILL_VISUAL_LIMITS.maxCoordinate, SKILL_VISUAL_LIMITS.maxCoordinate);
-  if (["pageWidth", "pageHeight", "sourceX", "sourceY"].some(key => key in value)) {
+  if ("pieces" in value) {
+    if (value.resource?.namespace !== "resource.Skill") fail("unsupported sprite sheet");
+    slices(value);
+  } else if (["pageWidth", "pageHeight", "sourceX", "sourceY"].some(key => key in value)) {
     if (value.resource?.namespace !== "resource.Skill") fail("unsupported sprite sheet");
     integer(value.pageWidth, "pageWidth", value.width, SKILL_VISUAL_LIMITS.maxDimension);
     integer(value.pageHeight, "pageHeight", value.height, SKILL_VISUAL_LIMITS.maxDimension);
@@ -1819,7 +1847,10 @@ function validateEffectData(data) {
     if (data.clip.frames.length !== 1 || f.width !== f.origin[0]*2 || f.height !== f.origin[1]*2)
       fail("rotation requires one centered frame");
   }
-  if (data.clip.particles !== undefined) particleBounds(data.clip);
+  if (data.clip.particles !== undefined) {
+    if (data.clip.frames.some(f=>"pieces" in f)) fail("unsupported particle slices");
+    particleBounds(data.clip);
+  }
   if (data.clip.fixedSurface !== undefined) {
     const {frames, particles, fixedSurface} = data.clip;
     if (fixedSurface !== true || particles || frames.some(f=>f.width>438 || f.height>309)) {
@@ -1850,6 +1881,11 @@ function validateEffectAttrs(attrs, data) {
   const allowed = ["elapsed-ms", "facing", "frame-index", "stack-rank", "visible", "world-x", "world-y"];
   if (attrs?.opacity !== undefined) allowed.push('opacity');
   if (attrs?.instances !== undefined) allowed.push('instances');
+  if (attrs?.['scale-percent'] !== undefined) {
+    allowed.push('scale-percent');
+    const percent=attrs['scale-percent'];
+    if (typeof percent !== 'string' || !/^(?:[1-9][0-9]?|[12][0-9]{2}|300)$/u.test(percent)) fail('invalid effect scale');
+  }
   if (!attrs || Object.keys(attrs).sort().join() !== allowed.sort().join()) fail("ms-effect attrs are not the closed set");
   if (attrs.visible !== "true" && attrs.visible !== "false") fail("ms-effect visible is invalid");
   if (attrs.facing !== "left" && attrs.facing !== "right") fail("ms-effect facing is invalid");
@@ -2412,6 +2448,13 @@ function prepareSurface(canvas, width, height, replace = false) {
   return ctx;
 }
 
+function drawFrame(context, bitmap, frame) {
+  const {sourceX = 0, sourceY = 0, width, height, pieces} = frame;
+  if (pieces) {
+    for (const [x,y,w,h,dx,dy] of pieces) context.drawImage(bitmap,x,y,w,h,dx,dy,w,h);
+  } else context.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
+}
+
 // All coordinates are relative to one fixed world anchor. Draw in spawn order.
 // Return the next actual frame change so elapsed-only ticks can skip painting.
 function drawParticles(context, clip, box, elapsed, bitmaps) {
@@ -2597,7 +2640,7 @@ class SkillSprite extends HTMLElementBase {
       }
       return;
     }
-    if (name === "world-x" || name === "world-y" || name === "stack-rank" || name === "visible") {
+    if (name === "world-x" || name === "world-y" || name === "stack-rank" || name === "scale-percent" || name === "visible") {
       this._placeHost(name);
       if (name === "visible") {
         if (newValue === "false") this._stopObservingEffect();
@@ -2633,6 +2676,11 @@ class SkillSprite extends HTMLElementBase {
     if (!changed || changed === "world-x") this._placeValue(style, "world-x", "left", "px");
     if (!changed || changed === "world-y") this._placeValue(style, "world-y", "top", "px");
     if (!changed || changed === "stack-rank") this._placeValue(style, "stack-rank", "zIndex", "");
+    // The zero-sized host is at the authored origin, for either bitmap backend.
+    if (!changed || changed === "scale-percent") {
+      const percent=Number(this.getAttribute("scale-percent") ?? 100);
+      style.scale=percent===100 ? "" : String(percent/100);
+    }
   }
 
   _placeValue(style, attribute, property, suffix) {
@@ -2806,17 +2854,18 @@ class SkillSprite extends HTMLElementBase {
       return;
     }
     const box = placement(selection.frame, selection.facing, selection.sourceFacing);
-    const {sourceX = 0, sourceY = 0, width, height} = selection.frame;
+    const {sourceX = 0, sourceY = 0, width, height, pieces} = selection.frame;
     // A closed or missing bitmap must not resize away the last good frame.
-    if (!bitmap || bitmap.width < sourceX + width || bitmap.height < sourceY + height) {
+    if (!bitmap || bitmap.width < (pieces ? selection.frame.pageWidth : sourceX + width) ||
+        bitmap.height < (pieces ? selection.frame.pageHeight : sourceY + height)) {
       throw new TypeError("unavailable effect bitmap");
     }
     if (this._data?.clip?.rotatePeriod || this._canvas.style.rotate) this._rotateEffect();
-    const standalone = !selection.instances && !sourceX && !sourceY &&
+    const standalone = !pieces && !selection.instances && !sourceX && !sourceY &&
       width === bitmap.width && height === bitmap.height && selection.surface;
     // All four drop animations share a small atlas. Cropping a leased image
     // avoids uploading a separate canvas per coin on every animation frame.
-    const crop = !selection.instances && selection.frame.resource?.key === "drop/items" ? selection.frame : null;
+    const crop = !pieces && !selection.instances && selection.frame.resource?.key === "drop/items" ? selection.frame : null;
     if (showSpriteImage(this._canvas, (standalone || crop) && bitmap, box.mirror, box.left, box.top, crop)) return;
     if (selection.instances) {
       const offsets = selection.instances;
@@ -2829,7 +2878,7 @@ class SkillSprite extends HTMLElementBase {
       for (const [dx,dy] of offsets) {
         if (box.mirror) ctx.setTransform(-1,0,0,1,dx+width,dy);
         else ctx.setTransform(1,0,0,1,dx,dy);
-        ctx.drawImage(bitmap,sourceX,sourceY,width,height,0,0,width,height);
+        drawFrame(ctx,bitmap,selection.frame);
       }
       this._placeCanvas(box);
       return;
@@ -2839,9 +2888,9 @@ class SkillSprite extends HTMLElementBase {
       box.width = size.width;
       box.height = size.height;
     }
-    const context = prepareSurface(this._canvas, box.width, box.height, true);
+    const context = prepareSurface(this._canvas, box.width, box.height, !pieces);
     if (box.mirror) context.setTransform(-1, 0, 0, 1, width, 0);
-    context.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
+    drawFrame(context,bitmap,selection.frame);
     this._placeCanvas(box);
   }
 
@@ -2886,7 +2935,7 @@ class MsMorph extends SkillSprite {
 
 class MsEffect extends SkillSprite {
   static get observedAttributes() {
-    return ["world-x", "world-y", "stack-rank", "visible", "facing", "frame-index", "elapsed-ms", "opacity", "instances"];
+    return ["world-x", "world-y", "stack-rank", "visible", "facing", "frame-index", "elapsed-ms", "opacity", "instances", "scale-percent"];
   }
 
   constructor() {

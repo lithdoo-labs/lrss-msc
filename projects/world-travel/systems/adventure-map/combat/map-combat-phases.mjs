@@ -96,7 +96,7 @@ const driveCombatTick = createPhaseDriver({
       const {draft,args,avatar,baseIncoming,previousMobs,outgoing}=frame;
       const legacy=frame.legacy=buildMapContactTickInput({state:baseIncoming,runtime:draft,previousMobs,player:avatar.read('contact',baseIncoming)});
       frame.source=advanceMobIncomingDraft(draft,baseIncoming,{context:draft.combatContext,tick:legacy.tick,geometryRevision:legacy.geometryRevision,
-        player:legacy.player,candidates:args.hidden ? [] : legacy.candidates,ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,
+        stanceMs:args.stanceMs,player:legacy.player,candidates:args.hidden ? [] : legacy.candidates,ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,
         travelPending:args.travelPending??false,movement:avatar.read('movement'),eventSequence:outgoing.eventSequence});
     },
     function controls(frame) {
@@ -117,7 +117,7 @@ const driveCombatTick = createPhaseDriver({
     const dispelMorph=control.dispelReleased && avatar.read('bodyKind')==='morph' && avatar.read('attack').presentation.morphRemainingMs !== null;
     const nextAttack=dispelMorph ? execution.write('dispel') : outgoing.owner;
     const result={...control,dispelMorph,state:dispelMorph ? resetIncomingHitContext(source.state,{kind:'body'}) : source.state,
-      movement:source.movement,outcome:source.outcome,reason:source.reason,ordinary:nextOrdinary,
+      ...(source.resisted && {resisted:true}),movement:source.movement,outcome:source.outcome,reason:source.reason,ordinary:nextOrdinary,
       source:source.ordinary,attack:nextAttack,eventSequence:source.state.eventSequence,error:outgoing.error,
       pursuitIntents:source.ai.intents};
     business.set(result,Object.freeze({outgoing:attackBusiness(outgoing),incoming:source.outcome,controls:controlBusiness.get(control)}));
@@ -130,7 +130,7 @@ const driveCombatTick = createPhaseDriver({
  * the same projections without claiming a Handler residency they do not own. */
 export function reduceMapCombatTick(draft,prior,args,map) {
   const queries=args.avatarQueries ?? createActorQueries(map,avatarCombatQueries(args),()=>{});
-  const gates={hidden:args.presentation?.darkSightMs > 0,bodyChanged:args.bodyChanged,morphExpired:args.morphExpired,ready:args.ready,
+  const gates={stanceMs:args.presentation?.stanceMs ?? 0,hidden:args.presentation?.darkSightMs > 0,bodyChanged:args.bodyChanged,morphExpired:args.morphExpired,ready:args.ready,
     ordinaryPrepared:args.ordinaryPrepared,travelPending:args.travelPending};
   // Combat owns the attack execution, not the Avatar body. Capture this private
   // draft/owner so commands cannot redirect the write to another execution.

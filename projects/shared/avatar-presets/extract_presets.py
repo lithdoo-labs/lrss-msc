@@ -1,5 +1,6 @@
 """Read four combat skills and, for builds, the Travel loadout's menu icons."""
 import argparse
+import os
 import hashlib
 import json
 import sys
@@ -8,7 +9,7 @@ from pathlib import Path
 
 PRESETS = Path(__file__).resolve().parent
 TRAVEL = PRESETS.parents[1] / "world-travel"
-WZ = PRESETS.parents[2] / "source-assets/cms079"
+WZ = Path(os.environ.get("CMS079_ROOT", PRESETS.parents[2] / "source-assets/cms079"))
 sys.path.insert(0, str(TRAVEL / "scripts/wz_fsdb"))
 import convert_cms as cms
 from audit_helios import require

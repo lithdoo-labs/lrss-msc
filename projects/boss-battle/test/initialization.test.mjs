@@ -53,6 +53,8 @@ import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.m
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
 import {registerBaseline} from './shared-baseline.mjs';
+import {registerHero} from './hero.mjs';
+import {registerPaladin} from './paladin.mjs';
 import {registerCaptain} from './captain.mjs';
 import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel, checkCaptainTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
@@ -762,11 +764,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  // The native Dragon Knight is in each field. The menu has seven other presets and one preview.
+  // The native Dragon Knight is in each field. The menu has ten other presets and one preview.
   const installed = payload.content.filter(e => e.kind === 'record');
-  assert.equal(installed.length, 5 + 7 + 1);
+  assert.equal(installed.length, 5 + 10 + 1);
   assert.deepEqual(installed.filter(e => e.namespace === 'struct.BossBattleLoadouts').map(e => e.key).sort(),
-    ['blaze-wizard','brawler','captain','chief-bandit','fire-poison','ice-lightning','night-lord','preview']);
+    ['blaze-wizard','brawler','captain','chief-bandit','dawn-warrior','fire-poison','hero','ice-lightning','night-lord','paladin','preview']);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -811,14 +813,16 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   const {peaks, shipSlots, scenes, market} = report.skillAudit;
-  assert.equal(scenes.length, 8 * (4 + 5));
+  assert.equal(scenes.length, 11 * (4 + 5));
+  assert.deepEqual(shipSlots.hero,{1:18,2:18,4:18,8:18,12:18});
+  assert.deepEqual(shipSlots.paladin,{1:12,2:12,4:12,8:12,12:12});
   assert.equal(peaks.rgba.map, '280030000');
   assert.equal(peaks.rgba.actions.length, 2);
   assert.equal(peaks.rgba.rgba, report.skillCache.maxBytes);
   assert.equal(peaks.images.images, report.skillCache.maxResources);
   assert.ok(market.panel.rgba.rgba > 0 && market.swap.rgba.rgba > 0);
-  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','night-lord','chief-bandit','captain']) {
-    assert.deepEqual(shipSlots[role], role === 'night-lord' ? {1:36,2:36,4:36,8:36,12:36}
+  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','night-lord','chief-bandit','captain','dawn-warrior']) {
+    assert.deepEqual(shipSlots[role], role==='dawn-warrior' ? {1:42,2:42,4:42,8:42,12:42} : role === 'night-lord' ? {1:36,2:36,4:36,8:36,12:36}
       : role === 'chief-bandit' ? {1:17,2:22,4:32,8:42,12:42}
       : role === 'captain' ? {1:16,2:24,4:40,8:42,12:42}
       : {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
@@ -840,11 +844,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const brawler = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
   const cues = Object.values(JSON.parse(Buffer.from(brawler.body, 'base64')).set.sounds);
   assert.equal(cues.length, 14);
-  for (const id of ['ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit']) {
+  for (const id of ['ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','dawn-warrior']) {
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 47);
+  assert.equal(cues.length, 57);
   const captain = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'captain');
   const captainCues = JSON.parse(Buffer.from(captain.body,'base64')).set.sounds;
   assert.deepEqual(Object.keys(captainCues).sort(),['5201002','5201004','5210000','5221006','5221007','5221008',
@@ -852,6 +856,12 @@ test('original hub physics and four level 30 skills on five maps with configurab
   cues.push(...Object.values(captainCues));
   assert.deepEqual(cues.filter(c=>c.key.startsWith('skill/4221001/')).map(c=>c.key).sort(),
     ['skill/4221001/Use','skill/4221001/Use2']);
+  const paladin = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'paladin');
+  const sounds = JSON.parse(Buffer.from(paladin.body,'base64')).set.sounds;
+  for (const branch of [1,2,3,5]) assert.ok(sounds['1221009_'+branch]);
+  cues.push(...Object.values(sounds));
+  const hero = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'hero');
+  cues.push(...Object.values(JSON.parse(Buffer.from(hero.body,'base64')).set.sounds));
   assert.equal(cues.filter(c => c.key === 'skill/4111006/Use').length, 2);
   assert.deepEqual(Object.keys(field.drops.sounds).sort(), ['DropItem', 'PickUpItem']);
   cues.push(...Object.values(field.drops.sounds));
@@ -1036,6 +1046,8 @@ registerBaseline({payload, field, records, content, viewport, signal, ordinaryAl
 registerCaptain({records, content, viewport});
 test('Captain retains the ship across a round trip, dropping the old hold, attack and projectiles',
   t=>checkCaptainTravel(t,field,content,viewport));
+registerPaladin({content,records,field,viewport,signal});
+registerHero({content,records,field,viewport,signal});
 
 test('ship knockback follows the frozen sweep until bottom recovery returns the player to the deck', () => {
   const ship = records.get('map200090010');
@@ -4024,9 +4036,9 @@ test('legacy receiver treats the installed Thunder Spear as physical under 140 a
   }
 });
 
-test('eight loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
+test('eleven loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
   const rows = [];
-  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','captain']) {
+  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero']) {
     const settings = {...createSettings(field.settings).active, loadout, balrogCount:12};
     for (const portal of [null, ...field.portals]) {
       for (const ticks of [0,8]) {
@@ -4058,7 +4070,7 @@ test('eight loadouts on five installed maps validate the first published tree an
       }
     }
   }
-  assert.equal(rows.length,80);
+  assert.equal(rows.length,110);
   t.diagnostic(JSON.stringify({columns:['map','loadout','firstTicks','children'],rows}));
 });
 
@@ -5972,4 +5984,124 @@ test('T27 seal or stun coexists with dispel, and cleansing does not restore form
     if (!ice) assert.equal(host.state.skills.form,'normal');
     assert.equal(validateFieldTree(host.state.root).ok,true);
   }
+});
+
+test('Dawn Warrior uses the same four buttons for both sets, locks one charge per cast, and consumes Panic on release',async()=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','dawn-warrior');
+  const {set}=preset;
+  const arena=equipLoadout(configureEncounter(records.get('map200090010'),{loadout:set.id,balrogCount:8}),preset);
+  const bindings=bindBossSkills(set,()=>({actions:Object.fromEntries(preset.avatar.children.map(n=>[n.attrs.name,true]))}));
+  const movement={worldX:0,worldY:100,facing:'right',grounded:true,simulationTimeMs:0};
+  const pool=Array.from({length:9},(_,i)=>{
+    const worldX=40+12*i,body={left:worldX-5,right:worldX+5,top:35,bottom:100};
+    return {key:'mob'+i,active:true,alive:true,worldX,worldY:100,body,hitBoxes:[body,body],spawnedAt:1};
+  });
+  const command=(state,key)=>bindings.command('normal',key,state.combo);
+  const press=(state,key,receivers=pool)=>admitCommand(state,command(state,key),movement,
+    {field:arena,receivers,canCast:true});
+  function run(start,ms,receivers=pool,amount=100) {
+    const requests=[];
+    let state=start;
+    for (let t=0;t<ms;t+=20) state=stepSkills(state,{...movement,simulationTimeMs:t},1,20,requests,
+      {receivers,evaluate:()=>amount});
+    return {state,requests};
+  }
+  const buttons=['leftBumper','rightBumper','east','north'];
+  const keys=state=>buttons.map(k=>command(state,k).skillId);
+  const idle=initialSkills();
+  assert.deepEqual(keys(idle),['11001003','11001002','1111008','11111001']);
+  const opening=press(idle,'north');
+  assert.equal(press(opening,'north'),opening);
+  const active=run(opening,900).state;
+  assert.deepEqual(keys(active),['11101004','11111004','11111006','11111001']);
+  assert.equal(active.combo.orbs,0);
+  assert.equal(command(active,'north').kind,'endCombo');
+  assert.equal(press(active,'north').combo,null);
+  assert.equal(press(active,'north').activeCast,null);
+  assert.deepEqual(initialSkills(null,active).combo,active.combo);
+  for (const [state,key,count,lines,damage] of [[idle,'east',6,1,30],[idle,'leftBumper',6,1,130],[idle,'rightBumper',1,1,260],
+    [active,'east',8,4,75],[active,'leftBumper',5,1,180],[active,'rightBumper',3,2,230]]) {
+    const cast=press(state,key);
+    const end=run(cast,1640);
+    const targets=end.requests.flatMap(r=>r.targets);
+    assert.equal(targets.length,count,key);
+    assert.deepEqual(targets.map(t=>t.damage),Array.from({length:count},()=>Array(lines).fill(damage)));
+    if (!state.combo) continue;
+    assert.ok([1,2].includes(end.state.combo.orbs));
+    assert.equal(run(cast,1640,[],0).state.combo.orbs,0);
+    assert.equal(run(cast,1640,pool,0).state.combo.orbs,end.state.combo.orbs);
+    assert.equal(command(end.state,'north').skillId,'11111002');
+    const finish=press(end.state,'north');
+    assert.equal(dispelPlayer(finish,set.definitions).activeCast,null);
+    const before=run(finish,Math.floor(finish.activeCast.dawn.atMs/20)*20).state;
+    assert.equal(before.combo.orbs,end.state.combo.orbs);
+    const after=run(before,20,[]).state;
+    assert.equal(after.combo,null);
+    assert.equal(after.activeCast.skill.id,'11111002');
+    assert.deepEqual(keys(after),keys(idle));
+    assert.equal(run(finish,800,pool,0).state.combo,null);
+    assert.equal(run(press(end.state,'north',[]),800).state.combo,null);
+  }
+  // The preallocated player hosts share the cast but must select just one
+  // finisher and one sword pose, including after the committed buff is gone.
+  const tracks=arena.skillSet.tracks;
+  const hosts=arena.root.children.filter(n=>n.key.startsWith('use:'));
+  assert.equal(hosts.length,tracks.length);
+  const scene=new Map(hosts.map(n=>[n.key,n]));
+  function projected(state) {
+    const visible=[];
+    projectTracks(tracks,hosts,state,movement,patch=>{
+      if (patch.attrs.set.visible==='true')
+        visible.push({...tracks[hosts.indexOf(scene.get(patch.key))],attrs:patch.attrs.set});
+    },null,scene);
+    return visible;
+  }
+  for (let orbs=1;orbs<=10;orbs++) {
+    const ready=run({...active,combo:{...active.combo,orbs}},340).state;
+    const view=projected(ready).filter(t=>t.id==='comboOrbit');
+    assert.equal(view.length,1+Math.min(5,orbs));
+    assert.equal(view[0].attrs['frame-index'],orbs<=5 ? '0' : '6');
+    const start=press(ready,'north');
+    const before=projected(start);
+    assert.deepEqual(before.filter(t=>t.finish).map(t=>t.finish),[orbs]);
+    const after=run(start,Math.ceil(start.activeCast.dawn.atMs/20)*20).state;
+    assert.equal(after.combo,null);
+    const visible=projected(after);
+    assert.deepEqual(visible.filter(t=>t.pose).map(t=>t.pose),[start.activeCast.skill.action]);
+    assert.deepEqual(visible.filter(t=>t.finish).map(t=>t.finish),[orbs]);
+    assert.equal(projected(run(after,520).state).some(t=>t.id==='comboOrbit'),false);
+  }
+  const full={...active,combo:{...active.combo,orbs:10}};
+  const panic=run(press(full,'north'),800);
+  assert.deepEqual(panic.requests[0].targets[0].damage,[1472]);
+  assert.equal(panic.state.combo,null);
+  const driver=run(press(full,'east'),1600);
+  assert.equal(driver.state.combo.orbs,10);
+  assert.equal(driver.state.activeCast.elapsedMs,1600);
+  const plan=arena.boss;
+  const mobs=plan.slots.map(slot=>createMonster(slot,plan.templates[slot.templateId],5000,plan.event));
+  const boss={time:5000,mobs,numbers:[],seed:42};
+  const req=driver.requests[0];
+  const hit=settle(boss,{...req,epoch:arena.sceneEpoch,targets:req.targets.map((t,i)=>({...t,
+    key:mobs[i].key,spawnedAt:mobs[i].spawnedAt}))},arena);
+  assert.equal(boss.numbers.length,32);
+  assert.deepEqual(boss.numbers.slice(0,4).map(n=>n.at),[5000,5120,5240,5360]);
+  assert.equal(hitEffects(idle,set,hit,boss).effects.length,8);
+});
+
+test('Dawn Warrior keeps V edge-only and takes the current turn before a sword attack',async t=>{
+  const {host}=await prepareStartup(content,field,{loadout:'dawn-warrior'},new AbortController().signal);
+  t.after(()=>host.close());
+  const step=(ticks,held=[],presses=[])=>host.publish({viewport,ticks,held,presses},(_,root)=>{
+    const result=validateFieldTree(root);
+    assert.ok(result.ok,result.detail);
+  });
+  step(0);
+  const activate=step(1,['north'],['north']);
+  assert.equal(activate.skills.combo.orbs,0);
+  for(let i=0;i<7;i++) assert.equal(step(8,['north']).skills.combo.orbs,0);
+  assert.equal(step(1,[],['north']).skills.combo,null);
+  assert.equal(step(1,['left'],['rightBumper']).skills.activeCast.facing,'left');
+  const after=step(8);
+  assert.equal(after.skills.activeCast.skill.id,'11001002');
 });

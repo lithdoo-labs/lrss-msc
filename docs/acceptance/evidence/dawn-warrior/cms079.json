@@ -1,0 +1,1761 @@
+{
+  "parserRevision": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "checkedFiles": 23,
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505"
+  },
+  "skills": {
+    "11001002": {
+      "book": "1100.img",
+      "name": "强力攻击",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 12,
+        "damage": 260
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "finalAttack",
+        "hit",
+        "effect",
+        "level"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "finalAttack": {
+        "11101002": {
+          "0": 30,
+          "1": 40
+        }
+      },
+      "line": 22243,
+      "desc": "[最高等级：20]\\n消耗MP，用所装备的武器给怪物以致命一击。",
+      "sequences": {
+        "hit/0": {
+          "count": 6,
+          "ms": 360
+        },
+        "hit/1": {
+          "count": 5,
+          "ms": 300
+        },
+        "effect": {
+          "count": 8,
+          "ms": 480
+        }
+      }
+    },
+    "11001003": {
+      "book": "1100.img",
+      "name": "群体攻击",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "hpCon": 16,
+        "mpCon": 14,
+        "damage": 130,
+        "range": 150,
+        "mobCount": 6
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "req",
+        "finalAttack",
+        "effect",
+        "hit",
+        "level"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "req": {
+        "11001002": 1
+      },
+      "finalAttack": {
+        "11101002": {
+          "0": 30,
+          "1": 40
+        }
+      },
+      "line": 22244,
+      "desc": "[最高等级：20]\\n消耗HP和MP，在装备的武器同时攻击周围的多个怪物。\\n必需技能：#c强力攻击等级1以上#",
+      "sequences": {
+        "effect": {
+          "count": 5,
+          "ms": 450
+        },
+        "hit/0": {
+          "count": 4,
+          "ms": 240
+        },
+        "hit/1": {
+          "count": 4,
+          "ms": 240
+        },
+        "hit/2": {
+          "count": 4,
+          "ms": 240
+        }
+      }
+    },
+    "11101004": {
+      "book": "1110.img",
+      "name": "灵魂之刃",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 25,
+        "damage": 180,
+        "mobCount": 5,
+        "range": 300
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "effect1",
+        "ball",
+        "hit",
+        "action"
+      ],
+      "sounds": [
+        "Use",
+        "Hit"
+      ],
+      "action": {
+        "0": "blade"
+      },
+      "line": 22251,
+      "desc": "[最高等级：30]\\n将肉眼看不到的灵魂形体化后攻击敌人。",
+      "sequences": {
+        "effect": {
+          "count": 12,
+          "ms": 1170
+        },
+        "effect1": {
+          "count": 2,
+          "ms": 180,
+          "z": -1
+        },
+        "ball": {
+          "count": 4,
+          "ms": 240
+        },
+        "hit/0": {
+          "count": 4,
+          "ms": null
+        }
+      }
+    },
+    "11101005": {
+      "book": "1110.img",
+      "name": "灵魂迅移",
+      "rank": 10,
+      "level": {
+        "hs": "h10",
+        "mpCon": 15
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "line": 22252,
+      "desc": "[最高等级：10]\\n借助灵魂之力在瞬间内快速移动。",
+      "sequences": {}
+    },
+    "11111001": {
+      "book": "1111.img",
+      "name": "斗气集中",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 35,
+        "damage": 120,
+        "x": 5,
+        "time": 200
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "state",
+        "effect"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "action": {
+        "0": "alert4"
+      },
+      "line": 22255,
+      "desc": "[最高等级：20]\\n可以累积斗气，每次攻击时，斗气点数上升，可以使用决定打击。斗气点数最大为5，造成伤害以斗气点数为3时为基准。",
+      "sequences": {
+        "state": {
+          "count": 6,
+          "ms": null
+        },
+        "effect": {
+          "count": 7,
+          "ms": 900
+        }
+      }
+    },
+    "11111002": {
+      "book": "1111.img",
+      "name": "恐慌",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 17,
+        "damage": 320,
+        "prop": 80,
+        "time": 7
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "finish",
+        "hit",
+        "req"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "req": {
+        "11111001": 1
+      },
+      "line": 22256,
+      "desc": "[最高等级：20]\\n向一个敌人发动攻击。但只有在装备剑，并且积累有斗气的状态下，才可以使用。\\n需要技能：#c斗气集中1级以上#",
+      "sequences": {
+        "finish/1": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/2": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/3": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/4": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/5": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/6": {
+          "count": 16,
+          "ms": 1110,
+          "z": 5
+        },
+        "finish/7": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/8": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/9": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "finish/10": {
+          "count": 14,
+          "ms": 1050,
+          "z": 5
+        },
+        "hit/0": {
+          "count": 5,
+          "ms": 300
+        },
+        "hit/1": {
+          "count": 5,
+          "ms": 300
+        }
+      }
+    },
+    "11111004": {
+      "book": "1111.img",
+      "name": "轻舞飞扬",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 30,
+        "damage": 230,
+        "lt": [
+          -150,
+          -110
+        ],
+        "rb": [
+          -10,
+          0
+        ],
+        "mobCount": 3,
+        "attackCount": 2
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "hit",
+        "action",
+        "finalAttack",
+        "invisible"
+      ],
+      "sounds": [
+        "Use",
+        "Hit"
+      ],
+      "action": {
+        "0": "brandish1",
+        "1": "brandish2"
+      },
+      "finalAttack": {
+        "11101002": {
+          "0": 30,
+          "1": 40
+        }
+      },
+      "invisible": 1,
+      "line": 22258,
+      "desc": "[最高等级：30]\\n攻击前面的多个敌人。",
+      "sequences": {
+        "effect/0": {
+          "count": 9,
+          "ms": 1080
+        },
+        "effect/1": {
+          "count": 9,
+          "ms": 1080
+        },
+        "hit/0": {
+          "count": 2,
+          "ms": 180
+        }
+      }
+    },
+    "11110005": {
+      "book": "1111.img",
+      "name": "进阶斗气",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "damage": 140,
+        "x": 10,
+        "prop": 30
+      },
+      "fields": [
+        "level",
+        "state",
+        "req",
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "invisible"
+      ],
+      "sounds": [],
+      "req": {
+        "11111001": 20
+      },
+      "invisible": 1,
+      "line": 22259,
+      "desc": "[最高等级：20]\\n最大斗气值增加为10，有一定概率增加2个斗气点数。斗气集中必须达到最高级，才可以学习此技能。\\n需要技能：#c斗气集中20级#",
+      "sequences": {
+        "state": {
+          "count": 6,
+          "ms": null
+        }
+      }
+    },
+    "11111006": {
+      "book": "1111.img",
+      "name": "灵魂突刺",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 75,
+        "lt": [
+          -250,
+          -150
+        ],
+        "rb": [
+          250,
+          30
+        ],
+        "mobCount": 8,
+        "attackCount": 4
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "hit",
+        "action"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "action": {
+        "0": "souldriver"
+      },
+      "line": 22260,
+      "desc": "[最高等级：30]\\n使灵魂的力量融入大地，攻击多个敌人4次。",
+      "sequences": {
+        "effect": {
+          "count": 21,
+          "ms": 1890
+        },
+        "hit/0": {
+          "count": 10,
+          "ms": 900,
+          "hitAfter": 270,
+          "pos": 1
+        }
+      }
+    },
+    "1111008": {
+      "book": "111.img",
+      "name": "虎咆哮",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 16,
+        "damage": 30,
+        "lt": [
+          -200,
+          -150
+        ],
+        "rb": [
+          200,
+          150
+        ],
+        "prop": 95,
+        "mobCount": 6,
+        "time": 10
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect",
+        "hit",
+        "mob"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "action": {
+        "0": "alert3"
+      },
+      "line": 21875,
+      "desc": "[最高等级：30]\\n向周边怪物发出虎吼施加伤害，同时一定几率让其昏迷。一次不能攻击6只以上。",
+      "sequences": {
+        "effect": {
+          "count": 17,
+          "ms": 1496,
+          "z": -1
+        },
+        "hit/0": {
+          "count": 2,
+          "ms": 240
+        },
+        "mob": {
+          "count": 3,
+          "ms": 300,
+          "pos": 2,
+          "repeat": 1
+        }
+      }
+    }
+  },
+  "controls": {
+    "1001004": {
+      "book": "100.img",
+      "name": "强力攻击",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 12,
+        "damage": 260
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "finalAttack",
+        "hit",
+        "effect",
+        "CharLevel"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "finalAttack": {
+        "1100002": {
+          "0": 30,
+          "1": 40
+        },
+        "1100003": {
+          "0": 31,
+          "1": 41
+        },
+        "1200002": {
+          "0": 30,
+          "1": 40
+        },
+        "1200003": {
+          "0": 32,
+          "1": 42
+        },
+        "1300002": {
+          "0": 43
+        },
+        "1300003": {
+          "0": 44
+        }
+      }
+    },
+    "1001005": {
+      "book": "100.img",
+      "name": "群体攻击",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "hpCon": 16,
+        "mpCon": 14,
+        "damage": 130,
+        "range": 150,
+        "mobCount": 6
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "req",
+        "finalAttack",
+        "effect",
+        "hit",
+        "CharLevel"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "req": {
+        "1001004": 1
+      },
+      "finalAttack": {
+        "1100002": {
+          "0": 30,
+          "1": 40
+        },
+        "1100003": {
+          "0": 31,
+          "1": 41
+        },
+        "1200002": {
+          "0": 30,
+          "1": 40
+        },
+        "1200003": {
+          "0": 32,
+          "1": 42
+        },
+        "1300002": {
+          "0": 43
+        },
+        "1300003": {
+          "0": 44
+        }
+      }
+    },
+    "1111002": {
+      "book": "111.img",
+      "name": "斗气集中",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 35,
+        "damage": 120,
+        "x": 5,
+        "time": 200
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "state",
+        "effect"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "action": {
+        "0": "alert4"
+      },
+      "stateMatches": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "1111003": {
+      "book": "111.img",
+      "name": "狂乱之剑",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 24,
+        "damage": 350,
+        "prop": 90,
+        "time": 9
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "finish",
+        "hit",
+        "req"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "req": {
+        "1111002": 1
+      }
+    },
+    "1111004": {
+      "book": "111.img",
+      "name": "狂乱之斧",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 24,
+        "damage": 350,
+        "prop": 90,
+        "time": 9
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "finish",
+        "hit",
+        "req"
+      ],
+      "sounds": [
+        "Use"
+      ],
+      "req": {
+        "1111002": 1
+      }
+    },
+    "1120003": {
+      "book": "112.img",
+      "name": "进阶斗气",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "damage": 150,
+        "x": 10,
+        "prop": 60
+      },
+      "fields": [
+        "level",
+        "state",
+        "req",
+        "invisible",
+        "icon",
+        "iconMouseOver",
+        "iconDisabled"
+      ],
+      "sounds": [],
+      "req": {
+        "1111002": 30
+      },
+      "invisible": 1,
+      "stateMatches": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "1121008": {
+      "book": "112.img",
+      "name": "轻舞飞扬",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 25,
+        "damage": 260,
+        "lt": [
+          -150,
+          -110
+        ],
+        "rb": [
+          -10,
+          0
+        ],
+        "mobCount": 3,
+        "attackCount": 2
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "hit",
+        "action",
+        "masterLevel"
+      ],
+      "sounds": [
+        "Use",
+        "Hit"
+      ],
+      "action": {
+        "0": "brandish1",
+        "1": "brandish2"
+      }
+    }
+  },
+  "weapons": {
+    "1402036": {
+      "attack": 5,
+      "attackSpeed": 6,
+      "stand": 2,
+      "walk": 1,
+      "afterImage": "swordTL",
+      "sfx": "swordL",
+      "incPAD": 105,
+      "reqLevel": 110,
+      "reqJob": 1,
+      "name": "飞龙巨剑",
+      "actions": [
+        "walk1",
+        "stand2",
+        "alert",
+        "swingT1",
+        "swingT2",
+        "swingT3",
+        "swingTF",
+        "stabO1",
+        "stabO2",
+        "stabOF",
+        "proneStab",
+        "prone",
+        "fly",
+        "jump",
+        "ladder",
+        "rope"
+      ],
+      "boxes": {
+        "swingT1": {
+          "byRect": {
+            "(-100, -95, -47, 2)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "(-110, -95, -47, 2)": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "swingT2": {
+          "byRect": {
+            "(-86, -87, -31, -8)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "(-96, -87, -31, -8)": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "swingT3": {
+          "byRect": {
+            "(-87, -83, -28, 24)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "(-92, -83, -28, 24)": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "swingTF": {
+          "byRect": {
+            "(-116, -106, -55, 10)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "(-123, -106, -55, 10)": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            3
+          ]
+        },
+        "stabO1": {
+          "byRect": {
+            "(-110, -32, -16, -10)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            1
+          ]
+        },
+        "stabO2": {
+          "byRect": {
+            "(-127, -32, -44, -10)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            1
+          ]
+        },
+        "stabOF": {
+          "byRect": {
+            "(-135, -34, -50, -6)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "proneStab": {
+          "byRect": {
+            "(-109, -17, -25, 5)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            1
+          ]
+        }
+      }
+    },
+    "1302059": {
+      "attack": 1,
+      "attackSpeed": 5,
+      "stand": 1,
+      "walk": 1,
+      "afterImage": "swordOL",
+      "sfx": "swordL",
+      "incPAD": 103,
+      "reqLevel": 110,
+      "reqJob": 1,
+      "name": "狂龙闪电剑",
+      "actions": [
+        "walk1",
+        "stand1",
+        "alert",
+        "swingO1",
+        "swingO2",
+        "swingO3",
+        "swingOF",
+        "stabO1",
+        "stabO2",
+        "stabOF",
+        "proneStab",
+        "prone",
+        "heal",
+        "fly",
+        "jump"
+      ],
+      "boxes": {
+        "swingO1": {
+          "byRect": {
+            "(-88, -62, -18, -6)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "(-90, -72, -18, -6)": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "swingO2": {
+          "byRect": {
+            "(-73, -50, 5, 17)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "(-73, -50, 5, 23)": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "swingO3": {
+          "byRect": {
+            "(-102, -50, -22, -10)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "swingOF": {
+          "byRect": {
+            "(-123, -48, 13, -1)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            3
+          ]
+        },
+        "stabO1": {
+          "byRect": {
+            "(-84, -30, -20, -15)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            1
+          ]
+        },
+        "stabO2": {
+          "byRect": {
+            "(-83, -30, -12, -16)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            1
+          ]
+        },
+        "stabOF": {
+          "byRect": {
+            "(-110, -32, -40, -11)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "(-113, -32, -40, -11)": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            2
+          ]
+        },
+        "proneStab": {
+          "byRect": {
+            "(-74, -11, -15, 1)": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          "frame": [
+            1
+          ]
+        }
+      }
+    }
+  },
+  "sounds": {
+    "11001002/Use": {
+      "sha256": "0072c005f3b010c61ffb5c60bce4d845cbc8dc1b3177eff233632c1c527364d1",
+      "durationMs": 643,
+      "firstMinus30Ms": 140,
+      "peakMs": 190,
+      "lastMinus30Ms": 540
+    },
+    "11001003/Use": {
+      "sha256": "97437e9613b347352cf224a2f8645b6b4c00ef8da94c6b8f53a7b3c09ce082a6",
+      "durationMs": 1048,
+      "firstMinus30Ms": 120,
+      "peakMs": 380,
+      "lastMinus30Ms": 860
+    },
+    "11101004/Use": {
+      "sha256": "ebb0ae0291554ac870910e41b873629e42e2ca5d742bb48c5eba8883ed623c0e",
+      "durationMs": 1783,
+      "firstMinus30Ms": 640,
+      "peakMs": 840,
+      "lastMinus30Ms": 1370
+    },
+    "11101004/Hit": {
+      "sha256": "7b29cd012ed06369d2faded62df944723cc239777769131788ad4ec31beaa1b7",
+      "durationMs": 478,
+      "firstMinus30Ms": 70,
+      "peakMs": 100,
+      "lastMinus30Ms": 380
+    },
+    "11101005/Use": {
+      "sha256": "1771478d4e6e949842b1883af19e1d3c0ad1370700b1734c137e8aaa1e462c71",
+      "durationMs": 1093,
+      "firstMinus30Ms": 70,
+      "peakMs": 350,
+      "lastMinus30Ms": 920
+    },
+    "11111001/Use": {
+      "sha256": "0a1c599916b7d5998539d731a4ef1b2fa7437b632cdfe9764c967124636a7a9c",
+      "durationMs": 420,
+      "firstMinus30Ms": 80,
+      "peakMs": 270,
+      "lastMinus30Ms": 440
+    },
+    "11111002/Use": {
+      "sha256": "54508ffb7e843e5588a3f20ba4ee5fe833006d8fa17f20f43a4bc125368a491c",
+      "durationMs": 2399,
+      "firstMinus30Ms": 90,
+      "peakMs": 530,
+      "lastMinus30Ms": 1520
+    },
+    "11111004/Use": {
+      "sha256": "7d055c50de4ef2e1c83441a03bfbfb978ac6e6a2b371afb5a2ddc2339defc8ce",
+      "durationMs": 1407,
+      "firstMinus30Ms": 80,
+      "peakMs": 160,
+      "lastMinus30Ms": 980
+    },
+    "11111004/Hit": {
+      "sha256": "1676d923e308e25d4ee6f69d521d7712553e2b895e74382bef82be93b5e99560",
+      "durationMs": 821,
+      "firstMinus30Ms": 50,
+      "peakMs": 110,
+      "lastMinus30Ms": 590
+    },
+    "11111006/Use": {
+      "sha256": "b661ec5dc8de69f927df42702b3ac37a7b19d084b3d485ef2c6a29630422edfe",
+      "durationMs": 1948,
+      "firstMinus30Ms": 100,
+      "peakMs": 680,
+      "lastMinus30Ms": 1600
+    },
+    "1111008/Use": {
+      "sha256": "9f22e7dbec0c82fc6bd7d0bf3237b5f5d9fe905f8d2e4e4cc92a749413a07526",
+      "durationMs": 2714,
+      "firstMinus30Ms": 110,
+      "peakMs": 870,
+      "lastMinus30Ms": 1730
+    },
+    "swordL/Attack": {
+      "sha256": "9adb17a6a2458a9a7deba726fa053cea946850f09e8205d9b66789f681676113",
+      "durationMs": 363,
+      "firstMinus30Ms": 120,
+      "peakMs": 180,
+      "lastMinus30Ms": 270
+    }
+  },
+  "body": {
+    "alert3": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": -500
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": -500
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 500
+      }
+    ],
+    "alert4": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": -300
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": -300
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 300
+      }
+    ],
+    "blade": [
+      {
+        "action": "swingTF",
+        "frame": 0,
+        "delay": -90,
+        "move": [
+          -1,
+          -4
+        ]
+      },
+      {
+        "action": "swingTF",
+        "frame": 1,
+        "delay": -90,
+        "move": [
+          6,
+          -13
+        ]
+      },
+      {
+        "action": "swingTF",
+        "frame": 2,
+        "delay": -90,
+        "move": [
+          11,
+          -27
+        ]
+      },
+      {
+        "action": "swingTF",
+        "frame": 2,
+        "delay": -90,
+        "move": [
+          11,
+          -32
+        ]
+      },
+      {
+        "action": "swingTF",
+        "frame": 2,
+        "delay": -90,
+        "move": [
+          11,
+          -33
+        ]
+      },
+      {
+        "action": "swingTF",
+        "frame": 2,
+        "delay": -120,
+        "move": [
+          11,
+          -34
+        ]
+      },
+      {
+        "action": "swingTF",
+        "frame": 2,
+        "delay": 60,
+        "move": [
+          11,
+          -34
+        ]
+      },
+      {
+        "action": "swingTF",
+        "frame": 3,
+        "delay": 360,
+        "move": [
+          16,
+          0
+        ]
+      }
+    ],
+    "brandish1": [
+      {
+        "action": "swingOF",
+        "frame": 0,
+        "delay": -120
+      },
+      {
+        "action": "swingOF",
+        "frame": 1,
+        "delay": -120
+      },
+      {
+        "action": "swingOF",
+        "frame": 2,
+        "delay": -120
+      },
+      {
+        "action": "swingOF",
+        "frame": 3,
+        "delay": 120
+      },
+      {
+        "action": "stabOF",
+        "frame": 0,
+        "delay": 120
+      },
+      {
+        "action": "stabOF",
+        "frame": 1,
+        "delay": 120
+      },
+      {
+        "action": "stabOF",
+        "frame": 2,
+        "delay": 120
+      }
+    ],
+    "brandish2": [
+      {
+        "action": "swingT3",
+        "frame": 0,
+        "delay": -120
+      },
+      {
+        "action": "swingT3",
+        "frame": 1,
+        "delay": -120
+      },
+      {
+        "action": "swingT3",
+        "frame": 2,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 0,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 1,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 2,
+        "delay": 120
+      },
+      {
+        "action": "swingTF",
+        "frame": 3,
+        "delay": 120
+      }
+    ],
+    "proneStab": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 400
+      }
+    ],
+    "souldriver": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": -800
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": -800
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 1
+      }
+    ],
+    "stabO1": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "stabO2": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "stabOF": [
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "swingO1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingOF": [
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 0,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "swingT1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingT2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingT3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingTF": [
+      {
+        "face": 0,
+        "delay": 200
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 200
+      }
+    ],
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ]
+  },
+  "slots": {
+    "4": "alert",
+    "5": "swingO1",
+    "6": "swingO2",
+    "7": "swingO3",
+    "8": "swingOF",
+    "9": "swingT1",
+    "10": "swingT2",
+    "11": "swingT3",
+    "12": "swingTF",
+    "16": "stabO1",
+    "17": "stabO2",
+    "18": "stabOF",
+    "24": "swingO1",
+    "25": "swingO2",
+    "26": "swingO3",
+    "28": "swingO1",
+    "29": "swingO3",
+    "30": "stabO1",
+    "32": "proneStab",
+    "47": "alert3",
+    "48": "alert4",
+    "68": "brandish1",
+    "69": "brandish2",
+    "120": "blade",
+    "121": "souldriver"
+  }
+}

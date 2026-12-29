@@ -69,5 +69,5 @@ export function controlDenial(command, canCast, {summon, dismissWhenSealed = fal
 }
 
 export function canRepeatCommand(command) {
-  return skillOperation(command) === 'attack' && command.skillId !== '4211006' && command.skillId !== '5201002';
+  return skillOperation(command) === 'attack' && command.repeatable !== false && command.skillId !== '4211006' && command.skillId !== '5201002';
 }

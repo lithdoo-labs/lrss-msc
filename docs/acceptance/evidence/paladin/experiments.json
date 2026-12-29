@@ -1,0 +1,872 @@
+{
+  "states": {
+    "equipment": [
+      {
+        "item": 1322052,
+        "permitted": [
+          1211004,
+          1211006,
+          1211008,
+          1221004
+        ]
+      },
+      {
+        "item": 1302059,
+        "permitted": [
+          1211003,
+          1211005,
+          1211007,
+          1221003
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "id": 1211004,
+        "ms": 200000,
+        "lastMs": 1,
+        "action": "alert4"
+      },
+      {
+        "id": 1211006,
+        "ms": 200000,
+        "lastMs": 1,
+        "action": "alert4"
+      },
+      {
+        "id": 1211008,
+        "ms": 200000,
+        "lastMs": 1,
+        "action": "alert4"
+      },
+      {
+        "id": 1221004,
+        "ms": 300000,
+        "lastMs": 1,
+        "action": "alert4"
+      }
+    ],
+    "expired": true
+  },
+  "hold": [
+    {
+      "ms": 0,
+      "held": true,
+      "released": true,
+      "accepted": [
+        30
+      ],
+      "paid": 1,
+      "casts": 1,
+      "phases": [
+        "prepare",
+        "keydown",
+        "keydownend"
+      ]
+    },
+    {
+      "ms": 100,
+      "held": true,
+      "released": true,
+      "accepted": [
+        100
+      ],
+      "paid": 1,
+      "casts": 1,
+      "phases": [
+        "prepare",
+        "keydown",
+        "keydownend"
+      ]
+    },
+    {
+      "ms": 1000,
+      "held": true,
+      "released": true,
+      "accepted": [
+        1000
+      ],
+      "paid": 1,
+      "casts": 1,
+      "phases": [
+        "prepare",
+        "keydown",
+        "keydownend"
+      ]
+    },
+    {
+      "ms": 2000,
+      "held": true,
+      "released": true,
+      "accepted": [
+        1000
+      ],
+      "paid": 1,
+      "casts": 1,
+      "phases": [
+        "prepare",
+        "keydown",
+        "keydownend"
+      ]
+    },
+    {
+      "ms": 10000,
+      "held": true,
+      "released": true,
+      "accepted": [
+        1000
+      ],
+      "paid": 1,
+      "casts": 1,
+      "phases": [
+        "prepare",
+        "keydown",
+        "keydownend"
+      ]
+    },
+    {
+      "ms": 300,
+      "interruption": "ladder",
+      "held": false,
+      "released": false,
+      "accepted": [],
+      "paid": 0,
+      "casts": 0,
+      "phases": [
+        "prepare",
+        "keydown"
+      ]
+    },
+    {
+      "ms": 300,
+      "interruption": "death",
+      "held": false,
+      "released": false,
+      "accepted": [],
+      "paid": 0,
+      "casts": 0,
+      "phases": [
+        "prepare",
+        "keydown"
+      ]
+    }
+  ],
+  "pulls": [
+    {
+      "facing": 1,
+      "age": 30,
+      "xs": [
+        40,
+        80,
+        110,
+        145,
+        190,
+        240,
+        340,
+        390,
+        405,
+        -90
+      ],
+      "rolls": [
+        94,
+        95,
+        0,
+        10,
+        30
+      ],
+      "feedback": [
+        [
+          1,
+          true
+        ],
+        [
+          2,
+          false
+        ],
+        [
+          3,
+          false
+        ],
+        [
+          4,
+          true
+        ],
+        [
+          5,
+          true
+        ],
+        [
+          6,
+          true
+        ]
+      ],
+      "hits": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "positions": [
+        40,
+        50,
+        110,
+        145,
+        190,
+        50,
+        50,
+        390,
+        405,
+        -90
+      ],
+      "interrupted": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "facing": 1,
+      "age": 1000,
+      "xs": [
+        40,
+        80,
+        110,
+        145,
+        190,
+        240,
+        340,
+        390,
+        405,
+        -90
+      ],
+      "rolls": [
+        94,
+        95,
+        0,
+        10,
+        30
+      ],
+      "feedback": [
+        [
+          1,
+          true
+        ],
+        [
+          2,
+          false
+        ],
+        [
+          3,
+          false
+        ],
+        [
+          4,
+          true
+        ],
+        [
+          5,
+          true
+        ],
+        [
+          6,
+          true
+        ]
+      ],
+      "hits": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "positions": [
+        40,
+        50,
+        110,
+        145,
+        190,
+        50,
+        50,
+        390,
+        405,
+        -90
+      ],
+      "interrupted": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "facing": -1,
+      "age": 30,
+      "xs": [
+        40,
+        80,
+        110,
+        145,
+        190,
+        240,
+        340,
+        390,
+        405,
+        -90
+      ],
+      "rolls": [
+        94,
+        95,
+        0,
+        10,
+        30
+      ],
+      "feedback": [
+        [
+          1,
+          true
+        ],
+        [
+          2,
+          false
+        ],
+        [
+          3,
+          false
+        ],
+        [
+          4,
+          true
+        ],
+        [
+          5,
+          true
+        ],
+        [
+          6,
+          true
+        ]
+      ],
+      "hits": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "positions": [
+        40,
+        50,
+        110,
+        145,
+        190,
+        50,
+        50,
+        390,
+        405,
+        -90
+      ],
+      "interrupted": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "facing": -1,
+      "age": 1000,
+      "xs": [
+        40,
+        80,
+        110,
+        145,
+        190,
+        240,
+        340,
+        390,
+        405,
+        -90
+      ],
+      "rolls": [
+        94,
+        95,
+        0,
+        10,
+        30
+      ],
+      "feedback": [
+        [
+          1,
+          true
+        ],
+        [
+          2,
+          false
+        ],
+        [
+          3,
+          false
+        ],
+        [
+          4,
+          true
+        ],
+        [
+          5,
+          true
+        ],
+        [
+          6,
+          true
+        ]
+      ],
+      "hits": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "positions": [
+        40,
+        50,
+        110,
+        145,
+        190,
+        50,
+        50,
+        390,
+        405,
+        -90
+      ],
+      "interrupted": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "sign": 1,
+      "d": 30,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    },
+    {
+      "sign": 1,
+      "d": 44,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    },
+    {
+      "sign": 1,
+      "d": 45,
+      "y": 0,
+      "start50": 50,
+      "openms65": null
+    },
+    {
+      "sign": 1,
+      "d": 50,
+      "y": 0,
+      "start50": 50,
+      "openms65": null
+    },
+    {
+      "sign": 1,
+      "d": 59,
+      "y": 0,
+      "start50": 50,
+      "openms65": null
+    },
+    {
+      "sign": 1,
+      "d": 60,
+      "y": 0,
+      "start50": 50,
+      "openms65": 65
+    },
+    {
+      "sign": 1,
+      "d": 85,
+      "y": 25,
+      "start50": 70,
+      "openms65": 65
+    },
+    {
+      "sign": 1,
+      "d": 85,
+      "y": 26,
+      "start50": 70,
+      "openms65": 85
+    },
+    {
+      "sign": 1,
+      "d": 140,
+      "y": 42,
+      "start50": null,
+      "openms65": 145
+    },
+    {
+      "sign": 1,
+      "d": 390,
+      "y": 0,
+      "start50": 370,
+      "openms65": 365
+    },
+    {
+      "sign": 1,
+      "d": 405,
+      "y": 0,
+      "start50": 390,
+      "openms65": 385
+    },
+    {
+      "sign": 1,
+      "d": 406,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    },
+    {
+      "sign": 1,
+      "d": -100,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    },
+    {
+      "sign": -1,
+      "d": 30,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    },
+    {
+      "sign": -1,
+      "d": 44,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    },
+    {
+      "sign": -1,
+      "d": 45,
+      "y": 0,
+      "start50": 50,
+      "openms65": null
+    },
+    {
+      "sign": -1,
+      "d": 50,
+      "y": 0,
+      "start50": 50,
+      "openms65": null
+    },
+    {
+      "sign": -1,
+      "d": 59,
+      "y": 0,
+      "start50": 50,
+      "openms65": null
+    },
+    {
+      "sign": -1,
+      "d": 60,
+      "y": 0,
+      "start50": 50,
+      "openms65": 65
+    },
+    {
+      "sign": -1,
+      "d": 85,
+      "y": 25,
+      "start50": 70,
+      "openms65": 65
+    },
+    {
+      "sign": -1,
+      "d": 85,
+      "y": 26,
+      "start50": 70,
+      "openms65": 85
+    },
+    {
+      "sign": -1,
+      "d": 140,
+      "y": 42,
+      "start50": null,
+      "openms65": 145
+    },
+    {
+      "sign": -1,
+      "d": 390,
+      "y": 0,
+      "start50": 370,
+      "openms65": 365
+    },
+    {
+      "sign": -1,
+      "d": 405,
+      "y": 0,
+      "start50": 390,
+      "openms65": 385
+    },
+    {
+      "sign": -1,
+      "d": 406,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    },
+    {
+      "sign": -1,
+      "d": -100,
+      "y": 0,
+      "start50": null,
+      "openms65": null
+    }
+  ],
+  "selection": {
+    "results": [
+      {
+        "id": 1001005,
+        "xs": [
+          110
+        ],
+        "n": 0
+      },
+      {
+        "id": 1001005,
+        "xs": [
+          50,
+          110,
+          155,
+          156
+        ],
+        "n": 3
+      },
+      {
+        "id": 1001005,
+        "xs": [
+          50,
+          75,
+          85,
+          95,
+          105,
+          115,
+          125
+        ],
+        "n": 6
+      },
+      {
+        "id": 1211002,
+        "xs": [
+          110
+        ],
+        "n": 0
+      },
+      {
+        "id": 1211002,
+        "xs": [
+          50,
+          110,
+          155,
+          156
+        ],
+        "n": 1
+      },
+      {
+        "id": 1211002,
+        "xs": [
+          50,
+          75,
+          85,
+          95,
+          105,
+          115,
+          125
+        ],
+        "n": 2
+      }
+    ],
+    "mode": [
+      {
+        "passive": 0,
+        "count": 0,
+        "cancelled": true
+      },
+      {
+        "passive": 0,
+        "count": 1,
+        "cancelled": true
+      },
+      {
+        "passive": 1,
+        "count": 0,
+        "cancelled": false
+      },
+      {
+        "passive": 1,
+        "count": 1,
+        "cancelled": false
+      },
+      {
+        "passive": 10,
+        "count": 0,
+        "cancelled": false
+      },
+      {
+        "passive": 10,
+        "count": 1,
+        "cancelled": false
+      }
+    ]
+  },
+  "stun": [
+    {
+      "roll": 89,
+      "boss": false,
+      "draws": 1,
+      "applied": true,
+      "before": true,
+      "after": false
+    },
+    {
+      "roll": 90,
+      "boss": false,
+      "draws": 1,
+      "applied": false,
+      "before": false,
+      "after": false
+    },
+    {
+      "roll": 0,
+      "boss": true,
+      "draws": 0,
+      "applied": false,
+      "before": false,
+      "after": false
+    }
+  ],
+  "elements": {
+    "rows": [
+      {
+        "charge": 1211004,
+        "elemAttr": "F0",
+        "factor": 120
+      },
+      {
+        "charge": 1211004,
+        "elemAttr": "F1",
+        "factor": 0
+      },
+      {
+        "charge": 1211004,
+        "elemAttr": "F2",
+        "factor": 60
+      },
+      {
+        "charge": 1211004,
+        "elemAttr": "F3",
+        "factor": 180
+      },
+      {
+        "charge": 1211006,
+        "elemAttr": "I0",
+        "factor": 110
+      },
+      {
+        "charge": 1211006,
+        "elemAttr": "I1",
+        "factor": 0
+      },
+      {
+        "charge": 1211006,
+        "elemAttr": "I2",
+        "factor": 55
+      },
+      {
+        "charge": 1211006,
+        "elemAttr": "I3",
+        "factor": 165
+      },
+      {
+        "charge": 1211008,
+        "elemAttr": "L0",
+        "factor": 125
+      },
+      {
+        "charge": 1211008,
+        "elemAttr": "L1",
+        "factor": 0
+      },
+      {
+        "charge": 1211008,
+        "elemAttr": "L2",
+        "factor": 62.5
+      },
+      {
+        "charge": 1211008,
+        "elemAttr": "L3",
+        "factor": 187.5
+      },
+      {
+        "charge": 1221004,
+        "elemAttr": "H0",
+        "factor": 140
+      },
+      {
+        "charge": 1221004,
+        "elemAttr": "H1",
+        "factor": 0
+      },
+      {
+        "charge": 1221004,
+        "elemAttr": "H2",
+        "factor": 70
+      },
+      {
+        "charge": 1221004,
+        "elemAttr": "H3",
+        "factor": 210
+      }
+    ],
+    "basePercent": 250
+  },
+  "baseline": {
+    "physical": [
+      1001005,
+      1001004,
+      1211002,
+      1221009
+    ],
+    "ordinaryMax200": true
+  }
+}

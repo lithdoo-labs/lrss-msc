@@ -58,10 +58,10 @@ export function admittedContactImpulse(outcome) {
   number(outcome.amount, 1, 200, true);
   requireMob(outcome.impulseRequest?.velocityY === -270
     && [-270, 270].includes(outcome.impulseRequest?.velocityX), 'invalid damage impulse request');
-  return outcome.impulseRequest;
+  return outcome.resisted ? null : outcome.impulseRequest;
 }
 
-// Only an admitted impulse detaches a rope. No extra local resistance roll.
+// Only an admitted impulse detaches a rope. Resistance was resolved once in the reducer.
 export function applyContactOutcomeToMovement(movement, outcome) {
   const request = admittedContactImpulse(outcome);
   return request ? mergeContactImpulse(movement, request) : movement;

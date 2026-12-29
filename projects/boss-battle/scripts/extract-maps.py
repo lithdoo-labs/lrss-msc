@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 
 PRODUCT = Path(__file__).resolve().parents[1]
-WZ = PRODUCT.parents[1] / "source-assets/cms079"
 sys.path.insert(0, str(PRODUCT.parent / "world-travel/scripts/wz_fsdb"))
 import convert_cms as cms
 import import_adventure_field as field
@@ -15,6 +14,7 @@ from audit_helios import require, rows, verify_inputs
 from build_helios_slice import export_life, save
 from canvas_scale import decode_scaled_canvas
 from extract_skills import fixed_source
+from extract_presets import WZ
 
 
 def export_reactor(archive, dest, mid, placement):

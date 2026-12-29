@@ -50,12 +50,11 @@ class SkillImportAcceptance(unittest.TestCase):
             self.assertEqual(snapshot(first), snapshot(second), "all output bytes, including PNGs and metadata")
             manifest = json.loads((first / "skill-import-manifest.json").read_text(encoding="utf-8"))
             self.assertEqual((manifest["effectSequences"], manifest["effectFrames"], manifest["effectResources"]), (2, 14, 14))
-            self.assertEqual((manifest["skillResources"], manifest["resources"]), (373, 387))
+            baseline = json.loads((REPO / "research/result/m8/skill-import-manifest-snatch.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest, baseline)
             self.assertEqual(manifest["contentSha256"], importer.content_digest(first))
             legacy_tables = [table for table in importer.TABLES if table not in {"[group]effect.Frame", "[resource]Effect"}]
-            baseline = json.loads((REPO / "research/result/m8/skill-import-manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(importer.content_digest(first, legacy_tables), baseline["skillContentSha256"])
-            self.assertEqual(manifest["skillContentSha256"], baseline["skillContentSha256"])
             # Original tables, metadata and PNG bytes remain exactly as published.
             published = REPO / "content/[FSDB]adventure"
             for table in legacy_tables:

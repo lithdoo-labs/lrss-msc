@@ -1,3 +1,6 @@
+import {HERO,HERO_NUMBERS,HERO_MARKERS} from '../../../../../../src/simulation/skills/hero.mjs';
+import {PALADIN,PALADIN_NUMBERS} from '../../../../../../src/simulation/skills/paladin.mjs';
+import {DAWN_NUMBERS,DAWN_MARKERS} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 /** Immutable attack content only: no RNG, target selection, state or tick processing. */
 import { isReviewedSkillPlayer,loadSkillPlayer } from "../mob/mob-skill-content.mjs";
@@ -31,9 +34,13 @@ export function withFormAttacks(base,plan) {
     skills[id] = {...base.skills[id],...attack};
   }
   // Bomb rows can overlap both the previous and the following six-hit cast.
-  const numberLimit = Math.max(skills['4211006'] ? 42 : plan.shadowPartner ? 36 : 8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
-  const hitCapacity = Math.max(plan.hitCapacity ?? 8, (skills[GRENADE]?.maxTargets ?? 0) * GRENADE_LIMIT);
-  const extended = freezeDeep({...base,skills,numberLimit,hitCapacity,basePolicy:base.policy,compatibilityStamp:plan.stamp,
+  // The live PWA builds this shared catalog once with the initial outfit, then swaps presets.
+  // Six rows of stun can overlap when the last impact leads the first by 100 ms.
+  const paladin = Boolean(skills[PALADIN.blow]);
+  const hero = Boolean(skills[HERO.coma]);
+  const numberLimit = Math.max(hero ? HERO_NUMBERS : 0,paladin ? PALADIN_NUMBERS : 0,plan.combo ? DAWN_NUMBERS : skills['4211006'] ? 42 : plan.shadowPartner ? 36 : 8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
+  const extended = freezeDeep({...base,skills,numberLimit,...((plan.combo || paladin || hero) && {markerLimit:Math.max(plan.combo ? DAWN_MARKERS : 0,hero ? HERO_MARKERS : 0,paladin ? 6 * Math.ceil((4000+100)/800) : 0)}),
+    hitCapacity:Math.max(plan.hitCapacity ?? 8,(skills[GRENADE]?.maxTargets ?? 0) * GRENADE_LIMIT,hero ? HERO_NUMBERS : 0,paladin ? PALADIN_NUMBERS+6 : 0),basePolicy:base.policy,compatibilityStamp:plan.stamp,
     policy:{...base.policy,skills:policies}});
   validated.add(extended);
   return extended;

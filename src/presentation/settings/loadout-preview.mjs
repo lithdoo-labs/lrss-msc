@@ -14,7 +14,7 @@ export const previewStyle = `
   .stage ms-avatar{left:var(--origin,50%);top:97px}
   .skills{display:grid;grid-template-columns:1fr 1fr;row-gap:12px;font-size:12px;text-align:center}
   .group{display:grid;grid-template-columns:repeat(2,1fr);row-gap:6px}
-  .group:first-child{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+  .group:first-child,.group.charged{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
   .group:last-child:not(:first-child){border-left:1px solid #364256}
   .group.armed:last-child{grid-column:1/-1;border:0;padding-inline:15%}
   .group strong{grid-column:1/-1;color:#acb9cb;font-weight:500}
@@ -24,6 +24,12 @@ export const previewStyle = `
   .skill canvas{image-rendering:pixelated;border-radius:5px}
   .skill kbd{position:absolute;top:21px;left:50%;font-size:10px;line-height:13px;padding:0 4px;
     color:#9aecda;background:#192932;border:1px solid #47625f}
+  .skills:has(.charged) .jump-hint {line-height:1.35}
+  @media(max-height:420px){
+    .skills:has(.charged){row-gap:6px}
+    .skills:has(.charged) .group,.skills:has(.charged) .skill{row-gap:3px}
+    .skills:has(.charged) .jump-hint{font-size:11px}
+  }
   @media(max-width:445px){
     .stage:has([action=stand2]){--origin:max(50%,71px)}
     .stage ms-avatar{transform:scale(.85)}
@@ -51,7 +57,7 @@ function idleAvatar(context, actor) {
   return avatar;
 }
 
-export function showLoadout(container, context, {actor, forms, skills}) {
+export function showLoadout(container, context, {actor, forms, skills, charged, enchanted}) {
   const view = document.createElement('div');
   view.className = 'preview';
   view.innerHTML = '<div class="stage"></div><div class="skills"></div>';
@@ -74,7 +80,11 @@ export function showLoadout(container, context, {actor, forms, skills}) {
       if (pending.delete(lease)) lease.release();
     }
   }
-  for (const [form, label] of Object.entries(labels)) {
+  const hero = charged && skills['1120003'];
+  if (charged || enchanted) forms = {...forms, charged:{bindings:charged ?? enchanted}};
+  const titles = enchanted ? {normal:'无附魔',charged:'附魔中'} :
+    charged ? {normal:'斗气关闭',charged:'斗气开启'} : labels;
+  for (const [form, label] of Object.entries(titles)) {
     if (!forms[form]) continue;
     const group = document.createElement('div');
     group.className = 'group ' + form;
@@ -90,11 +100,32 @@ export function showLoadout(container, context, {actor, forms, skills}) {
       item.title = key + ' · ' + name + ' Lv.' + level;
       if (next) item.title += ' → ' + next.name + ' Lv.' + next.level;
       item.innerHTML = '<canvas aria-hidden="true"></canvas><kbd>' + key + '</kbd><span></span>';
-      item.querySelector('span').textContent = name;
+      const cycle = enchanted && form==='charged' && button==='north';
+      const cancel = hero && form==='charged' && button==='north';
+      item.querySelector('span').textContent = cycle ? '切换附魔' : cancel ? '解除斗气' : name;
+      if (cancel) item.title = 'V · 解除斗气，保留稳如泰山';
+      if (cycle) item.title = 'V · 烈焰钝器 → 寒冰钝器 → 雷电之击 → 圣灵之锤 → 解除';
       group.append(item);
       drawIcon(item.querySelector('canvas'), icon);
     }
     view.querySelector('.skills').append(group);
+  }
+  if (enchanted) {
+    const hint = document.createElement('div');
+    hint.className = 'jump-hint';
+    hint.textContent = 'V 火→冰→雷→圣→解除　X 蓄力聚怪';
+    hint.title = '附魔持续到解除或驱散。按住 X 一秒后松开，最多吸引 6 只怪物。';
+    view.querySelector('.skills').append(hint);
+  } else if (charged) {
+    const hint = document.createElement('div');
+    hint.className = 'jump-hint';
+    const icon = document.createElement('canvas');
+    if (hero) {
+      hint.append(icon,'进阶斗气 · 每球 5 秒');
+      hint.title = 'V 开启斗气并关闭终极。X 消耗全部斗气，最多抵抗击退 50 秒。解除斗气后继续计时。';
+    } else hint.append(icon,'进阶斗气 · 上限 10 球。V 零球解除，有球施放恐慌后关闭');
+    drawIcon(icon,(hero || skills['11110005']).icon);
+    view.querySelector('.skills').append(hint);
   }
   const jump = skills['4111006'];
   if (jump) {

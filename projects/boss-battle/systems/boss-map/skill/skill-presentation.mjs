@@ -1,3 +1,6 @@
+import {heroHit, heroDelay} from '../../../../../src/simulation/skills/hero.mjs';
+import {DAWN,dawnDelay,dawnHitAge,dawnHit,orbitFrame} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {paladinHit,paladinDelay} from '../../../../../src/simulation/skills/paladin.mjs';
 import {PARTNER_LAYER,partnerFrame} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {throwHit, throwAnchor} from '../../../../../src/simulation/skills/throwing.mjs';
 import {SAVAGE_BLOW, lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
@@ -24,7 +27,24 @@ export function hitEffects(state, set, request, boss) {
         (mob.capabilities && !mob.body && !target.anchor)) continue;
     const impact = {id, lane:target.targetIndex, facing:request.facing, elapsedMs:0, endMs,
       target:mob.key, spawnedAt:mob.spawnedAt};
-    if (request.throwing) {
+    if (request.dawn || request.paladin || request.hero) {
+      const variant = request.hero ? heroHit(request.hero,target.targetIndex)
+        : request.paladin ? paladinHit(request.paladin,target.targetIndex)
+        : dawnHit(request.id,request.serial,target.targetIndex);
+      target.damage.forEach((amount,line)=>{
+        if (!amount || (line && request.id!==DAWN.brandish)) return;
+        // Seek into the falling sword on commitment. Never forecast an unconfirmed hit.
+        const start = request.hero ? heroDelay(target.targetIndex)
+          : request.paladin ? paladinDelay(target.targetIndex)
+          : -dawnHitAge(request.id,dawnDelay(request.id,target.targetIndex,line));
+        const track=set.tracks.find(t=>t.id===id && t.variant===variant);
+        let lane=0;
+        while (effects.some(e=>e.id===id && e.variant===variant && e.lane===lane &&
+          e.elapsedMs+start<e.endMs && e.elapsedMs+start> -track.endMs)) lane++;
+        effects.push({...impact,lane,variant,elapsedMs:-start,endMs:track.endMs,
+          anchor:{worldX:mob.worldX,worldY:mob.worldY,body:mob.body}});
+      });
+    } else if (request.throwing) {
       const baseCount = request.baseCount ?? request.lines;
       target.damage.forEach((amount,line) => {
         if (!(amount>0)) return;
@@ -62,6 +82,13 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
   const add = patch => patches.push(patch);
   tracks.forEach((track, i) => {
     const {key, data} = hosts[i];
+    if (track.id==='comboOrbit') {
+      const orb=orbitFrame(state.orbit,track.lane,movement);
+      if (!orb) return add({key,attrs:{set:{visible:'false'}}});
+      const frame=orb.book*6+orb.frame;
+      return add({key,attrs:{set:{visible:'true',facing:'left',opacity:String(orb.opacity),'scale-percent':String(Math.round(100*orb.scale)),
+        'world-x':String(orb.x),'world-y':String(orb.y),'frame-index':String(frame),'elapsed-ms':String(frame*300)}}});
+    }
     if (track.id === PARTNER_LAYER) {
       const shadow = partnerFrame(state.partner,partner,movement,bodyAttrs);
       if (!shadow) return add({key,attrs:{set:{visible:'false'}}});
@@ -77,7 +104,7 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
         'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
     }
     const area = areas.length && track.lane !== undefined && byLane.get(track.id + ':' + track.lane);
-    const status = (track.id === 'mob4211002' || track.id === 'mob5201004') && stunned?.[track.lane];
+    const status = track.branch==='mob' && stunned?.filter(m=>track.id==='mob'+(m.stunSource??'4211002'))[track.lane];
     const held = track.id === GRENADE && state.chargeStartedAt !== undefined;
     const active = held ? {facing:movement.facing,elapsedMs:(movement.simulationTimeMs-state.chargeStartedAt)%track.endMs} :
       status ? {target:status.key,spawnedAt:status.spawnedAt,facing:status.facing,
@@ -100,11 +127,11 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
       const current = mobs.get(active.target);
       const mob = active.anchor && (!current?.hp || current.retired || current.spawnedAt!==active.spawnedAt || !current.body)
         ? {...active.anchor,spawnedAt:active.spawnedAt} : current;
-      if (!mob?.body || (track.variant !== undefined && !mob.hp) || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
+      if (!mob?.body || (track.variant !== undefined && !mob.hp && !active.anchor) || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
       if (active.throwPoint) {
         ({worldX,worldY} = throwAnchor(active.throwPoint,mob.worldX,mob.worldY,mob.body));
       } else {
-        const point = impactAnchor(mob.body, area || status ? 'status' : 'hit');
+        const point = impactAnchor(mob.body, area || status || track.branch === 'catch' ? 'status' : 'hit');
         worldX = Math.round(point.x);
         worldY = Math.round(point.y);
       }

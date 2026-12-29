@@ -38,10 +38,10 @@ function validateIntersection(value, type) {
 /** Select before settlement so an encounter can arbitrate an additional area entry. */
 export function selectIncomingHit(state, input, context) {
   validateMobTargetContext(context);
-  record(input, ['tick', 'sceneEpoch', 'geometryRevision', 'player', 'candidates', 'ordinaryCandidates', 'context', 'sources'], ['releasedAreas']);
+  record(input, ['tick', 'sceneEpoch', 'geometryRevision', 'player', 'candidates', 'ordinaryCandidates', 'context', 'sources'], ['releasedAreas', 'stanceMs', 'blindSources']);
   validateMobTargetContext(input.context); requireMob(sameMobTargetContext(context, input.context), 'stale incoming target context');
   validateContactTickInput(state, { tick: input.tick, sceneEpoch: input.sceneEpoch, geometryRevision: input.geometryRevision,
-    player: input.player, candidates: input.candidates });
+    player: input.player, candidates: input.candidates, stanceMs:input.stanceMs, blindSources:input.blindSources });
   const sources = new Map(), orders = new Set(), placements = new Set();
   for (const source of list(input.sources, 128)) {
     record(source, ['instanceId', 'sourcePlacementId', 'sourceOrder', 'alive', 'issuedSerial', 'target'], ['generation']);
@@ -122,7 +122,8 @@ export function selectIncomingHit(state, input, context) {
       if (intersection) { selected = c; break; }
     }
   }
-  return { player: input.player, selected, intersection, reason, sourceKind, ordinaryIdentity, rulesVersion: INCOMING_POLICY_ID };
+  return { player: input.player, selected, intersection, reason, sourceKind, ordinaryIdentity, rulesVersion: INCOMING_POLICY_ID,
+    ...(input.stanceMs && {stanceMs:input.stanceMs}), ...(input.blindSources && {blindSources:input.blindSources}) };
 }
 
 export function stepIncomingHitTick(state, input, mistEntry) {

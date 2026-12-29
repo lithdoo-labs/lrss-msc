@@ -26,7 +26,7 @@ async function compile(root) {
 
 // Only the full hub owns a dressed brawler and form skills. Leave historical
 // fixture manifests and hosts without the settings launch parameter unchanged.
-export async function installTravelSettings(payload, root, hub, {icons, dragon, mages, bandit, lord, captain, drops}, record, worldMap) {
+export async function installTravelSettings(payload, root, hub, {icons, dragon, mages, bandit, lord, captain, dawn, paladin, hero, drops}, record, worldMap) {
   assert.equal(worldMap.plan.version, 2, 'World Travel requires destination data');
   const game = JSON.parse(payload.gameEntryText), launch = JSON.parse(payload.launchManifestText);
   game.initial.input = {...game.initial.input, settings: true};
@@ -63,15 +63,16 @@ export async function installTravelSettings(payload, root, hub, {icons, dragon, 
   assert.deepEqual(Object.keys(skills).sort(), Object.keys(config.levels).sort());
   const actor = idleActor({avatar, locomotionActions});
   const preview = {brawler: {actor, equipment: equipmentReference('brawler', avatar, {...locomotionActions, sit:'sit'}), forms: config.forms, skills},
-    'dragon-knight':dragon.preview, 'chief-bandit':bandit.preview, 'night-lord':lord.preview, ...mages.preview, captain:captain.preview};
+    'dragon-knight':dragon.preview, 'chief-bandit':bandit.preview, 'night-lord':lord.preview, ...mages.preview, captain:captain.preview,
+    'dawn-warrior':dawn.preview, paladin:paladin.preview, hero:hero.preview};
   const presets = {'dragon-knight':dragon.dragon, 'chief-bandit':bandit.preset, 'night-lord':lord.preset,
-    ...mages.presets, captain:captain.preset};
+    ...mages.presets, captain:captain.preset, 'dawn-warrior':dawn.preset, paladin:paladin.preset, hero:hero.preset};
   add(record(settings.namespace, 'preview', preview));
   add(record(worldMapNamespace, 'default', worldMap.plan));
   for (const image of worldMap.resources) add(image);
   for (const [id,preset] of Object.entries(presets)) add(record(settings.namespace, id, preset));
   const assets = new Map([...dragon.resources, ...bandit.resources, ...lord.resources, ...mages.resources,
-    ...captain.resources].map(e => [e.namespace + '/' + e.key, e]));
+    ...captain.resources, ...dawn.resources, ...paladin.resources, ...hero.resources].map(e => [e.namespace + '/' + e.key, e]));
   for (const {resource} of collectRenderResources([presets, preview])) {
     const id = resource.namespace + '/' + resource.key;
     if (!index.has(id)) add(assets.get(id));
@@ -125,7 +126,8 @@ export async function verifyTravelSettings(payload, root, worldMapSource) {
   const index = new Map(payload.content.map(e => [e.namespace + '/' + e.key, e]));
   assert.equal(index.get('resource.Presentation/' + script).body, body);
   const preview = read(index.get(settings.namespace + '/preview'));
-  assert.deepEqual(Object.keys(preview).sort(), ['blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dragon-knight', 'fire-poison', 'ice-lightning', 'night-lord']);
+  assert.deepEqual(Object.keys(preview).sort(), ['blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dawn-warrior', 'dragon-knight', 'fire-poison',
+    'hero', 'ice-lightning', 'night-lord', 'paladin']);
   const presets = Object.keys(preview).filter(id => id !== 'brawler').map(id => read(index.get(settings.namespace + '/' + id)));
   for (const dragon of presets) {
   const menu = preview[dragon.set.id];

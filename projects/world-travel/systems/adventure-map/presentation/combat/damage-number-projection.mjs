@@ -1,3 +1,4 @@
+import {dawnMaxDamage} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import { layoutDamageGlyphs } from '../../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
 import { stackedNumberY } from '../../../../../../src/presentation/projection/feedback-slots.mjs';
@@ -8,7 +9,7 @@ import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
 
 export function layoutDamageNumber(outcome, glyphPlan) {
   // World Travel retains its own damage range independently of MSC display capacity.
-  if (outcome.amount > (outcome.skillId==='4211006' ? 600 : 200)) throw new TypeError('invalid damage amount');
+  if (outcome.amount > (dawnMaxDamage[outcome.skillId] ?? (outcome.skillId==='4211006' ? 600 : 200))) throw new TypeError('invalid damage amount');
   return freezeDeep(layoutDamageGlyphs(outcome, glyphPlan));
 }
 /** Projection cache preserves each event's frozen layout; no lifetime clock here. */
@@ -29,7 +30,7 @@ export function createDamageNumberProjection(glyphPlan, {stackTargets=false, lim
       if (entry && entry.outcome !== outcome) throw new TypeError('damage event identity reused');
       entry ??= {outcome,data:layoutDamageNumber(outcome,glyphPlan)}; next.set(key,entry);
       // Pre-spaced lines must not move earlier labels when a new line appears.
-      const stack = stackTargets && !outcome.perLineSound && outcome.skillId !== SAVAGE_BLOW.id && outcome.skillId !== '4211006';
+      const stack = stackTargets && outcome.delay===undefined && !outcome.perLineSound && outcome.skillId !== SAVAGE_BLOW.id && outcome.skillId !== '4211006';
       const y = stackedNumberY(tops, stack && outcome.targetInstanceId, anchor.worldY, entry.data.bounds, ageMs);
       const attrs = validateDamageNumberAttrs({'world-x':mobDecimalAttr(anchor.worldX),'world-y':mobDecimalAttr(y),'stack-rank':'1',visible:'true','elapsed-ms':String(ageMs)});
       nodes.push(Object.freeze({key,tag:'ms-damage-number',attrs:Object.freeze(attrs),data:entry.data,children:Object.freeze([])}));

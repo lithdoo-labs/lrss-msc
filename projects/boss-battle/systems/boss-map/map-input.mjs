@@ -6,7 +6,7 @@ import {movementIntentFromHeldForState} from '../../../../src/simulation/movemen
 // single pending press per button, independent of how many render frames pass.
 export function createMapInput() {
   let held = [], jump = false, start = false, launcher = false, portal = null;
-  const presses = [];
+  const presses = [], releases = [];
   let northReleased = false, northPending = false;
   let northCancelled = false, queuedGrenade = false;
   let active = false;
@@ -32,6 +32,7 @@ export function createMapInput() {
     presses.length = 0;
     queuedGrenade = false;
     northReleased = false;
+    releases.length = 0;
     jump = start = launcher = false;
     portal = null;
   }
@@ -41,6 +42,7 @@ export function createMapInput() {
     get northReleased() { return northReleased; },
     get northPending() { return northPending; },
     get northCancelled() { return northCancelled; },
+    get releases() { return releases; },
     get jump() { return jump; },
     get start() { return start; },
     get launcher() { return launcher; },
@@ -66,14 +68,16 @@ export function createMapInput() {
     press(event, enabled, skill) {
       const {button} = event;
       active = enabled;
-      // State alone can go empty on a focus change. Only a real up edge
-      // releases a grenade, including a tap wholly between business ticks.
-      if (active && skill && northPending && event.action === 'up' && button === 'north' && session.accept(event)) {
+      if (event.repeat || !session.accept(event)) return;
+      // Losing focus clears held state without releasing the grenade.
+      if (active && skill && northPending && event.action === 'up' && button === 'north') {
         northReleased = true;
         northPending = false;
       }
-      if (event.action !== 'down' || event.repeat || !session.accept(event)) return;
       if (!active) return;
+      // A lost-focus state also clears held. Only an explicit up releases Magnet.
+      if (event.action === 'up' && skill && button === 'east' && !releases.includes(button)) releases.push(button);
+      if (event.action !== 'down') return;
       if (button === 'start') start = true;
       else if (button === 'up') portal = event;
       else if (skill && !presses.includes(button)) {

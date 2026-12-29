@@ -1,3 +1,6 @@
+import {HERO_NUMBERS} from '../../../../src/simulation/skills/hero.mjs';
+import {DAWN_NUMBERS} from '../../../../src/simulation/skills/dawn-warrior.mjs';
+import {PALADIN_NUMBERS} from '../../../../src/simulation/skills/paladin.mjs';
 export const HP_DIVISORS = [500, 250, 100, 40, 12, 3, 1];
 export const BALROG_COUNTS = [1, 2, 4, 8, 12];
 
@@ -54,7 +57,8 @@ function extraLanes(field, loadout) {
   // Up to eight grenades plus two volleys. The field accepts 42 outgoing
   // lanes and one incoming lane. displayDamage queues coincident overflow.
   const count = loadout === 'captain' ? Math.min(42,8*Math.min(6,boss.slots.length)+8)
-    : loadout === 'night-lord' ? 36 : Math.min(6,boss.slots.length)*5+12;
+    : loadout === 'hero' ? HERO_NUMBERS : loadout === 'paladin' ? PALADIN_NUMBERS
+    : loadout === 'dawn-warrior' ? DAWN_NUMBERS : loadout === 'night-lord' ? 36 : Math.min(6,boss.slots.length)*5+12;
   while (numbers.length < count) {
     const key = 'damage:' + numbers.length;
     numbers.push(key);
@@ -69,5 +73,5 @@ export function configureEncounter(field, settings) {
   if (event?.kind === 'altar') field = altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
   else if (event?.kind === 'ship-invasion') field = ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
   else if (!event) return field;
-  return ['chief-bandit','night-lord','captain'].includes(settings?.loadout) ? extraLanes(field,settings.loadout) : field;
+  return ['chief-bandit','night-lord','captain','dawn-warrior','paladin','hero'].includes(settings?.loadout) ? extraLanes(field,settings.loadout) : field;
 }

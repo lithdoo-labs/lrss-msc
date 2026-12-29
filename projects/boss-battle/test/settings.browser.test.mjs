@@ -1,3 +1,4 @@
+import {checkDawnButtons} from '../../shared/avatar-presets/dawn-browser.mjs';
 import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
@@ -137,7 +138,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }, frame, {timeout: 4000});
     assert.deepEqual(await panel.locator('.skill span').allTextContents(), names);
     assert.deepEqual(await panel.locator('.skill kbd').allTextContents(),
-      names.length === 3 ? ['LB', 'RB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
+      ['dawn-mobile.png','paladin-mobile.png','hero-mobile.png'].includes(file) ? ['LB','RB','N','E','LB','RB','N','E'] : names.length === 3 ? ['LB', 'RB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
     await page.screenshot({path: resolve(output, file)});
   };
   const brawlerRefs = () => panel.evaluate(el => {
@@ -165,7 +166,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.deepEqual(await arrow.boundingBox(), position);
     assert.ok(await brawlerRefs() > 0);
     await arrow.evaluate(button => {
-      for (let i = 0; i < 16; i++) button.click();
+      for (let i = 0; i < 22; i++) button.click();
     });
     await page.setViewportSize({width: 360, height: 640});
     await preview('stand1', brawler, 'brawler-mobile.png');
@@ -186,6 +187,15 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await arrow.click();
     await selected('船长');
     await preview('stand1', ['迷惑射击', '三连射杀', '投弹攻击', '武装', '急速射', '重量炮击'], 'captain-mobile.png');
+    await arrow.click();
+    await selected('魂骑士');
+    await preview('stand2',['群体攻击','强力攻击','斗气集中','虎咆哮','灵魂之刃','轻舞飞扬','恐慌','灵魂突刺'],'dawn-mobile.png');
+    await arrow.click();
+    await selected('圣骑士');
+    await preview('stand1',['群体攻击','强力攻击','烈焰钝器','磁石','属性攻击','连环环破','切换附魔','磁石'],'paladin-mobile.png');
+    await arrow.click();
+    await selected('英雄');
+    await preview('stand2',['群体攻击','强力攻击','斗气集中','终极斧','气绝斧','狂乱之斧','解除斗气','稳如泰山'],'hero-mobile.png');
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
     assert.equal(await brawlerRefs(), 0);
@@ -365,11 +375,34 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'dragon-knight', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 12});
-    for (const [direction, expected] of [[14, 'captain'], [14, 'chief-bandit'], [14, 'night-lord'], [14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'night-lord'], [15, 'chief-bandit'], [15, 'captain'], [15, 'dragon-knight']]) {
+    for (const [direction, expected] of [[14, 'hero'], [14, 'paladin'], [14, 'dawn-warrior'], [14, 'captain'], [14, 'chief-bandit'], [14, 'night-lord'], [14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'night-lord'], [15, 'chief-bandit'], [15, 'captain'], [15, 'dawn-warrior'], [15, 'paladin'], [15, 'hero'], [15, 'dragon-knight']]) {
       await pad(direction);
       await pad(9);
       await waitClose();
-      await pose(expected === 'dragon-knight' ? 'stand2' : 'stand1');
+      await pose(['dragon-knight','dawn-warrior','hero'].includes(expected) ? 'stand2' : 'stand1');
+      if (expected==='paladin' || expected==='hero') {
+        await page.waitForFunction(role=>[...document.querySelectorAll('ms-effect[data-render-state=ready]')]
+          .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/'+role+'/atlas/')),expected);
+        await ready('910000000');
+        await pad(9);
+        await waitOpen();
+        assert.equal(await panel.evaluate(el=>el.data.active.loadout),expected);
+        continue;
+      }
+      if (expected==='dawn-warrior') {
+        await page.waitForFunction(()=>[...document.querySelectorAll('ms-effect[data-render-state=ready]')]
+          .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/11111001/state/')));
+        await ready('910000000');
+        if (direction===14) await checkDawnButtons(page,pad,pose);
+        await pad(9);
+        await waitOpen();
+        assert.equal(await panel.evaluate(el=>el.data.active.loadout),expected);
+        continue;
+      }
+      // The two-handed presets share stand2. The old sprite can still be present during a swap.
+      if (expected==='dragon-knight') await page.waitForFunction(()=>
+        [...document.querySelectorAll('ms-effect[data-render-state=ready]')].some(
+          e=>e._data?.clip.frames[0].resource.key.startsWith('skill/1311001/')));
       // Several presets share stand1. Wait for the requested skill set as well.
       if (expected === 'captain') {
         await page.waitForFunction(() => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]

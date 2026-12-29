@@ -1,3 +1,5 @@
+import {fileURLToPath} from 'node:url';
+import {inspectStage} from '../../tools/pwa/offline-release.mjs';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
@@ -23,7 +25,17 @@ test('both release bundles match the 079 item and meso skill frames and audio ev
   const frames = (await readFile(new URL('frames.csv',evidence),'utf8')).trim().split(/\r?\n/).slice(1)
     .map(row=>row.split(',')).filter(([,path])=>path==='effect' || path.startsWith('hit/'));
   assert.equal(frames.length,8+13+9*4);
-  const travel = JSON.parse(await readFile(new URL('../../projects/world-travel/dist/adventure-island-installation-bundle.json',import.meta.url)));
+  const dist = new URL('../../projects/world-travel/dist/',import.meta.url);
+  let travel;
+  try {
+    travel = JSON.parse(await readFile(new URL('adventure-island-installation-bundle.json',dist)));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    // A staged install already contains the same records. Verify the pack and
+    // entry digests before comparing the decoded sprites and sounds below.
+    const stage = fileURLToPath(new URL('staging/adventure-island/',dist));
+    travel = (await inspectStage(stage,{materialize:true})).bundle;
+  }
   const record = namespace => JSON.parse(Buffer.from(travel.content.find(e=>e.namespace===namespace).body,'base64'));
   assert.deepEqual(record('struct.AdventureDropPlan'),{clips:market.drops.clips});
   const audio = record('struct.AdventureAudioPlan');

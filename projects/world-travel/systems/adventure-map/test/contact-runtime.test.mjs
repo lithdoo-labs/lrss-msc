@@ -93,3 +93,19 @@ test('real X empty frame rejects contact and V contact preserves the active cast
     else assert.equal(result.reason,'accepted');
   }
 });
+
+test('Hero stance cancels only the contact impulse and blind follows the selected source',()=>{
+  for (const [word,blind,resisted,amount] of [[42,false,true,42],[1851,false,false,42],[42,true,false,0]]) {
+    const {owner,args,presentation}=setup([word]);
+    presentation.stanceMs=5000;
+    if (blind) for (const mob of args.runtime.mobs) mob.combat.blindMs=9000;
+    const result=owner.step(args);
+    assert.equal(result.outcome.amount,amount);
+    assert.equal(!!result.outcome.resisted,resisted);
+    assert.equal(!!result.outcome.blinded,blind);
+    assert.equal(result.movement===args.movement,resisted || !amount);
+    assert.ok(result.state.protectionRemainingMs>0);
+    assert.equal(result.state.resultRandom.cursor,1);
+    owner.close();
+  }
+});

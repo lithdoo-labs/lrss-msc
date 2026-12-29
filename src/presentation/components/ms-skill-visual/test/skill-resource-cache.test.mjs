@@ -27,13 +27,20 @@ test('atlas slices share one decoded page, account at page size and cannot sampl
   const second={...first,sourceX:1,sourceY:1,height:2};
   const validate = frame=>validateEffectData({clip:{sourceFacing:'left',playback:{mode:'hold'},frames:[frame]}});
   validate(first); validate(second);
+  const split = {...resource('page',4,1),pageWidth:2,pageHeight:3,origin:[0,0],durationMs:50,
+    pieces:[[0,0,2,1,0,0],[0,2,1,1,3,0]]};
+  validate(split);
+  for (const pieces of [[],[[0,1,2,1,3,0]],[[0,3,1,1,0,0]],[[0,0,1,1,0]],[[0,0,1,1,0,0.5]]]) {
+    assert.throws(()=>validate({...split,pieces}));
+  }
+  assert.throws(()=>validate({...split,sourceX:0}));
   assert.throws(()=>validate({...second,sourceY:2}));
   assert.throws(()=>validate({...first,sourceX:-1}));
   assert.throws(()=>validate({...first,pageWidth:undefined}));
   const lease=cache.createLease();
-  lease.retain([first,second]);
+  lease.retain([first,second,split]);
   await lease.prepare();
-  for(const frame of [first,second]){
+  for(const frame of [first,second,split]){
     const entry=lease.acquire(frame);
     assert.equal(await entry.promise,images[0]);
     lease.unpin(entry);

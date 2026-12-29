@@ -1,5 +1,7 @@
 import {finishBody,finishDue,finishLanding} from '../../../../../src/simulation/skills/assassinate.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
+import {applyHeroRelease,cancelMagnet} from './avatar-body-action.mjs';
+import {DAWN,releaseCombo,advanceOrbit} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {endPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 /** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
 import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
@@ -21,6 +23,10 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,mapP
     return use(body,write=>{
       if(expired)write.write('morph',field);
       stunned=Boolean(prior.stun) || body.stunnedUntil > body.elapsedMs;
+      if (body.magnet) {
+        if (stunned || prior.seal || !ready || travelPending(field) || movement.mode === 'climb') cancelMagnet(body);
+        else if (intent.facing) body.activeCast.facing = intent.facing;
+      }
       const locked=body.activeCast!=null||stunned,pressed=!locked&&jump;
       const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):intent;
       const sealed = Boolean(prior.seal) || !ready || travelPending(field);
@@ -67,11 +73,28 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,mapP
       body.reuseDeadlineBySkill[cast.skillId] = cast.startedAtMs + 1770;
     }
     movement=result.movement;field=applyMovementToFieldState(field,movement);
+    const release=combatBusiness(result)?.outgoing?.released;
+    if (release?.hero) {
+      body=forkBody(body);
+      applyHeroRelease(body,release);
+    } else if (release && body.combo) {
+      const combo=releaseCombo(body.combo,release.cast,release.count);
+      body={...body,combo,orbit:advanceOrbit(body.orbit,combo,0)};
+    }
+    if (result.dispelReleased && skillPlan.hero) body={...body,stanceMs:0,finalAttack:false};
+    if (result.dispelReleased && body.enchant) body={...body,enchant:null};
+    if (body.magnet && (result.stun || result.seal || result.banish || movement.mode === 'climb')) cancelMagnet(body);
+    if (result.dispelReleased && body.combo) {
+      const pending=cast?.skillId===DAWN.panic;
+      body={...body,combo:null,...(pending && {activeCast:null}),
+        ...(pending && body.effects && {effects:body.effects.filter(e=>e.skillId!==DAWN.panic)})};
+    }
     if (result.dispelReleased && body.partner) body = {...body,partner:endPartner(body.partner)};
     if (result.dispelReleased && body.darkSightMs > 0) body = {...body,darkSightMs:0};
     if (result.dispelReleased && body.pickpocketMs > 0) body = {...body,pickpocketMs:0};
     if(result.dispelMorph){body=forkBody(body);use(body,write=>write.write('dispel',field));}
     if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body={...body,locomotionElapsedMs:0};
+    if (result.outcome?.resisted) body=forkBody(body);
     return afterTick?.(result,{body,field,movement,stunned,runtime});
   });
   return {ticket,body,field,movement,jump};

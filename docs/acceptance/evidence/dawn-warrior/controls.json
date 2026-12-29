@@ -1,0 +1,577 @@
+{
+  "baseline": {
+    "summon": {
+      "elapsedMs": 300000,
+      "travel": {
+        "id": "2121005",
+        "serial": 4
+      },
+      "battle": {
+        "id": "2121005",
+        "serial": 4
+      }
+    },
+    "travelStun": {
+      "acceptedMs": 4000,
+      "rejectedMs": 10000,
+      "reaction": "number outside contract range",
+      "snapshotField": "number outside contract range"
+    },
+    "shoutClock": {
+      "body": {
+        "durationMs": 1500
+      },
+      "atMs": 1000
+    },
+    "syntheticRelease": [
+      {
+        "action": "swingT1",
+        "scenario": "hit",
+        "initial": 1,
+        "mscTick": 460,
+        "bb": {
+          "at": 450,
+          "tick": 460,
+          "targets": 1,
+          "damage": [
+            100
+          ],
+          "stillLocked": true
+        },
+        "unlock": 800
+      },
+      {
+        "action": "swingT1",
+        "scenario": "miss",
+        "initial": 1,
+        "mscTick": 460,
+        "bb": {
+          "at": 450,
+          "tick": 460,
+          "targets": 1,
+          "damage": [
+            0
+          ],
+          "stillLocked": true
+        },
+        "unlock": 800
+      },
+      {
+        "action": "swingT1",
+        "scenario": "empty",
+        "initial": 0,
+        "mscTick": 460,
+        "bb": {
+          "at": 450,
+          "tick": 460,
+          "targets": 0,
+          "damage": [],
+          "stillLocked": true
+        },
+        "unlock": 800
+      },
+      {
+        "action": "swingT1",
+        "scenario": "lost",
+        "initial": 1,
+        "mscTick": 460,
+        "bb": {
+          "at": 450,
+          "tick": 460,
+          "targets": 0,
+          "damage": [],
+          "stillLocked": true
+        },
+        "unlock": 800
+      },
+      {
+        "action": "stabO1",
+        "scenario": "hit",
+        "initial": 1,
+        "mscTick": 360,
+        "bb": {
+          "at": 350,
+          "tick": 360,
+          "targets": 1,
+          "damage": [
+            100
+          ],
+          "stillLocked": true
+        },
+        "unlock": 800
+      },
+      {
+        "action": "stabO1",
+        "scenario": "miss",
+        "initial": 1,
+        "mscTick": 360,
+        "bb": {
+          "at": 350,
+          "tick": 360,
+          "targets": 1,
+          "damage": [
+            0
+          ],
+          "stillLocked": true
+        },
+        "unlock": 800
+      },
+      {
+        "action": "stabO1",
+        "scenario": "empty",
+        "initial": 0,
+        "mscTick": 360,
+        "bb": {
+          "at": 350,
+          "tick": 360,
+          "targets": 0,
+          "damage": [],
+          "stillLocked": true
+        },
+        "unlock": 800
+      },
+      {
+        "action": "stabO1",
+        "scenario": "lost",
+        "initial": 1,
+        "mscTick": 360,
+        "bb": {
+          "at": 350,
+          "tick": 360,
+          "targets": 0,
+          "damage": [],
+          "stillLocked": true
+        },
+        "unlock": 800
+      }
+    ],
+    "battleShout": [
+      {
+        "facing": "left",
+        "atMs": 1000,
+        "rolls": [
+          94,
+          95
+        ],
+        "controlDraws": 2,
+        "targets": [
+          {
+            "key": "pass",
+            "damage": 1
+          },
+          {
+            "key": "fail",
+            "damage": 1
+          },
+          {
+            "key": "core",
+            "damage": 1
+          },
+          {
+            "key": "fixedSummon",
+            "damage": 1
+          },
+          {
+            "key": "lethal",
+            "damage": 1
+          },
+          {
+            "key": "immune",
+            "damage": 0
+          }
+        ],
+        "stunnedUntil": 11000,
+        "numberCount": 6,
+        "laneError": "skill exceeds available damage lanes"
+      },
+      {
+        "facing": "right",
+        "atMs": 1000,
+        "rolls": [
+          94,
+          95
+        ],
+        "controlDraws": 2,
+        "targets": [
+          {
+            "key": "pass",
+            "damage": 1
+          },
+          {
+            "key": "fail",
+            "damage": 1
+          },
+          {
+            "key": "core",
+            "damage": 1
+          },
+          {
+            "key": "fixedSummon",
+            "damage": 1
+          },
+          {
+            "key": "lethal",
+            "damage": 1
+          },
+          {
+            "key": "immune",
+            "damage": 0
+          }
+        ],
+        "stunnedUntil": 11000,
+        "numberCount": 6,
+        "laneError": "skill exceeds available damage lanes"
+      }
+    ]
+  },
+  "productExpectations": {
+    "grid": [
+      {
+        "active": false,
+        "orbs": 0,
+        "commands": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "finish": null,
+        "afterNorth": {
+          "active": true,
+          "orbs": 0
+        },
+        "changesAt": "admission"
+      },
+      {
+        "active": true,
+        "orbs": 0,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "dismiss"
+        },
+        "finish": null,
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "admission"
+      },
+      {
+        "active": true,
+        "orbs": 1,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/1",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 2,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/2",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 3,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/3",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 4,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/4",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 5,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/5",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 6,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/6",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 7,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/7",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 8,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 9,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/9",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      },
+      {
+        "active": true,
+        "orbs": 10,
+        "commands": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/10",
+        "afterNorth": {
+          "active": false,
+          "orbs": 0
+        },
+        "changesAt": "release"
+      }
+    ],
+    "expectedPanic": [
+      {
+        "action": "swingT1",
+        "scenario": "hit",
+        "tick": 460,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      },
+      {
+        "action": "swingT1",
+        "scenario": "miss",
+        "tick": 460,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      },
+      {
+        "action": "swingT1",
+        "scenario": "empty",
+        "tick": 460,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      },
+      {
+        "action": "swingT1",
+        "scenario": "lost",
+        "tick": 460,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      },
+      {
+        "action": "stabO1",
+        "scenario": "hit",
+        "tick": 360,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      },
+      {
+        "action": "stabO1",
+        "scenario": "miss",
+        "tick": 360,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      },
+      {
+        "action": "stabO1",
+        "scenario": "empty",
+        "tick": 360,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      },
+      {
+        "action": "stabO1",
+        "scenario": "lost",
+        "tick": 360,
+        "before": {
+          "leftBumper": "11101004",
+          "rightBumper": "11111004",
+          "east": "11111006",
+          "north": "11111002"
+        },
+        "finish": "finish/8",
+        "after": {
+          "leftBumper": "11001003",
+          "rightBumper": "11001002",
+          "east": "1111008",
+          "north": "activate"
+        },
+        "orbs": 0
+      }
+    ]
+  }
+}

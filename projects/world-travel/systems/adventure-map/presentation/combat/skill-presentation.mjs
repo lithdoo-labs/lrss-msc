@@ -1,4 +1,7 @@
 import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
+import {HERO,heroTrack} from '../../../../../../src/simulation/skills/hero.mjs';
+import {paladinTrack, advanceMagnet} from '../../../../../../src/simulation/skills/paladin.mjs';
+import {dawnTrack,advanceOrbit} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
@@ -15,8 +18,7 @@ import { loadDamageGlyphPlan } from "./damage-glyph-plan.mjs";
 import { createBodyActionState, setBodyAction, endMorph as endBodyMorph,
   tickMorph as tickBodyMorph, applyAdmission as applyBodyAdmission,
   AVATAR_BODY_KEY, MORPH_BODY_FADE_MS, MORPH_ACTIONS, TRANSFORM_EFFECT_NAMES,
-  ATTACK_PRESENTATIONS, morphStatsFromLevelRows, locomotionActionName, clipDuration } from '../../avatar/avatar-body-action.mjs';
-import { advanceActionState } from '../../../../../../src/simulation/execution/action-state.mjs';
+  ATTACK_PRESENTATIONS, morphStatsFromLevelRows, locomotionActionName, clipDuration, advanceCastAction } from '../../avatar/avatar-body-action.mjs';
 export { SKILL_BY_BUTTON, ATTACK_PRESENTATIONS, PRESENTATION_ATTACK_SPEED, MORPH_ACTIONS,
   AVATAR_BODY_KEY, MORPH_BODY_KEY, MORPH_BODY_FADE_MS, TRANSFORM_EFFECT_NAMES,
   attackClipAtSpeed, displayedBodyAction,
@@ -100,10 +102,13 @@ export function movementEffect(state, plan, {id, facing, origin}) {
 }
 function attackStarted(state,admission,plan,player) {
   if (admission.skillId === GRENADE) return; // The keydown clip belongs to the hold only.
-  const {columns=[],tracks:layers,...primary} = plan.effects[admission.skillId];
+  const {columns=[],tracks:layers,...primary} = admission.hero?.id===HERO.final ? plan.effects.finalSwing : plan.effects[admission.skillId];
+  if (admission.empty) state.effects.push(movementEffect(state,plan,{id:'catchFail',facing:'left',
+    origin:player && {worldX:player.worldX,worldY:player.worldY-80}}));
   const {wave} = admission;
   const tracks = layers ?? (wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary]);
   for (const {particle, ...track} of tracks) {
+    if (admission.hero ? !heroTrack(track,admission.hero) : admission.paladin ? !paladinTrack(track,admission.paladin) : !dawnTrack(track,admission.dawn)) continue;
     if (track.anchor === 'snapshot') {
       track.prepare = plan.specs[admission.skillId].prepare;
       track.castOrigin = player;
@@ -126,10 +131,12 @@ export function applyAdmission(state,admission,plan,context) {
  * Advance one sample. Wall-clock delta does not move a climbing body.
  * A climb step is the movement step that actually changed world Y.
  */
-export function advancePresentation(state, { player, deltaMs = 0, climbStepMs = 0, climbing = false } = {}) {
+export function advancePresentation(state, { plan, player, deltaMs = 0, climbStepMs = 0, climbing = false } = {}) {
   const delta = Math.max(0, Math.floor(deltaMs));
   const climbStep = Math.max(0, Math.floor(climbStepMs));
   state.elapsedMs += delta;
+  if (state.stanceMs > 0) state.stanceMs=Math.max(0,state.stanceMs-delta);
+  if (state.orbit || state.combo) state.orbit=advanceOrbit(state.orbit,state.combo,delta);
   if (state.partner) state.partner = stepPartner(state.partner,delta,player,state.activeCast?.facing);
   if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
   if (state.pickpocketMs > 0) state.pickpocketMs = Math.max(0,state.pickpocketMs-delta);
@@ -149,19 +156,23 @@ export function advancePresentation(state, { player, deltaMs = 0, climbStepMs = 
     const snapshot = castSnapshot(cast.body.prepare,cast.elapsedMs,cast.elapsedMs+delta,player);
     if (snapshot?.facing) cast.facing = snapshot.facing;
   }
-  advanceActionState(state,delta,climbStep,climbing);
+  if (state.magnet) state.magnet=advanceMagnet(state.magnet,delta);
+  else {
+    const next=advanceCastAction(state,delta,climbStep,climbing,plan);
+    if (next) attackStarted(state,next,plan,player);
+  }
   return state;
 }
 
 export function nextPresentationDelay(state, locomotionClip) {
   const delays = [];
-  if (state.activeCast) {
+  if (state.activeCast && !state.magnet) {
     const remain = state.activeCast.body.durationMs - state.activeCast.elapsedMs;
     if (remain > 0) delays.push(remain);
     const {clip,elapsedMs} = bodyPose(state.activeCast);
     const frame = nextClipBoundaryMs(clip, elapsedMs);
     if (frame !== null) delays.push(frame);
-  } else if (locomotionClip) {
+  } else if (!state.magnet && locomotionClip) {
     const frame = nextClipBoundaryMs(locomotionClip, state.locomotionElapsedMs);
     if (frame !== null) delays.push(frame);
   }
@@ -244,7 +255,7 @@ export function morphRenderNode({ key, action, facing, timing, actions, sceneEpo
   });
 }
 
-export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, alpha, opacity, visible = true, presentation }) {
+export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, alpha, opacity, scale, visible = true, presentation }) {
   return Object.freeze({
     key,
     tag: "ms-effect",
@@ -256,6 +267,7 @@ export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, cl
       facing,
       "frame-index": timing["frame-index"],
       "elapsed-ms": timing["elapsed-ms"],
+      ...(scale !== undefined && {'scale-percent':String(Math.round(100*scale))}),
       ...(opacity !== undefined ? {opacity} : alpha && {opacity:String(effectOpacity(clip,alpha,Number(timing["elapsed-ms"])))})
     }),
     data: Object.freeze({ clip, ...(presentation ? { presentation } : {}) }),

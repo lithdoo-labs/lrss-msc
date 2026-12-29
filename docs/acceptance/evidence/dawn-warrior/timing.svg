@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="600" viewBox="0 0 1120 600" role="img">
+<title>双手剑速度 6 的候选出手、特效与伤害数字时序</title>
+<desc>上半图从受理起计，灵魂之刃一枚剑气抵达五个目标，轻舞飞扬按三目标分两行。下半图从 1200 毫秒开始放大，突刺首个目标的落剑在 1330 毫秒预播，四行从 1600 毫秒开始。</desc>
+<rect width="1120" height="600" rx="12" fill="#fff"/>
+<g font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="15" fill="#192f47">
+<text x="28" y="38" text-anchor="start" font-size="22" font-weight="700" fill="#192f47">双手剑速度 6   /   候选时间表</text>
+<path d="M476 32 L504 32" stroke="#dce5eb" stroke-width="8" />
+<text x="514" y="37" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">动作锁</text>
+<path d="M612 32 L640 32" stroke="#2266a5" stroke-width="8" />
+<text x="650" y="37" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">剑气飞行</text>
+<path d="M760 32 L788 32" stroke="#a94321" stroke-width="8" />
+<text x="798" y="37" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">落剑特效</text>
+<circle cx="928" cy="32" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="952" y="37" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">伤害数字</text>
+<text x="28" y="78" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">受理后 ms</text>
+<path d="M174.0 87 L174.0 297" stroke="#dce5eb" stroke-width="1" />
+<text x="174.0" y="78" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">0</text>
+<path d="M320.7 87 L320.7 297" stroke="#dce5eb" stroke-width="1" />
+<text x="320.7" y="78" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">200</text>
+<path d="M467.3 87 L467.3 297" stroke="#dce5eb" stroke-width="1" />
+<text x="467.3" y="78" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">400</text>
+<path d="M614.0 87 L614.0 297" stroke="#dce5eb" stroke-width="1" />
+<text x="614.0" y="78" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">600</text>
+<path d="M760.7 87 L760.7 297" stroke="#dce5eb" stroke-width="1" />
+<text x="760.7" y="78" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">800</text>
+<path d="M907.3 87 L907.3 297" stroke="#dce5eb" stroke-width="1" />
+<text x="907.3" y="78" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">1000</text>
+<path d="M1054.0 87 L1054.0 297" stroke="#dce5eb" stroke-width="1" />
+<text x="1054.0" y="78" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">1200</text>
+<path d="M174.0 126 L900.0 126" stroke="#dce5eb" stroke-width="12" />
+<path d="M592.0 117 L592.0 135" stroke="#192f47" stroke-width="2" />
+<path d="M174.0 184 L790.0 184" stroke="#dce5eb" stroke-width="12" />
+<path d="M350.0 175 L350.0 193" stroke="#192f47" stroke-width="2" />
+<path d="M174.0 231 L790.0 231" stroke="#dce5eb" stroke-width="12" />
+<path d="M350.0 222 L350.0 240" stroke="#192f47" stroke-width="2" />
+<path d="M174.0 278 L790.0 278" stroke="#dce5eb" stroke-width="12" />
+<path d="M350.0 269 L350.0 287" stroke="#192f47" stroke-width="2" />
+<text x="28" y="131" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">灵魂之刃</text>
+<path d="M592.0 126 L845.0 126" stroke="#2266a5" stroke-width="6" />
+<text x="584.0" y="110" text-anchor="end" font-size="14" font-weight="400" fill="#2266a5">570 发射</text>
+<text x="855.0" y="131" text-anchor="start" font-size="14" font-weight="400" fill="#2266a5">915 消失</text>
+<circle cx="614.0" cy="126" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="614.0" y="113" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">600</text>
+<circle cx="658.0" cy="126" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="658.0" y="113" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">660</text>
+<circle cx="702.0" cy="126" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="702.0" y="113" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">720</text>
+<circle cx="768.0" cy="126" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="768.0" y="113" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">810</text>
+<circle cx="834.0" cy="126" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="834.0" y="113" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">900</text>
+<text x="342.0" y="171" text-anchor="end" font-size="14" font-weight="400" fill="#192f47">240 出手</text>
+<text x="28" y="189" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">轻舞飞扬   第 1 名</text>
+<circle cx="408.7" cy="184" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="408.7" y="171" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">320</text>
+<circle cx="672.7" cy="184" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="672.7" y="171" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">680</text>
+<text x="28" y="236" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">轻舞飞扬   第 2 名</text>
+<circle cx="460.0" cy="231" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="460.0" y="218" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">390</text>
+<circle cx="724.0" cy="231" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="724.0" y="218" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">750</text>
+<text x="28" y="283" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">轻舞飞扬   第 3 名</text>
+<circle cx="511.3" cy="278" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="511.3" y="265" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">460</text>
+<circle cx="775.3" cy="278" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="775.3" y="265" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">820</text>
+<path d="M28 318 L1092 318" stroke="#dce5eb" stroke-width="1" />
+<text x="28" y="354" text-anchor="start" font-size="20" font-weight="700" fill="#192f47">灵魂突刺   /   仅展示 1200 ms 以后</text>
+<text x="1092" y="354" text-anchor="end" font-size="15" font-weight="400" fill="#192f47">1600 ms 出手，1601 ms 动作结束</text>
+<path d="M174.0 397 L174.0 557" stroke="#dce5eb" stroke-width="1" />
+<text x="174.0" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">1200</text>
+<path d="M299.7 397 L299.7 557" stroke="#dce5eb" stroke-width="1" />
+<text x="299.7" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">1400</text>
+<path d="M425.4 397 L425.4 557" stroke="#dce5eb" stroke-width="1" />
+<text x="425.4" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">1600</text>
+<path d="M551.1 397 L551.1 557" stroke="#dce5eb" stroke-width="1" />
+<text x="551.1" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">1800</text>
+<path d="M676.9 397 L676.9 557" stroke="#dce5eb" stroke-width="1" />
+<text x="676.9" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">2000</text>
+<path d="M802.6 397 L802.6 557" stroke="#dce5eb" stroke-width="1" />
+<text x="802.6" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">2200</text>
+<path d="M928.3 397 L928.3 557" stroke="#dce5eb" stroke-width="1" />
+<text x="928.3" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">2400</text>
+<path d="M1054.0 397 L1054.0 557" stroke="#dce5eb" stroke-width="1" />
+<text x="1054.0" y="388" text-anchor="middle" font-size="14" font-weight="400" fill="#192f47">2600</text>
+<text x="28" y="388" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">受理后 ms</text>
+<path d="M425.4 397 L425.4 557" stroke="#dce5eb" stroke-width="3" />
+<text x="28" y="436" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">第 1 名</text>
+<path d="M255.7 431 L821.4 431" stroke="#a94321" stroke-width="5" />
+<text x="255.7" y="418" text-anchor="middle" font-size="14" font-weight="400" fill="#a94321">1330</text>
+<circle cx="425.4" cy="431" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="425.4" y="418" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1600</text>
+<circle cx="500.9" cy="431" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="500.9" y="418" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1720</text>
+<circle cx="576.3" cy="431" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="576.3" y="418" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1840</text>
+<circle cx="651.7" cy="431" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="651.7" y="418" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1960</text>
+<text x="28" y="491" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">第 2 名</text>
+<path d="M299.7 486 L865.4 486" stroke="#a94321" stroke-width="5" />
+<text x="299.7" y="473" text-anchor="middle" font-size="14" font-weight="400" fill="#a94321">1400</text>
+<circle cx="469.4" cy="486" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="469.4" y="473" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1670</text>
+<circle cx="544.9" cy="486" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="544.9" y="473" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1790</text>
+<circle cx="620.3" cy="486" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="620.3" y="473" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1910</text>
+<circle cx="695.7" cy="486" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="695.7" y="473" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">2030</text>
+<text x="28" y="546" text-anchor="start" font-size="15" font-weight="400" fill="#192f47">第 5 至 8 名</text>
+<path d="M431.7 541 L997.4 541" stroke="#a94321" stroke-width="5" />
+<text x="431.7" y="528" text-anchor="middle" font-size="14" font-weight="400" fill="#a94321">1610</text>
+<circle cx="601.4" cy="541" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="601.4" y="528" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">1880</text>
+<circle cx="676.9" cy="541" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="676.9" y="528" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">2000</text>
+<circle cx="752.3" cy="541" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="752.3" y="528" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">2120</text>
+<circle cx="827.7" cy="541" r="6" fill="#006b60" stroke="#fff" stroke-width="2"/>
+<text x="827.7" y="528" text-anchor="middle" font-size="14" font-weight="400" fill="#006b60">2240</text>
+<text x="28" y="584" text-anchor="start" font-size="14" font-weight="400" fill="#192f47">各技能单独起算。落剑提前 270 ms 的样例假定第一行正伤。数值为推算，尚待同版录像验证。</text>
+</g>
+</svg>

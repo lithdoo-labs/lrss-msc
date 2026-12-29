@@ -21,7 +21,7 @@ export function avatarExecutionWrites(presentation,plan) {
       }
       if (current.flashJump) presentation.effects.push(movementEffect(presentation,plan,current.flashJump));
       const climbing=current.mode==='climb'&&presentation.activeCast==null;
-      return advancePresentation(presentation,{player:current,deltaMs:BUSINESS_TICK_MS,climbing,
+      return advancePresentation(presentation,{plan,player:current,deltaMs:BUSINESS_TICK_MS,climbing,
         ...(climbing?{climbStepMs:previous.mode==='climb'&&current.worldY!==previous.worldY?BUSINESS_TICK_MS:0}:{})});
     },
     morph:field=>tickMorph(presentation,BUSINESS_TICK_MS,bodyInput(field)),

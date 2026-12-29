@@ -17,6 +17,20 @@ export interface RegistryOptions {capabilities?:readonly string[];dependency?:(i
 export interface PlayerSkill extends Definition {readonly action:string;readonly form?:string;readonly rank?:number;readonly nodes:readonly {atMs:number;operation:string}[];readonly requires?:readonly string[];readonly dependencies?:readonly string[]}
 export interface PlayerSkillSetDefinition extends Definition {
   readonly revealAttackId?:string;
+  readonly hero?:{
+    readonly combo:NonNullable<PlayerSkillSetDefinition['combo']>;
+    readonly final:{readonly id:string;readonly action:string;readonly rank:number;readonly body:{readonly durationMs:number};
+      readonly level:{readonly prop:number};readonly variants:readonly {readonly action:string;readonly durationMs:number}[]};
+    readonly stance:{readonly id:string;readonly action:string;readonly rank:number;readonly body:{readonly durationMs:number};
+      readonly level:{readonly prop:number}};
+  };
+  readonly enchant?:{
+    readonly charges:Readonly<Record<string,{readonly id:string;readonly action:string;readonly rank:number;readonly body:{readonly durationMs:number}}>>;
+    readonly advanced:{readonly id:string;readonly rank:number;readonly level:{readonly x:number}};
+    readonly magnet:{readonly id:string;readonly action:string;readonly rank:number;readonly level:{readonly range:number;readonly mobCount:number;readonly prop:number}};
+  };
+  readonly combo?:{readonly id:string;readonly action:string;readonly rank:number;readonly body:{readonly durationMs:number};
+    readonly advanced:{readonly id:string;readonly rank:number;readonly level:{readonly x:number;readonly prop:number}}};
   readonly darkSight?:{readonly id:string;readonly action:string;readonly rank:number;readonly durationMs:number;readonly body:{readonly durationMs:number};readonly effectEndMs:number};
   readonly attacks:readonly (AvatarSetReference & {readonly form:string})[];
   readonly forms:Readonly<Record<string,{
@@ -30,14 +44,15 @@ export interface PlayerSkillSetContext {
   readonly actionsByForm:Readonly<Record<string,readonly string[]>>;
 }
 export type PlayerSkillCommand =
-  | {readonly kind:'attack';readonly skillId:string;readonly definition:PlayerSkill}
+  | {readonly kind:'attack';readonly skillId:string;readonly definition:PlayerSkill;readonly repeatable?:boolean}
+  | {readonly kind:'combo'|'endCombo'|'heroCombo'|'heroStance'|'heroFinal'|'enchant'|'endEnchant'|'magnet';readonly skillId:string;readonly repeatable:false}
   | {readonly kind:'enter';readonly skillId:string;readonly target:string}
   | {readonly kind:'cancel';readonly skillId:string}
   | {readonly kind:'darkSight';readonly skillId:string;readonly revealAttack?:PlayerSkill}
   | {readonly kind:'blocked'};
 export interface BoundPlayerSkillSet extends Definition {
   formForMorph(morphId:string):string|undefined;
-  command(form:string,button:string):PlayerSkillCommand|null;
+  command(form:string,button:string,status?:{readonly orbs:number}|string|null):PlayerSkillCommand|null;
 }
 export interface MobSkill extends Definition {readonly family:string;readonly events:readonly {atMs:number;operation:string}[];readonly requires?:readonly string[];readonly dependencies?:readonly string[]}
 export declare class PlayerSkillRegistry {
