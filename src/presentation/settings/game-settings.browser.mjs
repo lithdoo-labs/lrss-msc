@@ -99,13 +99,20 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       this.context.emitCustomEvent('settings.loaded', {values}, routing);
     }
     disconnectedCallback() { clearTimeout(this.timer); this.icon?.release(); this.icon = null; }
-    async showBuff({seconds,step,icon}) {
+    async showBuff({seconds,step,icon,partner}) {
       const box = this.shadowRoot.querySelector('.buff');
       box.hidden = !seconds;
       if (!seconds) return;
-      box.setAttribute('aria-label','敛财术 剩余' + seconds + '秒');
+      box.setAttribute('aria-label',(partner ? '影分身' : '敛财术') + ' 剩余' + seconds + '秒');
       box.querySelector('span').textContent = seconds;
       box.style.setProperty('--elapsed',(15-step)*100/16 + '%');
+      if (this.iconKey !== icon.resource.key) {
+        this.icon?.release();
+        this.icon = null;
+        this.drawn = false;
+        this.iconKey = icon.resource.key;
+        box.querySelector('canvas').getContext('2d').clearRect(0,0,32,32);
+      }
       if (this.icon || this.drawn) return;
       const {width,height,resource} = icon;
       const lease = this.icon = getRenderResourceService(this.context.resources).acquire(resource,

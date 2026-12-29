@@ -49,6 +49,14 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
     if (starts?.length) commitStarts(state,field.boss,starts,player);
   }
   controller.afterStep?.(field.boss, state);
+  // Freeze each delayed line where its original receiver is when the line opens.
+  state.numbers.forEach((row,index)=>{
+    if (!row?.follow || row.at !== state.time) return;
+    const {follow} = row;
+    const mob = state.mobs.find(m=>m.key===follow.key && m.spawnedAt===follow.spawnedAt);
+    if (mob?.hp && !mob.retired && !mob.hidden) state.numbers[index] = {...row,
+      x:row.x+(mob.worldX-follow.x),y:row.y+(mob.worldY-follow.y)};
+  });
   return state;
 }
 

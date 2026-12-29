@@ -7,7 +7,7 @@ import {equipmentReference, sourceRoot} from './content.mjs';
 import {buildSkillContent, resourceEntry} from './skill-content.mjs';
 import {extractSkills, verifySkills} from './skill-input.mjs';
 import {compileSkills} from './skill-plan.mjs';
-import {buildChiefBandit} from './chief-bandit.mjs';
+import {buildChiefBandit, buildNightLord} from './chief-bandit.mjs';
 import {buildMages} from './mages.mjs';
 import {compileBrawler} from './brawler.mjs';
 
@@ -97,9 +97,17 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
   const bandit = await buildChiefBandit({root, parserRoot, player});
   preview['chief-bandit'] = bandit.preview;
   resources.push(...bandit.resources);
+  const lord = await buildNightLord({root, parserRoot, player});
+  preview['night-lord'] = lord.preview;
+  const shared = new Map(bandit.resources.map(r => [r.namespace + '/' + r.key,r]));
+  for (const entry of lord.resources) {
+    const existing = shared.get(entry.namespace + '/' + entry.key);
+    if (existing) assert.equal(entry.body,existing.body,'Conflicting thief resource ' + entry.key);
+    else resources.push(entry);
+  }
   Object.assign(preview, mages.preview);
   resources.push(...mages.resources);
-  const presets = {'dragon-knight': dragon, brawler, 'chief-bandit':bandit.preset, ...mages.presets};
+  const presets = {'dragon-knight': dragon, brawler, 'chief-bandit':bandit.preset, 'night-lord':lord.preset, ...mages.presets};
   for (const [id, {equipment, set}] of Object.entries(presets)) {
     const item = preview[id];
     item.equipment = equipment;

@@ -123,11 +123,18 @@ export function validateEffectData(data) {
   if (!data.clip || Object.keys(data).some((key) => key !== "clip" && key !== "presentation")) fail("ms-effect data must contain clip and optional presentation");
   if (data.presentation !== undefined) {
     const binding = data.presentation;
-    if (!binding || Object.keys(binding).sort().join() !== "effectKey,sceneEpoch"
+    const keys = binding?.notifyReady === false ? "effectKey,notifyReady,sceneEpoch" : "effectKey,sceneEpoch";
+    if (!binding || Object.keys(binding).sort().join() !== keys
       || typeof binding.effectKey !== "string" || !binding.effectKey
       || !Number.isSafeInteger(binding.sceneEpoch) || binding.sceneEpoch < 0) fail("ms-effect presentation is invalid");
   }
   clip(data.clip, "clip", true);
+  if (data.clip.rotatePeriod !== undefined) {
+    integer(data.clip.rotatePeriod, "clip.rotatePeriod", 1, SKILL_VISUAL_LIMITS.maxDurationMs);
+    const [f] = data.clip.frames;
+    if (data.clip.frames.length !== 1 || f.width !== f.origin[0]*2 || f.height !== f.origin[1]*2)
+      fail("rotation requires one centered frame");
+  }
   if (data.clip.particles !== undefined) particleBounds(data.clip);
   if (data.clip.fixedSurface !== undefined) {
     const {frames, particles, fixedSurface} = data.clip;

@@ -37,9 +37,9 @@ function play(targetKey, clip, serial, volume = 1) {
   return playCue({targetKey, clip, volume, eventId: targetKey + ':' + clip + ':' + serial});
 }
 
-export function skillSound(field, skills, id = skills.activeCast.skill.id) {
+export function skillSound(field, skills, id = skills.activeCast.skill.id, serial) {
   const movement = id === field.skillSet?.teleport?.id || id === field.skillSet?.flashJump?.id;
-  return play(skillKey(field), id, skills.activeCast || movement ? skills.serial : skills.bodySerial);
+  return play(skillKey(field), id, serial ?? (skills.activeCast || movement ? skills.serial : skills.bodySerial));
 }
 
 export function dropSound(field, event, listener) {
@@ -60,19 +60,27 @@ export function attackSounds(events, before, boss, listener, plan) {
 }
 
 // The number carries its own deadline and identity even after a lethal hit.
-export function lineHitSounds(events, boss, field) {
+export function lineHitSounds(events, boss, field, listener) {
   for (const row of boss.numbers) {
-    if (!row?.hitSkill || row.at !== boss.time) continue;
+    if (row?.at !== boss.time) continue;
+    if (row.damageTarget) {
+      const target = row.damageTarget;
+      const mob = boss.mobs.find(m=>m.key===target.key && m.spawnedAt===target.spawnedAt);
+      if (mob?.hp && !mob.retired && field.boss.templates[mob.templateId].sounds.Damage)
+        events.push(play(mobKey(mob),'Damage',row.data.presentation.eventId,combatGain(mob,listener)));
+      continue;
+    }
+    if (!row.hitSkill) continue;
     const clip = 'hit' + row.hitSkill;
     if (field.skillSet?.sounds?.[clip]) events.push(play(skillKey(field), clip, row.data.presentation.eventId));
   }
 }
 
 export function damageSounds(events, boss, request, listener, plan, field) {
-  const savage = request.id === SAVAGE_BLOW.id;
+  const savage = request.id === SAVAGE_BLOW.id || (request.throwing && request.lines>1);
   const serial = impactBatch(request.serial, request.nodeIndex ?? 0);
   const hit = 'hit' + request.id;
-  if (!savage && request.id !== '4211006' && field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit))
+  if (!savage && !request.melee && request.id !== '4211006' && field?.skillSet.sounds?.[hit] && request.targets.some(t => t.hit))
     events.push(play(skillKey(field), hit, serial));
   // One cue per target, independent of the number of displayed lines or the knockback threshold.
   for (const target of request.targets) {

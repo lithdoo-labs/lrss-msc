@@ -281,7 +281,7 @@ class RenderResourceService {
       entry.ready.catch(() => {});
     } else {
       this.hits++;
-      if (options.priority) {
+      if (options.priority && !entry.settled) {
         entry.priority = true;
         prioritizeResourceRead(this.client, resource);
       }
@@ -331,7 +331,10 @@ class RenderResourceService {
       this._reserve(bytes);
       entry.bytes = bytes;
       this.bytes += bytes;
-      await this._slot(entry);
+      // Take a free decoder directly. Contended jobs keep the priority queue
+      // and its abort handler, including simultaneous map and attack reads.
+      if (!this.queue.length && this.active < this.config.decodeConcurrency) this.active++;
+      else await this._slot(entry);
       let bitmap;
       try {
         if (signal.aborted) throw renderResourceAborted();
@@ -341,7 +344,7 @@ class RenderResourceService {
         // Several targets can display the same hit PNG in one frame. Share its
         // decoded source without merging their ranks, positions or opacity.
         const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 ||
-          namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+          namespace === "resource.Skill" && (entry.resource.key === "drop/items" || entry.resource.key.includes("/hit/"));
         const shared = shareable && mime === "image/png" &&
           bytes <= 512 * 1024 && typeof Image !== "undefined" &&
           typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
@@ -493,6 +496,7 @@ function releaseSharedBitmap(bitmap) {
 
 /** Resource dependencies from existing validated component input, never from DOM attributes. */
 const renderDependencyCache = new WeakMap();
+const atlasDependencyCache = new WeakMap();
 function collectRenderResources(data) {
   if (!data || typeof data !== "object") return [];
   const cached = renderDependencyCache.get(data);
@@ -506,12 +510,30 @@ function collectRenderResources(data) {
         resource: ref, width: value.pageWidth ?? value.width, height: value.pageHeight ?? value.height,
       });
     }
-    for (const [key, child] of Object.entries(value)) if (key !== "resource") visit(child);
+    for (const key of Object.keys(value)) if (key !== "resource") visit(value[key]);
   };
   visit(data);
   const result = [...resources.values()];
+  // Projector payloads already own immutable refs. Freeze only our wrappers,
+  // never a caller's mutable declarations or their resource references.
+  if (Object.isFrozen(data) && result.every(d => Object.isFrozen(d.resource))) {
+    for (const declared of result) Object.freeze(declared);
+    Object.freeze(result);
+  }
   renderDependencyCache.set(data, result);
   return result;
+}
+
+function collectAtlasResources(data) {
+  const pages = collectRenderResources(data);
+  const cached = atlasDependencyCache.get(pages);
+  if (cached) return cached;
+  const extents = pages.map(d => ({...d, exactSize:false, minSize:true}));
+  if (Object.isFrozen(pages)) {
+    for (const extent of extents) Object.freeze(extent);
+    atlasDependencyCache.set(pages, Object.freeze(extents));
+  }
+  return extents;
 }
 
 /** Called before any scene-owned read/paint, including nodes added during error. */
@@ -541,7 +563,8 @@ function preflightRenderResources(declarations, maxBytes) {
     if (prior.exact && (prior.width > prior.exact.width || prior.height > prior.exact.height)) throw new TypeError("scene image does not cover declared extent");
     physical.set(key, prior);
   }
-  const bytes = [...physical.values()].reduce((sum, d) => sum + d.width * d.height * 4, 0);
+  let bytes = 0;
+  for (const d of physical.values()) bytes += d.width * d.height * 4;
   if (!Number.isSafeInteger(bytes) || bytes > maxBytes) throw new RangeError("RESOURCE_LIMIT scene image lower bound exceeds decoded budget");
   return { images: physical.size, bytes };
 }
@@ -902,8 +925,8 @@ function mobSurfaces(actions) {
 }
 
 // Keep one image element per instance and reuse its decoded source across
-// instances. The canvas remains available for small frames and atlas crops.
-function showSpriteImage(canvas, bitmap, mirror, left, top) {
+// instances. A crop clips the original pixels before any facing transform.
+function showSpriteImage(canvas, bitmap, mirror, left, top, crop) {
   if (!bitmap?.src) {
     if (canvas._spriteImage) {
       canvas._spriteImage.remove();
@@ -921,6 +944,15 @@ function showSpriteImage(canvas, bitmap, mirror, left, top) {
     canvas.style.visibility = "hidden";
   }
   if (image.src !== bitmap.src) image.src = bitmap.src;
+  if (crop) {
+    image.style.objectFit = "none";
+    image.style.objectPosition = -(crop.sourceX ?? 0) + "px " + -(crop.sourceY ?? 0) + "px";
+    image.style.width = crop.width + "px";
+    image.style.height = crop.height + "px";
+  } else if (image.style.objectFit) {
+    image.style.objectFit = image.style.objectPosition = "";
+    image.style.width = image.style.height = "";
+  }
   image.style.left = left + "px";
   image.style.top = top + "px";
   image.style.transform = mirror ? "scaleX(-1)" : "";
@@ -1775,11 +1807,18 @@ function validateEffectData(data) {
   if (!data.clip || Object.keys(data).some((key) => key !== "clip" && key !== "presentation")) fail("ms-effect data must contain clip and optional presentation");
   if (data.presentation !== undefined) {
     const binding = data.presentation;
-    if (!binding || Object.keys(binding).sort().join() !== "effectKey,sceneEpoch"
+    const keys = binding?.notifyReady === false ? "effectKey,notifyReady,sceneEpoch" : "effectKey,sceneEpoch";
+    if (!binding || Object.keys(binding).sort().join() !== keys
       || typeof binding.effectKey !== "string" || !binding.effectKey
       || !Number.isSafeInteger(binding.sceneEpoch) || binding.sceneEpoch < 0) fail("ms-effect presentation is invalid");
   }
   clip(data.clip, "clip", true);
+  if (data.clip.rotatePeriod !== undefined) {
+    integer(data.clip.rotatePeriod, "clip.rotatePeriod", 1, SKILL_VISUAL_LIMITS.maxDurationMs);
+    const [f] = data.clip.frames;
+    if (data.clip.frames.length !== 1 || f.width !== f.origin[0]*2 || f.height !== f.origin[1]*2)
+      fail("rotation requires one centered frame");
+  }
   if (data.clip.particles !== undefined) particleBounds(data.clip);
   if (data.clip.fixedSurface !== undefined) {
     const {frames, particles, fixedSurface} = data.clip;
@@ -1953,7 +1992,7 @@ function validateSkillResources(data) {
 class SkillResourceCache {
   constructor(client, { decodeBitmap = (blob) => createImageBitmap(blob) } = {}) {
     this.leases = new Set();
-    this.damageManifest = null;
+    this.manifestIndex = null;
     this.service = getRenderResourceService(client);
     this.priorities = new Map();
     this.owner = new DecodedResourceOwner({
@@ -1991,21 +2030,19 @@ class SkillResourceCache {
     return all;
   }
 
-  // When a prepared manifest owns both the old and new pages, a transient
-  // sprite cannot change the union, its byte budget or the decode owner's pins.
-  // Always use the full transaction for concurrent map manifests.
+  // A transient sprite cannot change the budget or owner pins if other live
+  // leases still cover both sides of the change. Never pool handoff epochs.
   _coveredByManifest(lease, next) {
     if (lease.manifest) return false;
-    let manifest;
-    for (const candidate of this.leases) {
-      if (!candidate.manifest) continue;
-      if (manifest) return false;
-      manifest = candidate;
-    }
-    if (!manifest || (manifest.mapId !== undefined && manifest.epoch !== lease.epoch)) return false;
+    const {manifests, declared} = this._manifestIndex();
+    if (!manifests.length || manifests.some(m => m.mapId !== undefined &&
+      (manifests.length !== 1 || m.epoch !== lease.epoch))) return false;
     const covers = frames => {
       for (const [key, frame] of frames) {
-        const page = manifest.frames.get(key);
+        const page = declared.get(key);
+        // Drops share one atlas outside the preload manifests. The first
+        // user and the last release must still run the full transaction.
+        if (!page && frames.size === 1) return this._sharedPage(lease, key, frame);
         if (!page || page.width !== frame.width || page.height !== frame.height) return false;
       }
       return true;
@@ -2013,14 +2050,24 @@ class SkillResourceCache {
     return covers(lease.frames) && (!next || covers(next));
   }
 
-  // Transient sprites cannot change the declared glyphs. Map handoffs can.
-  _damageManifest() {
-    if (!this.damageManifest) {
+  _sharedPage(lease, key, frame) {
+    for (const other of this.leases) {
+      if (other === lease || other.closed || other.manifest || other.epoch !== lease.epoch) continue;
+      const page = other.frames.get(key);
+      if (page) return page.width === frame.width && page.height === frame.height;
+    }
+    return false;
+  }
+
+  // Only successfully admitted manifests declare pages and damage glyphs.
+  // Transient leases never extend the set of allowed glyphs.
+  _manifestIndex() {
+    if (!this.manifestIndex) {
       const manifests = [...this.leases].filter(l => l.manifest && !l.closed);
       const declared = manifests.length === 1 ? manifests[0].frames : new Map(manifests.flatMap(l => [...l.frames]));
-      this.damageManifest = {declared, complete: new Set()};
+      this.manifestIndex = {manifests, declared, complete: new Set()};
     }
-    return this.damageManifest;
+    return this.manifestIndex;
   }
 
   createLease({ manifest = false } = {}) {
@@ -2032,14 +2079,14 @@ class SkillResourceCache {
         const next = validateSkillResources({ resources: frames.map(skillImage) });
         const retained = cache._coveredByManifest(this, next) ? null : cache._retained(this, next);
         this.frames = next;
-        if (manifest) cache.damageManifest = null;
+        if (manifest) cache.manifestIndex = null;
         this.generation += 1;
         if (retained) cache.owner.retain(new Set(retained.keys()));
       },
       assertDamageManifest(glyphs) {
         const family = damageGlyphFamily(glyphs[0]?.resource);
         if (glyphs.some(g => damageGlyphFamily(g.resource) !== family)) throw new TypeError('mixed damage glyph families');
-        const {declared, complete} = cache._damageManifest();
+        const {declared, complete} = cache._manifestIndex();
         if (!complete.has(family)) {
           const pattern = new RegExp(`^basic/${family}(?:[01]/[0-9]|0/Miss)$`);
           const names = new Set();
@@ -2084,7 +2131,7 @@ class SkillResourceCache {
         this.generation += 1;
         const covered = cache._coveredByManifest(this);
         cache.leases.delete(this);
-        if (manifest) cache.damageManifest = null;
+        if (manifest) cache.manifestIndex = null;
         this.frames.clear();
         if (cache.leases.size === 0) cache.owner.dispose();
         else if (!covered) cache.owner.retain(new Set(cache._retained(null, null).keys()));
@@ -2095,6 +2142,7 @@ class SkillResourceCache {
       owner: cache.owner,
     };
     this.leases.add(lease);
+    if (manifest) this.manifestIndex = null;
     return lease;
   }
 }
@@ -2112,7 +2160,7 @@ const clients = new WeakMap();
 // manifest ownership to the map transaction and effect ownership to sceneEpoch.
 class HandoffCache extends SkillResourceCache {
   createLease({manifest = false, epoch, mapId, fromMapId} = {}) {
-    const live = [...this.leases].filter(l => l.manifest);
+    const live = this._manifestIndex().manifests;
     if (!manifest && live.some(l => l.mapId !== undefined) && !live.some(l => l.epoch === epoch))
       throw new Error('unrelated resource lease during handoff');
     if (manifest && mapId !== undefined) {
@@ -2492,7 +2540,18 @@ class SkillSprite extends HTMLElementBase {
         // Reused hosts must prepare and acknowledge a new binding even if
         // the previous occupant ended its animation outside the viewport.
         if (previous?.presentation?.effectKey !== data.presentation?.effectKey ||
-            previous?.presentation?.sceneEpoch !== data.presentation?.sceneEpoch) this._stopObservingEffect();
+            previous?.presentation?.sceneEpoch !== data.presentation?.sceneEpoch) {
+          this._stopObservingEffect();
+          this._effectPreparation = null;
+          if (previous && this._data.presentation?.notifyReady === false) {
+            // A drop and its hit share a host. Never display the old pixels
+            // at the new depth if the first hit frame is cold or fails.
+            this._hasPaint = false;
+            const image = this._canvas?._spriteImage;
+            if (image) image.style.display = "none";
+            else if (this._canvas) this._canvas.width = this._canvas.height = 0;
+          }
+        }
       }
       this._retainResources();
       this.removeAttribute("data-render-error");
@@ -2532,6 +2591,7 @@ class SkillSprite extends HTMLElementBase {
     }
     if (name === "elapsed-ms") {
       this.setAttribute("data-elapsed-ms", newValue ?? "");
+      if (this._data?.clip?.rotatePeriod) this._rotateEffect();
       if (this._particleBox && (Number(newValue) >= this._nextParticleMs || Number(newValue) < Number(oldValue))) {
         this._schedule();
       }
@@ -2695,7 +2755,7 @@ class SkillSprite extends HTMLElementBase {
       this._hasPaint = true;
       if (this.getAttribute("data-render-state") !== "ready") this.setAttribute("data-render-state", "ready");
       if (this._kind === "morph") publishBodyReady(this, this._data?.presentation);
-      else publishEffectState(this, this._data?.presentation);
+      else if (this._data.presentation?.notifyReady !== false) publishEffectState(this, this._data.presentation);
       this.removeAttribute("data-render-error");
       if (this._kind === "morph" && this._leaseToken !== null) {
         this.parentElement?.commitBodyVisualLease?.(this._leaseToken);
@@ -2751,9 +2811,13 @@ class SkillSprite extends HTMLElementBase {
     if (!bitmap || bitmap.width < sourceX + width || bitmap.height < sourceY + height) {
       throw new TypeError("unavailable effect bitmap");
     }
+    if (this._data?.clip?.rotatePeriod || this._canvas.style.rotate) this._rotateEffect();
     const standalone = !selection.instances && !sourceX && !sourceY &&
       width === bitmap.width && height === bitmap.height && selection.surface;
-    if (showSpriteImage(this._canvas, standalone && bitmap, box.mirror, box.left, box.top)) return;
+    // All four drop animations share a small atlas. Cropping a leased image
+    // avoids uploading a separate canvas per coin on every animation frame.
+    const crop = !selection.instances && selection.frame.resource?.key === "drop/items" ? selection.frame : null;
+    if (showSpriteImage(this._canvas, (standalone || crop) && bitmap, box.mirror, box.left, box.top, crop)) return;
     if (selection.instances) {
       const offsets = selection.instances;
       const w = width + Math.max(...offsets.map(o=>o[0]));
@@ -2779,6 +2843,13 @@ class SkillSprite extends HTMLElementBase {
     if (box.mirror) context.setTransform(-1, 0, 0, 1, width, 0);
     context.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
     this._placeCanvas(box);
+  }
+
+  _rotateEffect() {
+    const period = this._data?.clip?.rotatePeriod;
+    const elapsed = Number(this.getAttribute('elapsed-ms'));
+    const sign = this.getAttribute('facing') === 'right' ? 1 : -1;
+    this._canvas.style.rotate = period ? sign * (elapsed % period) / period + 'turn' : '';
   }
 
   _placeCanvas(box) {

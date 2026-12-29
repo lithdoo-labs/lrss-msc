@@ -18,8 +18,8 @@ import {collectRenderResources} from '../../../src/presentation/rendering/render
 import {bossHudRoot, bossHudPatch, bossHudTransition} from '../presentation/boss-hud.mjs';
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
 import {mistLayout} from '../../../src/presentation/projection/mist-layout.mjs';
-import {projectTracks} from '../systems/boss-map/skill/skill-presentation.mjs';
-import {advanceBossAreas, admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
+import {hitEffects, projectTracks} from '../systems/boss-map/skill/skill-presentation.mjs';
+import {advanceBossAreas, admitCommand, admitSkill, bindBossSkills, initialSkills, stepSkills} from '../systems/boss-map/skill/skill-runtime.mjs';
 import {equipLoadout, playerBodies} from '../systems/boss-map/skill/loadout.mjs';
 import {createFallRecovery} from '../systems/boss-map/deck.mjs';
 import * as originalMovement from '../../../tests/fixtures/original-movement.mjs';
@@ -64,6 +64,103 @@ const bootstrap = payload.content.find(e => e.namespace === 'struct.BossBattleFi
 const field = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
 const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub/free-market-field.json')));
 const viewport = {width: 1000, height: 700};
+
+test('Night Lord locks once and settles per receiver, with independent number, Hit and weapon clocks', async () => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','night-lord');
+  const {set} = preset;
+  assert.deepEqual(set.buttons,{leftBumper:'4121007',rightBumper:'4111005',north:'4111002',east:'4001003'});
+  const movement = {worldX:0,worldY:100,facing:'right',grounded:true,simulationTimeMs:0};
+  const targets = Array.from({length:7},(_,i)=>{
+    const worldX=265+20*i,body={left:worldX-5,right:worldX+5,top:35,bottom:100};
+    return {key:'mob'+i,active:true,alive:true,worldX,worldY:100,body,hitBoxes:[body,body],spawnedAt:1};
+  });
+  function cast(id,stale=false,shadow=false) {
+    const start = shadow ? {...initialSkills(),partner:{remainingMs:1,x:80,y:50,rank:30,serial:1}} : initialSkills();
+    let state=admitSkill(start,set.definitions[id],movement,0,targets);
+    const requests=[],sounds=[];
+    for (let t=0;t<1440;t+=20) {
+      const receivers=stale && t>=400 ? [{...targets[0],spawnedAt:2},...targets.slice(1)] : targets;
+      state=stepSkills(state,{...movement,simulationTimeMs:t},1,20,requests,
+        {receivers,evaluate:(_request,_target,line)=>shadow ? [101,206,315][line] : line===1 ? 0 : 123});
+      for (const cue of state.volleys?.cues ?? []) sounds.push([cue.clip,t+20]);
+    }
+    assert.ok(!state.volleys && !state.activeCast);
+    return {requests,sounds};
+  }
+  const {requests:[triple],sounds}=cast('4121007');
+  assert.deepEqual(sounds,[['clawAttack',400],['clawAttack2',400],['clawAttack2',520],['clawAttack2',640]]);
+  assert.equal(triple.atMs,700);
+  assert.deepEqual(triple.targets.map(t=>t.damage),[[123,0,123]]);
+  assert.deepEqual(cast('4121007',true).requests.flatMap(r=>r.targets),[]);
+  const multi=cast('4111005');
+  assert.deepEqual(multi.sounds,[['clawAttack',640],['clawAttack2',640]]);
+  assert.deepEqual(multi.requests.flatMap(r=>r.targets).map(t=>[t.key,t.damage]),targets.slice(0,6).map(t=>[t.key,[123]]));
+  const ship=equipLoadout(configureEncounter(records.get('map200090010'),{loadout:set.id,balrogCount:1}),preset);
+  const plan=ship.boss,slot=plan.slots[0];
+  const mob=createMonster(slot,plan.templates[slot.templateId],5000,plan.event);
+  const boss={time:5000,mobs:[mob],numbers:[],seed:42};
+  const hp=mob.hp;
+  const result=settle(boss,{...triple,epoch:ship.sceneEpoch,
+    targets:[{...triple.targets[0],key:mob.key,spawnedAt:mob.spawnedAt}]},ship);
+  assert.equal(mob.hp,hp-246);
+  assert.deepEqual(boss.numbers.map(n=>[n.at,boss.numbers[0].y-n.y]),[[5000,0],[5120,30],[5240,60]]);
+  const hits=hitEffects(initialSkills(),set,result,boss).effects;
+  assert.deepEqual(hits.map(h=>h.elapsedMs),[-0,-240]);
+  const cues=[];
+  damageSounds(cues,boss,result,mob,plan,ship);
+  for (let t=5000;t<=5240;t+=20) lineHitSounds(cues,{...boss,time:t},ship);
+  assert.deepEqual(cues.map(c=>c.data.clip),['hit4121007','hit4121007']);
+
+  const command=bindBossSkills(set,()=>({actions:Object.fromEntries(preset.avatar.children.map(n=>[n.attrs.name,true]))}))
+    .command('normal','north');
+  assert.equal(command.kind,'shadowPartner');
+  const activate = (state,player=movement) => admitCommand(state,command,player,{field:ship,canCast:true});
+  const initial=initialSkills();
+  assert.equal(activate(initial,{...movement,mode:'climb'}),initial);
+  const active=activate({...initial,darkSightMs:5000});
+  assert.equal(active.darkSightMs,5000);
+  assert.equal(active.partner.remainingMs,180000);
+  assert.equal(active.activeCast.skill.action,'alert');
+  assert.equal(activate(active),active);
+  const reset=initialSkills(null,active);
+  assert.equal(reset.partner.remainingMs,180000);
+  assert.ok(!reset.volleys && !reset.activeCast);
+  assert.equal(dispelPlayer(reset).partner.remainingMs,0);
+  const six=cast('4121007',false,true);
+  assert.deepEqual(six.sounds.slice(1).map(([,time])=>time),[400,520,640,760,880,1000]);
+  assert.equal(six.requests.length,1);
+  const volley=six.requests[0];
+  assert.deepEqual(volley.targets[0].damage,[101,206,315,50,103,157]);
+  assert.deepEqual(cast('4121007',true,true).requests.flatMap(r=>r.targets),[]);
+  const repeated=resolveTargets(volley,targets,(_r,_t,line)=>[101,206,315][line],[volley.targets[0].impact],(_r,_t,line)=>line!==4);
+  assert.deepEqual(repeated[0].damage,[101,206,315,50,0,157]);
+  const hp2=mob.hp;
+  boss.numbers=[];
+  const accepted=settle(boss,{...volley,epoch:ship.sceneEpoch,serial:3,
+    targets:[{...volley.targets[0],key:mob.key,spawnedAt:mob.spawnedAt}]},ship);
+  assert.equal(mob.hp,hp2-932);
+  const flashes=hitEffects(initialSkills(),set,accepted,boss).effects;
+  assert.deepEqual(flashes.map(h=>h.elapsedMs),[-0,-120,-240,-360,-480,-600]);
+  assert.deepEqual(flashes.map(h=>h.throwPoint.dy),[-42,-28,-14,0,14,28]);
+  const sounds6=[];
+  damageSounds(sounds6,boss,accepted,mob,plan,ship);
+  for(let t=5000;t<=5600;t+=20) lineHitSounds(sounds6,{...boss,time:t},ship,mob);
+  assert.deepEqual(sounds6.map(e=>e.data.clip),Array(6).fill('hit4121007'));
+  assert.equal(mob.hp,hp2-932);
+
+  const two=cast('4111005',false,true);
+  assert.deepEqual(two.sounds.slice(1).map(([,time])=>time),[640,760]);
+  assert.deepEqual(two.requests.flatMap(r=>r.targets).map(t=>t.damage),Array(6).fill([101,50]));
+  boss.numbers=[];
+  const pair=settle(boss,{...two.requests[0],epoch:ship.sceneEpoch,serial:4,
+    targets:[{...two.requests[0].targets[0],key:mob.key,spawnedAt:mob.spawnedAt}]},ship);
+  const damages=[];
+  damageSounds(damages,boss,pair,mob,plan,ship);
+  lineHitSounds(damages,boss,ship,mob);
+  assert.equal(damages.length,1);
+  lineHitSounds(damages,{...boss,time:5120},ship,mob);
+  assert.deepEqual(damages.map(e=>e.data.clip),['Damage','Damage']);
+});
 
 test('Chief Bandit Flash Jump commits one stationary effect and one cue even after a rejected frame', async t => {
   const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
@@ -517,7 +614,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  assert.equal(payload.content.filter(e => e.kind === 'record').length, 11);
+  assert.equal(payload.content.filter(e => e.kind === 'record').length, 12);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -562,14 +659,15 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   const {peaks, shipSlots, scenes, market} = report.skillAudit;
-  assert.equal(scenes.length, 6 * (4 + 5));
+  assert.equal(scenes.length, 7 * (4 + 5));
   assert.equal(peaks.rgba.map, '280030000');
   assert.equal(peaks.rgba.actions.length, 2);
   assert.equal(peaks.rgba.rgba, report.skillCache.maxBytes);
   assert.equal(peaks.images.images, report.skillCache.maxResources);
   assert.ok(market.panel.rgba.rgba > 0 && market.swap.rgba.rgba > 0);
-  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','chief-bandit']) {
-    assert.deepEqual(shipSlots[role], role === 'chief-bandit' ? {1:17,2:22,4:32,8:42,12:42}
+  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','night-lord','chief-bandit']) {
+    assert.deepEqual(shipSlots[role], role === 'night-lord' ? {1:36,2:36,4:36,8:36,12:36}
+      : role === 'chief-bandit' ? {1:17,2:22,4:32,8:42,12:42}
       : {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
   }
   assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 256});
@@ -589,12 +687,12 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const brawler = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
   const cues = Object.values(JSON.parse(Buffer.from(brawler.body, 'base64')).set.sounds);
   assert.equal(cues.length, 14);
-  for (const id of ['ice-lightning','fire-poison','blaze-wizard','chief-bandit']) {
+  for (const id of ['ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit']) {
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 37);
-  assert.equal(cues.filter(c => c.key === 'skill/4111006/Use').length, 1);
+  assert.equal(cues.length, 45);
+  assert.equal(cues.filter(c => c.key === 'skill/4111006/Use').length, 2);
   assert.deepEqual(Object.keys(field.drops.sounds).sort(), ['DropItem', 'PickUpItem']);
   cues.push(...Object.values(field.drops.sounds));
   assert.equal(songs.length, 56 + 18 + 1 + 17 + new Set(cues.map(c => c.key)).size + (areaEnabled ? 3 : 0) + (radiusEnabled ? 2 : 0));
@@ -1367,9 +1465,29 @@ test('West cleanses or picks before North, with one blast per remaining item eve
     assert.equal(armed.skills.pickpocketMs,0);
     assert.deepEqual(armed.skills.activeCast.locked,[]);
     assert.equal(armed.boss.ailments.length,0);
-    for (let i=0;i<4;i++) send(8);
+    for (let i=0;i<3;i++) send(8);
+    const prior = host.state;
+    const slots = prior.root.children.filter(n=>n.key.startsWith('drop:e'));
+    assert.equal(slots.length,20);
+    const commit = (patches,root,boss,edits)=>{
+      assert.ok(!edits.some(e=>(e.key ?? e.node?.key)?.startsWith('drop:e')));
+      const rebound = patches.filter(p=>p.key.startsWith('drop:e') && p.data?.set?.clip);
+      assert.equal(rebound.length,count);
+      assert.ok(rebound.every(p=>p.data.set.presentation.effectKey===p.key+':hit'));
+    };
+    assert.throws(()=>host.publish({viewport,ticks:8},(...args)=>{
+      commit(...args);
+      throw Error('reject blast');
+    },assert.fail),/reject blast/);
+    assert.equal(host.state,prior);
+    host.publish({viewport,ticks:8},commit,c=>cues.push(c.data.clip));
     const {root,boss} = host.state;
-    assert.equal(root.children.filter(n=>n.key.startsWith('drop:e') && n.key.endsWith(':hit')).length,count);
+    const after = root.children.filter(n=>n.key.startsWith('drop:e'));
+    assert.deepEqual(after.map(n=>n.key),slots.map(n=>n.key));
+    const blasts = after.filter(n=>n.data.presentation.effectKey===n.key+':hit');
+    assert.equal(blasts.length,count);
+    assert.ok(blasts.every(n=>n.data.presentation.notifyReady===false &&
+      n.data.clip.frames[0].resource.key.startsWith('skill/4211006/hit/')));
     assert.equal(boss.numbers.filter(Boolean).length,0);
     const valid = validateFieldTree(root);
     assert.ok(valid.ok,JSON.stringify(valid));
@@ -1454,7 +1572,7 @@ test('Pickpocket earns on settlement and Meso Explosion keeps the original lock 
       assert.ok(drops.items.every(d=>d.state==='reserved'));
     }
     if (i===detonate+32) {
-      assert.equal(root.children.filter(n=>n.key.startsWith('drop:e') && n.key.endsWith(':hit')).length,3);
+      assert.equal(root.children.filter(n=>n.key.startsWith('drop:e') && n.data.presentation.effectKey===n.key+':hit').length,3);
       assert.ok(drops.items.every(d=>d.state==='exploding'));
     }
   }
@@ -3743,9 +3861,9 @@ test('legacy receiver treats the installed Thunder Spear as physical under 140 a
   }
 });
 
-test('six loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
+test('seven loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
   const rows = [];
-  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','chief-bandit']) {
+  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit']) {
     const settings = {...createSettings(field.settings).active, loadout, balrogCount:12};
     for (const portal of [null, ...field.portals]) {
       for (const ticks of [0,8]) {
@@ -3776,7 +3894,7 @@ test('six loadouts on five installed maps validate the first published tree and 
       }
     }
   }
-  assert.equal(rows.length,60);
+  assert.equal(rows.length,70);
   t.diagnostic(JSON.stringify({columns:['map','loadout','firstTicks','children'],rows}));
 });
 

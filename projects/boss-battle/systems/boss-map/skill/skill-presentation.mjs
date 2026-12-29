@@ -1,4 +1,6 @@
-import {SAVAGE_BLOW} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {PARTNER_LAYER,partnerFrame} from '../../../../../src/simulation/skills/shadow-partner.mjs';
+import {throwHit, throwAnchor} from '../../../../../src/simulation/skills/throwing.mjs';
+import {SAVAGE_BLOW, THROW_INTERVAL_MS} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {impactAnchor, effectInstance, castPlacement, visibleAge} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {summonFrame} from '../../../../../src/presentation/projection/player-summon.mjs';
 import {batchEffectSlots} from '../../../../../src/presentation/projection/effect-batch.mjs';
@@ -10,7 +12,7 @@ import {effectOpacity} from '../../../../../src/presentation/components/ms-skill
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 
 export function hitEffects(state, set, request, boss) {
-  const id = 'hit' + request.id;
+  const id = 'hit' + (request.melee ? '4111005' : request.id);
   if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone && !set.definitions[request.id].summon)) return state;
   const endMs = Math.max(...set.tracks.filter(t => t.id === id).map(t => t.endMs));
   const effects = [...state.effects];
@@ -18,10 +20,21 @@ export function hitEffects(state, set, request, boss) {
     if (!target.hit) continue;
     const mob = boss.mobs.find(m => m.key === target.key);
     if (!mob || (target.spawnedAt !== undefined && mob.spawnedAt !== target.spawnedAt) ||
-        (mob.capabilities && !mob.body)) continue;
+        (mob.capabilities && !mob.body && !target.anchor)) continue;
     const impact = {id, lane:target.targetIndex, facing:request.facing, elapsedMs:0, endMs,
       target:mob.key, spawnedAt:mob.spawnedAt};
-    if (request.id === SAVAGE_BLOW.id) {
+    if (request.throwing) {
+      const baseCount = request.baseCount ?? request.lines;
+      target.damage.forEach((amount,line) => {
+        if (!(amount>0)) return;
+        const elapsedMs = -line*THROW_INTERVAL_MS;
+        // Even a jump can advance the cast serial. Allocate by actual overlapping
+        // lifetimes so two volleys cannot replace one another's pending flashes.
+        let lane = 0;
+        while (effects.some(e=>e.id===id && e.lane===lane && Math.abs(e.elapsedMs-elapsedMs)<endMs)) lane++;
+        effects.push({...impact,elapsedMs,lane,anchor:target.anchor,throwPoint:throwHit(target.impact,line,baseCount)});
+      });
+    } else if (request.id === SAVAGE_BLOW.id) {
       target.damage.forEach((amount,line) => {
         if (amount > 0) effects.push({...impact,variant:line % 3,elapsedMs:-SAVAGE_BLOW.lineStepMs * line});
       });
@@ -30,7 +43,7 @@ export function hitEffects(state, set, request, boss) {
   return {...state, effects};
 }
 
-export function projectTracks(tracks, hosts, state, movement, emit, boss, scene) {
+export function projectTracks(tracks, hosts, state, movement, emit, boss, scene, partner, bodyAttrs) {
   const companion = state.companion && summonFrame(state.companion);
   const areas = state.areas ? areaEffects(state.areas) : [];
   const byLane = new Map();
@@ -43,8 +56,15 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
   const add = patch => patches.push(patch);
   tracks.forEach((track, i) => {
     const {key, data} = hosts[i];
-    if (state.projectile && track.id === 'ball' + state.projectile.id) {
-      const {worldX, worldY, facing, elapsedMs} = projectileFrame(state.projectile, track.endMs);
+    if (track.id === PARTNER_LAYER) {
+      const shadow = partnerFrame(state.partner,partner,movement,bodyAttrs);
+      if (!shadow) return add({key,attrs:{set:{visible:'false'}}});
+      return add({key,attrs:{set:{visible:'true',facing:shadow.facing,opacity:shadow.opacity,...shadow.timing,
+        'world-x':String(shadow.origin.worldX),'world-y':String(shadow.origin.worldY)}}});
+    }
+    const star = state.volleys?.shots.find(s => track.id === 'ball' + s.id && s.index === track.lane);
+    if (star || (state.projectile && track.id === 'ball' + state.projectile.id)) {
+      const {worldX, worldY, facing, elapsedMs} = projectileFrame(star ?? state.projectile, track.endMs);
       const {frameIndex} = seekClipPresentation(data.clip, elapsedMs);
       return add({key, attrs:{set:{visible:'true', facing, 'world-x':String(worldX), 'world-y':String(worldY),
         'elapsed-ms':String(elapsedMs), 'frame-index':String(frameIndex), opacity:'255'}}});
@@ -68,11 +88,17 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene)
     const {origin, facing} = castPlacement(track, active, movement);
     let {worldX, worldY} = origin;
     if (active.target) {
-      const mob = mobs.get(active.target);
+      const current = mobs.get(active.target);
+      const mob = active.anchor && (!current?.hp || current.retired || current.spawnedAt!==active.spawnedAt || !current.body)
+        ? {...active.anchor,spawnedAt:active.spawnedAt} : current;
       if (!mob?.body || (track.variant !== undefined && !mob.hp) || mob.retired || mob.spawnedAt !== active.spawnedAt) return add(scene.get(key).attrs.visible === 'false' ? null : {key, attrs:{set:{visible:'false'}}});
-      const point = impactAnchor(mob.body, area || status ? 'status' : 'hit');
-      worldX = Math.round(point.x);
-      worldY = Math.round(point.y);
+      if (active.throwPoint) {
+        ({worldX,worldY} = throwAnchor(active.throwPoint,mob.worldX,mob.worldY,mob.body));
+      } else {
+        const point = impactAnchor(mob.body, area || status ? 'status' : 'hit');
+        worldX = Math.round(point.x);
+        worldY = Math.round(point.y);
+      }
     }
     add({key, ...(change && {data:{set:{clip:replacement}}}),
       attrs: {set: {visible: 'true', facing, opacity: String(opacity),

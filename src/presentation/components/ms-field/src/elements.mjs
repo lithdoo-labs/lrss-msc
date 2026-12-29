@@ -1,5 +1,5 @@
 import { createFieldFrames } from "./field-frames.mjs";
-import { collectRenderResources, renderPreparationSuspended } from "../../../rendering/render-preparation.mjs";
+import { collectAtlasResources, collectRenderResources, renderPreparationSuspended } from "../../../rendering/render-preparation.mjs";
 import { horizontalScreenAnchor, verticalScreenAnchor, referenceMotionOffset } from "../../../projection/map-adapter/back-layout.mjs";
 import { objFlowCopies } from "../../../projection/map-adapter/obj-flow-geometry.mjs";
 import { hiddenPortalClipAfterFinish, hiddenPortalClipForDesire } from "./portal-sequence.mjs";
@@ -2660,8 +2660,7 @@ export class MsWorldItem extends SpikeElement {
     // Keep the normal body warm while morphed. As in ms-avatar, sprite
     // extents describe occupied pixels, not the padded PNG dimensions.
     if (catalog !== this._preparedCatalog) {
-      this._catalogResources = collectRenderResources(catalog.data).map(declared =>
-        ({ ...declared, exactSize: false, minSize: true }));
+      this._catalogResources = collectAtlasResources(catalog.data);
       this._preparedCatalog = catalog;
     }
     return { state: this._state, resources: this._catalogResources, avatarCatalog: true, error: this._detail };

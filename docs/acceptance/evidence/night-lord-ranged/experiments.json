@@ -1,0 +1,492 @@
+{
+  "clips": {
+    "alert": [
+      500,
+      500,
+      500
+    ],
+    "avenger": [
+      720,
+      60,
+      60
+    ],
+    "darksight": [
+      100
+    ],
+    "proneStab": [
+      300,
+      400
+    ],
+    "stabO1": [
+      350,
+      450
+    ],
+    "stabO2": [
+      350,
+      450
+    ],
+    "swingO1": [
+      300,
+      150,
+      350
+    ],
+    "swingO2": [
+      300,
+      150,
+      350
+    ],
+    "swingO3": [
+      300,
+      150,
+      350
+    ]
+  },
+  "variants": {
+    "melee": [
+      "stabO1",
+      "stabO2"
+    ],
+    "ranged": [
+      "swingO1",
+      "swingO2",
+      "swingO3"
+    ]
+  },
+  "ranges": [
+    200,
+    225,
+    250,
+    275,
+    300,
+    325,
+    350,
+    375,
+    400
+  ],
+  "ammoChoice": [
+    2070001,
+    2070007,
+    2070000,
+    null
+  ],
+  "cases": {
+    "4111005": {
+      "stand": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "jump": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "fall": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "swim": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "ladder": {
+        "mode": "denied",
+        "reason": "Active skill rope/ladder pose controller is unavailable"
+      },
+      "close": {
+        "mode": "basic",
+        "action": "stabO1",
+        "release": 305,
+        "lock": 699,
+        "targets": null,
+        "strip": null
+      },
+      "prone": {
+        "mode": "basic",
+        "action": "proneStab",
+        "release": 262,
+        "lock": 612,
+        "targets": null,
+        "strip": null
+      },
+      "noMob": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 0,
+        "strip": null,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            400,
+            -28
+          ],
+          "flightMs": 502
+        }
+      },
+      "twoStars": {
+        "mode": "basic",
+        "action": "stabO1",
+        "release": 305,
+        "lock": 699,
+        "targets": null,
+        "strip": null
+      },
+      "shadowShort": {
+        "mode": "basic",
+        "action": "stabO1",
+        "release": 305,
+        "lock": 699,
+        "targets": null,
+        "strip": null
+      },
+      "shadowReady": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "baseRange": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 0,
+        "strip": null,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            200,
+            -28
+          ],
+          "flightMs": 202
+        }
+      },
+      "left": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            -65,
+            -28
+          ],
+          "to": [
+            -142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "advance": {
+        "mode": "ranged",
+        "action": "avenger",
+        "release": 629,
+        "lock": 734,
+        "targets": 0,
+        "strip": null,
+        "shot": {
+          "from": [
+            165,
+            -28
+          ],
+          "to": [
+            500,
+            -28
+          ],
+          "flightMs": 502
+        }
+      }
+    },
+    "4121007": {
+      "stand": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "jump": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "fall": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "swim": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "ladder": {
+        "mode": "denied",
+        "reason": "Active skill rope/ladder pose controller is unavailable"
+      },
+      "close": {
+        "mode": "basic",
+        "action": "stabO1",
+        "release": 305,
+        "lock": 699,
+        "targets": null,
+        "strip": null
+      },
+      "prone": {
+        "mode": "basic",
+        "action": "proneStab",
+        "release": 262,
+        "lock": 612,
+        "targets": null,
+        "strip": null
+      },
+      "noMob": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 0,
+        "strip": null,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            400,
+            -28
+          ],
+          "flightMs": 502
+        }
+      },
+      "twoStars": {
+        "mode": "basic",
+        "action": "stabO1",
+        "release": 305,
+        "lock": 699,
+        "targets": null,
+        "strip": null
+      },
+      "shadowShort": {
+        "mode": "basic",
+        "action": "stabO1",
+        "release": 305,
+        "lock": 699,
+        "targets": null,
+        "strip": null
+      },
+      "shadowReady": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "baseRange": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 0,
+        "strip": null,
+        "shot": {
+          "from": [
+            65,
+            -28
+          ],
+          "to": [
+            200,
+            -28
+          ],
+          "flightMs": 202
+        }
+      },
+      "left": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 1,
+        "strip": 125,
+        "shot": {
+          "from": [
+            -65,
+            -28
+          ],
+          "to": [
+            -142.5,
+            -25
+          ],
+          "flightMs": 116
+        }
+      },
+      "advance": {
+        "mode": "ranged",
+        "action": "swingO1",
+        "release": 393,
+        "lock": 699,
+        "targets": 0,
+        "strip": null,
+        "shot": {
+          "from": [
+            165,
+            -28
+          ],
+          "to": [
+            500,
+            -28
+          ],
+          "flightMs": 502
+        }
+      }
+    }
+  }
+}

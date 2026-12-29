@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="742" viewBox="0 0 1200 742" role="img" aria-labelledby="heading desc">
+  <title id="heading">隐士拳套攻击的选敌范围</title>
+  <desc id="desc">面向右方、射程 400 像素。先查近攻。三连环光击破按逐渐变宽的二十像素条带选敌，多重飞镖的攻击带高度固定。图形根据 079 数据和 062 代码推算。</desc>
+  <style>
+    text {font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif; fill:#213449}
+    .title {font-size:29px;font-weight:700}
+    .label {font-size:18px}
+    .axis {font-size:16px; fill:#51637a}
+    .small {font-size:16px; fill:#50637d}
+    .grid {stroke:#d8e1ea;stroke-dasharray:4 6;stroke-width:1}
+    .tag {font-size:17px;fill:white;font-weight:700;text-anchor:middle}
+  </style>
+  <rect width="1200" height="742" fill="#ffffff"/>
+  <text x="44" y="47" class="title">隐士拳套攻击的选敌范围</text>
+  <text x="1150" y="46" text-anchor="end" class="small">面向右方 · 远程暗器 8 级 · 单位 px</text>
+  <g class="label">
+    <rect x="44" y="74" width="20" height="14" rx="2" fill="#d4e9ff" stroke="#2463a4" stroke-width="2"/>
+    <text x="76" y="88">三连环光击破</text>
+    <rect x="268" y="74" width="20" height="14" rx="2" fill="#ffe4bc" stroke="#b5620c" stroke-width="2"/>
+    <text x="300" y="88">多重飞镖</text>
+    <rect x="465" y="74" width="20" height="14" rx="2" fill="#a5d4c4"/>
+    <text x="497" y="88">两招重叠区</text>
+    <rect x="660" y="74" width="20" height="14" rx="2" fill="#e2d7fa" stroke="#7656ac" stroke-width="2"/>
+    <text x="692" y="88">近攻示例 stabO1</text>
+    <path d="M922 81h36" stroke="#536e86" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="969" y="88">投掷轴 Y = −28</text>
+  </g>
+  <rect x="152" y="132" width="940" height="451.2" fill="#f7f9fc"/>
+  <!-- Coordinate origin is the actor's foot. Both axes use 2.35 SVG units per game pixel. -->
+  <g transform="translate(152 423.4) scale(2.35)">
+    <defs>
+      <polygon id="triple" points="65,-44 85,-44 85,-49 105,-49 105,-54 125,-54 125,-59 145,-59 145,-64 165,-64 165,-69 185,-69 185,-74 205,-74 205,-79 225,-79 225,-84 245,-84 245,-89 265,-89 265,-94 285,-94 285,-99 305,-99 305,-104 325,-104 325,-109 345,-109 345,-114 365,-114 365,-119 385,-119 385,-124 400,-124 400,68 385,68 385,63 365,63 365,58 345,58 345,53 325,53 325,48 305,48 305,43 285,43 285,38 265,38 265,33 245,33 245,28 225,28 225,23 205,23 205,18 185,18 185,13 165,13 165,8 145,8 145,3 125,3 125,-2 105,-2 105,-7 85,-7 85,-12 65,-12"/>
+      <clipPath id="band"><rect x="65" y="-64" width="335" height="73"/></clipPath>
+    </defs>
+    <use href="#triple" fill="#d4e9ff"/>
+    <rect x="65" y="-64" width="335" height="73" fill="#ffe4bc"/>
+    <use href="#triple" fill="#a5d4c4" clip-path="url(#band)"/>
+    <path d="M0 -124H400 M0 -64H400 M0 9H400 M0 68H400 M65 -124V68 M150 -124V68 M250 -124V68 M350 -124V68" stroke="#8294aa" stroke-width=".38" stroke-dasharray="2 2" opacity=".6" fill="none"/>
+    <path d="M0 0H400" stroke="#a7b4c5" stroke-width=".55"/>
+    <rect x="20" y="-30" width="45" height="15" fill="#e2d7fa" stroke="#7656ac" stroke-width="1"/>
+    <use href="#triple" fill="none" stroke="#2463a4" stroke-width="1"/>
+    <rect x="65" y="-64" width="335" height="73" fill="none" stroke="#b5620c" stroke-width="1"/>
+    <path d="M0 -28H400" stroke="#536e86" stroke-width=".75" stroke-dasharray="3 2"/>
+    <path d="M0 -124V68H400" fill="none" stroke="#586979" stroke-width=".7"/>
+    <circle cx="0" cy="0" r="2.6" fill="#23364a"/>
+    <circle cx="65" cy="-28" r="2.8" fill="#23364a" stroke="white" stroke-width=".9"/>
+    <circle cx="80" cy="-55" r="6" fill="#a54e06"/>
+    <circle cx="350" cy="-95" r="6" fill="#15518d"/>
+  </g>
+  <text class="tag" x="340" y="300">A</text>
+  <text class="tag" x="974.5" y="206">B</text>
+  <g class="axis" text-anchor="end">
+    <text x="134" y="138">−124</text>
+    <text x="134" y="279">−64</text>
+    <text x="134" y="363">−28</text>
+    <text x="134" y="426">脚点 0</text>
+    <text x="134" y="451">+9</text>
+    <text x="134" y="589">+68</text>
+  </g>
+  <text class="axis" x="45" y="138">Y ↓</text>
+  <g class="axis" text-anchor="middle">
+    <text x="152" y="609">0</text><text x="304.75" y="609">65</text>
+    <text x="504.5" y="609">150</text><text x="739.5" y="609">250</text>
+    <text x="974.5" y="609">350</text><text x="1092" y="609">400</text>
+    <text x="1146" y="609">X →</text>
+  </g>
+  <path d="M304.75 365V488H346" fill="none" stroke="#34495e" stroke-width="1.5"/>
+  <text x="354" y="495" class="label">出手点 (65, −28)</text>
+  <rect x="40" y="631" width="1120" height="92" rx="10" fill="#f3f6fa"/>
+  <circle cx="72" cy="660" r="14" fill="#a54e06"/><text class="tag" x="72" y="666">A</text>
+  <text class="label" x="98" y="667">(80, −55) 只有多重飞镖覆盖</text>
+  <circle cx="648" cy="660" r="14" fill="#15518d"/><text class="tag" x="648" y="666">B</text>
+  <text class="label" x="674" y="667">(350, −95) 只有三连环光击破覆盖</text>
+  <text class="small" x="60" y="701">按 079 资源与 062 选敌规则推算。A、B 为示意点，实际以目标受击框相交为准。图中不含飞行轨迹。</text>
+</svg>

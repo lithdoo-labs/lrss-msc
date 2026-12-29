@@ -1,0 +1,1567 @@
+{
+  "parserPin": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "parserFilesChecked": 23,
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "checked062Instructions": 51,
+  "archives": {
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Item.wz": "0c58678973dbcdd12e5d936e03a060ee606f80416722dbb530797a8584a182d3",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Base.wz": "8040f3ab36d2fb02b31ae04d794f36699c0f6c58e5cd7b87cd81d361da0aad7d"
+  },
+  "equipment": {
+    "1472000": {
+      "id": "1472000",
+      "name": "拳套",
+      "reqLevel": 10,
+      "reqJob": 8,
+      "incPAD": 10,
+      "stand": 1,
+      "walk": 1,
+      "attack": 7,
+      "attackSpeed": 6,
+      "afterImage": "swordOL",
+      "sfx": "tGlove",
+      "weaponFrameKeys": {
+        "swingO1": [
+          "1",
+          "2"
+        ],
+        "swingO2": [
+          "0",
+          "1",
+          "2"
+        ],
+        "swingO3": [
+          "0",
+          "1"
+        ],
+        "stabO1": [
+          "0",
+          "1"
+        ],
+        "stabO2": [
+          "0",
+          "1"
+        ],
+        "proneStab": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "1472031": {
+      "id": "1472031",
+      "name": "龙之拳",
+      "reqLevel": 80,
+      "reqJob": 8,
+      "incPAD": 38,
+      "stand": 1,
+      "walk": 1,
+      "attack": 7,
+      "attackSpeed": 4,
+      "afterImage": "swordOL",
+      "sfx": "tGlove",
+      "weaponFrameKeys": {
+        "swingO1": [
+          "0",
+          "1",
+          "2"
+        ],
+        "swingO2": [
+          "0",
+          "1",
+          "2"
+        ],
+        "swingO3": [
+          "0",
+          "1",
+          "2"
+        ],
+        "stabO1": [
+          "0",
+          "1"
+        ],
+        "stabO2": [
+          "0",
+          "1"
+        ],
+        "proneStab": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "1472032": {
+      "id": "1472032",
+      "name": "枫叶拳",
+      "reqLevel": 43,
+      "reqJob": 8,
+      "incPAD": 23,
+      "stand": 1,
+      "walk": 1,
+      "attack": 7,
+      "attackSpeed": 3,
+      "afterImage": "swordOL",
+      "sfx": "tGlove",
+      "weaponFrameKeys": {
+        "swingO1": [
+          "1",
+          "2"
+        ],
+        "swingO2": [
+          "0",
+          "1",
+          "2"
+        ],
+        "swingO3": [
+          "0",
+          "1"
+        ],
+        "stabO1": [
+          "0",
+          "1"
+        ],
+        "stabO2": [
+          "0",
+          "1"
+        ],
+        "proneStab": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "1472052": {
+      "id": "1472052",
+      "name": "碧水落龙拳",
+      "reqLevel": 110,
+      "reqJob": 8,
+      "incPAD": 50,
+      "stand": 1,
+      "walk": 1,
+      "attack": 7,
+      "attackSpeed": 4,
+      "afterImage": "swordOL",
+      "sfx": "tGlove",
+      "weaponFrameKeys": {
+        "swingO1": [
+          "1",
+          "2"
+        ],
+        "swingO2": [
+          "0",
+          "1",
+          "2"
+        ],
+        "swingO3": [
+          "0",
+          "1"
+        ],
+        "stabO1": [
+          "0",
+          "1"
+        ],
+        "stabO2": [
+          "0",
+          "1"
+        ],
+        "proneStab": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "1472063": {
+      "id": "1472063",
+      "name": "魔法手套",
+      "reqLevel": 8,
+      "reqJob": 0,
+      "incPAD": 10,
+      "stand": 1,
+      "walk": 1,
+      "attack": 7,
+      "attackSpeed": 4,
+      "afterImage": "swordOL",
+      "sfx": "tGlove",
+      "weaponFrameKeys": {
+        "swingO1": [
+          "1",
+          "2"
+        ],
+        "swingO2": [
+          "0",
+          "1",
+          "2"
+        ],
+        "swingO3": [
+          "0",
+          "1"
+        ],
+        "stabO1": [
+          "0",
+          "1"
+        ],
+        "stabO2": [
+          "0",
+          "1"
+        ],
+        "proneStab": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "1472068": {
+      "id": "1472068",
+      "name": "永恒大悲赋",
+      "reqLevel": 120,
+      "reqJob": 8,
+      "incPAD": 56,
+      "stand": 1,
+      "walk": 1,
+      "attack": 7,
+      "attackSpeed": 4,
+      "afterImage": "swordOL",
+      "sfx": "tGlove",
+      "weaponFrameKeys": {
+        "swingO1": [
+          "1",
+          "2"
+        ],
+        "swingO2": [
+          "0",
+          "1",
+          "2"
+        ],
+        "swingO3": [
+          "0",
+          "1"
+        ],
+        "stabO1": [
+          "0",
+          "1"
+        ],
+        "stabO2": [
+          "0",
+          "1"
+        ],
+        "proneStab": [
+          "0",
+          "1"
+        ]
+      }
+    }
+  },
+  "afterimageLeft": {
+    "swingO1": {
+      "lt": [
+        -88,
+        -62
+      ],
+      "rb": [
+        -18,
+        -6
+      ]
+    },
+    "swingO2": {
+      "lt": [
+        -73,
+        -50
+      ],
+      "rb": [
+        5,
+        17
+      ]
+    },
+    "swingO3": {
+      "lt": [
+        -102,
+        -50
+      ],
+      "rb": [
+        -22,
+        -10
+      ]
+    },
+    "stabO1": {
+      "lt": [
+        -84,
+        -30
+      ],
+      "rb": [
+        -20,
+        -15
+      ]
+    },
+    "stabO2": {
+      "lt": [
+        -83,
+        -30
+      ],
+      "rb": [
+        -12,
+        -16
+      ]
+    },
+    "proneStab": {
+      "lt": [
+        -74,
+        -11
+      ],
+      "rb": [
+        -15,
+        1
+      ]
+    }
+  },
+  "body": {
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "avenger": [
+      {
+        "action": "swingO3",
+        "frame": 0,
+        "delay": -720
+      },
+      {
+        "action": "swingO3",
+        "frame": 1,
+        "delay": 60
+      },
+      {
+        "action": "swingO3",
+        "frame": 2,
+        "delay": 60
+      }
+    ],
+    "darksight": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": 100
+      }
+    ],
+    "proneStab": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 400
+      }
+    ],
+    "stabO1": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "stabO2": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "swingO1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ]
+  },
+  "clawCountsBySpeed": {
+    "3": 21,
+    "4": 158,
+    "5": 8,
+    "6": 3,
+    "missing": 2
+  },
+  "stars": {
+    "2070000": {
+      "name": "海星镖",
+      "incPAD": 15,
+      "reqLevel": 10,
+      "slotMax": 500,
+      "frames": [
+        {
+          "size": [
+            19,
+            19
+          ],
+          "origin": [
+            9,
+            9
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "2ad14be76638d1dd7795bdbd0f71e9571d70d4c639c0065ace57931cab307a59"
+        },
+        {
+          "size": [
+            16,
+            17
+          ],
+          "origin": [
+            8,
+            8
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "131f5d87a6b7e99a9c8dbc47948ba2c6ce8115d86ae668c598a3d58f7276b941"
+        }
+      ]
+    },
+    "2070001": {
+      "name": "回旋镖",
+      "incPAD": 17,
+      "reqLevel": 10,
+      "slotMax": 500,
+      "frames": [
+        {
+          "size": [
+            19,
+            19
+          ],
+          "origin": [
+            9,
+            9
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "b3a8ba0331c362d3bd21dd81f83195426bea6b172fb766b0a2ec2897349ed432"
+        },
+        {
+          "size": [
+            19,
+            20
+          ],
+          "origin": [
+            9,
+            10
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "7697e02bb6ead6df06ff7ec447738a694913e16f057aff0c3e331c580e300862"
+        }
+      ]
+    },
+    "2070002": {
+      "name": "黑色利刃",
+      "incPAD": 19,
+      "reqLevel": 10,
+      "slotMax": 700,
+      "frames": [
+        {
+          "size": [
+            20,
+            20
+          ],
+          "origin": [
+            10,
+            10
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "4e3e5b6cc52c6c445c35a1e08bce2e883a1668f0091f78b70a2c881e7af5f44d"
+        },
+        {
+          "size": [
+            22,
+            22
+          ],
+          "origin": [
+            11,
+            11
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "9f69826fa2b53785075e3d2674fb76a2204522b8bd0c0c474ebd8429ffd0c544"
+        }
+      ]
+    },
+    "2070003": {
+      "name": "雪花镖",
+      "incPAD": 21,
+      "reqLevel": 10,
+      "slotMax": 500,
+      "frames": [
+        {
+          "size": [
+            20,
+            20
+          ],
+          "origin": [
+            10,
+            10
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "f9b42358fb1b54428133b2d4382d069ec61af6aeef95756a710ac17d1e7eb8d8"
+        },
+        {
+          "size": [
+            17,
+            18
+          ],
+          "origin": [
+            8,
+            9
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "fd0ae550c1b7a74e0623a2a361fc544659fdd41a1eda8445afffdc7873b2d427"
+        }
+      ]
+    },
+    "2070004": {
+      "name": "黑色刺",
+      "incPAD": 23,
+      "reqLevel": 10,
+      "slotMax": 1000,
+      "frames": [
+        {
+          "size": [
+            19,
+            19
+          ],
+          "origin": [
+            9,
+            9
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "b09b3befaf2e5c14431f312e9c7697669a877dd2d4e29d0f49bcb045b4bfa3d7"
+        },
+        {
+          "size": [
+            22,
+            22
+          ],
+          "origin": [
+            11,
+            11
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "a2533ff43888125661d690ade8d91de879fc2bf65ba6a00d22b6ccea168164f5"
+        }
+      ]
+    },
+    "2070005": {
+      "name": "金钱镖",
+      "incPAD": 25,
+      "reqLevel": 10,
+      "slotMax": 1000,
+      "frames": [
+        {
+          "size": [
+            48,
+            9
+          ],
+          "origin": [
+            24,
+            4
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "f6ca163d0cdce2d331e6fef7b50b0e7bd3f11c70c805837c089ec3461fab7fb9"
+        },
+        {
+          "size": [
+            48,
+            9
+          ],
+          "origin": [
+            24,
+            4
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "83bb8cf911b26c916e334bbdeaa76fd913e14e1f7d9c1adea9f5e2de298d48ee"
+        }
+      ]
+    },
+    "2070006": {
+      "name": "齿轮镖",
+      "incPAD": 27,
+      "reqLevel": 10,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            27,
+            27
+          ],
+          "origin": [
+            13,
+            13
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "fe68ccca4d62efdaee3031622c02763c247e087e1b6479e39294e911b36a094b"
+        },
+        {
+          "size": [
+            27,
+            27
+          ],
+          "origin": [
+            13,
+            13
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "3cea2dfbbb268e2cea2eb9702daa283cbbe673a8f9258c9f0bf8a04c252bea1f"
+        }
+      ]
+    },
+    "2070007": {
+      "name": "月牙镖",
+      "incPAD": 27,
+      "reqLevel": 70,
+      "slotMax": 1000,
+      "frames": [
+        {
+          "size": [
+            19,
+            19
+          ],
+          "origin": [
+            9,
+            9
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "a19ce26f099532146712f53f90113bdc3fd0920c156ddc16622496700ae586d9"
+        },
+        {
+          "size": [
+            19,
+            20
+          ],
+          "origin": [
+            9,
+            10
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "7e05533a37c0f8e153bf5930b01de44fa2c8c1253c05c8480a1c66c54339d78e"
+        }
+      ]
+    },
+    "2070008": {
+      "name": "小雪球",
+      "incPAD": 17,
+      "reqLevel": 10,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            37,
+            23
+          ],
+          "origin": [
+            18,
+            11
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "4b533975eb569d344428b61e7f451c2231fd1879966729141625fe4df3b5e65e"
+        },
+        {
+          "size": [
+            34,
+            23
+          ],
+          "origin": [
+            17,
+            11
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "477a1776ccd4dcbdd53d6e9cf3044d9f670bcbdd0a2af3501e381e55460a257d"
+        },
+        {
+          "size": [
+            34,
+            23
+          ],
+          "origin": [
+            18,
+            11
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "a33db5e57348d65efa2959a10d45325fdca6aa8f3483a6f80f66a1388715825d"
+        }
+      ]
+    },
+    "2070009": {
+      "name": "木制陀螺",
+      "incPAD": 19,
+      "reqLevel": 10,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            25,
+            22
+          ],
+          "origin": [
+            12,
+            11
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "b208dc8ac5f02dd70fad22df974534d782b6a215bf3d9ac6f5a1b6e7940b3845"
+        },
+        {
+          "size": [
+            26,
+            21
+          ],
+          "origin": [
+            13,
+            11
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "cd183ce3859c26b3cb3297dd82e1a60b4ffb3724bc4c4e646f68a86b79dc1d20"
+        },
+        {
+          "size": [
+            28,
+            21
+          ],
+          "origin": [
+            13,
+            11
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "d943724c23e533878c7d7f4f57dd1d99e1f1f7dd9986d5f594a2caa2d597469c"
+        }
+      ]
+    },
+    "2070010": {
+      "name": "冰菱",
+      "incPAD": 21,
+      "reqLevel": 10,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            49,
+            16
+          ],
+          "origin": [
+            17,
+            7
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "22d034ca9be9e0867594f0957359fdbbf6752d42254177ac2f081185c98af129"
+        },
+        {
+          "size": [
+            49,
+            16
+          ],
+          "origin": [
+            17,
+            7
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "71f56bcd95693792a43922afbcd0faad597526a49be2c27de72ce8b666805b72"
+        },
+        {
+          "size": [
+            53,
+            15
+          ],
+          "origin": [
+            17,
+            6
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "2bc2f7c8f7dae15737815a6e587eca7b78ab3d9754595a7f9e70d89d4a27588e"
+        }
+      ]
+    },
+    "2070011": {
+      "name": "枫叶镖",
+      "incPAD": 21,
+      "reqLevel": 10,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            37,
+            21
+          ],
+          "origin": [
+            18,
+            10
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "a1aabdbd446007d8d4d3d4efb1bd6371e735cbd92466b7757db5f5120ea46cdd"
+        },
+        {
+          "size": [
+            38,
+            17
+          ],
+          "origin": [
+            18,
+            8
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "c9ce6324d9da5ffa801a255dea82cbaed5649942c2899bd7c8530ac376c5a33b"
+        },
+        {
+          "size": [
+            38,
+            13
+          ],
+          "origin": [
+            18,
+            6
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "898f9eb1810cceb66c43800c63b52f85cf66b8f0fd8fae580e1f8baedca753d2"
+        },
+        {
+          "size": [
+            38,
+            17
+          ],
+          "origin": [
+            18,
+            8
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "c9ce6324d9da5ffa801a255dea82cbaed5649942c2899bd7c8530ac376c5a33b"
+        }
+      ]
+    },
+    "2070012": {
+      "name": "纸飞机",
+      "incPAD": 20,
+      "reqLevel": null,
+      "slotMax": 1000,
+      "frames": [
+        {
+          "size": [
+            24,
+            12
+          ],
+          "origin": [
+            16,
+            7
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "9a867128f47fb3173490d5f75b62a0f58d58039c389b1c4a1b1f8eaf537e553f"
+        },
+        {
+          "size": [
+            24,
+            9
+          ],
+          "origin": [
+            16,
+            8
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "4867126f60926b8db37e5d54ffda6ddc06c190ab0adb30fe2293fd8569832229"
+        },
+        {
+          "size": [
+            24,
+            13
+          ],
+          "origin": [
+            16,
+            7
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "7f503c2a56083847d8f37826398e090c3af9b00d56439a5e6f29268967f3db6a"
+        },
+        {
+          "size": [
+            24,
+            9
+          ],
+          "origin": [
+            16,
+            8
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "4867126f60926b8db37e5d54ffda6ddc06c190ab0adb30fe2293fd8569832229"
+        }
+      ]
+    },
+    "2070013": {
+      "name": "橘子",
+      "incPAD": 20,
+      "reqLevel": null,
+      "slotMax": 1000,
+      "frames": [
+        {
+          "size": [
+            16,
+            12
+          ],
+          "origin": [
+            8,
+            6
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "64ed94a0cc4a49fb8257d60a7593f1a797719b41236d54837ad15f697f2a4c09"
+        },
+        {
+          "size": [
+            18,
+            14
+          ],
+          "origin": [
+            9,
+            7
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "2efb86c404270260fc5c7e9eb8a717b80ecd7c385ee8d12139ac4e2f02127452"
+        },
+        {
+          "size": [
+            20,
+            15
+          ],
+          "origin": [
+            10,
+            7
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "1afd2acc3b6b59ea63bb6cf04d580abffbafb3d9b5db33995961bcce9e264532"
+        },
+        {
+          "size": [
+            18,
+            14
+          ],
+          "origin": [
+            9,
+            7
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "2efb86c404270260fc5c7e9eb8a717b80ecd7c385ee8d12139ac4e2f02127452"
+        }
+      ]
+    },
+    "2070015": {
+      "name": "初学者标",
+      "incPAD": 15,
+      "reqLevel": 10,
+      "slotMax": 1000,
+      "frames": [
+        {
+          "size": [
+            19,
+            19
+          ],
+          "origin": [
+            9,
+            9
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "2ad14be76638d1dd7795bdbd0f71e9571d70d4c639c0065ace57931cab307a59"
+        },
+        {
+          "size": [
+            16,
+            17
+          ],
+          "origin": [
+            8,
+            8
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "131f5d87a6b7e99a9c8dbc47948ba2c6ce8115d86ae668c598a3d58f7276b941"
+        }
+      ]
+    },
+    "2070016": {
+      "name": "雪球",
+      "incPAD": 29,
+      "reqLevel": 50,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            27,
+            27
+          ],
+          "origin": [
+            13,
+            13
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "eede5c3d90d39f2ea7160bf2fe6632bd42c692858761997259b548b0076e253b"
+        },
+        {
+          "size": [
+            27,
+            27
+          ],
+          "origin": [
+            13,
+            13
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "dd3ec4c1bc3728fd822bc1313088ac82c85e4039f148ff7f48c283167006d7ce"
+        }
+      ]
+    },
+    "2070019": {
+      "name": "盘子镖",
+      "incPAD": 30,
+      "reqLevel": 50,
+      "slotMax": 1200,
+      "frames": [
+        {
+          "size": [
+            62,
+            64
+          ],
+          "origin": [
+            34,
+            29
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "8fb445f832d14ca25cc56ff7cc3466c32dc16197d47407b3f40cddfbacd4c68f"
+        },
+        {
+          "size": [
+            55,
+            54
+          ],
+          "origin": [
+            27,
+            29
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "9bdde458dc439788afb1a32bd1fda6762cb93972341a5c555f1e2aa3141626e7"
+        },
+        {
+          "size": [
+            68,
+            68
+          ],
+          "origin": [
+            33,
+            34
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "af1a18b58612c64b3f4e11fdbf271d20798bf7b5296349599aec8740caf30e63"
+        },
+        {
+          "size": [
+            56,
+            53
+          ],
+          "origin": [
+            27,
+            30
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "c32a19c3fa326b591609b3b21b066177e66a4bf5b4f69ff2a31c27ad07e201fd"
+        }
+      ]
+    },
+    "2070020": {
+      "name": "鞭炮",
+      "incPAD": 17,
+      "reqLevel": 10,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            93,
+            19
+          ],
+          "origin": [
+            46,
+            9
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "6b97dac636de7c8abbe81196d8b1c008be024755f4117d350e4b394f0e41f82d"
+        },
+        {
+          "size": [
+            107,
+            19
+          ],
+          "origin": [
+            53,
+            9
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "23bfa1ce682f517f509393e171b0ceec736bea759272d4700cb9e33e8edbf1de"
+        },
+        {
+          "size": [
+            116,
+            17
+          ],
+          "origin": [
+            58,
+            8
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "70bd6270d78a05314e49b4f635a2874b4c521e52228d65426c98a7c88ec08ad2"
+        },
+        {
+          "size": [
+            107,
+            19
+          ],
+          "origin": [
+            53,
+            9
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "57b0d41297698f4e42a4f98e388d395cfa86638014f328a395e372223d1e1748"
+        }
+      ]
+    },
+    "2070021": {
+      "name": "蛋糕镖",
+      "incPAD": 20,
+      "reqLevel": 8,
+      "slotMax": 800,
+      "frames": [
+        {
+          "size": [
+            26,
+            24
+          ],
+          "origin": [
+            13,
+            12
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "a34f290123038de515d45acc481f57b79151d741a742d0d80761322b383ee6e1"
+        },
+        {
+          "size": [
+            29,
+            26
+          ],
+          "origin": [
+            14,
+            13
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "7210e54096dde22fc9972cdf1bff60775a8604e947296fee803cf4a9b9529d67"
+        },
+        {
+          "size": [
+            25,
+            29
+          ],
+          "origin": [
+            12,
+            14
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "77ae3c6a94cfb767f2e03f78db8de50b3e0a7427e8b6043df40d64096e329dc5"
+        }
+      ]
+    },
+    "2070023": {
+      "name": "火焰飞镖",
+      "incPAD": 29,
+      "reqLevel": 130,
+      "slotMax": 1500,
+      "frames": [
+        {
+          "size": [
+            31,
+            31
+          ],
+          "origin": [
+            15,
+            15
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "e6910e039202ef9b2e0ddb09818e96b28ad58ac5bfd449cb98d4aa5bce5beda6"
+        },
+        {
+          "size": [
+            27,
+            27
+          ],
+          "origin": [
+            13,
+            13
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "280c7a61cbbd75dcc3fae593931d1c3a6e6b7da5d37a3fec6cf673009c25f1a7"
+        }
+      ]
+    },
+    "2070024": {
+      "name": "无限飞镖",
+      "incPAD": 27,
+      "reqLevel": 10,
+      "slotMax": 2000,
+      "frames": [
+        {
+          "size": [
+            62,
+            13
+          ],
+          "origin": [
+            31,
+            6
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "f9b6da6afdbcefa01dcc93b580ef4236cfe266688c5ab62ac21eb7ee8f5b24b1"
+        },
+        {
+          "size": [
+            62,
+            13
+          ],
+          "origin": [
+            31,
+            6
+          ],
+          "delay": 30,
+          "z": 0,
+          "rgbaSha256": "a85c88fb1ff1dcabd86020f33535f51ab7c106aab0d89de5c23a17c12238ef56"
+        }
+      ]
+    },
+    "2070025": {
+      "name": null,
+      "incPAD": 1,
+      "reqLevel": 0,
+      "slotMax": 1,
+      "frames": [
+        {
+          "size": [
+            36,
+            36
+          ],
+          "origin": [
+            18,
+            18
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "8e04f9231dd756d1cd571994c9424a2b119fd9e086e74067e5d9de5308fb9803"
+        },
+        {
+          "size": [
+            34,
+            34
+          ],
+          "origin": [
+            17,
+            17
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "6242d08ff97096a93285accc53becd939d8d1c465b12dbb4c33fad887b632160"
+        }
+      ]
+    },
+    "2070026": {
+      "name": "白金飞镖",
+      "incPAD": 28,
+      "reqLevel": 100,
+      "slotMax": 2000,
+      "frames": [
+        {
+          "size": [
+            36,
+            36
+          ],
+          "origin": [
+            18,
+            18
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "8e04f9231dd756d1cd571994c9424a2b119fd9e086e74067e5d9de5308fb9803"
+        },
+        {
+          "size": [
+            34,
+            34
+          ],
+          "origin": [
+            17,
+            17
+          ],
+          "delay": null,
+          "z": 0,
+          "rgbaSha256": "6242d08ff97096a93285accc53becd939d8d1c465b12dbb4c33fad887b632160"
+        }
+      ]
+    }
+  },
+  "weaponSounds": {
+    "Attack": {
+      "sha256": "2bf6315339f4a46ca48f858b12ee4b09b59d2ffb48d3e6b55022553b4764845b",
+      "durationMs": 217
+    },
+    "Attack2": {
+      "sha256": "397c8d64c48ffb6848e56bb5d10ff52277647f9fabf6ac812a69c47299722d19",
+      "durationMs": 926
+    }
+  },
+  "skills": {
+    "4000001": {
+      "name": "远程暗器",
+      "rank": 8,
+      "level": {
+        "hs": "h8",
+        "range": 200
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "req"
+      ],
+      "actions": [],
+      "weapon": null,
+      "rangeByLevel": [
+        25,
+        50,
+        75,
+        100,
+        125,
+        150,
+        175,
+        200
+      ]
+    },
+    "4001344": {
+      "name": "双飞斩",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 16,
+        "damage": 150,
+        "bulletCount": 2
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "hit",
+        "effect",
+        "CharLevel"
+      ],
+      "actions": [],
+      "weapon": 47,
+      "sounds": {
+        "Use": {
+          "sha256": "567dad75d44e7a1bcbf18ff06bdcc9b162da9b141bfabb06bdabb1d665c45273",
+          "durationMs": 1416
+        }
+      }
+    },
+    "4111005": {
+      "name": "多重飞镖",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mobCount": 6,
+        "mpCon": 30,
+        "damage": 180,
+        "bulletConsume": 3
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect",
+        "ball"
+      ],
+      "actions": [
+        "avenger"
+      ],
+      "weapon": null,
+      "ball": {
+        "frame": {
+          "size": [
+            72,
+            72
+          ],
+          "origin": [
+            36,
+            36
+          ],
+          "delay": null,
+          "z": null,
+          "rgbaSha256": "909b6e6353f5e33139ebc08615808d914b3054a895425482629c302ac6393125"
+        },
+        "rotatePeriod": 400
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "0b0b3269bc96ec6dccee692db7fa433db38bf17ca3a6c2bea3af8ee1da068cb1",
+          "durationMs": 907
+        }
+      }
+    },
+    "4121007": {
+      "name": "三连环光击破",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 20,
+        "damage": 150,
+        "bulletCount": 3
+      },
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "hit",
+        "effect",
+        "invisible"
+      ],
+      "actions": [],
+      "weapon": 47,
+      "sounds": {
+        "Use": {
+          "sha256": "84e6a6ced407fa0fc9d5fff37953084566344e6e91f36c30f024b81aff1e0e9f",
+          "durationMs": 505
+        },
+        "Hit": {
+          "sha256": "75160c92629e844e232513d0bacfc39b514f31572afd5963972c199752281cb6",
+          "durationMs": 756
+        }
+      }
+    }
+  },
+  "testParts": {
+    "head": 12000,
+    "body": 2000,
+    "hair": 38330,
+    "face": 21001,
+    "weapon": 1472031,
+    "cap": 1002249,
+    "cape": 1102035,
+    "coat": 1041096,
+    "glove": 1082105,
+    "pants": 1061095,
+    "shoes": 1072174,
+    "faceAcc": 1011000
+  }
+}

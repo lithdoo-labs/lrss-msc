@@ -1,3 +1,4 @@
+import {partnerDamage} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {rayDistance} from '../../../../../src/simulation/skills/ray.mjs';
 import {MESO_BOMB,bombDamage} from '../../../../../src/simulation/skills/meso-skills.mjs';
 
@@ -41,7 +42,7 @@ export function lockTargets(request, receivers) {
   return selected.slice(0, request.maxTargets).map(({target, distance}) => ({key: target.key, distance, spawnedAt:target.spawnedAt}));
 }
 
-export function resolveTargets(request, receivers, evaluate, locked = lockTargets(request, receivers)) {
+export function resolveTargets(request, receivers, evaluate, locked = lockTargets(request, receivers), canDamage) {
   const current = new Map(receivers.map(t => [t.key,t]));
   return locked.flatMap(({key,distance,spawnedAt,mask},targetIndex) => {
     const target = current.get(key);
@@ -49,7 +50,13 @@ export function resolveTargets(request, receivers, evaluate, locked = lockTarget
         (target.allowedSkills?.length && !target.allowedSkills.includes(request.id))) return [];
     const draw = line => evaluate(request,target,line);
     const damage = request.id === MESO_BOMB ? bombDamage(mask,draw)
-      : Array.from({length:request.lines},(_,line)=>draw(line));
+      : Array.from({length:request.baseCount ?? request.lines},(_,line)=>draw(line));
+    if (request.partnerPercent) {
+      for (let line=0;line<request.baseCount;line++) {
+        const eligible = canDamage?.(request,target,line+request.baseCount);
+        damage.push(partnerDamage(damage[line],request.partnerPercent,eligible));
+      }
+    }
     if (!damage.length) return [];
     if (!damage.every(value => Number.isSafeInteger(value) && value >= 0)) throw new TypeError('Invalid damage line');
     const hit = damage.some(value => value > 0);

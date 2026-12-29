@@ -21,7 +21,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
   assert.deepEqual(value.equipment, equipmentReference('brawler', value.avatar, value.locomotionActions));
   const keys = new Set();
   let active;
-  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','chief-bandit'];
+  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit'];
   // Visit every ordered pair even when the role count is composite.
   const route = [ids[0]];
   for (let i=1; i<ids.length; i++) {
@@ -83,7 +83,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     const mage = next.field.skillSet.teleport;
     const button = mage ? 'leftBumper' : 'rightBumper';
     const command = combat.bindings.command('normal', button);
-    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : id === 'chief-bandit' ? '4201005' : '1311001');
+    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : id === 'chief-bandit' ? '4201005' : id === 'night-lord' ? '4111005' : '1311001');
     assert.ok(combat.bodyFor(result.skills).geometry[command.definition.action][0].mainRect);
     const press = () => next.host.publish({viewport, ticks: 1, held: [button], presses: [button]}, () => {});
     const cast = press();
@@ -106,8 +106,14 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     for (let i = 0; i < 10 && !requests.length; i++) {
       requests.push(...next.host.publish({viewport, ticks: 8}, () => {}).requests);
     }
-    assert.equal(requests[0].id, command.skillId);
-    assert.equal(requests[0].originX, snapshot.worldX);
+    if (id === 'night-lord') {
+      assert.equal(combat.bindings.command('normal','north').kind,'shadowPartner');
+      assert.deepEqual(requests,[]); // The market has no receivers.
+      assert.ok(!next.host.state.skills.volleys);
+    } else {
+      assert.equal(requests[0].id, command.skillId);
+      assert.equal(requests[0].originX, snapshot.worldX);
+    }
     if (id === 'fire-poison') {
       // The first sparks start 150 ms after the transition, before release.
       next.host.publish({viewport,ticks:8}, () => {});

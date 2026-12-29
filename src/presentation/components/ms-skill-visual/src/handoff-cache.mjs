@@ -7,7 +7,7 @@ const clients = new WeakMap();
 // manifest ownership to the map transaction and effect ownership to sceneEpoch.
 export class HandoffCache extends SkillResourceCache {
   createLease({manifest = false, epoch, mapId, fromMapId} = {}) {
-    const live = [...this.leases].filter(l => l.manifest);
+    const live = this._manifestIndex().manifests;
     if (!manifest && live.some(l => l.mapId !== undefined) && !live.some(l => l.epoch === epoch))
       throw new Error('unrelated resource lease during handoff');
     if (manifest && mapId !== undefined) {

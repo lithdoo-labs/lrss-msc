@@ -163,3 +163,32 @@ test('effect surface reuse resets mirrors and transparency, retaining the visibl
   assert.deepEqual(actual, {mirrored:[0,0,255], plain:[255,0,0], resized:0, failed:true,
     retained:[255,0,0], again:[0,0,255], left:'-2px'});
 });
+
+test('a drop crop resets on a whole image and falls back to the same pixels on ImageBitmap', async t => {
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({content: await readFile(new URL('../browser/ms-skill-visual.browser.js', import.meta.url), 'utf8')});
+  const actual = await page.evaluate(async () => {
+    const effect = document.createElement('ms-effect');
+    const sheet = document.createElement('canvas');
+    sheet.width = 3;
+    sheet.height = 4;
+    sheet.getContext('2d').fillRect(1, 2, 1, 1);
+    const img = new Image();
+    img.src = sheet.toDataURL();
+    await img.decode();
+    const drop = {resource:{key:'drop/items'}, sourceX:1, sourceY:2, width:2, height:1, origin:[1,0]};
+    const draw = (frame, source) => effect._draw({frame, facing:'left', sourceFacing:'left', surface:frame}, source);
+    draw(drop, img);
+    const canvas = effect._canvas, image = canvas._spriteImage;
+    const crop = [image.style.objectPosition, image.style.width, image.style.height];
+    draw({resource:{key:'skill/hit/0'}, width:3, height:4, origin:[0,0]}, img);
+    const whole = [canvas._spriteImage === image, image.style.objectFit, image.style.objectPosition, image.style.width, image.style.height];
+    const bitmap = await createImageBitmap(img);
+    try { draw(drop, bitmap); } finally { bitmap.close(); }
+    const alpha = canvas.getContext('2d').getImageData(0,0,2,1).data;
+    return {crop, whole, fallback:[image.parentNode === null, canvas.style.visibility, alpha[3], alpha[7]]};
+  });
+  assert.deepEqual(actual, {crop:['-1px -2px','2px','1px'], whole:[true,'','','',''], fallback:[true,'',255,0]});
+});

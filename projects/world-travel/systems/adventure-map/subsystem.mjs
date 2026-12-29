@@ -1,3 +1,4 @@
+import {PARTNER_LAYER,partnerFrame} from '../../../../src/simulation/skills/shadow-partner.mjs';
 import {createFeedbackSlots} from '../../../../src/presentation/projection/feedback-slots.mjs';
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops, dropVolume} from '../../../../src/presentation/projection/field-drops.mjs';
@@ -478,12 +479,17 @@ export default defineSubsystem(scope => {
             {...placed.data,presentation:{sceneEpoch,bodyKey:body.key}},children:[body]};
         let playerTracks = outgoing?.projectile
           ? [...phase.effects, projectileTrack(outgoing.projectile, outgoing.contentPlan, sceneEpoch)] : phase.effects;
+        const shadow = partnerFrame(playerPresentation.partner,skillPlan?.shadowPartner,nextField.player,body.attrs);
+        if (shadow) playerTracks = [...playerTracks, {...shadow, key:'player:adventure:partner:e'+sceneEpoch+':'+playerPresentation.partner.serial,
+          clip:skillPlan.effects[PARTNER_LAYER].clip,orderSerial:0,componentIndex:3,relation:'before'}];
+        if (outgoing?.volleys?.shots.length) playerTracks = [...playerTracks,
+          ...outgoing.volleys.shots.map(shot=>projectileTrack(shot,outgoing.contentPlan,sceneEpoch))];
         if (outgoing?.companion) playerTracks = [...playerTracks,summonTrack(outgoing,sceneEpoch)];
         if (attack.tiles) playerTracks = [...playerTracks, ...attack.tiles];
         const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
           worldY:effect.origin?.worldY ?? nextField.player.worldY,rank:'1',
-          facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,alpha:effect.alpha,
+          facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,alpha:effect.alpha,opacity:effect.opacity,
           presentation:effect.presentation ?? {sceneEpoch,effectKey:effect.key},visible:effect.visible ?? true}));
         const skillEffects = projectCasterEffects(attackRuntime);
         for (const slot of [seal, stun, slow, ...playerEffects]) if (slot) skillEffects.push(
@@ -510,7 +516,7 @@ export default defineSubsystem(scope => {
             && child.tag!=='ms-effect' && child.tag!=='ms-damage-number');
           const assembled = [...statics,...transient,...(renderCandidate?.births ?? [])];
           const ranked = renderCandidate ? Object.entries(renderCandidate.ranks.ranks).map(([key,rank])=>({key,rank}))
-            : playerStackRankPlan(assembled,nextField.player,phase.effects,currentRankCapacity,dynamics);
+            : playerStackRankPlan(assembled,nextField.player,playerTracks,currentRankCapacity,dynamics);
           capacity = renderCandidate?.ranks.capacity ?? ranked.capacity;
           const byKey = new Map(assembled.map(child=>[child.key,child]));
           const rankedChildren = new Map(ranked.map(({key,rank})=>{
@@ -582,7 +588,7 @@ export default defineSubsystem(scope => {
           throw error;
         }
         installBodyCarrier(lrss, next);
-        menu?.status(plan.pickpocket,next.pickpocketMs);
+        menu?.status(plan.shadowPartner ?? plan.pickpocket,next.partner?.remainingMs ?? next.pickpocketMs);
         contactRuntime.bodyChanged();
         attackOwner = lrss.combat.attack;
         repeatButton = repeatBody = null;
@@ -629,7 +635,7 @@ export default defineSubsystem(scope => {
             nextDrops = earnDrops(nextDrops,footholdCollisionPlan.segments,body,skillPlan,combatBusiness(result)?.outgoing);
             pickup = false;
             if (sound) collectSounds(cues, sound, runtime, field.player, {
-              outgoing: combatBusiness(result)?.outgoing, numbers: result.attack.feedback.numbers,
+              outgoing: combatBusiness(result)?.outgoing, numbers: result.attack.feedback.numbers, volleys: result.attack.feedback.volleys,
               incoming: result.outcome, starts: result.source.starts, skills: true,
             });
             clock+=BUSINESS_TICK_MS;
@@ -677,7 +683,7 @@ export default defineSubsystem(scope => {
         cameraX=staged.root.attrs['camera-x'];cameraY=staged.root.attrs['camera-y'];
         if(relayout){projectedViewportWidth=logicalViewport.width;projectedViewportHeight=logicalViewport.height;}
         emitSounds(domain, cues);
-        menu?.status(skillPlan.pickpocket,presentation.pickpocketMs);
+        menu?.status(skillPlan.shadowPartner ?? skillPlan.pickpocket,presentation.partner?.remainingMs ?? presentation.pickpocketMs);
         if(portalDecision){
           if(portalDecision.type==='same-map'){
             simAccumulatorMs+=(count-ticket.executed)*BUSINESS_TICK_MS;
@@ -739,7 +745,7 @@ export default defineSubsystem(scope => {
             const attack = stepPlayerAttackRuntime(lrss.maps, attackOwner, { presentation, player: fieldState.player, eventSequence,
               support:{footholdId:lrss.movement.contact?.footholdId,layer:lrss.movement.layer,facing:lrss.movement.facing} });
             if (sound) collectSounds(cues, sound, lrss.maps.active.runtime, fieldState.player,
-              {outgoing: attackBusiness(attack), numbers: attack.owner.feedback.numbers});
+              {outgoing: attackBusiness(attack), numbers: attack.owner.feedback.numbers, volleys: attack.owner.feedback.volleys});
             if (attack.error && !attackOwner.state.error) {
               try { globalThis.console?.error?.('[adventure-map] attack settlement error', attack.error); }
               catch { /* Diagnostics cannot change an already settled business transaction. */ }

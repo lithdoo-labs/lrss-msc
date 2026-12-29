@@ -1,0 +1,16 @@
+case,originalSlot0,shadowSlot0,original,originalFlag,shadowPass,percent,ifCopied,successfulPathWithFloor,outputIfGateGiven,copiedFlag
+triple,0,3,101,0,1,50,50,50,50,0
+triple,1,4,206,1,1,50,103,103,103,1
+triple,2,5,315,0,1,50,157,157,157,0
+tiny,0,3,0,0,1,50,0,1,1,0
+tiny,1,4,1,0,1,50,0,1,1,0
+tiny,2,5,2,0,1,50,1,1,1,0
+gated,0,3,101,0,1,50,50,50,50,0
+gated,1,4,206,1,0,50,103,103,0,
+gated,2,5,315,0,1,50,157,157,157,0
+mixed,0,3,0,0,0,50,0,1,0,
+mixed,1,4,1,0,1,50,0,1,1,0
+mixed,2,5,2,0,1,50,1,1,1,0
+multiA,0,1,101,0,1,50,50,50,50,0
+multiB,0,1,315,1,1,50,157,157,157,1
+normal,0,1,101,0,1,80,80,80,80,0

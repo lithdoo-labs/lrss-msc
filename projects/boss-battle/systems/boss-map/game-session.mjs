@@ -172,7 +172,7 @@ export async function createBossWorld(scope, session) {
       replies.clear();
       field = next.field;
       host = next.host;
-      status(field.skillSet.pickpocket, host.state.skills.pickpocketMs);
+      status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, host.state.skills.partner?.remainingMs ?? host.state.skills.pickpocketMs);
       settings.arrived(field.mapId);
       previous.close();
     } catch (error) {
@@ -297,7 +297,7 @@ export async function createBossWorld(scope, session) {
       const drain = planSchedulerDrain(elapsed, accumulator);
       if (drain.ticksToRun) {
         project(drain.ticksToRun);
-        status(field.skillSet.pickpocket, host.state.skills.pickpocketMs);
+        status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, host.state.skills.partner?.remainingMs ?? host.state.skills.pickpocketMs);
         input.clear();
       }
       accumulator = drain.nextAccumulatorMs;

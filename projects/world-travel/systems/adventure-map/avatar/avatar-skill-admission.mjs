@@ -48,8 +48,10 @@ export function createAvatarSkillAdmission(host) {
     let attacking = command ? command.kind === 'attack' : SKILL_BY_BUTTON[event.button] !== '5121003';
     if (!command && (host.combat?.stun || host.combat?.seal) && (attacking || presentation.activeBody.kind !== 'morph')) return true;
     if (!command && attacking && (!host.sceneGate.ready || fieldState.portalTravel?.phase === 'preparing' || host.attackOwner?.state.error || host.attackOwner?.dispelledCast)) return true;
+    const context = avatarBodyContext(fieldState);
+    if (skillPlan.attacks?.[command?.skillId]?.throwing && host.intent?.facing) context.facing = host.intent.facing;
     const admission=admitSkill(presentation, {
-      button:event.button,repeat:false,movement:host.movement,drops:host.drops,...avatarBodyContext(fieldState),plan:skillPlan,
+      button:event.button,repeat:false,movement:host.movement,drops:host.drops,...context,plan:skillPlan,
       fieldLimit:activePlan.mapEnvironment?.fieldLimit ?? 0,
     });
     if (!admission.accepted) return Boolean(command);
@@ -71,13 +73,13 @@ export function createAvatarSkillAdmission(host) {
     if (range && !landing) return true;
     host.withWrites(writes => {
       const previousBodyKey=presentation.activeBody.key;
-      writes.write('applyAdmission',selection?.waveSteps ? {...admission,wave:selection} : admission);
+      writes.write('applyAdmission',selection?.volley ? {...admission,volley:selection.volley} : selection?.waveSteps ? {...admission,wave:selection} : admission);
       if (attacking && host.attackOwner) writes.write('admitAttack',selection);
       if (previousBodyKey !== presentation.activeBody.key) writes.write('bodyChanged');
       writes.write('publish');
     }, landing, admission.bomb?.field);
-    if (admission.kind === 'darkSight' || admission.kind === 'pickpocket') host.skillAccepted?.(admission.skillId,host.presentation.castSerial);
-    if (attacking || admission.kind === 'summon' || presentation.activeBody.kind === 'morph')
+    if (admission.kind === 'darkSight' || admission.kind === 'pickpocket' || admission.kind === 'shadowPartner') host.skillAccepted?.(admission.skillId,host.presentation.castSerial);
+    if ((attacking && !selection?.volley?.melee) || admission.kind === 'summon' || presentation.activeBody.kind === 'morph')
       host.skillAccepted?.(admission.skillId, attacking || admission.kind === 'summon' ? host.presentation.activeCast.serial : presentation.bodySerial);
     return true;
   };

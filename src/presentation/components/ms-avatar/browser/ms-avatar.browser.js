@@ -816,7 +816,7 @@ class RenderResourceService {
       entry.ready.catch(() => {});
     } else {
       this.hits++;
-      if (options.priority) {
+      if (options.priority && !entry.settled) {
         entry.priority = true;
         prioritizeResourceRead(this.client, resource);
       }
@@ -866,7 +866,10 @@ class RenderResourceService {
       this._reserve(bytes);
       entry.bytes = bytes;
       this.bytes += bytes;
-      await this._slot(entry);
+      // Take a free decoder directly. Contended jobs keep the priority queue
+      // and its abort handler, including simultaneous map and attack reads.
+      if (!this.queue.length && this.active < this.config.decodeConcurrency) this.active++;
+      else await this._slot(entry);
       let bitmap;
       try {
         if (signal.aborted) throw renderResourceAborted();
@@ -876,7 +879,7 @@ class RenderResourceService {
         // Several targets can display the same hit PNG in one frame. Share its
         // decoded source without merging their ranks, positions or opacity.
         const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 ||
-          namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+          namespace === "resource.Skill" && (entry.resource.key === "drop/items" || entry.resource.key.includes("/hit/"));
         const shared = shareable && mime === "image/png" &&
           bytes <= 512 * 1024 && typeof Image !== "undefined" &&
           typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
@@ -1028,6 +1031,7 @@ function releaseSharedBitmap(bitmap) {
 
 /** Resource dependencies from existing validated component input, never from DOM attributes. */
 const renderDependencyCache = new WeakMap();
+const atlasDependencyCache = new WeakMap();
 function collectRenderResources(data) {
   if (!data || typeof data !== "object") return [];
   const cached = renderDependencyCache.get(data);
@@ -1041,12 +1045,30 @@ function collectRenderResources(data) {
         resource: ref, width: value.pageWidth ?? value.width, height: value.pageHeight ?? value.height,
       });
     }
-    for (const [key, child] of Object.entries(value)) if (key !== "resource") visit(child);
+    for (const key of Object.keys(value)) if (key !== "resource") visit(value[key]);
   };
   visit(data);
   const result = [...resources.values()];
+  // Projector payloads already own immutable refs. Freeze only our wrappers,
+  // never a caller's mutable declarations or their resource references.
+  if (Object.isFrozen(data) && result.every(d => Object.isFrozen(d.resource))) {
+    for (const declared of result) Object.freeze(declared);
+    Object.freeze(result);
+  }
   renderDependencyCache.set(data, result);
   return result;
+}
+
+function collectAtlasResources(data) {
+  const pages = collectRenderResources(data);
+  const cached = atlasDependencyCache.get(pages);
+  if (cached) return cached;
+  const extents = pages.map(d => ({...d, exactSize:false, minSize:true}));
+  if (Object.isFrozen(pages)) {
+    for (const extent of extents) Object.freeze(extent);
+    atlasDependencyCache.set(pages, Object.freeze(extents));
+  }
+  return extents;
 }
 
 /** Called before any scene-owned read/paint, including nodes added during error. */
@@ -1076,7 +1098,8 @@ function preflightRenderResources(declarations, maxBytes) {
     if (prior.exact && (prior.width > prior.exact.width || prior.height > prior.exact.height)) throw new TypeError("scene image does not cover declared extent");
     physical.set(key, prior);
   }
-  const bytes = [...physical.values()].reduce((sum, d) => sum + d.width * d.height * 4, 0);
+  let bytes = 0;
+  for (const d of physical.values()) bytes += d.width * d.height * 4;
   if (!Number.isSafeInteger(bytes) || bytes > maxBytes) throw new RangeError("RESOURCE_LIMIT scene image lower bound exceeds decoded budget");
   return { images: physical.size, bytes };
 }
@@ -2027,8 +2050,7 @@ class MsAvatar extends HTMLElementBase {
     // The world item already declares every page, even while morphed.
     const covered = this._catalog && this.parentElement?.getAvatarCatalog?.(this._parentData.presentation) === this._catalog &&
       typeof this.parentElement.getRenderPreparation === "function";
-    const resources = covered ? [] : collectRenderResources(this._parentData).map(
-      declared => ({ ...declared, exactSize: false, minSize: true }));
+    const resources = covered ? [] : collectAtlasResources(this._parentData);
     // A retained valid frame stays usable during a warm attribute repaint.
     // New resource identities are independently gated by the scene's leases.
     const state = this.getAttribute("data-render-state");

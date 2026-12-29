@@ -2,6 +2,7 @@ import {areaPlacement, castSnapshot, retainedFieldEffects} from '../../../../../
 import {playerDefinitions} from '../../hosts/logical-definitions.mjs';
 import {stepSummon} from '../../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../../src/simulation/skills/area-status.mjs';
+import {planThrow, enqueueThrow, stepThrows} from '../../../../../../src/simulation/skills/throwing.mjs';
 import {launchProjectile, advanceProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { targetViews, projectileReceiver, selectAttack, resolveAttackNode, resolveAttackTermination } from './player-attack-resolver.mjs';
 import { executionNodeDue,advanceExecution } from '../../../../../../src/simulation/skills/skill-execution.mjs';
@@ -88,7 +89,13 @@ export function rejectPlayerAttackTick(state, atMs, eventSequence, error) {
 export function planPlayerAttack(state,map,admission,player,targets) {
   const context = contextOf(state);
   requireMob(map.plan === context.mapPlan && map.instanceGeneration === state.mapGeneration,'foreign attack map');
-  if (context.content.skills[admission.skillId].prepare) return undefined;
+  const skill = context.content.skills[admission.skillId];
+  if (skill.throwing) {
+    const receivers = [...targetViews(context,map,targets).values()].filter(v=>v.eligible && v.bounds).map(projectileReceiver);
+    const volley = planThrow(admission.skillId,skill.throwing,player,admission.facing,receivers,admission.prone,state.throwIndex,admission.partner);
+    return freezeDeep({volley,targets:volley.locks.map(l=>l.key)});
+  }
+  if (skill.prepare) return undefined;
   return selectAttack(context,map,admission.skillId,admission.facing,player,targets,admission.bomb?.centers);
 }
 
@@ -103,6 +110,11 @@ export function beginPlayerAttack(state, activeCast, { ready, crossMapPreparing,
   requireMob(activeCast.attackSpeed === 6 && activeCast.startedAtMs === state.atMs && activeCast.elapsedMs === 0, "attack must register at existing cast birth");
   const registered = ownState({ ...state, lastCastSerial: activeCast.serial }, context);
   if (!ready || crossMapPreparing || state.error || state.cast) return Object.freeze({ accepted: false, state: registered, reason: "closed-or-busy" });
+  if (selection?.volley) {
+    const release = context.content.policy.skills[activeCast.skillId].nodeTimesMs[0];
+    const volleys = freezeDeep(enqueueThrow(state.volleys,selection.volley,activeCast.serial,release));
+    return Object.freeze({accepted:true,reason:'registered',state:ownState({...registered,volleys,throwIndex:(state.throwIndex ?? 0)+1},context)});
+  }
   const cast = freezeDeep({ sceneEpoch: state.sceneEpoch, mapGeneration: state.mapGeneration,
     castSerial: activeCast.serial, skillId: activeCast.skillId, startedAtMs: activeCast.startedAtMs,
     elapsedMs: 0, facing: activeCast.facing, nextNodeIndex: 0, selection:context.content.skills[activeCast.skillId].prepare ? null : selection, targetSummaries: [] });
@@ -120,8 +132,8 @@ export function retainFieldEffects(state, previous) {
 export function cancelPlayerAttack(state) {
   const context = contextOf(state);
   requireMob(!state.cast?.targetSummaries.length, "positive cast requires transactional settlement");
-  if (!state.cast && !state.projectile && !state.areas && !state.companion) return state;
-  const {projectile, areas, companion, ...rest} = state;
+  if (!state.cast && !state.volleys && !state.projectile && !state.areas && !state.companion) return state;
+  const {projectile, volleys, areas, companion, ...rest} = state;
   return ownState({...rest,cast:null},context);
 }
 
@@ -141,7 +153,7 @@ export function finishPlayerAttack(state, kind = "stepped", preserveOngoing = fa
   const {replacements,settlements,reactions}=resolveAttackTermination(state,map);
   const nextMap = replacements.size ? ownMap({ ...map, revision: map.revision + 1,
     mobs: map.mobs.map(m => replacements.get(m.instanceId) ?? m) }) : map;
-  const {projectile, areas, companion, ...rest} = state;
+  const {projectile, volleys, areas, companion, ...rest} = state;
   return result(kind, ownState({ ...rest, ...(preserveOngoing && areas && {areas}), ...(preserveOngoing && companion && {companion}), mapRevision: nextMap.revision, cast: null }, { ...context, map: nextMap }),
     nextMap, state.eventSequenceFloor, [], reactions, settlements);
 }
@@ -205,6 +217,7 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
   });
   if (tick.kind !== 'stepped' || input.cancel || tick.state.error) return tick;
   try {
+    if (state.volleys) return advanceThrows(tick,input,darkness);
     const direct = state.projectile ? advanceFlight(tick, input, darkness) : tick;
     if (!input.summon && !state.companion && !state.areas && !placement && !context.content.skills[state.projectile?.id]?.poison) return direct;
     return advanceOngoingAttacks(direct, input, darkness, placement, state.projectile);
@@ -215,6 +228,24 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
 
 // An impact uses the existing hit/darkness RNG, count settlement and reaction
 // transaction. Never substitute the body cast (which may already be another spell).
+function advanceThrows(tick,input,darkness) {
+  const {state,map} = tick, context = contextOf(state);
+  const live = [...targetViews(context,map,input.targets).values()].filter(v=>v.eligible).map(projectileReceiver);
+  const {next,impacts} = stepThrows(state.volleys,PLAYER_ATTACK_TICK_MS,live);
+  const {volleys,...base} = state;
+  if (next) base.volleys = freezeDeep(next);
+  let current = result('stepped',ownState(base,context),map,tick.eventSequence);
+  const batches = [];
+  for (const {row,locks} of impacts) {
+    const cast = {castSerial:row.serial,skillId:row.id,facing:row.facing,nextNodeIndex:0,targetSummaries:[],
+      selection:{originX:row.originX,originY:row.originY,targets:locks.map(l=>l.key),locks,
+        throwLines:row.count,baseCount:row.baseCount,partnerPercent:row.partnerPercent,melee:Boolean(row.melee)}};
+    current = settleIndependent(current,current.state,cast,input,darkness);
+    batches.push(current);
+  }
+  return batches.length < 2 ? current : combineBatches(current,batches);
+}
+
 function advanceFlight(tick, input, darkness) {
   const {state, map} = tick, context = contextOf(state), shot = state.projectile;
   const receivers = [];
@@ -274,6 +305,10 @@ function advanceOngoingAttacks(direct, input, darkness, placement, shot) {
     current = settleIndependent(current,current.state,cast,input,darkness);
     batches.push(Object.freeze({...current,periodic:true}));
   }
+  return combineBatches(current,batches);
+}
+
+function combineBatches(current,batches) {
   return Object.freeze({...result('stepped',current.state,current.map,current.eventSequence,
     batches.flatMap(b=>b.outcomes),batches.flatMap(b=>b.reactions),batches.flatMap(b=>b.settlements)),
     batches:Object.freeze(batches)});

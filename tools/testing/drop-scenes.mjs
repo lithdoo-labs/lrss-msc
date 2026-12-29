@@ -18,17 +18,22 @@ export const scenes = [
   {id:'boss-battle',file:'installation-bundle.json',appId:'boss-battle',basePath:BATTLE_SCOPE,shell:writeShell,port:4185},
 ];
 
-export function marketBatch(mapId, player, segments) {
+export function marketBatch(mapId, player, segments, {stress = false} = {}) {
   const source = {x:player.worldX, y:player.worldY};
-  const items = Object.keys(DROP_ART).map((art,i)=>{
-    const ground = dropLanding(segments,{x:source.x + 20 + i*56, y:source.y});
+  const arts = Object.keys(DROP_ART);
+  // Reproduce a crowded deck in a quiet market. Keep all drops in the
+  // viewport and stagger their animation phases independently of monster AI.
+  const items = Array.from({length:stress ? 112 : arts.length},(_,i)=>{
+    const art = arts[i % arts.length];
+    const offset = stress ? (i*37)%168 : i*56;
+    const ground = dropLanding(segments,{x:source.x + 20 + offset, y:source.y});
     assert.ok(ground && ground.y===source.y,'Test market floor changed');
-    return {art,ground};
+    return stress ? {art,ground,delayMs:i*19} : {art,ground};
   });
-  return {mapId,source,items};
+  return stress ? {mapId,source,items,intervalMs:0} : {mapId,source,items};
 }
 
-export async function prepareDropScene({id,file,appId,basePath,shell}, payloadPath = resolve(root,'projects',id,'dist',file)) {
+export async function prepareDropScene({id,file,appId,basePath,shell,stress}, payloadPath = resolve(root,'projects',id,'dist',file)) {
   const payload = JSON.parse(await readFile(payloadPath,'utf8'));
   const travel = id === 'world-travel';
   const find = (namespace,key) => {
@@ -44,9 +49,9 @@ export async function prepareDropScene({id,file,appId,basePath,shell}, payloadPa
   assert.ok(drops && !drops.batches, 'Expected the empty production drop plan for '+id);
   assert.equal(String(field.mapId),'910000000');
   for (const art of Object.keys(DROP_ART)) assert.equal(drops.clips[art].frames.length,4);
-  drops.batches = [marketBatch(field.mapId,field.player ?? field.fieldState.player,field.footholdCollisionPlan.segments)];
+  drops.batches = [marketBatch(field.mapId,field.player ?? field.fieldState.player,field.footholdCollisionPlan.segments,{stress})];
   record.body = Buffer.from(JSON.stringify(data)).toString('base64');
-  const work = resolve(root,'.work/drop-scenes',id);
+  const work = resolve(root,'.work/drop-scenes',stress ? 'stress' : '.',id);
   const outputDir = resolve(work,'staging'), bundlePath = resolve(work,'scene.json');
   await mkdir(work,{recursive:true});
   await writeFile(bundlePath,JSON.stringify(payload));
@@ -65,7 +70,7 @@ export async function openDropScene(config, port = 0) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   for (const config of scenes) {
-    const {url} = await openDropScene(config,config.port);
+    const {url} = await openDropScene({...config,stress:process.argv.includes('--stress')},config.port);
     console.log(config.id,url);
   }
 }

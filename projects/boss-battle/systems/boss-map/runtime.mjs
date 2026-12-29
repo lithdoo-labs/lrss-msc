@@ -32,7 +32,7 @@ import {movementIntentDuringSkillBody, movementIntentFromHeldForState} from '../
 import {cameraForViewport, stepCameraFollow} from '../../../../src/presentation/components/ms-field/src/camera.mjs';
 import {projectLocalPlayer} from '../../../../src/simulation/movement/local-player-projection.mjs';
 import {UNCONTACTED_LAYER} from '../../../../src/simulation/movement/movement-sim.mjs';
-import {planWorldRanks} from '../../../../src/presentation/projection/world-rank-plan.mjs';
+import {planWorldRanks, stableChildren} from '../../../../src/presentation/projection/world-rank-plan.mjs';
 import {attachedEffectOrderKey, playerWorldOrderKey, mobWorldOrderKey} from '../../../../src/content/map/world-order.mjs';
 import {presentationTimingAttrs} from '../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs';
 
@@ -227,14 +227,14 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           }
           // Travel turns before processing North. Here admission precedes movement,
           // so capture this tick's turn for both the item selection and the cast.
-          const aim = (sequence || command.skillId === MESO_BOMB) && intent.facing
+          const aim = (sequence || command.skillId === MESO_BOMB || command.definition?.throwing) && intent.facing
             ? {...movement,facing:intent.facing} : movement;
           const next = admitCommand(skills, command, aim, {field, canCast: policy.canCast,drops,tickStart,
             receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
           if (next === skills) continue;
           const toggle = command.kind === 'darkSight' || command.skillId === MESO_BOMB;
           if (toggle) repeatButton = null;
-          const cue = toggle ? next.activeCast?.skill.id : command.skillId;
+          const cue = next.activeCast?.melee ? null : toggle ? next.activeCast?.skill.id : command.skillId;
           if (command.kind !== 'cancel' && set.sounds?.[cue]) sounds.push(skillSound(field, next, cue));
           if (skills.form !== next.form) {
             repeatButton = null;
@@ -298,6 +298,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         return committed;
       };
       if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, 20, requests, targets, movement);
+      for (const {clip,serial} of skills?.volleys?.cues ?? []) sounds.push(skillSound(field,skills,clip,serial));
       for (let j = firstRequest; fighting && j < requests.length; j++) {
         const request = requests[j];
         if (skills.pickpocketMs > 0) for (const hit of request.targets) {
@@ -320,7 +321,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           },field,movement);
       }
       if (sequence && !completed) checkProximity(boss,field,movement);
-      if (fighting) lineHitSounds(sounds, boss, field);
+      if (fighting) lineHitSounds(sounds, boss, field, movement);
       // Match World Travel's simultaneous-hit order. A defeated mob cannot
       // deal contact or ordinary damage on its killing tick.
       if (incoming) {
@@ -375,9 +376,13 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const loose = projectDrops(drops,field.drops?.clips,field.sceneEpoch,movement,activeBody.visual,appearanceAttrs.bodyAttrs,
       set?.blasts ?? field.drops?.blasts);
     const previousKeys = current.drops.items.filter(d=>d.state!=='waiting');
-    const changed = previousKeys.length !== loose.nodes.length || loose.nodes.some(n=>!scene.get(n.key));
+    // A retained drop can switch to its hit clip and foreground depth in place.
+    // Reconcile the data and ranks together, including a retry after rollback.
+    const changed = previousKeys.length !== loose.nodes.length ||
+      loose.nodes.some(n=>scene.get(n.key)?.data.presentation?.effectKey !== n.data.presentation.effectKey);
     const tails = field.boss?.event.kind==='sequence' ? effectTails(boss,field.boss,bossNodes) : [];
-    const oldTails = current.boss?.tails ? root.children.filter(n=>n.key.startsWith('tail:')) : [];
+    const oldTails = current.boss?.tails ? root.children.filter(n=>n.key.startsWith('tail:'))
+      .sort((a,b)=>Number(a.attrs['stack-rank'])-Number(b.attrs['stack-rank'])) : [];
     const tailChange = tails.length!==oldTails.length || tails.some((n,i)=>n.key!==oldTails[i].key);
     const movedLayer = boss?.mobs.some((m,i)=>m.capabilities &&
       (m.layer !== current.boss.mobs[i]?.layer || m.platform !== current.boss.mobs[i]?.platform));
@@ -391,21 +396,24 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     }
     if (boss) projectSpells(boss, field.boss, bossNodes, add, movement, activeBody.visual, appearanceAttrs.bodyAttrs);
     if (boss) projectBoss(boss, field, bossNodes, add, current.boss);
-    if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss, scene);
+    if (skills) projectTracks(set.tracks, tracks, skills, movement, add, boss, scene, set.shadowPartner, appearanceAttrs.bodyAttrs);
     if (appearanceAttrs.hostAttrs) add({key: field.player.nodeKey, attrs: {set: appearanceAttrs.hostAttrs}});
     let children = projectBody(scene, field, skills, activeBody, appearanceAttrs.bodyAttrs, add, prepared?.normalKey);
-    if (changed) {
-      children = (children ?? root.children).filter(n=>!n.key.startsWith('drop:e')).concat(loose.nodes);
-    } else {
-      for (const {key,attrs} of loose.nodes) {
-        const {'stack-rank':rank, ...pose} = attrs;
-        add({key,attrs:{set:pose}});
+    if (changed || tailChange) {
+      // Like World Travel, keep surviving siblings mounted. Only stack-rank controls depth.
+      const desired = new Map();
+      for (const node of children ?? root.children) {
+        if (!node.key.startsWith('drop:e') && !node.key.startsWith('tail:')) desired.set(node.key, node);
       }
-    }
-    if (tailChange) {
-      children = (children ?? root.children).filter(n=>!n.key.startsWith('tail:')).concat(tails);
+      const births = [];
+      for (const node of [...loose.nodes, ...tails]) {
+        if (desired.has(node.key)) throw new Error('duplicate scene key ' + node.key);
+        desired.set(node.key, node);
+        if (!scene.get(node.key)) births.push(node.key);
+      }
+      children = stableChildren(root.children, desired, births);
     } else {
-      for (const {key,attrs} of tails) {
+      for (const group of [loose.nodes, tails]) for (const {key,attrs} of group) {
         const {'stack-rank':rank,...pose} = attrs;
         add({key,attrs:{set:pose}});
       }

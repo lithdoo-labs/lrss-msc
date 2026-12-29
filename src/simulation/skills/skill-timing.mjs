@@ -1,3 +1,6 @@
+export const THROW_INTERVAL_MS = 120;
+export const THROW_LINE_PX = 30;
+
 // Savage Blow resolves once. Its six lines appear in order above the first hit.
 export const SAVAGE_BLOW = Object.freeze({id:'4201005', lineStepMs:120, lineStepPx:30});
 

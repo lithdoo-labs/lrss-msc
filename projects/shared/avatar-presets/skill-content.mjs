@@ -30,8 +30,10 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
     const clipKey = path.slice(0, path.lastIndexOf('/'));
     const clip = clips[clipKey] ??= {sourceFacing: 'left', playback: {mode: 'hold'}, frames: []};
     assert.equal(String(clip.frames.length), parts.at(-1), path);
-    const durationMs = Number(properties.delay);
-    assert.ok(Number.isSafeInteger(durationMs) && durationMs > 0, path);
+    // Partner poses are addressed by the avatar's frame index, without a separate clock.
+    const pose = id === '4111002' && parts[0] === 'special';
+    const durationMs = pose ? 0 : Number(properties.delay);
+    assert.ok(Number.isSafeInteger(durationMs) && (pose || durationMs > 0), path);
     clip.frames.push({durationMs, width, height, origin: properties.origin, resource: reference(entry, bytes)});
   }
   for (const clip of Object.values(clips)) validateEffectData({clip});
@@ -48,6 +50,13 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
     const entry = resourceEntry('resource.Sound', 'skill/' + id + '/Use', 'audio/mpeg', bytes);
     resources.push(entry);
     sounds[id] = reference(entry, bytes);
+  }
+  for (const [name, meta] of Object.entries(evidence.weaponSounds ?? {})) {
+    const bytes = await readFile(resolve(root, name + '.mp3'));
+    assert.equal(sha256(bytes), meta.sha256);
+    const entry = resourceEntry('resource.Sound', 'weapon/tGlove/' + name, 'audio/mpeg', bytes);
+    resources.push(entry);
+    sounds['claw' + name] = reference(entry, bytes);
   }
   const {keys, parts, hashes, transparent} = JSON.parse(await readFile(resolve(root, 'avatar.json')));
   assert.equal(parts.weapon, evidence.weaponId);

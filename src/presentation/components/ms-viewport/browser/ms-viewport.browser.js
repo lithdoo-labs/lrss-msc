@@ -281,7 +281,7 @@ class RenderResourceService {
       entry.ready.catch(() => {});
     } else {
       this.hits++;
-      if (options.priority) {
+      if (options.priority && !entry.settled) {
         entry.priority = true;
         prioritizeResourceRead(this.client, resource);
       }
@@ -331,7 +331,10 @@ class RenderResourceService {
       this._reserve(bytes);
       entry.bytes = bytes;
       this.bytes += bytes;
-      await this._slot(entry);
+      // Take a free decoder directly. Contended jobs keep the priority queue
+      // and its abort handler, including simultaneous map and attack reads.
+      if (!this.queue.length && this.active < this.config.decodeConcurrency) this.active++;
+      else await this._slot(entry);
       let bitmap;
       try {
         if (signal.aborted) throw renderResourceAborted();
@@ -341,7 +344,7 @@ class RenderResourceService {
         // Several targets can display the same hit PNG in one frame. Share its
         // decoded source without merging their ranks, positions or opacity.
         const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 ||
-          namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+          namespace === "resource.Skill" && (entry.resource.key === "drop/items" || entry.resource.key.includes("/hit/"));
         const shared = shareable && mime === "image/png" &&
           bytes <= 512 * 1024 && typeof Image !== "undefined" &&
           typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
@@ -493,6 +496,7 @@ function releaseSharedBitmap(bitmap) {
 
 /** Resource dependencies from existing validated component input, never from DOM attributes. */
 const renderDependencyCache = new WeakMap();
+const atlasDependencyCache = new WeakMap();
 function collectRenderResources(data) {
   if (!data || typeof data !== "object") return [];
   const cached = renderDependencyCache.get(data);
@@ -506,12 +510,30 @@ function collectRenderResources(data) {
         resource: ref, width: value.pageWidth ?? value.width, height: value.pageHeight ?? value.height,
       });
     }
-    for (const [key, child] of Object.entries(value)) if (key !== "resource") visit(child);
+    for (const key of Object.keys(value)) if (key !== "resource") visit(value[key]);
   };
   visit(data);
   const result = [...resources.values()];
+  // Projector payloads already own immutable refs. Freeze only our wrappers,
+  // never a caller's mutable declarations or their resource references.
+  if (Object.isFrozen(data) && result.every(d => Object.isFrozen(d.resource))) {
+    for (const declared of result) Object.freeze(declared);
+    Object.freeze(result);
+  }
   renderDependencyCache.set(data, result);
   return result;
+}
+
+function collectAtlasResources(data) {
+  const pages = collectRenderResources(data);
+  const cached = atlasDependencyCache.get(pages);
+  if (cached) return cached;
+  const extents = pages.map(d => ({...d, exactSize:false, minSize:true}));
+  if (Object.isFrozen(pages)) {
+    for (const extent of extents) Object.freeze(extent);
+    atlasDependencyCache.set(pages, Object.freeze(extents));
+  }
+  return extents;
 }
 
 /** Called before any scene-owned read/paint, including nodes added during error. */
@@ -541,7 +563,8 @@ function preflightRenderResources(declarations, maxBytes) {
     if (prior.exact && (prior.width > prior.exact.width || prior.height > prior.exact.height)) throw new TypeError("scene image does not cover declared extent");
     physical.set(key, prior);
   }
-  const bytes = [...physical.values()].reduce((sum, d) => sum + d.width * d.height * 4, 0);
+  let bytes = 0;
+  for (const d of physical.values()) bytes += d.width * d.height * 4;
   if (!Number.isSafeInteger(bytes) || bytes > maxBytes) throw new RangeError("RESOURCE_LIMIT scene image lower bound exceeds decoded budget");
   return { images: physical.size, bytes };
 }
@@ -999,16 +1022,50 @@ function stableResources(list) {
 
 // Keep the stricter PNG contract in either insertion order. Transient
 // effects covered by the static manifest need no new copy of its map.
-function addContracts(target, list, shared) {
-  for (const declared of list) {
-    const key = contractKey(declared);
-    if (target.has(key)) continue;
-    if (!declared.mime && target.has(key + 'image/png')) continue;
-    if (target === shared) target = new Map(shared);
-    if (declared.mime === 'image/png') target.delete(key.slice(0, -declared.mime.length));
-    target.set(key, declared);
-  }
+function addContract(target, key, declared, shared) {
+  if (target.has(key) || (!declared.mime && target.has(key + 'image/png'))) return target;
+  if (target === shared) target = new Map(shared);
+  if (declared.mime === 'image/png') target.delete(key.slice(0, -declared.mime.length));
+  target.set(key, declared);
   return target;
+}
+
+function addContracts(target, list, shared) {
+  for (const d of list) target = addContract(target, contractKey(d), d, shared);
+  return target;
+}
+
+// Count immutable lists, not nodes. A burst of sprites using an admitted page
+// changes its count without rebuilding the scene map or touching its leases.
+function updateLists(index, lists) {
+  let changed = false;
+  for (const list of lists) if (!index.lists.has(list)) {
+    for (const declared of list) {
+      const key = contractKey(declared), page = index.pages.get(key);
+      if (page) page.count++;
+      else {
+        index.pages.set(key, {declared, count:1});
+        changed = true;
+      }
+    }
+  }
+  for (const list of index.lists) if (!lists.has(list)) {
+    for (const declared of list) {
+      const key = contractKey(declared);
+      if (--index.pages.get(key).count === 0) {
+        index.pages.delete(key);
+        changed = true;
+      }
+    }
+  }
+  index.lists = lists;
+  if (changed) {
+    // Keep both counts so releasing the PNG owner restores any generic lease.
+    const entries = new Map();
+    index.pages.forEach(({declared}, key) => addContract(entries, key, declared));
+    index.entries = entries;
+  }
+  return index.entries;
 }
 
 /** Renderer-local barrier. The projector inserts a complete domain synchronously.
@@ -1072,6 +1129,7 @@ class ScenePreparation {
     this.leases.clear();
     this.root = root;
     this.staticContracts = null;
+    this.leasedContracts = null;
     this.admission = null;
     this.state = "loading";
     this.error = null;
@@ -1123,13 +1181,13 @@ class ScenePreparation {
       if (stableResources(resources)) lists.add(resources);
       else live.push(resources);
     }
-    const prior = this.staticContracts;
-    if (!prior || prior.lists.size !== lists.size || [...lists].some(list => !prior.lists.has(list))) {
-      const entries = new Map();
-      for (const list of lists) addContracts(entries, list);
-      this.staticContracts = {lists, entries};
+    const index = this.staticContracts ??= {lists:new Set(), pages:new Map(), entries:new Map()};
+    let shared;
+    try { shared = updateLists(index, lists); }
+    catch (error) {
+      this.staticContracts = null;
+      throw error;
     }
-    const shared = this.staticContracts.entries;
     let wanted = shared;
     for (const list of live) wanted = addContracts(wanted, list, shared);
     return wanted;
@@ -1138,7 +1196,7 @@ class ScenePreparation {
   // A live player can replace its body or effects without replacing the map.
   // Only declarations owned exclusively by these views may finish locally.
   localWait(participants, snapshots) {
-    const blocking = new Map();
+    const blocking = this.pending ? new Map() : null;
     for (let i = 0; i < snapshots.length; i++) {
       const node = participants[i];
       const kind = node?.localName;
@@ -1146,8 +1204,9 @@ class ScenePreparation {
           ((kind === 'ms-avatar' || kind === 'ms-morph') && node.parentElement?.localName === 'ms-world-item') ||
           (kind === 'ms-world-item' && snapshots[i].avatarCatalog === true)) continue;
       if (snapshots[i].state !== 'ready') return false;
-      if (this.pending) addContracts(blocking, snapshots[i].resources);
+      if (blocking) addContracts(blocking, snapshots[i].resources);
     }
+    if (!blocking) return true;
     for (const key of blocking.keys()) {
       const record = this.leases.get(key) ?? this.leases.get(key + 'image/png');
       if (!record?.ready) return false;
@@ -1176,8 +1235,9 @@ class ScenePreparation {
     // Effects and damage numbers often refer only to pages already held by
     // the scene. Reuse admission only for the exact same set of contracts.
     const wanted = this.collectContracts(snapshots);
+    const same = wanted === this.leasedContracts && this.admittedBudget === budget;
     let unchanged = this.admission && this.admittedBudget === budget && wanted.size === this.leases.size;
-    if (unchanged) for (const key of wanted.keys()) {
+    if (!same && unchanged) for (const key of wanted.keys()) {
       if (!this.leases.has(key)) { unchanged = false; break; }
     }
     if (!unchanged) {
@@ -1189,33 +1249,11 @@ class ScenePreparation {
       if (["invalid", "failed", "error", "stale"].includes(snapshot.state)) { this.fail(snapshot.error ?? "Scene resource failed"); return; }
       if (snapshot.state !== "ready") ready = false;
     }
-    for (const [key, declared] of wanted) {
-      if (this.leases.has(key)) continue;
-      const ref = declared.resource;
-      const lease = service.acquire(ref, { width: declared.width, height: declared.height,
-        exactSize: declared.exactSize !== false, minSize: declared.minSize === true, mime: declared.mime });
-      const record = { lease, ready: false };
-      this.leases.set(key, record);
-      lease.ready.then(() => {
-        if (this.generation !== generation || this.leases.get(key) !== record || this.host.firstElementChild !== root) return;
-        // Structural changes and failures still invalidate immediately. The last
-        // success re-reads all participant states and declarations before reveal.
-        record.ready = true;
-        if (--this.pending === 0) this.schedule();
-      }, (error) => {
-        if (this.generation !== generation || this.leases.get(key) !== record || this.host.firstElementChild !== root) return;
-        record.error = error.message; this.schedule();
-      });
-    }
-    for (const [key, record] of this.leases) if (!wanted.has(key)) {
-      record.lease.release(); this.leases.delete(key);
-    }
-    let pending = 0;
-    for (const record of this.leases.values()) {
+    if (!unchanged) this.replaceLeases(wanted, service, root, generation);
+    this.leasedContracts = wanted;
+    if (this.pending) for (const record of this.leases.values()) {
       if (record.error) { this.fail(record.error); return; }
-      if (!record.ready) pending++;
     }
-    this.pending = pending;
     if (ready && this.pending === 0) {
       clearTimeout(this.timer); this.timer = null; this.waitSerial++;
       this.state = "ready";
@@ -1237,6 +1275,33 @@ class ScenePreparation {
       const attempt = this.generation, waitSerial = ++this.waitSerial;
       this.timer = setTimeout(() => { if (attempt === this.generation && waitSerial === this.waitSerial && this.host.firstElementChild === root && this.state === "loading") this.fail("Scene preparation timed out"); }, service.config.prepareTimeoutMs);
     }
+  }
+
+  replaceLeases(wanted, service, root, generation) {
+    this.leasedContracts = null;
+    for (const [key, declared] of wanted) {
+      if (this.leases.has(key)) continue;
+      const ref = declared.resource;
+      const lease = service.acquire(ref, { width: declared.width, height: declared.height,
+        exactSize: declared.exactSize !== false, minSize: declared.minSize === true, mime: declared.mime });
+      const record = { lease, ready: false };
+      this.leases.set(key, record);
+      lease.ready.then(() => {
+        if (this.generation !== generation || this.leases.get(key) !== record || this.host.firstElementChild !== root) return;
+        // Structural changes and failures still invalidate immediately. The last
+        // success re-reads all participant states and declarations before reveal.
+        record.ready = true;
+        if (--this.pending === 0) this.schedule();
+      }, (error) => {
+        if (this.generation !== generation || this.leases.get(key) !== record || this.host.firstElementChild !== root) return;
+        record.error = error.message; this.schedule();
+      });
+    }
+    for (const [key, record] of this.leases) if (!wanted.has(key)) {
+      record.lease.release(); this.leases.delete(key);
+    }
+    this.pending = 0;
+    for (const record of this.leases.values()) if (!record.ready) this.pending++;
   }
 
   suspend() {

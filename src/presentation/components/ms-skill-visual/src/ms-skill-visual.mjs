@@ -205,7 +205,18 @@ class SkillSprite extends HTMLElementBase {
         // Reused hosts must prepare and acknowledge a new binding even if
         // the previous occupant ended its animation outside the viewport.
         if (previous?.presentation?.effectKey !== data.presentation?.effectKey ||
-            previous?.presentation?.sceneEpoch !== data.presentation?.sceneEpoch) this._stopObservingEffect();
+            previous?.presentation?.sceneEpoch !== data.presentation?.sceneEpoch) {
+          this._stopObservingEffect();
+          this._effectPreparation = null;
+          if (previous && this._data.presentation?.notifyReady === false) {
+            // A drop and its hit share a host. Never display the old pixels
+            // at the new depth if the first hit frame is cold or fails.
+            this._hasPaint = false;
+            const image = this._canvas?._spriteImage;
+            if (image) image.style.display = "none";
+            else if (this._canvas) this._canvas.width = this._canvas.height = 0;
+          }
+        }
       }
       this._retainResources();
       this.removeAttribute("data-render-error");
@@ -245,6 +256,7 @@ class SkillSprite extends HTMLElementBase {
     }
     if (name === "elapsed-ms") {
       this.setAttribute("data-elapsed-ms", newValue ?? "");
+      if (this._data?.clip?.rotatePeriod) this._rotateEffect();
       if (this._particleBox && (Number(newValue) >= this._nextParticleMs || Number(newValue) < Number(oldValue))) {
         this._schedule();
       }
@@ -408,7 +420,7 @@ class SkillSprite extends HTMLElementBase {
       this._hasPaint = true;
       if (this.getAttribute("data-render-state") !== "ready") this.setAttribute("data-render-state", "ready");
       if (this._kind === "morph") publishBodyReady(this, this._data?.presentation);
-      else publishEffectState(this, this._data?.presentation);
+      else if (this._data.presentation?.notifyReady !== false) publishEffectState(this, this._data.presentation);
       this.removeAttribute("data-render-error");
       if (this._kind === "morph" && this._leaseToken !== null) {
         this.parentElement?.commitBodyVisualLease?.(this._leaseToken);
@@ -464,9 +476,13 @@ class SkillSprite extends HTMLElementBase {
     if (!bitmap || bitmap.width < sourceX + width || bitmap.height < sourceY + height) {
       throw new TypeError("unavailable effect bitmap");
     }
+    if (this._data?.clip?.rotatePeriod || this._canvas.style.rotate) this._rotateEffect();
     const standalone = !selection.instances && !sourceX && !sourceY &&
       width === bitmap.width && height === bitmap.height && selection.surface;
-    if (showSpriteImage(this._canvas, standalone && bitmap, box.mirror, box.left, box.top)) return;
+    // All four drop animations share a small atlas. Cropping a leased image
+    // avoids uploading a separate canvas per coin on every animation frame.
+    const crop = !selection.instances && selection.frame.resource?.key === "drop/items" ? selection.frame : null;
+    if (showSpriteImage(this._canvas, (standalone || crop) && bitmap, box.mirror, box.left, box.top, crop)) return;
     if (selection.instances) {
       const offsets = selection.instances;
       const w = width + Math.max(...offsets.map(o=>o[0]));
@@ -492,6 +508,13 @@ class SkillSprite extends HTMLElementBase {
     if (box.mirror) context.setTransform(-1, 0, 0, 1, width, 0);
     context.drawImage(bitmap, sourceX, sourceY, width, height, 0, 0, width, height);
     this._placeCanvas(box);
+  }
+
+  _rotateEffect() {
+    const period = this._data?.clip?.rotatePeriod;
+    const elapsed = Number(this.getAttribute('elapsed-ms'));
+    const sign = this.getAttribute('facing') === 'right' ? 1 : -1;
+    this._canvas.style.rotate = period ? sign * (elapsed % period) / period + 'turn' : '';
   }
 
   _placeCanvas(box) {

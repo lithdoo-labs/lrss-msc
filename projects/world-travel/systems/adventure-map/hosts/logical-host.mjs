@@ -87,7 +87,9 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       let attacking = command ? command.kind === 'attack' : request.button!=='west';
       if(!command&&(combat.stun||combat.seal)&&(attacking||body.activeBody.kind!=='morph'))return false;
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
-      const admission=admitSkill(body,{...request,movement:handler.movement,drops,...bodyContext(field),plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
+      const context = bodyContext(field);
+      if (skillPlan.attacks?.[command?.skillId]?.throwing && request.intent?.facing) context.facing = request.intent.facing;
+      const admission=admitSkill(body,{...request,movement:handler.movement,drops,...context,plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
       if(!admission.accepted)return false;
       if(command)attacking=admission.kind==='attack';
       if (command?.kind === 'teleport') {
@@ -106,7 +108,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       const landing = range && assaultLanding(handler.movement,fieldPlan,range);
       if (range && !landing) return false;
       const old=body.activeBody.key;
-      use(body,w=>w.write('admit',admission));
+      use(body,w=>w.write('admit',selection?.volley ? {...admission,volley:selection.volley} : admission));
       if(attacking)combat.admit(body.activeCast,{selection,ready,crossMapPreparing:travelPending});
       if(admission.bomb)drops=admission.bomb.field;
       if (landing) {
@@ -131,7 +133,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         ready,ordinaryPrepared:ready,travelPending:()=>travelPending,avatar,skillPlan,visuals,
         writes:state=>({
           advance(previous,current){const climbing=current.mode==='climb'&&state.activeCast==null;
-            return advanceBodyAction(state,{deltaMs:20,climbing,climbStepMs:climbing&&previous.mode==='climb'&&previous.worldY!==current.worldY?20:0});},
+            return advanceBodyAction(state,{deltaMs:20,player:current,climbing,climbStepMs:climbing&&previous.mode==='climb'&&previous.worldY!==current.worldY?20:0});},
           morph:field=>tickMorph(state,20,{...bodyContext(field),plan:skillPlan}),
           dispel:field=>endMorph(state,{...bodyContext(field),plan:skillPlan}),
         }),

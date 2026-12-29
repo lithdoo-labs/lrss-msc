@@ -46,12 +46,12 @@ function ship(field, count, loadout) {
 }
 
 // Six targets × five bomb rows, plus room for two overlapping six-line blows.
-// Expand only for Chief Bandit, before binding the new scene epoch.
-function banditLanes(field) {
+// Reserve damage labels before binding the scene. Two volleys can overlap.
+function thiefLanes(field, loadout) {
   const {boss,root} = field;
   const numbers = [...boss.numbers], children = [...root.children];
   const example = children.find(node => node.key === numbers[0]);
-  const count = Math.min(6,boss.slots.length)*5+12;
+  const count = loadout === 'night-lord' ? 36 : Math.min(6,boss.slots.length)*5+12;
   while (numbers.length < count) {
     const key = 'damage:' + numbers.length;
     numbers.push(key);
@@ -66,5 +66,5 @@ export function configureEncounter(field, settings) {
   if (event?.kind === 'altar') field = altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
   else if (event?.kind === 'ship-invasion') field = ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
   else if (!event) return field;
-  return settings?.loadout === 'chief-bandit' ? banditLanes(field) : field;
+  return ['chief-bandit','night-lord'].includes(settings?.loadout) ? thiefLanes(field,settings.loadout) : field;
 }

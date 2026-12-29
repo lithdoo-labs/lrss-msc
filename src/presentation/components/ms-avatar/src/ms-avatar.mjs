@@ -1,5 +1,5 @@
 import { avatarVisualItems } from "./visual-geometry.mjs";
-import { collectRenderResources, renderPreparationSuspended } from "../../../rendering/render-preparation.mjs";
+import { collectAtlasResources, renderPreparationSuspended } from "../../../rendering/render-preparation.mjs";
 import { getRenderResourceService } from "../../../resources/render-resource-service.mjs";
 import {
   formatSkippedLayers,
@@ -187,8 +187,7 @@ export class MsAvatar extends HTMLElementBase {
     // The world item already declares every page, even while morphed.
     const covered = this._catalog && this.parentElement?.getAvatarCatalog?.(this._parentData.presentation) === this._catalog &&
       typeof this.parentElement.getRenderPreparation === "function";
-    const resources = covered ? [] : collectRenderResources(this._parentData).map(
-      declared => ({ ...declared, exactSize: false, minSize: true }));
+    const resources = covered ? [] : collectAtlasResources(this._parentData);
     // A retained valid frame stays usable during a warm attribute repaint.
     // New resource identities are independently gated by the scene's leases.
     const state = this.getAttribute("data-render-state");

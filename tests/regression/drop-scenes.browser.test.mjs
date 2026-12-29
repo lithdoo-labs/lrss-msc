@@ -43,14 +43,39 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
   await landed();
   const arts = await page.evaluate(()=>window.drops().map(e=>e._data.clip.frames[0].sourceY));
   assert.deepEqual(arts,[0,96,192,312]);
+  // Independent poses share one decoded sheet. Check two frames on the same
+  // image node so a static first-frame crop cannot satisfy the test.
+  await page.waitForFunction(()=>{
+    const drops = window.drops();
+    const images = drops.map(e=>e.shadowRoot.querySelector('img'));
+    if (images.some(img=>!img?.complete || !img.naturalWidth)) return false;
+    if (new Set(images.map(img=>img.src)).size !== 1) return false;
+    return drops.every((e,i)=>{
+      const f = e._data.clip.frames[+e.getAttribute('frame-index')];
+      const img = images[i], style = img.style;
+      return e.shadowRoot.querySelector('canvas').style.visibility==='hidden' &&
+        img.naturalWidth===f.pageWidth && img.naturalHeight===f.pageHeight &&
+        style.objectFit==='none' && style.objectPosition===(-f.sourceX)+'px '+(-f.sourceY)+'px' &&
+        style.width===f.width+'px' && style.height===f.height+'px' &&
+        style.left===-f.origin[0]+'px' && style.top===-f.origin[1]+'px';
+    });
+  },null,{timeout:5000});
+  const coin = await page.evaluateHandle(()=>window.drops()[0].shadowRoot.querySelector('img'));
+  const start = await coin.evaluate(img=>img.style.objectPosition);
+  await page.waitForFunction(({coin,start})=>coin.isConnected && coin.style.objectPosition!==start,
+    {coin,start},{timeout:3000});
   await page.keyboard.press('c');
   await page.waitForFunction(()=>{
     const drop = window.drops()[0];
     const sounds = document.querySelector('ms-audio[group=game]').voices;
+    const sprite = drop.shadowRoot.querySelector('img');
     return +drop.getAttribute('opacity')<255 && +drop.getAttribute('world-y') < -25 &&
+      sprite && Math.abs(Number(sprite.style.opacity)*255-Number(drop.getAttribute('opacity')))<0.01 &&
       [...sounds.keys()].some(name=>name.includes('PickUpItem:1'));
   },null,{timeout:5000});
   await page.waitForFunction(()=>window.drops().length===3);
+  assert.equal(await coin.evaluate(img=>img.isConnected),false);
+  await coin.dispose();
   // Switching outfits in the same market must preserve the three remaining objects.
   const menu = config.id==='world-travel' ? 'wt-settings' : 'bb-settings';
   const panel = page.locator(menu);
@@ -111,16 +136,28 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
     await page.keyboard.up('c');
   }
   await page.keyboard.press('c',{delay:60});
+  await page.evaluate(()=>{
+    window.dropSlots = new Map(window.drops().map(e=>[e._data.presentation.effectKey,{
+      element:e,canvas:e._canvas,image:e._canvas._spriteImage,rank:+e.getAttribute('stack-rank'),
+    }]));
+  });
   await page.evaluate(()=>window.tapPad(3));
   await page.locator('ms-avatar[action=prone2]').waitFor({state:'attached'});
   await buff.waitFor({state:'hidden'});
   await page.waitForFunction(()=>{
     const blasts = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e=>
       e._data?.clip?.frames[0].resource.key.startsWith('skill/4211006/hit/'));
-    return blasts.length===3 && blasts.every(e=>e.dataset.renderState==='ready') &&
+    return blasts.length===3 && blasts.every(e=>{
+      const {effectKey,notifyReady} = e._data.presentation;
+      const slot = window.dropSlots.get(effectKey.slice(0,-4));
+      const img = e._canvas._spriteImage;
+      return e.dataset.renderState==='ready' && effectKey.endsWith(':hit') && notifyReady===false &&
+        slot?.element===e && slot.canvas===e._canvas && +e.getAttribute('stack-rank')>slot.rank &&
+        (!img || (slot.image===img && img.complete && img.naturalWidth && img.style.display!=='none' && !img.style.objectFit));
+    }) &&
       [...document.querySelector('ms-audio[group=skill]').voices.keys()].filter(k=>k.includes(':hit4211006:')).length===1;
   },null,{timeout:5000});
-  await page.waitForFunction(()=>window.drops().length===0);
+  await page.waitForFunction(()=>[...window.dropSlots.values()].every(({element})=>!element.isConnected));
   // Leaving through in01 retires the batch but carries the active buff.
   await page.reload();
   await landed();

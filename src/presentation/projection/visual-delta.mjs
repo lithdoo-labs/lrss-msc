@@ -23,7 +23,7 @@ export function visualAttrs(old, attrs, data) {
   if (attrs['elapsed-ms'] === before['elapsed-ms'] || attrs['frame-index'] !== before['frame-index'] ||
       attrs.visible !== before.visible || attrs.action !== before.action ||
       attrs.facing !== before.facing || attrs.opacity !== before.opacity) return attrs;
-  const sampled = old.tag === 'ms-effect' && data.clip && !data.clip.particles ||
+  const sampled = old.tag === 'ms-effect' && data.clip && !data.clip.particles && !data.clip.rotatePeriod ||
     old.tag === 'ms-mob' && data.actions?.[attrs.action]?.playback?.mode === 'loop';
   if (!sampled || !Number.isSafeInteger(Number(attrs['elapsed-ms'])) || Number(attrs['elapsed-ms']) < 0) return attrs;
   return {...attrs, 'elapsed-ms':before['elapsed-ms']};

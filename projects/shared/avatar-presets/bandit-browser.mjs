@@ -18,6 +18,14 @@ export async function checkBanditButtons(page, pad, pose) {
   const position = () => page.evaluate(() => document.querySelector('ms-avatar').parentElement.getAttribute('world-x'));
   const opacity = value => page.waitForFunction(v =>
     Number(document.querySelector('ms-avatar')?.getAttribute('opacity')) === v, value, {timeout:4000});
+  // A previous role's jump can leave residual motion after the standing pose.
+  // Sample the empty-market baseline only once live ticks advance at rest.
+  await page.waitForFunction(async () => {
+    const actor = document.querySelector('ms-avatar'), host = actor.parentElement;
+    const x = host.getAttribute('world-x'), time = actor.getAttribute('elapsed-ms');
+    await new Promise(resolve => setTimeout(resolve,160));
+    return actor.getAttribute('elapsed-ms') !== time && host.getAttribute('world-x') === x;
+  },null,{timeout:5000});
   const x = await position();
   await pad(4);
   await pad(3);

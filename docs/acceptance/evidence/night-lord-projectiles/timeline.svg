@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="758" viewBox="0 0 1200 758" role="img" aria-labelledby="title desc">
+<title id="title">隐士投掷时间表</title>
+<desc id="desc">按龙之拳速度四和每像素一点五毫秒推算。三连从第三百九十三毫秒开始投掷，每隔一百二十毫秒一枚，三段在六百九十三、八百一十三、九百三十三毫秒反馈。多重飞镖共用一条弹道，三个目标各有到期时间。</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#192f44;font-size:16px}.title{font-size:26px;font-weight:bold}.bold{font-size:19px;font-weight:bold}.note{fill:#466075;font-size:15px}.axis{fill:#51657a;font-size:14px}.num{font-weight:bold;fill:#0d5f63}.hit{fill:#974000;font-weight:bold}.white{fill:white;font-size:15px}</style>
+<rect width="1200" height="758" rx="15" fill="#f3f7fa"/>
+<text x="34" y="46" text-anchor="start" class="title">隐士投掷时间表</text>
+<text x="34" y="75" text-anchor="start" class="note">从受理起算，单位为 ms。龙之拳速度 4，月牙镖，满远程暗器，无影分身。飞行按 1.5 ms/px 试算。</text>
+<text x="1160" y="45" text-anchor="end" class="note">资料推算  /  非实机逐帧记录</text>
+<rect x="22" y="130" width="1156" height="310" rx="12" fill="white"/>
+<rect x="22" y="454" width="1156" height="222" rx="12" fill="white"/>
+<text x="184" y="116" text-anchor="middle" class="axis">0</text>
+<path d="M184 186L184 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M184 507L184 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="322" y="116" text-anchor="middle" class="axis">200</text>
+<path d="M322 186L322 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M322 507L322 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="460" y="116" text-anchor="middle" class="axis">400</text>
+<path d="M460 186L460 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M460 507L460 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="598" y="116" text-anchor="middle" class="axis">600</text>
+<path d="M598 186L598 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M598 507L598 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="736" y="116" text-anchor="middle" class="axis">800</text>
+<path d="M736 186L736 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M736 507L736 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="874" y="116" text-anchor="middle" class="axis">1000</text>
+<path d="M874 186L874 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M874 507L874 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="1012" y="116" text-anchor="middle" class="axis">1200</text>
+<path d="M1012 186L1012 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M1012 507L1012 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="1150" y="116" text-anchor="middle" class="axis">1400</text>
+<path d="M1150 186L1150 419" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<path d="M1150 507L1150 653" fill="none" stroke="#e2eaf0" stroke-width="1"/>
+<text x="42" y="164" text-anchor="start" class="bold">三连环光击破</text>
+<text x="213" y="164" text-anchor="start" class="note">水平 200 px  ·  每枚飞行 300 ms  ·  命中特效每次持续 360 ms</text>
+<text x="1158" y="164" text-anchor="end" class="note">每段共用一个出字、闪光和 Hit 时刻</text>
+<text x="42" y="209" text-anchor="start" class="note">身体动作</text>
+<rect x="184" y="194" width="482.31" height="20" rx="4" fill="#536c89"/>
+<text x="425.5" y="209" text-anchor="middle" class="white">0 — 699</text>
+<text x="42" y="241" text-anchor="start" class="note">施放特效</text>
+<rect x="184" y="227" width="248.40" height="18" rx="4" fill="#e6ecf2"/>
+<rect x="432.4" y="227" width="441.60" height="18" rx="4" fill="#adbfce"/>
+<text x="308.2" y="241" text-anchor="middle" class="axis">首帧 1 × 1</text>
+<text x="653.2" y="241" text-anchor="middle" class="axis">360 — 1000</text>
+<text x="42" y="292" text-anchor="start" class="note">第一枚   −14 px</text>
+<rect x="455.17" y="278" width="207.00" height="16" rx="4" fill="#11787b"/>
+<rect x="662.17" y="278" width="248.40" height="16" rx="4" fill="#f9dfc4"/>
+<circle cx="455.17" cy="286" r="6" stroke="#fff" stroke-width="2" fill="#11787b"/>
+<circle cx="662.17" cy="286" r="6" stroke="#fff" stroke-width="2" fill="#bb4a14"/>
+<text x="441.17" y="292" text-anchor="end" class="num">393</text>
+<text x="676.17" y="292" text-anchor="start" class="hit">693  命中</text>
+<text x="918.57" y="292" text-anchor="start" class="axis">1053</text>
+<path d="M744.97 278L744.97 294" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M827.77 278L827.77 294" fill="none" stroke="#fff" stroke-width="2"/>
+<text x="42" y="346" text-anchor="start" class="note">第二枚       0 px</text>
+<rect x="537.97" y="332" width="207.00" height="16" rx="4" fill="#11787b"/>
+<rect x="744.97" y="332" width="248.40" height="16" rx="4" fill="#f9dfc4"/>
+<circle cx="537.97" cy="340" r="6" stroke="#fff" stroke-width="2" fill="#11787b"/>
+<circle cx="744.97" cy="340" r="6" stroke="#fff" stroke-width="2" fill="#bb4a14"/>
+<text x="523.97" y="346" text-anchor="end" class="num">513</text>
+<text x="758.97" y="346" text-anchor="start" class="hit">813  命中</text>
+<text x="1001.37" y="346" text-anchor="start" class="axis">1173</text>
+<path d="M827.77 332L827.77 348" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M910.57 332L910.57 348" fill="none" stroke="#fff" stroke-width="2"/>
+<text x="42" y="400" text-anchor="start" class="note">第三枚   +14 px</text>
+<rect x="620.77" y="386" width="207.00" height="16" rx="4" fill="#11787b"/>
+<rect x="827.77" y="386" width="248.40" height="16" rx="4" fill="#f9dfc4"/>
+<circle cx="620.77" cy="394" r="6" stroke="#fff" stroke-width="2" fill="#11787b"/>
+<circle cx="827.77" cy="394" r="6" stroke="#fff" stroke-width="2" fill="#bb4a14"/>
+<text x="606.77" y="400" text-anchor="end" class="num">633</text>
+<text x="841.77" y="400" text-anchor="start" class="hit">933  命中</text>
+<text x="1084.17" y="400" text-anchor="start" class="axis">1293</text>
+<path d="M910.57 386L910.57 402" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M993.37 386L993.37 402" fill="none" stroke="#fff" stroke-width="2"/>
+<text x="42" y="488" text-anchor="start" class="bold">多重飞镖</text>
+<text x="213" y="488" text-anchor="start" class="note">一枚大镖  ·  目标到发射点的水平距离分别为 50、150、300 px  ·  每个目标一次反馈</text>
+<text x="42" y="529" text-anchor="start" class="note">身体动作</text>
+<rect x="184" y="514" width="506.46" height="20" rx="4" fill="#536c89"/>
+<text x="437.23" y="529" text-anchor="middle" class="white">0 — 734</text>
+<text x="42" y="561" text-anchor="start" class="note">施放特效</text>
+<rect x="184" y="547" width="579.60" height="18" rx="4" fill="#adbfce"/>
+<text x="473.8" y="561" text-anchor="middle" class="axis">0 — 840</text>
+<text x="42" y="622" text-anchor="start" class="note">大镖飞行</text>
+<rect x="618.01" y="608" width="346.38" height="16" rx="4" fill="#11787b"/>
+<circle cx="618.01" cy="616" r="6" stroke="#fff" stroke-width="2" fill="#11787b"/>
+<text x="606.01" y="622" text-anchor="end" class="num">629</text>
+<text x="976.39" y="622" text-anchor="start" class="num">1131</text>
+<circle cx="669.76" cy="616" r="6" stroke="#fff" stroke-width="2" fill="#bb4a14"/>
+<text x="669.76" y="596" text-anchor="middle" class="hit">704</text>
+<text x="669.76" y="649" text-anchor="middle" class="axis">50 px</text>
+<circle cx="773.26" cy="616" r="6" stroke="#fff" stroke-width="2" fill="#bb4a14"/>
+<text x="773.26" y="596" text-anchor="middle" class="hit">854</text>
+<text x="773.26" y="649" text-anchor="middle" class="axis">150 px</text>
+<circle cx="928.51" cy="616" r="6" stroke="#fff" stroke-width="2" fill="#bb4a14"/>
+<text x="928.51" y="596" text-anchor="middle" class="hit">1079</text>
+<text x="928.51" y="649" text-anchor="middle" class="axis">300 px</text>
+<rect x="184" y="699" width="33.12" height="14" rx="4" fill="#11787b"/>
+<text x="230" y="712" text-anchor="start" class="">飞行</text>
+<circle cx="339.25" cy="706" r="6" stroke="#fff" stroke-width="2" fill="#bb4a14"/>
+<text x="356" y="712" text-anchor="start" class="">数字与命中反馈</text>
+<rect x="540.73" y="699" width="33.12" height="14" rx="4" fill="#f9dfc4"/>
+<text x="587" y="712" text-anchor="start" class="">三连 hit/0</text>
+<text x="1158" y="712" text-anchor="end" class="note">两招受理时各播一次 Use</text>
+<text x="42" y="739" text-anchor="start" class="note">三连左侧标注的是镖的终点偏移。数字从怪物头部上方逐行出现，起点相隔 30 px。</text>
+</svg>

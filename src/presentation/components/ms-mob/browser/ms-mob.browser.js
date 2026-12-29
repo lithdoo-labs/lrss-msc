@@ -42,7 +42,7 @@
     }
     return result;
   }
-  function showSpriteImage(canvas, bitmap, mirror, left, top) {
+  function showSpriteImage(canvas, bitmap, mirror, left, top, crop) {
     if (!bitmap?.src) {
       if (canvas._spriteImage) {
         canvas._spriteImage.remove();
@@ -60,6 +60,15 @@
       canvas.style.visibility = "hidden";
     }
     if (image.src !== bitmap.src) image.src = bitmap.src;
+    if (crop) {
+      image.style.objectFit = "none";
+      image.style.objectPosition = -(crop.sourceX ?? 0) + "px " + -(crop.sourceY ?? 0) + "px";
+      image.style.width = crop.width + "px";
+      image.style.height = crop.height + "px";
+    } else if (image.style.objectFit) {
+      image.style.objectFit = image.style.objectPosition = "";
+      image.style.width = image.style.height = "";
+    }
     image.style.left = left + "px";
     image.style.top = top + "px";
     image.style.transform = mirror ? "scaleX(-1)" : "";
@@ -361,7 +370,7 @@
         });
       } else {
         this.hits++;
-        if (options.priority) {
+        if (options.priority && !entry.settled) {
           entry.priority = true;
           prioritizeResourceRead(this.client, resource);
         }
@@ -418,14 +427,15 @@
         this._reserve(bytes);
         entry.bytes = bytes;
         this.bytes += bytes;
-        await this._slot(entry);
+        if (!this.queue.length && this.active < this.config.decodeConcurrency) this.active++;
+        else await this._slot(entry);
         let bitmap;
         try {
           if (signal.aborted) throw renderResourceAborted();
           this.decodes++;
           const namespace = entry.resource.namespace;
           this.decodesByNamespace[namespace] = (this.decodesByNamespace[namespace] ?? 0) + 1;
-          const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 || namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+          const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 || namespace === "resource.Skill" && (entry.resource.key === "drop/items" || entry.resource.key.includes("/hit/"));
           const shared = shareable && mime === "image/png" && bytes <= 512 * 1024 && typeof Image !== "undefined" && typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
           const blob = new Blob([resolved.bytes], { type: mime });
           bitmap = shared ? await decodeSharedSprite(blob) : await (options.decodeBitmap ?? ((source) => createImageBitmap(source)))(blob);

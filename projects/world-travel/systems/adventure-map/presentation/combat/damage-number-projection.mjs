@@ -20,7 +20,7 @@ export function createDamageNumberProjection(glyphPlan, {stackTargets=false, lim
     // Place the newest line against the target. Older lines clear the actual glyph
     // rectangle including its rise, without changing the immutable hit anchors.
     const tops = new Map();
-    for (const {outcome,ageMs} of stackTargets ? [...records].reverse() : records) {
+    for (const {outcome,ageMs,anchor=outcome.numberAnchor} of stackTargets ? [...records].reverse() : records) {
       if (!Number.isSafeInteger(ageMs) || ageMs < 0) throw new TypeError('invalid damage age');
       if (ageMs >= 1000) continue;
       const key = `damage:${outcome.sceneEpoch}:${outcome.eventId}`;
@@ -28,9 +28,8 @@ export function createDamageNumberProjection(glyphPlan, {stackTargets=false, lim
       let entry = cache.get(key);
       if (entry && entry.outcome !== outcome) throw new TypeError('damage event identity reused');
       entry ??= {outcome,data:layoutDamageNumber(outcome,glyphPlan)}; next.set(key,entry);
-      const anchor = outcome.numberAnchor;
-      // Savage Blow already has ordered anchors. Revealing a line must not move earlier ones.
-      const stack = stackTargets && outcome.skillId !== SAVAGE_BLOW.id && outcome.skillId !== '4211006';
+      // Pre-spaced lines must not move earlier labels when a new line appears.
+      const stack = stackTargets && !outcome.perLineSound && outcome.skillId !== SAVAGE_BLOW.id && outcome.skillId !== '4211006';
       const y = stackedNumberY(tops, stack && outcome.targetInstanceId, anchor.worldY, entry.data.bounds, ageMs);
       const attrs = validateDamageNumberAttrs({'world-x':mobDecimalAttr(anchor.worldX),'world-y':mobDecimalAttr(y),'stack-rank':'1',visible:'true','elapsed-ms':String(ageMs)});
       nodes.push(Object.freeze({key,tag:'ms-damage-number',attrs:Object.freeze(attrs),data:entry.data,children:Object.freeze([])}));

@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="758" viewBox="0 0 1200 758">
+<title>三连环光击破与影分身，静止目标六段预测</title>
+<desc>本体从 65 发射三次，分身从 35 发射三次。每次间隔 120 毫秒。下半部是每枚的出手和反馈。</desc>
+<rect width="1200" height="758" fill="#f6f9fb"/>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<text x="38" y="45" fill="#142d41" font-size="26" font-weight="700" text-anchor="start">三连环光击破 · 六枚飞镖的起点与终点</text>
+<text x="1162" y="44" fill="#486170" font-size="16" font-weight="400" text-anchor="end">079 × 062    /    数值推演，非实机截图</text>
+<text x="38" y="80" fill="#486170" font-size="17" font-weight="400" text-anchor="start">向右投掷，脚点 (0, 100)，准星 (265, 72)。单位 px，Y 向下。</text>
+<line x1="45" y1="114" x2="45" y2="287" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<line x1="45" y1="265" x2="80" y2="265" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<text x="45" y="309" fill="#486170" font-size="15" font-weight="400" text-anchor="start">脚点</text>
+<text x="145" y="143" fill="#a14b16" font-size="17" font-weight="700" text-anchor="middle">分身</text>
+<text x="240" y="143" fill="#006b73" font-size="17" font-weight="700" text-anchor="middle">本体</text>
+<line x1="840" y1="117" x2="840" y2="366" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<text x="840" y="112" fill="#486170" font-size="16" font-weight="400" text-anchor="middle">弹道终点 Y</text>
+<text x="1050" y="112" fill="#486170" font-size="16" font-weight="400" text-anchor="middle">小怪闪光 Y 候选</text>
+<line x1="240" y1="181" x2="840" y2="139" stroke="#006b73" stroke-width="2.4" stroke-dasharray="none"/>
+<circle cx="840" cy="139" r="5" fill="#006b73"/>
+<text x="858" y="145" fill="#006b73" font-size="17" font-weight="700" text-anchor="start">58</text>
+<text x="1050" y="145" fill="#006b73" font-size="17" font-weight="700" text-anchor="middle">62</text>
+<line x1="909" y1="139" x2="1000" y2="139" stroke="#b9cdd5" stroke-width="1" stroke-dasharray="3 4"/>
+<line x1="240" y1="181" x2="840" y2="181" stroke="#006b73" stroke-width="2.4" stroke-dasharray="none"/>
+<circle cx="840" cy="181" r="5" fill="#006b73"/>
+<text x="858" y="187" fill="#006b73" font-size="17" font-weight="700" text-anchor="start">72</text>
+<text x="1050" y="187" fill="#006b73" font-size="17" font-weight="700" text-anchor="middle">72</text>
+<line x1="909" y1="181" x2="1000" y2="181" stroke="#b9cdd5" stroke-width="1" stroke-dasharray="3 4"/>
+<line x1="240" y1="181" x2="840" y2="223" stroke="#006b73" stroke-width="2.4" stroke-dasharray="none"/>
+<circle cx="840" cy="223" r="5" fill="#006b73"/>
+<text x="858" y="229" fill="#006b73" font-size="17" font-weight="700" text-anchor="start">86</text>
+<text x="1050" y="229" fill="#006b73" font-size="17" font-weight="700" text-anchor="middle">82</text>
+<line x1="909" y1="223" x2="1000" y2="223" stroke="#b9cdd5" stroke-width="1" stroke-dasharray="3 4"/>
+<line x1="150" y1="181" x2="840" y2="265" stroke="#a14b16" stroke-width="2.4" stroke-dasharray="none"/>
+<circle cx="840" cy="265" r="5" fill="#a14b16"/>
+<text x="858" y="271" fill="#a14b16" font-size="17" font-weight="700" text-anchor="start">100</text>
+<text x="1050" y="271" fill="#a14b16" font-size="17" font-weight="700" text-anchor="middle">82</text>
+<line x1="909" y1="265" x2="1000" y2="265" stroke="#b9cdd5" stroke-width="1" stroke-dasharray="3 4"/>
+<line x1="150" y1="181" x2="840" y2="307" stroke="#a14b16" stroke-width="2.4" stroke-dasharray="none"/>
+<circle cx="840" cy="307" r="5" fill="#a14b16"/>
+<text x="858" y="313" fill="#a14b16" font-size="17" font-weight="700" text-anchor="start">114</text>
+<text x="1050" y="313" fill="#a14b16" font-size="17" font-weight="700" text-anchor="middle">82</text>
+<line x1="909" y1="307" x2="1000" y2="307" stroke="#b9cdd5" stroke-width="1" stroke-dasharray="3 4"/>
+<line x1="150" y1="181" x2="840" y2="349" stroke="#a14b16" stroke-width="2.4" stroke-dasharray="none"/>
+<circle cx="840" cy="349" r="5" fill="#a14b16"/>
+<text x="858" y="355" fill="#a14b16" font-size="17" font-weight="700" text-anchor="start">128</text>
+<text x="1050" y="355" fill="#a14b16" font-size="17" font-weight="700" text-anchor="middle">82</text>
+<line x1="909" y1="349" x2="1000" y2="349" stroke="#b9cdd5" stroke-width="1" stroke-dasharray="3 4"/>
+<circle cx="240" cy="181" r="9" fill="#f6f9fb"/>
+<circle cx="240" cy="181" r="6" fill="#006b73"/>
+<text x="240" y="239" fill="#006b73" font-size="16" font-weight="700" text-anchor="middle">65</text>
+<circle cx="150" cy="181" r="9" fill="#f6f9fb"/>
+<circle cx="150" cy="181" r="6" fill="#a14b16"/>
+<text x="150" y="239" fill="#a14b16" font-size="16" font-weight="700" text-anchor="middle">35</text>
+<text x="217" y="308" fill="#486170" font-size="16" font-weight="400" text-anchor="start">第二组从后方 30 px 出发，仍用第一组的飞行时长。</text>
+<text x="217" y="340" fill="#486170" font-size="16" font-weight="400" text-anchor="start">终点按总序号每次下移 14 px。</text>
+<text x="1162" y="387" fill="#486170" font-size="15" font-weight="400" text-anchor="end">受击框上、下界取 62 和 82。只有闪光演示限位。</text>
+<line x1="38" y1="405" x2="1162" y2="405" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<text x="38" y="446" fill="#142d41" font-size="23" font-weight="700" text-anchor="start">出手与命中反馈</text>
+<text x="1162" y="444" fill="#486170" font-size="16" font-weight="400" text-anchor="end">速度 4   /   单位 ms   /   受理时刻为 0</text>
+<line x1="666.31" y1="478" x2="666.31" y2="680" stroke="#8197a5" stroke-width="1.5" stroke-dasharray="4 5"/>
+<text x="666.31" y="472" fill="#486170" font-size="15" font-weight="600" text-anchor="middle">699 收招</text>
+<text x="40" y="500" fill="#006b73" font-size="16" font-weight="600" text-anchor="start">本体 1</text>
+<line x1="132" y1="495" x2="1158" y2="495" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<line x1="455.17" y1="495" x2="662.17" y2="495" stroke="#006b73" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="455.17" cy="495" r="5" fill="#006b73"/>
+<circle cx="662.17" cy="495" r="5" fill="#006b73"/>
+<text x="443.17" y="500" fill="#006b73" font-size="16" font-weight="600" text-anchor="end">393</text>
+<text x="674.17" y="500" fill="#006b73" font-size="16" font-weight="600" text-anchor="start">693</text>
+<text x="40" y="535" fill="#006b73" font-size="16" font-weight="600" text-anchor="start">本体 2</text>
+<line x1="132" y1="530" x2="1158" y2="530" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<line x1="537.97" y1="530" x2="744.97" y2="530" stroke="#006b73" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="537.97" cy="530" r="5" fill="#006b73"/>
+<circle cx="744.97" cy="530" r="5" fill="#006b73"/>
+<text x="525.97" y="535" fill="#006b73" font-size="16" font-weight="600" text-anchor="end">513</text>
+<text x="756.97" y="535" fill="#006b73" font-size="16" font-weight="600" text-anchor="start">813</text>
+<text x="40" y="570" fill="#006b73" font-size="16" font-weight="600" text-anchor="start">本体 3</text>
+<line x1="132" y1="565" x2="1158" y2="565" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<line x1="620.77" y1="565" x2="827.77" y2="565" stroke="#006b73" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="620.77" cy="565" r="5" fill="#006b73"/>
+<circle cx="827.77" cy="565" r="5" fill="#006b73"/>
+<text x="608.77" y="570" fill="#006b73" font-size="16" font-weight="600" text-anchor="end">633</text>
+<text x="839.77" y="570" fill="#006b73" font-size="16" font-weight="600" text-anchor="start">933</text>
+<text x="40" y="605" fill="#a14b16" font-size="16" font-weight="600" text-anchor="start">分身 1</text>
+<line x1="132" y1="600" x2="1158" y2="600" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<line x1="703.57" y1="600" x2="910.57" y2="600" stroke="#a14b16" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="703.57" cy="600" r="5" fill="#a14b16"/>
+<circle cx="910.57" cy="600" r="5" fill="#a14b16"/>
+<text x="691.57" y="605" fill="#a14b16" font-size="16" font-weight="600" text-anchor="end">753</text>
+<text x="922.57" y="605" fill="#a14b16" font-size="16" font-weight="600" text-anchor="start">1053</text>
+<text x="40" y="640" fill="#a14b16" font-size="16" font-weight="600" text-anchor="start">分身 2</text>
+<line x1="132" y1="635" x2="1158" y2="635" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<line x1="786.37" y1="635" x2="993.37" y2="635" stroke="#a14b16" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="786.37" cy="635" r="5" fill="#a14b16"/>
+<circle cx="993.37" cy="635" r="5" fill="#a14b16"/>
+<text x="774.37" y="640" fill="#a14b16" font-size="16" font-weight="600" text-anchor="end">873</text>
+<text x="1005.37" y="640" fill="#a14b16" font-size="16" font-weight="600" text-anchor="start">1173</text>
+<text x="40" y="675" fill="#a14b16" font-size="16" font-weight="600" text-anchor="start">分身 3</text>
+<line x1="132" y1="670" x2="1158" y2="670" stroke="#d2dfe6" stroke-width="1" stroke-dasharray="none"/>
+<line x1="869.17" y1="670" x2="1076.17" y2="670" stroke="#a14b16" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="869.17" cy="670" r="5" fill="#a14b16"/>
+<circle cx="1076.17" cy="670" r="5" fill="#a14b16"/>
+<text x="857.17" y="675" fill="#a14b16" font-size="16" font-weight="600" text-anchor="end">993</text>
+<text x="1088.17" y="675" fill="#a14b16" font-size="16" font-weight="600" text-anchor="start">1293</text>
+<text x="40" y="729" fill="#486170" font-size="17" font-weight="400" text-anchor="start">左端出手，右端出字并请求命中特效和 Hit。每条线长 300 ms，相邻两次出手相隔 120 ms。</text>
+</g>
+</svg>

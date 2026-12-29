@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SkillResourceCache, validateSkillResources, SKILL_PRELOAD_LIMITS } from "../src/skill-resource-cache.mjs";
+import { HandoffCache } from "../src/handoff-cache.mjs";
 import { validateEffectData } from '../src/validate.mjs';
 import { DecodedResourceOwner } from "../../ms-avatar/src/decoded-resource-owner.mjs";
 
@@ -135,19 +136,117 @@ test("separate resource clients never share bitmaps; Avatar retains its 64-entry
   assert.equal(avatar.stats().maxEntries, 64);
 });
 
+function countScans(cache) {
+  let scans = 0;
+  const retained = cache._retained.bind(cache);
+  cache._retained = (...args) => { scans++; return retained(...args); };
+  return () => scans;
+}
+
+test('a full blast batch reuses both manifests and only the first and last atlas user change the union', async () => {
+  const {cache} = fixture();
+  const hits = cache.createLease({manifest:true}), numbers = cache.createLease({manifest:true});
+  const frames = Array.from({length:36}, (_,i) => resource('hit/' + i));
+  const glyphs = Array.from({length:42}, (_,i) => resource('number/' + i));
+  hits.retain(frames);
+  numbers.retain(glyphs);
+  const scans = countScans(cache);
+  const drops = Array.from({length:20}, () => cache.createLease());
+  const slice = {...resource('drop/items',1,1),pageWidth:2,pageHeight:3};
+  for (const drop of drops) drop.retain([slice]);
+  await drops[0].prepare();
+  assert.equal(scans(), 1);
+  assert.throws(() => drops[1].retain([{...slice,pageHeight:4}]), /conflicting/);
+  assert.equal(scans(), 2);
+  for (const drop of drops.slice(1)) drop.close();
+  assert.equal(scans(), 2);
+  assert.equal(cache.owner.stats().entries, 1);
+  drops[0].close();
+  assert.equal(cache.owner.stats().entries, 0);
+  assert.equal(scans(), 3);
+  const effects = drops.map((_,i) => {
+    const effect = cache.createLease();
+    const start = (i % 4) * 9;
+    effect.retain(frames.slice(start,start + 9));
+    return effect;
+  });
+  effects[0].retain([frames[0], glyphs[1]]);
+  effects[0].retain([glyphs[2]]);
+  for (const effect of effects) effect.close();
+  assert.equal(scans(), 3);
+  hits.close();
+  numbers.close();
+});
+
+test('manifest union changes are transactional and never cover a stale version, size or removed page', () => {
+  const {cache} = fixture();
+  const a = cache.createLease({manifest:true}), b = cache.createLease({manifest:true});
+  const first = resource('first',2048,2048), second = resource('second',2048,2048);
+  const revised = {...first,resource:{...first.resource,contentVersion:'sha256:'+'b'.repeat(64)}};
+  a.retain([first]);
+  b.retain([second]);
+  const effect = cache.createLease();
+  effect.retain([first]);
+  assert.throws(() => effect.retain([{...first,width:0}]), /dimensions/);
+  assert.throws(() => effect.retain([{...first,width:1}]), /conflicting/);
+  assert.throws(() => effect.retain([revised]), /byte budget/);
+  assert.throws(() => b.retain([second,resource('extra')]), /byte budget/);
+  assert.deepEqual([...effect.frames.values()], [first]);
+  assert.deepEqual([...b.frames.values()], [second]);
+  const scans = countScans(cache);
+  effect.retain([second]);
+  assert.equal(scans(), 0);
+  a.retain([revised]);
+  assert.throws(() => effect.retain([first]), /byte budget/);
+  effect.retain([revised]);
+  assert.equal(scans(), 2);
+  a.close();
+  effect.retain([second]);
+  assert.equal(scans(), 4, 'old page lost its last owner');
+  b.retain([first,second]);
+  assert.throws(() => effect.retain([revised]), /byte budget/);
+  effect.close();
+  b.close();
+});
+
+test('a cached source manifest cannot cover the target epoch during handoff or survive its cancellation', () => {
+  const cache = new HandoffCache({resource:assert.fail});
+  const mapId = '211040101';
+  const source = cache.createLease({manifest:true,mapId,epoch:1});
+  source.retain(Array.from({length:256},(_,i)=>resource(i)));
+  const old = cache.createLease({epoch:1});
+  const scans = countScans(cache);
+  old.retain([resource(0)]);
+  assert.equal(scans(),0);
+  const target = cache.createLease({manifest:true,mapId:'230040200',fromMapId:mapId,epoch:2});
+  old.retain([resource(1)]);
+  assert.equal(scans(),1,'a pending map immediately disables the fast path');
+  target.retain([resource(256)]);
+  const incoming = cache.createLease({epoch:2});
+  incoming.retain([resource(256)]);
+  assert.throws(()=>old.retain([resource(256)]), /single scene/);
+  assert.deepEqual([...old.frames.values()],[resource(1)]);
+  target.close();
+  assert.ok(incoming.closed);
+  const after = scans();
+  old.retain([resource(0)]);
+  assert.equal(scans(),after);
+  assert.throws(()=>old.retain([resource(256)]), /manifest/);
+  source.close();
+  assert.ok(old.closed);
+});
+
 test('transient effects reuse admitted pages without rescanning the manifest, but keep full conflict and eviction checks', async () => {
   const {cache} = fixture();
   const manifest = cache.createLease({manifest: true});
   manifest.retain([resource(1), resource(2)]);
   await manifest.prepare();
-  let scans = 0;
-  const retained = cache._retained.bind(cache);
-  cache._retained = (...args) => { scans++; return retained(...args); };
+  const scans = countScans(cache);
   const effect = cache.createLease();
   effect.retain([resource(1)]);
   effect.retain([resource(2)]);
   effect.close();
-  assert.equal(scans, 0);
+  assert.equal(scans(), 0);
   assert.equal(cache.owner.stats().entries, 2);
   const another = cache.createLease();
   assert.throws(() => another.retain([resource(1, 4)]), /conflicting/);

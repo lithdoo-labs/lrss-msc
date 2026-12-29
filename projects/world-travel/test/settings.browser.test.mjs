@@ -1,3 +1,4 @@
+import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {travelControls} from './travel-controls.mjs';
 import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
@@ -9,7 +10,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips six roles only in the market and restores offline', {timeout: 540000}, async t => {
+test('installed Travel pauses for Start, equips seven roles only in the market and restores offline', {timeout: 540000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -192,10 +193,9 @@ test('installed Travel pauses for Start, equips six roles only in the market and
   await open();
   assert.deepEqual(await state(), {market: true, active: restored, values: restored});
   await close();
-  // Each pair of roles is visited in both directions, including all six
-  // presets even though 2 and 3 are not coprime to the menu length.
+  // Visit every pair of roles in both directions.
   const ids = settings.fields[0].options.map(o => o.value);
-  assert.equal(ids.length, 6);
+  assert.equal(ids.length, 7);
   const visits = new Map();
   let last = 0;
   const poses = {'ice-lightning':'magic1','fire-poison':'magic3','blaze-wizard':'magic5'};
@@ -217,6 +217,7 @@ test('installed Travel pauses for Start, equips six roles only in the market and
       await close();
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');
+      if (visit===1 && id==='night-lord') await checkNightLordButtons(page,button,action);
       if (visit===1 && id==='chief-bandit') await checkBanditButtons(page,button,action);
       if (visit===1 && poses[id]) {
         await checkMageButtons(page, button, action, resolve(sourceRoot,'.work/settings'), id);

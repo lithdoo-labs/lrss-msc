@@ -1,3 +1,4 @@
+import {endPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 /** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
 import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
 import {pickpocket} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -49,6 +50,7 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
       body.reuseDeadlineBySkill[cast.skillId] = cast.startedAtMs + 1770;
     }
     movement=result.movement;field=applyMovementToFieldState(field,movement);
+    if (result.dispelReleased && body.partner) body = {...body,partner:endPartner(body.partner)};
     if (result.dispelReleased && body.darkSightMs > 0) body = {...body,darkSightMs:0};
     if (result.dispelReleased && body.pickpocketMs > 0) body = {...body,pickpocketMs:0};
     if(result.dispelMorph){body=forkBody(body);use(body,write=>write.write('dispel',field));}

@@ -1,9 +1,11 @@
+import {startPartner, stepPartner, endPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {controlDenial, magicStartDenied} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,bombTargets,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {advanceEffect, areaPlacement, castSnapshot} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {stepSummon} from '../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../src/simulation/skills/area-status.mjs';
 import {lockProjectile,launchProjectile,advanceProjectile} from '../../../../../src/simulation/skills/projectile.mjs';
+import {planThrow,enqueueThrow,stepThrows} from '../../../../../src/simulation/skills/throwing.mjs';
 import {lockTargets,resolveTargets} from './attack-targets.mjs';
 import {startRush} from './rush-motion.mjs';
 import {PlayerSkillRegistry} from '../../../../../src/simulation/skills/skill-registry.mjs';
@@ -23,12 +25,16 @@ export function bindBossSkills(set, bodyFor) {
   const actionsByForm = Object.fromEntries(Object.keys(forms).map(form =>
     [form, Object.keys(bodyFor({form}).actions)]));
   const {version, id, revision} = set;
-  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport, darkSight:set.darkSight},
+  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport, darkSight:set.darkSight, shadowPartner:set.shadowPartner},
     {buttons: ['east', 'north', 'leftBumper', 'rightBumper'], actionsByForm});
 }
 
 export function initialSkills(forms, previous) {
   const state = {activeCast: null, effects: [], serial: 0, rush: null, rushReadyMs: 0, selfStunMs: 0};
+  if (previous?.partner?.remainingMs > 0) {
+    state.partner = transferPartner(previous.partner);
+    state.serial = previous.serial;
+  }
   if (previous?.pickpocketMs > 0) {
     state.pickpocketMs = previous.pickpocketMs;
     state.serial = previous.serial;
@@ -49,6 +55,7 @@ export function initialSkills(forms, previous) {
 // Dispel changes the presented body immediately. The accepted attack still owns
 // its serial, lock, terrain-constrained stride, node cursor and busy interval.
 export function dispelPlayer(state, definitions) {
+  if (state?.partner) state = {...state,partner:endPartner(state.partner)};
   if (state?.summon?.id === '2121005') {
     const spec = definitions[state.summon.id].summon;
     // The release step has already run. Begin the same non-attacking exit used by dismissal.
@@ -80,13 +87,15 @@ export function admitCommand(state, command, movement, {field, receivers, canCas
     next.activeCast.locked = bomb ? bombTargets(bomb.centers,receivers ?? []) : [];
     return bomb ? {...next,reserved:bomb.field} : next;
   }
-  if (meso || command.kind === 'darkSight') {
-    if (!meso && state.darkSightMs > 0) return {...state,darkSightMs:0};
-    const skill = meso ? field.skillSet.pickpocket : field.skillSet.darkSight;
+  if (meso || command.kind === 'darkSight' || command.kind === 'shadowPartner') {
+    if (command.kind === 'darkSight' && state.darkSightMs > 0) return {...state,darkSightMs:0};
+    const skill = meso ? field.skillSet.pickpocket : field.skillSet[command.kind];
     const serial = state.serial + 1, facing = movement.facing;
     const activeCast = {skill, elapsedMs:0, body:skill.body, facing};
     const smoke = {id:skill.id, facing, elapsedMs:0, endMs:skill.effectEndMs, serial};
-    return {...state,serial,activeCast,[meso ? 'pickpocketMs' : 'darkSightMs']:skill.durationMs,effects:[...state.effects,smoke]};
+    const status = command.kind === 'shadowPartner' ? {partner:startPartner(state.partner,skill,serial)}
+      : {[meso ? 'pickpocketMs' : 'darkSightMs']:skill.durationMs};
+    return {...state,serial,activeCast,...status,effects:[...state.effects,smoke]};
   }
   if (command.kind === 'cancel') return changeBody(state, 'normal', movement);
   if (command.kind === 'enter') {
@@ -119,6 +128,21 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   const facing = movement.facing;
   const {prepare} = skill.body;
   const activeCast = {skill, elapsedMs: 0, body: skill.body, facing, nodeIndex: 0};
+  if (skill.throwing) {
+    const candidates = (receivers ?? []).filter(r=>r.active && r.alive && !r.invincible && !r.fault &&
+      (!r.allowedSkills?.length || r.allowedSkills.includes(skill.id)));
+    const index = state.throwIndex ?? 0;
+    const plan = planThrow(skill.id,skill.throwing,movement,facing,candidates,movement.locomotion==='prone',index,state.partner);
+    const volleys = enqueueThrow(state.volleys,plan,serial,skill.nodes[0].atMs);
+    const {action} = plan;
+    if (plan.melee) {
+      activeCast.body = {durationMs:plan.melee.durationMs};
+      activeCast.melee = true;
+    }
+    if (action !== skill.action) activeCast.skill = {...skill,action,body:activeCast.body};
+    return {...state,serial,activeCast,volleys,throwIndex:index+1,effects:plan.melee ? state.effects :
+      [...state.effects,{id:skill.id,facing,elapsedMs:0,endMs:skill.effectEndMs,serial}]};
+  }
   if (skill.targetsAt) {
     const reach = waveReach(segments, movement.worldX, movement.worldY, facing === 'left' ? -1 : 1);
     if (!reach) return state;
@@ -160,9 +184,32 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     for (const [id, ms] of Object.entries(state.reuse)) if (ms > delta) reuse[id] = ms - delta;
     state = {...state, reuse, fadeMs: Math.max(0, state.fadeMs - delta)};
   }
+  if (state.partner) state = {...state,partner:stepPartner(state.partner,delta,player,state.activeCast?.facing)};
   if (state.darkSightMs > 0) state = {...state,darkSightMs:Math.max(0,state.darkSightMs-delta)};
   if (state.pickpocketMs > 0) state = {...state,pickpocketMs:Math.max(0,state.pickpocketMs-delta)};
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
+  if (state.volleys) {
+    const {next,impacts} = stepThrows(state.volleys,delta,combat?.live ?? combat?.receivers ?? []);
+    state = {...state,volleys:next};
+    if (combat) for (const {row,locks} of impacts) {
+      const {id,serial,facing,originX,originY} = row;
+      const request = {id,serial,epoch,facing,originX,originY,nodeIndex:0,lines:row.count,
+        throwing:true,baseCount:row.baseCount,partnerPercent:row.partnerPercent,melee:Boolean(row.melee),atMs:movement.simulationTimeMs+delta};
+      if (combat.classify) request.magic = combat.classify(id);
+      const targets = resolveTargets(request,combat.receivers,combat.evaluate,locks,combat.canDamage);
+      for (const target of targets) {
+        const lock = locks[target.targetIndex];
+        target.targetIndex = lock.lane;
+        target.impact = lock;
+        if (row.baseCount===3) {
+          const receiver = combat.receivers.find(r=>r.key===target.key);
+          target.anchor = {worldX:receiver.worldX,worldY:receiver.worldY,body:receiver.body};
+        }
+      }
+      const result = {...request,targets};
+      requests.push(combat.submit ? combat.submit(result) : result);
+    }
+  }
   if (state.projectile) {
     const shot = state.projectile;
     // A live parent can move during temporary immunity. resolveTargets checks
@@ -190,7 +237,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     const request = release(cast, cast.origin, state.serial, epoch, movement.simulationTimeMs);
     cast.locked = lockTargets(request, combat?.receivers ?? []);
   }
-  while (cast && cast.skill.nodes && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
+  while (cast && !cast.skill.throwing && cast.skill.nodes && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
     const request = release(cast, cast.origin ?? movement, state.serial, epoch, movement.simulationTimeMs);
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
     const {targetsAt, nodes} = cast.skill;

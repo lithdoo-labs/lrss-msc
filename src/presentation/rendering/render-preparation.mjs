@@ -1,5 +1,6 @@
 /** Resource dependencies from existing validated component input, never from DOM attributes. */
 const renderDependencyCache = new WeakMap();
+const atlasDependencyCache = new WeakMap();
 export function collectRenderResources(data) {
   if (!data || typeof data !== "object") return [];
   const cached = renderDependencyCache.get(data);
@@ -13,12 +14,30 @@ export function collectRenderResources(data) {
         resource: ref, width: value.pageWidth ?? value.width, height: value.pageHeight ?? value.height,
       });
     }
-    for (const [key, child] of Object.entries(value)) if (key !== "resource") visit(child);
+    for (const key of Object.keys(value)) if (key !== "resource") visit(value[key]);
   };
   visit(data);
   const result = [...resources.values()];
+  // Projector payloads already own immutable refs. Freeze only our wrappers,
+  // never a caller's mutable declarations or their resource references.
+  if (Object.isFrozen(data) && result.every(d => Object.isFrozen(d.resource))) {
+    for (const declared of result) Object.freeze(declared);
+    Object.freeze(result);
+  }
   renderDependencyCache.set(data, result);
   return result;
+}
+
+export function collectAtlasResources(data) {
+  const pages = collectRenderResources(data);
+  const cached = atlasDependencyCache.get(pages);
+  if (cached) return cached;
+  const extents = pages.map(d => ({...d, exactSize:false, minSize:true}));
+  if (Object.isFrozen(pages)) {
+    for (const extent of extents) Object.freeze(extent);
+    atlasDependencyCache.set(pages, Object.freeze(extents));
+  }
+  return extents;
 }
 
 /** Called before any scene-owned read/paint, including nodes added during error. */
@@ -48,7 +67,8 @@ export function preflightRenderResources(declarations, maxBytes) {
     if (prior.exact && (prior.width > prior.exact.width || prior.height > prior.exact.height)) throw new TypeError("scene image does not cover declared extent");
     physical.set(key, prior);
   }
-  const bytes = [...physical.values()].reduce((sum, d) => sum + d.width * d.height * 4, 0);
+  let bytes = 0;
+  for (const d of physical.values()) bytes += d.width * d.height * 4;
   if (!Number.isSafeInteger(bytes) || bytes > maxBytes) throw new RangeError("RESOURCE_LIMIT scene image lower bound exceeds decoded budget");
   return { images: physical.size, bytes };
 }

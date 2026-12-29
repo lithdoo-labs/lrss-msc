@@ -10,6 +10,33 @@ const player = {worldX:20,worldY:120,height:64};
 const support = (x=0,y=120) => ({x,y,layer:0,platform:1});
 const coins = specs => spawnDrops(createDropField(),[],{source,items:specs.map(s=>({art:'09000000',ground:support(),...s}))});
 
+test('projection reuses only the binding and depth of a live drop, never its clock or blast',()=>{
+  const field=coins([{mode:2}]), item=field.items[0], clips={'09000000':{}}, blasts=[{}];
+  const sample=(timeMs,epoch=2)=>projectDrops({...field,timeMs},clips,epoch,player,null,null,blasts);
+  const start=sample(0), moving=sample(97);
+  assert.equal(moving.nodes[0].data,start.nodes[0].data);
+  assert.equal(moving.dynamics[0],start.dynamics[0]);
+  assert.equal(start.nodes[0].attrs['frame-index'],'0');
+  assert.equal(moving.nodes[0].attrs['frame-index'],'1');
+  assert.equal(moving.nodes[0].attrs['elapsed-ms'],'17');
+  assert.notEqual(sample(97,3).nodes[0].key,start.nodes[0].key);
+  item.ground.layer++;
+  assert.notEqual(sample(97).dynamics[0].orderKey.primary,start.dynamics[0].orderKey.primary);
+  clips[item.art]={};
+  assert.equal(sample(97).nodes[0].data.clip,clips[item.art]);
+  Object.assign(item,{state:'exploding',variant:0,started:100});
+  const blast=sample(250);
+  assert.equal(blast.nodes[0].key,start.nodes[0].key);
+  assert.equal(blast.dynamics[0].key,start.nodes[0].key);
+  assert.equal(blast.nodes[0].data.presentation.effectKey,start.nodes[0].key+':hit');
+  assert.equal(start.nodes[0].data.presentation.notifyReady,false);
+  assert.equal(blast.nodes[0].data.presentation.notifyReady,false);
+  assert.ok(blast.dynamics[0].orderKey.primary>start.dynamics[0].orderKey.primary);
+  assert.equal(blast.nodes[0].data.clip,blasts[0]);
+  assert.equal(blast.nodes[0].attrs['frame-index'],'1');
+  assert.equal(blast.nodes[0].attrs['elapsed-ms'],'0');
+});
+
 test('D1–D5: replay every reference sample including lower landings, negative coordinates and changing pickup target', () => {
   const csv = readFileSync(new URL('../../docs/acceptance/evidence/msc-drops/motion.csv',import.meta.url),'utf8');
   const cases = {'copper-flat':[25,120], 'gold-up':[-25,35], 'note-down':[50,180],
@@ -107,13 +134,14 @@ test('D3: ground depth and scene binding stay stable while an item follows a cha
   assert.ok(compareWorldOrder(playerWorldOrderKey({layer:0,zM:1,controllerFlag:1}),first)<0);
   assert.ok(compareWorldOrder(npcWorldOrderKey({...support(),sourceOrder:0,placementId:'npc'}),first)<0);
   assert.ok(compareWorldOrder(first,playerWorldOrderKey({layer:1,zM:1}))<0);
-  assert.deepEqual(before.nodes[0].data.presentation,{sceneEpoch:3,effectKey:before.nodes[0].key});
+  assert.deepEqual(before.nodes[0].data.presentation,{sceneEpoch:3,effectKey:before.nodes[0].key,notifyReady:false});
 
   const picked = stepDrops(state,0,{player,pickup:true}).field;
   const target = {worldX:70,worldY:100};
   const moving = stepDrops(picked,360,{player:target}).field;
   const visual = {kind:'morph',actions:{walk:[{top:-70,height:64},{top:-50,height:48}]}};
   const projected = projectDrops(moving,clips,3,target,visual,{action:'walk','frame-index':'1'});
+  assert.deepEqual(projected.nodes[0].data.presentation,before.nodes[0].data.presentation);
   assert.deepEqual(projected.dynamics,before.dynamics);
   assert.equal(projected.nodes[0].attrs['world-x'],'36');
   assert.equal(projected.nodes[0].attrs['world-y'],'51');

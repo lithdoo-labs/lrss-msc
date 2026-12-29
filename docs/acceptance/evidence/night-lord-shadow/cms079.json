@@ -1,0 +1,1373 @@
+{
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "parserPin": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "parserFilesChecked": 23,
+  "checked062": 308,
+  "dispatch079Sha256LF": "65e04a17411fbe7ea043554d45ac0e87dafc3da5f7f836417bbd8286bd57ad16",
+  "slots079": {
+    "36": "ladder",
+    "37": "rope",
+    "38": "dead",
+    "51": "ladder2",
+    "52": "rope2",
+    "61": "avenger",
+    "104": "rapidfire",
+    "105": "homing"
+  },
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505"
+  },
+  "special": {
+    "walk1": {
+      "count": 4,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "walk2": {
+      "count": 4,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stand1": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stand2": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "alert": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingO1": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingO2": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingO3": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingOF": {
+      "count": 4,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingT1": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingT2": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingT3": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingTF": {
+      "count": 4,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingP1": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingP2": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "swingPF": {
+      "count": 4,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stabO1": {
+      "count": 2,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stabO2": {
+      "count": 2,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stabOF": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stabT1": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stabT2": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "stabTF": {
+      "count": 4,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "shoot1": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "shoot2": {
+      "count": 5,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "shootF": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "proneStab": {
+      "count": 2,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "prone": {
+      "count": 1,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "heal": {
+      "count": 3,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "fly": {
+      "count": 2,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "jump": {
+      "count": 1,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "sit": {
+      "count": 1,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "ladder": {
+      "count": 2,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "rope": {
+      "count": 2,
+      "z": null,
+      "delays": [],
+      "durationMs": null
+    },
+    "dead": {
+      "count": 3,
+      "z": null,
+      "delays": [
+        200,
+        120,
+        120
+      ],
+      "durationMs": 440
+    }
+  },
+  "fields": [
+    "icon",
+    "iconMouseOver",
+    "iconDisabled",
+    "level",
+    "action",
+    "effect",
+    "effect0",
+    "special"
+  ],
+  "action": {
+    "0": "alert"
+  },
+  "levels": {
+    "1": {
+      "hs": "h1",
+      "mpCon": 200,
+      "time": 60,
+      "x": 20,
+      "y": 21,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "2": {
+      "hs": "h2",
+      "mpCon": 195,
+      "time": 60,
+      "x": 24,
+      "y": 21,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "3": {
+      "hs": "h3",
+      "mpCon": 190,
+      "time": 60,
+      "x": 28,
+      "y": 21,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "4": {
+      "hs": "h4",
+      "mpCon": 185,
+      "time": 60,
+      "x": 31,
+      "y": 21,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "5": {
+      "hs": "h5",
+      "mpCon": 180,
+      "time": 60,
+      "x": 34,
+      "y": 21,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "6": {
+      "hs": "h6",
+      "mpCon": 175,
+      "time": 60,
+      "x": 37,
+      "y": 21,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "7": {
+      "hs": "h7",
+      "mpCon": 170,
+      "time": 60,
+      "x": 40,
+      "y": 21,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "8": {
+      "hs": "h8",
+      "mpCon": 165,
+      "time": 60,
+      "x": 43,
+      "y": 22,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "9": {
+      "hs": "h9",
+      "mpCon": 160,
+      "time": 60,
+      "x": 46,
+      "y": 23,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "10": {
+      "hs": "h10",
+      "mpCon": 155,
+      "time": 60,
+      "x": 49,
+      "y": 24,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "11": {
+      "hs": "h11",
+      "mpCon": 150,
+      "time": 120,
+      "x": 52,
+      "y": 25,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "12": {
+      "hs": "h12",
+      "mpCon": 145,
+      "time": 120,
+      "x": 54,
+      "y": 26,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "13": {
+      "hs": "h13",
+      "mpCon": 140,
+      "time": 120,
+      "x": 56,
+      "y": 27,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "14": {
+      "hs": "h14",
+      "mpCon": 135,
+      "time": 120,
+      "x": 58,
+      "y": 28,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "15": {
+      "hs": "h15",
+      "mpCon": 130,
+      "time": 120,
+      "x": 60,
+      "y": 29,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "16": {
+      "hs": "h16",
+      "mpCon": 125,
+      "time": 120,
+      "x": 62,
+      "y": 30,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "17": {
+      "hs": "h17",
+      "mpCon": 120,
+      "time": 120,
+      "x": 64,
+      "y": 31,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "18": {
+      "hs": "h18",
+      "mpCon": 115,
+      "time": 120,
+      "x": 66,
+      "y": 32,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "19": {
+      "hs": "h19",
+      "mpCon": 110,
+      "time": 120,
+      "x": 68,
+      "y": 33,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "20": {
+      "hs": "h20",
+      "mpCon": 105,
+      "time": 120,
+      "x": 70,
+      "y": 34,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "21": {
+      "hs": "h21",
+      "mpCon": 100,
+      "time": 180,
+      "x": 71,
+      "y": 35,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "22": {
+      "hs": "h22",
+      "mpCon": 95,
+      "time": 180,
+      "x": 72,
+      "y": 36,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "23": {
+      "hs": "h23",
+      "mpCon": 90,
+      "time": 180,
+      "x": 73,
+      "y": 37,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "24": {
+      "hs": "h24",
+      "mpCon": 85,
+      "time": 180,
+      "x": 74,
+      "y": 38,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "25": {
+      "hs": "h25",
+      "mpCon": 80,
+      "time": 180,
+      "x": 75,
+      "y": 40,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "26": {
+      "hs": "h26",
+      "mpCon": 75,
+      "time": 180,
+      "x": 76,
+      "y": 42,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "27": {
+      "hs": "h27",
+      "mpCon": 70,
+      "time": 180,
+      "x": 77,
+      "y": 44,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "28": {
+      "hs": "h28",
+      "mpCon": 65,
+      "time": 180,
+      "x": 78,
+      "y": 46,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "29": {
+      "hs": "h29",
+      "mpCon": 60,
+      "time": 180,
+      "x": 79,
+      "y": 48,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    },
+    "30": {
+      "hs": "h30",
+      "mpCon": 55,
+      "time": 180,
+      "x": 80,
+      "y": 50,
+      "itemCon": 4006001,
+      "itemConNo": 1
+    }
+  },
+  "labels": {
+    "name": "影分身",
+    "desc": "[最高等级:30]\\n召唤影分身。没有HP,和角色做一样的动作，会自动消失。",
+    "h1": "消耗MP200，召回石1个, 持续60秒, 分身普通攻击力为自身的20%, 技术攻击力为自身的21%",
+    "h2": "消费MP195, 召回石1个, 持续60秒, 分身普通攻击力为自身的24%, 技术攻击力为自身的21%",
+    "h3": "消费MP190, 召回石1个, 持续60秒, 分身普通攻击力为自身的28%, 技术攻击力为自身的21%",
+    "h4": "消费MP185, 召回石1个, 持续60秒, 分身普通攻击力为自身的31%, 技术攻击力为自身的21%",
+    "h5": "消费MP180, 召回石1个, 持续60秒, 分身普通攻击力为自身的34%, 技术攻击力为自身的21%",
+    "h6": "消费MP175, 召回石1个, 持续60秒, 分身普通攻击力为自身的37%, 技术攻击力为自身的21%",
+    "h7": "消费MP170, 召回石1个, 持续60秒, 分身普通攻击力为自身的40%, 技术攻击力为自身的21%",
+    "h8": "消费MP165, 召回石1个, 持续60秒, 分身普通攻击力为自身的43%, 技术攻击力为自身的22%",
+    "h9": "消费MP160, 召回石1个, 持续60秒, 分身普通攻击力为自身的46%, 技术攻击力为自身的23%",
+    "h10": "消费MP155, 召回石1个, 持续60秒, 分身普通攻击力为自身的49%, 技术攻击力为自身的24%",
+    "h11": "消费MP150, 召回石1个, 持续120秒, 分身普通攻击力为自身的52%, 技术攻击力为自身的25%",
+    "h12": "消费MP145, 召回石1个, 持续120秒, 分身普通攻击力为自身的54%, 技术攻击力为自身的26%",
+    "h13": "消费MP140, 召回石1个, 持续120秒, 分身普通攻击力为自身的56%, 技术攻击力为自身的27%",
+    "h14": "消费MP135, 召回石1个, 持续120秒, 分身普通攻击力为自身的58%, 技术攻击力为自身的28%",
+    "h15": "消费MP130, 召回石1个, 持续120秒, 分身普通攻击力为自身的60%, 技术攻击力为自身的29%",
+    "h16": "消费MP125, 召回石1个, 持续120秒, 分身普通攻击力为自身的62%, 技术攻击力为自身的30%",
+    "h17": "消费MP120, 召回石1个, 持续120秒, 分身普通攻击力为自身的64%, 技术攻击力为自身的31%",
+    "h18": "消费MP115, 召回石1个, 持续120秒, 分身普通攻击力为自身的66%, 技术攻击力为自身的32%",
+    "h19": "消费MP110, 召回石1个, 持续120秒, 分身普通攻击力为自身的68%, 技术攻击力为自身的33%",
+    "h20": "消费MP105, 召回石1个, 持续120秒, 分身普通攻击力为自身的70%, 技术攻击力为自身的34%",
+    "h21": "消费MP100, 召回石1个, 持续180秒, 分身普通攻击力为自身的71%, 技术攻击力为自身的35%",
+    "h22": "消费MP95, 召回石1个, 持续180秒, 分身普通攻击力为自身的72%, 技术攻击力为自身的36%",
+    "h23": "消费MP90, 召回石1个, 持续180秒, 分身普通攻击力为自身的73%, 技术攻击力为自身的37%",
+    "h24": "消费MP85, 召回石1个, 持续180秒, 分身普通攻击力为自身的74%, 技术攻击力为自身的38%",
+    "h25": "消费MP80, 召回石1个, 持续180秒, 分身普通攻击力为自身的75%, 技术攻击力为自身的40%",
+    "h26": "消费MP75, 召回石1个, 持续180秒, 分身普通攻击力为自身的76%, 技术攻击力为自身的42%",
+    "h27": "消费MP70, 召回石1个, 持续180秒, 分身普通攻击力为自身的77%, 技术攻击力为自身的44%",
+    "h28": "消费MP65, 召回石1个, 持续180秒, 分身普通攻击力为自身的78%, 技术攻击力为自身的46%",
+    "h29": "消费MP60, 召回唤石1个, 持续180秒, 分身普通攻击力为自身的79%, 技术攻击力为自身的48%",
+    "h30": "消费MP55, 召回石1个, 持续180秒, 分身普通攻击力为自身的80%, 技术攻击力为自身的50%"
+  },
+  "soundKeys": [
+    "Use"
+  ],
+  "use": {
+    "sha256": "7dfb64b3b53c2224995506ee893ec96a029868ed48c4d1a301c21bd648f11e79",
+    "durationMs": 2596
+  },
+  "effect": {
+    "count": 16,
+    "z": null,
+    "delays": [
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      95,
+      130,
+      100,
+      120,
+      120
+    ],
+    "durationMs": 1500
+  },
+  "effect0": {
+    "count": 11,
+    "z": -1,
+    "delays": [
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85,
+      85
+    ],
+    "durationMs": 935
+  },
+  "stand1TopColors": [
+    [
+      680,
+      [
+        0,
+        0,
+        0,
+        255
+      ]
+    ],
+    [
+      154,
+      [
+        0,
+        0,
+        0,
+        238
+      ]
+    ],
+    [
+      121,
+      [
+        255,
+        255,
+        187,
+        17
+      ]
+    ],
+    [
+      105,
+      [
+        0,
+        0,
+        0,
+        221
+      ]
+    ],
+    [
+      77,
+      [
+        255,
+        255,
+        187,
+        34
+      ]
+    ]
+  ],
+  "body": {
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "avenger": [
+      {
+        "action": "swingO3",
+        "frame": 0,
+        "delay": -720
+      },
+      {
+        "action": "swingO3",
+        "frame": 1,
+        "delay": 60
+      },
+      {
+        "action": "swingO3",
+        "frame": 2,
+        "delay": 60
+      }
+    ],
+    "darksight": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": 100
+      }
+    ],
+    "dead": [
+      {
+        "face": 1
+      }
+    ],
+    "fly": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "heal": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "jump": [
+      {
+        "face": 1,
+        "delay": 200
+      }
+    ],
+    "ladder": [
+      {
+        "face": 0,
+        "delay": 250
+      },
+      {
+        "face": 0,
+        "delay": 250
+      }
+    ],
+    "ladder2": [
+      {
+        "action": "ladder",
+        "frame": 0,
+        "delay": 300
+      },
+      {
+        "action": "ladder",
+        "frame": 1,
+        "delay": 300
+      }
+    ],
+    "prone": [
+      {
+        "face": 1
+      }
+    ],
+    "proneStab": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 400
+      }
+    ],
+    "rope": [
+      {
+        "face": 0,
+        "delay": 250
+      },
+      {
+        "face": 0,
+        "delay": 250
+      }
+    ],
+    "rope2": [
+      {
+        "action": "rope",
+        "frame": 0,
+        "delay": 300
+      },
+      {
+        "action": "rope",
+        "frame": 1,
+        "delay": 300
+      }
+    ],
+    "shoot1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "shoot2": [
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 160
+      },
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 150
+      }
+    ],
+    "shootF": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 250
+      }
+    ],
+    "sit": [
+      {
+        "face": 1
+      }
+    ],
+    "stabO1": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "stabO2": [
+      {
+        "face": 1,
+        "delay": 350
+      },
+      {
+        "face": 1,
+        "delay": 450
+      }
+    ],
+    "stabOF": [
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "stabT1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "stabT2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "stabTF": [
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 1,
+        "delay": 200
+      }
+    ],
+    "stand1": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "stand2": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "swingO1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingOF": [
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 0,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "swingP1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingP2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingPF": [
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 1,
+        "delay": 200
+      }
+    ],
+    "swingT1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingT2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingT3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingTF": [
+      {
+        "face": 0,
+        "delay": 200
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 200
+      }
+    ],
+    "walk1": [
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      }
+    ],
+    "walk2": [
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      },
+      {
+        "face": 1,
+        "delay": 180
+      }
+    ]
+  },
+  "counts": {
+    "poses": 34,
+    "indices": 98,
+    "uols": 9,
+    "distinctPixels": 83
+  },
+  "skills": {
+    "4111005": {
+      "name": "多重飞镖",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect",
+        "ball"
+      ],
+      "level": {
+        "hs": "h30",
+        "mobCount": 6,
+        "mpCon": 30,
+        "damage": 180,
+        "bulletConsume": 3
+      },
+      "soundKeys": [
+        "Use"
+      ],
+      "effectMs": 840,
+      "rotatePeriod": 400,
+      "levelsChecked": 30,
+      "mobCountChanges": {
+        "1": 4,
+        "11": 5,
+        "21": 6
+      },
+      "bulletConsumeChanges": {
+        "1": 3
+      },
+      "bulletCountChanges": {
+        "1": null
+      },
+      "attackCountChanges": {
+        "1": null
+      },
+      "damageChanges": {
+        "1": 65,
+        "2": 70,
+        "3": 75,
+        "4": 80,
+        "5": 85,
+        "6": 90,
+        "7": 95,
+        "8": 100,
+        "9": 105,
+        "10": 110,
+        "11": 114,
+        "12": 118,
+        "13": 122,
+        "14": 126,
+        "15": 130,
+        "16": 134,
+        "17": 138,
+        "18": 142,
+        "19": 146,
+        "20": 150,
+        "21": 153,
+        "22": 156,
+        "23": 159,
+        "24": 162,
+        "25": 165,
+        "26": 168,
+        "27": 171,
+        "28": 174,
+        "29": 177,
+        "30": 180
+      }
+    },
+    "4121007": {
+      "name": "三连环光击破",
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "hit",
+        "effect",
+        "invisible"
+      ],
+      "level": {
+        "hs": "h30",
+        "mpCon": 20,
+        "damage": 150,
+        "bulletCount": 3
+      },
+      "soundKeys": [
+        "Use",
+        "Hit"
+      ],
+      "effectMs": 1000,
+      "hitMs": {
+        "0": 360
+      },
+      "hitMetadata": [],
+      "levelsChecked": 30,
+      "mobCountChanges": {
+        "1": null
+      },
+      "bulletConsumeChanges": {
+        "1": null
+      },
+      "bulletCountChanges": {
+        "1": 3
+      },
+      "attackCountChanges": {
+        "1": null
+      },
+      "damageChanges": {
+        "1": 102,
+        "2": 104,
+        "3": 106,
+        "4": 108,
+        "5": 110,
+        "6": 112,
+        "7": 114,
+        "8": 116,
+        "9": 118,
+        "10": 120,
+        "11": 122,
+        "12": 124,
+        "13": 126,
+        "14": 128,
+        "15": 130,
+        "16": 132,
+        "17": 134,
+        "18": 136,
+        "19": 138,
+        "20": 140,
+        "21": 141,
+        "22": 142,
+        "23": 143,
+        "24": 144,
+        "25": 145,
+        "26": 146,
+        "27": 147,
+        "28": 148,
+        "29": 149,
+        "30": 150
+      }
+    }
+  },
+  "speed4": {
+    "avenger": {
+      "speed": "4",
+      "action": "avenger",
+      "framesMs": "630/52/52",
+      "lockMs": "734",
+      "releaseMs": "629",
+      "on20ms": "640",
+      "end20ms": "740",
+      "mscSignedOnlyMs": "629"
+    },
+    "proneStab": {
+      "speed": "4",
+      "action": "proneStab",
+      "framesMs": "262/350",
+      "lockMs": "612",
+      "releaseMs": "262",
+      "on20ms": "280",
+      "end20ms": "620",
+      "mscSignedOnlyMs": "0"
+    },
+    "stabO1": {
+      "speed": "4",
+      "action": "stabO1",
+      "framesMs": "306/393",
+      "lockMs": "699",
+      "releaseMs": "305",
+      "on20ms": "320",
+      "end20ms": "700",
+      "mscSignedOnlyMs": "0"
+    },
+    "stabO2": {
+      "speed": "4",
+      "action": "stabO2",
+      "framesMs": "306/393",
+      "lockMs": "699",
+      "releaseMs": "305",
+      "on20ms": "320",
+      "end20ms": "700",
+      "mscSignedOnlyMs": "0"
+    },
+    "swingO1": {
+      "speed": "4",
+      "action": "swingO1",
+      "framesMs": "262/131/306",
+      "lockMs": "699",
+      "releaseMs": "393",
+      "on20ms": "400",
+      "end20ms": "700",
+      "mscSignedOnlyMs": "0"
+    },
+    "swingO2": {
+      "speed": "4",
+      "action": "swingO2",
+      "framesMs": "262/131/306",
+      "lockMs": "699",
+      "releaseMs": "393",
+      "on20ms": "400",
+      "end20ms": "700",
+      "mscSignedOnlyMs": "0"
+    },
+    "swingO3": {
+      "speed": "4",
+      "action": "swingO3",
+      "framesMs": "262/131/306",
+      "lockMs": "699",
+      "releaseMs": "393",
+      "on20ms": "400",
+      "end20ms": "700",
+      "mscSignedOnlyMs": "0"
+    }
+  }
+}

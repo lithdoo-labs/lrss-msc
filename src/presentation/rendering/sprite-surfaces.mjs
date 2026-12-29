@@ -47,8 +47,8 @@ export function mobSurfaces(actions) {
 }
 
 // Keep one image element per instance and reuse its decoded source across
-// instances. The canvas remains available for small frames and atlas crops.
-export function showSpriteImage(canvas, bitmap, mirror, left, top) {
+// instances. A crop clips the original pixels before any facing transform.
+export function showSpriteImage(canvas, bitmap, mirror, left, top, crop) {
   if (!bitmap?.src) {
     if (canvas._spriteImage) {
       canvas._spriteImage.remove();
@@ -66,6 +66,15 @@ export function showSpriteImage(canvas, bitmap, mirror, left, top) {
     canvas.style.visibility = "hidden";
   }
   if (image.src !== bitmap.src) image.src = bitmap.src;
+  if (crop) {
+    image.style.objectFit = "none";
+    image.style.objectPosition = -(crop.sourceX ?? 0) + "px " + -(crop.sourceY ?? 0) + "px";
+    image.style.width = crop.width + "px";
+    image.style.height = crop.height + "px";
+  } else if (image.style.objectFit) {
+    image.style.objectFit = image.style.objectPosition = "";
+    image.style.width = image.style.height = "";
+  }
   image.style.left = left + "px";
   image.style.top = top + "px";
   image.style.transform = mirror ? "scaleX(-1)" : "";

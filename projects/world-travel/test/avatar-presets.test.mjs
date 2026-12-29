@@ -40,7 +40,7 @@ test('Travel preset compilation has no imports from Boss Battle', async () => {
 
 test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
   assert.equal(pack.source, source.steps.product.payloadSha256);
-  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'chief-bandit', 'dragon-knight', 'fire-poison', 'ice-lightning']);
+  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'chief-bandit', 'dragon-knight', 'fire-poison', 'ice-lightning', 'night-lord']);
   const {actor, forms, skills} = preview.brawler;
   assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
   assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
@@ -71,7 +71,7 @@ test('Travel presets extend the verified payload without replacing its native ou
   assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
 });
 
-test('Travel panel and subsystem build independently and preview all six outfits in Chromium', async t => {
+test('Travel panel and subsystem build independently and preview all seven outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
     bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
@@ -124,6 +124,10 @@ test('Travel panel and subsystem build independently and preview all six outfits
   }
   await panel.locator('.next').first().click();
   await checkPreview('stand1', 4);
+  assert.equal(await panel.locator('.skill[title*="影分身"]').count(),1);
+  assert.match(await panel.locator('.skill[title*="三连"]').getAttribute('title'),/三连环光击破/);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand1', 4);
   assert.match(await panel.locator('.skill[title*="敛财"]').getAttribute('title'),/金钱炸弹/);
   await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);
@@ -155,6 +159,24 @@ async function installedRoles() {
   const base = await loadFormPlan(content, null, skillStamp, avatar, {});
   return loadTravelLoadouts(content, null, avatar, base);
 }
+
+test('Travel installs the claw and star clips with shared mobility and Shadow Partner on North',async () => {
+  const roles=await installedRoles();
+  const {plan}=roles['night-lord'];
+  assert.deepEqual(installedPreview['night-lord'],preview['night-lord']);
+  assert.equal(installedPreview['night-lord'].parts.weapon,1472031);
+  assert.deepEqual(plan.forms.normal.bindings,{leftBumper:'4121007',rightBumper:'4111005',north:'4111002',east:'4001003'});
+  assert.deepEqual(plan.effects['4111002'].tracks.map(t=>[t.durationMs,t.relation]),[[1500,'after'],[935,'before']]);
+  assert.deepEqual(plan.shadowPartner.poses.avenger,plan.shadowPartner.poses.swingO3);
+  assert.deepEqual(plan.shadowPartner.poses.darksight,[plan.shadowPartner.poses.alert[0]]);
+  assert.deepEqual(plan.flashJump,roles['chief-bandit'].plan.flashJump);
+  assert.deepEqual(plan.darkSight,roles['chief-bandit'].plan.darkSight);
+  assert.deepEqual(plan.attacks['4121007'].effects.ball.clip.frames.map(f=>f.durationMs),[30,30]);
+  assert.equal(plan.attacks['4111005'].effects.ball.clip.rotatePeriod,400);
+  assert.deepEqual(plan.attacks['4121007'].nodeTimesMs,[393]);
+  assert.deepEqual(plan.attacks['4111005'].nodeTimesMs,[629]);
+  assert.deepEqual(plan.attacks['4121007'].effects.hit.clip.frames.map(f=>f.durationMs),[120,120,120]);
+});
 
 test('Travel blocks hidden dagger attacks but still casts Meso Explosion without a pile', async () => {
   const {plan} = (await installedRoles())['chief-bandit'];

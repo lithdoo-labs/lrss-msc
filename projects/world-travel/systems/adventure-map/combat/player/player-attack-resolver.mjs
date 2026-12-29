@@ -2,7 +2,9 @@
  * positive-summary settlement. It returns facts; it never writes a live Map.
  * All original rules stay in World Travel, separate from execution scheduling.
  */
-import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
+import {partnerDamage} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
+import {throwHit, throwAnchor} from '../../../../../../src/simulation/skills/throwing.mjs';
+import {SAVAGE_BLOW, THROW_LINE_PX} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombTargets,bombDamage,bombRows} from '../../../../../../src/simulation/skills/meso-skills.mjs';
 import {lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import {rayDistance} from '../../../../../../src/simulation/skills/ray.mjs';
@@ -109,9 +111,9 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
     const selected = nextCast.selection.targets.filter((_,rank)=>!wave || waveDeadlines[rank] === deadline)
       .map(id => views.get(id)).filter(eligible);
     if (!forms) requireMob(input.numberSlots >= selected.length, "attack number capacity exceeded");
-    const lines = skill.lines ?? 1;
+    const lines = cast.selection?.throwLines ?? skill.lines ?? 1;
     const bomb = cast.skillId === MESO_BOMB;
-    const lineStep = bomb || cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
+    const lineStep = skill.throwing ? THROW_LINE_PX : bomb || cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
     requireMob(input.eventSequence <= Number.MAX_SAFE_INTEGER - selected.length * lines, "attack event sequence exhausted");
     requireMob(selected.length === 0 || map.revision < Number.MAX_SAFE_INTEGER, "attack map revision exhausted");
     let random = map.attackRngState, sequence = input.eventSequence;
@@ -121,16 +123,28 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
       return drawn.amount;
     };
     for (const view of selected) {
+      const impact = skill.throwing && cast.selection.locks.find(l=>l.key===view.mob.instanceId);
       const raw = bomb && bombDamage(nextCast.selection.locks.find(l=>l.key===view.mob.instanceId).mask,draw);
       const rows = bomb && bombRows(raw);
+      const original = impact && [];
+      const baseCount = impact && cast.selection.baseCount;
       for (let line = 0; line < (bomb ? rows.length : lines); line++) {
-        const amount = bomb ? rows[line] : draw(), eventId = `${state.sceneEpoch}:${++sequence}`;
+        const partnerLine = impact && line >= baseCount;
+        // World Travel's 201-way draw includes the ordinary MISS gate. Only use
+        // that gate for the extra line. Its damage comes from this receiver.
+        const amount = bomb ? rows[line] : partnerLine
+          ? partnerDamage(original[line-baseCount],cast.selection.partnerPercent,draw()>0) : draw();
+        if (impact && !partnerLine) original.push(amount);
+        const point = impact && throwHit(impact,line,baseCount);
+        const eventId = `${state.sceneEpoch}:${++sequence}`;
         outcomes.push(freezeDeep({ eventId, sceneEpoch: state.sceneEpoch, mapGeneration: state.mapGeneration,
           castSerial: cast.castSerial, nodeIndex: cast.nextNodeIndex, targetInstanceId: view.mob.instanceId, skillId: cast.skillId,
           kind: amount === 0 ? "miss" : "damage", amount, committedAtMs: nextAtMs,
           numberAnchor: { worldX: (view.bounds.left + view.bounds.right) / 2,
             worldY: view.bounds.top - 15 - lineStep * line - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
           ...(bomb && line===0 && {raw}),
+          ...(impact && {throwPoint:point,perLineSound:lines>1,partnerLine,melee:cast.selection.melee}),
+          ...(baseCount===3 && amount>0 && {hitAnchor:throwAnchor(point,view.worldX,view.worldY,view.bounds)}),
           ...((cast.skillId==='4211002' || cast.skillId===SAVAGE_BLOW.id) && {dropSource:{x:view.worldX,y:view.worldY}}),
           jitter: attackNumberJitter(eventId, amount, bomb) }));
         if (amount !== 0) {

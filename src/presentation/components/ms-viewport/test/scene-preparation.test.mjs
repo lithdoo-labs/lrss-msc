@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ScenePreparation} from '../src/scene-preparation.mjs';
+import {collectRenderResources,collectAtlasResources} from '../../../rendering/render-preparation.mjs';
 const frame={width:2,height:2,resource:{namespace:'resource.Skill',key:'test',contentVersion:`sha256:${'a'.repeat(64)}`}};
 function setup() {
   const reads=[],states=[];let frames=[frame];
@@ -154,6 +155,76 @@ test('transient PNG upgrades never modify the shared static contracts', t => {
   assert.deepEqual([...overlay.values()], [png]);
   assert.equal(collect([]), baseline);
   assert.deepEqual([...baseline.values()], [...stable]);
+});
+
+test('immutable sprite and atlas lists are reusable without freezing caller-owned references', () => {
+  const mutable = {...frame.resource};
+  const input = Object.freeze({resource:mutable,width:2,height:3});
+  const live = collectRenderResources(input);
+  assert.ok(!Object.isFrozen(mutable) && !Object.isFrozen(live));
+  mutable.key = 'changed';
+  assert.equal(live[0].resource.key,'changed');
+  const page = Object.freeze({...input,resource:Object.freeze({...mutable})});
+  for (const collect of [collectRenderResources,collectAtlasResources]) {
+    const list = collect(page);
+    assert.equal(collect(page),list);
+    assert.ok(Object.isFrozen(list) && Object.isFrozen(list[0]));
+    assert.throws(()=>{list[0].height=4;}, TypeError);
+  }
+  assert.equal(collectAtlasResources(page)[0].minSize,true);
+  assert.equal(collectAtlasResources(page)[0].exactSize,false);
+  assert.equal(collectRenderResources(page)[0].exactSize,undefined);
+});
+
+test('a burst of immutable owners keeps one scene union and one lease until the final release', async t => {
+  const f=setup();
+  t.after(()=>f.prep.disconnect());
+  const list=()=>collectRenderResources(Object.freeze({...frame,resource:Object.freeze({...frame.resource})}));
+  const first=list();
+  f.setFrames(first);
+  f.prep.check();
+  f.reads[0].resolve();
+  await Promise.resolve();
+  const admitted=f.prep.admission, contracts=f.prep.leasedContracts;
+  const effects=Array.from({length:20},()=>{
+    const resources=list();
+    return {localName:'ms-effect',getRenderPreparation:()=>({state:'ready',resources})};
+  });
+  f.root.querySelectorAll=()=>effects;
+  f.prep.check();
+  f.setFrames([]);
+  while (effects.length) {
+    f.prep.check();
+    assert.equal(f.prep.leasedContracts,contracts);
+    assert.equal(f.prep.admission,admitted);
+    assert.equal(f.reads.length,1);
+    assert.equal(f.reads[0].lease.released,false);
+    effects.pop();
+  }
+  f.host.getRenderResourceService().config.maxDecodedBytes=15;
+  f.setFrames(first);
+  assert.throws(()=>f.prep.check(), /RESOURCE_LIMIT/);
+  f.setFrames([]);
+  f.prep.check();
+  assert.equal(f.reads[0].lease.released,true);
+  assert.equal(f.prep.admission.images,0);
+});
+
+test('immutable list changes restore generic MIME, reject conflicts and discard partial indexes', t=>{
+  const {prep}=setup();
+  t.after(()=>prep.disconnect());
+  const make=(attrs={})=>Object.freeze([Object.freeze({...frame,...attrs,resource:Object.freeze({...frame.resource})})]);
+  const generic=make(), png=make({mime:'image/png'});
+  const collect=(...lists)=>prep.collectContracts(lists.map(resources=>({resources})));
+  const plain=collect(generic);
+  assert.deepEqual([...collect(png,generic,png).values()], [png[0]]);
+  assert.deepEqual([...collect(png).values()], [png[0]]);
+  assert.deepEqual([...collect(png,generic).values()], [png[0]]);
+  assert.deepEqual([...collect(generic).values()], [generic[0]]);
+  assert.deepEqual([...plain.values()], [generic[0]]);
+  assert.throws(()=>collect(generic,png,make({width:0})),/invalid scene/);
+  assert.deepEqual([...collect(generic).values()], [generic[0]]);
+  assert.equal(collect().size,0);
 });
 
 test('same-scene body and effect waits stay local, while first frames and a replacement root block', async t => {

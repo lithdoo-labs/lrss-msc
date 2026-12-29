@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BodyVisualLease, BODY_DISPLAY_GRACE_MS } from "../src/body-visual-lease.mjs";
 import { validateEffectData, validateMorphData, validateMorphAttrs } from "../src/validate.mjs";
+import { MsEffect } from "../src/ms-skill-visual.mjs";
 
 const version = `sha256:${"ab".repeat(32)}`;
 
@@ -47,8 +48,47 @@ test("Effect resources are accepted for effects only and readiness bindings rema
   smoke.resource = { ...smoke.resource, namespace: "resource.Effect", key: "BasicEff/Transform/0" };
   const clip = { sourceFacing: "left", playback: { mode: "hold" }, frames: [smoke] };
   assert.equal(validateEffectData({ clip, presentation: { effectKey: "smoke:1", sceneEpoch: 1 } }).clip, clip);
+  const quiet = {effectKey:"drop:e1:1",sceneEpoch:1,notifyReady:false};
+  assert.equal(validateEffectData({clip,presentation:quiet}).clip,clip);
+  for (const notifyReady of [true,0,"false",null,undefined]) {
+    assert.throws(()=>validateEffectData({clip,presentation:{...quiet,notifyReady}}),/presentation/);
+  }
+  assert.throws(()=>validateEffectData({clip,presentation:{...quiet,skipChecks:true}}),/presentation/);
   assert.throws(() => validateMorphData({ actions: { stand: clip } }), /namespace/);
   assert.throws(() => validateEffectData({ clip, presentation: { bodyKey: "wrong", sceneEpoch: 1 } }), /presentation/);
+});
+
+test("independent effects still paint, unpin and report failures, ordinary effects acknowledge once", () => {
+  const host = new MsEffect();
+  const events = [], attrs = new Map(), bitmap = {width:2,height:2};
+  const clip = {sourceFacing:"left",playback:{mode:"hold"},frames:[frame()]};
+  let fail = false, releases = 0;
+  const entry = {bitmap};
+  Object.assign(host, {
+    _connected:true, _canvas:{}, _context:{emitCustomEvent:(name,data)=>events.push([name,data.effectKey])},
+    _owner:{cache:new Map([["frame",entry]]),resourceKey:()=>"frame"},
+    _resources:{acquire:()=>entry,unpin:()=>releases++},
+    _selection:()=>({frame:clip.frames[0]}),
+    _draw:()=>{if (fail) throw Error("bad pixels");},
+    getAttribute:key=>attrs.get(key),setAttribute:(key,v)=>attrs.set(key,v),removeAttribute:key=>attrs.delete(key),
+  });
+  const paint = presentation => {
+    host._data = validateEffectData({clip,presentation});
+    host._paint(host._coordinator.revision);
+  };
+  const binding = {effectKey:"drop:e1:1",sceneEpoch:1,notifyReady:false};
+  paint(binding);
+  paint({...binding,effectKey:"drop:e1:1:hit"});
+  assert.equal(host._draws,2);
+  assert.equal(attrs.get("data-render-state"),"ready");
+  assert.deepEqual(events,[]);
+  fail = true;
+  paint({...binding,effectKey:"drop:e1:1:hit"});
+  assert.equal(attrs.get("data-render-error"),"bad pixels");
+  fail = false;
+  for (let i=0;i<2;i++) paint({effectKey:"transform",sceneEpoch:1});
+  assert.deepEqual(events,[["effect.failed","drop:e1:1:hit"],["effect.ready","transform"]]);
+  assert.equal(releases,5);
 });
 
 test("a retired body token cannot restore an old snapshot", () => {

@@ -35,7 +35,8 @@ export function withAttackResources(manifest, inputContent, skillResources=[], r
 
 // Player and monster casts have independent serial counters. On a shared
 // monster owner, 0..4 belong to the monster's attacks, caster and buffs,
-// and 10+ to area effects. Keep the target tracks together in 5..8.
+// and 10+ to area effects. A throw can have three concurrent flashes on
+// one target. A 360 ms flash ends before its lane is reused 3 × 120 ms later.
 const targetComponentBase = 5;
 export function createAttackFeedbackProjection(inputContent) {
   const content = validatePlayerAttackContentPlan(inputContent), numberProjection = createDamageNumberProjection(content.glyphs,{stackTargets:Boolean(content.basePolicy), limit:content.numberLimit});
@@ -48,7 +49,7 @@ export function createAttackFeedbackProjection(inputContent) {
     const tracks = [['hit',state.hits],['mob',state.markers],['hit0',state.hits],['hit1',state.hits]];
     for (const [componentIndex,[type,records]] of tracks.entries()) for (const record of records) {
       const mob = mobs.get(record.targetInstanceId);
-      if (!mob || mob.combat.life !== "alive" || type === "mob" && !attackFeedbackReactionActive(content, mob)) continue;
+      if (!mob || (!record.keepHit && mob.combat.life !== "alive") || type === "mob" && !attackFeedbackReactionActive(content, mob)) continue;
       if (record.ageMs < 0 || (record.variant !== undefined && type !== 'hit')) continue;
       const track = content.skills[record.skillId].effects[record.variant ? 'hit' + record.variant : type];
       if (!track || (type !== 'mob' && record.ageMs >= track.durationMs)) continue;
@@ -64,7 +65,7 @@ export function createAttackFeedbackProjection(inputContent) {
         rank: 1, facing: record.facing, timing: presentationTimingAttrs(clip, type === 'mob' && track.repeat ? record.ageMs % track.durationMs : record.ageMs), clip, alpha:track.alpha, presentation: data.presentation });
       projected.nodes.push(Object.freeze({ ...node, data }));
       projected.dynamics.push({ key, orderKey: attachedEffectOrderKey(owner,
-        { relation: "after", castSerial: record.castSerial, componentIndex: targetComponentBase + componentIndex }) });
+        { relation: "after", castSerial: record.castSerial, componentIndex: targetComponentBase + (record.throwLine === undefined ? componentIndex : record.throwLine % 3) }) });
     }
     if (state.areas) {
       projected.tiles = [];
@@ -152,8 +153,9 @@ export function createFeedbackRenderPublisher(projection) {
 export function projectileTrack(shot, content, epoch) {
   const {clip,durationMs} = content.skills[shot.id].effects.ball;
   const origin = projectileFrame(shot,durationMs);
-  return {key:'player:adventure:ball:e'+epoch+':'+shot.serial, clip, origin, facing:shot.facing,
-    timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial:shot.serial, componentIndex:1, relation:'after'};
+  const orderSerial = shot.index === undefined ? shot.serial : shot.serial*6+shot.index;
+  return {key:'player:adventure:ball:e'+epoch+':'+orderSerial, clip, origin, facing:shot.facing,
+    timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial, componentIndex:1, relation:'after'};
 }
 
 import {mistClip} from '../../../../../../src/presentation/projection/mist-layout.mjs';

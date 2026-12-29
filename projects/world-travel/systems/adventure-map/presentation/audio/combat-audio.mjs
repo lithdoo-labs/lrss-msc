@@ -5,7 +5,7 @@ import {combatMobPosition} from '../../combat/mob/mob-combat-state.mjs';
 import {audioWarning} from './scene-audio.mjs';
 
 // Capture positions on the private tick. Never retain a draft or consult live mobs after commit.
-export function collectSounds(cues, sound, runtime, listener, {outgoing, numbers = [], incoming, starts = [], skills = false}) {
+export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys, numbers = [], incoming, starts = [], skills = false}) {
   if (!sound || !runtime) return;
   try {
     function add(instanceId, clip, serial, group = 'mob') {
@@ -15,16 +15,25 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, numbers
       const cue = sound.cue(group, mob.templateId, clip, instanceId + ':' + serial, gain);
       if (cue) cues.push(cue);
     }
+    for (const {clip,serial} of volleys?.cues ?? []) {
+      const cue = sound.cue('skill','player',clip,serial);
+      if (cue) cues.push(cue);
+    }
     const deaths = outgoing?.settlements?.filter(s => s.lethal) ?? [];
     // Only the first visible tick of each positive line emits a cue. Numbers outlive lethal reactions.
     for (const {outcome, ageMs} of numbers) {
-      if (ageMs !== 0 || outcome.skillId !== SAVAGE_BLOW.id || outcome.kind !== 'damage' || !(outcome.amount > 0)) continue;
+      if (ageMs !== 0 || (outcome.skillId !== SAVAGE_BLOW.id && !outcome.perLineSound) || outcome.kind !== 'damage' || !(outcome.amount > 0)) continue;
+      if (outcome.perLineSound && (outcome.skillId === '4111005' || outcome.melee)) {
+        if (runtime.mobs.some(m=>m.instanceId === outcome.targetInstanceId && m.combat.life === 'alive'))
+          add(outcome.targetInstanceId,'Damage',outcome.eventId);
+        continue;
+      }
       const cue = sound.cue('skill', 'player', 'hit' + outcome.skillId, outcome.eventId);
       if (cue) cues.push(cue);
     }
     const played = new Set();
     for (const hit of outgoing?.outcomes ?? []) {
-      if (hit.skillId === SAVAGE_BLOW.id || hit.kind !== 'damage' || !(hit.amount > 0)) continue;
+      if (hit.skillId === SAVAGE_BLOW.id || hit.perLineSound || hit.kind !== 'damage' || !(hit.amount > 0)) continue;
       const batch = hit.skillId + ':' + impactBatch(hit.castSerial, hit.nodeIndex);
       if (hit.skillId === '4211006') {
         const key = batch + ':' + hit.targetInstanceId;
@@ -33,7 +42,7 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, numbers
         played.add(key);
         continue;
       }
-      if (!played.has(batch)) {
+      if (!hit.melee && !played.has(batch)) {
         played.add(batch);
         const cue = sound.cue('skill', 'player', 'hit' + hit.skillId, hit.eventId);
         if (cue) cues.push(cue);

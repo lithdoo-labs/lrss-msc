@@ -1,3 +1,4 @@
+import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
 import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
@@ -164,7 +165,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.deepEqual(await arrow.boundingBox(), position);
     assert.ok(await brawlerRefs() > 0);
     await arrow.evaluate(button => {
-      for (let i = 0; i < 12; i++) button.click();
+      for (let i = 0; i < 14; i++) button.click();
     });
     await page.setViewportSize({width: 360, height: 640});
     await preview('stand1', brawler, 'brawler-mobile.png');
@@ -174,6 +175,9 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
       await selected(label);
       await preview('stand1', [attack, secondary, ...({ice:['冰破魔兽'], poison:['致命毒雾'], blaze:['火牢术屏障']}[file] ?? []), '快速移动'], file + '-mobile.png');
     }
+    await arrow.click();
+    await selected('隐士');
+    await preview('stand1', ['三连环光击破', '多重飞镖', '影分身', '隐身术'], 'night-lord-mobile.png');
     await arrow.click();
     await selected('独行客');
     await preview('stand1', ['落叶斩', '回旋斩', '敛财术', '隐身术'], 'bandit-mobile.png');
@@ -356,17 +360,18 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'dragon-knight', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 12});
-    for (const [direction, expected] of [[14, 'chief-bandit'], [14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'chief-bandit'], [15, 'dragon-knight']]) {
+    for (const [direction, expected] of [[14, 'chief-bandit'], [14, 'night-lord'], [14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'night-lord'], [15, 'chief-bandit'], [15, 'dragon-knight']]) {
       await pad(direction);
       await pad(9);
       await waitClose();
       await pose(expected === 'dragon-knight' ? 'stand2' : 'stand1');
       // Several presets share stand1. Wait for the requested skill set as well.
-      if (expected === 'chief-bandit') {
-        await page.waitForFunction(() => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]
-          .some(e => e._data?.clip.frames[0].resource.key.startsWith('skill/4201005/effect/')));
+      if (expected === 'chief-bandit' || expected === 'night-lord') {
+        const lord = expected === 'night-lord';
+        await page.waitForFunction(id => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]
+          .some(e => e._data?.clip.frames[0].resource.key.startsWith('skill/'+id+'/effect/')), lord ? '4121007' : '4201005');
         await ready('910000000');
-        if (direction === 14) await checkBanditButtons(page,pad,pose);
+        if (direction === 14) await (lord ? checkNightLordButtons : checkBanditButtons)(page,pad,pose);
         await pad(9);
         await waitOpen();
         assert.equal(await panel.evaluate(el => el.data.active.loadout),expected);

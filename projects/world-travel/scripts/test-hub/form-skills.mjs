@@ -1,4 +1,4 @@
-import {buildChiefBandit} from '../../../shared/avatar-presets/chief-bandit.mjs';
+import {buildChiefBandit, buildNightLord} from '../../../shared/avatar-presets/chief-bandit.mjs';
 import {buildDropContent} from '../../../shared/field-drops/build.mjs';
 import {buildMages} from '../../../shared/avatar-presets/mages.mjs';
 import {buildDragonPreset} from '../../../shared/avatar-presets/loadouts.mjs';
@@ -37,8 +37,9 @@ export async function buildFormSkills({gameRoot,parser,wzRoot,out}) {
       player: {nodeKey: 'player:adventure'}, native: 'brawler'});
     const mages = await buildMages({root:dir, parserRoot:parser, wzRoot, player:{nodeKey:'player:adventure'}});
     const bandit = await buildChiefBandit({root:dir, parserRoot:parser, wzRoot, player:{nodeKey:'player:adventure'}});
+    const lord = await buildNightLord({root:dir, parserRoot:parser, wzRoot, player:{nodeKey:'player:adventure'}});
     const drops = await buildDropContent({root:dir, parserRoot:parser, wzRoot});
-    return Object.assign(install, {icons, dragon, mages, bandit, drops});
+    return Object.assign(install, {icons, dragon, mages, bandit, lord, drops});
   } finally {
     await rm(dir,{recursive:true,force:true});
   }

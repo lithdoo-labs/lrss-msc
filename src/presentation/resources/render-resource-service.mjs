@@ -85,7 +85,7 @@ export class RenderResourceService {
       entry.ready.catch(() => {});
     } else {
       this.hits++;
-      if (options.priority) {
+      if (options.priority && !entry.settled) {
         entry.priority = true;
         prioritizeResourceRead(this.client, resource);
       }
@@ -135,7 +135,10 @@ export class RenderResourceService {
       this._reserve(bytes);
       entry.bytes = bytes;
       this.bytes += bytes;
-      await this._slot(entry);
+      // Take a free decoder directly. Contended jobs keep the priority queue
+      // and its abort handler, including simultaneous map and attack reads.
+      if (!this.queue.length && this.active < this.config.decodeConcurrency) this.active++;
+      else await this._slot(entry);
       let bitmap;
       try {
         if (signal.aborted) throw renderResourceAborted();
@@ -145,7 +148,7 @@ export class RenderResourceService {
         // Several targets can display the same hit PNG in one frame. Share its
         // decoded source without merging their ranks, positions or opacity.
         const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 ||
-          namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+          namespace === "resource.Skill" && (entry.resource.key === "drop/items" || entry.resource.key.includes("/hit/"));
         const shared = shareable && mime === "image/png" &&
           bytes <= 512 * 1024 && typeof Image !== "undefined" &&
           typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";

@@ -1,3 +1,4 @@
+import {startPartner, stepPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {magicStartDenied, skillOperation} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
 /** World Travel logical body/action rules. No Renderer, MSC or paint readiness.
@@ -76,6 +77,7 @@ export function createBodyActionState(sceneEpoch = 0) {
 // Transfer at final departure, never at the beginning of an asynchronous fetch.
 // The destination combat simulation starts at zero and owns a fresh cast sequence.
 export function prepareBodyArrival(previous, next) {
+  if (previous.partner?.remainingMs > 0) next.partner = transferPartner(previous.partner);
   if (previous.pickpocketMs > 0) next.pickpocketMs = previous.pickpocketMs;
   if (previous.darkSightMs > 0) next.darkSightMs = previous.darkSightMs;
   if (previous.summon) {
@@ -180,6 +182,10 @@ export function admitSkill(state, request) {
     if (climbing) return reject('climb');
     return Object.freeze({accepted:true,kind:state.darkSightMs > 0 ? 'reveal' : 'darkSight',skillId,facing:request.facing});
   }
+  if (command?.kind === 'shadowPartner') {
+    if (climbing) return reject('climb');
+    return Object.freeze({accepted:true,...command,facing:request.facing});
+  }
   if (command && command.kind !== 'attack' && command.kind !== 'summon') {
     if (climbing) return reject('climb');
     return Object.freeze({accepted:true,...command});
@@ -200,7 +206,7 @@ export function admitSkill(state, request) {
   if ((!command && request.plan.morph?.id !== "1001") || !(clipDuration(clip) > 0)
     || !(request.plan.effects?.[skillId]?.durationMs > 0)) return reject("missing-plan");
   if ((state.reuseDeadlineBySkill[skillId] ?? 0) > state.elapsedMs) return reject("reuse");
-  return Object.freeze({ accepted: true, ...(command && {kind:command.kind}), skillId, facing: request.facing === "right" ? "right" : "left",
+  return Object.freeze({ accepted: true, ...(command && {kind:command.kind}), ...(state.partner?.remainingMs > 0 && {partner:state.partner}), ...(request.locomotion === 'prone' && {prone:true}), skillId, facing: request.facing === "right" ? "right" : "left",
     attackSpeed: PRESENTATION_ATTACK_SPEED });
 }
 
@@ -233,10 +239,11 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
   }
   if (admission.skillId !== "5121003") {
     const hidden = admission.kind === 'darkSight';
-    const buff = admission.kind === 'pickpocket';
-    const spec = buff ? plan.pickpocket : hidden ? plan.darkSight : (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
+    const buff = admission.kind === 'pickpocket' || admission.kind === 'shadowPartner';
+    const spec = admission.volley?.melee ? {...admission.volley.melee,extraReuseMs:0} : buff ? plan[admission.kind] : hidden ? plan.darkSight : (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId];
     if (!spec) throw new TypeError("unknown admitted attack");
-    const source = activeForm(plan,state.activeBody).actions[spec.action];
+    const action = admission.volley?.action ?? spec.action;
+    const source = activeForm(plan,state.activeBody).actions[action];
     const clip = plan.forms ? source : attackClipAtSpeed(source, admission.attackSpeed);
     const durationMs = clipDuration(clip) + (spec.prepare?.durationMs ?? 0);
     state.activeCast = {
@@ -244,14 +251,15 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
       serial: ++state.castSerial, skillId: admission.skillId, sceneEpoch: state.sceneEpoch,
       facing: admission.facing, attackSpeed: admission.attackSpeed,
       startedAtMs: state.elapsedMs, elapsedMs: 0,
-      body: { action: spec.action, clip, durationMs, ...(spec.prepare && {prepare:{...spec.prepare, clip:plan.actions[spec.prepare.action]}}) },
+      body: { action, clip, durationMs, ...(spec.prepare && {prepare:{...spec.prepare, clip:plan.actions[spec.prepare.action]}}) },
     };
     if (admission.kind === 'summon') state.summon = {id:admission.skillId,serial:state.castSerial};
-    if (buff) state.pickpocketMs = spec.durationMs;
+    if (admission.kind === 'shadowPartner') state.partner = startPartner(state.partner,spec,state.castSerial);
+    else if (buff) state.pickpocketMs = spec.durationMs;
     else if (hidden) state.darkSightMs = spec.durationMs;
     else state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
     if (spec.selfStunMs) state.stunnedUntil = state.elapsedMs + spec.selfStunMs;
-    started?.(state, admission, plan, context.player);
+    if (!admission.volley?.melee) started?.(state, admission, plan, context.player);
     state.revision += 1;
     return state;
   }
@@ -267,9 +275,10 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
   return state;
 }
 
-export function advanceBodyAction(state, {deltaMs=0,climbStepMs=0,climbing=false}={}) {
+export function advanceBodyAction(state, {deltaMs=0,climbStepMs=0,climbing=false,player}={}) {
   const delta=Math.max(0,Math.floor(deltaMs));
   state.elapsedMs+=delta;
+  if (state.partner) state.partner = stepPartner(state.partner,delta,player,state.activeCast?.facing);
   if (state.pickpocketMs > 0) state.pickpocketMs = Math.max(0,state.pickpocketMs-delta);
   if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
   return advanceActionState(state,delta,Math.max(0,Math.floor(climbStepMs)),climbing);

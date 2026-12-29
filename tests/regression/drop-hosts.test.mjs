@@ -88,6 +88,59 @@ test('BB ships empty drop plans on every map and a new map starts with an empty 
   } finally { host.close(); }
 });
 
+test('the stress scene keeps all 112 drops with distinct ranks and staggered launches',()=>{
+  const field = structuredClone(market);
+  const batch = marketBatch(field.mapId,field.player,field.footholdCollisionPlan.segments,{stress:true});
+  field.drops.batches = [batch];
+  assert.equal(new Set(batch.items.map(item=>item.art)).size,4);
+  assert.equal(new Set(batch.items.map(item=>item.delayMs)).size,112);
+  const host = createMapHost(field);
+  try {
+    for(let i=0;i<30;i++) host.publish({ticks:8,viewport,presses:[]},noop,noop);
+    assert.equal(nodes(host.state).length,112);
+    assert.equal(new Set(nodes(host.state).map(n=>n.attrs['stack-rank'])).size,112);
+    assert.ok(host.state.drops.items.every(item=>item.state==='grounded'));
+    assert.ok(validateFieldTree(host.state.root).ok);
+  } finally { host.close(); }
+});
+
+test('Pianus attack residue stays above the 27th drop without moving the first 26 siblings',()=>{
+  const field = structuredClone(records.get('map230040420'));
+  const arrival = buildArrivalMovementState(field.portals[0],field.footholdCollisionPlan,
+    {mapEnvironment:field.mapEnvironment,facing:'right'});
+  const source = {x:arrival.worldX,y:arrival.worldY};
+  const ground = {...source,layer:arrival.layer,platform:arrival.platform};
+  const item = {art:'09000000',ground};
+  const items = [...Array.from({length:26},()=>({...item,mode:2})),{...item,delayMs:90}];
+  field.drops.batches = [{mapId:field.mapId,source,items}];
+  const host = createMapHost(field,arrival);
+  try {
+    const advance = (ticks,publish=noop) => host.publish({ticks,viewport},publish,noop);
+    const first = advance(1);
+    assert.equal(nodes(first).length,26);
+    const key = field.boss.slots[0].effects['attack3:effect'];
+    first.boss.tails = [{key,source:'fish',serial:1,at:20,until:160,x:568,y:168,
+      facing:'left',templateId:'8510000',name:'attack3'}];
+    const second = advance(1);
+    const tail = second.root.children.find(n=>n.key.startsWith('tail:'));
+    assert.ok(tail);
+    const before = second.root.children.map(n=>n.key);
+    const third = advance(5,(patches,root,boss,edits)=>{
+      assert.deepEqual(edits.map(e=>e.op),['insert']);
+      assert.deepEqual(root.children.slice(0,-1).map(n=>n.key),before);
+    });
+    const drops = nodes(third);
+    assert.equal(drops.length,27);
+    const effect = third.root.children.find(n=>n.key===tail.key);
+    assert.ok(drops.every(n=>Number(n.attrs['stack-rank'])<Number(effect.attrs['stack-rank'])));
+    assert.equal(effect.attrs['elapsed-ms'],'120');
+    assert.equal(effect.attrs['frame-index'],'1');
+    const last = advance(1,(patches,root,boss,edits)=>assert.deepEqual(edits,[{op:'remove',key:tail.key}]));
+    assert.deepEqual(nodes(last).map(n=>n.key),drops.map(n=>n.key));
+    assert.ok(validateFieldTree(last.root).ok);
+  } finally { host.close(); }
+});
+
 test('BB publishes motion, world ranks and audio together, including rollback and a moving pickup',()=>{
   const field = structuredClone(market);
   field.drops.batches = [marketBatch(field.mapId,field.player,field.footholdCollisionPlan.segments)];

@@ -1,3 +1,4 @@
+import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
  * M8.1 skill presentation state. The subsystem owns time and admission.
@@ -123,6 +124,7 @@ export function advancePresentation(state, { player, deltaMs = 0, climbStepMs = 
   const delta = Math.max(0, Math.floor(deltaMs));
   const climbStep = Math.max(0, Math.floor(climbStepMs));
   state.elapsedMs += delta;
+  if (state.partner) state.partner = stepPartner(state.partner,delta,player,state.activeCast?.facing);
   if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
   if (state.pickpocketMs > 0) state.pickpocketMs = Math.max(0,state.pickpocketMs-delta);
   const effectReady = !state.transformEffect || state.transformEffect.ready;
@@ -227,7 +229,7 @@ export function morphRenderNode({ key, action, facing, timing, actions, sceneEpo
   });
 }
 
-export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, alpha, visible = true, presentation }) {
+export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, alpha, opacity, visible = true, presentation }) {
   return Object.freeze({
     key,
     tag: "ms-effect",
@@ -239,7 +241,7 @@ export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, cl
       facing,
       "frame-index": timing["frame-index"],
       "elapsed-ms": timing["elapsed-ms"],
-      ...(alpha && {opacity:String(effectOpacity(clip,alpha,Number(timing["elapsed-ms"])))})
+      ...(opacity !== undefined ? {opacity} : alpha && {opacity:String(effectOpacity(clip,alpha,Number(timing["elapsed-ms"])))})
     }),
     data: Object.freeze({ clip, ...(presentation ? { presentation } : {}) }),
     children: Object.freeze([]),

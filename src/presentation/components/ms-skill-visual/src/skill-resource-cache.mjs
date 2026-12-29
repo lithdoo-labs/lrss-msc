@@ -48,7 +48,7 @@ export function validateSkillResources(data) {
 export class SkillResourceCache {
   constructor(client, { decodeBitmap = (blob) => createImageBitmap(blob) } = {}) {
     this.leases = new Set();
-    this.damageManifest = null;
+    this.manifestIndex = null;
     this.service = getRenderResourceService(client);
     this.priorities = new Map();
     this.owner = new DecodedResourceOwner({
@@ -86,21 +86,19 @@ export class SkillResourceCache {
     return all;
   }
 
-  // When a prepared manifest owns both the old and new pages, a transient
-  // sprite cannot change the union, its byte budget or the decode owner's pins.
-  // Always use the full transaction for concurrent map manifests.
+  // A transient sprite cannot change the budget or owner pins if other live
+  // leases still cover both sides of the change. Never pool handoff epochs.
   _coveredByManifest(lease, next) {
     if (lease.manifest) return false;
-    let manifest;
-    for (const candidate of this.leases) {
-      if (!candidate.manifest) continue;
-      if (manifest) return false;
-      manifest = candidate;
-    }
-    if (!manifest || (manifest.mapId !== undefined && manifest.epoch !== lease.epoch)) return false;
+    const {manifests, declared} = this._manifestIndex();
+    if (!manifests.length || manifests.some(m => m.mapId !== undefined &&
+      (manifests.length !== 1 || m.epoch !== lease.epoch))) return false;
     const covers = frames => {
       for (const [key, frame] of frames) {
-        const page = manifest.frames.get(key);
+        const page = declared.get(key);
+        // Drops share one atlas outside the preload manifests. The first
+        // user and the last release must still run the full transaction.
+        if (!page && frames.size === 1) return this._sharedPage(lease, key, frame);
         if (!page || page.width !== frame.width || page.height !== frame.height) return false;
       }
       return true;
@@ -108,14 +106,24 @@ export class SkillResourceCache {
     return covers(lease.frames) && (!next || covers(next));
   }
 
-  // Transient sprites cannot change the declared glyphs. Map handoffs can.
-  _damageManifest() {
-    if (!this.damageManifest) {
+  _sharedPage(lease, key, frame) {
+    for (const other of this.leases) {
+      if (other === lease || other.closed || other.manifest || other.epoch !== lease.epoch) continue;
+      const page = other.frames.get(key);
+      if (page) return page.width === frame.width && page.height === frame.height;
+    }
+    return false;
+  }
+
+  // Only successfully admitted manifests declare pages and damage glyphs.
+  // Transient leases never extend the set of allowed glyphs.
+  _manifestIndex() {
+    if (!this.manifestIndex) {
       const manifests = [...this.leases].filter(l => l.manifest && !l.closed);
       const declared = manifests.length === 1 ? manifests[0].frames : new Map(manifests.flatMap(l => [...l.frames]));
-      this.damageManifest = {declared, complete: new Set()};
+      this.manifestIndex = {manifests, declared, complete: new Set()};
     }
-    return this.damageManifest;
+    return this.manifestIndex;
   }
 
   createLease({ manifest = false } = {}) {
@@ -127,14 +135,14 @@ export class SkillResourceCache {
         const next = validateSkillResources({ resources: frames.map(skillImage) });
         const retained = cache._coveredByManifest(this, next) ? null : cache._retained(this, next);
         this.frames = next;
-        if (manifest) cache.damageManifest = null;
+        if (manifest) cache.manifestIndex = null;
         this.generation += 1;
         if (retained) cache.owner.retain(new Set(retained.keys()));
       },
       assertDamageManifest(glyphs) {
         const family = damageGlyphFamily(glyphs[0]?.resource);
         if (glyphs.some(g => damageGlyphFamily(g.resource) !== family)) throw new TypeError('mixed damage glyph families');
-        const {declared, complete} = cache._damageManifest();
+        const {declared, complete} = cache._manifestIndex();
         if (!complete.has(family)) {
           const pattern = new RegExp(`^basic/${family}(?:[01]/[0-9]|0/Miss)$`);
           const names = new Set();
@@ -179,7 +187,7 @@ export class SkillResourceCache {
         this.generation += 1;
         const covered = cache._coveredByManifest(this);
         cache.leases.delete(this);
-        if (manifest) cache.damageManifest = null;
+        if (manifest) cache.manifestIndex = null;
         this.frames.clear();
         if (cache.leases.size === 0) cache.owner.dispose();
         else if (!covered) cache.owner.retain(new Set(cache._retained(null, null).keys()));
@@ -190,6 +198,7 @@ export class SkillResourceCache {
       owner: cache.owner,
     };
     this.leases.add(lease);
+    if (manifest) this.manifestIndex = null;
     return lease;
   }
 }

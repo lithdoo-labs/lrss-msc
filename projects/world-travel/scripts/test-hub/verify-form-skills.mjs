@@ -309,11 +309,63 @@ function verifyMageButton(plan, attacks, map, button) {
   }
 }
 
+// Exercise the real selection and settlement paths with deterministic positions.
+// All six lines count as one cast per receiver, even when the final gate misses.
+function verifyPartner(plan, attacks, map) {
+  const player = {worldX:0,worldY:0};
+  for (const [button,x,expected] of [
+    ['leftBumper',230,[101,107,115,50,53,0]],
+    ['rightBumper',230,[101,50]],
+    ['leftBumper',48,[101,80]],
+  ]) {
+    const words = button==='leftBumper' && x===230 ? [101,107,115,19,25,0] : Array(32).fill(101);
+    let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(words)});
+    let state = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
+    const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:x,worldY:0,
+      facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
+    const body = createBodyActionState(1);
+    const context = {plan,locomotion:'stand',facing:'right'};
+    applyAdmission(body,admitSkill(body,{...context,button:'north'}),plan,context);
+    body.activeCast=null;
+    body.partner.remainingMs=1;
+    const request = admitSkill(body,{...context,button});
+    const selection = planPlayerAttack(state,view,request,player,targets);
+    assert.equal(selection.volley.count,expected.length);
+    assert.equal(Boolean(selection.volley.melee),x===48);
+    assert.equal(selection.targets.length,button==='rightBumper' ? Math.min(6,targets.length) : 1);
+    applyAdmission(body,{...request,volley:selection.volley},plan,context);
+    state = beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection}).state;
+    let eventSequence=0;
+    const rows=new Map();
+    while (state.volleys && state.atMs<1800) {
+      const input={sceneEpoch:1,mapGeneration:1,atMs:state.atMs+20,player,targets,cancel:null,eventSequence,numberSlots:0};
+      const step=stepPlayerAttackTick(state,view,input);
+      assert.equal(step.kind,'stepped',JSON.stringify(step.state.error));
+      if (step.outcomes.length) {
+        assert.deepEqual(stepPlayerAttackTick(state,view,input).outcomes,step.outcomes);
+        assert.ok(step.settlements.every(s=>s.countAfter===1));
+        for (const outcome of step.outcomes) {
+          const id=outcome.targetInstanceId;
+          if (!rows.has(id)) rows.set(id,[]);
+          rows.get(id).push(outcome.amount);
+        }
+      }
+      state=step.state; view=step.map; eventSequence=step.eventSequence;
+    }
+    assert.equal(rows.size,selection.targets.length);
+    for (const id of selection.targets) {
+      assert.deepEqual(rows.get(id),expected);
+      assert.equal(view.mobs.find(m=>m.instanceId===id).skillHitCount,1);
+    }
+  }
+}
+
 function verifyPreset({plan, avatar}, base, map, field) {
   const attacks = withFormAttacks(base,plan);
   playerBodies(plan,avatar,plan.stamp);
   const visuals = prepareContactVisuals(avatar,plan);
   if (plan.teleport) verifyMageHits(plan, attacks, map);
+  if (plan.shadowPartner) verifyPartner(plan, attacks, map);
   const main = plan.specs[plan.forms.normal.bindings.leftBumper];
   if (main?.prepare) {
     const body = createPresentationState(1);
@@ -343,7 +395,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
       attackRngState:createAttackRandomSequence(Array(64).fill(id==='4211006' ? 200 : 42))});
     const placement = map.placements[0];
-    const movement = createMovementState({worldX:placement.worldX-(id === '4201005' ? 50 : 100),worldY:placement.worldY+1,
+    const movement = createMovementState({worldX:placement.worldX-(attacks.skills[id]?.throwing ? 260 : id === '4201005' ? 50 : 100),worldY:placement.worldY+1,
       facing:'right',segments:field.footholdCollisionPlan.segments});
     const source={x:placement.worldX,y:placement.worldY};
     const initialDrops=id==='4211006' ? spawnDrops(createDropField(),[],{source,
@@ -357,6 +409,20 @@ function verifyPreset({plan, avatar}, base, map, field) {
         for (let i=0;i<9;i++) host.prepareTicks(5).commit();
       }
       assert.equal(host.admit({button}),true,id);
+      if (id === plan.shadowPartner?.id) {
+        assert.equal(host.inspect().body.partner.remainingMs,180000);
+        assert.equal(host.inspect().attack.state.cast,null);
+        assert.equal(host.admit({button}),false);
+        const tick = host.prepareTicks(5);
+        assert.throws(()=>tick.publish(()=>{throw Error('reject partner');}),/reject partner/);
+        assert.equal(host.inspect().body.partner.remainingMs,180000);
+        for (let i=0;i<15;i++) host.prepareTicks(5).commit();
+        assert.equal(host.inspect().body.partner.remainingMs,178500);
+        assert.equal(host.admit({button,repeat:true}),false);
+        assert.equal(host.admit({button}),true);
+        assert.equal(host.inspect().body.partner.remainingMs,180000);
+        continue;
+      }
       if (id === '4211006') {
         assert.equal(host.inspect().body.pickpocketMs,180000);
         assert.equal(host.inspect().attack.state.cast,null);
@@ -412,7 +478,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.equal(host.admit({button,repeat:true}),false);
         assert.equal(host.admit({button}),true);
         assert.equal(host.inspect().body.darkSightMs,0);
-        assert.equal(host.admit({button:'north'}),true);
+        assert.equal(host.admit({button:'north'}),Boolean(plan.forms.normal.bindings.north));
         continue;
       }
       if (attacks.skills[id].summon) {
@@ -449,6 +515,21 @@ function verifyPreset({plan, avatar}, base, map, field) {
       for (let i=0;i<(zone ? 31 : 10);i++) {
         const tick=host.prepareTicks(8);
         tick.commit();
+        if (id === '4121007' && i === 4) {
+          const {feedback} = host.inspect().attack;
+          assert.equal(feedback.numbers.length,3);
+          const first = feedback.numbers[0];
+          feedback.numbers.forEach(({outcome,ageMs},line) => {
+            assert.equal(outcome.numberAnchor.worldY,first.outcome.numberAnchor.worldY-30*line);
+            assert.equal(ageMs,first.ageMs-120*line);
+          });
+          assert.equal(feedback.hits.length,3);
+          const {nodes,dynamics} = createAttackFeedbackProjection(attacks).project(feedback,runtime);
+          const labels = nodes.filter(n=>n.tag==='ms-damage-number');
+          assert.deepEqual(labels.map(n=>Number(n.attrs['world-y'])),[0,1,2].map(i=>first.outcome.numberAnchor.worldY-30*i));
+          const flashes = dynamics.filter(d=>feedback.hits.some(h=>h.key===d.key));
+          assert.deepEqual(flashes.map(d=>d.orderKey.effectOrder[1]),[5,6,7]);
+        }
         if (id === '4201005' && i === 1) {
           const {feedback} = host.inspect().attack;
           if (plan.pickpocket) {
@@ -519,7 +600,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
       assert.ok(!attack.state.projectile);
       if (id === '2211002') assert.ok(runtime.mobs.some(m=>m.combat.freezeMs > 0));
       const targets = new Set(outcomes.map(o=>o.targetInstanceId));
-      assert.equal(outcomes.length,targets.size * (id === '1311001' ? 3 : id === '4201005' ? 6 : 1));
+      assert.equal(outcomes.length,targets.size * (id === '4121007' || id === '1311001' ? 3 : id === '4201005' ? 6 : 1));
       assert.equal(runtime.mobs.filter(m=>m.combat.skillHitCount===1).length,targets.size);
       if (zone) {
         assert.deepEqual(attack.state.areas.zones[0].origin,{worldX:movement.worldX,worldY:movement.worldY});

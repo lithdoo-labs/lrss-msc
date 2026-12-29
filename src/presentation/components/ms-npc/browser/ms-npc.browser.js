@@ -293,7 +293,7 @@
         });
       } else {
         this.hits++;
-        if (options.priority) {
+        if (options.priority && !entry.settled) {
           entry.priority = true;
           prioritizeResourceRead(this.client, resource);
         }
@@ -350,14 +350,15 @@
         this._reserve(bytes);
         entry.bytes = bytes;
         this.bytes += bytes;
-        await this._slot(entry);
+        if (!this.queue.length && this.active < this.config.decodeConcurrency) this.active++;
+        else await this._slot(entry);
         let bitmap;
         try {
           if (signal.aborted) throw renderResourceAborted();
           this.decodes++;
           const namespace = entry.resource.namespace;
           this.decodesByNamespace[namespace] = (this.decodesByNamespace[namespace] ?? 0) + 1;
-          const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 || namespace === "resource.Skill" && entry.resource.key.includes("/hit/");
+          const shareable = namespace === "resource.Mob" && bytes >= 64 * 1024 || namespace === "resource.Skill" && (entry.resource.key === "drop/items" || entry.resource.key.includes("/hit/"));
           const shared = shareable && mime === "image/png" && bytes <= 512 * 1024 && typeof Image !== "undefined" && typeof Image.prototype.decode === "function" && typeof URL.createObjectURL === "function";
           const blob = new Blob([resolved.bytes], { type: mime });
           bitmap = shared ? await decodeSharedSprite(blob) : await (options.decodeBitmap ?? ((source) => createImageBitmap(source)))(blob);
