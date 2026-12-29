@@ -5,6 +5,7 @@ import {settle,receivers} from '../systems/boss-map/boss/combat.mjs';
 import {commitStarts,availableSpells,queueSpell,finishSpells,inflict,previewBatch} from '../systems/boss-map/boss/spells.mjs';
 import {activateSlot,createMonster} from '../systems/boss-map/boss/roster.mjs';
 import {altarStatus} from '../systems/boss-map/boss/status.mjs';
+import {bossHudPatch} from '../presentation/boss-hud.mjs';
 import {preloadRoots,preloadPatches,matchesPreload,PRELOAD_CHANNEL} from '../presentation/core-preload.mjs';
 import {resolveTargets} from '../systems/boss-map/skill/attack-targets.mjs';
 import {stepAreas} from '../../../src/simulation/skills/area-status.mjs';
@@ -44,6 +45,18 @@ function inject(b,field,m,key,after=0) {
   queueSpell(b,field.boss,m,{key,after});
   if (!after) finishSpells(b,field,m);
 }
+
+test('paired HUD only publishes elapsed time at victory and still ticks immunity timers',async t=>{
+  const {field,plan,b,goals}=await run(t);
+  const nextSecond=()=>bossHudPatch(field,b,{...b,time:b.time+1000});
+  assert.equal(nextSecond(),null);
+  goals[0].immunity={id:141,until:b.time+12000};
+  const {status}=nextSecond().data.set;
+  assert.equal(status.rightSeconds,11);
+  assert.equal(status.leftSeconds,undefined);
+  assert.ok(!('elapsed' in status));
+  assert.equal(altarStatus(plan,{...b,phase:'victory',victoryAt:73400,time:90000}).elapsed,73);
+});
 
 test('either Pianus seal blocks Flash Jump without spending it before the cleanse tick', async t => {
   const jump = {held:['right','south'], jumpPressed:true};

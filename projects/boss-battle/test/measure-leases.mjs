@@ -3,6 +3,7 @@ import {readFile, mkdir, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {collectRenderResources as images} from '../../../src/presentation/rendering/render-preparation.mjs';
 import {equipLoadout} from '../systems/boss-map/skill/loadout.mjs';
+import {fields as settingsFields} from '../systems/game-settings/settings.mjs';
 import {RENDER_RESOURCE_DEFAULTS} from '../../../src/presentation/resources/render-resource-service.mjs';
 
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
@@ -65,7 +66,8 @@ export async function measure(t,mapId,output,dir='../dist/') {
       .map(d=>[key(d.resource),d]));
     return {role:entry.key,withEarlier:cost([...unique.values()]),overlapTest:!clock && !cave,preflight:images(world),base,map};
   });
-  assert.equal(rows.length,6);
+  const loadouts=settingsFields.find(field=>field.key==='loadout').options;
+  assert.deepEqual(rows.map(row=>row.role).sort(),loadouts.map(option=>option.value).sort());
   const browser=await chromium.launch();
   const report={version:browser.version(),actions:selected.map(a=>a.name),older:extra.map(a=>a.name),rows:[]};
   try {

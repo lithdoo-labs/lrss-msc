@@ -4,7 +4,9 @@ export function altarStatus(plan, state) {
   if (plan?.event.kind === 'sequence') {
     const {phase,stage,mobs,time,victoryAt} = state;
     const label = plan.event.title ?? '挑战';
-    const status = {phase,stage,label,stages:plan.event.sequence.length,elapsed:Math.floor((victoryAt ?? time)/1000)};
+    const status = {phase,stage,label,stages:plan.event.sequence.length};
+    // The pair only displays elapsed time at victory. Shield countdowns still update independently.
+    if (!plan.event.parallel || phase==='victory') status.elapsed=Math.floor((victoryAt ?? time)/1000);
     if (plan.event.parallel) {
       status.parallel=true;
       status.stages=1;

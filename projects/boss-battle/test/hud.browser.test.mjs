@@ -13,14 +13,20 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
       '<button style="position:fixed;inset:0">game</button><bb-altar-status></bb-altar-status>');
     await page.addScriptTag({path: fileURLToPath(new URL('../presentation/boss-hud.browser.js', import.meta.url))});
     const hud = page.locator('bb-altar-status');
+    const pair = {phase:'active',parallel:true,stages:1,stage:1,label:'鱼王',leftHP:96000,leftMax:96000,
+      rightHP:120000,rightMax:120000};
     for (const [width, height] of [[280, 640], [320, 568], [390, 844], [640, 360], [844, 390],
-      [596, 370], [640, 480], [768, 768], [820, 430], [1000, 700], [1280, 720], [1920, 1080], [3840, 2160]]) {
+      [596, 370], [609, 427], [610, 427], [639, 427], [640, 427], [640, 480], [768, 768], [820, 430],
+      [1000, 700], [1280, 720], [1920, 1080], [3840, 2160]]) {
       await page.setViewportSize({width, height});
+      let pairHeight;
       for (const status of [
-        {phase:'active',parallel:true,stages:1,stage:1,label:'鱼王',elapsed:101,leftHP:96000,leftMax:96000,
-          rightHP:120000,rightMax:120000,leftShield:140,rightShield:141,leftSeconds:12,rightSeconds:11,cleanse:true},
-        {phase:'active',parallel:true,stages:1,stage:1,label:'鱼王',elapsed:166,leftHP:0,leftMax:96000,
-          rightHP:120000,rightMax:120000,rightShield:141,rightSeconds:10},
+        pair,
+        {...pair,leftHP:24000,rightHP:90000,rightShield:141,rightSeconds:3},
+        {...pair,leftShield:140,rightShield:141,leftSeconds:12,rightSeconds:11,cleanse:true},
+        {...pair,leftHP:0,rightShield:141,rightSeconds:10},
+        {...pair,rightHP:0},
+        {...pair,phase:'dying',leftHP:0,rightHP:0},
         {phase:'active',label:'挑战',stages:3,stage:2,elapsed:125,hp:230000,maxHP:230000,cleanse:true},
         {phase:'dying',label:'挑战',stages:3,stage:2,elapsed:132,hp:0,maxHP:230000},
         {phase: 'arms', stage: 0, cleanse: true, count: 5, total: 8},
@@ -32,10 +38,35 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
           host.receiveRenderData({status});
           const panel = host.shadowRoot.querySelector('section');
           const box = panel.getBoundingClientRect();
+          if (Math.abs(box.left + box.width / 2 - innerWidth / 2) > 1) throw Error('off-center HUD at '+innerWidth);
           if (status.parallel && box.top<44 && box.right+9>innerWidth-92)
             throw Error('Pickpocket overlap at '+innerWidth);
-          if (status.phase === 'victory' && (Math.abs(box.left + box.width / 2 - innerWidth / 2) > 1 ||
-              Math.abs(box.top + box.height / 2 - innerHeight * .32) > 1)) throw Error('victory position');
+          if (status.phase === 'victory' && Math.abs(box.top + box.height / 2 - innerHeight * .32) > 1)
+            throw Error('victory position');
+          if (status.parallel) {
+            const pair = panel.querySelector('.pair');
+            const [left,right] = pair.querySelectorAll('.fish');
+            const bars = pair.querySelectorAll('.track [role=progressbar]');
+            if (pair.querySelector('time') || bars.length!==2 || bars[0].parentNode!==bars[1].parentNode)
+              throw Error('expected a single split track without a timer');
+            const center = innerWidth / 2;
+            const rect = el => el.getBoundingClientRect();
+            if (Math.abs(rect(left.querySelector('b')).left+rect(right.querySelector('b')).right-2*center)>1 ||
+                Math.abs(rect(bars[0]).right-center)>1 || Math.abs(rect(bars[1]).left-center)>1 ||
+                rect(bars[0]).top!==rect(bars[1]).top) throw Error('asymmetric layout at '+innerWidth);
+            for (const [i,side] of ['left','right'].entries()) {
+              const item = [left,right][i], name = i ? '右鱼王' : '左鱼王';
+              const bar = bars[i], fill = rect(bar.querySelector('i')), edge = i ? 'right' : 'left';
+              const value = status[side+'HP'], max = status[side+'Max'];
+              if (item.querySelector('b').textContent!==name || bar.getAttribute('aria-label')!==name ||
+                  +bar.getAttribute('aria-valuenow')!==value || +bar.getAttribute('aria-valuemax')!==max ||
+                  Math.abs(fill.width-rect(bar).width*value/max)>1 || Math.abs(fill[edge]-rect(bar)[edge])>1)
+                throw Error('incorrect '+side+' HP at '+innerWidth);
+              const effect = item.querySelector('small');
+              if (effect.textContent && (i ? rect(effect).right>rect(item.querySelector('b')).left :
+                  rect(effect).left<rect(item.querySelector('b')).right)) throw Error('outward status');
+            }
+          }
           host.setAttribute('departing', 'true');
           if (panel.getClientRects().length) throw Error('HUD visible during cover');
           host.setAttribute('departing', 'false');
@@ -53,10 +84,17 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
             overlap: items.some((a, i) => items.slice(i + 1).some(b =>
               a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)),
             passthrough: document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2).tagName === 'BUTTON',
-            visible: items.length,
+            visible: items.length, height: box.height,
           };
         }, status);
-        assert.deepEqual(outcome, {fits: true, overlap: false, passthrough: true, visible: status.parallel ? 9 : status.phase === 'victory' ? 3 : 4},
+        const {height: panelHeight, ...layout} = outcome;
+        let visible = status.phase === 'victory' ? 3 : 4;
+        if (status.parallel) {
+          pairHeight ??= panelHeight;
+          assert.equal(panelHeight, pairHeight, 'immunity or defeat changed HUD height at '+width);
+          visible = 5 + Number(!status.leftHP || !!status.leftShield) + Number(!status.rightHP || !!status.rightShield);
+        }
+        assert.deepEqual(layout, {fits: true, overlap: false, passthrough: true, visible},
           width + 'x' + height + ' ' + status.phase);
       }
     }
