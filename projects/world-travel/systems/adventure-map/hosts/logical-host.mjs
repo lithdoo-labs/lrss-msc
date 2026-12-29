@@ -89,7 +89,10 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
       const context = bodyContext(field);
       if (skillPlan.attacks?.[command?.skillId]?.throwing && request.intent?.facing) context.facing = request.intent.facing;
-      const admission=admitSkill(body,{...request,movement:handler.movement,drops,...context,plan:skillPlan,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
+      const admission=admitSkill(body,{...request,movement:handler.movement,drops,...context,plan:skillPlan,
+        selectReveal:attack=>canUseFormCommand(attack,{ready,travelPending,combat,attack:combat.attack})
+          ? planMapAttack(runtime,combat.attack.state,attack,field.player) : null,
+        fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0});
       if(!admission.accepted)return false;
       if(command)attacking=admission.kind==='attack';
       if (command?.kind === 'teleport') {
@@ -102,7 +105,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         revision++;
         return true;
       }
-      const selection=command && attacking ? planMapAttack(runtime,combat.attack.state,admission,field.player) : undefined;
+      const selection=command && attacking ? admission.revealSelection ?? planMapAttack(runtime,combat.attack.state,admission,field.player) : undefined;
       if(selection===null)return false;
       const range = skillPlan.attacks?.[admission.skillId]?.assaultRange;
       const landing = range && assaultLanding(handler.movement,fieldPlan,range);
@@ -129,7 +132,8 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       const gate=portalGate.fork();
       let clock=transportMs;
       const {ticket,body:next,field:nextField,movement:nextMovement}=prepareActorTicks({
-        handler,combat,count,body,field,segments:fieldPlan.footholdCollisionPlan.segments,movement:handler.movement,jump:jumpPressed,intent,contactView,
+        handler,combat,count,body,field,segments:fieldPlan.footholdCollisionPlan.segments,mapPlan:fieldPlan,runtime,
+        movement:handler.movement,jump:jumpPressed,intent,contactView,
         ready,ordinaryPrepared:ready,travelPending:()=>travelPending,avatar,skillPlan,visuals,
         writes:state=>({
           advance(previous,current){const climbing=current.mode==='climb'&&state.activeCast==null;

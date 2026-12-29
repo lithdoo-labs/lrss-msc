@@ -1,3 +1,5 @@
+import {finishBody,finishDue,finishLanding} from '../../../../../src/simulation/skills/assassinate.mjs';
+import {planMapAttack} from '../combat/map-attack-runtime.mjs';
 import {endPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 /** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
 import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
@@ -9,7 +11,7 @@ import {applyMovementToFieldState} from './movement-field-projection.mjs';
 import {projectAvatarLocomotionAttrs} from './avatar-locomotion.mjs';
 import {avatarCombatQueries} from './avatar-combat-queries.mjs';
 
-export function prepareActorTicks({handler,combat,count,body,field,segments,movement,jump,intent,stepMovement,writes,
+export function prepareActorTicks({handler,combat,count,body,field,segments,mapPlan,runtime:currentMap,movement,jump,intent,stepMovement,writes,
   forkBody=structuredClone,contactView=value=>value,ready,ordinaryPrepared,travelPending,avatar,skillPlan,visuals,afterTick}) {
   let stunned=false;
   const use=(state,work)=>handler.withAvatarWrites(writes(state),work);
@@ -31,17 +33,31 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,move
       if (cast?.skillId==='5121007' && cast.elapsedMs<750 && cast.elapsedMs+20>=750) {
         moved=advanceOnGround(moved,segments,cast.facing==='left'?-14:14,14) ?? moved;
       }
+      const finish = cast && skillPlan?.attacks?.[cast.skillId]?.finisher;
+      let landing;
+      if (finishDue(cast,finish,20)) {
+        const attack = prior.attack.state;
+        const originalId = attack.cast?.castSerial === cast.serial && attack.cast.selection.targets[0];
+        const selected = originalId && planMapAttack(currentMap, attack,
+          {skillId:cast.skillId,facing:cast.facing,originalId},moved);
+        landing = finishLanding(moved,mapPlan,cast.facing,finish,selected?.targets?.length);
+        if (landing) {
+          moved = landing;
+          cast.body = {...finishBody(cast.body,finish),action:finish.action,clip:skillPlan.actions[finish.action]};
+        }
+      }
       const before=projectAvatarLocomotionAttrs(field).action;
       field=applyMovementToFieldState(field,moved);
       if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body.locomotionElapsedMs=0;
-      write.write('advance',movement,moved);
+      write.write('advance',movement,moved,landing && finish);
       if(!expired)write.write('morph',field);jump=false;
-      const args={ready,ordinaryPrepared,travelPending:travelPending(field),previousPlayer:movement,movement:moved,
+      const args={ready,ordinaryPrepared,travelPending:travelPending(field),previousPlayer:landing ?? movement,movement:moved,
         presentation:contactView(body),fieldState:field,avatar,skillPlan,visuals,
         bodyChanged:previousBodyKey!==body.activeBody.key,morphExpired:expired};
       return {...args,avatarQueries:handler.prepareAvatarQueries(handler.currentMap,avatarCombatQueries(args))};
     });
   },(result,runtime)=>{
+    currentMap = runtime;
     const before=projectAvatarLocomotionAttrs(field).action;
     const cast = body.activeCast;
     if (cast?.skillId === '1321003' && combatBusiness(result)?.outgoing?.outcomes.some(o => o.amount > 0)) {

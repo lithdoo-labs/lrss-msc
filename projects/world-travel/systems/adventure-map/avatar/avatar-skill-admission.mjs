@@ -52,6 +52,9 @@ export function createAvatarSkillAdmission(host) {
     if (skillPlan.attacks?.[command?.skillId]?.throwing && host.intent?.facing) context.facing = host.intent.facing;
     const admission=admitSkill(presentation, {
       button:event.button,repeat:false,movement:host.movement,drops:host.drops,...context,plan:skillPlan,
+      selectReveal:attack=>host.attackOwner && canUseFormCommand(attack,{ready:host.sceneGate.ready,
+        travelPending:fieldState.portalTravel?.phase==='preparing',combat:host.combat,attack:host.attackOwner})
+        ? planMapAttack(host.runtime,host.attackOwner.state,attack,fieldState.player) : null,
       fieldLimit:activePlan.mapEnvironment?.fieldLimit ?? 0,
     });
     if (!admission.accepted) return Boolean(command);
@@ -66,7 +69,7 @@ export function createAvatarSkillAdmission(host) {
       return true;
     }
     const selection = command && attacking && host.attackOwner
-      ? planMapAttack(host.runtime,host.attackOwner.state,admission,fieldState.player) : undefined;
+      ? admission.revealSelection ?? planMapAttack(host.runtime,host.attackOwner.state,admission,fieldState.player) : undefined;
     if (selection === null) return true;
     const range = skillPlan.attacks?.[admission.skillId]?.assaultRange;
     const landing = range && selection?.targets?.length && assaultLanding(host.movement,activePlan,range);

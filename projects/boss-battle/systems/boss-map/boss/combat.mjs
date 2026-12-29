@@ -2,6 +2,7 @@ import {footholdYAtX} from '../../../../../src/simulation/movement/foothold-coll
 import {isMagicSource} from './damage-source.mjs';
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
+import {ASSASSINATE,assassinateLineDelay} from '../../../../../src/simulation/skills/assassinate.mjs';
 import {impactOffset,SAVAGE_BLOW,THROW_LINE_PX,THROW_INTERVAL_MS} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombRows} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
@@ -355,8 +356,9 @@ export function settle(state, request, field) {
   const stacks = [], accepted = [];
   if (request.epoch != null && request.epoch !== field.sceneEpoch) return {...request,targets:[]};
   const savage = request.id === SAVAGE_BLOW.id, crusher = request.id === '1311001';
+  const assassination = request.id === ASSASSINATE;
   const bomb = request.id === MESO_BOMB;
-  const lineStep = request.throwing ? THROW_LINE_PX : savage || bomb ? SAVAGE_BLOW.lineStepPx : 40;
+  const lineStep = request.throwing ? THROW_LINE_PX : savage || bomb || assassination ? SAVAGE_BLOW.lineStepPx : 40;
   for (const result of request.targets) {
     const index = state.mobs.findIndex(m => m.key === result.key);
     const m = state.mobs[index];
@@ -364,13 +366,13 @@ export function settle(state, request, field) {
         (result.spawnedAt !== undefined && result.spawnedAt !== m.spawnedAt) ||
         (m.capabilities && !hittable(m))) continue;
     accepted.push(result);
-    if (!result.hit && !m.part && !m.capabilities && !savage && !bomb && !request.throwing) continue;
+    if (!result.hit && !m.part && !m.capabilities && !savage && !bomb && !assassination && !request.throwing) continue;
     const template = plan.templates[m.templateId];
     const head = template.geometry[m.action][m.frameIndex].head;
     const x = m.worldX + (m.facing === 'left' ? head[0] : -head[0]), y = m.worldY + head[1];
     const stack = [];
-    const lineSound = request.throwing && request.lines>1;
-    const weaponHit = lineSound && (request.melee || request.id === '4111005');
+    const lineSound = assassination || (request.throwing && request.lines>1);
+    const weaponHit = assassination || (lineSound && (request.melee || request.id === '4111005'));
     const rows = bomb ? bombRows(result.damage) : result.damage;
     m.hp = Math.max(0,m.hp-result.damage.reduce((sum,n)=>sum+n,0));
     rows.forEach((amount, line) => {
@@ -378,7 +380,8 @@ export function settle(state, request, field) {
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
         eventId: m.key + ':' + request.serial + ':' + (request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
-      const delay = request.throwing ? line * THROW_INTERVAL_MS : savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
+      const delay = assassination ? assassinateLineDelay(line) :
+        request.throwing ? line * THROW_INTERVAL_MS : savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
         crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
       stack.push({x, y: y - (request.throwing ? 15 : 0) - lineStep * line, at: state.time + delay, data,
         ...(request.throwing && line > 0 && {follow:{key:m.key,spawnedAt:m.spawnedAt,x:m.worldX,y:m.worldY}}),
@@ -426,7 +429,7 @@ export function settle(state, request, field) {
       const impacts = bomb ? (result.damage.some(reacts) ? [stack[0]] : [])
         : stack.filter((_,line) => reacts(result.damage[line]));
       if (impacts[0]?.at === state.time && (!m.part || !/^(attack|skill)/.test(m.action))) setAction(m,'hit1');
-      if (savage || crusher || request.throwing) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
+      if (savage || assassination || crusher || request.throwing) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
     }
   }
   if (accepted.length) encounterFor(plan.event).afterDamage?.(state,plan);

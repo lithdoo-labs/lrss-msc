@@ -60,15 +60,18 @@ def extract(out, night_lord=False):
         else:
             require(info["attack"] == 1 and not after.get("savage"), "Unreviewed dagger action")
             area = {k: after.get("swingO1").get(k).value for k in ("lt", "rb")}
-            choices = (("4211002", 30), ("4201005", 30), ("4211003", 20), ("4211006", 30))
+            choices = (("4211002", 30), ("4201005", 30), ("4211003", 20), ("4211006", 30), ("4221001", 30))
         for key, rank in (*choices[:2], ("4001003", 20), *choices[2:], ("4111006", 20)):
             node = books[key[:-4] + ".img"].parse().get("skill").get(key)
-            if key in ("4211002", "4201005"):
+            if key in ("4211002", "4201005", "4221001"):
                 require(node.get("weapon").value == weapon // 10000 % 100 == 33, key)
             data = {}
             for branch in node.children():
                 if branch.name in ("hit", "effect", "icon", "mob"):
                     data[branch.name] = record(branch, key + "/" + branch.name, images, out)
+            if key == "4221001":
+                require(node.get("skillType").value == 4 and not node.get("hit"), key)
+                data["special"] = record(node.get("special"), key + "/special", images, out)
             if key == "4111002":
                 data["effect0"] = record(node.get("effect0"), key + "/effect0", images, out)
                 data["dead"] = record(node.get("special").get("dead"), key + "/dead", images, out)
@@ -105,7 +108,11 @@ def extract(out, night_lord=False):
                                action=node.get("action").get("0").value if node.get("action") else None,
                                name=names.get(key).get("name").value,
                                useSound=sound["Use"], hitSound=sound.get("Hit"))
+            if key == "4221001":
+                skills[key]["useSound2"] = sound["Use2"]
         actions = [s["action"] for s in skills.values() if s["action"]]
+        if not night_lord:
+            actions.append("assassinationS")
         if night_lord:
             actions.extend(["swingO1", "swingO2", "swingO3", *area])
         frames = body_frames(looks[f"{parts['body']:08d}.img"].parse(), actions)

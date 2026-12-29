@@ -245,8 +245,142 @@ test('Chief Bandit locks one target, leaves the afterimage behind and cancels Da
   assert.equal(send(8,[],['east']).skills.darkSightMs,199820);
   assert.equal(send(1,['rightBumper']).repeatButton,null);
   assert.equal(send(1,['leftBumper']).skills.activeCast,null);
+  // A target behind the player must not start a cast or turn the player.
+  combat.receivers = [{...combat.receivers[0],worldX:x-40*dir,
+    body:{left:x-40*dir-5,right:x-40*dir+5,top:y-55,bottom:y}}];
   assert.equal(body(send(1,['east'])).attrs.opacity,'255');
+  assert.equal(host.state.movement.facing,start.facing);
   assert.equal(send(1,[],['rightBumper']).skills.activeCast,null);
+});
+
+test('Assassinate checks only the facing box on East and follows only the original life on the deck', async t => {
+  const load = async id => (await content.record(null,'struct.BossBattleLoadouts',id)).value;
+  const preset = await load('chief-bandit'), night = await load('night-lord');
+  const ship = configureEncounter(records.get('map200090010'),{loadout:'chief-bandit',balrogCount:1});
+  assert.equal(preset.set.revealAttackId,'4221001');
+  assert.equal(night.set.revealAttackId,undefined);
+  assert.deepEqual(night.set.darkSight,preset.set.darkSight);
+  assert.ok(preset.set.sounds['4221001'] && preset.set.sounds.finish4221001 && !preset.set.sounds.hit4221001);
+  const map = {...equipLoadout(ship,preset),boss:null};
+  function setup({role=map,facing='right',darkSightMs=5000}={}) {
+    const movement = buildArrivalMovementState({x:240,y:161},role.footholdCollisionPlan,
+      {mapEnvironment:role.mapEnvironment,facing});
+    const host = createMapHost(role,movement,null,{serial:2,darkSightMs});
+    t.after(()=>host.close());
+    const sounds = [], requests = [];
+    const combat = {receivers:[],evaluate:()=>10};
+    const send = (ticks,presses=[],render=()=>{}) => {
+      const next = host.publish({viewport,ticks,presses,combat},render,cue=>sounds.push(cue.data.clip));
+      requests.push(...next.requests);
+      return next;
+    };
+    const advance = ticks => {
+      while (ticks>0) {send(Math.min(ticks,8)); ticks-=8;}
+      return host.state;
+    };
+    for (let i=0;i<10 && !host.state.movement.grounded;i++) advance(8);
+    const {worldX:x,worldY:y} = host.state.movement, dir = facing==='left' ? -1 : 1;
+    const mob = (key,offset) => {
+      const worldX=x+dir*offset;
+      return {key,worldX,active:true,alive:true,spawnedAt:1,body:{left:worldX-5,right:worldX+5,top:y-55,bottom:y}};
+    };
+    combat.receivers = [mob('behind',-25),mob('far',75),mob('original',40)];
+    return {host,send,advance,combat,mob,requests,sounds};
+  }
+  for (const facing of ['left','right']) {
+    const {host,send,advance,combat,mob,requests,sounds} = setup({facing});
+    const before = host.state;
+    assert.throws(()=>send(1,['east'],()=>{throw Error('cancel reveal');}),/cancel reveal/);
+    assert.equal(host.state,before);
+    assert.deepEqual(sounds,[]);
+    const open = send(1,['east']);
+    assert.equal(open.skills.darkSightMs,0);
+    assert.equal(open.action,'assassination');
+    assert.equal(open.movement.facing,facing);
+    assert.deepEqual(open.skills.activeCast.locked.map(t=>t.key),['original']);
+    assert.deepEqual(sounds,['4221001']);
+    advance(33);
+    assert.equal(requests.length,0);
+    advance(1);
+    assert.deepEqual(requests[0].targets.map(t=>[t.key,t.damage]),[['original',[10,10,10]]]);
+    combat.receivers.unshift(mob('closer',20));
+    const prior = advance(44);
+    assert.throws(()=>send(1,[],()=>{throw Error('cancel finish');}),/cancel finish/);
+    assert.equal(host.state,prior);
+    assert.deepEqual(sounds,['4221001']);
+    const finish = advance(1);
+    assert.equal(finish.action,'assassinationS');
+    assert.equal(finish.root.children.find(n=>n.key===map.player.nodeKey).children[0].attrs.action,'assassinationS');
+    const fx = finish.root.children.filter(n=>n.tag==='ms-effect' && n.attrs.visible==='true');
+    const origin = branch => Number(fx.find(n=>n.data.clip.frames[0].resource.key.includes('/4221001/'+branch+'/')).attrs['world-x']);
+    assert.equal(origin('effect'),before.movement.worldX);
+    assert.equal(origin('special'),finish.movement.worldX);
+    assert.equal(finish.skills.effects.find(e=>e.id==='finish4221001').elapsedMs,8);
+    assert.ok(Math.abs(finish.movement.worldX-prior.movement.worldX-(facing==='left'?-100:100))<0.5);
+    assert.equal(requests.length,1);
+    assert.deepEqual(sounds,['4221001','finish4221001']);
+    advance(4);
+    assert.deepEqual(requests.map(r=>[r.serial,r.nodeIndex,r.lines,r.atMs-before.movement.simulationTimeMs]),
+      [[3,0,3,692],[3,1,1,1672]]);
+    assert.deepEqual(requests[1].targets.map(t=>[t.key,t.damage]),[['original',[10]]]);
+    assert.equal(advance(14).skills.activeCast,null);
+  }
+  for (const change of ['none','immune','night','expired']) {
+    const {host,combat,send,requests,sounds} = setup(change==='night' ? {role:{...equipLoadout(ship,night),boss:null}} : {});
+    if (change==='none') combat.receivers=[];
+    if (change==='immune') combat.canAttach=()=>false;
+    if (change==='expired') host.state.skills.darkSightMs=20;
+    const visible=send(1,change==='expired' ? [] : ['east']);
+    assert.equal(visible.skills.darkSightMs,0);
+    assert.equal(visible.skills.activeCast,null);
+    assert.equal(visible.skills.serial,2);
+    assert.deepEqual([requests,sounds],[[],[]]);
+  }
+  for (const change of ['died','respawned','moved','immune','miss','swim']) {
+    const role = change==='swim' ? {...map,mapEnvironment:{...map.mapEnvironment,swim:true}} : map;
+    const {send,advance,combat,mob,requests,sounds} = setup({role});
+    if (change==='miss') combat.evaluate=()=>0;
+    send(1,['east']);
+    advance(34);
+    assert.equal(requests[0].lines,3);
+    if (change==='died') combat.receivers[2].alive=false;
+    if (change==='respawned') combat.receivers[2].spawnedAt++;
+    if (change==='moved') combat.receivers[2]=mob('original',180);
+    if (change==='immune') combat.canAttach=()=>false;
+    advance(49);
+    assert.equal(requests.length,change==='miss' ? 2 : 1,change);
+    assert.equal(sounds.includes('finish4221001'),change==='miss',change);
+  }
+});
+
+test('Assassinate splits HP loss into two batches and schedules only successful line sounds', async () => {
+  const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','chief-bandit');
+  const ship = equipLoadout(configureEncounter(records.get('map200090010'),
+    {loadout:'chief-bandit',balrogCount:1}),preset);
+  const {boss} = ship, slot = boss.slots[0];
+  const mob = createMonster(slot,boss.templates[slot.templateId],5000,boss.event);
+  const state = {time:5000,mobs:[mob],numbers:[],seed:42};
+  const hp = mob.hp;
+  function strike(nodeIndex,damage) {
+    const request = {id:'4221001',serial:1,nodeIndex,targets:[{key:mob.key,hit:true,damage}]};
+    const committed = settle(state,request,ship);
+    const sounds = [];
+    damageSounds(sounds,state,committed,mob,boss,ship);
+    for (let t=0;t<=320;t+=20) lineHitSounds(sounds,{...state,time:state.time+t},ship,mob);
+    return sounds.map(c=>c.data.clip);
+  }
+  assert.deepEqual(strike(0,[10,0,30]),['Damage','Damage']);
+  assert.equal(mob.hp,hp-40);
+  assert.deepEqual(state.numbers.map(row=>row.at),[5000,5240,5320]);
+  assert.deepEqual(state.numbers.map(row=>state.numbers[0].y-row.y),[0,30,60]);
+  state.time+=980;
+  assert.deepEqual(strike(1,[15]),['Damage']);
+  assert.equal(mob.hp,hp-55);
+  assert.equal(state.numbers.at(-1).at,5980);
+  state.time+=2000;
+  mob.hp=1;
+  assert.deepEqual(strike(0,[10,10,10]),['Die']);
+  assert.equal(mob.hp,0);
 });
 
 test('Chief Bandit uses the deck exception, rolls back on rejection and never retargets a stale lock', async t => {
@@ -691,7 +825,9 @@ test('original hub physics and four level 30 skills on five maps with configurab
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 45);
+  assert.equal(cues.length, 47);
+  assert.deepEqual(cues.filter(c=>c.key.startsWith('skill/4221001/')).map(c=>c.key).sort(),
+    ['skill/4221001/Use','skill/4221001/Use2']);
   assert.equal(cues.filter(c => c.key === 'skill/4111006/Use').length, 2);
   assert.deepEqual(Object.keys(field.drops.sounds).sort(), ['DropItem', 'PickUpItem']);
   cues.push(...Object.values(field.drops.sounds));

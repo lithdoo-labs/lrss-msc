@@ -171,7 +171,7 @@ export function nextPresentationDelay(state, locomotionClip) {
 }
 
 function bodyPose({body, elapsedMs}) {
-  const pose = castPose(body.action, elapsedMs, body.prepare);
+  const pose = castPose(body.action, elapsedMs - (body.offsetMs ?? 0), body.prepare);
   return {...pose, clip:pose.action === body.action ? body.clip : body.prepare.clip};
 }
 

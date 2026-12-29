@@ -16,6 +16,7 @@ export declare function defineGeometry(input:Geometry):Geometry;
 export interface RegistryOptions {capabilities?:readonly string[];dependency?:(id:string)=>boolean}
 export interface PlayerSkill extends Definition {readonly action:string;readonly form?:string;readonly rank?:number;readonly nodes:readonly {atMs:number;operation:string}[];readonly requires?:readonly string[];readonly dependencies?:readonly string[]}
 export interface PlayerSkillSetDefinition extends Definition {
+  readonly revealAttackId?:string;
   readonly darkSight?:{readonly id:string;readonly action:string;readonly rank:number;readonly durationMs:number;readonly body:{readonly durationMs:number};readonly effectEndMs:number};
   readonly attacks:readonly (AvatarSetReference & {readonly form:string})[];
   readonly forms:Readonly<Record<string,{
@@ -32,7 +33,7 @@ export type PlayerSkillCommand =
   | {readonly kind:'attack';readonly skillId:string;readonly definition:PlayerSkill}
   | {readonly kind:'enter';readonly skillId:string;readonly target:string}
   | {readonly kind:'cancel';readonly skillId:string}
-  | {readonly kind:'darkSight';readonly skillId:string}
+  | {readonly kind:'darkSight';readonly skillId:string;readonly revealAttack?:PlayerSkill}
   | {readonly kind:'blocked'};
 export interface BoundPlayerSkillSet extends Definition {
   formForMorph(morphId:string):string|undefined;

@@ -360,12 +360,60 @@ function verifyPartner(plan, attacks, map) {
   }
 }
 
+function verifyAssassinate(plan, attacks, map) {
+  const player = {worldX:0,worldY:0};
+  for (const [facing, prior, rolls, cancel, expected] of [
+    ['left',0,[0,0,0,40],false,1],
+    ['right',0,[0,0,0,0],false,0],
+    ['left',1,[21,22,23],true,2],
+    ['right',2,[21,22,23],false,3],
+  ]) {
+    const initial = {plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(rolls)};
+    const mobs = createAttackMapState(initial).mobs.map(m=>({...m,skillHitCount:prior}));
+    let view = createAttackMapState({...initial,mobs});
+    let state = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
+    const dx = facing==='left' ? -50 : 50;
+    const targets = mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:-dx,worldY:0,
+      facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
+    const body = createBodyActionState(1);
+    body.darkSightMs=100;
+    let checks=0;
+    const press = ()=>admitSkill(body,{plan,button:'east',locomotion:'stand',facing,
+      selectReveal:attack=>{checks++;return planPlayerAttack(state,view,attack,player,targets);}});
+    assert.equal(press().kind,'reveal');
+    targets[0].worldX=dx;
+    const request=press();
+    assert.equal(checks,2);
+    assert.equal(request.facing,facing);
+    const selection=request.revealSelection;
+    assert.deepEqual(selection.targets,[mobs[0].instanceId]);
+    applyAdmission(body,request,plan);
+    assert.equal(body.darkSightMs,0);
+    state=beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection}).state;
+    let eventSequence=0;
+    const amounts=[];
+    while (state.cast && state.atMs<1700) {
+      const atMs=state.atMs+20;
+      const step=stepPlayerAttackTick(state,view,{sceneEpoch:1,mapGeneration:1,atMs,player,targets,
+        cancel:cancel && atMs===1600 ? 'no-finisher' : null,eventSequence,numberSlots:0});
+      assert.equal(step.state.error,null);
+      amounts.push(...step.outcomes.map(o=>o.amount));
+      ({state,map:view,eventSequence}=step);
+    }
+    assert.equal(state.atMs,prior===2 ? 700 : cancel ? 1600 : 1680);
+    assert.deepEqual(amounts,rolls);
+    assert.equal(view.mobs[0].skillHitCount,expected);
+    assert.equal(view.mobs[0].life,expected===3 ? 'dying' : 'alive');
+  }
+}
+
 function verifyPreset({plan, avatar}, base, map, field) {
   const attacks = withFormAttacks(base,plan);
   playerBodies(plan,avatar,plan.stamp);
   const visuals = prepareContactVisuals(avatar,plan);
   if (plan.teleport) verifyMageHits(plan, attacks, map);
   if (plan.shadowPartner) verifyPartner(plan, attacks, map);
+  if (plan.revealAttackId) verifyAssassinate(plan, attacks, map);
   const main = plan.specs[plan.forms.normal.bindings.leftBumper];
   if (main?.prepare) {
     const body = createPresentationState(1);
@@ -478,6 +526,35 @@ function verifyPreset({plan, avatar}, base, map, field) {
         assert.equal(host.admit({button,repeat:true}),false);
         assert.equal(host.admit({button}),true);
         assert.equal(host.inspect().body.darkSightMs,0);
+        if (plan.revealAttackId) {
+          const {cast} = host.inspect().attack.state;
+          assert.equal(cast.skillId,'4221001');
+          assert.equal(cast.selection.targets.length,1);
+          const [original] = cast.selection.targets;
+          const advance = ticks => {
+            while (ticks>0) {host.prepareTicks(Math.min(ticks,8)).commit();ticks-=8;}
+            return host.inspect();
+          };
+          assert.equal(host.admit({button:'north'}),false);
+          assert.equal(advance(34).attack.feedback.numbers.length,0);
+          const opening = advance(1).attack.feedback.numbers;
+          assert.deepEqual(opening.map(n=>n.ageMs),[0,-240,-320]);
+          const before = advance(44);
+          assert.throws(()=>host.prepareTicks(1).publish(()=>{throw Error('reject finish');}),/reject finish/);
+          assert.deepEqual(host.inspect().movement,before.movement);
+          assert.equal(host.inspect().body.activeCast.body.action,'assassination');
+          const finish = advance(1);
+          assert.equal(finish.body.activeCast.body.action,'assassinationS');
+          assert.equal(finish.movement.worldX,before.movement.worldX+100);
+          const {attack,runtime:after} = advance(4);
+          assert.equal(attack.state.error,null);
+          assert.equal(attack.state.cast,null);
+          assert.deepEqual(attack.feedback.numbers.map(row=>row.outcome.nodeIndex),[0,0,0,1]);
+          assert.ok(attack.feedback.numbers.every(row=>row.outcome.targetInstanceId===original &&
+            row.outcome.castSerial===cast.castSerial));
+          assert.equal(after.mobs.find(m=>m.instanceId===original).combat.skillHitCount,1);
+          assert.equal(advance(14).body.activeCast,null);
+        } else assert.equal(host.inspect().body.activeCast,null);
         assert.equal(host.admit({button:'north'}),Boolean(plan.forms.normal.bindings.north));
         continue;
       }

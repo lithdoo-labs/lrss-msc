@@ -1,0 +1,730 @@
+{
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "baseline": {
+    "saves": [
+      {
+        "key": "adventure-island:world-travel:settings:v1",
+        "before": "brawler",
+        "atMarket": {
+          "loadout": "chief-bandit",
+          "speed": 120,
+          "jump": 110
+        },
+        "label": "侠盗"
+      },
+      {
+        "key": "adventure-island:boss-battle:settings:v1",
+        "before": "dragon-knight",
+        "atMarket": {
+          "loadout": "chief-bandit",
+          "speed": 120,
+          "jump": 110,
+          "zakumHpDivisor": 12,
+          "balrogCount": 2
+        },
+        "label": "侠盗"
+      }
+    ],
+    "canRepeat": false,
+    "travel": {
+      "east": "reveal",
+      "expiredMs": 0
+    },
+    "bosses": {
+      "eastMs": 0,
+      "expiredMs": 0,
+      "dispelMs": 12000,
+      "pianusClassified": true
+    }
+  },
+  "selection": {
+    "sides": [
+      {
+        "name": "front",
+        "bodies": [
+          [
+            55
+          ]
+        ],
+        "right": "m0",
+        "left": null
+      },
+      {
+        "name": "rear",
+        "bodies": [
+          [
+            -42
+          ]
+        ],
+        "right": null,
+        "left": "m0"
+      },
+      {
+        "name": "front-farther",
+        "bodies": [
+          [
+            -31
+          ],
+          [
+            75
+          ]
+        ],
+        "right": "m1",
+        "left": "m0"
+      },
+      {
+        "name": "nearest",
+        "bodies": [
+          [
+            79
+          ],
+          [
+            38
+          ]
+        ],
+        "right": "m1",
+        "left": null
+      },
+      {
+        "name": "tie",
+        "bodies": [
+          [
+            49
+          ],
+          [
+            49
+          ]
+        ],
+        "right": "m0",
+        "left": null
+      },
+      {
+        "name": "skip",
+        "bodies": [
+          [
+            29,
+            5,
+            0,
+            false
+          ],
+          [
+            74
+          ]
+        ],
+        "right": "m1",
+        "left": null
+      },
+      {
+        "name": "inner-edge",
+        "bodies": [
+          [
+            5
+          ]
+        ],
+        "right": null,
+        "left": null
+      },
+      {
+        "name": "outer-edge",
+        "bodies": [
+          [
+            105
+          ]
+        ],
+        "right": null,
+        "left": null
+      },
+      {
+        "name": "overlap-1px",
+        "bodies": [
+          [
+            104
+          ]
+        ],
+        "right": "m0",
+        "left": null
+      },
+      {
+        "name": "above",
+        "bodies": [
+          [
+            50,
+            5,
+            -120
+          ]
+        ],
+        "right": null,
+        "left": null
+      },
+      {
+        "name": "below",
+        "bodies": [
+          [
+            50,
+            5,
+            20
+          ]
+        ],
+        "right": null,
+        "left": null
+      },
+      {
+        "name": "crosses-both",
+        "bodies": [
+          [
+            0,
+            25
+          ]
+        ],
+        "right": "m0",
+        "left": "m0"
+      },
+      {
+        "name": "none",
+        "bodies": [],
+        "right": null,
+        "left": null
+      }
+    ],
+    "wtInjectedNodes": [
+      {
+        "amounts": [
+          110,
+          0,
+          120
+        ],
+        "settlements": 1,
+        "after": 2
+      },
+      {
+        "amounts": [
+          110,
+          0,
+          120,
+          80
+        ],
+        "settlements": 1,
+        "after": 2
+      },
+      {
+        "amounts": [
+          0,
+          0,
+          0,
+          80
+        ],
+        "settlements": 1,
+        "after": 2
+      },
+      {
+        "amounts": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "settlements": 0,
+        "after": 1
+      }
+    ],
+    "bb": {
+      "first": [
+        {
+          "key": "m0",
+          "spawnedAt": 10,
+          "damage": [
+            110,
+            0,
+            120
+          ],
+          "hit": true,
+          "pushX": 0,
+          "targetIndex": 0
+        }
+      ],
+      "respawn": [],
+      "oldLockAfterMove": 1,
+      "recheckedOriginalAfterMove": 0
+    }
+  },
+  "landing": {
+    "actual": [
+      {
+        "mapId": "200090010",
+        "from": [
+          9,
+          240,
+          161.191
+        ],
+        "facing": "right",
+        "asIs": [
+          10,
+          340,
+          155.348
+        ],
+        "withAssaulterPolicy": [
+          10,
+          340,
+          155.348
+        ]
+      },
+      {
+        "mapId": "200090010",
+        "from": [
+          18,
+          0,
+          166
+        ],
+        "facing": "left",
+        "asIs": [
+          8,
+          -100,
+          166
+        ],
+        "withAssaulterPolicy": [
+          8,
+          -100,
+          166
+        ]
+      },
+      {
+        "mapId": "220080001",
+        "from": [
+          22,
+          -25,
+          -386
+        ],
+        "facing": "right",
+        "asIs": [
+          22,
+          75,
+          -386
+        ],
+        "withAssaulterPolicy": [
+          22,
+          75,
+          -386
+        ]
+      },
+      {
+        "mapId": "230000000",
+        "from": [
+          7,
+          25,
+          340
+        ],
+        "facing": "right",
+        "asIs": null,
+        "withAssaulterPolicy": null
+      },
+      {
+        "mapId": "230040420",
+        "from": [
+          17,
+          0,
+          78
+        ],
+        "facing": "right",
+        "asIs": [
+          20,
+          100,
+          18
+        ],
+        "withAssaulterPolicy": [
+          20,
+          100,
+          18
+        ]
+      },
+      {
+        "mapId": "230040420",
+        "from": [
+          28,
+          0,
+          168
+        ],
+        "facing": "left",
+        "asIs": [
+          36,
+          -100,
+          168
+        ],
+        "withAssaulterPolicy": [
+          36,
+          -100,
+          168
+        ]
+      },
+      {
+        "mapId": "280030000",
+        "from": [
+          70,
+          -10,
+          -214.833
+        ],
+        "facing": "left",
+        "asIs": [
+          165,
+          -110,
+          -215.387
+        ],
+        "withAssaulterPolicy": [
+          165,
+          -110,
+          -215.387
+        ]
+      },
+      {
+        "mapId": "280030000",
+        "from": [
+          70,
+          -10,
+          -214.833
+        ],
+        "facing": "right",
+        "asIs": [
+          170,
+          90,
+          -217.263
+        ],
+        "withAssaulterPolicy": [
+          170,
+          90,
+          -217.263
+        ]
+      }
+    ],
+    "synthetic": {
+      "heights": {
+        "0": true,
+        "79": true,
+        "80": false,
+        "-80": false,
+        "-79": true
+      },
+      "wall": false
+    }
+  },
+  "openms": {
+    "inputs": {
+      "front": {},
+      "rearOnly": {
+        "xs": [
+          -50
+        ]
+      },
+      "left": {
+        "xs": [
+          -50
+        ],
+        "facing": -1
+      },
+      "empty": {
+        "xs": []
+      },
+      "immune": {
+        "immune": true
+      },
+      "visible": {
+        "hidden": false
+      },
+      "wrongWeapon": {
+        "weapon": 47
+      },
+      "restricted": {
+        "fieldLimit": 2
+      },
+      "climbing": {
+        "state": "ladder"
+      },
+      "air": {
+        "state": "air"
+      },
+      "swimming": {
+        "state": "swim"
+      }
+    },
+    "output": {
+      "front": {
+        "kind": "melee",
+        "poses": [
+          "assassination"
+        ],
+        "percent": 600,
+        "lines": [
+          [
+            35,
+            0,
+            660,
+            false
+          ],
+          [
+            35,
+            1,
+            660,
+            false
+          ],
+          [
+            35,
+            2,
+            660,
+            false
+          ]
+        ],
+        "drops": [
+          35,
+          35,
+          35
+        ],
+        "cancel": [
+          "dark-sight",
+          "wind-walk"
+        ],
+        "finalCandidates": 0,
+        "pendingFinal": false,
+        "xAfter": 0,
+        "visuals": [
+          "effect"
+        ],
+        "sounds": [
+          "Use"
+        ]
+      },
+      "rearOnly": {
+        "kind": "melee",
+        "poses": [
+          "assassination"
+        ],
+        "percent": 600,
+        "lines": [],
+        "drops": [],
+        "cancel": [
+          "dark-sight",
+          "wind-walk"
+        ],
+        "finalCandidates": 0,
+        "pendingFinal": false,
+        "xAfter": 0,
+        "visuals": [
+          "effect"
+        ],
+        "sounds": [
+          "Use"
+        ]
+      },
+      "left": {
+        "kind": "melee",
+        "poses": [
+          "assassination"
+        ],
+        "percent": 600,
+        "lines": [
+          [
+            -50,
+            0,
+            660,
+            false
+          ],
+          [
+            -50,
+            1,
+            660,
+            false
+          ],
+          [
+            -50,
+            2,
+            660,
+            false
+          ]
+        ],
+        "drops": [
+          -50,
+          -50,
+          -50
+        ],
+        "cancel": [
+          "dark-sight",
+          "wind-walk"
+        ],
+        "finalCandidates": 0,
+        "pendingFinal": false,
+        "xAfter": 0,
+        "visuals": [
+          "effect"
+        ],
+        "sounds": [
+          "Use"
+        ]
+      },
+      "empty": {
+        "kind": "melee",
+        "poses": [
+          "assassination"
+        ],
+        "percent": 600,
+        "lines": [],
+        "drops": [],
+        "cancel": [
+          "dark-sight",
+          "wind-walk"
+        ],
+        "finalCandidates": 0,
+        "pendingFinal": false,
+        "xAfter": 0,
+        "visuals": [
+          "effect"
+        ],
+        "sounds": [
+          "Use"
+        ]
+      },
+      "immune": {
+        "kind": "melee",
+        "poses": [
+          "assassination"
+        ],
+        "percent": 600,
+        "lines": [
+          [
+            35,
+            0,
+            0,
+            false
+          ],
+          [
+            35,
+            1,
+            0,
+            false
+          ],
+          [
+            35,
+            2,
+            0,
+            false
+          ]
+        ],
+        "drops": [],
+        "cancel": [
+          "dark-sight",
+          "wind-walk"
+        ],
+        "finalCandidates": 0,
+        "pendingFinal": false,
+        "xAfter": 0,
+        "visuals": [
+          "effect"
+        ],
+        "sounds": [
+          "Use"
+        ]
+      },
+      "visible": {
+        "refusal": "Assassinate requires Dark Sight"
+      },
+      "wrongWeapon": {
+        "refusal": "Skill requires its original weapon type"
+      },
+      "restricted": {
+        "refusal": "This skill is forbidden by the field movement restriction"
+      },
+      "climbing": {
+        "refusal": "Cannot attack while climbing"
+      },
+      "air": {
+        "kind": "melee",
+        "poses": [
+          "assassination"
+        ],
+        "percent": 600,
+        "lines": [
+          [
+            35,
+            0,
+            660,
+            false
+          ],
+          [
+            35,
+            1,
+            660,
+            false
+          ],
+          [
+            35,
+            2,
+            660,
+            false
+          ]
+        ],
+        "drops": [
+          35,
+          35,
+          35
+        ],
+        "cancel": [
+          "dark-sight",
+          "wind-walk"
+        ],
+        "finalCandidates": 0,
+        "pendingFinal": false,
+        "xAfter": 0,
+        "visuals": [
+          "effect"
+        ],
+        "sounds": [
+          "Use"
+        ]
+      },
+      "swimming": {
+        "kind": "melee",
+        "poses": [
+          "assassination"
+        ],
+        "percent": 600,
+        "lines": [
+          [
+            35,
+            0,
+            660,
+            false
+          ],
+          [
+            35,
+            1,
+            660,
+            false
+          ],
+          [
+            35,
+            2,
+            660,
+            false
+          ]
+        ],
+        "drops": [
+          35,
+          35,
+          35
+        ],
+        "cancel": [
+          "dark-sight",
+          "wind-walk"
+        ],
+        "finalCandidates": 0,
+        "pendingFinal": false,
+        "xAfter": 0,
+        "visuals": [
+          "effect"
+        ],
+        "sounds": [
+          "Use"
+        ]
+      }
+    }
+  }
+}

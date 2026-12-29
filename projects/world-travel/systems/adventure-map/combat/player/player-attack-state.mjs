@@ -96,7 +96,7 @@ export function planPlayerAttack(state,map,admission,player,targets) {
     return freezeDeep({volley,targets:volley.locks.map(l=>l.key)});
   }
   if (skill.prepare) return undefined;
-  return selectAttack(context,map,admission.skillId,admission.facing,player,targets,admission.bomb?.centers);
+  return selectAttack(context,map,admission.skillId,admission.facing,player,targets,admission.bomb?.centers,admission.originalId);
 }
 
 /** Register a NEW existing activeCast, after M8.1 admission. No independent key/reuse/body gate. */
@@ -173,7 +173,7 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       progress(input.atMs,state.eventSequenceFloor);
       requireMob(map.revision === state.mapRevision, "attack map transaction revision mismatch");
       number(input.eventSequence, state.eventSequenceFloor, Number.MAX_SAFE_INTEGER, true);progress(input.atMs,input.eventSequence);
-      number(input.numberSlots, 0, 8, true); oneOf(input.cancel, [null, "morph-expired", "teleport", "scene-committed", "closed"]);
+      number(input.numberSlots, 0, 8, true); oneOf(input.cancel, [null, "morph-expired", "teleport", "scene-committed", "closed", "no-finisher"]);
     },
     resolve({base,cast,nextCast,age,atMs,definition}){
       const {prepare} = context.content.skills[cast.skillId];
@@ -208,7 +208,10 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       const nextMap = selected.length ? ownMap({ ...map, revision: map.revision + 1, attackRngState: random, mobs: map.mobs }) : map;
       const nextState = ownState({ ...base, mapRevision: nextMap.revision, eventSequenceFloor: sequence,
         cast: freezeDeep(nextCast) }, { ...context, map: nextMap });
-      if (nextCast.nextNodeIndex === schedule.length) {
+      // A third successful cast kills at the opening batch, before an optional stride.
+      const stop = context.content.skills[cast.skillId].finisher &&
+        (!selected.length || (selected[0].mob.skillHitCount === 2 && nextCast.targetSummaries.length));
+      if (stop || nextCast.nextNodeIndex === schedule.length) {
         const finished = finishPlayerAttack(nextState,"stepped",true);
         return result("stepped", finished.state, finished.map, sequence, outcomes, [...reactions, ...finished.reactions], finished.settlements);
       }

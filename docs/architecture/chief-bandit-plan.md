@@ -1,20 +1,29 @@
-# 独行客的技能与操作
+# 侠盗的技能与操作
 
-World Travel（WT）和 Boss Battle（BB）已共用独行客预设。在自由市场按 Start 或 Enter 打开「游戏配置」，在「角色配置」中选择独行客并关闭面板。其他地图保存的职业在返回市场后生效。WT 默认拳手，BB 默认龙骑士。
+World Travel（WT）和 Boss Battle（BB）已共用侠盗预设。在自由市场按 Start 或 Enter 打开「游戏配置」，在「角色配置」中选择侠盗并关闭面板。其他地图保存的职业在返回市场后生效。WT 默认拳手，BB 默认龙骑士。 名称由独行客改为侠盗，存档和内部标识仍用 `chief-bandit`。
 
 | 手柄 / 键盘 | 绑定 | CMS079 技能 | 当前行为 |
 |---|---|---|---|
 | LB / Q | `leftBumper` | 落叶斩 `4211002`，30 级 | 前方有目标且有落脚点才穿越，锁定一怪，单段斩击，有机会眩晕 |
 | RB / E | `rightBumper` | 回旋斩 `4201005`，30 级 | 近身锁定一怪，一次施放结算六段，伤害数字依次出现 |
-| East / X | `east` | 隐身术 `4001003`，20 级 | 按下隐身，再按解除。最多 200 秒，隐身时禁用 Q 和 E，免怪物碰撞伤害。可使用 V，保留隐身 |
+| East / X | `east` | 隐身术 `4001003`，20 级 · 暗杀 `4221001`，30 级 | 按下隐身，再按现身。暗杀判定框内有可攻击目标时出刀，无目标直接解除 |
 | North / V | `north` | 敛财术 `4211003`，20 级 · 金钱炸弹 `4211006`，30 级 | 未敛财时开启敛财，敛财期间再按则关闭敛财并施放金钱炸弹。长按不连发 |
 | South / Z | 复用跳跃键 | 二段跳 `4111006`，20 级 | 在陆地起跳后松开，空中再按一次，朝当前面向跃出。水下仍为上浮 |
+
+## 暗杀
+
+隐身最多 200 秒，免怪物碰撞伤害，期间 Q / E 不可用，按 V 不会解除隐身。只有侠盗再次按下 East / X 主动解除时才检查暗杀条件。保持按键、自然到期、驱散及切换地图都不会触发。隐士仍只切换隐身。
+
+- 以脚点为原点，向前 10–100 px、向上 0–120 px。只检查当前面向的一侧，按各游戏的近战规则选一只受击框相交的怪物。角色不会为了寻找目标转身。
+- 先现身，起手锁定原目标。首批三击，收招时原目标仍可攻击且仍在框内、有合法落点，才向前穿出 100 px 追加一击。目标离开、死亡、换代、失去支撑或游泳时不追加。不会改打另一只怪，也不会因首批全 MISS 直接放弃收招。
+- 主动作共 1592 ms，追加动作 366 ms。首批在 692 ms 结算，三行数字间隔 240、80 ms。收招时播放第二段音效和特效，1672 ms 结算末击。按 20 ms 模拟步推进。世界旅行整套至多累计一次有效攻击，Boss 战分两批按各行合计扣血。
+- 暗杀沿用两个产品的伤害抽值和免疫规则。079 蓄力分档、末击必杀的具体倍率仍待实测，本次没有叠加 `damage=600`、120% 或暴击乘区。[原版考证和项目决策](chief-bandit-assassinate-research.md)分别列出证据和取舍。
 
 [MSC 掉落、拾取与独行客双技能考证任务](msc-drops-research-task.md)已完成[通用掉落与拾取](msc-drops-research.md)和 [North／V 敛财术与金钱炸弹](msc-meso-skills-research.md)两阶段考证。
 
 ## 二段跳
 
-两款游戏都把二段跳作为独行客的移动能力，保留四个技能位。只有从地面正常起跳才获得一次空中跳跃机会。上升和下落时都能发动，第二次按键时可同时转身。长按不会自动发动。落地、抓住梯绳或换图后需重新起跳。走出平台、下跳和单独受击腾空都不会获得这次机会。施法动作、封印和眩晕期间不能发动。水下沿用游泳逻辑，按住跳跃每 300 ms 上浮一次。
+两款游戏都把二段跳作为侠盗的移动能力，保留四个技能位。只有从地面正常起跳才获得一次空中跳跃机会。上升和下落时都能发动，第二次按键时可同时转身。长按不会自动发动。落地、抓住梯绳或换图后需重新起跳。走出平台、下跳和单独受击腾空都不会获得这次机会。施法动作、封印和眩晕期间不能发动。水下沿用游泳逻辑，按住跳跃每 300 ms 上浮一次。
 
 - [062 的技能分支](https://github.com/colemancda/MapleStory-v62-Decomp/blob/e7e4ca75337fbb9581127614f7de8b6bfa83e4be/src/lifted/msmain/chunk_001ef.c#L272-L454)与 [OpenMS 的冲量公式](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-world-controller.js#L328-L345)一致。20 级请求水平速度 ±550 px/s、竖直速度 −350 px/s。[移动模拟](../../src/simulation/movement/movement-sim.mjs)先合并已有速度，再推进一次 20 ms 的重力与碰撞。按键时机、原有动量及地形会影响落点。
 - 采用 062 的移动技能地图限制 `fieldLimit & 2`。BB 的[飞船甲板](../../projects/boss-battle/systems/boss-map/deck.mjs)与落叶斩一样放开该限制。复用跳跃键、只在陆地启用、允许在主动跳跃的下落阶段发动均为本项目的操作规则。062 的游泳判断本身未直接禁止此技能。
@@ -36,9 +45,19 @@ World Travel（WT）和 Boss Battle（BB）已共用独行客预设。在自由�
 ## 运行时与测试入口
 
 - 两款游戏的回旋斩共用[出字参数](../../src/simulation/skills/skill-timing.mjs)。从首行开始，每隔 120 ms 在上一行起点上方 30 px 处出字，各行独立上浮。每次施放播一次 `Use`。每段正伤害在出字时播一次 `Hit`，与存活目标的命中闪光同步。MISS 占用原段时间但不发声。回旋斩不叠加怪物 `Damage`，击杀时保留一次 `Die`。
-- [资源提取](../../projects/shared/avatar-presets/extract_bandit.py)从项目固定的 CMS079 WZ 构建五项技能。三项攻击在装备装配时按武器速度计算动作和释放时间。隐身术由[独立命令](../../src/simulation/skills/player-skill-set.mjs)切换，不加入攻击结算。
-- WT [起手](../../projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs)和 BB [技能执行](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)在出发点锁敌，共用[落点查询](../../src/simulation/skills/ground-motion.mjs)。BB 仅对飞船甲板解除落叶斩的地图限制，保留封闭船底检查。两款游戏的隐身均保留主动攻击受击判定，同职业同版本换图只带剩余时间。WT 另有驱散处理。
+- [资源提取](../../projects/shared/avatar-presets/extract_bandit.py)从项目固定的 CMS079 WZ 构建七项技能。四项攻击在装备装配时按武器速度计算动作和释放时间。隐身术由[独立命令](../../src/simulation/skills/player-skill-set.mjs)切换，仅侠盗预设在该命令上声明暗杀引用。
+- WT [起手](../../projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs)和 BB [技能执行](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)在出发点锁敌，共用[落点查询](../../src/simulation/skills/ground-motion.mjs)。BB 在飞船甲板允许落叶斩和暗杀收招位移，保留封闭船底检查。两款游戏的隐身均保留主动攻击受击判定，同职业同版本换图只带剩余时间。WT 另有驱散处理。
 - [WT 安装包验证](../../projects/world-travel/scripts/test-hub/verify-form-skills.mjs)检查真实地图的落点、眩晕、六段时间与隐身。[BB 地图测试](../../projects/boss-battle/test/initialization.test.mjs)检查甲板落点、出发残影、重生锁定、受击、换图和发布失败回滚。[键盘与模拟手柄检查](../../projects/shared/avatar-presets/bandit-browser.mjs)由两个产品的 Chromium 测试共用。
+
+## 暗杀的项目验证
+
+- **共用部分**　[绑定测试](../../tests/regression/avatar-skills.test.mjs)拒绝把暗杀给隐士、单独占用另一个键、遗漏收招动作或留下未绑定的定义。[设置测试](../../tests/regression/avatar-settings.test.mjs)核对旧标识和新标签。
+- **世界旅行**　[安装包检查](../../projects/world-travel/scripts/test-hub/verify-form-skills.mjs)用左右镜像、全 MISS、仅末击有效、取消收招和第三次击杀样本测试结算，并用云彩公园Ⅰ的真实地图验证角色、战斗和回滚。[表现测试](../../projects/world-travel/test/avatar-presets.test.mjs)检查收招切帧和两个特效的独立位置。
+- **Boss 战**　[甲板测试](../../projects/boss-battle/test/initialization.test.mjs)检查仅身后有怪、无目标、免疫、换代、离开、游泳、首批全 MISS、扣血、发声和回滚。[双鱼王测试](../../projects/boss-battle/test/pair.test.mjs)在左右两侧不同护盾组合下检查首批和末击。
+- **浏览器实战**　用世界旅行的侠盗从世界地图传送至散步路Ⅱ `200060000`，朝右接近坐标 `(727, −85)` 的目标后再按 X。在相邻两次画面采样中，角色从 `(650.79, −25)` 到 `(750.79, −85)`，始终朝右。收招开始时两条特效同时可见，音频组件记录了同一施放编号的两条播放事件。在三色庭院的通道被碰撞推离时，只观察到首批。以上是本项目的观测，不能用于反推 079 的原版倍率或收招边界。
+
+- **双鱼王实战**　在 Boss 战选择侠盗，从自由市场进入 `230040420`。隐身接近右鱼王，在 `(326.462, 168)` 附近朝右按 X。收招相邻画面中 X 从 327.822 到 427.822，Y 保持 168。右鱼王血条依次为 120,000、110,563、107,644，左鱼王一直为 96,000。两段动作、两条特效和两个播放事件均出现，未产生浏览器报错。这些伤害数值只属于这次抽样。
+- **安装包**　WT 两次组包字节一致，检查覆盖 271 张地图、36,856 种地图组合。BB 复用本次 WT 输入。对两个安装包中 `chief-bandit` 的装备、技能集和预览按 `{equipment,set,menu}` 序列化，SHA-256 均为 `ca698bd96653fcc907ae4a7c268e49fc38e7070dcef3af6ad6b3b66a97b6cedd`。BB 通过正式安装限制，非音频内容超过[临时体积提示线](../../projects/boss-battle/README.md#临时安装体积提示)。
 
 ## 初版三个技能的安装包验证记录
 
@@ -108,7 +127,7 @@ World Travel（WT）和 Boss Battle（BB）已共用独行客预设。在自由�
 | 怎么显示 | 按 [OpenMS 透明度](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/server/src/combat-controller.js#L448-L450)将人物不透明度乘 `128/255`，与受击闪烁、换装淡入分别合成。烟雾四帧都缺 `delay`，只对 `4001003/effect/0..3` 按 [OpenMS 技能读取器](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/tools/skill-data.js#L174-L181)派生每帧 120 ms，总长 480 ms。保留共享内容校验。 |
 | 怎么结束 | 第一次有效按下立即生效，播放一次 Use。再次按 X 手动解除，不重复播放施放声。按 20 ms 模拟步累计 200 秒，暂停不扣时。相同职业及版本过图携带剩余时间，换职业、死亡、驱散或到期即清除。场景烟雾、目标及连发状态不跨图。 |
 
-## 建议实现顺序与验收
+## 初版实现顺序与验收（历史方案）
 
 1. **共享预设和按键。** 在[预设构建入口](../../projects/shared/avatar-presets/loadouts.mjs)增加独行客，复用[法师的分技能等级及轨道装配](../../projects/shared/avatar-presets/mages.mjs)和龙骑士的武器计时。更新[配置面板](../../src/presentation/settings/avatar-settings.mjs)和[五职业断言](../../tests/regression/avatar-settings.test.mjs)。[面板预览](../../src/presentation/settings/loadout-preview.mjs)已跳过空值。[技能绑定](../../src/simulation/skills/player-skill-set.mjs)要求四个字段齐全，支持 `north: null`。给隐身新增独立状态命令，同时更新[公开类型](../../src/simulation/index.d.ts)、[施放准入](../../src/simulation/skills/cast-admission.mjs)和两个产品的绑定入口，避免隐身进入攻击队列。建议在技能集增加独立的 `darkSight` 描述，检查技能 ID、等级、身体动作和时长。绑定时计入已用技能，命令返回 `kind: 'darkSight'`，不占攻击节点。
 2. **先接回旋斩。** WT [prepareVariant](../../projects/world-travel/systems/adventure-map/presentation/combat/form-plan.mjs)目前把未知职业按龙骑士验证，且多行只接受枪连击。为独行客显式声明两项攻击的目标和段数，分开处理状态与攻击轨道。BB [甲板裁剪](../../projects/boss-battle/systems/game-settings/encounters.mjs)和[预算检查](../../projects/boss-battle/scripts/skill-budget.mjs)按预设保证至少六个出字槽，保留[七个出伤、一个受伤的上限](../../projects/boss-battle/scripts/boss-plan.mjs#L217-L222)。覆盖单怪、两怪、连续施放、全 MISS、第三次击杀。

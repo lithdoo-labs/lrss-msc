@@ -1,3 +1,4 @@
+import {ASSASSINATE} from '../../../../../../src/simulation/skills/assassinate.mjs';
 import {SAVAGE_BLOW} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {impactBatch} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {combatGain} from '../../../../../../src/presentation/components/ms-audio/src/spatial-gain.mjs';
@@ -23,7 +24,7 @@ export function collectSounds(cues, sound, runtime, listener, {outgoing, volleys
     // Only the first visible tick of each positive line emits a cue. Numbers outlive lethal reactions.
     for (const {outcome, ageMs} of numbers) {
       if (ageMs !== 0 || (outcome.skillId !== SAVAGE_BLOW.id && !outcome.perLineSound) || outcome.kind !== 'damage' || !(outcome.amount > 0)) continue;
-      if (outcome.perLineSound && (outcome.skillId === '4111005' || outcome.melee)) {
+      if (outcome.perLineSound && (outcome.skillId === ASSASSINATE || outcome.skillId === '4111005' || outcome.melee)) {
         if (runtime.mobs.some(m=>m.instanceId === outcome.targetInstanceId && m.combat.life === 'alive'))
           add(outcome.targetInstanceId,'Damage',outcome.eventId);
         continue;

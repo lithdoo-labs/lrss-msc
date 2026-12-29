@@ -1,3 +1,4 @@
+import {ASSASSINATE} from '../../../../../../src/simulation/skills/assassinate.mjs';
 const business=new WeakMap();
 export const attackBusiness=result=>business.get(result);
 /** Formal attack owner: called once after MapSession.tick and before incoming contact. */
@@ -36,13 +37,15 @@ export function stepPlayerAttackRuntime(session, owner, { presentation, player, 
   const expired = morphExpired ?? (presentation.activeBody.kind === "morph" && presentation.morphRemainingMs !== null && presentation.morphRemainingMs <= 20);
   const changed = owner.bodyKey ? owner.bodyKey !== presentation.activeBody.key : !presentation.summon && !owner.state.companion && presentation.activeBody.kind !== 'morph';
   const cancelled = !owner.dispelledCast && (expired || changed);
+  const cast = owner.state.cast;
+  const noFinish = cast?.skillId === ASSASSINATE && cast.castSerial !== presentation.castSerial;
   let feedback = advanceAttackFeedback(owner.feedback, runtime, atMs);
   if (cancelled) feedback = clearAttackFeedback(feedback);
   const result = session.settleAttack(owner.state, { sceneEpoch: presentation.sceneEpoch,
     mapGeneration: runtime.instanceGeneration, atMs, player: { worldX: player.worldX, worldY: player.worldY },
     ...(player.facing && {castFacing:player.facing}),
     ...(presentation.summon && {summon:{toggle:presentation.summon,support}}),
-    cancel: cancelled ? "morph-expired" : null, eventSequence, numberSlots: attackFeedbackSlots(feedback) },
+    cancel: cancelled ? "morph-expired" : noFinish ? "no-finisher" : null, eventSequence, numberSlots: attackFeedbackSlots(feedback) },
   (draft, outcome, prior = feedback) => commitAttackFeedback(prior, draft, outcome));
   if (result.kind === "stale") throw new Error("formal attack tick is stale");
   const stepped={ owner: { ...(owner.bodyKey && {bodyKey:owner.bodyKey}), state: result.state, feedback: result.feedback ?? feedback,

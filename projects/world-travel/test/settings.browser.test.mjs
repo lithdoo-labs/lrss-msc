@@ -214,6 +214,10 @@ test('installed Travel pauses for Start, equips seven roles only in the market a
       last = index;
       assert.equal((await state()).values.loadout,id);
       assert.equal(await panel.locator('.skill canvas').count(),id==='brawler' ? 8 : 4);
+      if (id==='chief-bandit' || id==='night-lord') {
+        const east = await panel.locator('.skill').last().getAttribute('title');
+        assert.equal(east,id==='chief-bandit' ? 'E · 隐身术 Lv.20 → 暗杀 Lv.30' : 'E · 隐身术 Lv.20');
+      }
       await close();
       await ready(market);
       await action(id==='dragon-knight'?'stand2':'stand1');

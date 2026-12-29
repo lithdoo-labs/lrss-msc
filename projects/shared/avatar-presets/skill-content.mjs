@@ -37,19 +37,15 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
     clip.frames.push({durationMs, width, height, origin: properties.origin, resource: reference(entry, bytes)});
   }
   for (const clip of Object.values(clips)) validateEffectData({clip});
-  for (const [id, {useSound, hitSound}] of Object.entries(evidence.skills)) {
-    if (hitSound) {
-      const hit = await readFile(resolve(root, id, 'Hit.mp3'));
-      assert.equal(sha256(hit), hitSound.sha256, id);
-      const entry = resourceEntry('resource.Sound', 'skill/' + id + '/Hit', 'audio/mpeg', hit);
+  for (const [id, {useSound, useSound2, hitSound}] of Object.entries(evidence.skills)) {
+    for (const [name, tag, sound] of [['Hit','hit',hitSound],['Use','',useSound],['Use2','finish',useSound2]]) {
+      if (name !== 'Use' && !sound) continue;
+      const bytes = await readFile(resolve(root, id, name + '.mp3'));
+      assert.equal(sha256(bytes), sound.sha256, id);
+      const entry = resourceEntry('resource.Sound', 'skill/' + id + '/' + name, 'audio/mpeg', bytes);
       resources.push(entry);
-      sounds['hit' + id] = reference(entry, hit);
+      sounds[tag + id] = reference(entry, bytes);
     }
-    const bytes = await readFile(resolve(root, id, 'Use.mp3'));
-    assert.equal(sha256(bytes), useSound.sha256, id);
-    const entry = resourceEntry('resource.Sound', 'skill/' + id + '/Use', 'audio/mpeg', bytes);
-    resources.push(entry);
-    sounds[id] = reference(entry, bytes);
   }
   for (const [name, meta] of Object.entries(evidence.weaponSounds ?? {})) {
     const bytes = await readFile(resolve(root, name + '.mp3'));

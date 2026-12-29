@@ -1,0 +1,311 @@
+{
+  "parserRevision": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "parserFiles": 23,
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Item.wz": "0c58678973dbcdd12e5d936e03a060ee606f80416722dbb530797a8584a182d3",
+    "Map.wz": "9e0d2a0fcecac2c99ee3cb15b03c41b5617d7d0637b55fb132f0eeed27155f69"
+  },
+  "local": {
+    "motionRows": [
+      "64,0x40,assassination,936",
+      "65,0x41,assassinationS,937"
+    ],
+    "t088Lines653to662Sha256LF": "058bc4d94572fc3b2f6b7748bf01cc63ffc4b00319c1006b77e2eaa3a12613db"
+  },
+  "manuals": {
+    "2290092": {
+      "label": {
+        "name": "[能手册]暗杀",
+        "desc": " 以70%概率提高 #c暗杀#的能手级别到20\\n职业：侠盗\\n条件：技能级别5以上。"
+      },
+      "masterLevel": 20,
+      "success": 70,
+      "reqSkillLevel": 5,
+      "skill": {
+        "0": 4221001
+      }
+    },
+    "2290093": {
+      "label": {
+        "name": "[能手册]暗杀",
+        "desc": " 以50%概率提高 #c暗杀#的能手级别到30\\n职业：侠盗\\n条件：技能级别15以上。"
+      },
+      "masterLevel": 30,
+      "success": 50,
+      "reqSkillLevel": 15,
+      "skill": {
+        "0": 4221001
+      }
+    }
+  },
+  "visuals": {
+    "effect": {
+      "rawMs": 1960,
+      "count": 25,
+      "action": "assassination"
+    },
+    "special": {
+      "rawMs": 600,
+      "count": 10,
+      "action": null
+    }
+  },
+  "sounds": {
+    "Use": {
+      "uol": "../4121001/Use",
+      "sha256": "b83020ad6bd85a5e50cf86978cab75378284e310d76061a26bcd1583be06ea9e",
+      "durationMs": 2001
+    },
+    "Use2": {
+      "uol": "../4121001/Use2",
+      "sha256": "643dc4f965e09244b8687b8f4cf95551b15b28bb193ac5223ed3ac5bcbf73992",
+      "durationMs": 472
+    }
+  },
+  "bookName": {
+    "420": "侠客技能",
+    "421": "独行客技能",
+    "422": "盗之侠客"
+  },
+  "darkSight": {
+    "label": "消耗MP5, 隐身200秒，移动速度不变",
+    "level": {
+      "hs": "h20",
+      "mpCon": 5,
+      "time": 200,
+      "speed": 0,
+      "x": 1
+    }
+  },
+  "skillId": "4221001",
+  "name": "暗杀",
+  "description": "用隐身悄悄地靠近敌人附近后，突然攻击4次敌人的要害.最后一击以一定几率给敌人致命伤.",
+  "fields": [
+    "icon",
+    "iconMouseOver",
+    "iconDisabled",
+    "level",
+    "effect",
+    "special",
+    "action",
+    "skillType",
+    "weapon",
+    "invisible"
+  ],
+  "action": {
+    "0": "assassination"
+  },
+  "weapon": 33,
+  "skillType": 4,
+  "invisible": 1,
+  "level30": {
+    "hs": "h30",
+    "mpCon": 40,
+    "damage": 600,
+    "time": 12,
+    "lt": [
+      -100,
+      -120
+    ],
+    "rb": [
+      -10,
+      0
+    ],
+    "mobCount": 1,
+    "attackCount": 3,
+    "criticalDamage": 250,
+    "prop": 90
+  },
+  "body": {
+    "assassination": [
+      {
+        "action": "stand1",
+        "frame": 0,
+        "delay": -540
+      },
+      {
+        "action": "swingOF",
+        "frame": 0,
+        "delay": -80
+      },
+      {
+        "action": "swingOF",
+        "frame": 1,
+        "delay": -80
+      },
+      {
+        "action": "swingOF",
+        "frame": 2,
+        "delay": 80
+      },
+      {
+        "action": "swingOF",
+        "frame": 3,
+        "delay": 320
+      },
+      {
+        "action": "swingO3",
+        "frame": 0,
+        "delay": 80
+      },
+      {
+        "action": "swingO3",
+        "frame": 1,
+        "delay": 80
+      },
+      {
+        "action": "swingO3",
+        "frame": 2,
+        "delay": 80
+      },
+      {
+        "action": "swingO2",
+        "frame": 0,
+        "delay": 80
+      },
+      {
+        "action": "swingO2",
+        "frame": 1,
+        "delay": 80
+      },
+      {
+        "action": "swingO2",
+        "frame": 2,
+        "delay": 320
+      }
+    ],
+    "assassinationS": [
+      {
+        "action": "stabOF",
+        "frame": 0,
+        "delay": 60
+      },
+      {
+        "action": "stabOF",
+        "frame": 2,
+        "delay": 180
+      },
+      {
+        "action": "stabOF",
+        "frame": 2,
+        "delay": 180
+      }
+    ],
+    "stand1": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "swingOF": [
+      {
+        "face": 1,
+        "delay": 200
+      },
+      {
+        "face": 0,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 100
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ],
+    "swingO3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingO2": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "stabOF": [
+      {
+        "face": 1,
+        "delay": 250
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 300
+      }
+    ]
+  },
+  "dagger": {
+    "id": 1332027,
+    "speed": 4,
+    "sfx": "swordS",
+    "afterImage": "swordOS"
+  },
+  "maps": {
+    "200090010": {
+      "path": "Map/Map2/200090010.img",
+      "swim": 0,
+      "fieldLimit": 401530,
+      "segments": 29
+    },
+    "220080001": {
+      "path": "Map/Map2/220080001.img",
+      "swim": 0,
+      "fieldLimit": 8440,
+      "segments": 26
+    },
+    "230000000": {
+      "path": "Map/Map2/230000000.img",
+      "swim": 1,
+      "fieldLimit": 0,
+      "segments": 240
+    },
+    "230040420": {
+      "path": "Map/Map2/230040420.img",
+      "swim": 0,
+      "fieldLimit": 8312,
+      "segments": 43
+    },
+    "280030000": {
+      "path": "Map/Map2/280030000.img",
+      "swim": 0,
+      "fieldLimit": 74364,
+      "segments": 172
+    }
+  }
+}

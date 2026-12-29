@@ -1,3 +1,4 @@
+import {ASSASSINATE_FINISH,finishDue} from '../../../../src/simulation/skills/assassinate.mjs';
 import {sampleReactor} from '../../../../src/simulation/map/reactor.mjs';
 import {canRepeatCommand, controlDenial, skillOperation} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {MESO_BOMB,pickpocket} from '../../../../src/simulation/skills/meso-skills.mjs';
@@ -23,7 +24,7 @@ import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
 import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
-import {bindBossSkills, initialSkills, dispelPlayer, admitCommand, stepSkills, advanceBossAreas} from './skill/skill-runtime.mjs';
+import {bindBossSkills, initialSkills, dispelPlayer, admitCommand, stepSkills, advanceBossAreas, finishAssassinate} from './skill/skill-runtime.mjs';
 import {projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
 import {stepMovementForMap} from '../../../../src/simulation/movement/movement-step.mjs';
@@ -130,6 +131,10 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const {actions, node} = bodyFor(skills);
     const cast = skills?.activeCast;
     if (cast?.dispelled) action = actionFor(movement,bodyFor(skills).locomotion);
+    else if (cast?.body.offsetMs && elapsedMs >= cast.body.offsetMs) {
+      action = cast.skill.finisher.action;
+      elapsedMs -= cast.body.offsetMs;
+    }
     else ({action, elapsedMs} = castPose(action, elapsedMs, cast?.body.prepare));
     const bodyAttrs = {action, facing: cast?.facing ?? movement.facing, ...presentationTimingAttrs(actions[action], elapsedMs)};
     if (skills?.form) bodyAttrs.opacity = String(Math.round(255 * (1 - skills.fadeMs / 500)));
@@ -227,10 +232,11 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           }
           // Travel turns before processing North. Here admission precedes movement,
           // so capture this tick's turn for both the item selection and the cast.
-          const aim = (sequence || command.skillId === MESO_BOMB || command.definition?.throwing) && intent.facing
+          const aim = ((sequence && !command.revealAttack) || command.skillId === MESO_BOMB || command.definition?.throwing) && intent.facing
             ? {...movement,facing:intent.facing} : movement;
+          const targets = fighting ? receivers(boss,field.boss) : combat;
           const next = admitCommand(skills, command, aim, {field, canCast: policy.canCast,drops,tickStart,
-            receivers: fighting ? receivers(boss, field.boss).receivers : combat?.receivers});
+            receivers:targets?.receivers, canAttach:targets?.canAttach});
           if (next === skills) continue;
           const toggle = command.kind === 'darkSight' || command.skillId === MESO_BOMB;
           if (toggle) repeatButton = null;
@@ -270,6 +276,15 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (casting?.skill.id === '5121007' && casting.elapsedMs < 750 && casting.elapsedMs + 20 >= 750) {
         const stride = casting.facing === 'left' ? -14 : 14;
         movement = advanceOnGround(movement, field.footholdCollisionPlan.segments, stride, 14) ?? movement;
+      }
+      if (finishDue(casting,casting?.skill.finisher,20)) {
+        const finish = finishAssassinate(skills,movement,field,fighting ? receivers(boss,field.boss) : combat);
+        if (finish) {
+          previous = movement = finish.landing;
+          relocated = true;
+          skills = finish.skills;
+          sounds.push(skillSound(field,skills,ASSASSINATE_FINISH));
+        }
       }
       const recovery = recoverFall(movement);
       if (recovery) {
@@ -357,6 +372,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       }
       if (casting) {
         action = skills.activeCast?.dispelled ? actionFor(movement,body.locomotion)
+          : skills.activeCast?.body.offsetMs ? skills.activeCast.skill.finisher.action
           : skills.activeCast?.skill.action ?? actionFor(movement, body.locomotion);
         elapsedMs = skills.activeCast?.dispelled ? elapsedMs+20 : skills.activeCast?.elapsedMs ?? skills.remainder;
         continue;

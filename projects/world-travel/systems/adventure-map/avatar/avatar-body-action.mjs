@@ -180,6 +180,12 @@ export function admitSkill(state, request) {
   if (command?.kind === 'attack' && state.darkSightMs > 0) return reject('hidden');
   if (command?.kind === 'darkSight') {
     if (climbing) return reject('climb');
+    if (state.darkSightMs > 0 && command.revealAttack && request.selectReveal) {
+      const attack = {accepted:true, kind:'attack', skillId:command.revealAttack.id,
+        facing:request.facing, attackSpeed:PRESENTATION_ATTACK_SPEED};
+      const selection = request.selectReveal(attack);
+      if (selection?.targets.length) return {...attack, revealSelection:selection};
+    }
     return Object.freeze({accepted:true,kind:state.darkSightMs > 0 ? 'reveal' : 'darkSight',skillId,facing:request.facing});
   }
   if (command?.kind === 'shadowPartner') {
@@ -212,6 +218,7 @@ export function admitSkill(state, request) {
 
 export function applyAdmission(state, admission, plan, context = {}, changed, started) {
   if (!admission.accepted) return state;
+  if (admission.revealSelection) state.darkSightMs = 0;
   if (admission.skillId === MESO_BOMB) state.pickpocketMs = 0;
   if (admission.kind === 'reveal') {
     state.darkSightMs = 0;

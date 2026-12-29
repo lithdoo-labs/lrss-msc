@@ -12,6 +12,10 @@ import {decodeEntry} from '../scripts/test-hub/field-codec.mjs';
 import {loadFormPlan, loadTravelLoadouts} from '../systems/adventure-map/presentation/combat/form-plan.mjs';
 import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction} from '../systems/adventure-map/avatar/avatar-body-action.mjs';
 import {createSettings, settings} from '../systems/game-settings/settings.mjs';
+import {finishBody} from '../../../src/simulation/skills/assassinate.mjs';
+import {avatarExecutionWrites} from '../systems/adventure-map/avatar/avatar-execution-writes.mjs';
+import {createPresentationState,applyAdmission as present,advancePresentation,presentationPhase}
+  from '../systems/adventure-map/presentation/combat/skill-presentation.mjs';
 
 const sourceReport = resolve(sourceRoot, '.work/source-build/out/source-build.json');
 const {payload, source} = await readProductInput({sourceRoot, sourceReport});
@@ -171,6 +175,8 @@ test('Travel installs the claw and star clips with shared mobility and Shadow Pa
   assert.deepEqual(plan.shadowPartner.poses.darksight,[plan.shadowPartner.poses.alert[0]]);
   assert.deepEqual(plan.flashJump,roles['chief-bandit'].plan.flashJump);
   assert.deepEqual(plan.darkSight,roles['chief-bandit'].plan.darkSight);
+  assert.equal(plan.revealAttackId,undefined);
+  assert.equal(plan.specs['4221001'],undefined);
   assert.deepEqual(plan.attacks['4121007'].effects.ball.clip.frames.map(f=>f.durationMs),[30,30]);
   assert.equal(plan.attacks['4111005'].effects.ball.clip.rotatePeriod,400);
   assert.deepEqual(plan.attacks['4121007'].nodeTimesMs,[393]);
@@ -184,7 +190,14 @@ test('Travel blocks hidden dagger attacks but still casts Meso Explosion without
   assert.deepEqual(menu,preview['chief-bandit']);
   assert.equal(menu.parts.weapon,1332027);
   assert.deepEqual(menu.forms.normal.bindings,{leftBumper:'4211002',rightBumper:'4201005',north:'4211006',east:'4001003'});
-  assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,20,20,30,30,30]);
+  assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,20,20,30,30,30,30]);
+  assert.equal(menu.skills['4221001'].name,'暗杀');
+  assert.equal(plan.revealAttackId,'4221001');
+  assert.deepEqual(plan.attacks['4221001'].nodeTimesMs,[692,1672]);
+  assert.deepEqual(plan.attacks['4221001'].nodeLines,[3,1]);
+  assert.deepEqual(plan.attacks['4221001'].finisher,
+    {action:'assassinationS',atMs:1592,durationMs:366,distance:100,effectEndMs:600});
+  assert.equal(plan.effects['finish4221001'].clip.frames.length,10);
   assert.deepEqual(plan.flashJump,{id:'4111006',rank:20,effectEndMs:600});
   assert.equal(menu.skills['4111006'].name,'二段跳');
   assert.deepEqual(plan.effects['4111006'].clip.frames.map(f=>f.durationMs), [120,120,120,120,120]);
@@ -221,6 +234,36 @@ test('Travel blocks hidden dagger attacks but still casts Meso Explosion without
   applyAdmission(body,press('east'),plan);
   assert.equal(body.darkSightMs,0);
   assert.equal(press('rightBumper').accepted,true);
+  assert.equal(body.activeCast,null);
+  applyAdmission(body,press('east'),plan);
+  advanceBodyAction(body,{deltaMs:200000});
+  assert.equal(body.darkSightMs,0);
+  assert.equal(body.activeCast,null);
+});
+
+test('Travel keeps the Assassinate swing at the origin and starts the second pose at the landing', async () => {
+  const {plan} = (await installedRoles())['chief-bandit'];
+  const state = createPresentationState(1);
+  const player = {worldX:5,worldY:10};
+  const context = {plan,locomotion:'stand',facing:'left',player};
+  state.darkSightMs=1000;
+  const request = admitSkill(state,{...context,button:'east',selectReveal:()=>({targets:['original']})});
+  present(state,request,plan,context);
+  advancePresentation(state,{deltaMs:1580,player});
+  const finish = plan.attacks['4221001'].finisher;
+  state.activeCast.body = {...finishBody(state.activeCast.body,finish),
+    action:finish.action,clip:plan.actions[finish.action]};
+  const landing = {worldX:-95,worldY:10,facing:'left'};
+  avatarExecutionWrites(state,plan).advance(player,landing,finish);
+  const phase = presentationPhase(state,context);
+  assert.deepEqual([phase.action,phase.elapsedMs,phase.facing],['assassinationS',8,'left']);
+  assert.deepEqual(phase.effects.map(e=>[e.skillId,e.origin.worldX,e.elapsedMs]),
+    [['4221001',5,1600],['finish4221001',-95,8]]);
+  advancePresentation(state,{deltaMs:360,player:landing});
+  assert.equal(state.activeCast,null);
+  assert.deepEqual(state.effects.map(e=>e.skillId),['finish4221001']);
+  advancePresentation(state,{deltaMs:240,player:landing});
+  assert.equal(state.effects.length,0);
 });
 
 test('Travel applies the installed dragon bindings, field restrictions and self-stun deadline', async () => {

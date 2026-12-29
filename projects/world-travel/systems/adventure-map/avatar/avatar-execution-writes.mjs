@@ -1,3 +1,4 @@
+import {ASSASSINATE_FINISH} from '../../../../../src/simulation/skills/assassinate.mjs';
 import { BUSINESS_TICK_MS } from '../../../../../src/simulation/movement/movement-sim.mjs';
 import { advancePresentation, movementEffect, tickMorph, endMorph } from '../presentation/combat/skill-presentation.mjs';
 import { projectAvatarLocomotionAttrs } from './avatar-locomotion.mjs';
@@ -11,7 +12,13 @@ export function avatarBodyContext(field) {
 export function avatarExecutionWrites(presentation,plan) {
   const bodyInput=field=>({plan,...avatarBodyContext(field)});
   return {
-    advance(previous,current) {
+    advance(previous,current,finish) {
+      if (finish) {
+        const {worldX,worldY,facing} = current;
+        const effect = movementEffect(presentation,plan,{id:ASSASSINATE_FINISH,origin:{worldX,worldY},facing});
+        effect.elapsedMs = presentation.activeCast.elapsedMs - finish.atMs;
+        presentation.effects.push(effect);
+      }
       if (current.flashJump) presentation.effects.push(movementEffect(presentation,plan,current.flashJump));
       const climbing=current.mode==='climb'&&presentation.activeCast==null;
       return advancePresentation(presentation,{player:current,deltaMs:BUSINESS_TICK_MS,climbing,

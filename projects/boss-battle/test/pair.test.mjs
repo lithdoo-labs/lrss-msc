@@ -353,7 +353,11 @@ for (const left of [140,141]) for (const right of [140,141]) {
     occupy(state,plan,1);
     const [r,l,eye]=state.mobs;
     const roster=receivers(state,{...plan,damage:{min:3000,max:3000}});
-    for(const [id,lines,block] of [['4211006',6,140],['2211003',1,141]]) {
+    for (const mob of [r,l,eye]) {
+      const receiver = roster.receivers.find(t=>t.key===mob.key);
+      assert.equal(roster.canAttach(receiver,'4221001'),mob.immunity?.id!==140);
+    }
+    for(const [id,lines,block] of [['4211006',6,140],['4221001',3,140],['4221001',1,140],['2211003',1,141]]) {
       for (const order of [[r,l,eye],[eye,l,r]]) {
         const locks=order.map(({key,spawnedAt})=>({key,spawnedAt,mask:63}));
         const result=resolveTargets({id,lines},roster.receivers,roster.evaluate,locks);

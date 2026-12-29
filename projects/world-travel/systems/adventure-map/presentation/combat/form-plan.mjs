@@ -1,4 +1,5 @@
 import {PARTNER_LAYER} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
+import {ASSASSINATE, ASSASSINATE_FINISH, FINISH_ACTION} from '../../../../../../src/simulation/skills/assassinate.mjs';
 import {effectCopies,impactMetadata} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {skillTracks} from '../../../../../../src/simulation/skills/skill-particles.mjs';
 import {canonicalJson} from '../../../../../../src/content/identity/canonical-json.mjs';
@@ -141,6 +142,12 @@ function prepareVariant(preset, preview, base, attacks) {
       effects[PARTNER_LAYER] = effect(set.tracks.find(t=>t.id===PARTNER_LAYER).clip.frames);
     }
     const buff = set.pickpocket;
+    if (set.revealAttackId) {
+      requireMob(set.id === 'chief-bandit' && set.revealAttackId === ASSASSINATE, 'invalid reveal skill');
+      limits[ASSASSINATE] = 1;
+      const finish = set.tracks.find(t=>t.id===ASSASSINATE_FINISH);
+      effects[ASSASSINATE_FINISH] = effect(finish.clip.frames);
+    }
     if (buff) {
       limits[set.buttons.north] = 6;
       effects[buff.id] = effect(set.tracks.find(t=>t.id===buff.id).clip.frames);
@@ -155,8 +162,15 @@ function prepareVariant(preset, preview, base, attacks) {
     const length = name => actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
     if (prepare) requireMob(length(prepare.action) === prepare.durationMs, 'invalid preparation ' + id);
     const duration = length(action) + (prepare?.durationMs ?? 0);
-    requireMob(duration === body.durationMs && nodes.length === 1 && nodes[0].operation === (summon ? 'summon' : 'release') &&
-      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (id === '4121007' || id === '1311001' ? 3 : id === '4201005' ? 6 : id==='4211006' ? 5 : 1),
+    const finisher = id === ASSASSINATE && set.definitions[id].finisher;
+    if (id === ASSASSINATE) {
+      requireMob(finisher?.action === FINISH_ACTION && length(finisher.action) === finisher.durationMs &&
+        finisher.atMs === duration && finisher.effectEndMs === effects[ASSASSINATE_FINISH].durationMs &&
+        nodes[0].lines === 3 && nodes[1]?.lines === 1 && nodes[1].operation === 'release' &&
+        nodes[1].atMs >= duration && nodes[1].atMs < duration + finisher.durationMs, 'invalid assassination follow-up');
+    }
+    requireMob(duration === body.durationMs && nodes.length === (finisher ? 2 : 1) && nodes[0].operation === (summon ? 'summon' : 'release') &&
+      nodes[0].atMs < duration && level.mobCount === maxTargets && lines === (finisher || id === '4121007' || id === '1311001' ? 3 : id === '4201005' ? 6 : id==='4211006' ? 5 : 1),
       'invalid preset skill ' + id);
     const tracks = [], impacts = {};
     skillTracks(set).forEach((track,i) => {
@@ -180,15 +194,17 @@ function prepareVariant(preset, preview, base, attacks) {
       impacts['summon/'+name]?.durationMs === summon.durations[name]) : tracks.length, 'missing preset effects');
     if (impacts.hit && !zone) hitCapacity += maxTargets * (throwing ? 4*lines : 1) * effectCopies(impacts.hit.durationMs, duration);
     effects[id] = {tracks, durationMs:summon ? duration : Math.max(...tracks.map(t => t.durationMs))};
-    const times = [nodes[0].atMs];
+    const times = nodes.map(node=>node.atMs);
     specs[id] = {action, ...(prepare && {prepare}), nodes:times, form:'normal', extraReuseMs:0,
       groundOnly:id === '4211002' || id === '1311006' || id === '1321003', selfStunMs:id === '1311006' ? level.y * 1000 : 0};
     attacks[id] = {action, ...(prepare && {prepare}), nodeTimesMs:times, lines, maxTargets, level:rank, body:'avatar',
+      ...(finisher && {finisher, nodeLines:nodes.map(node=>node.lines)}),
       ...(throwing && {throwing}), ...(stun && {stun, assaultRange:Math.abs(area.lt[0])}),
       sourceFacing:'left', range:contactRectFromPoints(area.lt, area.ray ? [area.rb[0],area.rb[1]+1] : area.rb),
       ...(summon && {summon}), ...(zone && {zone}), ...(poison && {poison}), ...(projectile && {projectile}), ...(freezeMs && {freezeMs}), ...(area.ray && {ray:true}), effects:impacts};
   }
   const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, darkSight:set.darkSight, transformEffects:{},
+    ...(set.revealAttackId && {revealAttackId:set.revealAttackId, presetId:set.id}),
     shadowPartner:set.shadowPartner, pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
     forms:{normal:{bindings:set.buttons, actions}}, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};

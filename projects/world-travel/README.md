@@ -20,7 +20,9 @@
 
 拳手从 [skills.json](content/skills.json) 读取三种形态的技能，修改后需要重新构建。South（键盘 Z）固定跳跃，West（键盘 C）手动拾取附近一件物品。标准手柄使用 LB、RB 肩键攻击，LT、RT 和键盘左 Shift、左 Ctrl 预留。
 
-[独行客](../../docs/architecture/chief-bandit-plan.md)用 North（键盘 V）开启敛财术，落叶斩和回旋斩命中时逐段判定掉落。等财物落地，面向它们再按 V 即可关闭敛财并引爆。普通击杀不额外掉落。也可在仓库根目录用 `npm run preview:drops` 进入[自由市场掉落测试场景](../../docs/architecture/msc-field-drops.md)。
+[侠盗](../../docs/architecture/chief-bandit-plan.md)用 North（键盘 V）开启敛财术，落叶斩和回旋斩命中时逐段判定掉落。等财物落地，面向它们再按 V 即可关闭敛财并引爆。普通击杀不额外掉落。也可在仓库根目录用 `npm run preview:drops` 进入[自由市场掉落测试场景](../../docs/architecture/msc-field-drops.md)。
+
+侠盗按 East（键盘 X）隐身，再按一次现身。现身时，当前面向的[暗杀判定框](../../docs/architecture/chief-bandit-plan.md#暗杀)内有可攻击的怪物就对一只施放暗杀，框内无目标就直接解除。隐士仍只切换隐身。
 
 | 当前形态 | East / X | North / V | LB / Q | RB / E |
 |---|---|---|---|---|

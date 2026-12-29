@@ -44,7 +44,7 @@ export function projectileReceiver({mob,worldX,worldY,bounds}) {
   return {key:mob.instanceId,worldX,worldY,body:bounds};
 }
 
-export function selectAttack(context,map,skillId,facing,player,targets,centers) {
+export function selectAttack(context,map,skillId,facing,player,targets,centers,originalId) {
   const {worldX,worldY} = player;
   if (skillId === MESO_BOMB) {
     const locks = centers?.length
@@ -66,6 +66,7 @@ export function selectAttack(context,map,skillId,facing,player,targets,centers) 
   const distance = v => skill.ray ? rayDistance(worldX,range.top,facing,range.right-range.left,[v.bounds]) : wave ? direction * (Math.max(range.left,v.bounds.left) + Math.min(range.right,v.bounds.right))/2
     : Math.abs(v.worldX-worldX);
   const selected = [...targetViews(context,map,targets).values()]
+    .filter(v => originalId === undefined || v.mob.instanceId === originalId)
     .filter(v => v.eligible && (skill.ray ? Number.isFinite(distance(v)) : contactRectsIntersect(range,v.bounds)))
     .sort((a,b) => distance(a)-distance(b) || a.placement.sourceOrder-b.placement.sourceOrder)
     .slice(0,skill.maxTargets);
@@ -111,9 +112,9 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
     const selected = nextCast.selection.targets.filter((_,rank)=>!wave || waveDeadlines[rank] === deadline)
       .map(id => views.get(id)).filter(eligible);
     if (!forms) requireMob(input.numberSlots >= selected.length, "attack number capacity exceeded");
-    const lines = cast.selection?.throwLines ?? skill.lines ?? 1;
+    const lines = skill.nodeLines?.[cast.nextNodeIndex] ?? cast.selection?.throwLines ?? skill.lines ?? 1;
     const bomb = cast.skillId === MESO_BOMB;
-    const lineStep = skill.throwing ? THROW_LINE_PX : bomb || cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
+    const lineStep = skill.throwing ? THROW_LINE_PX : bomb || skill.finisher || cast.skillId === SAVAGE_BLOW.id ? SAVAGE_BLOW.lineStepPx : 15;
     requireMob(input.eventSequence <= Number.MAX_SAFE_INTEGER - selected.length * lines, "attack event sequence exhausted");
     requireMob(selected.length === 0 || map.revision < Number.MAX_SAFE_INTEGER, "attack map revision exhausted");
     let random = map.attackRngState, sequence = input.eventSequence;
@@ -143,6 +144,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
           numberAnchor: { worldX: (view.bounds.left + view.bounds.right) / 2,
             worldY: view.bounds.top - 15 - lineStep * line - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
           ...(bomb && line===0 && {raw}),
+          ...(skill.finisher && {perLineSound:true}),
           ...(impact && {throwPoint:point,perLineSound:lines>1,partnerLine,melee:cast.selection.melee}),
           ...(baseCount===3 && amount>0 && {hitAnchor:throwAnchor(point,view.worldX,view.worldY,view.bounds)}),
           ...((cast.skillId==='4211002' || cast.skillId===SAVAGE_BLOW.id) && {dropSource:{x:view.worldX,y:view.worldY}}),

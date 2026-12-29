@@ -1,3 +1,4 @@
+import {ASSASSINATE_FINISH,finishBody,finishLanding} from '../../../../../src/simulation/skills/assassinate.mjs';
 import {startPartner, stepPartner, endPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {controlDenial, magicStartDenied} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,bombTargets,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -25,7 +26,8 @@ export function bindBossSkills(set, bodyFor) {
   const actionsByForm = Object.fromEntries(Object.keys(forms).map(form =>
     [form, Object.keys(bodyFor({form}).actions)]));
   const {version, id, revision} = set;
-  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport, darkSight:set.darkSight, shadowPartner:set.shadowPartner},
+  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport, darkSight:set.darkSight,
+    revealAttackId:set.revealAttackId, shadowPartner:set.shadowPartner},
     {buttons: ['east', 'north', 'leftBumper', 'rightBumper'], actionsByForm});
 }
 
@@ -74,7 +76,7 @@ function changeBody(state, form, movement) {
     activeCast: null, effects: [{id, facing: movement.facing, elapsedMs: 0, endMs: 700}]};
 }
 
-export function admitCommand(state, command, movement, {field, receivers, canCast, drops, tickStart}) {
+export function admitCommand(state, command, movement, {field, receivers, canAttach, canCast, drops, tickStart}) {
   if (state.activeCast || movement.mode === 'climb') return state;
   if (controlDenial(command, canCast)) return state;
   const meso = command.skillId === MESO_BOMB;
@@ -88,7 +90,14 @@ export function admitCommand(state, command, movement, {field, receivers, canCas
     return bomb ? {...next,reserved:bomb.field} : next;
   }
   if (meso || command.kind === 'darkSight' || command.kind === 'shadowPartner') {
-    if (command.kind === 'darkSight' && state.darkSightMs > 0) return {...state,darkSightMs:0};
+    if (command.kind === 'darkSight' && state.darkSightMs > 0) {
+      const visible = {...state,darkSightMs:0};
+      const skill = command.revealAttack;
+      if (!skill || !receivers?.length) return visible;
+      // A pure immunity query must not consume the darkness or damage rolls.
+      const candidates = canAttach ? receivers.filter(t=>canAttach(t,skill.id)) : receivers;
+      return admitSkill(visible,skill,movement,0,candidates);
+    }
     const skill = meso ? field.skillSet.pickpocket : field.skillSet[command.kind];
     const serial = state.serial + 1, facing = movement.facing;
     const activeCast = {skill, elapsedMs:0, body:skill.body, facing};
@@ -155,7 +164,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   if (skill.projectile?.mode === 'locked') {
     activeCast.projectileLock = lockProjectile(skill.projectile,activeCast.origin,facing,activeCast.locked?.[0],receivers);
   }
-  if ((skill.id === '5121007' || skill.id === '4211002') && !activeCast.locked?.length) return state;
+  if ((skill.id === '5121007' || skill.id === '4211002' || skill.finisher) && !activeCast.locked?.length) return state;
   if (skill.form) state = {...state, reuse: {...state.reuse, [skill.id]: skill.body.durationMs + skill.extraReuseMs}};
   return {...state, serial, activeCast, selfStunMs: skill.id === '1311006' ? skill.level.y * 1000 : 0,
     effects: skill.summon ? state.effects : [...state.effects, {id: skill.id, facing, elapsedMs: 0, ...(prepare && {prepare}), endMs: skill.effectEndMs,
@@ -174,7 +183,26 @@ function release(cast, movement, serial, epoch, tickStart) {
     ...(cast.skill.offsets && {punch: cast.skill.offsets[nodeIndex] * (left ? -1 : 1)}),
     atMs: tickStart + nodes[nodeIndex].atMs - cast.elapsedMs,
     rect: {left: x + (left ? l : -r), right: x + (left ? r : -l), top: y + t, bottom: y + b},
-    ...(level.damage !== undefined && {damagePercent:level.damage}), ...(area.ray && {ray:true}), maxTargets: level.mobCount, lines: level.attackCount ?? 1};
+    ...(level.damage !== undefined && {damagePercent:level.damage}), ...(area.ray && {ray:true}), maxTargets: level.mobCount,
+    lines: nodes[nodeIndex].lines ?? level.attackCount ?? 1};
+}
+
+// Recheck only the original life at the pre-stride position. The ordinary lock
+// remains authoritative for damage after crossing through the target.
+export function finishAssassinate(state, movement, field, targets) {
+  const cast = state.activeCast, finish = cast.skill.finisher;
+  if (!cast.openingSelected) return null;
+  const lock = cast.locked[0];
+  const original = targets?.receivers?.find(t=>t.key === lock.key && t.spawnedAt === lock.spawnedAt);
+  if (!original || targets.canAttach?.(original,cast.skill.id) === false) return null;
+  const request = release(cast,movement,state.serial,field.sceneEpoch,movement.simulationTimeMs);
+  const landing = finishLanding(movement,field,cast.facing,finish,lockTargets(request,[original]).length,
+    skillLimit(field,cast.skill.id));
+  if (!landing || sealedWell(field,landing.contact.footholdId)) return null;
+  const effect = {id:ASSASSINATE_FINISH,serial:state.serial,facing:cast.facing,castOrigin:{worldX:landing.worldX,worldY:landing.worldY},
+    elapsedMs:cast.elapsedMs-finish.atMs,endMs:finish.effectEndMs};
+  return {landing,skills:{...state,activeCast:{...cast,body:finishBody(cast.body,finish)},
+    effects:[...state.effects,effect]}};
 }
 
 // One release describes an attack request, never a fabricated hit or damage result.
@@ -262,6 +290,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     if (targetsAt) for (const t of targets) t.targetIndex = cast.locked.findIndex(item => item.key === t.key);
     const result = {...request,targets};
     const committed = combat?.submit ? combat.submit(result) : result;
+    if (cast.skill.finisher && cast.nodeIndex === 0) cast.openingSelected = committed.targets.length > 0;
     requests.push(committed);
     if (request.id === '1321003' && committed.targets.some(t => t.hit)) {
       state = {...state, rush: startRush(request), rushReadyMs: request.atMs + 1770};

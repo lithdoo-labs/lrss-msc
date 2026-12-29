@@ -1,0 +1,55 @@
+speed,event,atMs,tick20Ms
+4,first.start + effect + Use,0,0
+4,assassination/0 stand1/0,0,0
+4,assassination/1 swingOF/0,472,480
+4,assassination/2 swingOF/1,542,560
+4,assassination/3 swingOF/2,612,620
+4,first.releaseCandidate,612,620
+4,assassination/4 swingOF/3,682,700
+4,first.line1,692,700
+4,first.line2,932,940
+4,assassination/5 swingO3/0,962,980
+4,first.line3,1012,1020
+4,assassination/6 swingO3/1,1032,1040
+4,assassination/7 swingO3/2,1102,1120
+4,assassination/8 swingO2/0,1172,1180
+4,assassination/9 swingO2/1,1242,1260
+4,assassination/10 swingO2/2,1312,1320
+4,first.end + optional landing + special + Use2,1592,1600
+4,assassinationS/0 stabOF/0,1592,1600
+4,follow.releaseCandidate,1592,1600
+4,assassinationS/1 stabOF/2,1644,1660
+4,follow.line4,1672,1680
+4,assassinationS/2 stabOF/2,1801,1820
+4,follow.bodyEnd,1958,1960
+4,effect.end,1960,1960
+4,Use.nominalEnd,2001,2020
+4,Use2.nominalEnd,2064,2080
+4,special.end,2192,2200
+6,first.start + effect + Use,0,0
+6,assassination/0 stand1/0,0,0
+6,assassination/1 swingOF/0,540,540
+6,assassination/2 swingOF/1,620,620
+6,assassination/3 swingOF/2,700,700
+6,first.releaseCandidate,700,700
+6,assassination/4 swingOF/3,780,780
+6,first.line1,780,780
+6,first.line2,1020,1020
+6,assassination/5 swingO3/0,1100,1100
+6,first.line3,1100,1100
+6,assassination/6 swingO3/1,1180,1180
+6,assassination/7 swingO3/2,1260,1260
+6,assassination/8 swingO2/0,1340,1340
+6,assassination/9 swingO2/1,1420,1420
+6,assassination/10 swingO2/2,1500,1500
+6,first.end + optional landing + special + Use2,1820,1820
+6,assassinationS/0 stabOF/0,1820,1820
+6,follow.releaseCandidate,1820,1820
+6,assassinationS/1 stabOF/2,1880,1880
+6,follow.line4,1900,1900
+6,effect.end,1960,1960
+6,Use.nominalEnd,2001,2020
+6,assassinationS/2 stabOF/2,2060,2060
+6,follow.bodyEnd,2240,2240
+6,Use2.nominalEnd,2292,2300
+6,special.end,2420,2420

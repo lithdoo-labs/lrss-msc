@@ -1,5 +1,6 @@
 /** Bounded business feedback. No DOM, ready callbacks, wall clock or random draws. */
 import {throwAnchor} from '../../../../../../src/simulation/skills/throwing.mjs';
+import {assassinateLineDelay} from '../../../../../../src/simulation/skills/assassinate.mjs';
 import {SAVAGE_BLOW, THROW_INTERVAL_MS} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
@@ -94,7 +95,8 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, sett
     layoutDamageNumber(outcome, state.contentPlan.glyphs); // Validate frozen layout/identity before any record is installed.
     validateContactPoint(outcome.numberAnchor);
     const savage = outcome.skillId === SAVAGE_BLOW.id;
-    const ageMs = outcome.throwPoint ? -THROW_INTERVAL_MS * count : (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
+    const ageMs = skill.finisher && count ? -assassinateLineDelay(count)
+      : outcome.throwPoint ? -THROW_INTERVAL_MS * count : (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
     const follow = outcome.perLineSound && count && mob.combat.life === 'alive' && mobPosition(runtime.plan,mob);
     numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs,
       ...(follow && {follow:{worldX:follow.worldX,worldY:follow.worldY}}) });

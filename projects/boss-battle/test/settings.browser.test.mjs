@@ -178,9 +178,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await arrow.click();
     await selected('隐士');
     await preview('stand1', ['三连环光击破', '多重飞镖', '影分身', '隐身术'], 'night-lord-mobile.png');
+    assert.equal(await panel.locator('.skill').last().getAttribute('title'),'E · 隐身术 Lv.20');
     await arrow.click();
-    await selected('独行客');
+    await selected('侠盗');
     await preview('stand1', ['落叶斩', '回旋斩', '敛财术', '隐身术'], 'bandit-mobile.png');
+    assert.equal(await panel.locator('.skill').last().getAttribute('title'),'E · 隐身术 Lv.20 → 暗杀 Lv.30');
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
     assert.equal(await brawlerRefs(), 0);

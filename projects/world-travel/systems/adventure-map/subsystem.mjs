@@ -22,6 +22,7 @@ import {collectSounds} from './presentation/audio/combat-audio.mjs';
 import {combatBusiness} from './combat/map-combat-phases.mjs';
 import {attackBusiness} from './combat/player/player-attack-runtime.mjs';
 import {unpackField} from './map/field-record.mjs';
+import {ASSASSINATE_FINISH} from '../../../../src/simulation/skills/assassinate.mjs';
 import {prepareActorTicks,earnDrops} from './avatar/actor-tick.mjs';
 import {installBodyCarrier} from './avatar/body-carrier.mjs';
 import {decimalAttr} from './presentation/render-attribute.mjs';
@@ -625,12 +626,16 @@ export default defineSubsystem(scope => {
         const gate=automaticPortalGate.fork();
         let clock=transportMs;
         let {ticket,field:nextField,movement:nextMovement,body:nextPresentation,jump}=prepareActorTicks({
-          handler:lrss,combat:lrss.combat,count,segments:footholdCollisionPlan.segments,body:presentation,field:fieldState,movement:lrss.movement,jump:jumpLatch,intent:movementIntent,
+          handler:lrss,combat:lrss.combat,count,segments:footholdCollisionPlan.segments,mapPlan:activePlan,runtime:lrss.maps.active.runtime,
+          body:presentation,field:fieldState,movement:lrss.movement,jump:jumpLatch,intent:movementIntent,
           forkBody:forkPresentation,stepMovement:stepAvatarMovement,writes:body=>avatarExecutionWrites(body,skillPlan),ready:sceneGate.ready,
           ordinaryPrepared:sceneGate.ready&&ordinaryPlan!==null,travelPending:field=>field.portalTravel?.phase==='preparing',
           avatar:avatarTemplate,skillPlan,visuals:contactVisuals,
           afterTick(result,{body,field,movement,stunned,runtime}){
             collectMovementSound(cues,movement);
+            const cast = body.activeCast;
+            if (sound && cast?.body.offsetMs && cast.elapsedMs - cast.body.offsetMs < BUSINESS_TICK_MS)
+              cues.push(sound.cue('skill','player',ASSASSINATE_FINISH,cast.serial));
             nextDrops = advanceDrops(nextDrops,field.player,pickup,cues);
             nextDrops = earnDrops(nextDrops,footholdCollisionPlan.segments,body,skillPlan,combatBusiness(result)?.outgoing);
             pickup = false;

@@ -44,6 +44,27 @@ test('Dark Sight binds a non-attack to East and rejects a wrong action, duration
   assert.throws(()=>bind({},{east:null,north:'4001003'}),{code:'INVALID_DARK_SIGHT'});
 });
 
+test('Only the Chief Bandit Dark Sight command can own Assassinate', () => {
+  const registry = new PlayerSkillRegistry();
+  const ref = {id:'4221001',revision:'dagger',form:'normal'};
+  registry.register({...ref,version:1,action:'assassination',rank:30,
+    nodes:[{atMs:692,operation:'release'},{atMs:1672,operation:'release'}]});
+  const darkSight = {id:'4001003',action:'darksight',rank:20,durationMs:200000,body:{durationMs:100},effectEndMs:480};
+  const actions = ['darksight','assassination','assassinationS'];
+  const bind = (patch={},north=null,normal=actions) => registry.bindSet({
+    version:1,id:'chief-bandit',revision:'one',attacks:[ref],darkSight,revealAttackId:ref.id,
+    forms:{normal:{bindings:{east:darkSight.id,north}}},...patch
+  },{buttons:['east','north'],actionsByForm:{normal}});
+  const command = bind().command('normal','east');
+  assert.equal(command.kind,'darkSight');
+  assert.equal(command.revealAttack.id,ref.id);
+  assert.equal(bind().command('normal','north').kind,'blocked');
+  for (const patch of [{id:'night-lord'},{attacks:[]},{revealAttackId:'4201005'},{revealAttackId:undefined}])
+    assert.throws(()=>bind(patch),{code:'INVALID_REVEAL_ATTACK'});
+  assert.throws(()=>bind({},null,actions.slice(0,2)),{code:'INVALID_REVEAL_ATTACK'});
+  assert.throws(()=>bind({},ref.id),{code:'INVALID_SKILL_BINDINGS'});
+});
+
 const reference = {id: 'martial', revision: 'one'};
 const next = {...reference, revision: 'two'};
 function fixture() {

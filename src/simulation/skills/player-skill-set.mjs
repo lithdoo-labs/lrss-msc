@@ -1,4 +1,5 @@
 import {validateMageBindings} from './cast-admission.mjs';
+import {ASSASSINATE, FINISH_ACTION} from './assassinate.mjs';
 import {CONTRACT_VERSION, identity, requireContract} from '../contracts/definitions.mjs';
 
 const bound = new WeakSet();
@@ -63,6 +64,15 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
       shadowPartner.level.y === 50 && shadowPartner.body?.durationMs === 1500, 'INVALID_SHADOW_PARTNER');
   }
   const commands = new Map(), used = new Set();
+  const {revealAttackId} = manifest;
+  const reveal = definitions.get(revealAttackId);
+  if (revealAttackId !== undefined || definitions.has(ASSASSINATE)) {
+    requireContract(id === 'chief-bandit' && darkSight && !shadowPartner && revealAttackId === ASSASSINATE &&
+      reveal?.form === 'normal' && reveal.definition.action === 'assassination' && reveal.definition.rank === 30 &&
+      reveal.definition.nodes.length === 2 && actionsByForm.normal.includes(FINISH_ACTION), 'INVALID_REVEAL_ATTACK');
+    // This registered attack is reachable only from the existing Dark Sight toggle.
+    used.add(revealAttackId);
+  }
   for (const [name, form] of Object.entries(forms)) {
     const row = new Map();
     for (const button of buttons) {
@@ -79,7 +89,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
           requireContract(name === 'normal', 'INVALID_SKILL_FORM');
           row.set(button, Object.freeze({kind: 'teleport', skillId, range: teleport.range}));
         } else if (darkSight && darkSight.id === skillId) {
-          row.set(button, Object.freeze({kind:'darkSight', skillId}));
+          row.set(button, Object.freeze({kind:'darkSight', skillId, ...(reveal && {revealAttack:reveal.definition})}));
         } else if (shadowPartner && shadowPartner.id === skillId) {
           row.set(button, Object.freeze({kind:'shadowPartner', skillId}));
         } else if (entries.has(skillId)) {

@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import {actionDuration} from '../../../src/simulation/execution/action-state.mjs';
 import {SHADOW_PARTNER, PARTNER_LAYER} from '../../../src/simulation/skills/shadow-partner.mjs';
 import {castTimeline} from '../../../src/simulation/skills/cast-effects.mjs';
+import {ASSASSINATE, ASSASSINATE_FINISH, FINISH_ACTION, STRIKE_LEAD_MS} from '../../../src/simulation/skills/assassinate.mjs';
 import {buildSkillContent} from './skill-content.mjs';
 import {equipmentReference, presetRoot} from './content.mjs';
 import {versionSkillSet} from './skill-plan.mjs';
@@ -30,7 +31,7 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
   const tracks = [], blasts = [];
   for (const [path, clip] of Object.entries(clips)) {
     const [owner, branch, variant] = path.split('/');
-    if (branch === 'special' || branch === 'dead') continue;
+    if (owner === SHADOW_PARTNER && (branch === 'special' || branch === 'dead')) continue;
     const data = evidence.skills[owner].data[branch];
     const source = variant === undefined ? data : data[variant];
     const alpha = clip.frames.map((_,i) => {
@@ -46,9 +47,10 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
       blasts[Number(variant)] = clip;
       continue;
     }
-    tracks.push({id:hit || status || ball ? branch + owner : owner, branch, clip, behind:source.z < 0,
+    const trackId = branch === 'special' ? ASSASSINATE_FINISH : hit || status || ball ? branch + owner : owner;
+    tracks.push({id:trackId, branch, clip, behind:source.z < 0,
       startMs:0, endMs:actionDuration(clip), ...(alpha.some(Boolean) && {alpha}),
-      ...(branch === 'remain' && {anchor:'snapshot'}),
+      ...((branch === 'remain' || owner === ASSASSINATE) && {anchor:'snapshot'}),
       ...(ball && {slots:2*(evidence.skills[owner].level.bulletCount ?? 1)}),
       ...(hit && (ranged ? {slots:12} : {slots:1, variant:Number(variant)})),
       // At most four 4 s stuns can overlap with the 1050 ms body lock.
@@ -127,8 +129,22 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
     for (const frame of clip.frames) frame.durationMs = Math.trunc(frame.durationMs * (10 + evidence.speed) / 16);
     const {body,atMs} = castTimeline(evidence.bodyFrames[action],actionDuration(clip));
     const area = level.lt ? {lt:level.lt, rb:level.rb} : evidence.area;
+    const nodes = [{atMs,operation:'release'}];
+    let finisher;
+    if (key === ASSASSINATE) {
+      const end = avatar.children.find(n=>n.attrs.name === FINISH_ACTION).data.clip;
+      for (const frame of end.frames) frame.durationMs = Math.trunc(frame.durationMs * (10 + evidence.speed) / 16);
+      finisher = {action:FINISH_ACTION,atMs:body.durationMs,durationMs:actionDuration(end),
+        distance:Math.abs(area.lt[0]),effectEndMs:actionDuration(clips[key+'/special'])};
+      nodes[0].atMs += STRIKE_LEAD_MS;
+      nodes[0].lines = level.attackCount;
+      nodes.push({atMs:finisher.atMs+STRIKE_LEAD_MS,operation:'release',lines:1});
+      assert.deepEqual([action,rank,area,level.mobCount,level.attackCount,atMs,body.durationMs,finisher.durationMs,
+        effectEndMs,finisher.effectEndMs],['assassination',30,{lt:[-100,-120],rb:[-10,0]},1,3,612,1592,366,1960,600]);
+      assert.ok(sounds[ASSASSINATE_FINISH]);
+    }
     definitions[key] = {version:1, revision:'cms079-r1-' + key + '-' + rank, id:key, rank, action, area,
-      level:{...level, mobCount:level.mobCount ?? 1}, body, effectEndMs, nodes:[{atMs, operation:'release'}],
+      level:{...level, mobCount:level.mobCount ?? 1}, body, effectEndMs, nodes, ...(finisher && {finisher}),
       ...(key === buttons.leftBumper && {stun:{chance:level.prop,durationMs:level.time * 1000}})};
   }
   if (!ranged) {
@@ -136,7 +152,7 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
     assert.deepEqual([bomb.action,bomb.body.durationMs,bomb.nodes[0].atMs,bomb.level.attackCount,bomb.level.mobCount,
       blasts.filter(Boolean).length,pickpocket.action,pickpocket.body.durationMs],['prone2',874,611,20,6,9,'alert4',900]);
   }
-  const set = versionSkillSet(id,{sounds, buttons, definitions, tracks, darkSight, ...(ranged ? {shadowPartner} : {pickpocket, blasts}), flashJump});
+  const set = versionSkillSet(id,{sounds, buttons, definitions, tracks, darkSight, ...(ranged ? {shadowPartner} : {pickpocket, blasts,revealAttackId:ASSASSINATE}), flashJump});
   const locomotionActions = {...locomotion,sit:'sit'};
   const equipment = equipmentReference(id, avatar, locomotionActions);
   const preset = {avatar, set, equipment, locomotionActions};
