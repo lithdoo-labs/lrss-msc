@@ -74,12 +74,12 @@ test('Night Lord locks once and settles per receiver, with independent number, H
     const worldX=265+20*i,body={left:worldX-5,right:worldX+5,top:35,bottom:100};
     return {key:'mob'+i,active:true,alive:true,worldX,worldY:100,body,hitBoxes:[body,body],spawnedAt:1};
   });
-  function cast(id,stale=false,shadow=false) {
+  function cast(id,stale=false,shadow=false,candidates=targets) {
     const start = shadow ? {...initialSkills(),partner:{remainingMs:1,x:80,y:50,rank:30,serial:1}} : initialSkills();
-    let state=admitSkill(start,set.definitions[id],movement,0,targets);
+    let state=admitSkill(start,set.definitions[id],movement,0,candidates);
     const requests=[],sounds=[];
     for (let t=0;t<1440;t+=20) {
-      const receivers=stale && t>=400 ? [{...targets[0],spawnedAt:2},...targets.slice(1)] : targets;
+      const receivers=stale && t>=400 ? [{...candidates[0],spawnedAt:2},...candidates.slice(1)] : candidates;
       state=stepSkills(state,{...movement,simulationTimeMs:t},1,20,requests,
         {receivers,evaluate:(_request,_target,line)=>shadow ? [101,206,315][line] : line===1 ? 0 : 123});
       for (const cue of state.volleys?.cues ?? []) sounds.push([cue.clip,t+20]);
@@ -95,6 +95,19 @@ test('Night Lord locks once and settles per receiver, with independent number, H
   const multi=cast('4111005');
   assert.deepEqual(multi.sounds,[['clawAttack',640],['clawAttack2',640]]);
   assert.deepEqual(multi.requests.flatMap(r=>r.targets).map(t=>[t.key,t.damage]),targets.slice(0,6).map(t=>[t.key,[123]]));
+  const nearBox={left:43,right:53,top:35,bottom:100};
+  const near={...targets[0],key:'near',worldX:48,body:nearBox,hitBoxes:[nearBox]};
+  const mixed=[targets[0],near];
+  const pierce=cast('4111005',false,true,mixed);
+  assert.deepEqual(pierce.sounds,[['clawAttack',640],['clawAttack2',640],['clawAttack2',760]]);
+  assert.deepEqual(pierce.requests.map(r=>[r.atMs,r.melee,r.targets.map(t=>[t.key,t.damage])]),[
+    [640,false,[['near',[101,50]]]], [940,false,[['mob0',[101,50]]]],
+  ]);
+  const stab=cast('4121007',false,true,mixed);
+  assert.deepEqual(stab.sounds,[['clawAttack',320]]);
+  assert.deepEqual(stab.requests.map(r=>[r.atMs,r.melee,r.targets.map(t=>[t.key,t.damage])]),[
+    [320,true,[['near',[101,80]]]],
+  ]);
   const ship=equipLoadout(configureEncounter(records.get('map200090010'),{loadout:set.id,balrogCount:1}),preset);
   const plan=ship.boss,slot=plan.slots[0];
   const mob=createMonster(slot,plan.templates[slot.templateId],5000,plan.event);

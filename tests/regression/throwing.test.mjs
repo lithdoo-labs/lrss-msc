@@ -12,7 +12,8 @@ const triple={mode:'single',actions:['swingO1','swingO2','swingO3'],range:400,st
   {action:'stabO2',lt:[-83,-30],rb:[-12,-16],durationMs:699,atMs:305},
   {action:'proneStab',lt:[-74,-11],rb:[-15,1],durationMs:612,atMs:262},
 ]};
-const avenger={...triple,mode:'pierce',actions:['avenger'],top:-64,bottom:9,count:1,limit:6};
+const avenger={...triple,mode:'pierce',actions:['avenger'],top:-64,bottom:9,count:1,limit:6,
+  hitStart:0,melee:triple.melee.filter(pose=>pose.action==='proneStab')};
 function mob(x,key=String(x)) {
   const body={left:x-10,right:x+10,top:45,bottom:100};
   return {key,spawnedAt:1,worldX:x,worldY:100,body,hitBoxes:[body,body]};
@@ -45,20 +46,41 @@ for (const [facing,d] of [['left',-1],['right',1]]) {
     assert.deepEqual(sounds,[['clawAttack',400],['clawAttack2',400],['clawAttack2',520],['clawAttack2',640]]);
   });
 
-  test('The claw retains the mage ray default and checks the short stab first facing '+facing,()=>{
+  test('Triple Throw still checks the short stab first and both attacks stab when prone facing '+facing,()=>{
     const target=mob(d*52);
     assert.equal(rayContact(0,72,facing,400,[target.body]).distance,50);
     assert.equal(rayContact(0,72,facing,400,[target.body],65),null);
+    const close=planThrow('4121007',triple,origin,facing,[mob(d*265),target]);
+    assert.equal(close.melee.action,'stabO1');
+    assert.equal(close.count,1);
+    const tick=stepThrows(enqueueThrow(null,close,1,393),320,[target]);
+    assert.deepEqual(tick.next.shots,[]);
+    assert.equal(tick.impacts[0].locks[0].key,target.key);
     for(const spec of [triple,avenger]) {
-      const close=planThrow('skill',spec,origin,facing,[mob(d*265),target]);
-      assert.equal(close.melee.action,'stabO1');
-      assert.equal(close.count,1);
-      const tick=stepThrows(enqueueThrow(null,close,1,393),320,[target]);
-      assert.deepEqual(tick.next.shots,[]);
-      assert.equal(tick.impacts[0].locks[0].key,target.key);
       assert.equal(planThrow('skill',spec,origin,facing,[],true).melee.action,'proneStab');
       assert.ok(!planThrow('skill',spec,origin,facing,[mob(d*75)]).melee);
     }
+  });
+
+  test('Avenger hits up to the feet on release without moving the star or hitting behind '+facing,()=>{
+    const near=mob(d*52,'near'), far=mob(d*265,'far');
+    const wide=mob(d*65,'wide'), split=mob(d*200,'split');
+    split.hitBoxes.push(near.body);
+    const targets=[mob(-10*d,'behind'),far,near,mob(0,'feet'),wide,wide,split,mob(75*d,'edge'),mob(32*d,'seventh')];
+    const plan=planThrow('4111005',avenger,origin,facing,targets);
+    assert.equal(plan.action,'avenger');
+    assert.ok(!plan.melee);
+    assert.deepEqual(plan.locks.map(l=>[l.key,l.dueMs]),[
+      ['far',300],['near',0],['feet',0],['wide',0],['split',0],['edge',15],
+    ]);
+    const queue=enqueueThrow(null,plan,1,629);
+    assert.deepEqual(stepThrows(queue,628,targets).impacts,[]);
+    const {next,impacts}=stepThrows(queue,629,targets);
+    assert.deepEqual(next.shots.map(s=>[s.worldX,s.worldY]),[[65*d,72]]);
+    assert.deepEqual(impacts[0].locks.map(l=>l.key),['near','feet','wide','split']);
+    const rest=stepThrows(next,300,targets);
+    assert.deepEqual(rest.impacts[0].locks.map(l=>l.key),['far','edge']);
+    assert.deepEqual(planThrow('4111005',avenger,origin,facing,[mob(410*d)]).locks,[]);
   });
 }
 
@@ -203,10 +225,14 @@ test('Two piercing stars keep six unique targets, their own spin phases and one 
   const old={tag:'ms-effect',attrs:{'frame-index':'0','elapsed-ms':'0'},data};
   const attrs={...old.attrs,'elapsed-ms':'120'};
   assert.equal(visualAttrs(old,attrs,data),attrs);
-  const stab=planThrow('4111005',avenger,origin,'right',[mob(50)],false,0,partner);
+  const close=planThrow('4111005',avenger,origin,'right',[mob(50)],false,0,partner);
+  assert.equal(close.partnerPercent,50);
+  assert.equal(close.count,2);
+  assert.equal(close.locks[0].dueMs,0);
+  const stab=planThrow('4121007',triple,origin,'right',[mob(50)],false,0,partner);
   assert.equal(stab.partnerPercent,80);
   assert.equal(stab.count,2);
-  const hit=stepThrows(enqueueThrow(null,stab,1,629),320,group);
+  const hit=stepThrows(enqueueThrow(null,stab,1,393),320,group);
   assert.deepEqual(hit.next.shots,[]);
   assert.equal(hit.impacts.length,1);
 });

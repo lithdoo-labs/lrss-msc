@@ -9,15 +9,21 @@ const direction = facing => facing === 'left' ? -1 : 1;
 const same = (a,b) => a.key === b.key && a.spawnedAt === b.spawnedAt;
 const overlap = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-function pickRect(receivers, x, y, d, near, far, top, bottom, limit) {
+function pickRect(receivers, x, y, d, near, far, top, bottom, limit, launch = near) {
   const rect = {left:x+(d>0 ? near : -far), right:x+(d>0 ? far : -near),top:y+top,bottom:y+bottom};
+  // The part before the visible projectile hits on release. Check it within
+  // each receiver so a wide or multi-box target still occupies just one lane.
+  const close = launch > near && {...rect, [d>0 ? 'right' : 'left']:x+d*launch};
   const result = [];
   for (const receiver of receivers) {
-    const box = boxes(receiver).find(b => b && overlap(rect,b));
+    const parts = boxes(receiver);
+    const early = close && parts.find(b => b && overlap(close,b));
+    const box = early || parts.find(b => b && overlap(rect,b));
     if (!box || result.some(hit=>same(hit.receiver, receiver))) continue;
-    const point = {x:aimAxis(rect.left,rect.right,box.left,box.right),
+    const hit = early ? close : rect;
+    const point = {x:aimAxis(hit.left,hit.right,box.left,box.right),
       y:aimAxis(rect.top,rect.bottom,box.top,box.bottom)};
-    result.push({receiver,point});
+    result.push({receiver,point,atRelease:Boolean(early)});
     if (result.length === limit) break;
   }
   return result;
@@ -51,13 +57,13 @@ export function planThrow(id,spec,origin,facing,receivers,prone=false, index=0, 
   }
   const single = spec.mode === 'single';
   if (!melee) selected = single ? pickSingle(receivers,spec,origin,facing)
-    : pickRect(receivers,x,y,d,spec.start,spec.range,spec.top,spec.bottom,spec.limit);
+    : pickRect(receivers,x,y,d,spec.hitStart ?? spec.start,spec.range,spec.top,spec.bottom,spec.limit,spec.start);
   const startX = x+d*spec.start, startY = y+spec.y;
   const end = !melee && single && selected.length ? selected[0].point : {x:x+d*spec.range,y:startY};
-  const locks = selected.map(({receiver,point},lane) => ({
+  const locks = selected.map(({receiver,point,atRelease},lane) => ({
     key:receiver.key, ...(receiver.spawnedAt !== undefined && {spawnedAt:receiver.spawnedAt}), lane,
     x:point.x, y:point.y, parentX:receiver.worldX, parentY:receiver.worldY,
-    dueMs:melee ? 0 : flightMs(Math.abs(point.x-startX)),
+    dueMs:melee || atRelease ? 0 : flightMs(Math.abs(point.x-startX)),
   }));
   const action = melee?.action ?? spec.actions[index % spec.actions.length];
   // Freeze the copy operation at admission. The second origin is not the moving

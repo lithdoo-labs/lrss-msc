@@ -317,6 +317,7 @@ function verifyPartner(plan, attacks, map) {
     ['leftBumper',230,[101,107,115,50,53,0]],
     ['rightBumper',230,[101,50]],
     ['leftBumper',48,[101,80]],
+    ['rightBumper',48,[101,50]],
   ]) {
     const words = button==='leftBumper' && x===230 ? [101,107,115,19,25,0] : Array(32).fill(101);
     let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(words)});
@@ -331,7 +332,12 @@ function verifyPartner(plan, attacks, map) {
     const request = admitSkill(body,{...context,button});
     const selection = planPlayerAttack(state,view,request,player,targets);
     assert.equal(selection.volley.count,expected.length);
-    assert.equal(Boolean(selection.volley.melee),x===48);
+    assert.equal(Boolean(selection.volley.melee),button==='leftBumper' && x===48);
+    if (button==='rightBumper' && x===48) {
+      assert.equal(selection.volley.action,'avenger');
+      assert.equal(selection.volley.startX,65);
+      assert.ok(selection.volley.locks.every(lock=>lock.dueMs===0));
+    }
     assert.equal(selection.targets.length,button==='rightBumper' ? Math.min(6,targets.length) : 1);
     applyAdmission(body,{...request,volley:selection.volley},plan,context);
     state = beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection}).state;
@@ -342,6 +348,7 @@ function verifyPartner(plan, attacks, map) {
       const step=stepPlayerAttackTick(state,view,input);
       assert.equal(step.kind,'stepped',JSON.stringify(step.state.error));
       if (step.outcomes.length) {
+        if (x===48) assert.equal(input.atMs,button==='leftBumper' ? 320 : 640);
         assert.deepEqual(stepPlayerAttackTick(state,view,input).outcomes,step.outcomes);
         assert.ok(step.settlements.every(s=>s.countAfter===1));
         for (const outcome of step.outcomes) {

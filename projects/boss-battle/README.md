@@ -63,6 +63,8 @@ West（键盘 C）优先解除当前可以解除的异常。没有可解除的�
 
 侠盗按 East（键盘 X）隐身，再按一次现身。现身时，当前面向的[暗杀判定框](../../docs/architecture/chief-bandit-plan.md#暗杀)内有可攻击的怪物就对一只施放暗杀，框内无目标就直接解除。隐士仍只切换隐身。
 
+隐士使用多重飞镖（RB / E）时，前方 0～400 px 内最多命中六个目标。飞镖仍从身前 65 px 飞出，受击框伸入这段近身范围的目标在出镖时结算，其余按飞行时间结算。三连环光击破（LB / Q）遇到近身目标仍改为普通刺击。趴下时两招都使用趴刺。
+
 [MSC 异常逻辑](../../src/simulation/actor/ailments.mjs)只处理时间、输入限制和命中策略。Boss Battle 负责施加、按键和显示。不同异常可以共存，同类再次命中延长有效期，首次可解除时间不推迟。离图或胜利时清空。
 
 | 异常 | 来源与持续时间 | 效果 |
@@ -161,7 +163,9 @@ West（键盘 C）优先解除当前可以解除的异常。没有可解除的�
 
 ### 临时安装体积提示
 
-[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **72 MiB**。[第 5 阶段合包](research/bosses/pianus/STAGE5.md)非音频为 71.19 MiB，距提示线还剩 852,637 字节。加入侠盗暗杀后的双鱼王合包非音频为 75,587,034 字节（72.09 MiB），超出临时提示线 89,562 字节。超出时构建给出提示并继续。[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)仍由构建强制检查。
+[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **80 MiB**。[构建脚本](scripts/build.mjs)先检查[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)，再从安装计量中扣除 `resource.Sound` 的字节数。剩余体积超过提示线时，构建打印警告、记录 `overWarning: true` 并继续。
+
+提示线按实际合包大小调整。[MG7 五图版本](../../docs/architecture/mage-skills-plan.md#L232)非音频为 66.41 MiB，当时从 64 MiB 调至 72 MiB。[双鱼王第 5 阶段](research/bosses/pianus/STAGE5.md)为 71.19 MiB。加入侠盗暗杀后的双鱼王合包为 75,587,034 字节（72.09 MiB），超过旧提示线 89,562 字节（87.46 KiB）。本次再上调 8 MiB，预留约 7.91 MiB。
 
 `dist/build-report.json` 的 `installationSize` 记录音频、非音频字节数、临时提示值及是否超出。另按地图列出怪物图片字节数 `mobImageBytesByMap`，含地面预警，同图重复模板只计一次，跨图共用的模板会分别列出。安装体积与进场解码内存分开评估。
 

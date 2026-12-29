@@ -117,9 +117,11 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
       const actions = single ? ['swingO1','swingO2','swingO3'] : [action];
       for (const pose of actions.slice(1)) assert.deepEqual(clawTiming(pose), {durationMs,atMs});
       const range = evidence.reach;
+      // Avenger can hit from the player's feet. Only crouching forces a stab.
+      const area = single ? {lt:[-range,-28],rb:[-65,-28],ray:true} : {lt:[-range,-64],rb:[0,9]};
       const throwing = {range, start:65, y:-28, count:level.bulletCount ?? 1, limit:level.mobCount ?? 1,
-        top:-64,bottom:9,mode:single?'single':'pierce', actions, melee};
-      const area = single ? {lt:[-range,-28],rb:[-65,-28],ray:true} : {lt:[-range,-64],rb:[-65,9]};
+        top:-64,bottom:9,mode:single?'single':'pierce', actions,
+        ...(single ? {melee} : {hitStart:Math.abs(area.rb[0]), melee:melee.filter(pose=>pose.action==='proneStab')})};
       const max = level.mobCount ?? 1;
       assert.deepEqual([range,throwing.count,max,durationMs,atMs],single?[400,3,1,699,393]:[400,1,6,734,629]);
       definitions[key] = {version:1,revision:'cms079-r1-'+key+'-'+rank,id:key,rank,action,area,throwing,
