@@ -1,4 +1,5 @@
 import {dawnDamage} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {canHitWithSpell} from '../../../../../src/simulation/skills/heal.mjs';
 import {partnerDamage} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {rayDistance} from '../../../../../src/simulation/skills/ray.mjs';
 import {MESO_BOMB,bombDamage} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -30,6 +31,7 @@ export function lockTargets(request, receivers) {
   const selected = [];
   for (const target of receivers) {
     if (!target.active || !target.alive || target.invincible || target.fault || seen.has(target.key)) continue;
+    if (!canHitWithSpell(request.id,target.templateId)) continue;
     if (target.allowedSkills?.length && !target.allowedSkills.includes(request.id)) continue;
     const hit = request.ray ? {vertical:0, distance:rayDistance(request.originX, request.rect.top,
       request.facing, request.range, target.hitBoxes ?? [target.body])} : target.hitBoxes ? closestHit(request, target.hitBoxes)
@@ -43,11 +45,16 @@ export function lockTargets(request, receivers) {
   return selected.slice(0, request.maxTargets).map(({target, distance}) => ({key: target.key, distance, spawnedAt:target.spawnedAt}));
 }
 
+import {PULSE,pulsePush} from '../../../../../src/simulation/skills/bow.mjs';
+// Two Zakum summons have the CMS079 boss flag even in the summon roster.
+const bossSummons = new Set(['6300004','6400004']);
+export const isBossSummon = templateId => bossSummons.has(String(templateId));
+
 export function resolveTargets(request, receivers, evaluate, locked = lockTargets(request, receivers), canDamage) {
   const current = new Map(receivers.map(t => [t.key,t]));
-  return locked.flatMap(({key,distance,spawnedAt,mask},targetIndex) => {
+  return locked.flatMap(({key,distance,spawnedAt,mask,lane},targetIndex) => {
     const target = current.get(key);
-    if (!target?.active || target.spawnedAt !== spawnedAt || !target.alive || target.invincible || target.fault ||
+    if (!target?.active || !canHitWithSpell(request.id,target.templateId) || target.spawnedAt !== spawnedAt || !target.alive || target.invincible || target.fault ||
         (target.allowedSkills?.length && !target.allowedSkills.includes(request.id))) return [];
     const draw = line => dawnDamage(evaluate(request,target,line),request.dawn);
     const damage = request.id === MESO_BOMB ? bombDamage(mask,draw)
@@ -61,8 +68,12 @@ export function resolveTargets(request, receivers, evaluate, locked = lockTarget
     if (!damage.length) return [];
     if (!damage.every(value => Number.isSafeInteger(value) && value >= 0)) throw new TypeError('Invalid damage line');
     const hit = damage.some(value => value > 0);
-    const canPush = request.id === '1321003' && hit && !target.boss && !target.stationary;
-    const pushX = canPush ? (request.facing === 'left' ? -1 : 1) * Math.max(0, request.range - distance) : 0;
+    let pushX = 0;
+    if (hit && !target.boss && !target.stationary) {
+      if (request.id === '1321003') pushX = (request.facing === 'left' ? -1 : 1) * Math.max(0, request.range - distance);
+      if (request.id===PULSE && !request.melee && !isBossSummon(target.templateId))
+        pushX = pulsePush(request.originX,request.facing,target.worldX,request.serial,lane ?? targetIndex);
+    }
     return [{key: target.key, ...(target.spawnedAt !== undefined && {spawnedAt:target.spawnedAt}), damage, hit, pushX, targetIndex}];
   });
 }

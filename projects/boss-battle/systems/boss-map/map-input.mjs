@@ -9,6 +9,7 @@ export function createMapInput() {
   const presses = [], releases = [];
   let northReleased = false, northPending = false;
   let northCancelled = false, queuedGrenade = false;
+  let charging = false, eastReleased = false;
   let active = false;
   let session = createSessionInput(false, updateHeld);
   function updateHeld(next) {
@@ -33,6 +34,7 @@ export function createMapInput() {
     queuedGrenade = false;
     northReleased = false;
     releases.length = 0;
+    charging = eastReleased = false;
     jump = start = launcher = false;
     portal = null;
   }
@@ -43,6 +45,7 @@ export function createMapInput() {
     get northPending() { return northPending; },
     get northCancelled() { return northCancelled; },
     get releases() { return releases; },
+    get eastReleased() { return eastReleased; },
     get jump() { return jump; },
     get start() { return start; },
     get launcher() { return launcher; },
@@ -50,9 +53,10 @@ export function createMapInput() {
     clear,
     // Resetting the wall clock clears buffered buttons, but only a successful
     // simulation step can retire an invalidation of the old host's charge.
-    consume() {
+    consume(skills) {
       clear();
       northCancelled = false;
+      charging = skills?.activeCast?.chargeMs !== undefined;
     },
     pause() {
       clear();
@@ -73,10 +77,16 @@ export function createMapInput() {
       if (active && skill && northPending && event.action === 'up' && button === 'north') {
         northReleased = true;
         northPending = false;
+        return;
+      }
+      if (button === 'east' && event.action === 'up' && enabled) {
+        // An inherited up edge must not fire the next down within this drain.
+        // Only the last committed charge or an earlier tap owns the release.
+        eastReleased ||= charging || presses.includes(button);
+        if (skill && !releases.includes(button)) releases.push(button);
+        return;
       }
       if (!active) return;
-      // A lost-focus state also clears held. Only an explicit up releases Magnet.
-      if (event.action === 'up' && skill && button === 'east' && !releases.includes(button)) releases.push(button);
       if (event.action !== 'down') return;
       if (button === 'start') start = true;
       else if (button === 'up') portal = event;

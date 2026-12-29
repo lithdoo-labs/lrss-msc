@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
 import {actionDuration} from '../../../src/simulation/execution/action-state.mjs';
 import {projectileLifetimeBound} from '../../../src/simulation/skills/projectile.mjs';
 import {castTimeline} from '../../../src/simulation/skills/cast-effects.mjs';
+import {HEAL, healTargets} from '../../../src/simulation/skills/heal.mjs';
 import {summonPriority} from '../../../src/simulation/skills/player-summon.mjs';
 import {skillTracks} from '../../../src/simulation/skills/skill-particles.mjs';
 import {versionSkillSet} from './skill-plan.mjs';
@@ -24,7 +25,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
   const data = JSON.parse(execFileSync(process.env.PYTHON ?? 'python', args, {maxBuffer: 16 << 20}));
   const presets = {}, preview = {}, resources = [];
   const pages = new Map();
-  for (const {id, attack, secondary, zone, summon, teleport, parts} of specs) {
+  for (const {id, attack, secondary, zone, summon, summonBindings, teleport, parts} of specs) {
     const assets = await buildSkillContent(resolve(out, id), data[id], player);
     const {sounds, evidence, clips} = assets;
     const avatar = structuredClone(assets.avatar);
@@ -75,20 +76,22 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
     }
     const definitions = {};
     const duration = name => actionDuration(avatar.children.find(n => n.attrs.name === name).data.clip);
-    for (const key of [attack, secondary, zone].filter(Boolean)) {
+    for (const key of [attack, secondary, zone, ...Object.values(summonBindings ?? {})].filter(Boolean)) {
       const {action, rank, level} = evidence.skills[key];
       const rows = evidence.bodyFrames[action];
       const name = evidence.skills[key].data.prepare?.action;
       const prepare = name && {action:name, durationMs:duration(name)};
       const {atMs, body} = castTimeline(rows, duration(action), prepare);
-      assert.ok(atMs > (prepare?.durationMs ?? 0) && atMs < body.durationMs, action);
-      const area = level.lt ? {lt:level.lt, rb:level.rb} : {lt:[-300,-28], rb:[0,-28], ray:true};
+      const healing = key === HEAL && healTargets(level);
+      assert.ok(healing ? atMs === 0 : atMs > (prepare?.durationMs ?? 0) && atMs < body.durationMs, action);
+      const area = healing ? healing.area : level.lt ? {lt:level.lt, rb:level.rb} : {lt:[-300,-28], rb:[0,-28], ray:true};
       const projectile = clips[key + '/ball'] && {
-        mode:area.ray ? 'locked' : 'piercing', range:Math.abs(area.lt[0]), speed:800,
+        mode:area.ray ? 'locked' : 'piercing', range:Math.abs(area.lt[0]), speed:id === 'bishop' ? 1000/1.5 : 800,
         top:area.lt[1], bottom:area.rb[1], limit:level.mobCount ?? 1
       };
       definitions[key] = {version:1, revision:'cms079-r1-' + key + '-' + rank, id:key, rank, action,
-        area, level:{mobCount:level.mobCount ?? 1}, nodes:[{atMs, operation:'release'}], body,
+        area, level:{mobCount:healing ? healing.maxTargets : level.mobCount ?? 1}, nodes:[{atMs, operation:'release'}], body,
+        ...(healing && {heal:healing.heal}),
         ...(key === zone && {zone:{...area, durationMs:level.time * 1000, chance:level.prop,
           variants:Object.keys(evidence.skills[key].data.tile).length}}),
         ...(key === '2111006' && {poison:{chance:level.prop, durationMs:level.time * 1000}}),
@@ -98,14 +101,16 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       const {action,rank,data} = evidence.skills[summon];
       const {range,attackAfter,mobCount,priority} = data.summon.attack1.info;
       const durations = {};
-      for (const name of ['summoned','stand','move','attack1','die']) {
+      const flying = !!data.summon.fly;
+      for (const name of ['summoned','stand',flying ? 'fly' : 'move','attack1','die']) {
         durations[name] = actionDuration(clips[summon+'/summon/'+name]);
       }
       assert.ok(attackAfter > 0 && attackAfter < durations.attack1 && mobCount === 3);
       const durationMs = actionDuration(avatar.children.find(n=>n.attrs.name===action).data.clip);
       definitions[summon] = {version:1, revision:'cms079-r3-'+summon+'-'+rank,id:summon,rank,action,
         level:{mobCount},area:range,body:{durationMs},nodes:[{atMs:0,operation:'summon'}],
-        summon:{durations,range,attackAfter,mobCount,priority:summonPriority(priority)}};
+        summon:{durations,range,attackAfter,mobCount,priority:summonPriority(priority),
+          ...(flying && {flight:{offset:60,speed:180}})}};
     }
     const tracks = [];
     if (mist.length) {
@@ -132,7 +137,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
         return a0 === undefined && a1 === undefined ? null : {a0, a1};
       });
       const tile = branch === 'tile';
-      const id = branch === 'summon' ? 'summon/'+variant : tile ? 'tile' + owner + '/' + variant : ['hit','mob','ball'].includes(branch) ? branch + owner : owner;
+      const id = branch === 'summon' ? 'summon/'+variant : tile ? 'tile' + owner + '/' + variant : ['hit','mob','ball','affected'].includes(branch) ? branch + owner : owner;
       const slots = branch === 'mob' || (hit && owner === zone) ? STATUS_SLOTS :
         tile ? 1 : hit ? definitions[owner].level.mobCount : 0;
       if (tile && owner === '12111005') clip.fixedSurface = true;
@@ -147,7 +152,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
       if (def.projectile) {
         const lifetime = projectileLifetimeBound(def.projectile, 20);
         const recovery = def.body.durationMs - def.nodes[0].atMs;
-        assert.ok(Object.values(definitions).every(other => recovery + other.nodes[0].atMs > lifetime),
+        assert.ok(Object.values(definitions).every(other => !other.projectile || recovery + other.nodes[0].atMs > lifetime),
           'overlapping projectile releases require additional slots');
       }
       def.effectEndMs = def.summon ? 0 : Math.max(...skillTracks({tracks, particles, definitions}).filter(t => t.id === def.id).map(t => t.endMs));
@@ -155,6 +160,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
     const move = evidence.skills[teleport];
     const buttons = {leftBumper:attack, rightBumper:secondary, north:zone ?? summon, east:teleport};
     const set = versionSkillSet(id, {sounds, buttons, tracks, ...(particles && {particles}),
+      ...(summonBindings && {summonBindings:{summonId:summon,...summonBindings}}),
       teleport:{id:teleport, range:move.level.range, rank:move.rank}, definitions});
     const locomotionActions = {...assets.locomotion, sit:'sit'};
     const equipment = equipmentReference(id, avatar, locomotionActions);
@@ -166,7 +172,7 @@ export async function buildMages({root, parserRoot, player, wzRoot}) {
     assert.deepEqual(assets.parts, parts);
     preview[id] = {parts:assets.parts,
       ...(assets.transparent && {transparent:assets.transparent}), actor:idleActor(preset), equipment, skillSet:{id, revision:set.revision},
-      forms:{normal:{bindings:buttons}}, skills};
+      forms:{normal:{bindings:buttons}}, ...(summonBindings && {summonBindings:set.summonBindings}), skills};
   }
   return {presets, preview, resources};
 }

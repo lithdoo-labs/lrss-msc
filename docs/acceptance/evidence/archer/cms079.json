@@ -1,0 +1,1406 @@
+{
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "parserPin": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "parserFilesChecked": 23,
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Item.wz": "0c58678973dbcdd12e5d936e03a060ee606f80416722dbb530797a8584a182d3",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Mob.wz": "6d5503fb78ec5a94f9f714d8712ab36b47257ac0b9ad8640e016e10fe67826ec",
+    "Map.wz": "9e0d2a0fcecac2c99ee3cb15b03c41b5617d7d0637b55fb132f0eeed27155f69"
+  },
+  "skills": {
+    "3111004": {
+      "name": "箭雨",
+      "description": "[最高等级:30]\\n向天空射多支箭以攻击多个怪物。最多攻击6个,只有装备弓箭才能使用。\\n必需技能 : #c贯穿箭等级5以上#",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mobCount": 6,
+        "mpCon": 28,
+        "damage": 160,
+        "lt": [
+          -210,
+          -100
+        ],
+        "rb": [
+          210,
+          100
+        ]
+      },
+      "tooltip": "消费MP28, 造成伤害160%",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "effect",
+        "special",
+        "hit",
+        "req"
+      ],
+      "weapon": 45,
+      "invisible": null,
+      "req": {
+        "3110001": 5
+      },
+      "csvLine": 22053,
+      "sound": {
+        "Hit": {
+          "sha256": "0b62cad6cd590004f54095e343fcae68e0a587b467bc4a6a4b6952c0dfa8e7fc",
+          "durationMs": 1079,
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 80,
+            "lastWindowMs": 950
+          }
+        },
+        "Use": {
+          "sha256": "10f061b1f8b2dd01ae97459dd2d6cdc8ca4bd652926e7ed8cc8539e1242d78fd",
+          "durationMs": 1584,
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 670,
+            "lastWindowMs": 1480
+          }
+        }
+      },
+      "clips": {
+        "effect": {
+          "frames": 12,
+          "totalMs": 780,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 3,
+          "totalMs": 360,
+          "metadata": {}
+        },
+        "special/0": {
+          "frames": 1,
+          "totalMs": null,
+          "metadata": {}
+        }
+      },
+      "hitParams": {},
+      "specialParams": {
+        "x": 85,
+        "y": 230,
+        "fall": 150,
+        "start": 0,
+        "interval": 90,
+        "count": 8,
+        "duration": 500
+      }
+    },
+    "3111006": {
+      "name": "箭扫射",
+      "description": "[最高等级:30]\\n向一个怪物连续射4支箭。",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 32,
+        "damage": 100,
+        "bulletCount": 4
+      },
+      "tooltip": "消费MP32, 造成伤害100%, 4次攻击",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "effect",
+        "ball",
+        "hit",
+        "level"
+      ],
+      "weapon": 45,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22055,
+      "sound": {
+        "Use": {
+          "sha256": "6b0110baa41796a52b30beefd0abf05d6f8c43336aec4720b4ed333860bca51e",
+          "durationMs": 1177,
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 70,
+            "lastWindowMs": 880
+          }
+        }
+      },
+      "clips": {
+        "effect": {
+          "frames": 6,
+          "totalMs": 800,
+          "metadata": {}
+        },
+        "ball": {
+          "frames": 1,
+          "totalMs": null,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 3,
+          "totalMs": 360,
+          "metadata": {}
+        }
+      },
+      "hitParams": {}
+    },
+    "3121003": {
+      "name": "飞龙冲击波",
+      "description": "召唤龙的灵魂发射强有力的箭. 被箭射中的敌人被退后很远",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 36,
+        "damage": 100,
+        "mobCount": 6,
+        "range": 440,
+        "prop": 100
+      },
+      "tooltip": "消耗MP 36 , 攻击力 100%, 最大攻击6只",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "ball",
+        "hit",
+        "weapon",
+        "invisible"
+      ],
+      "weapon": 45,
+      "invisible": 1,
+      "req": null,
+      "csvLine": 22060,
+      "sound": {
+        "Use": {
+          "sha256": "463be8fa063545dff45dfa12030ade7e079110dc6be6c176c3dc8ca8ee50f721",
+          "durationMs": 1392,
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 400,
+            "lastWindowMs": 1300
+          }
+        },
+        "Hit": {
+          "sha256": "cf57d9bf0af01945af74b26d75333d26e33303c74e4476424ea3478ccefb5ca5",
+          "durationMs": 724,
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 210,
+            "lastWindowMs": 620
+          }
+        }
+      },
+      "clips": {
+        "effect": {
+          "frames": 14,
+          "totalMs": 1120,
+          "metadata": {}
+        },
+        "ball": {
+          "frames": 4,
+          "totalMs": 400,
+          "metadata": {
+            "delay": 640
+          }
+        },
+        "hit/0": {
+          "frames": 4,
+          "totalMs": 400,
+          "metadata": {}
+        }
+      },
+      "hitParams": {
+        "order": 1
+      }
+    },
+    "3121004": {
+      "name": "暴风箭雨",
+      "description": "像暴风雨一样快速的发射箭. 摁住此技能键的状态可持续发射",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 9,
+        "damage": 100
+      },
+      "tooltip": "消耗MP 9, 伤害 100%",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "prepare",
+        "keydown",
+        "ball",
+        "hit",
+        "keydownend",
+        "invisible"
+      ],
+      "weapon": 45,
+      "invisible": 1,
+      "req": null,
+      "csvLine": 22061,
+      "sound": {
+        "Use": {
+          "sha256": "e0266d8b7c264f7f3b480296b89b12ba0fba9c3f5a985803db408f5dd48181e5",
+          "durationMs": 788,
+          "relativeMinus30dB": {
+            "firstWindowMs": 50,
+            "peakWindowMs": 210,
+            "lastWindowMs": 510
+          }
+        },
+        "Hit": {
+          "sha256": "b6f745ab2060b829e0d2473bbd08d0240a57dad257100c9195b0612efeb024b7",
+          "durationMs": 547,
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 120,
+            "lastWindowMs": 530
+          }
+        }
+      },
+      "clips": {
+        "prepare": {
+          "frames": 14,
+          "totalMs": 980,
+          "metadata": {
+            "action": "shoot1",
+            "time": 960
+          }
+        },
+        "keydown": {
+          "frames": 6,
+          "totalMs": 420,
+          "metadata": {}
+        },
+        "keydownend": {
+          "frames": 4,
+          "totalMs": 280,
+          "metadata": {}
+        },
+        "ball": {
+          "frames": 10,
+          "totalMs": 300,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 3,
+          "totalMs": 300,
+          "metadata": {}
+        }
+      },
+      "hitParams": {}
+    }
+  },
+  "controls": {
+    "3211006": {
+      "name": "箭扫射",
+      "description": "[最高等级:30]\\n向单个怪物连续射4支箭。",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 32,
+        "damage": 100,
+        "bulletCount": 4
+      },
+      "tooltip": "消费MP32, 造成伤害100%, 4次攻击",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "effect",
+        "ball",
+        "hit",
+        "level"
+      ],
+      "weapon": 46,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22081
+    },
+    "3221003": {
+      "name": "飞龙冲击波",
+      "description": "召唤龙的灵魂发射强有力的箭. 被箭射中的敌人被退后很远",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 36,
+        "damage": 100,
+        "mobCount": 6,
+        "range": 440,
+        "prop": 100
+      },
+      "tooltip": "消耗MP 36 , 攻击力 100%, 最大攻击6只",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "ball",
+        "hit",
+        "weapon",
+        "invisible"
+      ],
+      "weapon": 46,
+      "invisible": 1,
+      "req": null,
+      "csvLine": 22062
+    },
+    "13111000": {
+      "name": "箭雨",
+      "description": "[最高等级：20]\\n从天上射下多发箭矢，攻击周围的多个敌人。最多攻击6个敌人，必须装备弓才可以使用。",
+      "rank": 20,
+      "last": {
+        "hs": "h20",
+        "mobCount": 6,
+        "mpCon": 30,
+        "damage": 160,
+        "lt": [
+          -210,
+          -100
+        ],
+        "rb": [
+          210,
+          100
+        ]
+      },
+      "tooltip": "消耗MP30，造成伤害160%",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "effect",
+        "special",
+        "hit"
+      ],
+      "weapon": 45,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22301
+    },
+    "13111001": {
+      "name": "箭扫射",
+      "description": "[最高等级：30]\\n向一个怪物连续射4支箭。",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 32,
+        "damage": 100,
+        "bulletCount": 4
+      },
+      "tooltip": "消耗MP32，造成伤害100%，4次攻击",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "effect",
+        "ball",
+        "hit",
+        "level"
+      ],
+      "weapon": 45,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22302
+    },
+    "13111002": {
+      "name": "暴风箭雨",
+      "description": "[最高等级：20]\\n以狂风暴雨般的速度发射箭矢。按住技能键，可以持续发射箭矢。",
+      "rank": 20,
+      "last": {
+        "hs": "h20",
+        "mpCon": 8,
+        "damage": 90
+      },
+      "tooltip": "消耗MP8，造成伤害90%",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "weapon",
+        "level",
+        "prepare",
+        "keydown",
+        "ball",
+        "hit",
+        "keydownend",
+        "invisible"
+      ],
+      "weapon": 45,
+      "invisible": 1,
+      "req": null,
+      "csvLine": 22303
+    },
+    "3000002": {
+      "name": "远程箭",
+      "description": "[最高等级 : 8]\\n增加射程距离.\\n必需技能 : #c精准箭等级3以上#",
+      "rank": 8,
+      "last": {
+        "hs": "h8",
+        "range": 120
+      },
+      "tooltip": "弓与弩的射程距离增加120",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "req"
+      ],
+      "weapon": null,
+      "invisible": null,
+      "req": {
+        "3000000": 3
+      },
+      "csvLine": 22037,
+      "range": [
+        15,
+        30,
+        45,
+        60,
+        75,
+        90,
+        105,
+        120
+      ]
+    },
+    "3101002": {
+      "name": "快速箭",
+      "description": "[最高等级 : 20]\\n攻击速度提升一个等级.(必须装备弓)\\n必需技能 : #c精准弓等级5以上#",
+      "rank": 20,
+      "last": {
+        "hs": "h20",
+        "hpCon": 10,
+        "mpCon": 10,
+        "time": 200,
+        "x": -2
+      },
+      "tooltip": "消耗HP10和MP10, 持续200秒",
+      "actions": [
+        "alert2"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "skillType",
+        "action",
+        "level",
+        "req",
+        "effect"
+      ],
+      "weapon": null,
+      "invisible": null,
+      "req": {
+        "3100000": 5
+      },
+      "csvLine": 22044
+    },
+    "3110001": {
+      "name": "贯穿箭",
+      "description": "[最高等级:20]\\n即使怪物靠得很近也能射箭，一定几率必杀怪物。",
+      "rank": 20,
+      "last": {
+        "hs": "h20",
+        "prop": 90,
+        "damage": 250,
+        "x": 50,
+        "y": 10
+      },
+      "tooltip": "90%几率发动, 造成伤害250%, 假如敌的HP在50%以下时10%几率出现必杀怪物",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level",
+        "effect",
+        "special"
+      ],
+      "weapon": null,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22050
+    }
+  },
+  "actions": {
+    "proneStab": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 400
+      }
+    ],
+    "shoot1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "shootF": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 250
+      }
+    ],
+    "swingT1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "swingT3": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ]
+  },
+  "jobBooks": {
+    "300": "弓箭手技能",
+    "310": "猎人技能",
+    "311": "射手技能",
+    "312": "神射手",
+    "320": "弩弓手技能",
+    "321": "游侠技能",
+    "322": "弩箭神",
+    "1311": "风灵使者之路"
+  },
+  "localTranscripts": {
+    "WAVE14-COMBAT-DISPATCH-SRC.txt": "65e04a17411fbe7ea043554d45ac0e87dafc3da5f7f836417bbd8286bd57ad16",
+    "MASS-READING-30FNS.txt": "2dc00fd1fa57bb3b84f1362183494ef87020325ef42175b143befb9bb975cd0f"
+  },
+  "weapons": {
+    "1452057": {
+      "name": "永恒惊电弓",
+      "info": {
+        "attack": 3,
+        "attackSpeed": 6,
+        "afterImage": "bow",
+        "sfx": "bow",
+        "incPAD": 107,
+        "knockback": 75,
+        "reqLevel": 120,
+        "stand": 1,
+        "walk": 1
+      },
+      "fields": [
+        "info",
+        "walk1",
+        "stand1",
+        "alert",
+        "swingT1",
+        "swingT3",
+        "shoot1",
+        "shootF",
+        "proneStab",
+        "prone",
+        "fly",
+        "jump"
+      ]
+    },
+    "1452000": {
+      "name": "战斗弓",
+      "info": {
+        "attack": 3,
+        "attackSpeed": 5,
+        "afterImage": "bow",
+        "sfx": "bow",
+        "incPAD": 40,
+        "knockback": 36,
+        "reqLevel": 25,
+        "stand": 1,
+        "walk": 1
+      },
+      "fields": [
+        "info",
+        "walk1",
+        "stand1",
+        "alert",
+        "swingT1",
+        "swingT3",
+        "shoot1",
+        "shootF",
+        "proneStab",
+        "prone",
+        "fly",
+        "jump"
+      ]
+    }
+  },
+  "afterimage": {
+    "0": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "1": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "2": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "3": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "4": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "5": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "6": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "7": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "8": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "9": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -92,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "10": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -87,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "11": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -87,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "12": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -87,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "13": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -87,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "14": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -87,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "15": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -87,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    },
+    "16": {
+      "swingT1": {
+        "lt": [
+          -30,
+          -81
+        ],
+        "rb": [
+          0,
+          5
+        ]
+      },
+      "swingT3": {
+        "lt": [
+          -30,
+          -73
+        ],
+        "rb": [
+          0,
+          14
+        ]
+      },
+      "proneStab": {
+        "lt": [
+          -87,
+          -11
+        ],
+        "rb": [
+          -24,
+          2
+        ]
+      },
+      "shoot1": {
+        "lt": null,
+        "rb": null
+      }
+    }
+  },
+  "ammunition": {
+    "id": 2060000,
+    "name": "弓矢",
+    "info": {
+      "incPAD": null,
+      "slotMax": 9999
+    },
+    "bullet": {
+      "frames": 1,
+      "totalMs": null,
+      "metadata": {}
+    }
+  },
+  "bowSound": {
+    "Attack": {
+      "sha256": "87f362321ee91b1a514722dd0d0ef01b436e29835b2ad8a888a043fd0d248c88",
+      "durationMs": 171,
+      "relativeMinus30dB": {
+        "firstWindowMs": 70,
+        "peakWindowMs": 110,
+        "lastWindowMs": 160
+      }
+    },
+    "Attack2": {
+      "sha256": "55dceda9e2136d1326a6710adced16671f5b69c6d31c8dd563afc89c625d1294",
+      "durationMs": 97,
+      "relativeMinus30dB": {
+        "firstWindowMs": 60,
+        "peakWindowMs": 80,
+        "lastWindowMs": 120
+      }
+    }
+  },
+  "environments": {
+    "travelMaps": 271,
+    "travelBit2": [
+      "222020110",
+      "222020111",
+      "222020210",
+      "222020211",
+      "220000006",
+      "221000001",
+      "221000300",
+      "220010001",
+      "220011001"
+    ],
+    "travelSwim": [
+      "200082300",
+      "230000000",
+      "230010000",
+      "230010001",
+      "230010100",
+      "230010200",
+      "230010300",
+      "230010400",
+      "230020000",
+      "230020100",
+      "230020101",
+      "230020200",
+      "230020300",
+      "230030000",
+      "230030001",
+      "230030100",
+      "230030200",
+      "230040000",
+      "230040100",
+      "230040200",
+      "230040300",
+      "230040400"
+    ],
+    "travelLinks": {},
+    "arenas": {
+      "200090010": {
+        "swim": 0,
+        "fieldLimit": 401530,
+        "bit2": true,
+        "link": null
+      },
+      "280030000": {
+        "swim": 0,
+        "fieldLimit": 74364,
+        "bit2": false,
+        "link": null
+      },
+      "220080001": {
+        "swim": 0,
+        "fieldLimit": 8440,
+        "bit2": false,
+        "link": null
+      },
+      "230040420": {
+        "swim": 0,
+        "fieldLimit": 8312,
+        "bit2": false,
+        "link": null
+      }
+    }
+  }
+}

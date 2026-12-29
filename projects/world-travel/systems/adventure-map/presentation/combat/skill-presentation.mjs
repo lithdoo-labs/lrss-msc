@@ -2,6 +2,8 @@ import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/capta
 import {HERO,heroTrack} from '../../../../../../src/simulation/skills/hero.mjs';
 import {paladinTrack, advanceMagnet} from '../../../../../../src/simulation/skills/paladin.mjs';
 import {dawnTrack,advanceOrbit} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {advanceBowPose} from '../../../../../../src/simulation/skills/bow.mjs';
+import {advanceCharge} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
@@ -157,7 +159,7 @@ export function advancePresentation(state, { plan, player, deltaMs = 0, climbSte
     if (snapshot?.facing) cast.facing = snapshot.facing;
   }
   if (state.magnet) state.magnet=advanceMagnet(state.magnet,delta);
-  else {
+  else if (!advanceCharge(cast,delta) && !advanceBowPose(cast,delta)) {
     const next=advanceCastAction(state,delta,climbStep,climbing,plan);
     if (next) attackStarted(state,next,plan,player);
   }

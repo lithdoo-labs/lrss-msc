@@ -2,6 +2,8 @@ import {BATTLESHIP, GRENADE, CHARGE_MS} from '../../../../../src/simulation/skil
 import {heroCast,heroToggle,releaseHero} from '../../../../../src/simulation/skills/hero.mjs';
 import {paladinCast, PALADIN, MAGNET_REUSE_MS, startMagnet, advanceMagnet} from '../../../../../src/simulation/skills/paladin.mjs';
 import {dawnCast,openCombo,advanceOrbit} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {advanceBowPose, bowSupported, isBowAttack, PULSE} from '../../../../../src/simulation/skills/bow.mjs';
+import {advanceCharge, ICE_ARROW, PHOENIX, PIERCE, isCrossbowAttack} from '../../../../../src/simulation/skills/crossbow.mjs';
 import {startPartner, stepPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {magicStartDenied, skillOperation} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -203,21 +205,25 @@ export function takeGrenadeCharge(state) {
  */
 export function admitSkill(state, request) {
   if (request.repeat === true) return reject("repeat");
-  const command = request.plan?.forms && resolveSkillCommand(request.plan,state.activeBody,request.button,state.combo ?? state.enchant);
+  const command = request.plan?.forms && resolveSkillCommand(request.plan,state.activeBody,request.button,state.combo ?? state.enchant ?? state.summon);
   if (command?.kind === 'blocked') return reject('wrong-form');
   const skillId = request.plan?.forms ? command?.skillId : SKILL_BY_BUTTON[request.button];
   if (!skillId) return reject("unbound");
   if (!request.plan) return reject("missing-plan");
+  // Grenades charge on the movement clock. Pierce owns the held dash cast
+  // and reuses its serial only on a real East release.
+  const release = request.action === 'up' && skillId !== GRENADE && command?.kind !== 'magnet';
+  if (release && (skillId !== PIERCE || state.activeCast?.chargeMs === undefined)) return reject('not-charging');
   if (skillOperation(command, state.summon) === 'dismiss') return Object.freeze({accepted:true,kind:'dismiss',skillId});
   const climbing = request.locomotion === "climb";
   if (state.stunnedUntil > state.elapsedMs) return reject("stunned");
-  if (request.action === 'up' && skillId !== GRENADE) {
-    if (command?.kind !== 'magnet' || !state.magnet || state.magnet.serial !== state.activeCast?.serial || climbing)
+  if (request.action === 'up' && command?.kind === 'magnet') {
+    if (!state.magnet || state.magnet.serial !== state.activeCast?.serial || climbing)
       return reject('not-preparing');
     return Object.freeze({accepted:true,kind:'releaseMagnet',skillId,facing:request.facing ?? state.activeCast.facing,
       magnet:state.magnet,attackSpeed:PRESENTATION_ATTACK_SPEED});
   }
-  if (state.activeCast) return reject("busy");
+  if (state.activeCast && !release) return reject("busy");
   if (state.grenadeAt !== undefined && skillId !== BATTLESHIP) return reject('charging');
   if (skillId === GRENADE && request.chargeMs === undefined) {
     if (climbing || request.action === 'up') return reject('not-chargeable');
@@ -269,6 +275,8 @@ export function admitSkill(state, request) {
   if (!command && (state.activeBody.kind !== "morph" || state.activeBody.morphId !== "1001")) return reject("requires-super-transform");
   if (climbing) return reject("climb");
   const spec = (command ? request.plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[skillId];
+  if ((isBowAttack(skillId) || isCrossbowAttack(skillId)) && request.movement && !bowSupported(request.movement)) return reject('ground-only');
+  if (skillId === PHOENIX && request.movement && !request.movement.grounded) return reject('ground-only');
   const canUseAirPose = command && !spec.groundOnly && spec.form === 'normal';
   if (!canUseAirPose && ['jump','fall'].includes(request.locomotion)) return reject('ground-only');
   // Travel's legacy pose gate excludes swimming. The captain can fire either
@@ -276,11 +284,16 @@ export function admitSkill(state, request) {
   const denied = request.plan.forms?.armed && request.locomotion === 'swim'
     ? null : magicStartDenied(skillId, request.movement, request.locomotion ?? 'unknown');
   if (denied) return reject(denied);
-  if ((skillId === "5121005" || skillId === "1321003" || skillId === "4211002") && (request.fieldLimit & 2)) return reject("field-limit");
+  if ((skillId === "5121005" || skillId === "1321003" || skillId === "4211002" || skillId === PULSE || skillId === ICE_ARROW) && (request.fieldLimit & 2)) return reject("field-limit");
   const clip = activeForm(request.plan,state.activeBody)?.actions?.[spec.action];
   if ((!command && request.plan.morph?.id !== "1001") || !(clipDuration(clip) > 0)
     || !(request.plan.effects?.[skillId]?.durationMs > 0)) return reject("missing-plan");
   if ((state.reuseDeadlineBySkill[skillId] ?? 0) > state.elapsedMs) return reject("reuse");
+  if (skillId === PIERCE) {
+    const facing = release ? state.activeCast.facing : request.facing === 'right' ? 'right' : 'left';
+    return Object.freeze({accepted:true,skillId,facing,attackSpeed:PRESENTATION_ATTACK_SPEED,
+      ...(release ? {kind:'attack',chargeMs:state.activeCast.chargeMs,prone:request.locomotion==='prone'} : {kind:'charge'})});
+  }
   const hero = spec.hero && heroCast(spec.hero,state,state.castSerial+1);
   if (spec.hero && !hero) return reject('wrong-form');
   const paladin = spec.paladin && paladinCast(spec.paladin,state.enchant,state.castSerial+1);
@@ -292,9 +305,17 @@ export function admitSkill(state, request) {
     attackSpeed: PRESENTATION_ATTACK_SPEED });
 }
 
+export function cancelCharge(state) {
+  if (state.activeCast?.chargeMs === undefined) return false;
+  state.activeCast = null;
+  state.locomotionElapsedMs = 0;
+  state.revision++;
+  return true;
+}
+
 export function applyAdmission(state, admission, plan, context = {}, changed, started) {
   if (!admission.accepted) return state;
-  if (admission.kind === 'charge') {
+  if (admission.kind === 'charge' && admission.skillId === GRENADE) {
     state.grenadeAt = state.elapsedMs;
     state.revision++;
     return state;
@@ -365,16 +386,20 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
     const spec = admission.toggle?.skill ?? (admission.kind === 'enchant' ? plan.enchant.charges[admission.skillId]
       : admission.volley?.melee ? {...admission.volley.melee,extraReuseMs:0} : buff ? plan[admission.kind] : hidden ? plan.darkSight : (plan.forms ? plan.specs ?? FORM_ATTACKS : ATTACK_PRESENTATIONS)[admission.skillId]);
     if (!spec) throw new TypeError("unknown admitted attack");
-    const action = admission.hero?.action ?? admission.paladin?.action ?? admission.dawn?.action ?? admission.volley?.action ?? spec.action;
+    const charging = admission.kind === 'charge' && admission.skillId === PIERCE;
+    const action = charging ? spec.charge.action : admission.hero?.action ?? admission.paladin?.action ?? admission.dawn?.action ?? admission.volley?.action ?? spec.action;
     const source = activeForm(plan,state.activeBody).actions[action];
     const clip = plan.forms ? source : attackClipAtSpeed(source, admission.attackSpeed);
     const durationMs = clipDuration(clip) + (spec.prepare?.durationMs ?? 0);
     state.activeCast = {
+      ...(admission.volley?.channel && {channel:true}),
       ...(plan.forms && {bodyKey:state.activeBody.key}),
       ...(admission.hero && {hero:admission.hero}),
       ...(admission.paladin && {paladin:admission.paladin}),
       ...(admission.dawn && {dawn:admission.dawn}),
-      serial: ++state.castSerial, skillId: admission.skillId, sceneEpoch: state.sceneEpoch,
+      ...(charging && {chargeMs:0}),
+      serial: admission.skillId === PIERCE && !charging ? state.activeCast.serial : ++state.castSerial,
+      skillId: admission.skillId, sceneEpoch: state.sceneEpoch,
       facing: admission.facing, attackSpeed: admission.attackSpeed,
       startedAtMs: state.elapsedMs, elapsedMs: 0,
       body: { action, clip, durationMs, ...(spec.prepare && {prepare:{...spec.prepare, clip:plan.actions[spec.prepare.action]}}) },
@@ -385,9 +410,9 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
     else if (admission.kind==='combo') state.combo=openCombo(state.castSerial,spec);
     else if (buff) state.pickpocketMs = spec.durationMs;
     else if (hidden) state.darkSightMs = spec.durationMs;
-    else if (!admission.toggle) state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
+    else if (!admission.toggle && !charging && !state.activeCast.channel) state.reuseDeadlineBySkill[admission.skillId] = state.elapsedMs + durationMs + spec.extraReuseMs;
     if (spec.selfStunMs) state.stunnedUntil = state.elapsedMs + spec.selfStunMs;
-    if (!admission.volley?.melee) started?.(state, admission, plan, context.player);
+    if (!charging && !admission.volley?.melee) started?.(state, admission, plan, context.player);
     state.revision += 1;
     return state;
   }
@@ -434,6 +459,7 @@ export function advanceBodyAction(state, {deltaMs=0,climbStepMs=0,climbing=false
   if (state.partner) state.partner = stepPartner(state.partner,delta,player,state.activeCast?.facing);
   if (state.pickpocketMs > 0) state.pickpocketMs = Math.max(0,state.pickpocketMs-delta);
   if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
+  if (advanceCharge(state.activeCast,delta) || advanceBowPose(state.activeCast,delta)) return state;
   if (state.magnet) {
     state.magnet = advanceMagnet(state.magnet,delta);
     return state;

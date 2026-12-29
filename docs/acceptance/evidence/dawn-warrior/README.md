@@ -7,7 +7,7 @@
 在本工作树根目录执行。`--sources` 指向已有本地资料的仓库根，路径下应有 `source-assets/cms079`、`projects/world-travel/.work/source-build/parser` 和 `.work/references/{openms,maplestory-v62-decomp}`。不传时使用本工作树根。两份参考检出均需与 [sources.json](sources.json) 的提交相同且干净。只读取该目录，本树提供解析入口、版本清单、研究归档和两产品模块。
 
 ```powershell
-$sourceRoot = 'C:/Users/lithd/Documents/GitHub/adventure-island'
+$sourceRoot = (Get-Location).Path
 python -B -X utf8 docs/acceptance/evidence/dawn-warrior/verify.py --sources $sourceRoot
 ```
 

@@ -1,7 +1,8 @@
 import {finishBody,finishDue,finishLanding} from '../../../../../src/simulation/skills/assassinate.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
-import {applyHeroRelease,cancelMagnet} from './avatar-body-action.mjs';
+import {applyHeroRelease,cancelMagnet,cancelCharge} from './avatar-body-action.mjs';
 import {DAWN,releaseCombo,advanceOrbit} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {bowSupported,HURRICANE} from '../../../../../src/simulation/skills/bow.mjs';
 import {endPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 /** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
 import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
@@ -13,7 +14,7 @@ import {applyMovementToFieldState} from './movement-field-projection.mjs';
 import {projectAvatarLocomotionAttrs} from './avatar-locomotion.mjs';
 import {avatarCombatQueries} from './avatar-combat-queries.mjs';
 
-export function prepareActorTicks({handler,combat,count,body,field,segments,mapPlan,runtime:currentMap,movement,jump,intent,stepMovement,writes,
+export function prepareActorTicks({holdingBow=false,handler,combat,count,body,field,segments,mapPlan,runtime:currentMap,movement,jump,intent,stepMovement,writes,
   forkBody=structuredClone,contactView=value=>value,ready,ordinaryPrepared,travelPending,avatar,skillPlan,visuals,afterTick}) {
   let stunned=false;
   const use=(state,work)=>handler.withAvatarWrites(writes(state),work);
@@ -27,11 +28,18 @@ export function prepareActorTicks({handler,combat,count,body,field,segments,mapP
         if (stunned || prior.seal || !ready || travelPending(field) || movement.mode === 'climb') cancelMagnet(body);
         else if (intent.facing) body.activeCast.facing = intent.facing;
       }
+      const sealed = Boolean(prior.seal) || !ready || travelPending(field);
+      if (stunned || sealed || !bowSupported(movement)) cancelCharge(body);
+      if (body.activeCast?.channel && (!holdingBow || stunned || sealed || !bowSupported(movement))) {
+        body.activeCast=null;
+        body.locomotionElapsedMs=0;
+        if (body.effects) body.effects=body.effects.filter(e=>e.skillId!==HURRICANE);
+      }
       const locked=body.activeCast!=null||stunned,pressed=!locked&&jump;
       const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):intent;
-      const sealed = Boolean(prior.seal) || !ready || travelPending(field);
       let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1,sealed);
       if (body.grenadeAt !== undefined && (stunned || sealed || moved.mode === 'climb')) body.grenadeAt = undefined;
+      if (!bowSupported(moved)) cancelCharge(body);
       if (body.rush) {
         if (stunned || !moved.grounded) body.rush = null;
         else ({movement:moved, rush:body.rush} = stepRush(moved, body.rush, 20, segments));

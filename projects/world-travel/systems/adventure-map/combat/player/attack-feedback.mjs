@@ -3,7 +3,7 @@ import {DAWN,dawnHitAge} from '../../../../../../src/simulation/skills/dawn-warr
 /** Bounded business feedback. No DOM, ready callbacks, wall clock or random draws. */
 import {throwAnchor} from '../../../../../../src/simulation/skills/throwing.mjs';
 import {assassinateLineDelay} from '../../../../../../src/simulation/skills/assassinate.mjs';
-import {SAVAGE_BLOW, lineIntervalMs} from '../../../../../../src/simulation/skills/skill-timing.mjs';
+import {SAVAGE_BLOW, lineIntervalMs, bishopImpactDelay} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
@@ -52,7 +52,7 @@ export function advanceAttackFeedback(state, runtime, atMs) {
       if (mob?.combat.life !== 'alive' || ageMs >= effect.durationMs) return [];
       return [{...record,ageMs,anchor:attackAnchor(runtime,mob,'mob',record.anchor)}];
     }
-    // The six committed skill flashes finish at the last anchor even on a killing cast.
+    // Committed flashes finish at the last anchor even on a killing cast.
     if (record.keepHit && mob && mob.combat.life !== 'alive')
       return ageMs < state.contentPlan.skills[record.skillId].effects.hit.durationMs ? [{...record,ageMs}] : [];
     if (!mob || mob.combat.life !== "alive" || (type === "mob" ? (state.contentPlan.skills[record.skillId].stun ? !mob.combat.stunMs : !attackFeedbackReactionActive(state.contentPlan, mob))
@@ -115,7 +115,8 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
     validateContactPoint(outcome.numberAnchor);
     const savage = outcome.skillId === SAVAGE_BLOW.id;
     const ageMs = outcome.delay!==undefined ? -outcome.delay : skill.finisher && count ? -assassinateLineDelay(count)
-      : outcome.throwPoint ? -lineIntervalMs(outcome.skillId) * count : (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count : 0;
+      : outcome.throwPoint ? -lineIntervalMs(outcome.skillId) * count : (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count
+      : -bishopImpactDelay(outcome.skillId,targets.size-1) || 0;
     const follow = (outcome.delay>0 || outcome.perLineSound && count) && mob.combat.life === 'alive' && mobPosition(runtime.plan,mob);
     numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs,
       ...(follow && {follow:{worldX:follow.worldX,worldY:follow.worldY}}) });
@@ -131,9 +132,10 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
       "nonlethal feedback requires active reaction");
     if (!skill.effects.hit || (periodic && skill.poison)) continue;
     const facing = request.direction === -1 ? "left" : "right", targetInstanceId = mob.instanceId;
-    const base = { castSerial: outcome.castSerial, skillId: outcome.melee ? '4111005' : outcome.skillId, targetInstanceId, facing, ageMs,
+    const base = { castSerial: outcome.castSerial, skillId: outcome.melee && !['bow','crossBow'].includes(skill.throwing?.weapon) ? '4111005' : outcome.skillId, targetInstanceId, facing, ageMs,
       ...(outcome.throwPoint && {throwPoint:outcome.throwPoint,throwLine:count}), ...(savage && {variant:count % 3}),
-      ...(outcome.variant!==undefined && {variant:outcome.variant,throwLine:outcome.line,
+      ...(outcome.variant!==undefined && {variant:outcome.variant}),
+      ...(outcome.delay!==undefined && {variant:outcome.variant,throwLine:outcome.line,
         ageMs:dawnHitAge(outcome.skillId,outcome.delay)}) };
     const key = `attack:e${state.sceneEpoch}:c${outcome.castSerial}:${targetInstanceId}:hit` + (periodic || savage || outcome.throwPoint || outcome.skillId===DAWN.brandish ? ':' + outcome.eventId : '');
     const openingOnly = state.contentPlan.basePolicy && ['5121004','5121007'].includes(outcome.skillId);
@@ -150,8 +152,11 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
   }
   const settledTargets = new Set();
   const settledSerial = settlements[0]?.castSerial ?? state.lastSettledCastSerial;
-  const inFlight = state.projectile?.serial === settledSerial;
-  if (settlements.length && !periodic && !burst && !outcomes[0]?.throwPoint) number(settledSerial, state.lastSettledCastSerial + (inFlight ? 0 : 1), Number.MAX_SAFE_INTEGER, true);
+  // A projectile can arrive after a later, instant spell has settled.
+  // Only the shot still owned by this feedback snapshot may settle out of order.
+  const inFlight = state.projectile?.serial === settledSerial && state.projectile.id === outcomes[0]?.skillId &&
+    outcomes[0]?.castSerial === settledSerial;
+  if (settlements.length && !periodic && !burst && !outcomes[0]?.throwPoint) number(settledSerial, inFlight ? 1 : state.lastSettledCastSerial + 1, Number.MAX_SAFE_INTEGER, true);
   for (const settled of settlements) {
     requireMob(settled.castSerial === settledSerial, "mixed cast settlements");
     const mob = mobs.get(settled.targetInstanceId);

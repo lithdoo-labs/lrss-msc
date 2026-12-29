@@ -70,11 +70,11 @@ test('installed reactor, soundtrack and orb advance in one reversible publicatio
   assert.equal(frame(),15);
 });
 
-test('six real FH6 openings hit the floating target at both foot heights',async()=>{
+test('eight real FH6 openings hit the floating target at both foot heights',async()=>{
   for (const y of [-387,-400]) for (const [job,key,ms] of [
-    ['dragon-knight','leftBumper',480],['brawler','rightBumper',240],
+    ['dragon-knight','leftBumper',480],['brawler','rightBumper',240],['marksman','leftBumper',1080],
     ['ice-lightning','leftBumper',900],['fire-poison','leftBumper',1200],
-    ['blaze-wizard','leftBumper',720],['chief-bandit','rightBumper',320]]) {
+    ['blaze-wizard','leftBumper',720],['bishop','rightBumper',20],['chief-bandit','rightBumper',320]]) {
     const {host}=await enterTower(job,42,{orbY:y});
     try {
       climbToOrb(host);
@@ -90,6 +90,26 @@ test('six real FH6 openings hit the floating target at both foot heights',async(
       assert.ok(r.boss.mobs[0].hp<16000);
     } finally {host.close();}
   }
+});
+
+test('Heal only damages the time sphere, never its non-undead replacement at the same spot',async t=>{
+  const run=await enterTower('bishop');
+  t.after(()=>run.host.close());
+  const {host}=run;
+  climbToOrb(host);
+  const first=tick(host,['rightBumper']);
+  const orb=first.boss.mobs[0];
+  assert.equal(first.requests[0].id,'2301002');
+  assert.equal(first.requests[0].targets.length,1);
+  assert.equal(first.requests[0].targets[0].key,orb.key);
+  assert.ok(orb.hp<16000);
+  hit(run,orb,orb.hp);
+  const clock=advance(host,60).boss.mobs[1];
+  assert.equal(clock.templateId,'8500001');
+  const second=tick(host,['rightBumper']);
+  assert.equal(second.requests[0].id,'2301002');
+  assert.deepEqual(second.requests[0].targets,[]);
+  assert.equal(second.boss.mobs[1].hp,clock.hp);
 });
 
 test('Assaulter needs FH7 and rechecks the same life from FH8 after 540 ms',async t=>{

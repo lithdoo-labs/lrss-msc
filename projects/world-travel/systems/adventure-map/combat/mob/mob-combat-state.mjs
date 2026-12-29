@@ -131,8 +131,9 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
     if (!template.diagnostics?.includes('boss-behavior-disabled')) c.blindMs=reaction.blindMs;
   }
   if (reaction.freezeMs) {
-    tickValue(reaction.freezeMs,2000);
-    applyFreeze(c,reaction.freezeMs,template.diagnostics?.includes('boss-behavior-disabled'),mob.templateId);
+    tickValue(reaction.freezeMs,3000);
+    // A two-second phoenix pulse must not shorten a recent three-second Ice Arrow.
+    applyFreeze(c,Math.max(c.freezeMs ?? 0,reaction.freezeMs),template.diagnostics?.includes('boss-behavior-disabled'),mob.templateId);
   }
   if (reaction.stunSource!==undefined)
     requireMob(reaction.stunSource===DAWN.shout && reaction.stunMs===DAWN_STUN_MS,'invalid shout stun');
@@ -187,7 +188,7 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     requireMob(c.blindMs > 0 && c.life === 'alive','invalid blind');
   }
   if (c.freezeMs !== undefined) {
-    tickValue(c.freezeMs,2000);
+    tickValue(c.freezeMs,3000);
     requireMob(c.freezeMs > 0 && c.life === 'alive','invalid freeze');
   }
   if (c.stunSource!==undefined) requireMob(c.stunSource===DAWN.shout && c.stunMs>0,'invalid shout source');
@@ -200,7 +201,7 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     point({worldX:c.recoil.x,worldY:c.recoil.y});
     number(c.recoil.stop,45,2000000);
   } else if (c.recoil?.kind === 'push') {
-    record(c.recoil,['kind','dx']); number(c.recoil.dx,-250,250);
+    record(c.recoil,['kind','dx']); number(c.recoil.dx,-450,450);
   } else if (c.recoil?.kind === 'punch') {
     record(c.recoil,['kind','dx']); number(c.recoil.dx,-27,27,true);
   } else if (c.recoil !== null) { record(c.recoil, ['direction', 'elapsedMs']); oneOf(c.recoil.direction, [-1, 1]); tickValue(c.recoil.elapsedMs, 320); }

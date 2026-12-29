@@ -59,5 +59,28 @@
     "teleport": "12101003",
     "secondary": "12111006",
     "zone": "12111005"
+  },
+  {
+    "id": "bishop",
+    "parts": {
+      "head": 12000,
+      "body": 2000,
+      "hair": 31990,
+      "face": 21001,
+      "weapon": 1372034,
+      "cap": 1002032,
+      "cape": 1102039,
+      "longcoat": 1051864,
+      "shoes": 1072186,
+      "eyeAcc": 1022014
+    },
+    "attack": "2301005",
+    "secondary": "2301002",
+    "summon": "2321003",
+    "summonBindings": {
+      "leftBumper": "2321007",
+      "rightBumper": "2311004"
+    },
+    "teleport": "2301001"
   }
 ]

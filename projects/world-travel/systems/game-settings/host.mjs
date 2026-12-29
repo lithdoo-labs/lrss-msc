@@ -5,7 +5,7 @@ import {pickpocketStatus} from '../../../../src/presentation/settings/pickpocket
 
 const targetKey = 'settings-launcher';
 
-export function mountTravelSettings(scope, initialFrame, handler, {mapId, loadoutFor, install, requestMenu, signal}) {
+export function mountTravelSettings(scope, initialFrame, handler, {mapId, loadoutFor, install, requestMenu, cancelCharge, signal}) {
   const restored = Promise.withResolvers();
   let binding;
   let state, closed = false;
@@ -26,6 +26,7 @@ export function mountTravelSettings(scope, initialFrame, handler, {mapId, loadou
       if (source.subsystemKey !== 'adventure-map' || source.targetKey !== targetKey) return;
       if (name === 'settings.loaded' && !state) restored.resolve(data.values);
       if (name === 'settings.open' && state) requestMenu('launcher');
+      if (name === 'settings.cancelCharge' && state) cancelCharge?.();
     });
   }
 

@@ -684,6 +684,270 @@
       },
       "images": 52,
       "digest": "9e3b50944f90576df74c8a53891d6ab43ff9778ee28910cb8733948a7945e4f4"
+    },
+    "2301005": {
+      "book": "230.img",
+      "name": "圣箭术",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 24,
+        "mad": 80,
+        "mastery": 10
+      },
+      "actions": {
+        "shoot1": [
+          {
+            "face": 1,
+            "delay": 300
+          },
+          {
+            "face": 1,
+            "delay": 150
+          },
+          {
+            "face": 1,
+            "delay": 350
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "a7fc5bafe56e133f16e029dd3645453ac9a2526a198a1e0a57016c9b7181b9cf",
+          "durationMs": 2007
+        }
+      },
+      "images": 14,
+      "digest": "ff93c357da58f88f79b5536a00e17239129f9f0195b0f137f3f6d5fbd5575062"
+    },
+    "2301002": {
+      "book": "230.img",
+      "name": "群体治愈",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 24,
+        "hp": 300,
+        "lt": [
+          -300,
+          -200
+        ],
+        "rb": [
+          300,
+          200
+        ],
+        "mobCount": 6
+      },
+      "actions": {
+        "alert2": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": 200
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": 200
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 200
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "3929e84df11bc464b3c74b7fd1ebb4486152c977c63d6bec476c7f26ebaff269",
+          "durationMs": 2636
+        }
+      },
+      "images": 25,
+      "digest": "3154db70b8033d0e90bba09e7ce573ae70b975a9ed1f75d372e9263b75d8e298"
+    },
+    "2321003": {
+      "book": "232.img",
+      "name": "强化圣龙",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 100,
+        "time": 160,
+        "mastery": 10,
+        "mad": 230,
+        "mobCount": 6
+      },
+      "actions": {
+        "alert2": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": 200
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": 200
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 200
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "03a447ea72eab9bc366f40b1b50627cc8fc6da001c199a7cc45bbff2cc76ec9e",
+          "durationMs": 1999
+        }
+      },
+      "images": 56,
+      "digest": "83872409f9bbad2d750cdd81f11bb5a318e38c24615d0eaf5ee2b79762f552a4"
+    },
+    "2301001": {
+      "book": "230.img",
+      "name": "快速移动",
+      "rank": 20,
+      "level": {
+        "hs": "h20",
+        "mpCon": 13,
+        "range": 150
+      },
+      "actions": {},
+      "sounds": {
+        "Use": {
+          "sha256": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+          "durationMs": 1844
+        }
+      },
+      "images": 5,
+      "digest": "ee3b78c01905599e38456e3322538fee46a41c6bc8b21b80339d98f22410bb67"
+    },
+    "2321007": {
+      "book": "232.img",
+      "name": "光芒飞箭",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 25,
+        "mad": 240,
+        "mastery": 10
+      },
+      "actions": {
+        "shoot1": [
+          {
+            "face": 1,
+            "delay": 300
+          },
+          {
+            "face": 1,
+            "delay": 150
+          },
+          {
+            "face": 1,
+            "delay": 350
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "3b92641a2b6ec46e2f8653c21d6907e91c1ad76989dbfc56f2d076205ad826b2",
+          "durationMs": 1206
+        }
+      },
+      "images": 24,
+      "digest": "1d173e3c8c9704ebc386e099945ce3415b856d3e13f7a0aae0d2d1690cac182c"
+    },
+    "2311004": {
+      "book": "231.img",
+      "name": "圣光",
+      "rank": 30,
+      "level": {
+        "hs": "h30",
+        "mpCon": 50,
+        "mad": 105,
+        "mastery": 10,
+        "lt": [
+          -170,
+          -50
+        ],
+        "rb": [
+          170,
+          50
+        ],
+        "mobCount": 6
+      },
+      "actions": {
+        "magic2": [
+          {
+            "action": "alert",
+            "frame": 0,
+            "delay": -350
+          },
+          {
+            "action": "alert",
+            "frame": 1,
+            "delay": 350
+          },
+          {
+            "action": "alert",
+            "frame": 2,
+            "delay": 350
+          }
+        ],
+        "alert": [
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          },
+          {
+            "face": 1,
+            "delay": 500
+          }
+        ]
+      },
+      "sounds": {
+        "Use": {
+          "sha256": "a0265ea877ea0397f01a97f5c01a846f942b88228a683d4df42b71d35d70878c",
+          "durationMs": 2455
+        }
+      },
+      "images": 14,
+      "digest": "adefa595a888e3c0411719fd9f5439dfc1acc5d0b4354c6814993b20b0ac0f8b"
     }
   }
 }

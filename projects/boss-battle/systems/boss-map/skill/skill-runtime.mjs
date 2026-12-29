@@ -3,6 +3,9 @@ import {BATTLESHIP, GRENADE, GRENADE_LIMIT, launchGrenade, stepGrenade} from '..
 import {HERO, heroCast, heroControl, heroFollowUp, heroToggle, releaseHero} from '../../../../../src/simulation/skills/hero.mjs';
 import {DAWN,advanceOrbit,dawnCast,groupArea,openCombo,releaseCombo} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {PALADIN, paladinCast, paladinControl, startMagnet, advanceMagnet, MAGNET_REUSE_MS} from '../../../../../src/simulation/skills/paladin.mjs';
+import {advanceBowPose,bowSupported,isBowAttack,PULSE} from '../../../../../src/simulation/skills/bow.mjs';
+import {advanceCharge, chargeLimit, ICE_ARROW, isCrossbowAttack, PHOENIX, PIERCE} from '../../../../../src/simulation/skills/crossbow.mjs';
+import {classifyRequest} from '../boss/damage-source.mjs';
 import {startPartner, stepPartner, endPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {controlDenial, magicStartDenied} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,bombTargets,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -30,7 +33,7 @@ export function bindBossSkills(set, bodyFor) {
   const actionsByForm = Object.fromEntries(Object.keys(forms).map(form =>
     [form, Object.keys(bodyFor({form}).actions)]));
   const {version, id, revision} = set;
-  return registry.bindSet({version, id, revision, attacks, forms, teleport:set.teleport, darkSight:set.darkSight,
+  return registry.bindSet({version, id, revision, attacks, forms, summonBindings:set.summonBindings, teleport:set.teleport, darkSight:set.darkSight,
     hero:set.hero, combo:set.combo, enchant:set.enchant, revealAttackId:set.revealAttackId, shadowPartner:set.shadowPartner},
     {buttons: ['east', 'north', 'leftBumper', 'rightBumper'], actionsByForm});
 }
@@ -85,7 +88,7 @@ export function dispelPlayer(state, definitions) {
       {activeCast:null,effects:state.effects.filter(e=>e.serial!==state.serial)})};
   }
   if (state?.partner) state = {...state,partner:endPartner(state.partner)};
-  if (state?.summon?.id === '2121005') {
+  if (state?.summon && definitions[state.summon.id]?.summon) {
     const spec = definitions[state.summon.id].summon;
     // The release step has already run. Begin the same non-attacking exit used by dismissal.
     const {entity} = stepSummon(state.companion,{toggle:null,spec});
@@ -197,12 +200,43 @@ export function admitCommand(state, command, movement, {field, receivers, canAtt
   return {...next,landing};
 }
 
+// The charge owns one serial. Choose targets and the melee fallback only on release.
+export function releasePierce(state, movement, receivers) {
+  const cast = state.activeCast;
+  if (cast?.chargeMs === undefined) return state;
+  const skill = cast.skill;
+  const limit = Math.min(skill.throwing.limit,chargeLimit(cast.chargeMs));
+  return startThrow(state,skill,movement,cast.facing,receivers,state.serial,{...skill.throwing,limit});
+}
+
+function startThrow(state,skill,movement,facing,receivers,serial,spec) {
+  const candidates = (receivers ?? []).filter(r=>r.active && r.alive && !r.invincible && !r.fault &&
+    (!r.allowedSkills?.length || r.allowedSkills.includes(skill.id)));
+  const index = state.throwIndex ?? 0;
+  const plan = planThrow(skill.id,spec,movement,facing,candidates,movement.locomotion==='prone',index,state.partner);
+  if (skill.freezeMs && !plan.melee) plan.freezeMs = skill.freezeMs;
+  const volleys = enqueueThrow(state.volleys,plan,serial,skill.nodes[0].atMs);
+  const {action} = plan;
+  const activeCast = {skill, elapsedMs:0, body:skill.body, facing, nodeIndex:0};
+  if (plan.channel) Object.assign(activeCast,{channel:true,serial});
+  if (plan.melee) {
+    activeCast.body = {durationMs:plan.melee.durationMs};
+    activeCast.melee = true;
+  }
+  if (action !== skill.action) activeCast.skill = {...skill,action,body:activeCast.body};
+  return {...state,serial,activeCast,volleys,throwIndex:index+1,effects:plan.melee ? state.effects :
+    [...state.effects,{id:skill.id,facing,elapsedMs:0,endMs:skill.effectEndMs,serial}]};
+}
+
 export function admitSkill(state, skill, movement, fieldLimit, receivers, segments, heroSpec) {
   if (state.darkSightMs > 0 && skill.id !== MESO_BOMB) return state;
   if (state.activeCast || state.selfStunMs > 0 || magicStartDenied(skill.id, movement)) return state;
   if (skill.form && (skill.form !== state.form || state.reuse[skill.id] > 0 ||
       (skill.form !== 'normal' && !movement.grounded) ||
       (skill.id === '5121005' && (fieldLimit & 2)))) return state;
+  if ((isBowAttack(skill.id) || isCrossbowAttack(skill.id)) &&
+      (!bowSupported(movement) || ((skill.id === PULSE || skill.id === ICE_ARROW) && (fieldLimit & 2)))) return state;
+  if (skill.id === PHOENIX && (!movement.grounded || movement.mode === 'climb' || movement.ropeContact)) return state;
   if (skill.id === '1311006' && !movement.grounded) return state;
   if (skill.id === '5201004' && (fieldLimit & 2)) return state;
   if (skill.id === '1321003' && (!movement.grounded || (fieldLimit & 2) ||
@@ -224,21 +258,8 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
     activeCast.hero = hero;
     if (hero.proc) activeCast.final = heroSpec.final;
   }
-  if (skill.throwing) {
-    const candidates = (receivers ?? []).filter(r=>r.active && r.alive && !r.invincible && !r.fault &&
-      (!r.allowedSkills?.length || r.allowedSkills.includes(skill.id)));
-    const index = state.throwIndex ?? 0;
-    const plan = planThrow(skill.id,skill.throwing,movement,facing,candidates,movement.locomotion==='prone',index,state.partner);
-    const volleys = enqueueThrow(state.volleys,plan,serial,skill.nodes[0].atMs);
-    const {action} = plan;
-    if (plan.melee) {
-      activeCast.body = {durationMs:plan.melee.durationMs};
-      activeCast.melee = true;
-    }
-    if (action !== skill.action) activeCast.skill = {...skill,action,body:activeCast.body};
-    return {...state,serial,activeCast,volleys,throwIndex:index+1,effects:plan.melee ? state.effects :
-      [...state.effects,{id:skill.id,facing,elapsedMs:0,endMs:skill.effectEndMs,serial}]};
-  }
+  if (skill.id === PIERCE) return {...state,serial,activeCast:{...activeCast,serial,chargeMs:0}};
+  if (skill.throwing) return startThrow(state,skill,movement,facing,receivers,serial,skill.throwing);
   if (skill.targetsAt) {
     const reach = waveReach(segments, movement.worldX, movement.worldY, facing === 'left' ? -1 : 1);
     if (!reach) return state;
@@ -378,19 +399,21 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
   if (state.selfStunMs > 0) state = {...state, selfStunMs: Math.max(0,state.selfStunMs - delta)};
   if (state.grenades) state = stepGrenades(state,field,epoch,delta,movement.simulationTimeMs+delta,requests,combat);
   if (state.volleys) {
-    const {next,impacts} = stepThrows(state.volleys,delta,combat?.live ?? combat?.receivers ?? []);
+    const {next,impacts} = stepThrows(state.volleys,delta,combat?.live ?? combat?.receivers ?? [],
+      {player,held:state.activeCast?.channel ? state.activeCast.serial : undefined});
     state = {...state,volleys:next};
     if (combat) for (const {row,locks} of impacts) {
       const {id,serial,facing,originX,originY} = row;
-      const request = {id,serial,epoch,facing,originX,originY,nodeIndex:0,lines:row.count,
+      const request = {id,serial,epoch,facing,originX,originY,nodeIndex:row.pulse ?? 0,lines:row.count,
         throwing:true,baseCount:row.baseCount,partnerPercent:row.partnerPercent,melee:Boolean(row.melee),atMs:movement.simulationTimeMs+delta};
-      if (combat.classify) request.magic = combat.classify(id);
+      if (row.freezeMs) request.freezeMs = row.freezeMs;
+      classifyRequest(request,combat);
       const targets = resolveTargets(request,combat.receivers,combat.evaluate,locks,combat.canDamage);
       for (const target of targets) {
         const lock = locks[target.targetIndex];
         target.targetIndex = lock.lane;
         target.impact = lock;
-        if (row.gun || row.baseCount===3) {
+        if (row.gun || row.baseCount===3 || row.weapon==='bow' || row.weapon==='crossBow') {
           const receiver = combat.receivers.find(r=>r.key===target.key);
           target.anchor = {worldX:receiver.worldX,worldY:receiver.worldY,body:receiver.body};
         }
@@ -409,8 +432,8 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     if (impacts.length) {
       const request = {id:shot.id, serial:shot.serial, epoch, nodeIndex:0, facing:shot.facing, lines:1,
         originX:shot.originX, originY:shot.originY, range:shot.spec.range, atMs:movement.simulationTimeMs + delta};
-      if (combat.classify) request.magic = combat.classify(request.id);
       if (shot.dawn) request.dawn=shot.dawn;
+      classifyRequest(request,combat);
       const targets = resolveTargets(request, candidates, combat.evaluate, impacts);
       for (const target of targets) target.targetIndex = impacts[target.targetIndex].lane;
       const result = {...request,targets};
@@ -462,7 +485,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     if (cast.skill.stun && !cast.paladin && !cast.hero) request.stun = cast.skill.stun;
     if (cast.skill.freezeMs) request.freezeMs = cast.skill.freezeMs;
     const locked = targetsAt ? cast.locked?.filter((_, i) => targetsAt[i] === nodes[cast.nodeIndex].atMs) : cast.locked;
-    if (combat?.classify) request.magic = combat.classify(request.id);
+    classifyRequest(request,combat);
     const targets = combat ? resolveTargets(request, combat.receivers, combat.evaluate, locked) : [];
     if (targetsAt) for (const t of targets) t.targetIndex = cast.locked.findIndex(item => item.key === t.key);
     const result = {...request,targets};
@@ -489,7 +512,8 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     }
     cast.nodeIndex++;
   }
-  const body = advanceActionState({activeCast: cast, locomotionElapsedMs: 0}, delta);
+  const body = {activeCast:cast,locomotionElapsedMs:0};
+  if (!advanceCharge(cast,delta) && !advanceBowPose(cast,delta)) advanceActionState(body,delta);
   const effects = state.effects.map(effect => advanceEffect(effect, delta, player))
     .filter(effect => effect.elapsedMs < effect.endMs);
   const next = {...state,activeCast:body.activeCast,effects,remainder:body.locomotionElapsedMs};
@@ -521,9 +545,11 @@ export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs
   for (const {id, serial, origin, facing, targets} of next.pulses) {
     const request = {id, serial, epoch, atMs, nodeIndex:atMs, periodic:true, facing, lines:1,
       originX:origin.worldX, originY:origin.worldY};
+    if (id === PHOENIX) request.freezeMs = definitions[id].freezeMs;
     const current = combat();
-    if (current.classify) request.magic = current.classify(id);
+    classifyRequest(request,current);
     request.targets = resolveTargets(request, current.receivers, current.evaluate, targets);
+    if (id === PHOENIX) for (const hit of request.targets) hit.targetIndex = targets[hit.targetIndex].lane;
     if (request.targets.length) updated = commit(updated, request);
   }
   return updated;

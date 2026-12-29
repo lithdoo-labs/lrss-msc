@@ -1,3 +1,4 @@
+import {chargeLimit} from '../../simulation/skills/crossbow.mjs';
 import {HERO_MS_PER_ORB} from '../../simulation/skills/hero.mjs';
 import {PALADIN,magnetLimit,nextCharge} from '../../simulation/skills/paladin.mjs';
 
@@ -11,7 +12,17 @@ export function pickpocketStatus(launcher) {
   let lastSeconds = 0, lastStep = 0, lastId, lastOrbs;
   let lastCharge, lastLimit = 0;
   let lastHero;
-  return (skill,ms,combo,enchant,magnet,finalAttack) => {
+  let bird = false, count = 0;
+  return (skill,ms,status,enchant,magnet,finalAttack) => {
+    const combo = status?.orbs !== undefined ? status : null;
+    const marksman = combo ? null : status;
+    const phoenix = Boolean(marksman?.phoenix);
+    const capacity = marksman?.chargeMs == null ? 0 : chargeLimit(marksman.chargeMs);
+    if (phoenix !== bird || capacity !== count) {
+      launcher.emit({targetKey:'settings-launcher',name:'settings.marksman',data:{phoenix,capacity}});
+      bird = phoenix;
+      count = capacity;
+    }
     if (skill?.stance) {
       const seconds = Math.ceil((ms || 0)/1000);
       const orbs = combo?.orbs;

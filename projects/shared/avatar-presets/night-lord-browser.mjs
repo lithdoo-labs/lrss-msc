@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 
 // The market is empty. Both attacks still animate and launch without any victim.
-export async function checkNightLordButtons(page, pad, pose) {
+export async function checkNightLordButtons(page, pad, pose, openingPose = 'swingO1') {
   await pad(4);
-  await pose('swingO1');
+  await pose(openingPose);
   const balls = (id,count) => page.waitForFunction(({id,count}) =>
     [...document.querySelectorAll('ms-effect[visible=true]')].filter(e =>
       e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith('skill/'+id+'/ball/')

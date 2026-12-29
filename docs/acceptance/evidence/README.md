@@ -1,5 +1,11 @@
 # 验收证据索引
 
+[箭神四技能考证与实现](../../architecture/crossbow-research.md)附 [079 原档](crossbow/cms079.json)、[等级](crossbow/levels.csv)、[帧表](crossbow/frames.csv)、[062 指令分析](crossbow/gms062.md)、[寒冰箭缩放与翻转](crossbow/gr2d.md)、[OpenMS 模块对照](crossbow/openms.md)、[接入前基线](crossbow/project.json)、[接入后结果](crossbow/implemented.json)和[候选时序](crossbow/timeline.svg)。[复核脚本](crossbow/verify.py)默认只读。
+
+[神射手四技能考证与双端接入方案](../../architecture/archer-research.md)附 [079 原档](archer/cms079.json)、[全等级](archer/levels.csv)、[画布帧](archer/frames.csv)、[战场模板](archer/mobs.csv)、[062 定位](archer/gms062.csv)、[选敌边界](archer/boundaries.csv)、[模块对照](archer/experiments.json)和[时间图](archer/timeline.svg)。[复核脚本](archer/verify.py)默认只读。[神射手专项回归](../../../tests/regression/archer-skills.test.mjs)用取出的等级参数和弓近攻框检验运行逻辑。
+
+[主教六技能考证与双端接入方案](../../architecture/bishop-research.md)附 [079 资源与场景](bishop/cms079.json)、[全等级表](bishop/levels.csv)、[画布帧表](bishop/frames.csv)、[怪物资格](bishop/mobs.csv)、[062 指令定位](bishop/gms062.csv)和[模块差分](bishop/experiments.json)。[复核脚本](bishop/verify.py)默认只读。主教已由 MSC、世界旅行与 Boss 战共用，安装包测试入口见[产品回归](../../architecture/bishop-research.md#产品回归)。
+
 [MSC 掉落和拾取第一阶段考证](../../architecture/msc-drops-research.md)附 [079 资源摘要](msc-drops/cms079.json)、[OpenMS 样例与 062 边界推演](msc-drops/comparisons.json)、[轨迹表](msc-drops/motion.csv)与[示意图](msc-drops/motion.svg)。[复核脚本](msc-drops/verify.py)默认只读。这组资料不代表 WT 或 BB 已接入掉落系统。
 
 [敛财术与金钱炸弹第二阶段考证](../../architecture/msc-meso-skills-research.md)附 [079 全等级参数](msc-meso-skills/cms079.json)、[画布帧表](msc-meso-skills/frames.csv)、[模块实验与静态推演](msc-meso-skills/experiments.json)、[选物表](msc-meso-skills/selection.csv)、[命中表](msc-meso-skills/hits.csv)及 [MSC 候选时间表](msc-meso-skills/timeline.csv)。[复核脚本](msc-meso-skills/verify.py)默认只读，时间表用于对照未来实现。

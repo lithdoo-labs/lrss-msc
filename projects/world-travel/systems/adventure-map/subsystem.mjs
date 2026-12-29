@@ -4,6 +4,9 @@ import {createFeedbackSlots} from '../../../../src/presentation/projection/feedb
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops, dropVolume} from '../../../../src/presentation/projection/field-drops.mjs';
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
+import {chargeFrames,phoenixTiles,PHOENIX,PIERCE} from '../../../../src/simulation/skills/crossbow.mjs';
+import {bowSupported} from '../../../../src/simulation/skills/bow.mjs';
+import {cancelCharge} from './avatar/avatar-body-action.mjs';
 import {summonTrack, projectileTrack, grenadeTracks} from './presentation/combat/attack-feedback-projection.mjs';
 import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
 import {createGameSession} from './game-session.mjs';
@@ -220,7 +223,7 @@ export default defineSubsystem(scope => {
     let sceneEpoch = 0;
     let sceneRootKey = FIELD_SCENE_ROOT_KEY;
     let heldButtons = [];
-    let repeatButton = null;
+    let repeatButton = null, repeatSummon;
     let repeatBody = null;
     let scene;
     let projection = null;
@@ -261,7 +264,9 @@ export default defineSubsystem(scope => {
       const {combo,enchant,magnet,partner,pickpocketMs}=presentation;
       if (skillPlan.hero) return menu?.status(skillPlan.hero,presentation.stanceMs,combo,null,null,presentation.finalAttack);
       menu?.status(skillPlan.enchant ?? skillPlan.combo ?? skillPlan.shadowPartner ?? skillPlan.pickpocket,
-        partner?.remainingMs ?? pickpocketMs,combo,enchant,magnet);
+        partner?.remainingMs ?? pickpocketMs,
+        combo ?? {phoenix:presentation.summon?.id===PHOENIX,chargeMs:presentation.activeCast?.chargeMs},
+        enchant,magnet);
     }
 
     function cancelHeldMagnet() {
@@ -270,9 +275,15 @@ export default defineSubsystem(scope => {
       if (!closed) updateSkillStatus();
     }
 
+    let syncCharge = () => {};
+    function cancelPierce() {
+      if (cancelCharge(presentation)) syncCharge();
+    }
+
     function resetInput() {
       if (presentation) presentation.grenadeAt = undefined;
       cancelHeldMagnet();
+      cancelPierce();
       heldButtons = [];
       repeatButton = repeatBody = null;
       movementIntent = movementIntentFromHeld([]);
@@ -297,7 +308,7 @@ export default defineSubsystem(scope => {
         menu = mountTravelSettings(scope, session.frame, lrss, {
           mapId: () => activePlan.mapId,
           loadoutFor: id => loadouts[id], install: role => installLoadout(role),
-          signal, requestMenu,
+          signal, requestMenu, cancelCharge:cancelPierce,
         });
         await menu.restore();
         if (signal.aborted) return cancelled();
@@ -436,6 +447,21 @@ export default defineSubsystem(scope => {
       const initialArrival = lrss.prepareArrival(initialMapCandidate?.next.map ?? null, lrss.movement);
       initialArrival.assertCurrent();
       let sound = prepareAudio(audioPlan, activePlan, sceneEpoch);
+      // The hold sound belongs to this committed cast and scene only.
+      // A retry or a skipped paint cannot start a duplicate voice.
+      let loop, loopKey;
+      syncCharge = () => {
+        const cast = presentation.activeCast;
+        const active = cast?.chargeMs !== undefined;
+        const key = active ? [sceneEpoch,cast.serial,Math.floor((cast.chargeAgeMs ?? 0)/700)].join(':') : null;
+        if (key !== loopKey) {
+          if (loop) emitSounds(domain,[{targetKey:loop.targetKey,name:'stop',data:{eventId:loop.data.eventId}}]);
+          loopKey = key;
+          loop = active && sound?.cue('skill','player','loop'+PIERCE,key);
+          if (loop) emitSounds(domain,[loop]);
+        }
+        updateSkillStatus();
+      };
       domain = scope.createRenderDomain({
         zIndex: 0,
         roots: sceneRoots(renderRoot, sceneGate.binding, transition.data, sound),
@@ -518,6 +544,14 @@ export default defineSubsystem(scope => {
           ...outgoing.volleys.shots.map(shot=>projectileTrack(shot,outgoing.contentPlan,sceneEpoch))];
         if (outgoing?.grenades || outgoing?.bursts) playerTracks = [...playerTracks,...grenadeTracks(outgoing,sceneEpoch)];
         if (outgoing?.companion) playerTracks = [...playerTracks,summonTrack(outgoing,sceneEpoch)];
+        if (outgoing?.companion?.id===PHOENIX) {
+          for (const tile of phoenixTiles(outgoing.companion))
+            playerTracks.push(projectileTrack(tile,outgoing.contentPlan,sceneEpoch));
+        }
+        if (playerPresentation.activeCast?.chargeMs!==undefined) {
+          const phases=chargeFrames(playerPresentation.activeCast,nextField.player);
+          playerTracks=[...playerTracks,...phases.map(shot=>projectileTrack(shot,{skills:skillPlan.attacks},sceneEpoch))];
+        }
         if (attack.tiles) playerTracks = [...playerTracks, ...attack.tiles];
         const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
@@ -621,7 +655,7 @@ export default defineSubsystem(scope => {
           throw error;
         }
         installBodyCarrier(lrss, next);
-        updateSkillStatus();
+        syncCharge();
         contactRuntime.bodyChanged();
         attackOwner = lrss.combat.attack;
         repeatButton = repeatBody = null;
@@ -663,6 +697,7 @@ export default defineSubsystem(scope => {
         const gate=automaticPortalGate.fork();
         let clock=transportMs;
         let {ticket,field:nextField,movement:nextMovement,body:nextPresentation,jump}=prepareActorTicks({
+          holdingBow:heldButtons.includes('east'),
           handler:lrss,combat:lrss.combat,count,segments:footholdCollisionPlan.segments,mapPlan:activePlan,runtime:lrss.maps.active.runtime,
           body:presentation,field:fieldState,movement:lrss.movement,jump:jumpLatch,intent:movementIntent,
           forkBody:forkPresentation,stepMovement:stepAvatarMovement,writes:body=>avatarExecutionWrites(body,skillPlan),ready:sceneGate.ready,
@@ -679,7 +714,7 @@ export default defineSubsystem(scope => {
             pickup = false;
             if (sound) collectSounds(cues, sound, runtime, field.player, {
               outgoing: combatBusiness(result)?.outgoing, numbers: result.attack.feedback.numbers, volleys: result.attack.feedback.volleys,
-              bursts: result.attack.feedback.bursts,
+              companion:result.attack.feedback.companion, bursts: result.attack.feedback.bursts,
               incoming: result.outcome, starts: result.source.starts, skills: true,
             });
             clock+=BUSINESS_TICK_MS;
@@ -729,7 +764,7 @@ export default defineSubsystem(scope => {
         cameraX=staged.root.attrs['camera-x'];cameraY=staged.root.attrs['camera-y'];
         if(relayout){projectedViewportWidth=logicalViewport.width;projectedViewportHeight=logicalViewport.height;}
         emitSounds(domain, cues);
-        updateSkillStatus();
+        syncCharge();
         if(portalDecision){
           if(portalDecision.type==='same-map'){
             simAccumulatorMs+=(count-ticket.executed)*BUSINESS_TICK_MS;
@@ -755,7 +790,8 @@ export default defineSubsystem(scope => {
               admitAvatarSkill({action:'down',button:'north'},true);
               continue;
             }
-            if (repeatBody !== presentation.activeBody.key || !heldButtons.includes(repeatButton)) repeatButton = null;
+            if (repeatBody !== presentation.activeBody.key || !heldButtons.includes(repeatButton) ||
+                (skillPlan?.summonBindings && repeatSummon !== presentation.summon?.serial)) repeatButton = null;
             if (!repeatButton) return runCombatTicks(count);
             if (!presentation.activeCast) admitAvatarSkill({action:'down',button:repeatButton},true);
             runCombatTicks(1);
@@ -770,6 +806,7 @@ export default defineSubsystem(scope => {
         const cues = [];
         let poseAction = avatarAction;
         for (let index = 0; index < count; index += 1) {
+          if (!sceneGate.ready || !bowSupported(lrss.movement) || fieldState.portalTravel?.phase==='preparing') cancelCharge(presentation);
           const sequenceActive = presentation.activeCast != null;
           if (sequenceActive) jumpLatch = false;
           const jumpPressed = sequenceActive ? false : jumpLatch;
@@ -789,10 +826,10 @@ export default defineSubsystem(scope => {
           }
           if (attackOwner) {
             const attack = stepPlayerAttackRuntime(lrss.maps, attackOwner, { presentation, player: fieldState.player, eventSequence,
-              support:{footholdId:lrss.movement.contact?.footholdId,layer:lrss.movement.layer,facing:lrss.movement.facing} });
+              support:{footholdId:lrss.movement.contact?.footholdId,layer:lrss.movement.layer,platform:lrss.movement.platform,facing:lrss.movement.facing} });
             if (sound) collectSounds(cues, sound, lrss.maps.active.runtime, fieldState.player,
               {outgoing: attackBusiness(attack), numbers: attack.owner.feedback.numbers, volleys: attack.owner.feedback.volleys,
-                bursts: attack.owner.feedback.bursts});
+                companion:attack.owner.feedback.companion, bursts: attack.owner.feedback.bursts});
             if (attack.error && !attackOwner.state.error) {
               try { globalThis.console?.error?.('[adventure-map] attack settlement error', attack.error); }
               catch { /* Diagnostics cannot change an already settled business transaction. */ }
@@ -832,6 +869,7 @@ export default defineSubsystem(scope => {
         }
         publishPresentation();
         emitSounds(domain, cues);
+        syncCharge();
       };
 
       const drainSimulation = (elapsedMs) => {
@@ -886,6 +924,7 @@ export default defineSubsystem(scope => {
         }
         presentation.grenadeAt = undefined;
         fieldState=commit.fieldState;lrss.movement=commit.movementState;
+        cancelPierce();
         if(combat)ordinaryProjection.clear();
         automaticPortalGate.arrive(portalIndex,fieldState.player);
         cameraX=decimalAttr(commit.camera.cameraX);cameraY=decimalAttr(commit.camera.cameraY);
@@ -1047,6 +1086,7 @@ export default defineSubsystem(scope => {
 
       const skillAdmissionHost={
         onWallClock,publishPresentation,transition,
+        get heldButtons(){return heldButtons;},
         get drops(){ return drops; },
         get movement(){ return lrss.movement; }, get intent(){ return movementIntent; },
         land({movement, readyAt}, skillId) {
@@ -1067,6 +1107,7 @@ export default defineSubsystem(scope => {
             throw error;
           }
         },
+        cancelCharge:cancelPierce,
         skillAccepted(skillId, serial) {
           if (sound) emitSounds(domain, [sound.cue('skill', 'player', skillId, serial)]);
         },
@@ -1154,8 +1195,11 @@ export default defineSubsystem(scope => {
         const grenade = grenadeReleaseInput();
         wallClockHandle = globalThis.setInterval(onWallClock, WALL_CLOCK_POLL_MS);
         const acceptsInput = () => session.running && session.frame === frame;
+        let switching = false;
         const input = createSessionInput(resume, down => {
           grenade.snapshot(presentation,down,sceneEpoch);
+          // A single pad poll may publish both a toggle and a shoulder edge.
+          switching = skillPlan?.summonBindings && down.includes('north') && !heldButtons.includes('north');
           heldButtons = down;
           if (!heldButtons.includes(repeatButton)) repeatButton = null;
           const nextIntent = movementIntentFromHeldForState(down);
@@ -1176,6 +1220,7 @@ export default defineSubsystem(scope => {
               if (skillPlan?.forms?.super && (event.button === 'east' || event.button === 'north')
                 && heldButtons.includes('east') && heldButtons.includes('north')) return;
               if (!transition.playable) return;
+              if (switching && (event.button === 'leftBumper' || event.button === 'rightBumper')) return;
               if (skillPlan?.pickpocket && event.button === 'north') {
                 if (event.action === 'down' && !event.repeat && sceneGate.ready && !presentation.activeCast &&
                     fieldState.portalTravel?.phase !== 'preparing' && !lrss.combat?.stun && !lrss.combat?.seal) {
@@ -1192,11 +1237,12 @@ export default defineSubsystem(scope => {
               }
               grenade.event(presentation,event,sceneEpoch);
               if (admitAvatarSkill(event)) {
-                if (skillPlan?.enchant || skillPlan?.hero) updateSkillStatus();
+                if (event.button==='east' || event.button==='north') syncCharge();
                 if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
                   repeatBody = presentation.activeBody.key;
+                  repeatSummon = presentation.summon?.serial;
                   repeatButton = repeatAttack(null,[event.button],heldButtons,
-                    key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key,presentation.combo ?? presentation.enchant)));
+                    key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key,presentation.combo ?? presentation.enchant ?? presentation.summon)));
                 }
                 return;
               }

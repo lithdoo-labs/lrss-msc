@@ -1,0 +1,864 @@
+{
+  "historical": [
+    {
+      "file": "WAVE14-COMBAT-DISPATCH-SRC.txt",
+      "anchors": [
+        {
+          "from": 469,
+          "to": 481,
+          "marker": "0x30fefb",
+          "sha256LF": "a71cf65fbc8ce13ba1ca5657550bb75afcf5afce5102a9e3b8c282a62843eb32"
+        },
+        {
+          "from": 589,
+          "to": 590,
+          "marker": "FUN_009494e5",
+          "sha256LF": "57009872884233ece9376aa3091ef63215bfeae8f467a4f06590e17e819cf36f"
+        },
+        {
+          "from": 860,
+          "to": 891,
+          "marker": "0x30fefc",
+          "sha256LF": "a57c5ecdbd9b6fbdbec83bff7fcea713d6ff4b279e33101fcbd29a26680b393c"
+        },
+        {
+          "from": 915,
+          "to": 1011,
+          "marker": "LAB_0095e51e",
+          "sha256LF": "19a6d98eb8b2000915441fd3039db675f0580444298eeb48c610920f7b93abec"
+        },
+        {
+          "from": 1063,
+          "to": 1067,
+          "marker": "0x30fefb",
+          "sha256LF": "17c22bd350195aed7465293e9fe9d28c0027e64af8dfc62e6d905dc9f92bb694"
+        }
+      ]
+    },
+    {
+      "file": "MASS-READING-30FNS.txt",
+      "anchors": [
+        {
+          "from": 1320,
+          "to": 1357,
+          "marker": "0x312609",
+          "sha256LF": "9a7d8aa27ff4a69a3b39a29bb4ab7bf0c2134b9357783f16e31aa4e7b74ce4ad"
+        }
+      ]
+    }
+  ],
+  "controls": {
+    "bindingsStable": true,
+    "commands": [
+      {
+        "key": "leftBumper",
+        "id": "3211004",
+        "kind": "attack",
+        "repeat": true
+      },
+      {
+        "key": "rightBumper",
+        "id": "3211003",
+        "kind": "attack",
+        "repeat": true
+      },
+      {
+        "key": "north",
+        "id": "3221005",
+        "kind": "summon",
+        "repeat": false
+      },
+      {
+        "key": "east",
+        "id": "3221001",
+        "kind": "attack",
+        "repeat": true
+      }
+    ],
+    "down": {
+      "held": [
+        "east"
+      ],
+      "presses": [
+        "east"
+      ]
+    },
+    "tap": {
+      "held": [],
+      "presses": [
+        "east"
+      ]
+    },
+    "pause": {
+      "held": [],
+      "presses": []
+    }
+  },
+  "current": {
+    "duration": 820,
+    "release": {
+      "raw": 670,
+      "step": 680
+    },
+    "start": 30,
+    "reach": 420,
+    "right": {
+      "locks": [
+        [
+          "380",
+          380,
+          525
+        ],
+        [
+          "100",
+          100,
+          105
+        ],
+        [
+          "60",
+          60,
+          45
+        ],
+        [
+          "30",
+          30,
+          0
+        ],
+        [
+          "419",
+          419,
+          583
+        ]
+      ],
+      "events": [
+        [
+          680,
+          "30"
+        ],
+        [
+          720,
+          "60"
+        ],
+        [
+          780,
+          "100"
+        ],
+        [
+          1200,
+          "380"
+        ],
+        [
+          1260,
+          "419"
+        ]
+      ],
+      "cues": [
+        [
+          680,
+          "clawAttack"
+        ],
+        [
+          680,
+          "clawAttack2"
+        ]
+      ]
+    },
+    "left": {
+      "locks": [
+        [
+          "380",
+          -380,
+          525
+        ],
+        [
+          "100",
+          -100,
+          105
+        ],
+        [
+          "60",
+          -60,
+          45
+        ],
+        [
+          "30",
+          -30,
+          0
+        ],
+        [
+          "419",
+          -419,
+          583
+        ]
+      ],
+      "events": [
+        [
+          680,
+          "30"
+        ],
+        [
+          720,
+          "60"
+        ],
+        [
+          780,
+          "100"
+        ],
+        [
+          1200,
+          "380"
+        ],
+        [
+          1260,
+          "419"
+        ]
+      ],
+      "cues": [
+        [
+          680,
+          "clawAttack"
+        ],
+        [
+          680,
+          "clawAttack2"
+        ]
+      ]
+    },
+    "limited": {
+      "locks": [
+        [
+          "380",
+          380,
+          525
+        ]
+      ],
+      "events": [
+        [
+          1200,
+          "380"
+        ]
+      ],
+      "cues": [
+        [
+          680,
+          "clawAttack"
+        ],
+        [
+          680,
+          "clawAttack2"
+        ]
+      ]
+    },
+    "oldEffect": {
+      "action": "shoot1",
+      "locks": [
+        "60",
+        "100"
+      ],
+      "count": 3,
+      "ys": [
+        -250,
+        -250,
+        -250
+      ]
+    },
+    "summon": {
+      "at10": {
+        "starts": [
+          3020,
+          6040
+        ],
+        "hits": [
+          4460,
+          7480
+        ],
+        "spawn": [
+          -60,
+          0
+        ]
+      },
+      "at110": {
+        "starts": [],
+        "hits": [],
+        "spawn": [
+          -60,
+          0
+        ]
+      },
+      "respawn": {
+        "starts": [
+          3020,
+          6040
+        ],
+        "hits": [
+          7480
+        ],
+        "spawn": [
+          -60,
+          0
+        ]
+      },
+      "cancel": {
+        "starts": [
+          3020
+        ],
+        "hits": [],
+        "spawn": [
+          -60,
+          0
+        ],
+        "exit": 4460,
+        "gone": 4920
+      },
+      "transfer": true,
+      "keptEntity": false,
+      "dispelled": false
+    },
+    "freeze": [
+      {
+        "ms": 2000,
+        "live": "accepted",
+        "snapshot": "accepted"
+      },
+      {
+        "ms": 2020,
+        "live": "number outside contract range",
+        "snapshot": "number outside contract range"
+      },
+      {
+        "ms": 3000,
+        "live": "number outside contract range",
+        "snapshot": "number outside contract range"
+      }
+    ],
+    "outcome": {
+      "distribution": "uniform-integer",
+      "min": 0,
+      "max": 200,
+      "miss": 0,
+      "knockbackAbove": 100,
+      "lethalSkillHitCount": 3,
+      "countAt": "cast-settlement",
+      "snapshotVersion": 3
+    },
+    "damage": {
+      "min": 2000,
+      "max": 4000
+    },
+    "classification": [
+      {
+        "id": "3211004",
+        "registered": false,
+        "pass140": false,
+        "pass141": true
+      },
+      {
+        "id": "3211003",
+        "registered": false,
+        "pass140": false,
+        "pass141": true
+      },
+      {
+        "id": "3221005",
+        "registered": false,
+        "pass140": false,
+        "pass141": true
+      },
+      {
+        "id": "3221001",
+        "registered": false,
+        "pass140": false,
+        "pass141": true
+      }
+    ],
+    "roster": [
+      {
+        "group": "deck",
+        "id": "8150000",
+        "name": "蝙蝠魔",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800000",
+        "name": "扎昆1",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800001",
+        "name": "扎昆2",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800002",
+        "name": "扎昆",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800003",
+        "name": "扎昆手臂1",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800004",
+        "name": "扎昆手臂2",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800005",
+        "name": "扎昆手臂3",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800006",
+        "name": "扎昆手臂4",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": false
+      },
+      {
+        "group": "zakum",
+        "id": "8800007",
+        "name": "扎昆手臂5",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800008",
+        "name": "扎昆手臂6",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800009",
+        "name": "扎昆手臂7",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "8800010",
+        "name": "扎昆手臂8",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "6130104",
+        "name": "魔精灵",
+        "boss": false,
+        "eligibleWithFlag": true,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "6230101",
+        "name": "石像鬼",
+        "boss": false,
+        "eligibleWithFlag": true,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "6300003",
+        "name": "石像鬼将",
+        "boss": false,
+        "eligibleWithFlag": true,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "6400003",
+        "name": "石像鬼王",
+        "boss": false,
+        "eligibleWithFlag": true,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "zakum",
+        "id": "6400004",
+        "name": "帕兹王",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": false
+      },
+      {
+        "group": "zakum",
+        "id": "6300004",
+        "name": "帕兹",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": false
+      },
+      {
+        "group": "clock",
+        "id": "8500000",
+        "name": "时间球",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "clock",
+        "id": "8500001",
+        "name": "帕普拉图斯的座钟",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "clock",
+        "id": "8500002",
+        "name": "帕普拉图斯",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "clock",
+        "id": "8500003",
+        "name": "小黑水雷",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "clock",
+        "id": "8500004",
+        "name": "大黑水雷",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "pianus",
+        "id": "8510000",
+        "name": "皮亚奴斯",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "pianus",
+        "id": "8520000",
+        "name": "皮亚奴斯",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      },
+      {
+        "group": "pianus",
+        "id": "8510100",
+        "name": "嗜血单眼怪",
+        "boss": true,
+        "eligibleWithFlag": false,
+        "eligibleIfControlled": true
+      }
+    ],
+    "environments": {
+      "travelMaps": 271,
+      "travelBit2": [
+        "222020110",
+        "222020111",
+        "222020210",
+        "222020211",
+        "220000006",
+        "221000001",
+        "221000300",
+        "220010001",
+        "220011001"
+      ],
+      "travelSwim": [
+        "200082300",
+        "230000000",
+        "230010000",
+        "230010001",
+        "230010100",
+        "230010200",
+        "230010300",
+        "230010400",
+        "230020000",
+        "230020100",
+        "230020101",
+        "230020200",
+        "230020300",
+        "230030000",
+        "230030001",
+        "230030100",
+        "230030200",
+        "230040000",
+        "230040100",
+        "230040200",
+        "230040300",
+        "230040400"
+      ],
+      "travelLinks": {},
+      "arenas": {
+        "200090010": {
+          "swim": 0,
+          "fieldLimit": 401530,
+          "bit2": true,
+          "link": null
+        },
+        "220080001": {
+          "swim": 0,
+          "fieldLimit": 8440,
+          "bit2": false,
+          "link": null
+        },
+        "230040420": {
+          "swim": 0,
+          "fieldLimit": 8312,
+          "bit2": false,
+          "link": null
+        },
+        "280030000": {
+          "swim": 0,
+          "fieldLimit": 74364,
+          "bit2": false,
+          "link": null
+        }
+      }
+    },
+    "edges": [
+      {
+        "x": 29,
+        "y": -28,
+        "firstStrip30": null,
+        "firstStrip65": null,
+        "straight": false
+      },
+      {
+        "x": 30,
+        "y": -28,
+        "firstStrip30": 30,
+        "firstStrip65": null,
+        "straight": true
+      },
+      {
+        "x": 64,
+        "y": -28,
+        "firstStrip30": 50,
+        "firstStrip65": null,
+        "straight": true
+      },
+      {
+        "x": 65,
+        "y": -28,
+        "firstStrip30": 50,
+        "firstStrip65": 65,
+        "straight": true
+      },
+      {
+        "x": 200,
+        "y": -49,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": false
+      },
+      {
+        "x": 200,
+        "y": -48,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": true
+      },
+      {
+        "x": 200,
+        "y": -8,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": true
+      },
+      {
+        "x": 200,
+        "y": -7,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": false
+      },
+      {
+        "x": 419,
+        "y": -28,
+        "firstStrip30": 410,
+        "firstStrip65": 405,
+        "straight": true
+      },
+      {
+        "x": 420,
+        "y": -28,
+        "firstStrip30": null,
+        "firstStrip65": null,
+        "straight": false
+      }
+    ],
+    "adapters": {
+      "deckBit2": true,
+      "airborneAccepted": true,
+      "requests": [
+        {
+          "id": "3211003",
+          "at": 680,
+          "targets": 1,
+          "lines": 1,
+          "freeze": null,
+          "magic": null
+        },
+        {
+          "id": "3221005",
+          "at": 4460,
+          "targets": 1,
+          "lines": 1,
+          "freeze": null,
+          "magic": null
+        }
+      ]
+    }
+  },
+  "candidateOnly": {
+    "rise": {
+      "raw": 1070,
+      "step": 1080
+    },
+    "special": {
+      "rise": {
+        "targets": 6,
+        "waves": [
+          0,
+          90,
+          180,
+          270,
+          360,
+          450
+        ],
+        "peak": 36,
+        "total": 108,
+        "lastEnd": 600
+      },
+      "ice": {
+        "targets": 1,
+        "waves": [
+          150,
+          240,
+          330,
+          420
+        ],
+        "peak": 20,
+        "total": 20,
+        "lastEnd": 820
+      }
+    },
+    "iceAt260": [
+      {
+        "raw": 1015,
+        "step": 1020
+      },
+      {
+        "raw": 1165,
+        "step": 1180
+      },
+      {
+        "raw": 1195,
+        "step": 1200
+      },
+      {
+        "raw": 1225,
+        "step": 1240
+      },
+      {
+        "raw": 1255,
+        "step": 1260
+      },
+      {
+        "raw": 1285,
+        "step": 1300
+      }
+    ],
+    "pierceCapacity": [
+      [
+        0,
+        1
+      ],
+      [
+        380,
+        1
+      ],
+      [
+        400,
+        2
+      ],
+      [
+        780,
+        2
+      ],
+      [
+        800,
+        3
+      ],
+      [
+        1180,
+        3
+      ],
+      [
+        1200,
+        4
+      ],
+      [
+        1580,
+        4
+      ],
+      [
+        1600,
+        5
+      ],
+      [
+        1980,
+        5
+      ],
+      [
+        2000,
+        6
+      ],
+      [
+        3000,
+        6
+      ]
+    ],
+    "pierceOrigins": {
+      "action": {
+        "raw": 670,
+        "step": 680
+      },
+      "substituteBall": {
+        "raw": 300,
+        "step": 300
+      }
+    }
+  }
+}

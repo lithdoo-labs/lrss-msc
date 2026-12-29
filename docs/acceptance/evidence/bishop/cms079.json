@@ -1,0 +1,799 @@
+{
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "parserPin": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "parserFilesChecked": 23,
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Effect.wz": "46702f06c45a3198c36d810aabc4241ad267ee30346f541b76d802b64078ad82",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Mob.wz": "6d5503fb78ec5a94f9f714d8712ab36b47257ac0b9ad8640e016e10fe67826ec",
+    "Map.wz": "9e0d2a0fcecac2c99ee3cb15b03c41b5617d7d0637b55fb132f0eeed27155f69"
+  },
+  "skills": {
+    "2301001": {
+      "name": "快速移动",
+      "description": "[最高等级 : 20]\\n用‘上下左右’方向键可以瞬间移动一定的距离.",
+      "rank": 20,
+      "last": {
+        "hs": "h20",
+        "mpCon": 13,
+        "range": 150
+      },
+      "tooltip": "消耗MP13, 移动距离150",
+      "actions": [],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "level"
+      ],
+      "elemAttr": null,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22010,
+      "sound": {
+        "Use": {
+          "sha256": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+          "durationMs": 1844,
+          "relativeMinus30dB": {
+            "firstWindowMs": 100,
+            "peakWindowMs": 390,
+            "lastWindowMs": 870
+          }
+        }
+      },
+      "clips": {}
+    },
+    "2301002": {
+      "name": "群体治愈",
+      "description": "[最高等级 : 30]\\n恢复周围成员的HP。根据周围成员人数恢复的HP值将不同（对周围黑暗属性的怪物造成伤害）",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 24,
+        "hp": 300,
+        "lt": [
+          -300,
+          -200
+        ],
+        "rb": [
+          300,
+          200
+        ],
+        "mobCount": 6
+      },
+      "tooltip": "消耗MP24, 恢复300%",
+      "actions": [
+        "alert2"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "effect",
+        "affected",
+        "hit"
+      ],
+      "elemAttr": null,
+      "invisible": null,
+      "req": null,
+      "csvLine": 22011,
+      "sound": {
+        "Use": {
+          "sha256": "3929e84df11bc464b3c74b7fd1ebb4486152c977c63d6bec476c7f26ebaff269",
+          "durationMs": 2636,
+          "relativeMinus30dB": {
+            "firstWindowMs": 80,
+            "peakWindowMs": 430,
+            "lastWindowMs": 1520
+          }
+        }
+      },
+      "clips": {
+        "effect": {
+          "frames": 10,
+          "totalMs": 1170,
+          "metadata": {}
+        },
+        "affected": {
+          "frames": 7,
+          "totalMs": 900,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 7,
+          "totalMs": 900,
+          "metadata": {
+            "pos": 2
+          }
+        }
+      }
+    },
+    "2301005": {
+      "name": "圣箭术",
+      "description": "[最高等级 : 30]\\n变出圣箭，攻击一个敌人。",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 24,
+        "mad": 80,
+        "mastery": 10
+      },
+      "tooltip": "消耗MP24, 攻击力70，熟练度60%",
+      "actions": [
+        "shoot1"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "elemAttr",
+        "action",
+        "level",
+        "effect",
+        "ball",
+        "hit"
+      ],
+      "elemAttr": "h",
+      "invisible": null,
+      "req": null,
+      "csvLine": 22014,
+      "sound": {
+        "Use": {
+          "sha256": "a7fc5bafe56e133f16e029dd3645453ac9a2526a198a1e0a57016c9b7181b9cf",
+          "durationMs": 2007,
+          "relativeMinus30dB": {
+            "firstWindowMs": 80,
+            "peakWindowMs": 630,
+            "lastWindowMs": 1360
+          }
+        }
+      },
+      "clips": {
+        "ball": {
+          "frames": 3,
+          "totalMs": null,
+          "metadata": {}
+        },
+        "effect": {
+          "frames": 7,
+          "totalMs": 700,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 3,
+          "totalMs": 240,
+          "metadata": {}
+        }
+      }
+    },
+    "2311004": {
+      "name": "圣光",
+      "description": "[最高等级:30]\\n利用神圣光芒攻击多个怪物。对亡灵族怪物和恶魔怪物造成更多伤害。",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 50,
+        "mad": 105,
+        "mastery": 10,
+        "lt": [
+          -170,
+          -50
+        ],
+        "rb": [
+          170,
+          50
+        ],
+        "mobCount": 6
+      },
+      "tooltip": "消费MP50, 基本攻击力105, 熟练度 60%",
+      "actions": [
+        "magic2"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "elemAttr",
+        "action",
+        "level",
+        "effect",
+        "hit"
+      ],
+      "elemAttr": "h",
+      "invisible": null,
+      "req": null,
+      "csvLine": 22020,
+      "sound": {
+        "Use": {
+          "sha256": "a0265ea877ea0397f01a97f5c01a846f942b88228a683d4df42b71d35d70878c",
+          "durationMs": 2455,
+          "relativeMinus30dB": {
+            "firstWindowMs": 80,
+            "peakWindowMs": 670,
+            "lastWindowMs": 2040
+          }
+        }
+      },
+      "clips": {
+        "effect": {
+          "frames": 11,
+          "totalMs": 1045,
+          "metadata": {
+            "z": -1
+          }
+        },
+        "hit/0": {
+          "frames": 2,
+          "totalMs": 400,
+          "metadata": {}
+        }
+      }
+    },
+    "2321003": {
+      "name": "强化圣龙",
+      "description": "一定时间内召唤圣龙.最多攻击3个敌人\\n必需技能 : #c圣龙召唤等级15以上#",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 100,
+        "time": 160,
+        "mastery": 10,
+        "mad": 230,
+        "mobCount": 6
+      },
+      "tooltip": "消耗MP 100, 基本攻击力 230, 持续时间 160秒",
+      "actions": [
+        "alert2"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "summon",
+        "hit",
+        "req",
+        "elemAttr",
+        "invisible"
+      ],
+      "elemAttr": "h",
+      "invisible": 1,
+      "req": {
+        "2311006": 15
+      },
+      "csvLine": 22027,
+      "sound": {
+        "Use": {
+          "sha256": "03a447ea72eab9bc366f40b1b50627cc8fc6da001c199a7cc45bbff2cc76ec9e",
+          "durationMs": 1999,
+          "relativeMinus30dB": {
+            "firstWindowMs": 60,
+            "peakWindowMs": 300,
+            "lastWindowMs": 1470
+          }
+        }
+      },
+      "clips": {
+        "hit/0": {
+          "frames": 7,
+          "totalMs": 840,
+          "metadata": {
+            "pos": 3
+          }
+        },
+        "summon/summoned": {
+          "frames": 6,
+          "totalMs": 720,
+          "metadata": {}
+        },
+        "summon/fly": {
+          "frames": 6,
+          "totalMs": 900,
+          "metadata": {}
+        },
+        "summon/stand": {
+          "frames": 12,
+          "totalMs": 1800,
+          "metadata": {}
+        },
+        "summon/attack1": {
+          "frames": 18,
+          "totalMs": 1620,
+          "metadata": {
+            "info": {
+              "range": {
+                "lt": [
+                  -200,
+                  -150
+                ],
+                "rb": [
+                  0,
+                  30
+                ]
+              },
+              "type": 0,
+              "attackAfter": 990,
+              "mobCount": 3
+            }
+          }
+        },
+        "summon/die": {
+          "frames": 6,
+          "totalMs": 890,
+          "metadata": {}
+        }
+      }
+    },
+    "2321007": {
+      "name": "光芒飞箭",
+      "description": "用神圣的弓箭,给一个敌人圣属性攻击.",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 25,
+        "mad": 240,
+        "mastery": 10
+      },
+      "tooltip": "消耗MP 25 , 基本 攻击力 240, 熟练度 60%",
+      "actions": [
+        "shoot1"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "elemAttr",
+        "action",
+        "level",
+        "effect",
+        "ball",
+        "hit",
+        "invisible"
+      ],
+      "elemAttr": "h",
+      "invisible": 1,
+      "req": null,
+      "csvLine": 22031,
+      "sound": {
+        "Use": {
+          "sha256": "3b92641a2b6ec46e2f8653c21d6907e91c1ad76989dbfc56f2d076205ad826b2",
+          "durationMs": 1206,
+          "relativeMinus30dB": {
+            "firstWindowMs": 70,
+            "peakWindowMs": 520,
+            "lastWindowMs": 910
+          }
+        }
+      },
+      "clips": {
+        "ball": {
+          "frames": 1,
+          "totalMs": 100,
+          "metadata": {}
+        },
+        "effect": {
+          "frames": 15,
+          "totalMs": 900,
+          "metadata": {}
+        },
+        "hit/0": {
+          "frames": 7,
+          "totalMs": 420,
+          "metadata": {}
+        }
+      }
+    }
+  },
+  "controls": {
+    "2311006": {
+      "name": "圣龙召唤",
+      "description": "[最高等级:30]\\n召唤圣龙守护主人，并攻击怪物。技能点增加，可以召唤更强的龙。",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 80,
+        "time": 140,
+        "itemCon": 4006001,
+        "itemConNo": 1,
+        "mastery": 10,
+        "mad": 150
+      },
+      "tooltip": "消费MP80和召回石1个, 持续140秒 召唤攻击力150的龙",
+      "actions": [
+        "alert2"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "action",
+        "level",
+        "summon",
+        "hit"
+      ],
+      "elemAttr": null,
+      "invisible": null,
+      "req": null,
+      "summonAttack": {
+        "range": {
+          "lt": [
+            -200,
+            -150
+          ],
+          "rb": [
+            200,
+            150
+          ],
+          "sp": [
+            -24,
+            -37
+          ],
+          "r": 270
+        },
+        "hit": {
+          "0": {
+            "origin": [
+              26,
+              48
+            ],
+            "delay": 250,
+            "a0": 255,
+            "a1": 0
+          }
+        },
+        "type": 1,
+        "attackAfter": 500
+      }
+    },
+    "2321008": {
+      "name": "圣光普照",
+      "description": "从天空掉落神圣的光,给15只以下的敌人给予圣属性伤害",
+      "rank": 30,
+      "last": {
+        "hs": "h30",
+        "mpCon": 3500,
+        "mad": 670,
+        "lt": [
+          -400,
+          -350
+        ],
+        "rb": [
+          400,
+          250
+        ],
+        "mobCount": 15,
+        "mastery": 10
+      },
+      "tooltip": "消耗MP 3500 , 基本 攻击力 670",
+      "actions": [
+        "genesis"
+      ],
+      "fields": [
+        "icon",
+        "iconMouseOver",
+        "iconDisabled",
+        "elemAttr",
+        "level",
+        "effect",
+        "effect0",
+        "hit",
+        "tile",
+        "action",
+        "invisible"
+      ],
+      "elemAttr": "h",
+      "invisible": 1,
+      "req": null,
+      "hitAfter": 1800
+    }
+  },
+  "actions": {
+    "alert2": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": 200
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": 200
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 200
+      }
+    ],
+    "alert": [
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      },
+      {
+        "face": 1,
+        "delay": 500
+      }
+    ],
+    "shoot1": [
+      {
+        "face": 1,
+        "delay": 300
+      },
+      {
+        "face": 1,
+        "delay": 150
+      },
+      {
+        "face": 1,
+        "delay": 350
+      }
+    ],
+    "magic2": [
+      {
+        "action": "alert",
+        "frame": 0,
+        "delay": -350
+      },
+      {
+        "action": "alert",
+        "frame": 1,
+        "delay": 350
+      },
+      {
+        "action": "alert",
+        "frame": 2,
+        "delay": 350
+      }
+    ]
+  },
+  "teleport": {
+    "frames": 4,
+    "totalMs": 320,
+    "metadata": {}
+  },
+  "teleportSoundHashes": {
+    "2101002": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+    "2201002": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+    "2301001": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60",
+    "12101003": "5e42ade85aad7bd6870d084ffdac3bfeb8f6b1b672b0be7a74f504aeba149b60"
+  },
+  "mobs": {
+    "templatesWithInfo": 1614,
+    "crossTab": {
+      "undead=0,H=-": 1261,
+      "undead=0,H=1": 20,
+      "undead=0,H=2": 56,
+      "undead=0,H=3": 67,
+      "undead=1,H=-": 67,
+      "undead=1,H=1": 2,
+      "undead=1,H=2": 3,
+      "undead=1,H=3": 79,
+      "undead=None,H=-": 58,
+      "undead=None,H=2": 1
+    },
+    "bossRoster": {
+      "deck": [
+        "8150000"
+      ],
+      "zakum": [
+        "8800000",
+        "8800001",
+        "8800002",
+        "8800003",
+        "8800004",
+        "8800005",
+        "8800006",
+        "8800007",
+        "8800008",
+        "8800009",
+        "8800010",
+        "6130104",
+        "6230101",
+        "6300003",
+        "6400003",
+        "6400004",
+        "6300004"
+      ],
+      "clock": [
+        "8500000",
+        "8500001",
+        "8500002",
+        "8500003",
+        "8500004"
+      ],
+      "pianus": [
+        "8510000",
+        "8520000",
+        "8510100"
+      ]
+    },
+    "arenas": {
+      "200090010": {
+        "swim": 0,
+        "fieldLimit": 401530,
+        "link": null
+      },
+      "280030000": {
+        "swim": 0,
+        "fieldLimit": 74364,
+        "link": null
+      },
+      "220080001": {
+        "swim": 0,
+        "fieldLimit": 8440,
+        "link": null
+      },
+      "230040420": {
+        "swim": 0,
+        "fieldLimit": 8312,
+        "link": null
+      }
+    },
+    "travelMaps": 271,
+    "travelUndeadIds": [
+      "3230306",
+      "4230114",
+      "4230115",
+      "6090003",
+      "6230400",
+      "6230500",
+      "7130010",
+      "7130300",
+      "8140200",
+      "8140300",
+      "8140600",
+      "8142000",
+      "8143000",
+      "8170000"
+    ],
+    "travelMapsWithUndeadLife": {
+      "222010300": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "5100004": 21,
+          "6090003": 1
+        }
+      },
+      "230040000": {
+        "swim": 1,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "8140555": 4,
+          "8140600": 16
+        }
+      },
+      "230040100": {
+        "swim": 1,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "8140555": 11,
+          "8140600": 10
+        }
+      },
+      "220040000": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "4230114": 34
+        }
+      },
+      "220040100": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "3230306": 46
+        }
+      },
+      "220040300": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "3230306": 42
+        }
+      },
+      "220040400": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "4230115": 34
+        }
+      },
+      "220050000": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "4230114": 36
+        }
+      },
+      "220050200": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "4230115": 38
+        }
+      },
+      "220070000": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "6230400": 26,
+          "6230500": 14
+        }
+      },
+      "220070100": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "8140200": 21,
+          "8140300": 11
+        }
+      },
+      "220070200": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "7130010": 29
+        }
+      },
+      "220070201": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "7130300": 15
+        }
+      },
+      "220070300": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "8142000": 26
+        }
+      },
+      "220070301": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "8143000": 14
+        }
+      },
+      "220070400": {
+        "swim": 0,
+        "fieldLimit": 0,
+        "link": null,
+        "monsters": {
+          "8170000": 2
+        }
+      }
+    }
+  }
+}

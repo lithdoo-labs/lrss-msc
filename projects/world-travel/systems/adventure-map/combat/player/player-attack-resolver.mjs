@@ -7,7 +7,11 @@ import {contactRectFromPoints} from '../contact/contact-plan.mjs';
  * positive-summary settlement. It returns facts; it never writes a live Map.
  * All original rules stay in World Travel, separate from execution scheduling.
  */
+import {canHitWithSpell} from '../../../../../../src/simulation/skills/heal.mjs';
 import {partnerDamage} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
+import {PULSE,pulsePush} from '../../../../../../src/simulation/skills/bow.mjs';
+import {ICE_ARROW,PHOENIX,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
+import {canFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
 import {throwHit, throwAnchor} from '../../../../../../src/simulation/skills/throwing.mjs';
 import {SAVAGE_BLOW, THROW_LINE_PX} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombTargets,bombDamage,bombRows} from '../../../../../../src/simulation/skills/meso-skills.mjs';
@@ -116,7 +120,7 @@ export function selectAttack(context,map,skillId,facing,player,targets,centers,m
     : Math.abs(v.worldX-worldX);
   const selected = [...targetViews(context,map,targets).values()]
     .filter(v => originalId === undefined || v.mob.instanceId === originalId)
-    .filter(v => v.eligible && (skill.ray ? Number.isFinite(distance(v)) : contactRectsIntersect(range,v.bounds)))
+    .filter(v => v.eligible && canHitWithSpell(skillId,v.mob.templateId) && (skill.ray ? Number.isFinite(distance(v)) : contactRectsIntersect(range,v.bounds)))
     .sort((a,b) => distance(a)-distance(b) || a.placement.sourceOrder-b.placement.sourceOrder)
     .slice(0,skill.maxTargets);
   if ((skillId === '5121007' || skillId === '4211002') && !selected.length) return null;
@@ -149,7 +153,8 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
     const origin = cast.selection ? { worldX: cast.selection.originX, worldY: cast.selection.originY } : input.player;
     const range = contactWorldRect(skill.range, cast.facing, origin);
     const forms = Boolean(context.content.basePolicy);
-    const eligible = view => view && view.mob.life === "alive" && view.eligible && view.bounds && (forms || contactRectsIntersect(range, view.bounds));
+    const eligible = view => view && view.mob.life === "alive" && view.eligible && view.bounds &&
+      canHitWithSpell(cast.skillId,view.mob.templateId) && (forms || contactRectsIntersect(range, view.bounds));
     const wave = cast.skillId === '5111006';
     if (cast.selection === null) {
       const selected = [...views.values()].filter(view => eligible(view) && contactRectsIntersect(range,view.bounds)).sort((a, b) => Math.abs(a.worldX - origin.worldX) - Math.abs(b.worldX - origin.worldX)
@@ -202,8 +207,12 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
             variant:cast.hero ? heroHit(cast.hero,lane) : cast.paladin ? paladinHit(cast.paladin,lane) : dawnHit(cast.skillId,cast.castSerial,lane),
             perLineSound:Boolean(cast.paladin || cast.hero) || cast.skillId===DAWN.brandish || cast.skillId===DAWN.blade,
             ...(amount>0 && {hitAnchor:{worldX:(view.bounds.left+view.bounds.right)/2,worldY:(view.bounds.top+view.bounds.bottom)/2}})}),
+          ...(amount && ['2301002','2311004','2321003',PHOENIX].includes(cast.skillId) && {hitAnchor:{
+            worldX:(view.bounds.left+view.bounds.right)/2,worldY:(view.bounds.top+view.bounds.bottom)/2}}),
           ...(impact && {throwPoint:point,perLineSound:lines>1,partnerLine,melee:cast.selection.melee}),
-          ...(baseCount>=3 && amount>0 && {hitAnchor:throwAnchor(point,view.worldX,view.worldY,view.bounds)}),
+          ...(cast.skillId===PIERCE && {variant:impact.lane}),
+          ...(cast.skillId===PHOENIX && {variant:cast.selection.locks.find(l=>l.key===view.mob.instanceId).lane ? 1 : 0}),
+          ...((baseCount>=3 || skill.throwing?.weapon==='bow' || skill.throwing?.weapon==='crossBow') && amount>0 && {hitAnchor:throwAnchor(point,view.worldX,view.worldY,view.bounds)}),
           ...((cast.skillId==='4211002' || cast.skillId===SAVAGE_BLOW.id) && {dropSource:{x:view.worldX,y:view.worldY}}),
           jitter: attackNumberJitter(eventId, amount, bomb,cast.skillId) }));
         if (amount !== 0) {
@@ -220,11 +229,19 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
               if (cast.skillId===DAWN.shout) control.stunSource=DAWN.shout;
             }
           }
-          if (freezeMs) control.freezeMs = freezeMs;
-          if (cast.skillId === '1321003' && ['ground','free'].includes(view.placement.kind) &&
+          if (freezeMs) {
+            if (cast.skillId === ICE_ARROW || cast.skillId === PHOENIX) {
+              const boss = context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled');
+              if (!cast.selection.melee && view.mob.skillHitCount < 2 && canFreeze(view.mob.templateId,boss))
+                control.freezeMs = freezeMs;
+            } else control.freezeMs = freezeMs;
+          }
+          const pulse = cast.skillId===PULSE && !cast.selection.melee;
+          if ((cast.skillId === '1321003' || pulse) && ['ground','free'].includes(view.placement.kind) &&
               !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
             const distance = Math.max(0, 250 - Math.abs(view.worldX - origin.worldX));
-            control.motion = {kind:'push', dx:(cast.facing === 'left' ? -1 : 1) * distance};
+            control.motion = {kind:'push', dx:pulse ? pulsePush(origin.worldX,cast.facing,view.worldX,cast.castSerial,impact.lane)
+              : (cast.facing === 'left' ? -1 : 1) * distance};
           }
           if (forms && first && ['5121004','5121005'].includes(cast.skillId)) control.stunMs = 1000;
           if (forms && cast.skillId === '5121005') {
@@ -238,7 +255,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
           nextCast.targetSummaries.push({ targetInstanceId: view.mob.instanceId, hasPositive: true, eventId, amount:baseAmount, direction: cast.facing === "left" ? -1 : 1 });
           reactions.push(freezeDeep({ eventId, targetInstanceId: view.mob.instanceId, action: "hit1",
             ...control, restart: true, direction: cast.facing === "left" ? -1 : 1,
-            recoil: control.freezeMs ? 'preserve' : cast.skillId === '1321003' ? 'clear' : baseAmount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
+            recoil: control.freezeMs ? 'preserve' : cast.skillId === '1321003' || pulse ? 'clear' : baseAmount > 100 ? "replace" : "preserve", terminal: false, clearTargetEffects: false }));
         }
       }
     }

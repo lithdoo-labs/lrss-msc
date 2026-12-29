@@ -73,6 +73,15 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
           .stance{right:87px}
           .buff[hidden]+.stance{right:48px}
           .buff canvas,.stance canvas{image-rendering:pixelated}
+          .marksman{position:absolute;right:46px;top:2px;display:flex;gap:6px;white-space:nowrap;pointer-events:none}
+          .marksman span{box-sizing:border-box;height:30px;padding:0 9px;color:#e6f8ff;
+            border:1px solid #acf1ff61;border-radius:6px;background:#102239e8;box-shadow:0 2px 6px #0004;
+            font-family:inherit;font-size:13px;font-weight:600;line-height:28px}
+          .marksman .bird{color:#97eaff}
+          .capacity{position:relative;overflow:hidden;font-variant-numeric:tabular-nums}
+          .capacity:after{content:'';position:absolute;bottom:0;left:0;height:3px;width:var(--fill);background:#6edbff}
+          .capacity[data-full]{color:#ffe5a4;border-color:#ffd073}
+          .capacity[data-full]:after{background:#ffd073}
           .buff:before{content:"";position:absolute;inset:0;background:#060a1da8;height:var(--elapsed)}
           .buff span,.stance span{position:absolute;inset:auto 0 0;color:#fff;font:bold 12px/14px Arial;text-align:center;
             text-shadow:1px 1px #000,-1px 1px #000,0 -1px #000;background:linear-gradient(transparent,#0009)}
@@ -92,7 +101,11 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
         <div class="charge"><span class="next"></span><div class="magnet" role="status" hidden></div></div>
         <div class="buff" hidden><canvas width="32" height="32"></canvas><span></span></div>
         <div class="stance" hidden><canvas width="32" height="32"></canvas><span></span></div>
+        <div class="marksman" role="status">
+          <span class="bird" hidden>冰凤凰</span><span class="capacity" hidden></span>
+        </div>
         <output role="status"></output>`;
+      this.cancelCharge = () => this.context?.emitCustomEvent('settings.cancelCharge',{},routing);
       const button = this.shadowRoot.querySelector('button');
       button.title = launcherTitle;
       button.onmousedown = event => event.preventDefault();
@@ -102,7 +115,11 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       };
     }
     receiveRenderContext(context) { this.context = context; this.restore(); }
-    connectedCallback() { this.restore(); }
+    connectedCallback() {
+      this.restore();
+      window.addEventListener('gamepaddisconnected',this.cancelCharge);
+      window.addEventListener('blur',this.cancelCharge);
+    }
     restore() {
       if (!this.isConnected || !this.context || this.restored) return;
       this.restored = true;
@@ -112,6 +129,8 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       this.context.emitCustomEvent('settings.loaded', {values}, routing);
     }
     disconnectedCallback() {
+      window.removeEventListener('gamepaddisconnected',this.cancelCharge);
+      window.removeEventListener('blur',this.cancelCharge);
       clearTimeout(this.timer);
       for (const box of this.shadowRoot.querySelectorAll('.buff,.stance')) {
         box.icon?.release();
@@ -168,6 +187,15 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       finally { if (lease === box.icon) { lease.release(); box.icon = null; } }
     }
     receiveRenderEvent({name, data}) {
+      if (name === 'settings.marksman') {
+        const {phoenix,capacity} = data;
+        this.shadowRoot.querySelector('.bird').hidden = !phoenix;
+        const meter = this.shadowRoot.querySelector('.capacity');
+        meter.hidden = !capacity;
+        meter.textContent = capacity ? '穿透 '+capacity+' / 6' : '';
+        meter.toggleAttribute('data-full',capacity===6);
+        meter.style.setProperty('--fill',100*capacity/6+'%');
+      }
       if (name === 'settings.pickpocket') void this.showBuff(data);
       if (name === 'settings.persist' && validSettings(data.values)) {
         try { localStorage.setItem(storageKey, JSON.stringify(data.values)); }

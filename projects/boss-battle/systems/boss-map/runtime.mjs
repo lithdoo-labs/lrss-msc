@@ -1,5 +1,7 @@
 import {ASSASSINATE_FINISH,finishDue} from '../../../../src/simulation/skills/assassinate.mjs';
 import {BATTLESHIP,GRENADE} from '../../../../src/simulation/skills/captain.mjs';
+import {bowSupported,HURRICANE} from '../../../../src/simulation/skills/bow.mjs';
+import {PHOENIX,PIERCE} from '../../../../src/simulation/skills/crossbow.mjs';
 import {sampleReactor} from '../../../../src/simulation/map/reactor.mjs';
 import {canRepeatCommand, controlDenial, skillOperation} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {MESO_BOMB,pickpocket} from '../../../../src/simulation/skills/meso-skills.mjs';
@@ -14,7 +16,7 @@ import {cancelMagnet,releaseMagnet} from './skill/magnet.mjs';
 import {advanceOnGround} from '../../../../src/simulation/skills/ground-motion.mjs';
 import {finishSpells, inflict, projectSpells} from './boss/spells.mjs';
 import {ailmentIntent, ailmentPolicy, stepAilments} from '../../../../src/simulation/actor/ailments.mjs';
-import {skillSound, attackSounds, damageSounds, lineHitSounds, incomingSound, dropSound} from './audio.mjs';
+import {skillSound, chargeSound, attackSounds, damageSounds, lineHitSounds, incomingSound, dropSound} from './audio.mjs';
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops} from '../../../../src/presentation/projection/field-drops.mjs';
 import {retainEffects,effectTails} from './boss/effect-tails.mjs';
@@ -28,7 +30,7 @@ import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
 import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
-import {bindBossSkills, initialSkills, dispelPlayer, admitCommand, stepSkills, advanceBossAreas, finishAssassinate, updateGrenadeHold} from './skill/skill-runtime.mjs';
+import {bindBossSkills, initialSkills, dispelPlayer, admitCommand, releasePierce, stepSkills, advanceBossAreas, finishAssassinate, updateGrenadeHold} from './skill/skill-runtime.mjs';
 import {projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
 import {stepMovementForMap} from '../../../../src/simulation/movement/movement-step.mjs';
@@ -43,6 +45,8 @@ import {presentationTimingAttrs} from '../../../../src/presentation/components/m
 
 import {avatarActionFor as actionFor} from '../../../../src/simulation/avatar/avatar-equipment.mjs';
 export {actionFor};
+
+const castingAction = cast => cast?.chargeMs !== undefined ? cast.skill.charge.action : cast?.skill.action;
 
 /** Original ambient NPC clip timing; no quest overrides or NPC business system. */
 export function ambientNpcState(data, timeMs, sequence) {
@@ -171,7 +175,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     if (pending) prepared.guard?.();
     pending?.assertCurrent();
   }
-  function stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, northReleased, northPending, northCancelled) {
+  function stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, northReleased, northPending, northCancelled, eastReleased, cancelCharge) {
     assertActive();
     if (!Number.isInteger(ticks) || ticks < 0 || ticks > 8) throw new TypeError('invalid tick drain');
     let {movement, action, elapsedMs, skills, boss, incoming, repeatButton, drops} = current;
@@ -189,7 +193,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         skills = rest;
       }
       repeatButton = skills?.activeCast?.dispelled || skills?.magnet ? null : repeatAttack(repeatButton, presses, held,
-        key => !(skills.darkSightMs > 0) && canRepeatCommand(bindings.command(skills.form ?? 'normal', key,skills.combo ?? skills.enchant)));
+        key => !(skills.darkSightMs > 0) && canRepeatCommand(bindings.command(skills.form ?? 'normal', key,skills.combo ?? skills.enchant ?? skills.summon)));
     }
     for (let i = 0; i < ticks; i++) {
       let previous = movement;
@@ -220,18 +224,44 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         const sample = playerContact(incoming,movement,movement,bodyAttrs,currentBody.visual,currentBody.geometry);
         boss = stepBoss(boss,field,bossNodes,movement,sample,readyAction);
       }
+      if (skills?.activeCast?.channel && (!held.includes('east') || !policy.canCast || !bowSupported(movement))) {
+        skills = {...skills,activeCast:null,effects:skills.effects.filter(e=>e.id!==HURRICANE)};
+      }
+      // A missing held snapshot alone can be a pause or lost input. Only an
+      // actual up edge can fire, including a complete tap between two ticks.
+      const finishCharge = () => {
+        const next = releasePierce(skills,movement,fighting ? receivers(boss,field.boss).receivers : combat?.receivers);
+        if (!next.activeCast.melee) sounds.push(skillSound(field,next,PIERCE));
+        skills = next;
+      };
+      const released = i === 0 && eastReleased;
+      if (skills?.activeCast?.chargeMs !== undefined) {
+        const interrupted = cancelCharge || !policy.canCast || !bowSupported(movement);
+        if (interrupted || released || !held.includes('east')) {
+          sounds.push(chargeSound(field,skills,true));
+          if (!interrupted && released) finishCharge();
+          else skills = {...skills,activeCast:null};
+        }
+      }
       const dismiss = i === 0 && skills?.summon && presses.some(key => {
-        const command = bindings.command(skills.form ?? 'normal',key);
+        const command = bindings.command(skills.form ?? 'normal',key,skills.summon);
         return skillOperation(command,skills.summon) === 'dismiss' &&
           !controlDenial(command,policy.canCast,{summon:skills.summon,dismissWhenSealed:true});
       });
-      if (dismiss) skills = {...skills,summon:null};
+      if (dismiss) {
+        skills = {...skills,summon:null};
+        if (set.summonBindings) repeatButton = null;
+      }
       if (set && !dismiss && !skills.activeCast) {
-        const buttons = i===0 ? (set.combo || set.enchant || set.hero ? ['north','east','leftBumper','rightBumper'].filter(k=>presses.includes(k)) : presses) : [];
+        const buttons = i !== 0 ? [] : set.combo || set.enchant || set.hero
+          ? ['north','east','leftBumper','rightBumper'].filter(k=>presses.includes(k))
+          : set.summonBindings && presses.includes('north')
+            ? ['north', ...presses.filter(key => key !== 'north')] : presses;
         let paired;
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
-          const command = bindings.command(skills.form ?? 'normal', button,skills.combo ?? skills.enchant);
-          if (!command || (paired && command.skillId !== paired)) continue;
+          const command = bindings.command(skills.form ?? 'normal', button, skills.combo ?? skills.enchant ?? skills.summon);
+          if (!command || (paired && command.skillId !== paired) || (command.skillId===HURRICANE && !held.includes(button))) continue;
+          if (command.skillId === PIERCE && (cancelCharge || (!released && !held.includes(button)))) continue;
           if (command.kind === 'teleport') {
             if (skills.rush || controlDenial(command, policy.canCast)) continue;
             const landing = teleport(movement, intent, command.range, field, skills.teleportReadyAt);
@@ -255,8 +285,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             receivers:targets?.receivers, canAttach:targets?.canAttach});
           if (next === skills) continue;
           const toggle = ((set.combo || set.enchant) && button==='north') || (set.hero && (button==='north' || button==='east')) || command.kind === 'darkSight' || command.skillId === MESO_BOMB;
-          if (toggle || next.magnet || command.skillId === GRENADE) repeatButton = null;
-          const cue = next.activeCast?.melee || next.magnet ? null : command.skillId === PALADIN.blast
+          if (toggle || next.magnet || command.skillId === GRENADE || (set.summonBindings && next.summon !== skills.summon)) repeatButton = null;
+          const cue = next.activeCast?.melee || next.magnet || next.activeCast?.chargeMs !== undefined ? null
+            : command.skillId === PHOENIX ? 'summon'+PHOENIX : command.skillId === PALADIN.blast
             ? PALADIN.blast + '_' + next.activeCast.paladin.branch : toggle ? next.activeCast?.skill.id : command.skillId;
           if (command.kind !== 'cancel' && command.skillId !== GRENADE && set.sounds?.[cue]) sounds.push(skillSound(field, next, cue));
           if (skills.form !== next.form) {
@@ -280,6 +311,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             paired = command.skillId === BATTLESHIP ? GRENADE : BATTLESHIP;
             continue;
           }
+          if (released && skills.activeCast?.chargeMs !== undefined) finishCharge();
           break;
         }
       }
@@ -289,15 +321,17 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           policy.canCast,northPending);
         if (skills.activeCast?.skill.id === GRENADE) sounds.push(skillSound(field,skills,GRENADE));
       }
-      const released = i === 0 && releases.includes('east');
+      const magnetReleased = i === 0 && releases.includes('east');
       if (skills?.magnet) {
-        if (!policy.canCast || movement.mode === 'climb' || (!released && !held.includes('east'))) {
+        if (!policy.canCast || movement.mode === 'climb' || (!magnetReleased && !held.includes('east'))) {
           skills = cancelMagnet(skills);
         } else if (intent.facing && intent.facing !== skills.activeCast.facing) {
           skills = {...skills,activeCast:{...skills.activeCast,facing:intent.facing}};
         }
       }
       const casting = skills?.activeCast;
+      const loop = chargeSound(field,skills);
+      if (loop) sounds.push(loop);
       const body = bodyFor(skills);
       const stepIntent = casting ? movementIntentDuringSkillBody(intent, casting.facing) : intent;
       const dropPressed = policy.canJump && !casting && i === 0 && jumpPressed && intent.down;
@@ -332,7 +366,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       }
       let player;
       if (incoming) {
-        const pose = casting?.skill.action ?? actionFor(movement, body.locomotion);
+        const pose = castingAction(casting) ?? actionFor(movement, body.locomotion);
         const age = casting?.elapsedMs ?? (pose === action ? elapsedMs : 0);
         const {bodyAttrs} = appearance(incoming, movement, skills, pose, age);
         // A recovery must not sweep the player's hitbox across the field.
@@ -343,7 +377,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         if (fighting) attackSounds(sounds, before, boss, movement, field.boss);
       }
       const firstRequest = requests.length;
-      if (released && skills?.magnet) {
+      if (magnetReleased && skills?.magnet) {
         const {serial} = skills.magnet;
         skills = releaseMagnet(skills,movement,boss,field);
         sounds.push(skillSound(field,skills,PALADIN.magnet,serial));
@@ -381,6 +415,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             damageSounds(sounds, boss, request, movement, field.boss, field);
             return hitEffects(state, set, request, boss);
           },field,movement);
+        const bird = skills.companion;
+        if (bird?.id === PHOENIX && bird.action === 'attack1' && bird.elapsedMs === 0)
+          sounds.push(skillSound(field,skills,PHOENIX,bird.serial+':'+bird.round));
       }
       if (sequence && !completed) checkProximity(boss,field,movement);
       if (fighting) lineHitSounds(sounds, boss, field, movement);
@@ -398,7 +435,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           finishSpells(boss, field, movement);
           if (boss.dispelAt === boss.time) {
             if (skills.enchant || set.hero) repeatButton = null;
+            const prior = skills.summon;
             skills = dispelPlayer(skills,set.definitions);
+            if (set.summonBindings && prior !== skills.summon) repeatButton = null;
           }
           const outcome = result.outcome;
           if (outcome?.kind === 'damage' && outcome.amount > 0 && outcome.sourceKind === 'ordinary') {
@@ -429,7 +468,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (casting) {
         action = skills.activeCast?.dispelled ? actionFor(movement,body.locomotion)
           : skills.activeCast?.body.offsetMs ? skills.activeCast.skill.finisher.action
-          : skills.activeCast?.skill.action ?? actionFor(movement, body.locomotion);
+          : castingAction(skills.activeCast) ?? actionFor(movement, body.locomotion);
         elapsedMs = skills.activeCast?.dispelled ? elapsedMs+20 : skills.activeCast?.elapsedMs ?? skills.remainder;
         continue;
       }
@@ -521,8 +560,10 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (pending) throw new Error('Map not yet published');
       handler.prepareAvatarConfiguration({attributes: {speed, jump}}).commit();
     },
-    publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], releases = [], combat, readyAction, northReleased, northPending, northCancelled}, publish, emit) {
-      const candidate = stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, northReleased, northPending, northCancelled);
+    publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], releases = [], combat, readyAction,
+      northReleased = false, northPending = false, northCancelled = false, eastReleased = false, cancelCharge = false}, publish, emit) {
+      const candidate = stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction,
+        northReleased, northPending, northCancelled, eastReleased, cancelCharge);
       const updateActor = pending || ticks > 0;
       const render = () => publish(candidate.batch.nodes, candidate.next.root, candidate.next.boss, candidate.batch.edits);
       if (pending) {

@@ -92,7 +92,7 @@ def extract(out):
                 s.name: audio(codec, s, out / key / (s.name + ".mp3")) for s in sounds.get(key).children()}
             skills[key] = dict(data=data, level=tree(node.get("level").get(str(rank))), rank=rank,
                                action=action, name=names.get(key).get("name").value,
-                               useSound=voices.pop("Use", None), extraSounds=voices)
+                               useSound=voices.pop("Use", None), variantSounds=voices)
         pack_paladin(out, images)
         actions = [*MACE, "alert4", "blast", "dash"]
         frames = body_frames(looks["00002000.img"].parse(), actions)

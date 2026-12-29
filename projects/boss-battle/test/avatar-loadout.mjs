@@ -21,7 +21,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
   assert.deepEqual(value.equipment, equipmentReference('brawler', value.avatar, value.locomotionActions));
   const keys = new Set();
   let active;
-  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
+  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
   // Visit every ordered pair even when the role count is composite.
   const route = [ids[0]];
   for (let i=1; i<ids.length; i++) {
@@ -83,7 +83,9 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     const mage = next.field.skillSet.teleport;
     const button = mage ? 'leftBumper' : 'rightBumper';
     const command = combat.bindings.command('normal', button);
-    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : id === 'brawler' ? '5001001' : id === 'chief-bandit' ? '4201005' : id === 'night-lord' ? '4111005' : id === 'captain' ? '5210000' : id === 'dawn-warrior' ? '11001002' : ['paladin','hero'].includes(id) ? '1001004' : '1311001');
+    const secondary = {brawler:'5001001','chief-bandit':'4201005',archer:'3111006',marksman:'3211003',
+      'night-lord':'4111005',captain:'5210000','dawn-warrior':'11001002',paladin:'1001004',hero:'1001004','dragon-knight':'1311001'};
+    assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : secondary[id]);
     assert.ok(combat.bodyFor(result.skills).geometry[command.definition.action][0].mainRect);
     const press = () => next.host.publish({viewport, ticks: 1, held: [button], presses: [button]}, () => {});
     const cast = press();
@@ -106,10 +108,40 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
       assert.equal(getBody(attack.root).attrs['frame-index'],'0');
       snapshot = attack.movement;
     }
+    let launched;
     for (let i = 0; i < 10 && !requests.length; i++) {
-      requests.push(...next.host.publish({viewport, ticks: 8}, () => {}).requests);
+      const result = next.host.publish({viewport, ticks: 8}, () => {});
+      requests.push(...result.requests);
+      launched ??= result.skills.projectile;
     }
-    if (id === 'night-lord' || id === 'captain') {
+    if (id === 'bishop') {
+      // The arrow flies to maximum range, with no recipient to damage in the market.
+      assert.equal(launched.id,command.skillId);
+      assert.equal(launched.originX,snapshot.worldX);
+      assert.equal(launched.lock,null);
+      assert.ok(!next.host.state.skills.projectile);
+      assert.deepEqual(requests,[]);
+    } else if (id === 'marksman') {
+      assert.deepEqual(requests,[]);
+      assert.equal(combat.bindings.command('normal','north').kind,'summon');
+      assert.ok(!next.host.state.skills.volleys);
+    } else if (id === 'archer') {
+      assert.deepEqual(requests,[]);
+      assert.ok(!next.host.state.skills.volleys);
+      const hold = (ticks,presses=[])=>next.host.publish({viewport,ticks,held:['east'],presses},()=>{});
+      const start = hold(5,['east']);
+      assert.equal(start.skills.volleys.channel.pulse,0);
+      assert.equal(start.repeatButton,null);
+      for (let i=0;i<6;i++) hold(8);
+      const held = next.host.state.skills;
+      assert.equal(held.volleys.channel.pulse,8);
+      assert.equal(held.activeCast.elapsedMs,799);
+      const stop = next.host.publish({viewport,ticks:1},()=>{});
+      assert.equal(stop.skills.activeCast,null);
+      assert.ok(stop.skills.volleys.shots.some(s=>s.phase==='keydownend'));
+      for (let i=0;i<4;i++) next.host.publish({viewport,ticks:8},()=>{});
+      assert.ok(!next.host.state.skills.volleys);
+    } else if (id === 'night-lord' || id === 'captain') {
       assert.equal(combat.bindings.command('normal','north').kind,id==='captain' ? 'attack' : 'shadowPartner');
       assert.deepEqual(requests,[]); // The market has no receivers.
       assert.ok(!next.host.state.skills.volleys);
@@ -129,8 +161,8 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     }
     for (let i = 0; i < 10 && next.host.state.skills.activeCast; i++) next.host.publish({viewport, ticks: 8}, () => {});
     if (mage) {
-      assert.equal(combat.bindings.command('normal','north').kind,id === 'ice-lightning' ? 'summon' : 'attack');
-      if (id === 'ice-lightning') {
+      assert.equal(combat.bindings.command('normal','north').kind,['ice-lightning','bishop'].includes(id) ? 'summon' : 'attack');
+      if (id === 'ice-lightning' || id === 'bishop') {
         const summon = () => {
           const sounds = [];
           const result = next.host.publish({viewport,ticks:1,held:['north'],presses:['north']},()=>{},s=>sounds.push(s));
@@ -140,7 +172,9 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
         const held = () => next.host.publish({viewport,ticks:8,held:['north']},()=>{});
         for (let i=0;i<25;i++) {
           const enabled = summon();
-          assert.equal(enabled.skills.summon.id,'2121005');
+          assert.equal(enabled.skills.summon.id,id === 'bishop' ? '2321003' : '2121005');
+          if (id === 'bishop') assert.deepEqual(['leftBumper','rightBumper'].map(button =>
+            combat.bindings.command('normal',button,enabled.skills.summon).skillId),['2321007','2311004']);
           assert.equal(enabled.skills.companion.action,'summoned');
           assert.equal(enabled.sounds.length,1);
           for (let j=0;j<4;j++) assert.equal(held().skills.companion.serial,enabled.skills.serial);
@@ -150,6 +184,26 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
           assert.equal(cancelled.sounds.length,0);
           assert.equal(next.host.state.root.children.length,count);
         }
+      }
+      if (id === 'bishop') {
+        const step = (presses=[],ticks=8)=>next.host.publish({viewport,ticks,held:['rightBumper',...presses],presses},()=>{});
+        const enabled = step(['rightBumper','north'],1);
+        assert.equal(enabled.skills.summon.id,'2321003');
+        assert.equal(enabled.repeatButton,null);
+        for (let j=0;j<4;j++) step();
+        assert.equal(next.host.state.skills.activeCast,null);
+        assert.equal(step(['rightBumper'],1).skills.activeCast.skill.id,'2311004');
+        const cancelled = step(['north']);
+        assert.equal(cancelled.skills.summon,null);
+        assert.equal(cancelled.repeatButton,null);
+        assert.equal(cancelled.skills.activeCast.skill.id,'2311004');
+        for (let j=0;j<8;j++) step();
+        assert.equal(next.host.state.skills.activeCast,null);
+        const fresh = step(['rightBumper'],1);
+        assert.equal(fresh.skills.activeCast.skill.id,'2301002');
+        assert.equal(fresh.requests.length,1);
+        assert.deepEqual(fresh.requests[0].targets,[]);
+        for (let j=0;j<4;j++) next.host.publish({viewport,ticks:8},()=>{});
       }
       const secondary = combat.bindings.command('normal','rightBumper');
       assert.equal(secondary.kind,'attack');
@@ -299,10 +353,10 @@ export async function checkCaptainTravel(t,field,content,viewport) {
   assert.equal(publish(changed).skills.form,'normal');
 }
 
-export async function checkSummonTravel(t,field,content,viewport) {
-  const {publish,visit,market,saved,player,signal} = await setupSkillTravel(t,field,content,viewport,'ice-lightning');
+export async function checkSummonTravel(t,field,content,viewport,role='ice-lightning') {
+  const {publish,visit,market,saved,player,signal} = await setupSkillTravel(t,field,content,viewport,role);
   const first = publish(market,1,['north']);
-  assert.equal(first.skills.summon.id,'2121005');
+  assert.equal(first.skills.summon.id,{bishop:'2321003',marksman:'3221005','ice-lightning':'2121005'}[role]);
   for (let i=0;i<16;i++) publish(market,8);
   const before = market.host.state.skills.companion;
   assert.equal(before.action,'stand');
@@ -322,7 +376,10 @@ export async function checkSummonTravel(t,field,content,viewport) {
   const back = await visit(ship);
   assert.ok(!publish(back).skills.companion);
   for (let i=0;i<8;i++) publish(back,8);
-  assert.equal(back.host.state.skills.companion.action,'summoned');
+  // At 1280 ms both flying summons have entered. The grounded
+  // Ice Beast can start its entrance later, once the player has landed.
+  assert.equal(back.host.state.skills.companion.action,role==='ice-lightning'?'summoned':'stand');
+  assert.equal(back.host.state.skills.companion.serial,first.skills.summon.serial);
   const switched = await prepareMarketChange(content,back.field,back.host.state,signal,
     {...saved,loadout:'fire-poison'},player);
   t.after(()=>switched.host.close());

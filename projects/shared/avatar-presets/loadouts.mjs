@@ -7,6 +7,8 @@ import {equipmentReference, sourceRoot} from './content.mjs';
 import {buildSkillContent, resourceEntry} from './skill-content.mjs';
 import {extractSkills, verifySkills} from './skill-input.mjs';
 import {compileSkills} from './skill-plan.mjs';
+import {buildArcher} from './archer.mjs';
+import {buildMarksman} from './marksman.mjs';
 import {buildChiefBandit, buildNightLord} from './chief-bandit.mjs';
 import {buildMages} from './mages.mjs';
 import {buildDawnWarrior} from './dawn-warrior.mjs';
@@ -104,39 +106,45 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
   }
   const {avatar, locomotion} = travelActor(payload, resources, player, native === 'brawler');
   const brawler = await compileBrawler(payload, resources, avatar, locomotion, (ns, key) => travelRecord(payload, ns, key));
-  const preview = {
-    'dragon-knight': dragonPreview,
-    brawler: {parts, transparent, actor: idleActor(brawler),
-      forms: config.forms, skills: brawlerSkills},
-  };
   const mages = await buildMages(options);
+  const archer = await buildArcher(options);
+  resources.push(...archer.resources);
+  const marksman = await buildMarksman({...options, packSheets:native === 'brawler'});
+  resources.push(...marksman.resources);
   const dawn = await buildDawnWarrior(options);
-  preview['dawn-warrior'] = dawn.preview;
   resources.push(...dawn.resources);
   const paladin = await buildPaladin(options);
-  preview.paladin = paladin.preview;
   resources.push(...paladin.resources);
   const hero = await buildHero(options);
-  preview.hero = hero.preview;
   addDistinct(resources, paladin.resources, hero.resources);
   const bandit = await buildChiefBandit(options);
-  preview['chief-bandit'] = bandit.preview;
   resources.push(...bandit.resources);
   const lord = await buildNightLord(options);
-  preview['night-lord'] = lord.preview;
   addDistinct(resources, bandit.resources, lord.resources);
-  Object.assign(preview, mages.preview);
   resources.push(...mages.resources);
   const captain = await buildCaptain(options);
-  preview.captain = captain.preview;
   resources.push(...captain.resources);
-  const presets = {'dragon-knight': dragon, brawler, 'chief-bandit':bandit.preset, 'night-lord':lord.preset,
-    ...mages.presets, captain:captain.preset,
+  const presets = {'dragon-knight': dragon, brawler, ...mages.presets,
+    archer:archer.preset, marksman:marksman.preset,
+    'night-lord':lord.preset, 'chief-bandit':bandit.preset, captain:captain.preset,
     'dawn-warrior':dawn.preset, paladin:paladin.preset, hero:hero.preset};
+  const preview = {
+    'dragon-knight': dragonPreview,
+    brawler: {parts, transparent, actor: idleActor(brawler), forms: config.forms, skills: brawlerSkills},
+    ...mages.preview, archer:archer.preview, marksman:marksman.preview,
+    'night-lord':lord.preview, 'chief-bandit':bandit.preview, captain:captain.preview,
+    'dawn-warrior':dawn.preview, paladin:paladin.preview, hero:hero.preview,
+  };
   for (const [id, {equipment, set}] of Object.entries(presets)) {
     const item = preview[id];
     item.equipment = equipment;
     item.skillSet = {id: set.id, revision: set.revision};
+    assert.deepEqual(item.summonBindings, set.summonBindings);
+    if (set.summonBindings) {
+      assert.equal(set.summonBindings.summonId,set.buttons.north);
+      assert.ok(set.definitions[set.buttons.north].summon);
+      for (const button of ['leftBumper','rightBumper']) assert.ok(item.skills[set.summonBindings[button]]);
+    }
     for (const [form, {bindings}] of Object.entries(item.forms)) {
       assert.deepEqual(bindings, set.forms?.[form]?.bindings ?? set.buttons);
       for (const [button, binding] of Object.entries(bindings)) {

@@ -64,7 +64,7 @@ function bindHero(spec,definitions,actions,bindings) {
 /** Resolve every attack once. Transforms are form transitions, not attack executions. */
 export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm}) {
   requireContract(manifest?.version === CONTRACT_VERSION, 'UNSUPPORTED_VERSION');
-  const {id, revision, forms, attacks, teleport, darkSight, shadowPartner} = manifest;
+  const {id, revision, forms, attacks, teleport, darkSight, shadowPartner, summonBindings} = manifest;
   identity(id); identity(revision);
   requireContract(Array.isArray(buttons) && buttons.length > 0 && new Set(buttons.map(identity)).size === buttons.length,
     'INVALID_SKILL_BUTTONS');
@@ -131,7 +131,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
   if (manifest.enchant || manifest.hero) {
     const hero = manifest.hero;
     requireContract(!hero || !manifest.enchant, 'INVALID_HERO');
-    requireContract(!combo && !teleport && !darkSight && !shadowPartner && buttons.length===4 &&
+    requireContract(!combo && summonBindings === undefined && !teleport && !darkSight && !shadowPartner && buttons.length===4 &&
       Object.keys(forms).length===1, 'INVALID_ENCHANT');
     const rows = hero ? bindHero(hero,definitions,actionsByForm.normal,forms.normal.bindings)
       : bindEnchant(manifest.enchant,definitions,actionsByForm.normal,forms.normal.bindings);
@@ -161,6 +161,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
       used.add(skillId);
     }
   }
+  let summoned, summonId;
   for (const [name, form] of Object.entries(forms)) {
     const row = new Map();
     for (const button of buttons) {
@@ -201,21 +202,37 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
         }
       }
     }
-    if (name === 'normal' && teleport && buttons.length === 4) validateMageBindings(row);
+    if (name === 'normal' && teleport && buttons.length === 4 && validateMageBindings(row) === 'bishop') {
+      requireContract(record(summonBindings) && Object.keys(summonBindings).length === 3 &&
+        summonBindings.summonId === row.get('north').skillId && Object.keys(forms).length === 1,
+        'INVALID_SUMMON_BINDINGS');
+      summonId = summonBindings.summonId;
+      summoned = new Map(row);
+      for (const button of ['leftBumper','rightBumper']) {
+        const skillId = summonBindings[button], attack = definitions.get(skillId);
+        requireContract(!used.has(skillId) && attack?.form === name && !attack.definition.summon,
+          'INVALID_SUMMON_BINDINGS');
+        used.add(skillId);
+        summoned.set(button, Object.freeze({kind:'attack',skillId,definition:attack.definition}));
+      }
+      validateMageBindings(summoned, true);
+    }
     commands.set(name, row);
   }
+  requireContract(summonBindings === undefined || summoned, 'INVALID_SUMMON_BINDINGS');
   requireContract(used.size === definitions.size + entries.size + Number(!!teleport) + Number(!!darkSight) + Number(!!shadowPartner) + Number(!!combo), 'UNBOUND_SKILL');
   const result = Object.freeze({
     version: CONTRACT_VERSION, id, revision,
     formForMorph: morphId => morphs.get(morphId),
-    command(form, button, activeCombo) {
+    command(form, button, status) {
       if (!allowed.has(button)) return null;
-      if (charged && form==='normal' && activeCombo) {
-        if (button==='north' && !activeCombo.orbs)
+      if (charged && form==='normal' && status) {
+        if (button==='north' && !status.orbs)
           return Object.freeze({kind:'endCombo',skillId:combo.id,repeatable:false});
         return charged.get(button);
       }
-      return commands.get(form)?.get(button) ?? blocked;
+      const row = summoned && form === 'normal' && status?.id === summonId ? summoned : commands.get(form);
+      return row?.get(button) ?? blocked;
     },
   });
   bound.add(result);

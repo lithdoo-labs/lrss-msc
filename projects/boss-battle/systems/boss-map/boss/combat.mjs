@@ -5,9 +5,11 @@ import {mobileSummon} from '../skill/magnet.mjs';
 import {footholdYAtX} from '../../../../../src/simulation/movement/foothold-collision-plan.mjs';
 import {isMagicSource} from './damage-source.mjs';
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
+import {ICE_ARROW,PHOENIX} from '../../../../../src/simulation/skills/crossbow.mjs';
+import {isBossSummon} from '../skill/attack-targets.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {ASSASSINATE,assassinateLineDelay} from '../../../../../src/simulation/skills/assassinate.mjs';
-import {impactOffset,SAVAGE_BLOW,THROW_LINE_PX,lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {bishopImpactDelay,impactOffset,SAVAGE_BLOW,THROW_LINE_PX,lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombRows} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
 import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/actor/ailments.mjs';
@@ -377,7 +379,7 @@ export function settle(state, request, field) {
     const x = m.worldX + (m.facing === 'left' ? head[0] : -head[0]), y = m.worldY + head[1];
     const stack = [];
     const lineSound = assassination || request.hero || request.paladin || (request.throwing && request.lines>1) || request.id===DAWN.brandish || request.id===DAWN.blade;
-    const weaponHit = assassination || (lineSound && request.id !== HERO.final && (request.paladin || request.hero || request.melee || request.id === '4111005'));
+    const weaponHit = assassination || (lineSound && request.id !== HERO.final && (request.paladin || request.hero || request.melee || request.id === '4111005' || request.id === '3111006'));
     const rows = bomb ? bombRows(result.damage) : result.damage;
     m.hp = Math.max(0,m.hp-result.damage.reduce((sum,n)=>sum+n,0));
     rows.forEach((amount, line) => {
@@ -390,7 +392,7 @@ export function settle(state, request, field) {
         request.dawn ? dawnDelay(request.id,result.targetIndex??0,line) :
         assassination ? assassinateLineDelay(line) :
         request.throwing ? line * lineIntervalMs(request.id) : savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
-        crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : 0;
+        crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : bishopImpactDelay(request.id,result.targetIndex);
       stack.push({x, y: y - (request.throwing || staggered ? 15 : 0) - lineStep * line, at: state.time + delay, data,
         ...((request.throwing && line > 0 || staggered && delay>0) && {follow:{key:m.key,spawnedAt:m.spawnedAt,x:m.worldX,y:m.worldY}}),
         ...((savage || lineSound) && amount > 0 && (weaponHit
@@ -403,7 +405,11 @@ export function settle(state, request, field) {
       continue;
     }
     const controlled = request.hero || request.paladin ? mobileSummon(m,template) : (m.capabilities?.control ?? (m.part === 'summon'));
-    if (m.hp && result.hit && request.freezeMs && controlled) applyFreeze(m,request.freezeMs,false,m.templateId);
+    if (m.hp && result.hit && request.freezeMs && controlled) {
+      const crossbow = request.id === ICE_ARROW || request.id === PHOENIX;
+      const duration = crossbow ? Math.max(m.freezeMs ?? 0,request.freezeMs) : request.freezeMs;
+      applyFreeze(m,duration,crossbow && isBossSummon(m.templateId),m.templateId);
+    }
     // Only mobile summons can be controlled. A multi-hit skill stuns on its first positive hit.
     if (m.hp && result.hit && controlled) {
       if (request.blind && roll(state,100) < request.blind.chance) {

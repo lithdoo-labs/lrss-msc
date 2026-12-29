@@ -97,7 +97,7 @@ export async function buildPaladin({root, parserRoot, player, wzRoot}) {
   const blast = evidence.skills[P.blast];
   blast.useVariants = Object.fromEntries(chargeIds.map((id, index) => {
     const cue = 'Use' + (index + 2);
-    return [P.blast + '_' + chargeBranch(id), {cue, ...blast.extraSounds[cue]}];
+    return [P.blast + '_' + chargeBranch(id), {cue, ...blast.variantSounds[cue]}];
   }));
   const assets = await buildSkillContent(out, evidence, player);
   const {parts, sounds, resources, locomotion, clips} = assets;

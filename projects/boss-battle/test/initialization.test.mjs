@@ -55,6 +55,7 @@ import {checkMovementRoutes} from './movement-routes.mjs';
 import {registerBaseline} from './shared-baseline.mjs';
 import {registerHero} from './hero.mjs';
 import {registerPaladin} from './paladin.mjs';
+import {registerMarksmanTests} from './marksman.mjs';
 import {registerCaptain} from './captain.mjs';
 import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel, checkCaptainTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
@@ -67,6 +68,56 @@ const bootstrap = payload.content.find(e => e.namespace === 'struct.BossBattleFi
 const field = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
 const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub/free-market-field.json')));
 const viewport = {width: 1000, height: 700};
+
+test('Archer deck shots keep the CMS bow, four-line timing, monster sounds and independent penetration',async()=>{
+  const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','archer');
+  const {set}=preset;
+  assert.deepEqual(set.buttons,{leftBumper:'3111004',rightBumper:'3111006',north:'3121003',east:'3121004'});
+  assert.equal(set.sounds.bowAttack.key,'weapon/bow/Attack');
+  assert.equal(set.sounds.bowAttack2.key,'weapon/bow/Attack2');
+  assert.ok(!set.sounds.hit3111006);
+  const ship=equipLoadout(configureEncounter(records.get('map200090010'),{loadout:set.id,balrogCount:1}),preset);
+  const movement={worldX:0,worldY:100,facing:'right',grounded:true,simulationTimeMs:0};
+  const targets=Array.from({length:7},(_,i)=>{
+    const worldX=90+20*i,body={left:worldX-5,right:worldX+5,top:35,bottom:100};
+    return {key:'mob'+i,active:true,alive:true,worldX,worldY:100,body,hitBoxes:[body,body],spawnedAt:1,boss:i===1};
+  });
+  function cast(id) {
+    const requests=[],sounds=[];
+    let state=admitSkill(initialSkills(),set.definitions[id],movement,0,targets);
+    for (let t=0;t<1440;t+=20) {
+      state=stepSkills(state,{...movement,simulationTimeMs:t},1,20,requests,
+        {receivers:targets,evaluate:(_request,_target,line)=>line===1 ? 0 : 123});
+      for (const cue of state.volleys?.cues ?? []) sounds.push([cue.clip,t+20]);
+    }
+    assert.ok(!state.volleys && !state.activeCast);
+    return {requests,sounds};
+  }
+  const {requests:[rain]}=cast('3111004');
+  assert.equal(rain.atMs,860);
+  assert.equal(rain.targets.length,6);
+  const pulse=cast('3121003').requests;
+  assert.equal(pulse.flatMap(r=>r.targets).length,6);
+  assert.ok(pulse[0].atMs<pulse.at(-1).atMs);
+  assert.ok(pulse[0].targets[0].pushX>250);
+  assert.equal(pulse[1].targets[0].pushX,0);
+  const {requests:[strafe],sounds}=cast('3111006');
+  assert.deepEqual(sounds,[['bowAttack',460],['bowAttack2',460],['bowAttack2',520],['bowAttack2',580],['bowAttack2',640]]);
+  assert.deepEqual(strafe.targets.map(t=>t.damage),[[123,0,123,123]]);
+  const plan=ship.boss,slot=plan.slots[0];
+  const mob=createMonster(slot,plan.templates[slot.templateId],5000,plan.event);
+  const boss={time:5000,mobs:[mob],numbers:[],seed:42};
+  const hp=mob.hp;
+  const result=settle(boss,{...strafe,epoch:ship.sceneEpoch,
+    targets:[{...strafe.targets[0],key:mob.key,spawnedAt:mob.spawnedAt}]},ship);
+  assert.equal(mob.hp,hp-369);
+  assert.deepEqual(boss.numbers.map(n=>[n.at,boss.numbers[0].y-n.y]),[[5000,0],[5060,30],[5120,60],[5180,90]]);
+  assert.deepEqual(hitEffects(initialSkills(),set,result,boss).effects.map(h=>h.elapsedMs),[-0,-120,-180]);
+  const cues=[];
+  damageSounds(cues,boss,result,mob,plan,ship);
+  for (let t=5000;t<=5180;t+=20) lineHitSounds(cues,{...boss,time:t},ship,mob);
+  assert.deepEqual(cues.map(c=>c.data.clip),['Damage','Damage','Damage']);
+});
 
 test('Night Lord locks once and settles per receiver, with independent number, Hit and weapon clocks', async () => {
   const {value:preset} = await content.record(null,'struct.BossBattleLoadouts','night-lord');
@@ -764,11 +815,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  // The native Dragon Knight is in each field. The menu has ten other presets and one preview.
-  const installed = payload.content.filter(e => e.kind === 'record');
-  assert.equal(installed.length, 5 + 10 + 1);
-  assert.deepEqual(installed.filter(e => e.namespace === 'struct.BossBattleLoadouts').map(e => e.key).sort(),
-    ['blaze-wizard','brawler','captain','chief-bandit','dawn-warrior','fire-poison','hero','ice-lightning','night-lord','paladin','preview']);
+  const roles = ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','brawler','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
+  // The default Dragon Knight is embedded in the maps. The preview has its own record.
+  assert.deepEqual(payload.content.filter(e => e.namespace === 'struct.BossBattleLoadouts').map(e => e.key).sort(),
+    [...roles.slice(1),'preview'].sort());
+  assert.equal(payload.content.filter(e => e.kind === 'record').length, 5 + roles.length);
   const mob = payload.content.filter(e => e.namespace === 'resource.Mob');
   assert.equal(mob.filter(e => e.key.startsWith('mob/8150000/')).length, 57);
   const altar = mob.filter(e => e.key.startsWith('mob/88'));
@@ -813,7 +864,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   const {peaks, shipSlots, scenes, market} = report.skillAudit;
-  assert.equal(scenes.length, 11 * (4 + 5));
+  assert.equal(scenes.length, roles.length * (4 + 5));
   assert.deepEqual(shipSlots.hero,{1:18,2:18,4:18,8:18,12:18});
   assert.deepEqual(shipSlots.paladin,{1:12,2:12,4:12,8:12,12:12});
   assert.equal(peaks.rgba.map, '280030000');
@@ -821,8 +872,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(peaks.rgba.rgba, report.skillCache.maxBytes);
   assert.equal(peaks.images.images, report.skillCache.maxResources);
   assert.ok(market.panel.rgba.rgba > 0 && market.swap.rgba.rgba > 0);
-  for (const role of ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','brawler','night-lord','chief-bandit','captain','dawn-warrior']) {
+  for (const role of roles.filter(id=>id!=='hero' && id!=='paladin')) {
     assert.deepEqual(shipSlots[role], role==='dawn-warrior' ? {1:42,2:42,4:42,8:42,12:42} : role === 'night-lord' ? {1:36,2:36,4:36,8:36,12:36}
+      : role === 'marksman' ? {1:4,2:8,4:16,8:22,12:22}
+      : role === 'archer' ? {1:24,2:24,4:24,8:24,12:24}
+      : role === 'bishop' ? {1:3,2:6,4:11,8:15,12:15}
       : role === 'chief-bandit' ? {1:17,2:22,4:32,8:42,12:42}
       : role === 'captain' ? {1:16,2:24,4:40,8:42,12:42}
       : {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
@@ -844,11 +898,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const brawler = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
   const cues = Object.values(JSON.parse(Buffer.from(brawler.body, 'base64')).set.sounds);
   assert.equal(cues.length, 14);
-  for (const id of ['ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','dawn-warrior']) {
+  for (const id of ['ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','dawn-warrior']) {
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 57);
+  assert.equal(cues.length, 82);
   const captain = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'captain');
   const captainCues = JSON.parse(Buffer.from(captain.body,'base64')).set.sounds;
   assert.deepEqual(Object.keys(captainCues).sort(),['5201002','5201004','5210000','5221006','5221007','5221008',
@@ -1048,6 +1102,7 @@ test('Captain retains the ship across a round trip, dropping the old hold, attac
   t=>checkCaptainTravel(t,field,content,viewport));
 registerPaladin({content,records,field,viewport,signal});
 registerHero({content,records,field,viewport,signal});
+registerMarksmanTests({field,records,content,viewport,signal});
 
 test('ship knockback follows the frozen sweep until bottom recovery returns the player to the deck', () => {
   const ship = records.get('map200090010');
@@ -1977,7 +2032,7 @@ test('mage previews and field atlases use every configured part including supple
   for (const {id, parts} of specs) {
     const {avatar, equipment, set} = read(id);
     const {transparent = {}} = menu[id];
-    assert.deepEqual(transparent, id === 'fire-poison' ? {cape:1102039} : {});
+    assert.deepEqual(transparent, ['fire-poison','bishop'].includes(id) ? {cape:1102039} : {});
     assert.deepEqual(menu[id].parts, parts);
     assert.deepEqual(menu[id].equipment, equipment);
     assert.deepEqual(menu[id].actor.data.appearance, avatar.data.appearance);
@@ -2453,6 +2508,11 @@ test('temporary size target warns without blocking more arenas or double countin
     32 * 1024 ** 2, [{mapId: 'new', bosses: ['42', '42']}], {nonAudioWarningMiB: 24});
   assert.equal(size.overWarning, true);
   assert.equal(size.mobImageBytesByMap.new, 3);
+  const {temporaryBudget} = project;
+  const thresholdBytes = temporaryBudget.nonAudioWarningMiB * 1024 ** 2;
+  const audio = [{namespace:'resource.Sound', body:'AQID'}];
+  assert.equal(installationSize(audio, thresholdBytes + 3, [], temporaryBudget).overWarning, false);
+  assert.equal(installationSize(audio, thresholdBytes + 4, [], temporaryBudget).overWarning, true);
   assert.throws(() => installationSize([], 0, [], {nonAudioWarningMiB: -1}), /budget/);
 });
 
@@ -4012,6 +4072,37 @@ test('Dark Sight transfers only its remaining time and ends on a role change',
 test('MG7 summon toggle crosses portals, survives rollback and clears on role change',
   t=>checkSummonTravel(t,field,content,viewport));
 
+test('Bishop keeps the same summon across maps and clears it on a role change',
+  t=>checkSummonTravel(t,field,content,viewport,'bishop'));
+
+test('Marksman carries the Phoenix toggle to a fresh scene and clears it on a role change',
+  t=>checkSummonTravel(t,field,content,viewport,'marksman'));
+
+test('installed Bishop attacks use magic immunity in both damage policies and Heal only locks undead', () => {
+  const entry = payload.content.find(e=>e.namespace==='struct.BossBattleLoadouts' && e.key==='bishop');
+  const {set} = JSON.parse(Buffer.from(entry.body,'base64'));
+  const movement = {worldX:0,worldY:0,facing:'right',grounded:true,simulationTimeMs:0};
+  const attacks = [set.buttons.leftBumper,set.buttons.rightBumper,set.summonBindings.leftBumper,set.summonBindings.rightBumper];
+  assert.deepEqual(attacks,['2301005','2301002','2321007','2311004']);
+  for (const damagePolicy of [undefined,'pianus']) for (const skill of attacks) {
+    for (const [id,expected] of [[140,3000],[141,0]]) {
+      const state = {time:2600,seed:42,mobs:[{key:'sphere',templateId:'8500000',hp:16000,spawnedAt:20,part:'target',
+        worldX:60,worldY:0,body:{left:52,right:68,top:-60,bottom:0},immunity:{id,until:4000}}]};
+      if (skill==='2301002') state.mobs.push({...state.mobs[0],key:'clock',templateId:'8500001'});
+      const combat = receivers(state,{damage:{min:3000,max:3000},event:{damagePolicy}});
+      let skills = admitSkill(initialSkills(),set.definitions[skill],movement,0,combat.receivers);
+      const requests = [];
+      for (let t=0;t<1200;t+=20) {
+        state.time += 20;
+        skills = stepSkills(skills,{...movement,simulationTimeMs:t},1,20,requests,combat);
+      }
+      assert.equal(requests.length,1,skill);
+      assert.deepEqual(requests[0].targets.map(t=>[t.key,t.damage,t.hit]),[['sphere',[expected],!!expected]],skill);
+      assert.equal(state.seed,expected ? 1083814273 : 42);
+    }
+  }
+});
+
 test('legacy receiver treats the installed Thunder Spear as physical under 140 and 141', () => {
   const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'ice-lightning');
   const {set} = JSON.parse(Buffer.from(entry.body, 'base64'));
@@ -4036,9 +4127,9 @@ test('legacy receiver treats the installed Thunder Spear as physical under 140 a
   }
 });
 
-test('eleven loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
+test('fourteen loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
   const rows = [];
-  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero']) {
+  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero']) {
     const settings = {...createSettings(field.settings).active, loadout, balrogCount:12};
     for (const portal of [null, ...field.portals]) {
       for (const ticks of [0,8]) {
@@ -4070,7 +4161,8 @@ test('eleven loadouts on five installed maps validate the first published tree a
       }
     }
   }
-  assert.equal(rows.length,110);
+  assert.equal(rows.length, 14 * 5 * 2);
+  assert.equal(new Set(rows.map(([map,job,ticks]) => [map,job,ticks].join('/'))).size, rows.length);
   t.diagnostic(JSON.stringify({columns:['map','loadout','firstTicks','children'],rows}));
 });
 

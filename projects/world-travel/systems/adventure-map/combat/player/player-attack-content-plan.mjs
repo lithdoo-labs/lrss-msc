@@ -38,9 +38,12 @@ export function withFormAttacks(base,plan) {
   // Six rows of stun can overlap when the last impact leads the first by 100 ms.
   const paladin = Boolean(skills[PALADIN.blow]);
   const hero = Boolean(skills[HERO.coma]);
-  const numberLimit = Math.max(hero ? HERO_NUMBERS : 0,paladin ? PALADIN_NUMBERS : 0,plan.combo ? DAWN_NUMBERS : skills['4211006'] ? 42 : plan.shadowPartner ? 36 : 8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
+  // The combat catalog survives loadout changes. A player entering as Brawler
+  // can then produce three overlapping six-target ice hits and one bird strike.
+  const crossbowHits = skills['3221005'] ? 3*skills['3211003'].maxTargets + skills['3221005'].maxTargets : 0;
+  const numberLimit = Math.max(hero ? HERO_NUMBERS : 0,paladin ? PALADIN_NUMBERS : 0,plan.combo ? DAWN_NUMBERS : skills['4211006'] ? 42 : skills['3121004'] ? 24 : plan.shadowPartner ? 36 : plan.summonBindings ? 16 : 8,...Object.values(skills).map(s => s.maxTargets * (s.lines ?? 1)));
   const extended = freezeDeep({...base,skills,numberLimit,...((plan.combo || paladin || hero) && {markerLimit:Math.max(plan.combo ? DAWN_MARKERS : 0,hero ? HERO_MARKERS : 0,paladin ? 6 * Math.ceil((4000+100)/800) : 0)}),
-    hitCapacity:Math.max(plan.hitCapacity ?? 8,(skills[GRENADE]?.maxTargets ?? 0) * GRENADE_LIMIT,hero ? HERO_NUMBERS : 0,paladin ? PALADIN_NUMBERS+6 : 0),basePolicy:base.policy,compatibilityStamp:plan.stamp,
+    hitCapacity:Math.max(plan.hitCapacity ?? 8,crossbowHits,(skills[GRENADE]?.maxTargets ?? 0) * GRENADE_LIMIT,hero ? HERO_NUMBERS : 0,paladin ? PALADIN_NUMBERS+6 : 0),basePolicy:base.policy,compatibilityStamp:plan.stamp,
     policy:{...base.policy,skills:policies}});
   validated.add(extended);
   return extended;

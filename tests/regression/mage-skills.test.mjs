@@ -26,13 +26,13 @@ test('CMS079 book, ranks and clocks come from each reviewed skill', () => {
   const read = name => JSON.parse(readFileSync(new URL('../../projects/shared/avatar-presets/'+name+'.json',import.meta.url)));
   const {skills, hashes} = read('mage-evidence');
   assert.equal(Object.keys(hashes).length,5);
-  assert.equal(Object.keys(skills).length,12);
+  assert.equal(Object.keys(skills).length,18);
   assert.equal(skills['2211003'].book,'221.img');
   assert.equal(skills['12111006'].book,'1211.img');
-  for (const {attack,secondary,zone,teleport,summon} of read('mages')) {
+  for (const {attack,secondary,zone,teleport,summon,summonBindings} of read('mages')) {
     assert.equal(skills[teleport].rank,20);
     assert.equal(skills[teleport].level.range,150);
-    for (const key of [attack,secondary,teleport,zone,summon].filter(Boolean)) {
+    for (const key of [attack,secondary,teleport,zone,summon,...Object.values(summonBindings ?? {})].filter(Boolean)) {
       assert.ok(skills[key].sounds.Use.sha256 && skills[key].images > 0);
       if (key.startsWith('121') && key !== teleport) assert.ok(skills[key].sounds.Hit);
     }
@@ -827,9 +827,9 @@ test('OpenMS area start requires physical support, including the held key path',
   assert.equal(magicStartDenied('12111005',start),null);
 });
 
-test('all twelve controls resolve their recorded family and the three manual teleport paths', () => {
+test('all eighteen controls resolve their recorded family and the four manual teleport paths', () => {
   const controls = JSON.parse(readFileSync(new URL('../../projects/shared/avatar-presets/mages.json',import.meta.url)));
-  const ids = ['2201002','2101002','12101003'];
+  const ids = ['2201002','2101002','12101003','2301001'];
   const field = {footholdCollisionPlan:{segments:[floor(1,0)]}};
   assert.deepEqual(controls.map(x=>x.teleport).sort(),ids.sort());
   for (const role of controls) {
@@ -839,6 +839,11 @@ test('all twelve controls resolve their recorded family and the three manual tel
       ['east',{kind:'teleport',skillId:role.teleport}],
     ]);
     validateMageBindings(commands);
+    if (role.summonBindings) {
+      for (const [button,skillId] of Object.entries(role.summonBindings)) commands.set(button,{kind:'attack',skillId});
+      validateMageBindings(commands,true);
+      assert.throws(()=>validateMageBindings(commands),/Invalid bishop spell pair/);
+    }
     for (const cmd of commands.values()) assert.equal(mageRule(cmd.skillId).role, role.id);
     assert.equal(mageRule(role.teleport).start,'landing');
     const airborne = {...start,mode:'jump',grounded:false};

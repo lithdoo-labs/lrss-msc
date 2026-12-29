@@ -1,0 +1,1051 @@
+{
+  "baseline": {
+    "file": "project.json",
+    "sha256LF": "d0216c9e12758e420de4a6733dd511ef94b4024390d8efe71fa386574261ae1d"
+  },
+  "controls": {
+    "bindingsStable": true,
+    "commands": [
+      {
+        "key": "leftBumper",
+        "id": "3211004",
+        "kind": "attack",
+        "repeat": true
+      },
+      {
+        "key": "rightBumper",
+        "id": "3211003",
+        "kind": "attack",
+        "repeat": true
+      },
+      {
+        "key": "north",
+        "id": "3221005",
+        "kind": "summon",
+        "repeat": false
+      },
+      {
+        "key": "east",
+        "id": "3221001",
+        "kind": "attack",
+        "repeat": false
+      }
+    ],
+    "down": {
+      "held": [
+        "east"
+      ],
+      "presses": [
+        "east"
+      ],
+      "released": false
+    },
+    "noUp": {
+      "held": [],
+      "presses": [
+        "east"
+      ],
+      "released": false
+    },
+    "tap": {
+      "held": [],
+      "presses": [
+        "east"
+      ],
+      "released": true
+    },
+    "pause": {
+      "held": [],
+      "presses": [],
+      "released": false
+    }
+  },
+  "msc": {
+    "duration": 820,
+    "release": {
+      "raw": 670,
+      "step": 680
+    },
+    "start": 30,
+    "reach": 420,
+    "right": {
+      "action": "shoot2",
+      "locks": [
+        [
+          "30",
+          30,
+          0
+        ],
+        [
+          "60",
+          60,
+          45
+        ],
+        [
+          "100",
+          100,
+          105
+        ],
+        [
+          "380",
+          380,
+          525
+        ],
+        [
+          "419",
+          419,
+          583
+        ]
+      ],
+      "events": [
+        [
+          300,
+          "30"
+        ],
+        [
+          360,
+          "60"
+        ],
+        [
+          420,
+          "100"
+        ],
+        [
+          840,
+          "380"
+        ],
+        [
+          900,
+          "419"
+        ]
+      ],
+      "cues": [
+        [
+          300,
+          "cBowAttack"
+        ],
+        [
+          300,
+          "cBowAttack2"
+        ]
+      ],
+      "particles": {
+        "peak": 0,
+        "total": 0
+      }
+    },
+    "left": {
+      "action": "shoot2",
+      "locks": [
+        [
+          "30",
+          -30,
+          0
+        ],
+        [
+          "60",
+          -60,
+          45
+        ],
+        [
+          "100",
+          -100,
+          105
+        ],
+        [
+          "380",
+          -380,
+          525
+        ],
+        [
+          "419",
+          -419,
+          583
+        ]
+      ],
+      "events": [
+        [
+          300,
+          "30"
+        ],
+        [
+          360,
+          "60"
+        ],
+        [
+          420,
+          "100"
+        ],
+        [
+          840,
+          "380"
+        ],
+        [
+          900,
+          "419"
+        ]
+      ],
+      "cues": [
+        [
+          300,
+          "cBowAttack"
+        ],
+        [
+          300,
+          "cBowAttack2"
+        ]
+      ],
+      "particles": {
+        "peak": 0,
+        "total": 0
+      }
+    },
+    "limited": {
+      "action": "shoot2",
+      "locks": [
+        [
+          "30",
+          30,
+          0
+        ]
+      ],
+      "events": [
+        [
+          300,
+          "30"
+        ]
+      ],
+      "cues": [
+        [
+          300,
+          "cBowAttack"
+        ],
+        [
+          300,
+          "cBowAttack2"
+        ]
+      ],
+      "particles": {
+        "peak": 0,
+        "total": 0
+      }
+    },
+    "edges": [
+      {
+        "x": 29,
+        "y": -28,
+        "firstStrip30": null,
+        "firstStrip65": null,
+        "straight": false
+      },
+      {
+        "x": 30,
+        "y": -28,
+        "firstStrip30": 30,
+        "firstStrip65": null,
+        "straight": true
+      },
+      {
+        "x": 64,
+        "y": -28,
+        "firstStrip30": 50,
+        "firstStrip65": null,
+        "straight": true
+      },
+      {
+        "x": 65,
+        "y": -28,
+        "firstStrip30": 50,
+        "firstStrip65": 65,
+        "straight": true
+      },
+      {
+        "x": 200,
+        "y": -49,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": false
+      },
+      {
+        "x": 200,
+        "y": -48,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": true
+      },
+      {
+        "x": 200,
+        "y": -8,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": true
+      },
+      {
+        "x": 200,
+        "y": -7,
+        "firstStrip30": 190,
+        "firstStrip65": 185,
+        "straight": false
+      },
+      {
+        "x": 419,
+        "y": -28,
+        "firstStrip30": 410,
+        "firstStrip65": 405,
+        "straight": true
+      },
+      {
+        "x": 420,
+        "y": -28,
+        "firstStrip30": null,
+        "firstStrip65": null,
+        "straight": false
+      }
+    ],
+    "eruption": {
+      "action": "shoot2",
+      "locks": [
+        [
+          "-210",
+          -209,
+          400
+        ],
+        [
+          "-60",
+          -59,
+          400
+        ],
+        [
+          "0",
+          0,
+          400
+        ],
+        [
+          "60",
+          60,
+          400
+        ],
+        [
+          "100",
+          100,
+          400
+        ],
+        [
+          "209",
+          209,
+          400
+        ]
+      ],
+      "events": [
+        [
+          1080,
+          "-210"
+        ],
+        [
+          1080,
+          "-60"
+        ],
+        [
+          1080,
+          "0"
+        ],
+        [
+          1080,
+          "60"
+        ],
+        [
+          1080,
+          "100"
+        ],
+        [
+          1080,
+          "209"
+        ]
+      ],
+      "cues": [
+        [
+          680,
+          "cBowAttack"
+        ]
+      ],
+      "particles": {
+        "peak": 36,
+        "total": 108
+      }
+    },
+    "feet": [
+      [
+        49,
+        151,
+        0
+      ],
+      [
+        149,
+        151,
+        1
+      ],
+      [
+        150,
+        150,
+        2
+      ],
+      [
+        190,
+        190,
+        3
+      ]
+    ],
+    "frost": {
+      "action": "shoot2",
+      "locks": [
+        [
+          "260",
+          260,
+          345
+        ],
+        [
+          "300",
+          300,
+          495
+        ],
+        [
+          "290",
+          290,
+          525
+        ],
+        [
+          "310",
+          310,
+          555
+        ],
+        [
+          "400",
+          400,
+          585
+        ],
+        [
+          "401",
+          401,
+          615
+        ]
+      ],
+      "events": [
+        [
+          1020,
+          "260"
+        ],
+        [
+          1180,
+          "300"
+        ],
+        [
+          1200,
+          "290"
+        ],
+        [
+          1240,
+          "310"
+        ],
+        [
+          1260,
+          "400"
+        ],
+        [
+          1300,
+          "401"
+        ]
+      ],
+      "cues": [
+        [
+          680,
+          "cBowAttack"
+        ],
+        [
+          680,
+          "cBowAttack2"
+        ]
+      ],
+      "particles": {
+        "peak": 20,
+        "total": 20
+      }
+    },
+    "summon": {
+      "at10": {
+        "starts": [
+          3020,
+          6040
+        ],
+        "hits": [
+          4580,
+          7600
+        ],
+        "tiles": [
+          [
+            4660,
+            11
+          ]
+        ],
+        "targets": [
+          [
+            "10"
+          ],
+          [
+            "10"
+          ]
+        ],
+        "spawn": [
+          -60,
+          -60
+        ]
+      },
+      "at110": {
+        "starts": [
+          3020,
+          6040
+        ],
+        "hits": [
+          4580,
+          7600
+        ],
+        "tiles": [
+          [
+            4660,
+            11
+          ]
+        ],
+        "targets": [
+          [
+            "110"
+          ],
+          [
+            "110"
+          ]
+        ],
+        "spawn": [
+          -60,
+          -60
+        ]
+      },
+      "respawn": {
+        "starts": [
+          3020,
+          6040
+        ],
+        "hits": [
+          7600
+        ],
+        "tiles": [],
+        "targets": [
+          [
+            "10",
+            "30"
+          ]
+        ],
+        "spawn": [
+          -60,
+          -60
+        ]
+      },
+      "splash": {
+        "starts": [
+          3020,
+          6040
+        ],
+        "hits": [
+          4580,
+          7600
+        ],
+        "tiles": [
+          [
+            4660,
+            11
+          ]
+        ],
+        "targets": [
+          [
+            "110",
+            "140",
+            "205",
+            "170"
+          ],
+          [
+            "110",
+            "140",
+            "205",
+            "170"
+          ]
+        ],
+        "spawn": [
+          -60,
+          -60
+        ]
+      },
+      "outOfReach": {
+        "starts": [],
+        "hits": [],
+        "tiles": [],
+        "targets": [],
+        "spawn": [
+          -60,
+          -60
+        ]
+      },
+      "cancel": {
+        "starts": [
+          3020
+        ],
+        "hits": [],
+        "tiles": [],
+        "targets": [],
+        "spawn": [
+          -60,
+          -60
+        ],
+        "exit": 4580,
+        "gone": 5040
+      },
+      "transfer": true,
+      "keptEntity": false,
+      "dispelled": true
+    }
+  },
+  "worldTravel": {
+    "freeze": [
+      {
+        "ms": 2000,
+        "live": "accepted",
+        "snapshot": "accepted"
+      },
+      {
+        "ms": 2020,
+        "live": "accepted",
+        "snapshot": "accepted"
+      },
+      {
+        "ms": 3000,
+        "live": "accepted",
+        "snapshot": "accepted"
+      },
+      {
+        "ms": 3020,
+        "live": "number outside contract range",
+        "snapshot": "number outside contract range"
+      }
+    ],
+    "statuses": [
+      {
+        "id": 100100,
+        "affinity": 0,
+        "initial": 3000,
+        "afterPhoenix": 2800,
+        "expired": 0
+      },
+      {
+        "id": 100100,
+        "boss": true,
+        "affinity": 0,
+        "initial": 0,
+        "afterPhoenix": 0,
+        "expired": 0
+      },
+      {
+        "id": 6230500,
+        "affinity": 1,
+        "initial": 0,
+        "afterPhoenix": 0,
+        "expired": 0
+      },
+      {
+        "id": 3110100,
+        "affinity": 2,
+        "initial": 0,
+        "afterPhoenix": 0,
+        "expired": 0
+      },
+      {
+        "id": 2230200,
+        "affinity": 3,
+        "initial": 3000,
+        "afterPhoenix": 2800,
+        "expired": 0
+      }
+    ],
+    "outcome": {
+      "distribution": "uniform-integer",
+      "min": 0,
+      "max": 200,
+      "miss": 0,
+      "knockbackAbove": 100,
+      "lethalSkillHitCount": 3,
+      "countAt": "cast-settlement",
+      "snapshotVersion": 3
+    }
+  },
+  "bossBattle": {
+    "damage": {
+      "min": 2000,
+      "max": 4000
+    },
+    "classification": [
+      {
+        "id": "3211004",
+        "physical": true,
+        "pass140": false,
+        "pass141": true,
+        "pianus": [
+          false,
+          true
+        ]
+      },
+      {
+        "id": "3211003",
+        "physical": true,
+        "pass140": false,
+        "pass141": true,
+        "pianus": [
+          false,
+          true
+        ]
+      },
+      {
+        "id": "3221005",
+        "physical": true,
+        "pass140": false,
+        "pass141": true,
+        "pianus": [
+          false,
+          true
+        ]
+      },
+      {
+        "id": "3221001",
+        "physical": true,
+        "pass140": false,
+        "pass141": true,
+        "pianus": [
+          false,
+          true
+        ]
+      }
+    ],
+    "bossSummons": [
+      "6300004",
+      "6400004"
+    ],
+    "adapters": {
+      "deckBit2": false,
+      "airborne": [],
+      "requests": [
+        {
+          "id": "3211003",
+          "at": 680,
+          "targets": 1,
+          "lines": 1,
+          "freeze": 3000,
+          "magic": false
+        },
+        {
+          "id": "3221005",
+          "at": 4580,
+          "targets": 1,
+          "lines": 1,
+          "freeze": 2000,
+          "magic": false
+        }
+      ]
+    },
+    "holds": [
+      {
+        "ms": 0,
+        "chargeMs": 0,
+        "phase": "prepare",
+        "count": 1,
+        "arrivals": [
+          [
+            "50",
+            340
+          ]
+        ]
+      },
+      {
+        "ms": 380,
+        "chargeMs": 380,
+        "phase": "prepare",
+        "count": 1,
+        "arrivals": [
+          [
+            "50",
+            340
+          ]
+        ]
+      },
+      {
+        "ms": 400,
+        "chargeMs": 400,
+        "phase": "prepare",
+        "count": 2,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ]
+        ]
+      },
+      {
+        "ms": 780,
+        "chargeMs": 780,
+        "phase": "prepare",
+        "count": 2,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ]
+        ]
+      },
+      {
+        "ms": 800,
+        "chargeMs": 800,
+        "phase": "prepare",
+        "count": 3,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ]
+        ]
+      },
+      {
+        "ms": 1180,
+        "chargeMs": 1180,
+        "phase": "prepare",
+        "count": 3,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ]
+        ]
+      },
+      {
+        "ms": 1200,
+        "chargeMs": 1200,
+        "phase": "keydown",
+        "count": 4,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ],
+          [
+            "120",
+            440
+          ]
+        ]
+      },
+      {
+        "ms": 1580,
+        "chargeMs": 1580,
+        "phase": "keydown",
+        "count": 4,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ],
+          [
+            "120",
+            440
+          ]
+        ]
+      },
+      {
+        "ms": 1600,
+        "chargeMs": 1600,
+        "phase": "keydown",
+        "count": 5,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ],
+          [
+            "120",
+            440
+          ],
+          [
+            "160",
+            500
+          ]
+        ]
+      },
+      {
+        "ms": 1980,
+        "chargeMs": 1980,
+        "phase": "keydown",
+        "count": 5,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ],
+          [
+            "120",
+            440
+          ],
+          [
+            "160",
+            500
+          ]
+        ]
+      },
+      {
+        "ms": 2000,
+        "chargeMs": 2000,
+        "phase": "keydown",
+        "count": 6,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ],
+          [
+            "120",
+            440
+          ],
+          [
+            "160",
+            500
+          ],
+          [
+            "190",
+            540
+          ]
+        ]
+      },
+      {
+        "ms": 3000,
+        "chargeMs": 2000,
+        "phase": "keydown",
+        "count": 6,
+        "arrivals": [
+          [
+            "50",
+            340
+          ],
+          [
+            "70",
+            360
+          ],
+          [
+            "80",
+            380
+          ],
+          [
+            "120",
+            440
+          ],
+          [
+            "160",
+            500
+          ],
+          [
+            "190",
+            540
+          ]
+        ]
+      }
+    ],
+    "single": [
+      {
+        "ms": 0,
+        "chargeMs": 0,
+        "phase": "prepare",
+        "count": 1,
+        "arrivals": [
+          [
+            "260",
+            660
+          ]
+        ]
+      },
+      {
+        "ms": 2000,
+        "chargeMs": 2000,
+        "phase": "keydown",
+        "count": 1,
+        "arrivals": [
+          [
+            "260",
+            660
+          ]
+        ]
+      }
+    ]
+  }
+}

@@ -14,6 +14,13 @@ import {loadFormPlan, loadTravelLoadouts} from '../systems/adventure-map/present
 import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction, takeGrenadeCharge, tickMorph,
   prepareBodyArrival, cancelMagnet} from '../systems/adventure-map/avatar/avatar-body-action.mjs';
 import {releaseCombo} from '../../../src/simulation/skills/dawn-warrior.mjs';
+import {createMapRuntime, createMapInstanceAllocator} from '../systems/adventure-map/map/map-runtime-state.mjs';
+import {createAttackFeedback, advanceAttackFeedback, commitAttackFeedback} from '../systems/adventure-map/combat/player/attack-feedback.mjs';
+import {prepareSkillMap, loadSkillPlayer} from '../systems/adventure-map/combat/mob/mob-skill-content.mjs';
+import {withFormAttacks} from '../systems/adventure-map/combat/player/player-attack-content-plan.mjs';
+import {createAttackRandomSequence} from '../systems/adventure-map/combat/player/player-attack-random.mjs';
+import {createAttackMapState, createPlayerAttackState, planPlayerAttack, beginPlayerAttack,
+  stepPlayerAttackTick} from '../systems/adventure-map/combat/player/player-attack-state.mjs';
 import {createSettings, settings} from '../systems/game-settings/settings.mjs';
 import {finishBody} from '../../../src/simulation/skills/assassinate.mjs';
 import {avatarExecutionWrites} from '../systems/adventure-map/avatar/avatar-execution-writes.mjs';
@@ -47,8 +54,8 @@ test('Travel preset compilation has no imports from Boss Battle', async () => {
 
 test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
   assert.equal(pack.source, source.steps.product.payloadSha256);
-  assert.deepEqual(Object.keys(presets).sort(), ['blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dawn-warrior', 'dragon-knight', 'fire-poison',
-    'hero', 'ice-lightning', 'night-lord', 'paladin']);
+  assert.deepEqual(Object.keys(presets).sort(), ['archer', 'bishop', 'blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dawn-warrior', 'dragon-knight', 'fire-poison',
+    'hero', 'ice-lightning', 'marksman', 'night-lord', 'paladin']);
   const {actor, forms, skills} = preview.brawler;
   assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
   assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
@@ -79,7 +86,7 @@ test('Travel presets extend the verified payload without replacing its native ou
   assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
 });
 
-test('Travel panel and subsystem build independently and preview all eleven outfits in Chromium', async t => {
+test('Travel panel and subsystem build independently and preview all fourteen outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
     bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
@@ -130,6 +137,18 @@ test('Travel panel and subsystem build independently and preview all eleven outf
     await panel.locator('.next').first().click();
     await checkPreview('stand1', 4);
   }
+  await panel.locator('.next').first().click();
+  await checkPreview('stand1', 6);
+  assert.deepEqual(await panel.locator('.skill span').allTextContents(),
+    ['强化圣龙','快速移动','圣箭术','群体治愈','光芒飞箭','圣光']);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand1', 4);
+  assert.equal(await panel.locator('section.selected .value').textContent(), '神射手');
+  assert.deepEqual(await panel.locator('.skill span').allTextContents(),['箭雨','箭扫射','飞龙冲击波','暴风箭雨']);
+  await panel.locator('.next').first().click();
+  await checkPreview('stand2', 4);
+  assert.equal(await panel.locator('section.selected .value').textContent(),'箭神');
+  assert.deepEqual(await panel.locator('.skill span').allTextContents(),['升龙弩','寒冰箭','冰凤凰','穿透箭']);
   await panel.locator('.next').first().click();
   await checkPreview('stand1', 4);
   assert.equal(await panel.locator('.skill[title*="影分身"]').count(),1);
@@ -240,6 +259,140 @@ test('Travel keeps the ship and the shared grenade while switching guns, includi
   assert.deepEqual(['5210000','5221007','5221008'].map(id=>plan.attacks[id].lines),[3,4,1]);
   assert.deepEqual(plan.attacks['5201004'].stun,{chance:100,durationMs:4000});
   assert.equal(plan.attacks['5201004'].assaultRange,undefined);
+});
+
+test('Travel resolves five undead and a late Angel Ray even when both land in one tick', async () => {
+  const {plan} = (await installedRoles()).bishop;
+  const record = (_, ns, key) => ({value:decodeEntry(payload.content.find(e=>e.namespace===ns && e.key===key))});
+  const area = record(null,'struct.AdventureFieldPlan','map220070200').value;
+  const map = await prepareSkillMap(area.mobPlan);
+  const contentPlan = withFormAttacks(await loadSkillPlayer({record},null,map),plan);
+  const player = {worldX:0,worldY:0};
+  for (const [near,impactMs] of [[274,820],[299,840]]) {
+    let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
+    let state = createPlayerAttackState({map:view,contentPlan,sceneEpoch:1});
+    const runtime = createMapRuntime(map,createMapInstanceAllocator(),{skillSeed:1,
+      combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
+      attackRngState:view.attackRngState});
+    let feedback = createAttackFeedback({contentPlan,runtime,sceneEpoch:1});
+    const body = createBodyActionState(1);
+    body.summon = {id:'2321003',serial:++body.castSerial};
+    const far = view.mobs.find(m=>Number(m.templateId)===7130010);
+    const targets = view.mobs.map((mob,i)=>{
+      const action = map.placements[i].kind==='free'?'fly':'stand';
+      const {left,right,top} = map.templates.find(t=>t.templateId===mob.templateId).contact.actions[action][0].mainRect;
+      return {instanceId:mob.instanceId,action,frameIndex:0,facing:'left',
+        worldX:mob===far ? near-left : -60-right,worldY:-35-top};
+    });
+    const press = button=>{
+      const admission = admitSkill(body,{plan,button,locomotion:'stand',facing:'right'});
+      assert.equal(admission.accepted,true);
+      applyAdmission(body,admission,plan);
+      if (button==='north') return;
+      const selection = planPlayerAttack(state,view,body.activeCast,player,targets);
+      assert.equal(selection.targets.length,button==='leftBumper' ? 1 : 5);
+      const begin = beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection});
+      assert.ok(begin.accepted);
+      state = begin.state;
+    };
+    press('leftBumper');
+    const events = [];
+    while (state.atMs<860) {
+      if (state.atMs===200) press('north');
+      if (state.atMs===800) {
+        assert.equal(state.projectile.id,'2321007');
+        press('rightBumper');
+      }
+      const tick = stepPlayerAttackTick(state,view,{sceneEpoch:1,mapGeneration:1,player,targets,
+        atMs:state.atMs+20,eventSequence:state.eventSequenceFloor,numberSlots:0,cancel:null});
+      assert.equal(tick.kind,'stepped',JSON.stringify(tick.state.error));
+      if (impactMs===820 && tick.state.atMs===820) assert.deepEqual(tick.batches.map(b=>b.outcomes.length),[5,1]);
+      feedback = advanceAttackFeedback(feedback,runtime,tick.state.atMs);
+      for (const batch of tick.batches ?? [tick]) {
+        // Mirror the target health and reaction counters published before feedback.
+        for (const hit of batch.settlements) {
+          const {combat} = runtime.mobs.find(m=>m.instanceId===hit.targetInstanceId);
+          combat.skillHitCount = hit.countAfter;
+          combat.reactionRemainingMs = 300;
+        }
+        feedback = commitAttackFeedback(feedback,runtime,batch);
+      }
+      events.push(...tick.outcomes);
+      state = tick.state;
+      view = tick.map;
+      advanceBodyAction(body,{deltaMs:20});
+    }
+    assert.deepEqual(events.map(o=>[o.skillId,o.castSerial,o.committedAtMs]),
+      [...Array(5).fill(['2301002',3,820]),['2321007',2,impactMs]]);
+    assert.equal(events.at(-1).targetInstanceId,far.instanceId);
+    assert.equal(feedback.lastSettledCastSerial,3);
+    assert.equal(feedback.projectile,undefined);
+    assert.deepEqual(feedback.numbers.map(n=>n.ageMs),[40,-10,-60,-110,-160,860-impactMs]);
+    assert.deepEqual(feedback.hits.map(h=>h.ageMs),feedback.numbers.map(n=>n.ageMs));
+    assert.equal(new Set(events.map(o=>o.eventId)).size,6);
+    assert.equal(view.mobs.filter(m=>m.skillHitCount===1).length,6);
+  }
+});
+
+test('Travel installs the same level 30 bow skills and all three Hurricane phases',async () => {
+  const {plan}=(await installedRoles()).archer;
+  const menu = installedPreview.archer;
+  assert.deepEqual(menu,preview.archer);
+  assert.equal(menu.parts.weapon,1452057);
+  assert.deepEqual(plan.forms.normal.bindings,{leftBumper:'3111004',rightBumper:'3111006',north:'3121003',east:'3121004'});
+  for (const id of Object.values(plan.forms.normal.bindings)) {
+    assert.equal(menu.skills[id].level,30);
+    assert.equal(plan.attacks[id].action,'shoot1');
+    assert.deepEqual(plan.attacks[id].nodeTimesMs,[450]);
+  }
+  assert.equal(plan.attacks['3111006'].lines,4);
+  const storm=plan.attacks['3121004'];
+  assert.deepEqual([plan.effects['3121004'].durationMs,storm.effects.keydown.durationMs,storm.effects.keydownend.durationMs],[980,420,280]);
+  assert.equal(storm.throwing.periodMs,120);
+});
+
+test('Travel keeps the crossbow bindings stable and prepares each attack and summon variant',async () => {
+  const {plan}=(await installedRoles()).marksman;
+  assert.deepEqual(installedPreview.marksman,preview.marksman);
+  assert.equal(preview.marksman.parts.weapon,1462050);
+  const ids=['3211004','3211003','3221005','3221001'];
+  assert.deepEqual(plan.forms.normal.bindings,{leftBumper:ids[0],rightBumper:ids[1],north:ids[2],east:ids[3]});
+  assert.ok(!plan.summonBindings);
+  const [rise,ice,bird,pierce]=ids.map(id=>plan.attacks[id]);
+  for(const [i,id] of ids.entries()){
+    const attack=plan.attacks[id];
+    assert.equal(preview.marksman.skills[id].level,30);
+    assert.equal(attack.maxTargets,i===2 ? 4 : 6);
+    assert.equal(attack.lines,1);
+    assert.equal(attack.action,i===2 ? 'alert2' : 'shoot2');
+    assert.deepEqual(attack.nodeTimesMs,[[670],[670],[0],[300]][i]);
+  }
+  assert.equal(rise.throwing.slots,36);
+  assert.equal(ice.freezeMs,3000);
+  const overlay=plan.effects[ids[1]].tracks.find(t=>t.clip.frames[0].resource.key.includes('/effect0/'));
+  assert.deepEqual(overlay.clip.zoom,[null,{z0:100,z1:200}]);
+  assert.deepEqual(overlay.alpha,[{a0:0},{a0:212,a1:64}]);
+  assert.deepEqual(overlay.clip.frames.map(f=>[f.width,f.height,f.durationMs]),[[1,1,200],[75,81,200]]);
+  assert.equal(new Set(overlay.clip.frames.map(f=>f.resource.key)).size,1);
+  assert.equal(bird.freezeMs,2000);
+  assert.equal(bird.summon.flight.height,60);
+  assert.equal(bird.effects['summon/attack1'].durationMs,1830);
+  assert.equal(bird.effects.hit.durationMs,1560);
+  assert.equal(bird.effects.hit1.durationMs,780);
+  assert.equal(pierce.effects.prepare.durationMs,1200);
+  const frames=pierce.effects.prepare.clip.frames;
+  assert.ok(frames.some(frame=>frame.sourceX>0 || frame.sourceY>0));
+  for(const frame of frames) {
+    assert.ok(frame.sourceX+frame.width<=frame.pageWidth);
+    assert.ok(frame.sourceY+frame.height<=frame.pageHeight);
+  }
+  assert.equal(pierce.effects.keydown.durationMs,480);
+  assert.equal(plan.specs[ids[3]].charge.action,'dash');
+  for(let i=0;i<3;i++) {
+    assert.equal(ice.effects['special'+i].durationMs,300);
+    assert.ok(bird.effects['tile3221005/'+i]);
+  }
+  for(let i=0;i<6;i++) assert.equal(pierce.effects[i ? 'hit'+i : 'hit'].durationMs,600);
 });
 
 test('Travel installs the claw and star clips with shared mobility and Shadow Partner on North',async () => {

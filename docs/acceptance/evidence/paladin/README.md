@@ -7,7 +7,7 @@
 在工作树根执行以下命令。资料目录可换为本地具备相同输入的仓库，解析器和资料只读。默认重算后按 UTF-8 文本逐一比对，统一 LF 行尾，输出文件名、含表头的行数与 SHA-256。显式加 `--write` 才更新本目录中的生成报告。省略 `--stage` 时跳过 `affinities.csv` 和 `stage.json`，其余仍会核对。
 
 ```powershell
-python -B -X utf8 docs/acceptance/evidence/paladin/verify.py --sources C:/Users/lithd/Documents/GitHub/adventure-island --stage projects/world-travel/dist/staging/adventure-island
+python -B -X utf8 docs/acceptance/evidence/paladin/verify.py --sources . --stage projects/world-travel/dist/staging/adventure-island
 ```
 
 本次使用 Python 3.12.10、Node.js 24.19.0、Git 和 FFmpeg N-92722-gf22fcd4483。Node 需支持 `node:module.registerHooks`。同一份 WZ 的音频解码版本不同，10 ms 窗口读数可能有差异。比对失败时先检查输入版本和失败的文件，不要直接覆盖基准。

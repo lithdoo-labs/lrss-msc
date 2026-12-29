@@ -1,4 +1,7 @@
 import {checkDawnButtons} from '../../shared/avatar-presets/dawn-browser.mjs';
+import {checkMarksmanButtons} from '../../shared/avatar-presets/marksman-browser.mjs';
+import {checkArcherButtons} from '../../shared/avatar-presets/archer-browser.mjs';
+import {checkBishopButtons} from '../../shared/avatar-presets/bishop-browser.mjs';
 import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
@@ -9,6 +12,7 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
 import {projectRoot} from '../scripts/content.mjs';
+import {fields} from '../systems/game-settings/settings.mjs';
 import {createGameServer, prefix} from '../scripts/serve.mjs';
 
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
@@ -114,7 +118,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
       }
     });
   };
-  const output = resolve(projectRoot, '.work/settings');
+  const output = resolve(projectRoot, process.env.BB_SETTINGS_OUTPUT || '.work/settings');
   await mkdir(output, {recursive: true});
   const snapshot = () => page.locator('ms-world-item > ms-avatar').evaluate(el => [
     el.parentElement.getAttribute('world-x'), el.parentElement.getAttribute('world-y'),
@@ -126,7 +130,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.locator('ms-viewport-frame').evaluate((el, state) => el._session.setState(state), state);
     await page.waitForTimeout(120);
   };
-  const preview = async (action, names, file) => {
+  const preview = async (action, names, file, keys) => {
     const actor = panel.locator('ms-avatar[data-render-state=ready][data-action=' + action + ']');
     await actor.waitFor({state: 'attached', timeout: 5000});
     const frame = await actor.getAttribute('data-frame');
@@ -137,8 +141,9 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
           canvas.getContext('2d').getImageData(0, 0, 32, 32).data.some(value => value));
     }, frame, {timeout: 4000});
     assert.deepEqual(await panel.locator('.skill span').allTextContents(), names);
-    assert.deepEqual(await panel.locator('.skill kbd').allTextContents(),
-      ['dawn-mobile.png','paladin-mobile.png','hero-mobile.png'].includes(file) ? ['LB','RB','N','E','LB','RB','N','E'] : names.length === 3 ? ['LB', 'RB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length));
+    const standard = ['dawn-mobile.png','paladin-mobile.png','hero-mobile.png'].includes(file)
+      ? ['LB','RB','N','E','LB','RB','N','E'] : names.length === 3 ? ['LB', 'RB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length);
+    assert.deepEqual(await panel.locator('.skill kbd').allTextContents(), keys ?? standard);
     await page.screenshot({path: resolve(output, file)});
   };
   const brawlerRefs = () => panel.evaluate(el => {
@@ -165,9 +170,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await preview('stand1', brawler, 'brawler.png');
     assert.deepEqual(await arrow.boundingBox(), position);
     assert.ok(await brawlerRefs() > 0);
-    await arrow.evaluate(button => {
-      for (let i = 0; i < 22; i++) button.click();
-    });
+    const roles = fields.find(field => field.key === 'loadout').options;
+    await arrow.evaluate((button, count) => {
+      for (let i = 0; i < 2 * count; i++) button.click();
+    }, roles.length);
+    await selected('拳手');
     await page.setViewportSize({width: 360, height: 640});
     await preview('stand1', brawler, 'brawler-mobile.png');
     assert.ok(await panel.locator('form').evaluate(el => el.scrollWidth === el.clientWidth));
@@ -176,6 +183,17 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
       await selected(label);
       await preview('stand1', [attack, secondary, ...({ice:['冰破魔兽'], poison:['致命毒雾'], blaze:['火牢术屏障']}[file] ?? []), '快速移动'], file + '-mobile.png');
     }
+    await arrow.click();
+    await selected('主教');
+    await preview('stand1', ['强化圣龙','快速移动','圣箭术','群体治愈','光芒飞箭','圣光'], 'bishop-mobile.png',
+      ['N','E','LB','RB','LB','RB']);
+    assert.ok(await panel.locator('form').evaluate(el => el.scrollWidth === el.clientWidth));
+    await arrow.click();
+    await selected('神射手');
+    await preview('stand1', ['箭雨','箭扫射','飞龙冲击波','暴风箭雨'], 'archer-mobile.png');
+    await arrow.click();
+    await selected('箭神');
+    await preview('stand2', ['升龙弩','寒冰箭','冰凤凰','穿透箭'], 'marksman-mobile.png');
     await arrow.click();
     await selected('隐士');
     await preview('stand1', ['三连环光击破', '多重飞镖', '影分身', '隐身术'], 'night-lord-mobile.png');
@@ -375,11 +393,13 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'dragon-knight', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 12});
-    for (const [direction, expected] of [[14, 'hero'], [14, 'paladin'], [14, 'dawn-warrior'], [14, 'captain'], [14, 'chief-bandit'], [14, 'night-lord'], [14, 'blaze-wizard'], [14, 'fire-poison'], [14, 'ice-lightning'], [15, 'fire-poison'], [15, 'blaze-wizard'], [15, 'night-lord'], [15, 'chief-bandit'], [15, 'captain'], [15, 'dawn-warrior'], [15, 'paladin'], [15, 'hero'], [15, 'dragon-knight']]) {
+    const jobs=['hero','paladin','dawn-warrior','captain','chief-bandit','night-lord','marksman','archer','bishop','blaze-wizard','fire-poison','ice-lightning'];
+    const route=[...jobs.map(id=>[14,id]), ...jobs.slice(0,-1).reverse().map(id=>[15,id]), [15,'dragon-knight']];
+    for (const [direction, expected] of route) {
       await pad(direction);
       await pad(9);
       await waitClose();
-      await pose(['dragon-knight','dawn-warrior','hero'].includes(expected) ? 'stand2' : 'stand1');
+      await pose(['dragon-knight','marksman','dawn-warrior','hero'].includes(expected) ? 'stand2' : 'stand1');
       if (expected==='paladin' || expected==='hero') {
         await page.waitForFunction(role=>[...document.querySelectorAll('ms-effect[data-render-state=ready]')]
           .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/'+role+'/atlas/')),expected);
@@ -435,6 +455,19 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
           await page.keyboard.press('x');
           await pose('stand1');
         }
+        await pad(9);
+        await waitOpen();
+        assert.equal(await panel.evaluate(el => el.data.active.loadout),expected);
+        continue;
+      }
+      if (expected === 'archer' || expected === 'marksman' || expected === 'bishop') {
+        await page.waitForFunction(id => [...document.querySelectorAll('ms-effect[data-render-state=ready]')]
+          .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/'+id+'/effect/')),{archer:'3111004',marksman:'3211004',bishop:'2301005'}[expected]);
+        await ready('910000000');
+        const elapsed = await page.locator('ms-world-item > ms-avatar').getAttribute('elapsed-ms');
+        await page.waitForFunction(last=>document.querySelector('ms-avatar')?.getAttribute('elapsed-ms')!==last,
+          elapsed,{timeout:5000});
+        if (direction === 14) await ({archer:checkArcherButtons,marksman:checkMarksmanButtons,bishop:checkBishopButtons})[expected](page,pad,pose,output);
         await pad(9);
         await waitOpen();
         assert.equal(await panel.evaluate(el => el.data.active.loadout),expected);

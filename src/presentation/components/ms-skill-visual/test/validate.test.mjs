@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BodyVisualLease, BODY_DISPLAY_GRACE_MS } from "../src/body-visual-lease.mjs";
-import { validateEffectData, validateMorphData, validateMorphAttrs } from "../src/validate.mjs";
+import { validateEffectAttrs, validateEffectData, validateMorphData, validateMorphAttrs } from "../src/validate.mjs";
 import { MsEffect } from "../src/ms-skill-visual.mjs";
 
 const version = `sha256:${"ab".repeat(32)}`;
@@ -41,6 +41,23 @@ test("morph data accepts a 1x1 frame and rejects an unknown field", () => {
 test("effect data keeps the clip closed", () => {
   assert.equal(validateEffectData({ clip: { sourceFacing: "left", playback: { mode: "hold" }, frames: [frame()] } }).clip.frames.length, 1);
   assert.throws(() => validateEffectData({ clip: { sourceFacing: "left", playback: { mode: "hold" }, frames: [frame()] }, actorKey: "nope" }), /clip/);
+});
+
+test('Frame zoom only accepts bounded positive percentages on individually timed skill effects', () => {
+  const span = {z0:100,z1:200};
+  const clip = {sourceFacing:'left',playback:{mode:'hold'},frames:[frame(),frame(75,81)],zoom:[null,span]};
+  assert.equal(validateEffectData({clip}).clip,clip);
+  for (const zoom of [null,[],[span],[null,{z0:100}],[null,{...span,z1:0}],[null,{...span,z0:-1}],
+    [null,{...span,z1:201}],[null,{...span,z1:100.5}],[null,{...span,scale:2}]]) {
+    assert.throws(()=>validateEffectData({clip:{...clip,zoom}}), {code:'INPUT_INVALID'});
+  }
+  for (const patch of [{playback:{mode:'loop'}},{particles:{}},{rotatePeriod:400},
+    {frames:[frame(),{...frame(),durationMs:0}]},{frames:[frame(),frame(4097,1)]},
+    {frames:[frame(),frame(2049,2049)]}]) {
+    assert.throws(()=>validateEffectData({clip:{...clip,...patch}}),/zoom/);
+  }
+  assert.throws(()=>validateEffectAttrs({'world-x':'0','world-y':'0','stack-rank':'1',facing:'left',
+    'frame-index':'1','elapsed-ms':'120',visible:'true',instances:'[[0,0]]'},{clip}),/instances/);
 });
 
 test("Effect resources are accepted for effects only and readiness bindings remain closed", () => {

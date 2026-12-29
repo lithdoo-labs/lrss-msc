@@ -1,0 +1,807 @@
+topic,pc,file,line,function,status,instruction
+dispatch,007b96c6,chunk_001ee.c,1881,007b8688,RAW-draft,"cmp edi, 0x30fefc"
+dispatch,007b96cc,chunk_001ee.c,1882,007b8688,RAW-draft,jg 0x7b973d
+dispatch,007b96ce,chunk_001ee.c,1883,007b8688,RAW-draft,"cmp edi, 0x30fefb"
+dispatch,007b96d4,chunk_001ee.c,1884,007b8688,RAW-draft,jge 0x7b9ba6
+dispatch,007b973d,chunk_001ee.c,1905,007b8688,RAW-draft,"mov eax, edi"
+dispatch,007b973f,chunk_001ee.c,1906,007b8688,RAW-draft,"sub eax, 0x30fefd"
+dispatch,007b974a,chunk_001ee.c,1908,007b8688,RAW-draft,dec eax
+dispatch,007b9751,chunk_001ee.c,1910,007b8688,RAW-draft,"sub eax, 0x270a"
+dispatch,007b975c,chunk_001ee.c,1912,007b8688,RAW-draft,dec eax
+dispatch,007b975d,chunk_001ee.c,1913,007b8688,RAW-draft,je 0x7b9bcc
+dispatch,007b9793,chunk_001ee.c,1926,007b8688,RAW-draft,"sub eax, 0x31260d"
+dispatch,007b9798,chunk_001ee.c,1927,007b8688,RAW-draft,je 0x7b9b37
+dispatch,007b9b37,chunk_001ee.c,2142,007b8688,RAW-draft,push dword ptr [ebp - 0x1c]
+dispatch,007b9b40,chunk_001ee.c,2145,007b8688,RAW-draft,call 0x7bb5eb
+dispatch,007b9ba6,chunk_001ee.c,2167,007b8688,RAW-draft,push dword ptr [ebp - 0x1c]
+dispatch,007b9baf,chunk_001ee.c,2170,007b8688,RAW-draft,call 0x7b9f22
+dispatch,007b9bcc,chunk_001ee.c,2177,007b8688,RAW-draft,push dword ptr [ebp - 0x1c]
+dispatch,007b9bd5,chunk_001ee.c,2180,007b8688,RAW-draft,call 0x7bae63
+dispatch,007ba0a7,chunk_001ee.c,2581,007b9f22,RAW-src,"cmp eax, 0x2f785c"
+dispatch,007ba0ac,chunk_001ee.c,2582,007b9f22,RAW-src,je 0x7ba0eb
+dispatch,007ba0ae,chunk_001ee.c,2583,007b9f22,RAW-src,"cmp eax, 0x30fefc"
+dispatch,007ba0b3,chunk_001ee.c,2584,007b9f22,RAW-src,je 0x7ba0eb
+dispatch,007ba0ce,chunk_001ee.c,2595,007b9f22,RAW-src,"lea eax, [ebp + 8]"
+dispatch,007ba0d6,chunk_001ee.c,2600,007b9f22,RAW-src,call 0x7a71f1
+dispatch,007ba0db,chunk_001ee.c,2601,007b9f22,RAW-src,"test eax, eax"
+dispatch,007ba0dd,chunk_001ee.c,2602,007b9f22,RAW-src,jne 0x7ba212
+dispatch,007ba0eb,chunk_001ee.c,2608,007b9f22,RAW-src,push ebx
+dispatch,007ba0f5,chunk_001ee.c,2615,007b9f22,RAW-src,call 0x7a93ea
+support,007a9595,chunk_001ea.c,435,007a93ea,RAW-draft,"cmp dword ptr [ebp - 0x18], 0x2d"
+support,007a9599,chunk_001ea.c,436,007a93ea,RAW-draft,je 0x7a95a1
+support,007a959b,chunk_001ea.c,437,007a93ea,RAW-draft,"cmp dword ptr [ebp - 0x18], 0x2e"
+support,007a95a1,chunk_001ea.c,439,007a93ea,RAW-draft,"cmp dword ptr [esi + 0x110], 0"
+support,007a95a8,chunk_001ea.c,440,007a93ea,RAW-draft,jne 0x7a95b9
+support,007a95ac,chunk_001ea.c,442,007a93ea,RAW-draft,call 0x614c6f
+support,007a95b3,chunk_001ea.c,444,007a93ea,RAW-draft,je 0x7a9f45
+support,007a95ff,chunk_001ea.c,466,007a93ea,RAW-draft,call 0x614c6f
+support,007a9606,chunk_001ea.c,468,007a93ea,RAW-draft,je 0x7a9624
+support,007a960e,chunk_001ea.c,470,007a93ea,RAW-draft,"add esi, 0x11c"
+support,007a9615,chunk_001ea.c,472,007a93ea,RAW-draft,call 0x48bb31
+support,007a961e,chunk_001ea.c,476,007a93ea,RAW-draft,jne 0x7a9f45
+close,007a723e,chunk_001e9.c,4115,007a71f1,RAW-draft,"mov eax, dword ptr [ebp + 0x10]"
+close,007a7245,chunk_001e9.c,4118,007a71f1,RAW-draft,"mov dword ptr [eax], 0x41"
+close,007a7a7e,chunk_001e9.c,4723,007a71f1,RAW-draft,call 0x41145f
+close,007a7a83,chunk_001e9.c,4724,007a71f1,RAW-draft,"mov esi, dword ptr [ebp + 0x10]"
+close,007a7a8d,chunk_001e9.c,4728,007a71f1,RAW-draft,"mov ecx, dword ptr [ebp - 0x5c]"
+close,007a7a90,chunk_001e9.c,4729,007a71f1,RAW-draft,"cmp ecx, -0x41"
+close,007a7a93,chunk_001e9.c,4730,007a71f1,RAW-draft,jge 0x7a7a98
+close,007a7a95,chunk_001e9.c,4731,007a71f1,RAW-draft,push -0x41
+close,007a7a98,chunk_001e9.c,4733,007a71f1,RAW-draft,"lea eax, [edx - 1]"
+close,007a7a9b,chunk_001e9.c,4734,007a71f1,RAW-draft,"cmp ecx, eax"
+close,007a7a9d,chunk_001e9.c,4735,007a71f1,RAW-draft,jge 0x7a7aa1
+close,007a7a9f,chunk_001e9.c,4736,007a71f1,RAW-draft,"mov eax, ecx"
+close,007a7aa1,chunk_001e9.c,4737,007a71f1,RAW-draft,"mov ecx, eax"
+close,007a7aa3,chunk_001e9.c,4738,007a71f1,RAW-draft,neg ecx
+close,007a7aa5,chunk_001e9.c,4739,007a71f1,RAW-draft,"mov dword ptr [ebp - 0x5c], eax"
+close,007a7aa8,chunk_001e9.c,4740,007a71f1,RAW-draft,"mov dword ptr [esi], ecx"
+close,007a7ab7,chunk_001e9.c,4746,007a71f1,RAW-draft,neg eax
+close,007a7abd,chunk_001e9.c,4749,007a71f1,RAW-draft,neg edx
+reach,007a98d7,chunk_001ea.c,655,007a93ea,RAW-draft,"cmp eax, 0x2f9f6b"
+reach,007a98dc,chunk_001ea.c,656,007a93ea,RAW-draft,"mov esi, 0x12c"
+reach,007a98e1,chunk_001ea.c,657,007a93ea,RAW-draft,je 0x7a9a0d
+reach,007a98e7,chunk_001ea.c,658,007a93ea,RAW-draft,"cmp eax, 0x31260b"
+reach,007a98ec,chunk_001ea.c,659,007a93ea,RAW-draft,je 0x7a9a0d
+reach,007a9958,chunk_001ea.c,679,007a93ea,RAW-draft,"cmp eax, 0x2d"
+reach,007a995b,chunk_001ea.c,680,007a93ea,RAW-draft,je 0x7a99c5
+reach,007a995d,chunk_001ea.c,681,007a93ea,RAW-draft,"cmp eax, 0x2e"
+reach,007a9960,chunk_001ea.c,682,007a93ea,RAW-draft,je 0x7a99c5
+reach,007a99d0,chunk_001ea.c,710,007a93ea,RAW-draft,push 0x2dc6c2
+reach,007a99db,chunk_001ea.c,712,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x30], esi"
+reach,007a99de,chunk_001ea.c,713,007a93ea,RAW-draft,call 0x650dae
+reach,007a99e5,chunk_001ea.c,715,007a93ea,RAW-draft,je 0x7a9a2e
+reach,007a99ee,chunk_001ea.c,718,007a93ea,RAW-draft,call 0x6509a1
+reach,007a99f9,chunk_001ea.c,720,007a93ea,RAW-draft,"add eax, 0x19c"
+reach,007a99ff,chunk_001ea.c,722,007a93ea,RAW-draft,call 0x413367
+reach,007a9a06,chunk_001ea.c,725,007a93ea,RAW-draft,"add eax, 0x12c"
+reach,007a9a0d,chunk_001ea.c,727,007a93ea,RAW-draft,push dword ptr [ebp + 0xc]
+reach,007a9a13,chunk_001ea.c,729,007a93ea,RAW-draft,call 0x6509a1
+reach,007a9a1e,chunk_001ea.c,731,007a93ea,RAW-draft,"add eax, 0x19c"
+reach,007a9a24,chunk_001ea.c,733,007a93ea,RAW-draft,call 0x413367
+reach,007a9a2b,chunk_001ea.c,736,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x30], eax"
+reach,007a9a38,chunk_001ea.c,740,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x30], esi"
+reach,007a9a3b,chunk_001ea.c,741,007a93ea,RAW-draft,"cmp dword ptr [ebp + 0x14], eax"
+reach,007a9a5e,chunk_001ea.c,753,007a93ea,RAW-draft,"mov dword ptr [ebp - 0xc0], eax"
+reach,007a9a6e,chunk_001ea.c,758,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp + 0x10]"
+reach,007a9a71,chunk_001ea.c,759,007a93ea,RAW-draft,"sub eax, 0x1c"
+reach,007a9a80,chunk_001ea.c,763,007a93ea,RAW-draft,neg ecx
+reach,007a9a8c,chunk_001ea.c,766,007a93ea,RAW-draft,"lea esi, [ecx + edx]"
+reach,007a9a8f,chunk_001ea.c,767,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp - 0x30]"
+reach,007a9a92,chunk_001ea.c,768,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x64], esi"
+reach,007a9a9c,chunk_001ea.c,772,007a93ea,RAW-draft,"add edx, ecx"
+mob-count,007a9770,chunk_001ea.c,558,007a93ea,RAW-draft,"cmp dword ptr [ebp + 8], esi"
+mob-count,007a9773,chunk_001ea.c,559,007a93ea,RAW-draft,je 0x7a9857
+mob-count,007a9779,chunk_001ea.c,560,007a93ea,RAW-draft,push dword ptr [ebp + 0xc]
+mob-count,007a977c,chunk_001ea.c,561,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp + 8]"
+mob-count,007a977f,chunk_001ea.c,562,007a93ea,RAW-draft,call 0x6509a1
+mob-count,007a9784,chunk_001ea.c,563,007a93ea,RAW-draft,push dword ptr [eax + 0x138]
+mob-count,007a978a,chunk_001ea.c,564,007a93ea,RAW-draft,"add eax, 0x130"
+mob-count,007a9790,chunk_001ea.c,566,007a93ea,RAW-draft,call 0x413367
+mob-count,007a9797,chunk_001ea.c,569,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x14], eax"
+mob-count,007a9857,chunk_001ea.c,621,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x14], 1"
+mob-count,007a9eb8,chunk_001ea.c,1054,007a93ea,RAW-draft,push dword ptr [ebp - 0x14]
+mob-count,007a9ebb,chunk_001ea.c,1055,007a93ea,RAW-draft,"lea eax, [ebp - 0x140]"
+mob-count,007a9ec2,chunk_001ea.c,1057,007a93ea,RAW-draft,"lea eax, [ebp - 0x98]"
+mob-count,007a9ec9,chunk_001ea.c,1059,007a93ea,RAW-draft,call 0x5d528b
+mob-count,007a9ece,chunk_001ea.c,1060,007a93ea,RAW-draft,"mov dword ptr [ebp + 0x1c], eax"
+body,00406708,chunk_00101.c,4229,00405efe,RAW-draft,"cmp dword ptr [edi - 0x10], esi"
+body,00406719,chunk_00101.c,4236,00405efe,RAW-draft,"sub eax, dword ptr [ecx + edx - 0x18]"
+body,0040671d,chunk_00101.c,4237,00405efe,RAW-draft,"mov dword ptr [edi - 4], eax"
+body,0079d0da,chunk_001e7.c,1582,0079d0da,RAW-src,"mov ecx, dword ptr [esp + 4]"
+body,0079d0e4,chunk_001e7.c,1586,0079d0da,RAW-src,"sub eax, 0x312609"
+body,0079d0e9,chunk_001e7.c,1587,0079d0da,RAW-src,je 0x79d118
+body,0079d103,chunk_001e7.c,1596,0079d0da,RAW-src,"mov eax, dword ptr [esp + 8]"
+body,0079d118,chunk_001e7.c,1605,0079d0da,RAW-src,"mov eax, dword ptr [ecx + 0x24]"
+body,007aa078,chunk_001ea.c,1190,007a93ea,RAW-draft,"mov eax, dword ptr [ecx + edi + 0x4c4]"
+body,007aa07f,chunk_001ea.c,1191,007a93ea,RAW-draft,"imul eax, dword ptr [esi + 0x10]"
+body,007aa084,chunk_001ea.c,1193,007a93ea,RAW-draft,idiv dword ptr [esi + 0xc]
+body,007aa087,chunk_001ea.c,1194,007a93ea,RAW-draft,push eax
+body,007aa088,chunk_001ea.c,1195,007a93ea,RAW-draft,push dword ptr [ebp + 8]
+body,007aa08b,chunk_001ea.c,1196,007a93ea,RAW-draft,call 0x79d0da
+body,007aa096,chunk_001ea.c,1201,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x34], eax"
+body,007aa0cc,chunk_001ea.c,1219,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x34]"
+body,007aa0d5,chunk_001ea.c,1222,007a93ea,RAW-draft,"add eax, edi"
+body,007aa0dd,chunk_001ea.c,1226,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x2c], eax"
+eruption,007a9b38,chunk_001ea.c,806,007a93ea,RAW-draft,"cmp ecx, 0x2f785c"
+eruption,007a9b3e,chunk_001ea.c,807,007a93ea,RAW-draft,je 0x7a9b6c
+eruption,007a9b40,chunk_001ea.c,808,007a93ea,RAW-draft,"cmp ecx, 0x30fefc"
+eruption,007a9b46,chunk_001ea.c,809,007a93ea,RAW-draft,je 0x7a9b6c
+eruption,007a9b72,chunk_001ea.c,820,007a93ea,RAW-draft,call 0x6509a1
+eruption,007a9b77,chunk_001ea.c,821,007a93ea,RAW-draft,"add eax, 0x16c"
+eruption,007a9b84,chunk_001ea.c,825,007a93ea,RAW-draft,call 0x411537
+eruption,007a9ba8,chunk_001ea.c,838,007a93ea,RAW-draft,"test byte ptr [ebp - 0x20], 1"
+eruption,007a9bb6,chunk_001ea.c,842,007a93ea,RAW-draft,neg eax
+eruption,007a9bc4,chunk_001ea.c,845,007a93ea,RAW-draft,neg eax
+eruption,007a9bda,chunk_001ea.c,851,007a93ea,RAW-draft,call 0x4459fe
+eruption,007a9bea,chunk_001ea.c,858,007a93ea,RAW-draft,call dword ptr [0x97b54c]
+eruption,007a9c6b,chunk_001ea.c,891,007a93ea,RAW-draft,"cmp ecx, 0x2f785c"
+eruption,007a9c71,chunk_001ea.c,892,007a93ea,RAW-draft,je 0x7a9ead
+eruption,007a9c77,chunk_001ea.c,893,007a93ea,RAW-draft,"cmp ecx, 0x30fefc"
+eruption,007a9c7d,chunk_001ea.c,894,007a93ea,RAW-draft,je 0x7a9ead
+eruption,007aa208,chunk_001ea.c,1318,007a93ea,RAW-draft,"cmp esi, 0x2f785c"
+eruption,007aa20e,chunk_001ea.c,1319,007a93ea,RAW-draft,je 0x7aa461
+eruption,007aa214,chunk_001ea.c,1320,007a93ea,RAW-draft,"cmp esi, 0x30fefc"
+eruption,007aa21a,chunk_001ea.c,1321,007a93ea,RAW-draft,je 0x7aa461
+eruption,007aa586,chunk_001ea.c,1572,007a93ea,RAW-draft,"cmp eax, 0x2f785c"
+eruption,007aa58b,chunk_001ea.c,1573,007a93ea,RAW-draft,je 0x7aa5f9
+eruption,007aa58d,chunk_001ea.c,1574,007a93ea,RAW-draft,"cmp eax, 0x30fefc"
+eruption,007aa592,chunk_001ea.c,1575,007a93ea,RAW-draft,je 0x7aa5f9
+eruption,007aa5f9,chunk_001ea.c,1607,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x34]"
+eruption,007aa5fc,chunk_001ea.c,1608,007a93ea,RAW-draft,"add eax, 0x190"
+eruption,007aa601,chunk_001ea.c,1609,007a93ea,RAW-draft,"mov dword ptr [ebx + 8], eax"
+eruption-fx,007aa624,chunk_001ea.c,1617,007a93ea,RAW-draft,"sub eax, 0x2f785b"
+eruption-fx,007aa629,chunk_001ea.c,1618,007a93ea,RAW-draft,je 0x7aa7b2
+eruption-fx,007aa62f,chunk_001ea.c,1619,007a93ea,RAW-draft,dec eax
+eruption-fx,007aa630,chunk_001ea.c,1620,007a93ea,RAW-draft,je 0x7aa6f0
+eruption-fx,007aa636,chunk_001ea.c,1621,007a93ea,RAW-draft,"sub eax, 0x1869f"
+eruption-fx,007aa63b,chunk_001ea.c,1622,007a93ea,RAW-draft,je 0x7aa7b2
+eruption-fx,007aa641,chunk_001ea.c,1623,007a93ea,RAW-draft,dec eax
+eruption-fx,007aa642,chunk_001ea.c,1624,007a93ea,RAW-draft,jne 0x7aa898
+eruption-fx,007aa648,chunk_001ea.c,1625,007a93ea,RAW-draft,"mov edi, dword ptr [ebp + 0x1c]"
+eruption-fx,007aa64d,chunk_001ea.c,1627,007a93ea,RAW-draft,je 0x7aa8b3
+eruption-fx,007aa659,chunk_001ea.c,1629,007a93ea,RAW-draft,"lea esi, [ebp - 0x140]"
+eruption-fx,007aa65f,chunk_001ea.c,1630,007a93ea,RAW-draft,"mov ecx, dword ptr [esi]"
+eruption-fx,007aa667,chunk_001ea.c,1634,007a93ea,RAW-draft,call 0x5c5b12
+eruption-fx,007aa66c,chunk_001ea.c,1635,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x44]"
+eruption-fx,007aa66f,chunk_001ea.c,1636,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp - 0x4c]"
+eruption-fx,007aa672,chunk_001ea.c,1637,007a93ea,RAW-draft,"sub eax, ecx"
+eruption-fx,007aa674,chunk_001ea.c,1638,007a93ea,RAW-draft,"cmp eax, 0x96"
+eruption-fx,007aa679,chunk_001ea.c,1639,007a93ea,RAW-draft,jge 0x7aa68f
+eruption-fx,007aa67e,chunk_001ea.c,1642,007a93ea,RAW-draft,"sar eax, 1"
+eruption-fx,007aa680,chunk_001ea.c,1643,007a93ea,RAW-draft,"lea ecx, [ecx + eax - 0x4b]"
+eruption-fx,007aa684,chunk_001ea.c,1644,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x4c], ecx"
+eruption-fx,007aa687,chunk_001ea.c,1645,007a93ea,RAW-draft,push 0x4b
+eruption-fx,007aa68a,chunk_001ea.c,1647,007a93ea,RAW-draft,"sub ecx, eax"
+eruption-fx,007aa68c,chunk_001ea.c,1648,007a93ea,RAW-draft,"add dword ptr [ebp - 0x44], ecx"
+eruption-fx,007aa68f,chunk_001ea.c,1649,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x40]"
+eruption-fx,007aa695,chunk_001ea.c,1651,007a93ea,RAW-draft,"add eax, -0xa"
+eruption-fx,007aa698,chunk_001ea.c,1652,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x48], eax"
+eruption-fx,007aa6b4,chunk_001ea.c,1663,007a93ea,RAW-draft,push dword ptr [ebp - 0xc2c]
+eruption-fx,007aa6c8,chunk_001ea.c,1669,007a93ea,RAW-draft,call 0x427eb9
+eruption-fx,007aa6e1,chunk_001ea.c,1676,007a93ea,RAW-draft,"add esi, 4"
+eruption-fx,007aa6e4,chunk_001ea.c,1677,007a93ea,RAW-draft,dec edi
+eruption-fx,007aa6e5,chunk_001ea.c,1678,007a93ea,RAW-draft,jne 0x7aa65f
+eruption-fx,007aa769,chunk_001ea.c,1724,007a93ea,RAW-draft,"mov eax, 0xfa"
+eruption-fx,007aa76e,chunk_001ea.c,1725,007a93ea,RAW-draft,"sub dword ptr [ebp - 0x48], eax"
+eruption-fx,007aa771,chunk_001ea.c,1726,007a93ea,RAW-draft,"sub dword ptr [ebp - 0x40], eax"
+eruption-fx,007aa7a1,chunk_001ea.c,1743,007a93ea,RAW-draft,call 0x427eb9
+ice,007a9cf6,chunk_001ea.c,915,007a93ea,RAW-draft,call 0x65439b
+ice,007a9d08,chunk_001ea.c,921,007a93ea,RAW-draft,push 4
+ice,007a9d1c,chunk_001ea.c,926,007a93ea,RAW-draft,call 0x5d5804
+ice,007a9d38,chunk_001ea.c,933,007a93ea,RAW-draft,push 4
+ice,007a9d4c,chunk_001ea.c,938,007a93ea,RAW-draft,call 0x5d5804
+ice,007a9d70,chunk_001ea.c,952,007a93ea,RAW-draft,call 0x5c5bbc
+ice,007a9d77,chunk_001ea.c,954,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x5c], ecx"
+ice,007a9d7d,chunk_001ea.c,956,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x58], eax"
+ice,007a9da6,chunk_001ea.c,969,007a93ea,RAW-draft,call 0x86156f
+ice,007a9db1,chunk_001ea.c,973,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x140], esi"
+ice,007a9dc3,chunk_001ea.c,978,007a93ea,RAW-draft,je 0x7a9ed1
+ice,007a9dcd,chunk_001ea.c,981,007a93ea,RAW-draft,"mov dword ptr [ebp + 0x1c], 1"
+ice,007a9dfa,chunk_001ea.c,995,007a93ea,RAW-draft,"cmp eax, 0x30fefb"
+ice,007a9dff,chunk_001ea.c,996,007a93ea,RAW-draft,je 0x7a9e36
+ice,007a9e36,chunk_001ea.c,1009,007a93ea,RAW-draft,push dword ptr [ebp + 0xc]
+ice,007a9e3c,chunk_001ea.c,1011,007a93ea,RAW-draft,call 0x6509a1
+ice,007a9e48,chunk_001ea.c,1014,007a93ea,RAW-draft,call 0x7a3fab
+ice,007a9e4d,chunk_001ea.c,1015,007a93ea,RAW-draft,"lea eax, [ebp - 0x1e8]"
+ice,007a9e5c,chunk_001ea.c,1020,007a93ea,RAW-draft,call 0x411537
+ice,007a9e63,chunk_001ea.c,1023,007a93ea,RAW-draft,push dword ptr [ebp - 0x58]
+ice,007a9e69,chunk_001ea.c,1025,007a93ea,RAW-draft,push dword ptr [ebp - 0x5c]
+ice,007a9e6d,chunk_001ea.c,1027,007a93ea,RAW-draft,call dword ptr [0x97b54c]
+ice,007a9e73,chunk_001ea.c,1028,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x14]"
+ice,007a9e80,chunk_001ea.c,1034,007a93ea,RAW-draft,push dword ptr [ebp - 0x140]
+ice,007a9e86,chunk_001ea.c,1035,007a93ea,RAW-draft,dec eax
+ice,007a9e87,chunk_001ea.c,1036,007a93ea,RAW-draft,push eax
+ice,007a9e88,chunk_001ea.c,1037,007a93ea,RAW-draft,"lea eax, [ebp - 0x13c]"
+ice,007a9e93,chunk_001ea.c,1041,007a93ea,RAW-draft,call 0x5d528b
+ice,007a9e98,chunk_001ea.c,1042,007a93ea,RAW-draft,inc eax
+ice,007a9e9f,chunk_001ea.c,1044,007a93ea,RAW-draft,"mov dword ptr [ebp + 0x1c], eax"
+ice,005d588a,chunk_00175.c,2615,005d5804,RAW-draft,"sub esi, 0x14"
+ice,005d58a6,chunk_00175.c,2626,005d5804,RAW-draft,"add esi, 0x14"
+ice,005d58b7,chunk_00175.c,2633,005d5804,RAW-draft,idiv dword ptr [ebp + 0x18]
+ice,005d58e4,chunk_00175.c,2654,005d5804,RAW-draft,call 0x5d528b
+ice-fx,007aa4ca,chunk_001ea.c,1517,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x1c], 0x78"
+ice-fx,007aa4d1,chunk_001ea.c,1518,007a93ea,RAW-draft,"lea ebx, [ebp - 0xc34]"
+ice-fx,007aa52c,chunk_001ea.c,1549,007a93ea,RAW-draft,"cmp dword ptr [ebp - 0x10], 0x2f514d"
+ice-fx,007aa560,chunk_001ea.c,1560,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x10]"
+ice-fx,007aa563,chunk_001ea.c,1561,007a93ea,RAW-draft,"cmp eax, 0x30fefb"
+ice-fx,007aa568,chunk_001ea.c,1562,007a93ea,RAW-draft,je 0x7aa571
+ice-fx,007aa571,chunk_001ea.c,1565,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp - 0x1c]"
+ice-fx,007aa574,chunk_001ea.c,1566,007a93ea,RAW-draft,"cmp ecx, 0x78"
+ice-fx,007aa577,chunk_001ea.c,1567,007a93ea,RAW-draft,je 0x7aa586
+ice-fx,007aa579,chunk_001ea.c,1568,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0xc2c]"
+ice-fx,007aa57f,chunk_001ea.c,1569,007a93ea,RAW-draft,"add ecx, eax"
+ice-fx,007aa581,chunk_001ea.c,1570,007a93ea,RAW-draft,"mov dword ptr [ebx + 8], ecx"
+ice-fx,007aa584,chunk_001ea.c,1571,007a93ea,RAW-draft,jmp 0x7aa604
+ice-fx,007aa604,chunk_001ea.c,1610,007a93ea,RAW-draft,"add dword ptr [ebp - 0x1c], 0x1e"
+ice-fx,007aa60c,chunk_001ea.c,1612,007a93ea,RAW-draft,"add ebx, 0x98"
+ice-fx,007aa615,chunk_001ea.c,1614,007a93ea,RAW-draft,jne 0x7aa4da
+ice-fx,007aa7b2,chunk_001ea.c,1747,007a93ea,RAW-draft,"cmp dword ptr [ebp + 0x1c], 0"
+ice-fx,007aa7b6,chunk_001ea.c,1748,007a93ea,RAW-draft,je 0x7aa898
+ice-fx,007aa7bc,chunk_001ea.c,1749,007a93ea,RAW-draft,push dword ptr [ebp + 0xc]
+ice-fx,007aa7c7,chunk_001ea.c,1752,007a93ea,RAW-draft,"add eax, 0x16c"
+ice-fx,007aa7d8,chunk_001ea.c,1759,007a93ea,RAW-draft,push dword ptr [ebp - 0x58]
+ice-fx,007aa7de,chunk_001ea.c,1761,007a93ea,RAW-draft,push dword ptr [ebp - 0x5c]
+ice-fx,007aa7e2,chunk_001ea.c,1763,007a93ea,RAW-draft,call dword ptr [0x97b54c]
+ice-fx,007aa7e8,chunk_001ea.c,1764,007a93ea,RAW-draft,"cmp dword ptr [ebp - 0x10], 0x2f785b"
+ice-fx,007aa7ef,chunk_001ea.c,1765,007a93ea,RAW-draft,jne 0x7aa848
+ice-fx,007aa848,chunk_001ea.c,1793,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp + 8]"
+ice-fx,007aa84b,chunk_001ea.c,1794,007a93ea,RAW-draft,"sub dword ptr [ebp - 0x48], 0x32"
+ice-fx,007aa84f,chunk_001ea.c,1795,007a93ea,RAW-draft,"sub dword ptr [ebp - 0x40], 0xaa"
+ice-fx,007aa86f,chunk_001ea.c,1806,007a93ea,RAW-draft,push dword ptr [ebp - 0xc2c]
+ice-fx,007aa883,chunk_001ea.c,1812,007a93ea,RAW-draft,call 0x427eb9
+ice-fx,007aa8a1,chunk_001ea.c,1820,007a93ea,RAW-draft,"cmp dword ptr [ebp - 0x10], 0x30fefb"
+ice-fx,007aa8a8,chunk_001ea.c,1821,007a93ea,RAW-draft,je 0x7aa8ce
+charge,004c66af,chunk_00131.c,3833,004c6676,RAW-src,"cmp eax, 0x312609"
+charge,004c66b4,chunk_00131.c,3834,004c6676,RAW-src,je 0x4c66ce
+charge,004c66ce,chunk_00131.c,3843,004c6676,RAW-src,push 1
+charge,007bb2d2,chunk_001ee.c,4156,007bae63,RAW-src,"cmp ecx, 0x2f9f6c"
+charge,007bb2e0,chunk_001ee.c,4159,007bae63,RAW-src,jne 0x7bb2fe
+charge,007bb2f0,chunk_001ee.c,4170,007bae63,RAW-src,call 0x7a71f1
+charge,007bb3ab,chunk_001ee.c,4233,007bae63,RAW-src,"cmp ecx, 0x312609"
+charge,007bb3b1,chunk_001ee.c,4234,007bae63,RAW-src,je 0x7bb3c7
+charge,007bb3c7,chunk_001ee.c,4241,007bae63,RAW-src,"cmp dword ptr [esi + 0x2454], 0"
+charge,007bb3d6,chunk_001ee.c,4244,007bae63,RAW-src,call 0x7d1e08
+charge,007bb3e2,chunk_001ee.c,4246,007bae63,RAW-src,"mov dword ptr [esi + 0x244c], eax"
+charge,007bb3e8,chunk_001ee.c,4247,007bae63,RAW-src,"mov dword ptr [ebx], 1"
+charge,007bb3fb,chunk_001ee.c,4252,007bae63,RAW-src,call 0x7b0d68
+charge,007bb4d2,chunk_001ee.c,4312,007bae63,RAW-src,"cmp eax, 0x312609"
+charge,007a3f65,chunk_001e8.c,5706,007a3f65,RAW-src,push esi
+charge,007a3f6b,chunk_001e8.c,5709,007a3f65,RAW-src,call 0x4c6676
+charge,007a3f77,chunk_001e8.c,5715,007a3f65,RAW-src,"cmp esi, 0x111ae9"
+charge,007a3f7f,chunk_001e8.c,5717,007a3f65,RAW-src,"cmp esi, 0x12a189"
+charge,007a3f87,chunk_001e8.c,5719,007a3f65,RAW-src,"cmp esi, 0x142829"
+charge,007a3f8f,chunk_001e8.c,5721,007a3f65,RAW-src,"cmp esi, 0x4dd5cc"
+charge,007a3f97,chunk_001e8.c,5723,007a3f65,RAW-src,"cmp esi, 0x4f5c6a"
+charge,007a3f9d,chunk_001e8.c,5724,007a3f65,RAW-src,"mov eax, 0x7d0"
+charge,007a3fa2,chunk_001e8.c,5725,007a3f65,RAW-src,jne 0x7a3fa9
+charge,007a3fa4,chunk_001e8.c,5726,007a3f65,RAW-src,"mov eax, 0x3e8"
+charge,007b0b62,chunk_001ec.c,1065,007b0b2a,RAW-draft,call 0x7d1e08
+charge,007b0b67,chunk_001ec.c,1066,007b0b2a,RAW-draft,"sub eax, dword ptr [esi + 0x244c]"
+charge,007b0b6d,chunk_001ec.c,1067,007b0b2a,RAW-draft,push 0x1e
+charge,007b0b70,chunk_001ec.c,1069,007b0b2a,RAW-draft,"cmp eax, ecx"
+charge,007b0b75,chunk_001ec.c,1071,007b0b2a,RAW-draft,jg 0x7b0b7a
+charge,007b0b77,chunk_001ec.c,1072,007b0b2a,RAW-draft,"mov dword ptr [ebp - 4], ecx"
+charge,007b0b7a,chunk_001ec.c,1073,007b0b2a,RAW-draft,push dword ptr [esi + 0x1e64]
+charge,007b0b86,chunk_001ec.c,1075,007b0b2a,RAW-draft,call 0x7a3f65
+charge,007b0b8b,chunk_001ec.c,1076,007b0b2a,RAW-draft,"cmp dword ptr [ebp - 4], eax"
+charge,007b0b8f,chunk_001ec.c,1078,007b0b2a,RAW-draft,jl 0x7b0b94
+charge,007b0b91,chunk_001ec.c,1079,007b0b2a,RAW-draft,"mov dword ptr [ebp - 4], eax"
+charge,007b0cae,chunk_001ec.c,1167,007b0b2a,RAW-draft,"cmp eax, 0x312609"
+charge,007b0cb3,chunk_001ec.c,1168,007b0b2a,RAW-draft,je 0x7b0d02
+charge,007b0d02,chunk_001ec.c,1196,007b0b2a,RAW-draft,"mov ecx, esi"
+charge,007b0d04,chunk_001ec.c,1197,007b0b2a,RAW-draft,call 0x7a3efc
+charge,007b0d0b,chunk_001ec.c,1199,007b0b2a,RAW-draft,je 0x7b0d4a
+charge,007b0d13,chunk_001ec.c,1205,007b0b2a,RAW-draft,"lea eax, [ebp - 0x14]"
+charge,007b0d1b,chunk_001ec.c,1210,007b0b2a,RAW-draft,call 0x7a71f1
+charge,007b0d22,chunk_001ec.c,1212,007b0b2a,RAW-draft,jne 0x7b0d4a
+charge,007b0d25,chunk_001ec.c,1214,007b0b2a,RAW-draft,push dword ptr [ebp - 4]
+charge,007b0d2b,chunk_001ec.c,1217,007b0b2a,RAW-draft,push dword ptr [ebp - 0x14]
+charge,007b0d34,chunk_001ec.c,1220,007b0b2a,RAW-draft,call 0x7a93ea
+pierce,007a9acd,chunk_001ea.c,785,007a93ea,RAW-draft,"cmp ecx, 0x312609"
+pierce,007a9ad3,chunk_001ea.c,786,007a93ea,RAW-draft,"lea edx, [eax + 1]"
+pierce,007a9adc,chunk_001ea.c,788,007a93ea,RAW-draft,je 0x7a9c26
+pierce,007a9ae2,chunk_001ea.c,789,007a93ea,RAW-draft,"cmp ecx, 0x2f9f6b"
+pierce,007a9ae8,chunk_001ea.c,790,007a93ea,RAW-draft,je 0x7a9c26
+pierce,007a9b14,chunk_001ea.c,800,007a93ea,RAW-draft,"cmp ecx, 0x30d7ed"
+pierce,007a9b1a,chunk_001ea.c,801,007a93ea,RAW-draft,je 0x7a9c17
+pierce,007a9c17,chunk_001ea.c,869,007a93ea,RAW-draft,"add edx, 0xa"
+pierce,007a9c21,chunk_001ea.c,872,007a93ea,RAW-draft,"add eax, -0xa"
+pierce,007a9c26,chunk_001ea.c,874,007a93ea,RAW-draft,"add edx, 0x14"
+pierce,007a9c30,chunk_001ea.c,877,007a93ea,RAW-draft,"add eax, -0x14"
+pierce,007a9c41,chunk_001ea.c,882,007a93ea,RAW-draft,call dword ptr [0x97b504]
+pierce,007a9c83,chunk_001ea.c,895,007a93ea,RAW-draft,"cmp ecx, 0x312609"
+pierce,007a9c89,chunk_001ea.c,896,007a93ea,RAW-draft,je 0x7a9ead
+pierce,007aa8b3,chunk_001ea.c,1824,007a93ea,RAW-draft,push dword ptr [ebp + 0x1c]
+pierce,007aa8b6,chunk_001ea.c,1825,007a93ea,RAW-draft,"lea eax, [ebp - 0xc3c]"
+pierce,007aa8c2,chunk_001ea.c,1829,007a93ea,RAW-draft,sete al
+pierce,007aa8c6,chunk_001ea.c,1831,007a93ea,RAW-draft,call 0x7a9375
+pierce,007a938d,chunk_001ea.c,280,007a9375,RAW-src,"lea esi, [eax + 0x90]"
+pierce,007a93a1,chunk_001ea.c,285,007a9375,RAW-src,"cmp dword ptr [ebp + 8], 0"
+pierce,007a93a9,chunk_001ea.c,288,007a9375,RAW-src,"cmp eax, dword ptr [edi]"
+pierce,007a93ab,chunk_001ea.c,289,007a9375,RAW-src,jg 0x7a93b3
+pierce,007a93af,chunk_001ea.c,291,007a9375,RAW-src,"cmp eax, dword ptr [edi]"
+pierce,007a93b1,chunk_001ea.c,292,007a9375,RAW-src,jge 0x7a93c8
+pierce,007a93c1,chunk_001ea.c,297,007a9375,RAW-src,call 0x7b4bc9
+pierce,007aa914,chunk_001ea.c,1852,007a93ea,RAW-draft,push dword ptr [ebp + 0x18]
+pierce,007aa954,chunk_001ea.c,1872,007a93ea,RAW-draft,call 0x66c1d7
+pierce,007aac5a,chunk_001ea.c,2092,007a93ea,RAW-draft,"cmp ecx, 0x312609"
+pierce,007aac60,chunk_001ea.c,2093,007a93ea,RAW-draft,je 0x7aac7a
+pierce,007aac7a,chunk_001ea.c,2100,007a93ea,RAW-draft,push dword ptr [ebp + 0x18]
+pierce,0066e22d,chunk_0019b.c,2868,0066c1d7,RAW-draft,"mov eax, dword ptr [ebp + 0x44]"
+pierce,0066e234,chunk_0019b.c,2871,0066c1d7,RAW-draft,je 0x66e275
+pierce,0066e236,chunk_0019b.c,2872,0066c1d7,RAW-draft,"cmp dword ptr [ebp - 0x24], 0x4dd5cc"
+pierce,0066e23d,chunk_0019b.c,2873,0066c1d7,RAW-draft,jne 0x66e255
+pierce,0066e255,chunk_0019b.c,2882,0066c1d7,RAW-draft,"imul eax, eax, 0x5a"
+pierce,0066e259,chunk_0019b.c,2884,0066c1d7,RAW-draft,"mov edi, 0x7d0"
+pierce,0066e25e,chunk_0019b.c,2885,0066c1d7,RAW-draft,idiv edi
+pierce,0066e260,chunk_0019b.c,2886,0066c1d7,RAW-draft,"add eax, 0xa"
+pierce,0066e269,chunk_0019b.c,2889,0066c1d7,RAW-draft,fmul qword ptr [ebp - 0x20]
+pierce,0066e26c,chunk_0019b.c,2890,0066c1d7,RAW-draft,fmul qword ptr [0x8e8cd0]
+pierce,0066e272,chunk_0019b.c,2891,0066c1d7,RAW-draft,fstp qword ptr [ebp - 0x20]
+pierce,0064cf79,chunk_00193.c,1448,0064cf49,RAW-src,"cmp eax, 0x30d7ed"
+pierce,0064cf80,chunk_00193.c,1450,0064cf49,RAW-src,"cmp eax, 0x312609"
+pierce,0064cf85,chunk_00193.c,1451,0064cf49,RAW-src,je 0x64cf92
+pierce,0064cf95,chunk_00193.c,1457,0064cf49,RAW-src,fld qword ptr [eax*8 + 0x9688d0]
+pierce,0064cfa1,chunk_00193.c,1460,0064cf49,RAW-src,fld qword ptr [eax*8 + 0x9687e0]
+flight,007aa131,chunk_001ea.c,1251,007a93ea,RAW-draft,call 0x6509a1
+flight,007aa13c,chunk_001ea.c,1253,007a93ea,RAW-draft,"add eax, 0x10c"
+flight,007aa142,chunk_001ea.c,1255,007a93ea,RAW-draft,call 0x413367
+flight,007aa152,chunk_001ea.c,1263,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x74], eax"
+flight,007aa155,chunk_001ea.c,1264,007a93ea,RAW-draft,jg 0x7aa15a
+flight,007aa157,chunk_001ea.c,1265,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x74], ecx"
+flight,007aa250,chunk_001ea.c,1330,007a93ea,RAW-draft,fld qword ptr [ebp - 0x44]
+flight,007aa253,chunk_001ea.c,1331,007a93ea,RAW-draft,fmul qword ptr [0x8ed708]
+flight,007aa259,chunk_001ea.c,1332,007a93ea,RAW-draft,call 0x87ac9c
+flight,007aa267,chunk_001ea.c,1337,007a93ea,RAW-draft,call 0x79d11c
+flight,007aa27c,chunk_001ea.c,1343,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x54], eax"
+flight,007aa28f,chunk_001ea.c,1348,007a93ea,RAW-draft,"imul edx, edx, 7"
+flight,007aa2ac,chunk_001ea.c,1357,007a93ea,RAW-draft,"sub eax, edx"
+flight,007aa2b5,chunk_001ea.c,1359,007a93ea,RAW-draft,"lea eax, [eax + ecx + 7]"
+flight,007aa433,chunk_001ea.c,1468,007a93ea,RAW-draft,"add eax, esi"
+flight,007aa43e,chunk_001ea.c,1473,007a93ea,RAW-draft,push esi
+flight,007aa446,chunk_001ea.c,1476,007a93ea,RAW-draft,call 0x427cd1
+flight,007aa451,chunk_001ea.c,1479,007a93ea,RAW-draft,"add dword ptr [ebp - 0x14], 0xe"
+flight,007aa455,chunk_001ea.c,1480,007a93ea,RAW-draft,"add esi, dword ptr [ebp - 0x54]"
+flight,007aa479,chunk_001ea.c,1490,007a93ea,RAW-draft,"add eax, 0x100"
+flight,007aa47f,chunk_001ea.c,1492,007a93ea,RAW-draft,call 0x413367
+flight,007aa489,chunk_001ea.c,1497,007a93ea,RAW-draft,"cmp eax, ecx"
+flight,007aa490,chunk_001ea.c,1500,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x3c], ecx"
+flight,007aa496,chunk_001ea.c,1502,007a93ea,RAW-draft,"imul eax, dword ptr [ebp - 0x1c]"
+flight,007aa49a,chunk_001ea.c,1503,007a93ea,RAW-draft,"imul eax, dword ptr [ebp - 0x74]"
+flight,007aa49e,chunk_001ea.c,1504,007a93ea,RAW-draft,push 0xf
+flight,007aa4a8,chunk_001ea.c,1509,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x24], ecx"
+flight,007aa527,chunk_001ea.c,1548,007a93ea,RAW-draft,call 0x5c5bbc
+flight,007aa535,chunk_001ea.c,1551,007a93ea,RAW-draft,"mov dword ptr [ebx + 0x88], ecx"
+flight,007aa53e,chunk_001ea.c,1553,007a93ea,RAW-draft,"mov dword ptr [ebx + 0x8c], eax"
+flight,007aa5d3,chunk_001ea.c,1596,007a93ea,RAW-draft,"mov eax, dword ptr [ebx + 0x88]"
+flight,007aa5d9,chunk_001ea.c,1597,007a93ea,RAW-draft,"sub eax, dword ptr [ebp - 0x64]"
+flight,007aa5dd,chunk_001ea.c,1599,007a93ea,RAW-draft,call 0x87a90a
+flight,007aa5e9,chunk_001ea.c,1603,007a93ea,RAW-draft,fmul qword ptr [0x8ed708]
+flight,007aa5ef,chunk_001ea.c,1604,007a93ea,RAW-draft,fiadd dword ptr [ebp - 0x34]
+flight,007aa5f2,chunk_001ea.c,1605,007a93ea,RAW-draft,call 0x87ac9c
+flight,008ed708,chunk_0023b.c,2040,008ed700,RAW-src,"add byte ptr [eax], al"
+flight,008ed70a,chunk_0023b.c,2041,008ed700,RAW-src,"add byte ptr [eax], al"
+flight,008ed70c,chunk_0023b.c,2042,008ed700,RAW-src,"add byte ptr [eax], al"
+flight,008ed70e,chunk_0023b.c,2043,008ed700,RAW-src,clc
+flight,008ed70f,chunk_0023b.c,2044,008ed700,RAW-src,aas
+flight-fx,007aa029,chunk_001ea.c,1163,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp - 0x58]"
+flight-fx,007aa02c,chunk_001ea.c,1164,007a93ea,RAW-draft,"sub ecx, dword ptr [ebp - 0x60]"
+flight-fx,007aa02f,chunk_001ea.c,1165,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x5c]"
+flight-fx,007aa032,chunk_001ea.c,1166,007a93ea,RAW-draft,"sub eax, dword ptr [ebp - 0x64]"
+flight-fx,007aa037,chunk_001ea.c,1168,007a93ea,RAW-draft,"imul edx, ecx"
+flight-fx,007aa03c,chunk_001ea.c,1170,007a93ea,RAW-draft,"imul ecx, eax"
+flight-fx,007aa03f,chunk_001ea.c,1171,007a93ea,RAW-draft,"add edx, ecx"
+flight-fx,007aa045,chunk_001ea.c,1174,007a93ea,RAW-draft,fild dword ptr [ebp - 0x20]
+flight-fx,007aa04c,chunk_001ea.c,1177,007a93ea,RAW-draft,call 0x87af44
+flight-fx,007aa054,chunk_001ea.c,1179,007a93ea,RAW-draft,fstp qword ptr [ebp - 0x44]
+flight-fx,007aa1d5,chunk_001ea.c,1301,007a93ea,RAW-draft,call 0x7ab103
+flight-fx,007aa1fb,chunk_001ea.c,1314,007a93ea,RAW-draft,"mov dword ptr [ebp - 0x50], eax"
+flight-fx,007ab113,chunk_001ea.c,2451,007ab103,RAW-src,call 0x6509a1
+flight-fx,007ab118,chunk_001ea.c,2452,007ab103,RAW-src,"mov esi, dword ptr [eax + 0x1a8]"
+flight-fx,007ab14a,chunk_001ea.c,2470,007ab103,RAW-src,jne 0x7ab14f
+flight-fx,007ab14c,chunk_001ea.c,2471,007ab103,RAW-src,"lea eax, [edi + 0x64]"
+flight-fx,007aa309,chunk_001ea.c,1377,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp - 0xc8]"
+flight-fx,007aa311,chunk_001ea.c,1379,007a93ea,RAW-draft,jne 0x7aa316
+flight-fx,007aa313,chunk_001ea.c,1380,007a93ea,RAW-draft,"mov ecx, dword ptr [ebp - 0x68]"
+flight-fx,007aa33d,chunk_001ea.c,1391,007a93ea,RAW-draft,call 0x7a9209
+flight-fx,007aa381,chunk_001ea.c,1412,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x3c]"
+flight-fx,007aa38a,chunk_001ea.c,1414,007a93ea,RAW-draft,"add eax, esi"
+flight-fx,007aa39e,chunk_001ea.c,1420,007a93ea,RAW-draft,call 0x424e82
+flight-fx,007aa3a5,chunk_001ea.c,1422,007a93ea,RAW-draft,call 0x427b7d
+flight-fx,007aa3af,chunk_001ea.c,1424,007a93ea,RAW-draft,"mov eax, dword ptr [ebp - 0x50]"
+flight-fx,007aa3c7,chunk_001ea.c,1435,007a93ea,RAW-draft,jne 0x7aa3d3
+flight-fx,007aa3ce,chunk_001ea.c,1437,007a93ea,RAW-draft,"lea edx, [eax + 0x64]"
+flight-fx,007aa3d3,chunk_001ea.c,1439,007a93ea,RAW-draft,"lea edx, [ebp - 0x50]"
+flight-fx,007aa43f,chunk_001ea.c,1474,007a93ea,RAW-draft,call 0x424e82
+flight-fx,007aab98,chunk_001ea.c,2040,007a93ea,RAW-draft,call 0x5cbf42
+flight-fx,007aaba6,chunk_001ea.c,2044,007a93ea,RAW-draft,"cmp eax, dword ptr [ebp - 0x24]"
+flight-fx,007aabbb,chunk_001ea.c,2049,007a93ea,RAW-draft,"cmp eax, dword ptr [ebp + 0x1c]"
+ball-delay,0064e7a1,chunk_00193.c,3589,0064dbeb,RAW-draft,push 0x420
+ball-delay,0064e7a9,chunk_00193.c,3592,0064dbeb,RAW-draft,call 0x679e4e
+ball-delay,0064e7bc,chunk_00193.c,3597,0064dbeb,RAW-draft,call 0x40263d
+ball-delay,0064e7c3,chunk_00193.c,3599,0064dbeb,RAW-draft,call 0x4048a4
+ball-delay,0064e7e1,chunk_00193.c,3609,0064dbeb,RAW-draft,"lea ecx, [ebp - 0x54]"
+ball-delay,0064e7e4,chunk_00193.c,3610,0064dbeb,RAW-draft,call 0x404b30
+ball-delay,0064e815,chunk_00193.c,3626,0064dbeb,RAW-draft,"cmp dword ptr [ebp - 0x54], ebx"
+ball-delay,0064e88f,chunk_00193.c,3668,0064dbeb,RAW-draft,push 0x474
+ball-delay,0064e897,chunk_00193.c,3671,0064dbeb,RAW-draft,call 0x679e4e
+ball-delay,0064e8a0,chunk_00193.c,3674,0064dbeb,RAW-draft,"lea ecx, [ebp - 0x54]"
+ball-delay,0064e8a7,chunk_00193.c,3676,0064dbeb,RAW-draft,call 0x40263d
+ball-delay,0064e8ae,chunk_00193.c,3678,0064dbeb,RAW-draft,call 0x4048a4
+ball-delay,0064e8b8,chunk_00193.c,3681,0064dbeb,RAW-draft,call 0x412550
+ball-delay,0064e8bf,chunk_00193.c,3684,0064dbeb,RAW-draft,"lea ecx, [ebp - 0x20]"
+ball-delay,0064e8c2,chunk_00193.c,3685,0064dbeb,RAW-draft,"mov edi, eax"
+ball-delay,0064e8c4,chunk_00193.c,3686,0064dbeb,RAW-draft,call 0x654401
+ball-delay,0064e8c9,chunk_00193.c,3687,0064dbeb,RAW-draft,"mov dword ptr [eax + 0x24], edi"
+ball-delay,0040646a,chunk_00101.c,4015,00405efe,RAW-draft,push 0x474
+ball-delay,00406472,chunk_00101.c,4018,00405efe,RAW-draft,call 0x679e4e
+ball-delay,00406485,chunk_00101.c,4023,00405efe,RAW-draft,call 0x40263d
+ball-delay,0040648c,chunk_00101.c,4025,00405efe,RAW-draft,call 0x4048a4
+ball-delay,00406496,chunk_00101.c,4028,00405efe,RAW-draft,call 0x412550
+ball-delay,0040649b,chunk_00101.c,4029,00405efe,RAW-draft,"mov dword ptr [esi + 8], eax"
+ball-delay,0067f158,chunk_0019f.c,3876,0067e909,RAW-draft,push 0x420
+ball-delay,0067f160,chunk_0019f.c,3879,0067e909,RAW-draft,call 0x679e4e
+ball-delay,0067f1e2,chunk_0019f.c,3926,0067e909,RAW-draft,"lea esi, [eax + 0x78]"
+ball-delay,0067ce80,chunk_0019f.c,872,0067c6ca,RAW-draft,"mov eax, dword ptr [eax + 0x78]"
+ball-delay,0067ce9c,chunk_0019f.c,881,0067c6ca,RAW-draft,"mov eax, dword ptr [eax + 0x78]"
+ice-clip,007a9d90,chunk_001ea.c,962,007a93ea,RAW-draft,"lea eax, [ebp - 0x58]"
+ice-clip,007a9d94,chunk_001ea.c,964,007a93ea,RAW-draft,"lea eax, [ebp - 0x5c]"
+ice-clip,007a9d98,chunk_001ea.c,966,007a93ea,RAW-draft,push dword ptr [ebp - 0xbc]
+ice-clip,007a9da0,chunk_001ea.c,968,007a93ea,RAW-draft,push dword ptr [ebp - 0xc0]
+ice-clip,007a9dab,chunk_001ea.c,970,007a93ea,RAW-draft,"test eax, eax"
+ice-clip,007a9dad,chunk_001ea.c,971,007a93ea,RAW-draft,jne 0x7a9db9
+ice-clip,0086157c,chunk_00218.c,818,0086156f,RAW-src,"mov eax, dword ptr [ebp + 0x10]"
+ice-clip,0086157f,chunk_00218.c,819,0086156f,RAW-src,"mov edx, dword ptr [ebp + 0x14]"
+ice-clip,0086158b,chunk_00218.c,826,0086156f,RAW-src,"sub eax, dword ptr [ebp + 8]"
+ice-clip,00861590,chunk_00218.c,828,0086156f,RAW-src,"sub edx, dword ptr [ebp + 0xc]"
+ice-clip,00861597,chunk_00218.c,831,0086156f,RAW-src,"mov dword ptr [ebp - 0x3c], eax"
+ice-clip,0086159a,chunk_00218.c,832,0086156f,RAW-src,"mov dword ptr [ebp - 0x40], edx"
+ice-clip,008615e1,chunk_00218.c,855,0086156f,RAW-src,call 0x4cd31b
+ice-clip,00861708,chunk_00218.c,958,0086156f,RAW-src,call 0x7f393e
+ice-clip,0086173b,chunk_00218.c,976,0086156f,RAW-src,call 0x7f393e
+ice-clip,008617c1,chunk_00218.c,1025,0086156f,RAW-src,"mov dword ptr [ebp - 0x30], esi"
+ice-clip,008617c4,chunk_00218.c,1026,0086156f,RAW-src,"mov dword ptr [ebp - 0x2c], ebx"
+ice-clip,0086183f,chunk_00218.c,1071,0086156f,RAW-src,"cmp dword ptr [ebp - 0x24], ebx"
+ice-clip,00861842,chunk_00218.c,1072,0086156f,RAW-src,je 0x861879
+ice-clip,00861844,chunk_00218.c,1073,0086156f,RAW-src,"cmp dword ptr [ebp - 0x10], ebx"
+ice-clip,00861847,chunk_00218.c,1074,0086156f,RAW-src,je 0x861879
+ice-clip,00861849,chunk_00218.c,1075,0086156f,RAW-src,fild dword ptr [ebp - 0x2c]
+ice-clip,0086184c,chunk_00218.c,1076,0086156f,RAW-src,fidiv dword ptr [ebp - 0x30]
+ice-clip,0086184f,chunk_00218.c,1077,0086156f,RAW-src,fild dword ptr [ebp - 0x3c]
+ice-clip,00861852,chunk_00218.c,1078,0086156f,RAW-src,fmul st(1)
+ice-clip,00861854,chunk_00218.c,1079,0086156f,RAW-src,fiadd dword ptr [ebp + 8]
+ice-clip,0086185c,chunk_00218.c,1081,0086156f,RAW-src,fild dword ptr [ebp - 0x40]
+ice-clip,0086185f,chunk_00218.c,1082,0086156f,RAW-src,"mov ecx, dword ptr [ebp + 0x10]"
+ice-clip,00861862,chunk_00218.c,1083,0086156f,RAW-src,"mov dword ptr [ecx], eax"
+ice-clip,00861864,chunk_00218.c,1084,0086156f,RAW-src,fmul st(1)
+ice-clip,00861866,chunk_00218.c,1085,0086156f,RAW-src,fiadd dword ptr [ebp + 0xc]
+ice-clip,00861870,chunk_00218.c,1088,0086156f,RAW-src,"mov ecx, dword ptr [ebp + 0x14]"
+ice-clip,00861873,chunk_00218.c,1089,0086156f,RAW-src,"mov dword ptr [ecx], eax"
+ice-clip,00861875,chunk_00218.c,1090,0086156f,RAW-src,"xor esi, esi"
+ice-clip,00861879,chunk_00218.c,1092,0086156f,RAW-src,push 1
+ice-clip,0086188f,chunk_00218.c,1098,0086156f,RAW-src,"mov eax, esi"
+scan,007a9d06,chunk_001ea.c,920,007a93ea,RAW-draft,push 1
+scan,007a9d13,chunk_001ea.c,924,007a93ea,RAW-draft,push dword ptr [ebp - 0x64]
+scan,007a9d16,chunk_001ea.c,925,007a93ea,RAW-draft,push dword ptr [ebp - 0xc0]
+scan,007a9d2f,chunk_001ea.c,930,007a93ea,RAW-draft,jne 0x7a9d5d
+scan,007a9d37,chunk_001ea.c,932,007a93ea,RAW-draft,push esi
+scan,007a9d43,chunk_001ea.c,936,007a93ea,RAW-draft,push dword ptr [ebp - 0x64]
+scan,007a9d46,chunk_001ea.c,937,007a93ea,RAW-draft,push dword ptr [ebp - 0xc0]
+scan,007a9d5b,chunk_001ea.c,942,007a93ea,RAW-draft,je 0x7a9d80
+scan,005d580e,chunk_00175.c,2572,005d5804,RAW-draft,"cmp dword ptr [ebp + 0x1c], 0"
+scan,005d5818,chunk_00175.c,2577,005d5804,RAW-draft,je 0x5d5850
+scan,005d5848,chunk_00175.c,2590,005d5804,RAW-draft,call 0x5c4af4
+scan,005d5850,chunk_00175.c,2592,005d5804,RAW-draft,"mov esi, dword ptr [ebp + 0xc]"
+scan,005d5853,chunk_00175.c,2593,005d5804,RAW-draft,"mov ebx, dword ptr [ebp + 0x10]"
+scan,005d5856,chunk_00175.c,2594,005d5804,RAW-draft,"mov edi, dword ptr [ebp + 8]"
+scan,005d5860,chunk_00175.c,2598,005d5804,RAW-draft,"sub edi, esi"
+scan,005d588d,chunk_00175.c,2616,005d5804,RAW-draft,"add edi, 0x14"
+scan,005d58a0,chunk_00175.c,2624,005d5804,RAW-draft,"sub eax, dword ptr [ebp + 8]"
+scan,005d58bf,chunk_00175.c,2636,005d5804,RAW-draft,"sub ecx, eax"
+scan,005d58c1,chunk_00175.c,2637,005d5804,RAW-draft,"add eax, edx"
+scan,005d58da,chunk_00175.c,2649,005d5804,RAW-draft,push 1
+scan,005d58eb,chunk_00175.c,2656,005d5804,RAW-draft,jne 0x5d58f5
+scan,005d58ed,chunk_00175.c,2657,005d5804,RAW-draft,jmp 0x5d5865
+weapon,007bb00b,chunk_001ee.c,3938,007bae63,RAW-src,"cmp eax, 0x312609"
+weapon,007bb010,chunk_001ee.c,3939,007bae63,RAW-src,je 0x7bb107
+weapon,007bb109,chunk_001ee.c,4007,007bae63,RAW-src,call 0x7b04b6
+weapon,007bb11c,chunk_001ee.c,4013,007bae63,RAW-src,"mov edi, 0x2710"
+weapon,007bb133,chunk_001ee.c,4022,007bae63,RAW-src,call 0x44dddc
+weapon,007bb13b,chunk_001ee.c,4025,007bae63,RAW-src,"cmp ecx, 0x2d"
+weapon,007bb140,chunk_001ee.c,4027,007bae63,RAW-src,"cmp ecx, 0x2e"
+weapon,007bb154,chunk_001ee.c,4034,007bae63,RAW-src,idiv edi
+weapon,007bb156,chunk_001ee.c,4035,007bae63,RAW-src,"cmp eax, 0x138"
+weapon,007bb15d,chunk_001ee.c,4037,007bae63,RAW-src,"cmp ecx, 0x2e"
+weapon,007bb160,chunk_001ee.c,4038,007bae63,RAW-src,je 0x7bb16e
+weapon,007bb162,chunk_001ee.c,4039,007bae63,RAW-src,"cmp eax, 0x142"
+weapon,007bb169,chunk_001ee.c,4041,007bae63,RAW-src,"cmp ecx, 0x2d"
+weapon,007bb16c,chunk_001ee.c,4042,007bae63,RAW-src,jne 0x7bb1a0
+weapon,007bb19b,chunk_001ee.c,4057,007bae63,RAW-src,jmp 0x7bb359
+weapon,007bb1a0,chunk_001ee.c,4058,007bae63,RAW-src,push 1
+weapon,007bb1a2,chunk_001ee.c,4059,007bae63,RAW-src,pop edi
+weapon,007bb1b1,chunk_001ee.c,4064,007bae63,RAW-src,je 0x7bb2cd
+weapon,007bb1c0,chunk_001ee.c,4067,007bae63,RAW-src,"cmp eax, 0xa"
+weapon,007bb1c3,chunk_001ee.c,4068,007bae63,RAW-src,je 0x7bb2cd
+weapon,007bb218,chunk_001ee.c,4097,007bae63,RAW-src,call 0x7a22a3
+weapon,007bb21f,chunk_001ee.c,4099,007bae63,RAW-src,jne 0x7bb2cf
+weapon,007bb2cd,chunk_001ee.c,4154,007bae63,RAW-src,"xor edi, edi"
+weapon,007bb2da,chunk_001ee.c,4158,007bae63,RAW-src,"cmp ecx, 0x4faa8c"
+weapon,007bb300,chunk_001ee.c,4176,007bae63,RAW-src,"cmp edi, ebx"
+weapon,007bb302,chunk_001ee.c,4177,007bae63,RAW-src,jne 0x7bb319
+weapon,007bb30f,chunk_001ee.c,4187,007bae63,RAW-src,call 0x7a71f1
+weapon,007bb314,chunk_001ee.c,4188,007bae63,RAW-src,jmp 0x7bb359
+charge-progress,007a3bc9,chunk_001e8.c,5398,007a28be,RAW-draft,"cmp dword ptr [ebx + 0x2454], edi"
+charge-progress,007a3bdb,chunk_001e8.c,5401,007a28be,RAW-draft,call 0x7a3f65
+charge-progress,007a3be8,chunk_001e8.c,5405,007a28be,RAW-draft,"cmp eax, 0x7d0"
+charge-progress,007a3bed,chunk_001e8.c,5406,007a28be,RAW-draft,jne 0x7a3c1c
+charge-progress,007a3bef,chunk_001e8.c,5407,007a28be,RAW-draft,call 0x7d1e08
+charge-progress,007a3bf4,chunk_001e8.c,5408,007a28be,RAW-draft,"sub eax, dword ptr [ebx + 0x244c]"
+charge-progress,007a3bfa,chunk_001e8.c,5409,007a28be,RAW-draft,push 0x1e
+charge-progress,007a3c0e,chunk_001e8.c,5417,007a28be,RAW-draft,idiv ecx
+charge-progress,007a3c10,chunk_001e8.c,5418,007a28be,RAW-draft,inc eax
+charge-progress,007a3c11,chunk_001e8.c,5419,007a28be,RAW-draft,inc eax
+charge-progress,007a3c12,chunk_001e8.c,5420,007a28be,RAW-draft,"cmp eax, 0x45"
+charge-progress,007a3c17,chunk_001e8.c,5422,007a28be,RAW-draft,push 0x45
+charge-progress,007a3c1f,chunk_001e8.c,5426,007a28be,RAW-draft,"cmp dword ptr [ebx + 0x245c], eax"
+charge-progress,007a3c2d,chunk_001e8.c,5429,007a28be,RAW-draft,"mov dword ptr [ecx], eax"
+charge-progress,007a3c31,chunk_001e8.c,5431,007a28be,RAW-draft,call 0x7b0fd0
+charge-progress,007a3c3c,chunk_001e8.c,5433,007a28be,RAW-draft,"cmp ecx, 0x2f9f6c"
+charge-progress,007a3c42,chunk_001e8.c,5434,007a28be,RAW-draft,jne 0x7a3c59
+charge-progress,007a3c54,chunk_001e8.c,5438,007a28be,RAW-draft,"cmp eax, 0x64"
+charge-progress,007a3c59,chunk_001e8.c,5440,007a28be,RAW-draft,"mov dword ptr [ebp - 0x20], edi"
+charge-progress,007a3c5c,chunk_001e8.c,5441,007a28be,RAW-draft,"mov eax, 0x4faa8c"
+charge-progress,007a3c63,chunk_001e8.c,5443,007a28be,RAW-draft,jne 0x7a3c7a
+charge-progress,007a3c7d,chunk_001e8.c,5450,007a28be,RAW-draft,"cmp dword ptr [ebp - 0x20], edi"
+charge-progress,007a3c82,chunk_001e8.c,5452,007a28be,RAW-draft,"cmp dword ptr [ebp - 0x34], edi"
+charge-progress,007a3c85,chunk_001e8.c,5453,007a28be,RAW-draft,je 0x7a3dfc
+charge-progress,007a3dfe,chunk_001e8.c,5586,007a28be,RAW-draft,call 0x7a3efc
+charge-progress,007a3e05,chunk_001e8.c,5588,007a28be,RAW-draft,je 0x7a3e11
+charge-progress,007a3e0f,chunk_001e8.c,5591,007a28be,RAW-draft,je 0x7a3e18
+charge-progress,007a3e13,chunk_001e8.c,5593,007a28be,RAW-draft,call 0x7b0b2a
+charge-progress,007a48de,chunk_001e9.c,694,007a4711,RAW-src,"cmp edi, 0x36"
+charge-progress,007a48f3,chunk_001e9.c,702,007a4711,RAW-src,"cmp byte ptr [eax + ecx + 4], 0"
+charge-progress,007a48fe,chunk_001e9.c,705,007a4711,RAW-src,"mov eax, dword ptr [eax + 1]"
+charge-progress,007a4906,chunk_001e9.c,709,007a4711,RAW-src,call 0x4c6676
+charge-progress,007a4910,chunk_001e9.c,713,007a4711,RAW-src,"cmp dword ptr [esi + 0x2454], 0"
+charge-progress,007a491b,chunk_001e9.c,716,007a4711,RAW-src,call 0x7b0b2a
+charge-progress,007b0b57,chunk_001ec.c,1063,007b0b2a,RAW-draft,"mov dword ptr [esi + 0x2454], ebx"
+charge-progress,007bb4d7,chunk_001ee.c,4313,007bae63,RAW-src,je 0x7bb513
+charge-progress,007aac83,chunk_001ea.c,2102,007a93ea,RAW-draft,call 0x457d37
+pierce-index,007aa95f,chunk_001ea.c,1875,007a93ea,RAW-draft,"mov edi, dword ptr [ebp - 0x1c]"
+pierce-index,007aa965,chunk_001ea.c,1877,007a93ea,RAW-draft,push 0
+pierce-index,007aa967,chunk_001ea.c,1878,007a93ea,RAW-draft,push esi
+pierce-index,007aa968,chunk_001ea.c,1879,007a93ea,RAW-draft,push edi
+pierce-index,007aa96c,chunk_001ea.c,1881,007a93ea,RAW-draft,call 0x64cf49
+pierce-index,007aa973,chunk_001ea.c,1883,007a93ea,RAW-draft,jne 0x7aa98c
+pierce-index,007aa975,chunk_001ea.c,1884,007a93ea,RAW-draft,inc dword ptr [ebp - 0x1c]
+pierce-index,007aa97b,chunk_001ea.c,1886,007a93ea,RAW-draft,"add esi, 0x98"
+pierce-index,007aa981,chunk_001ea.c,1887,007a93ea,RAW-draft,"cmp eax, dword ptr [ebp + 0x1c]"
+pierce-index,007aa984,chunk_001ea.c,1888,007a93ea,RAW-draft,jl 0x7aa8f3
+pierce-index,007aa98c,chunk_001ea.c,1890,007a93ea,RAW-draft,inc edi
+pierce-index,007aa98d,chunk_001ea.c,1891,007a93ea,RAW-draft,"mov dword ptr [ebp + 0x1c], edi"
+pierce-index,0064cf4f,chunk_00193.c,1435,0064cf49,RAW-src,"xor ebx, ebx"
+pierce-index,0064cf51,chunk_00193.c,1436,0064cf49,RAW-src,"cmp dword ptr [ebp + 0x14], edx"
+pierce-index,0064cf58,chunk_00193.c,1439,0064cf49,RAW-src,je 0x64cf69
+pierce-index,0064cf69,chunk_00193.c,1443,0064cf49,RAW-src,"mov eax, dword ptr [ecx]"
+pierce-index,0064cf92,chunk_00193.c,1456,0064cf49,RAW-src,"mov eax, dword ptr [ebp + 0xc]"
+pierce-index,0064cf9c,chunk_00193.c,1458,0064cf49,RAW-src,jmp 0x64cff1
+pierce-index,0064cff2,chunk_00193.c,1485,0064cf49,RAW-src,push 0xf
+pierce-index,0064cff5,chunk_00193.c,1487,0064cf49,RAW-src,fild dword ptr [esi]
+pierce-index,0064cff7,chunk_00193.c,1488,0064cf49,RAW-src,fmul st(1)
+pierce-index,0064cff9,chunk_00193.c,1489,0064cf49,RAW-src,call 0x87ac9c
+pierce-index,0064cffe,chunk_00193.c,1490,0064cf49,RAW-src,"mov dword ptr [esi], eax"
+pierce-index,0064d004,chunk_00193.c,1493,0064cf49,RAW-src,jne 0x64cff5
+pierce-index,0064d008,chunk_00193.c,1495,0064cf49,RAW-src,"mov eax, ebx"
+ice-color,005cf69e,chunk_00173.c,4779,005cef6f,RAW-draft,"mov ecx, 0x30fefb"
+ice-color,005cf6a3,chunk_00173.c,4780,005cef6f,RAW-draft,"cmp eax, ecx"
+ice-color,005cf6a5,chunk_00173.c,4781,005cef6f,RAW-draft,jg 0x5cf6e1
+ice-color,005cf6a7,chunk_00173.c,4782,005cef6f,RAW-draft,je 0x5cf6fd
+ice-color,005cf6e1,chunk_00173.c,4799,005cef6f,RAW-draft,"sub eax, 0x31260d"
+ice-color,005cf6e6,chunk_00173.c,4800,005cef6f,RAW-draft,je 0x5cf6fd
+ice-color,005cf6fd,chunk_00173.c,4808,005cef6f,RAW-draft,"mov dword ptr [ebp - 0x14], 0xa9ddfe"
+ice-color,005cf704,chunk_00173.c,4809,005cef6f,RAW-draft,"mov dword ptr [ebp - 0x34], 1"
+ice-color,005cf720,chunk_00173.c,4815,005cef6f,RAW-draft,"cmp eax, dword ptr [ebp - 0x14]"
+ice-color,005cf765,chunk_00173.c,4835,005cef6f,RAW-draft,"shr ecx, 0x10"
+ice-color,005cf76d,chunk_00173.c,4838,005cef6f,RAW-draft,"sub ecx, edx"
+ice-color,005cf771,chunk_00173.c,4841,005cef6f,RAW-draft,call dword ptr [eax + 0x44]
+summon-data,0067ecdd,chunk_0019f.c,3469,0067e909,RAW-draft,"add ecx, 0x30"
+summon-data,0067ece6,chunk_0019f.c,3474,0067e909,RAW-draft,"add ecx, 0x2c"
+summon-data,0067ecef,chunk_0019f.c,3479,0067e909,RAW-draft,call dword ptr [edx + 0x8c]
+summon-data,0067ed27,chunk_0019f.c,3499,0067e909,RAW-draft,push 0x673
+summon-data,0067ed50,chunk_0019f.c,3512,0067e909,RAW-draft,call 0x412550
+summon-data,0067ed61,chunk_0019f.c,3518,0067e909,RAW-draft,"mov dword ptr [eax + 0x34], esi"
+summon-data,0067ed86,chunk_0019f.c,3534,0067e909,RAW-draft,push 0x3ba
+summon-data,0067edfc,chunk_0019f.c,3576,0067e909,RAW-draft,push 0x3bb
+summon-data,0067eeab,chunk_0019f.c,3634,0067e909,RAW-draft,"add esi, 0x38"
+summon-data,0067eeaf,chunk_0019f.c,3636,0067e909,RAW-draft,call 0x4114f3
+summon-data,0067eebf,chunk_0019f.c,3642,0067e909,RAW-draft,push 0x66d
+summon-data,0067eef9,chunk_0019f.c,3661,0067e909,RAW-draft,"mov dword ptr [eax + 0x24], esi"
+summon-data,0067efe9,chunk_0019f.c,3747,0067e909,RAW-draft,push 0x67c
+summon-data,0067f023,chunk_0019f.c,3766,0067e909,RAW-draft,"mov dword ptr [eax + 0x6c], esi"
+summon-data,0067f046,chunk_0019f.c,3780,0067e909,RAW-draft,push 0x67b
+summon-data,0067f06f,chunk_0019f.c,3793,0067e909,RAW-draft,call 0x412550
+summon-data,0067f080,chunk_0019f.c,3799,0067e909,RAW-draft,"mov dword ptr [eax + 0x70], esi"
+bird-scan,0067c898,chunk_0019f.c,371,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x1c], ecx"
+bird-scan,0067c89f,chunk_0019f.c,374,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x38], ecx"
+bird-scan,0067c8a9,chunk_0019f.c,378,0067c6ca,RAW-draft,push eax
+bird-scan,0067c8aa,chunk_0019f.c,379,0067c6ca,RAW-draft,push dword ptr [ebp - 0x38]
+bird-scan,0067c8ad,chunk_0019f.c,380,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x58], ecx"
+bird-scan,0067c8b0,chunk_0019f.c,381,0067c6ca,RAW-draft,push dword ptr [ebp - 0x1c]
+bird-scan,0067c8b7,chunk_0019f.c,384,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x28], ecx"
+bird-scan,0067c8c0,chunk_0019f.c,386,0067c6ca,RAW-draft,push esi
+bird-scan,0067c8c1,chunk_0019f.c,387,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x70], eax"
+bird-scan,0067c8db,chunk_0019f.c,394,0067c6ca,RAW-draft,push dword ptr [ebp - 0x70]
+bird-scan,0067c8de,chunk_0019f.c,395,0067c6ca,RAW-draft,push dword ptr [ebp - 0x28]
+bird-scan,0067c8e1,chunk_0019f.c,396,0067c6ca,RAW-draft,push dword ptr [ebp - 0x58]
+bird-scan,0067c8e4,chunk_0019f.c,397,0067c6ca,RAW-draft,push esi
+bird-scan,005d5df7,chunk_00175.c,3138,005d5ded,RAW-src,"mov ebx, dword ptr [ebp + 0x10]"
+bird-scan,005d5dfb,chunk_00175.c,3140,005d5ded,RAW-src,"mov esi, dword ptr [ebp + 0xc]"
+bird-scan,005d5e14,chunk_00175.c,3150,005d5ded,RAW-src,"mov edi, dword ptr [ebp + 8]"
+bird-scan,005d5e17,chunk_00175.c,3151,005d5ded,RAW-src,"sub edi, esi"
+bird-scan,005d5e3e,chunk_00175.c,3167,005d5ded,RAW-src,"sub esi, 0x14"
+bird-scan,005d5e54,chunk_00175.c,3176,005d5ded,RAW-src,"sub eax, dword ptr [ebp + 8]"
+bird-scan,005d5e5a,chunk_00175.c,3178,005d5ded,RAW-src,"add esi, 0x14"
+bird-scan,005d5e6b,chunk_00175.c,3185,005d5ded,RAW-src,idiv dword ptr [ebp + 0x18]
+bird-scan,005d5e73,chunk_00175.c,3188,005d5ded,RAW-src,"sub edx, eax"
+bird-scan,005d5e75,chunk_00175.c,3189,005d5ded,RAW-src,"add eax, ecx"
+bird-scan,005d5e91,chunk_00175.c,3200,005d5ded,RAW-src,je 0x5d5e19
+bird-scan,0067c942,chunk_0019f.c,427,0067c6ca,RAW-draft,"lea esi, [eax + 1]"
+bird-scan,0067c950,chunk_0019f.c,434,0067c6ca,RAW-draft,call dword ptr [0x97b504]
+bird-scan,0067c956,chunk_0019f.c,435,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x24], 1"
+bird-scan,0067c976,chunk_0019f.c,447,0067c6ca,RAW-draft,"lea esi, [eax + 1]"
+bird-scan,0067c984,chunk_0019f.c,454,0067c6ca,RAW-draft,call dword ptr [0x97b504]
+bird-scan,0067c98a,chunk_0019f.c,455,0067c6ca,RAW-draft,"and dword ptr [ebp - 0x24], 0"
+bird-scan,0067c98e,chunk_0019f.c,456,0067c6ca,RAW-draft,"mov ecx, dword ptr [ebp - 0xf8]"
+summon,0067ae01,chunk_0019e.c,4225,0067ad87,RAW-draft,call 0x42452b
+summon,0067ae11,chunk_0019e.c,4229,0067ad87,RAW-draft,call 0x42452b
+summon,0067af57,chunk_0019e.c,4324,0067ad87,RAW-draft,call 0x80116f
+summon,0067b17f,chunk_0019e.c,4512,0067ad87,RAW-draft,"mov dword ptr [ebx + 0xfc], eax"
+summon,0067b9e9,chunk_0019e.c,5286,0067b8de,RAW-src,"cmp dword ptr [ebx + 0xbc], 0"
+summon,0067b9f0,chunk_0019e.c,5287,0067b8de,RAW-src,je 0x67ba7e
+summon,0067b9fc,chunk_0019e.c,5289,0067b8de,RAW-src,"lea eax, [ebx + 0xd0]"
+summon,0067ba03,chunk_0019e.c,5291,0067b8de,RAW-src,call 0x413367
+summon,0067ba08,chunk_0019e.c,5292,0067b8de,RAW-src,"cmp eax, -1"
+summon,0067ba0d,chunk_0019e.c,5295,0067b8de,RAW-src,jg 0x67ba7e
+summon,0067ba0f,chunk_0019e.c,5296,0067b8de,RAW-src,"cmp dword ptr [ebx + 0xb0], 1"
+summon,0067ba16,chunk_0019e.c,5297,0067b8de,RAW-src,jne 0x67ba3a
+summon,0067ba18,chunk_0019e.c,5298,0067b8de,RAW-src,push dword ptr [ebx + 0xa0]
+summon,0067ba1e,chunk_0019e.c,5299,0067b8de,RAW-src,call 0x653317
+summon,0067ba26,chunk_0019e.c,5302,0067b8de,RAW-src,"sub ecx, dword ptr [ebx + 0xfc]"
+summon,0067ba2c,chunk_0019e.c,5303,0067b8de,RAW-src,"cmp ecx, eax"
+summon,0067ba2e,chunk_0019e.c,5304,0067b8de,RAW-src,jle 0x67ba7e
+summon,0067ba33,chunk_0019e.c,5307,0067b8de,RAW-src,call 0x67c6ca
+summon,00653317,chunk_00194.c,5124,00653317,RAW-src,"cmp dword ptr [esp + 4], 0x4fa6a2"
+summon,0065331f,chunk_00194.c,5125,00653317,RAW-src,"mov eax, 0xbb8"
+summon,00653324,chunk_00194.c,5126,00653317,RAW-src,je 0x653330
+summon,00653326,chunk_00194.c,5127,00653317,RAW-src,"cmp dword ptr [esp + 4], 0x4f837a"
+summon,0065332e,chunk_00194.c,5128,00653317,RAW-src,jne 0x653335
+summon,00653330,chunk_00194.c,5129,00653317,RAW-src,"mov eax, 0x5dc"
+summon,0067c6dd,chunk_0019f.c,247,0067c6ca,RAW-draft,"cmp dword ptr [ebx + 0xb0], 1"
+summon,0067c6e6,chunk_0019f.c,250,0067c6ca,RAW-draft,jne 0x67d24c
+summon,0067c7b7,chunk_0019f.c,303,0067c6ca,RAW-draft,call 0x67e909
+summon,0067c7bf,chunk_0019f.c,305,0067c6ca,RAW-draft,"mov edi, dword ptr [eax + 4]"
+summon,0067c7c2,chunk_0019f.c,306,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x20], edi"
+summon,0067c7de,chunk_0019f.c,314,0067c6ca,RAW-draft,"mov eax, dword ptr [edi + 0x24]"
+summon,0067c7e1,chunk_0019f.c,315,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x14], eax"
+summon,0067d207,chunk_0019f.c,1154,0067c6ca,RAW-draft,"mov eax, dword ptr [ebp + 8]"
+summon,0067d20f,chunk_0019f.c,1157,0067c6ca,RAW-draft,"mov dword ptr [ebx + 0xfc], eax"
+summon,0067d215,chunk_0019f.c,1158,0067c6ca,RAW-draft,call 0x67d821
+bird-search,0067c7e4,chunk_0019f.c,316,0067c6ca,RAW-draft,"mov eax, dword ptr [ebx + 0xa0]"
+bird-search,0067c7f4,chunk_0019f.c,320,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x68], esi"
+bird-search,0067c807,chunk_0019f.c,326,0067c6ca,RAW-draft,"cmp eax, 0x236a6b"
+bird-search,0067c819,chunk_0019f.c,331,0067c6ca,RAW-draft,push 1
+bird-search,0067c81f,chunk_0019f.c,334,0067c6ca,RAW-draft,"cmp ecx, esi"
+bird-search,0067c824,chunk_0019f.c,336,0067c6ca,RAW-draft,jne 0x67ca46
+bird-search,0067c82a,chunk_0019f.c,337,0067c6ca,RAW-draft,"cmp eax, 0x4f837a"
+bird-search,0067c82f,chunk_0019f.c,338,0067c6ca,RAW-draft,jne 0x67c836
+bird-search,0067c836,chunk_0019f.c,341,0067c6ca,RAW-draft,"mov eax, dword ptr [0x978358]"
+bird-search,0067c83b,chunk_0019f.c,342,0067c6ca,RAW-draft,"lea ecx, [eax + 4]"
+bird-search,0067c840,chunk_0019f.c,344,0067c6ca,RAW-draft,call dword ptr [eax + 0x10]
+bird-search,0067c84a,chunk_0019f.c,348,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x10], 1"
+bird-search,0067c859,chunk_0019f.c,352,0067c6ca,RAW-draft,call 0x5d5c94
+bird-search,0067c860,chunk_0019f.c,354,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0xf8], eax"
+bird-search,0067c866,chunk_0019f.c,355,0067c6ca,RAW-draft,je 0x67d24c
+bird-search,005d5ca3,chunk_00175.c,2997,005d5c94,RAW-src,"lea eax, [edi + 0x64]"
+bird-search,005d5ca7,chunk_00175.c,2999,005d5c94,RAW-src,"lea eax, [ebx + 0x12c]"
+bird-search,005d5cae,chunk_00175.c,3001,005d5c94,RAW-src,"lea eax, [edi - 0x64]"
+bird-search,005d5cb2,chunk_00175.c,3003,005d5c94,RAW-src,"lea eax, [ebx - 0x12c]"
+bird-search,005d5cc0,chunk_00175.c,3008,005d5c94,RAW-src,call dword ptr [0x97b504]
+bird-search,005d5cd0,chunk_00175.c,3016,005d5c94,RAW-src,push 0xa
+bird-search,005d5cda,chunk_00175.c,3021,005d5c94,RAW-src,call 0x5d528b
+bird-search,005d5d05,chunk_00175.c,3036,005d5c94,RAW-src,call dword ptr [eax + 0x10]
+bird-search,005d5d0f,chunk_00175.c,3040,005d5c94,RAW-src,"sub eax, ebx"
+bird-search,005d5d13,chunk_00175.c,3042,005d5c94,RAW-src,"sub ecx, edi"
+bird-search,005d5d19,chunk_00175.c,3045,005d5c94,RAW-src,"imul eax, eax"
+bird-search,005d5d1c,chunk_00175.c,3046,005d5c94,RAW-src,"imul ecx, edx"
+bird-search,005d5d1f,chunk_00175.c,3047,005d5c94,RAW-src,"add eax, ecx"
+bird-search,005d5d21,chunk_00175.c,3048,005d5c94,RAW-src,"cmp eax, dword ptr [ebp - 4]"
+bird-search,005d5d24,chunk_00175.c,3049,005d5c94,RAW-src,jge 0x5d5d2f
+bird-search,005d5d26,chunk_00175.c,3050,005d5c94,RAW-src,"mov dword ptr [ebp - 4], eax"
+bird-search,0067c86f,chunk_0019f.c,357,0067c6ca,RAW-draft,"lea ecx, [ebx + 4]"
+bird-search,0067c872,chunk_0019f.c,358,0067c6ca,RAW-draft,call dword ptr [eax + 0x10]
+bird-search,0067c875,chunk_0019f.c,359,0067c6ca,RAW-draft,"mov esi, dword ptr [eax]"
+bird-search,0067c877,chunk_0019f.c,360,0067c6ca,RAW-draft,"mov eax, dword ptr [edi + 0x30]"
+bird-search,0067c882,chunk_0019f.c,364,0067c6ca,RAW-draft,call dword ptr [eax + 0x10]
+bird-search,0067c885,chunk_0019f.c,365,0067c6ca,RAW-draft,"mov eax, dword ptr [eax + 4]"
+bird-search,0067c888,chunk_0019f.c,366,0067c6ca,RAW-draft,"mov ecx, dword ptr [ebp - 0x30]"
+bird-search,0067c88b,chunk_0019f.c,367,0067c6ca,RAW-draft,"mov edx, dword ptr [edi + 0x34]"
+bird-search,0067c894,chunk_0019f.c,369,0067c6ca,RAW-draft,"add eax, ecx"
+bird-search,0067c896,chunk_0019f.c,370,0067c6ca,RAW-draft,"add ecx, esi"
+bird-search,0067c89d,chunk_0019f.c,373,0067c6ca,RAW-draft,"sub ecx, edx"
+bird-search,0067c8a2,chunk_0019f.c,375,0067c6ca,RAW-draft,push 4
+bird-search,0067c8a6,chunk_0019f.c,377,0067c6ca,RAW-draft,"sub ecx, dword ptr [ebp - 0x30]"
+bird-search,0067c8b5,chunk_0019f.c,383,0067c6ca,RAW-draft,"add ecx, esi"
+bird-search,0067c8c4,chunk_0019f.c,388,0067c6ca,RAW-draft,call 0x5d5ded
+bird-search,0067c8cb,chunk_0019f.c,390,0067c6ca,RAW-draft,jne 0x67c92b
+bird-search,0067c8d9,chunk_0019f.c,393,0067c6ca,RAW-draft,push 4
+bird-search,0067c8e5,chunk_0019f.c,398,0067c6ca,RAW-draft,call 0x5d5ded
+bird-search,0067c8ec,chunk_0019f.c,400,0067c6ca,RAW-draft,jne 0x67c95f
+bird-search,0067c8f4,chunk_0019f.c,402,0067c6ca,RAW-draft,"cmp eax, 0x4f8379"
+bird-search,0067c8fb,chunk_0019f.c,404,0067c6ca,RAW-draft,"cmp eax, 0x4fa6a2"
+bird-search,0067c900,chunk_0019f.c,405,0067c6ca,RAW-draft,jne 0x67d24c
+bird-search,005d5e0f,chunk_00175.c,3149,005d5ded,RAW-src,call 0x5c5b12
+bird-search,005d5e89,chunk_00175.c,3198,005d5ded,RAW-src,call dword ptr [0x97b5a0]
+bird-splash,0067c9ae,chunk_0019f.c,467,0067c6ca,RAW-draft,call 0x5c5bbc
+bird-splash,0067c9b8,chunk_0019f.c,470,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x34], eax"
+bird-splash,0067c9c6,chunk_0019f.c,473,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x38], ecx"
+bird-splash,0067c9cb,chunk_0019f.c,475,0067c6ca,RAW-draft,"cmp eax, 0x31260d"
+bird-splash,0067c9d0,chunk_0019f.c,476,0067c6ca,RAW-draft,je 0x67c9dd
+bird-splash,0067c9dd,chunk_0019f.c,479,0067c6ca,RAW-draft,"mov esi, dword ptr [ebp - 0x20]"
+bird-splash,0067c9e0,chunk_0019f.c,480,0067c6ca,RAW-draft,"lea eax, [esi + 0x38]"
+bird-splash,0067c9eb,chunk_0019f.c,484,0067c6ca,RAW-draft,call 0x411537
+bird-splash,0067c9f2,chunk_0019f.c,487,0067c6ca,RAW-draft,push dword ptr [ebp - 0x34]
+bird-splash,0067c9fb,chunk_0019f.c,489,0067c6ca,RAW-draft,push dword ptr [ebp - 0x38]
+bird-splash,0067c9ff,chunk_0019f.c,491,0067c6ca,RAW-draft,call dword ptr [0x97b54c]
+bird-splash,0067ca11,chunk_0019f.c,498,0067c6ca,RAW-draft,push dword ptr [ebp - 0xf8]
+bird-splash,0067ca17,chunk_0019f.c,499,0067c6ca,RAW-draft,"mov eax, dword ptr [ebp - 0x14]"
+bird-splash,0067ca1a,chunk_0019f.c,500,0067c6ca,RAW-draft,dec eax
+bird-splash,0067ca1c,chunk_0019f.c,502,0067c6ca,RAW-draft,"lea eax, [ebp - 0xf4]"
+bird-splash,0067ca2a,chunk_0019f.c,506,0067c6ca,RAW-draft,call 0x5d528b
+bird-splash,0067ca2f,chunk_0019f.c,507,0067c6ca,RAW-draft,inc eax
+bird-splash,0067ca30,chunk_0019f.c,508,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x10], eax"
+bird-splash,0067ca33,chunk_0019f.c,509,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x64], 1"
+bird-splash,0067ca3a,chunk_0019f.c,510,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x2c], 0x78"
+bird-splash,0067ca41,chunk_0019f.c,511,0067c6ca,RAW-draft,jmp 0x67cbd0
+bird-delay,0067cc9a,chunk_0019f.c,721,0067c6ca,RAW-draft,"mov eax, dword ptr [esi + 0x70]"
+bird-delay,0067cc9e,chunk_0019f.c,723,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x30], eax"
+bird-delay,0067ccd4,chunk_0019f.c,737,0067c6ca,RAW-draft,"cmp eax, 0x31260d"
+bird-delay,0067ccd9,chunk_0019f.c,738,0067c6ca,RAW-draft,jne 0x67cd54
+bird-delay,0067ccdb,chunk_0019f.c,739,0067c6ca,RAW-draft,"mov eax, dword ptr [ebp - 0x90]"
+bird-delay,0067cce4,chunk_0019f.c,741,0067c6ca,RAW-draft,"lea esi, [ebp - 0x9c]"
+bird-delay,0067ccea,chunk_0019f.c,742,0067c6ca,RAW-draft,"lea edi, [ebp - 0xac]"
+bird-delay,0067ccf3,chunk_0019f.c,746,0067c6ca,RAW-draft,"add eax, 0x64"
+bird-delay,0067ccf7,chunk_0019f.c,748,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0xa0], eax"
+bird-delay,0067cd01,chunk_0019f.c,751,0067c6ca,RAW-draft,call 0x424619
+bird-delay,0067cd16,chunk_0019f.c,759,0067c6ca,RAW-draft,"mov ecx, dword ptr [ebp - 0x30]"
+bird-delay,0067cd25,chunk_0019f.c,763,0067c6ca,RAW-draft,push 0x1f4
+bird-delay,0067cd2a,chunk_0019f.c,764,0067c6ca,RAW-draft,"add ecx, 0xc8"
+bird-delay,0067cd30,chunk_0019f.c,765,0067c6ca,RAW-draft,push ecx
+bird-delay,0067cd3f,chunk_0019f.c,770,0067c6ca,RAW-draft,call 0x428a3e
+bird-delay,0067cd59,chunk_0019f.c,778,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x14], esi"
+bird-delay,0067cd88,chunk_0019f.c,790,0067c6ca,RAW-draft,"mov ecx, dword ptr [ebp + eax*4 - 0xf8]"
+bird-delay,0067cda5,chunk_0019f.c,798,0067c6ca,RAW-draft,push dword ptr [ebx + 0xa0]
+bird-delay,0067cdae,chunk_0019f.c,800,0067c6ca,RAW-draft,call 0x654380
+bird-delay,0067cdb3,chunk_0019f.c,801,0067c6ca,RAW-draft,"test eax, eax"
+bird-delay,0067cdb6,chunk_0019f.c,803,0067c6ca,RAW-draft,je 0x67cecd
+bird-delay,00654380,chunk_00195.c,692,00654380,RAW-src,"cmp dword ptr [esp + 4], 0x4f8379"
+bird-delay,0065438a,chunk_00195.c,694,00654380,RAW-src,"cmp dword ptr [esp + 4], 0x4fa6a2"
+bird-delay,00654394,chunk_00195.c,696,00654380,RAW-src,"xor eax, eax"
+bird-delay,00654396,chunk_00195.c,697,00654380,RAW-src,ret
+bird-delay,0067ce41,chunk_0019f.c,851,0067c6ca,RAW-draft,"mov dword ptr [ebp - 0x2c], eax"
+bird-delay,0067cecd,chunk_0019f.c,895,0067c6ca,RAW-draft,"cmp dword ptr [ebp - 0x14], 0"
+bird-delay,0067ced1,chunk_0019f.c,896,0067c6ca,RAW-draft,jne 0x67cede
+bird-delay,0067ced3,chunk_0019f.c,897,0067c6ca,RAW-draft,"cmp dword ptr [ebp - 0x64], 0"
+bird-delay,0067ced9,chunk_0019f.c,899,0067c6ca,RAW-draft,"lea eax, [ebp - 0x38]"
+bird-delay,0067cef9,chunk_0019f.c,912,0067c6ca,RAW-draft,call 0x5c5bbc
+bird-delay,0067cf04,chunk_0019f.c,915,0067c6ca,RAW-draft,"cmp dword ptr [ebp - 0x64], 0"
+bird-delay,0067cf19,chunk_0019f.c,920,0067c6ca,RAW-draft,je 0x67cf20
+bird-delay,0067cf1b,chunk_0019f.c,921,0067c6ca,RAW-draft,"mov eax, dword ptr [ebp - 0x2c]"
+bird-delay,0067cf1e,chunk_0019f.c,922,0067c6ca,RAW-draft,jmp 0x67cf26
+bird-delay,0067cf20,chunk_0019f.c,923,0067c6ca,RAW-draft,"mov eax, dword ptr [ebp - 0x14]"
+bird-delay,0067cf23,chunk_0019f.c,924,0067c6ca,RAW-draft,"imul eax, eax, 0x32"
+bird-delay,0067cf26,chunk_0019f.c,925,0067c6ca,RAW-draft,"mov ecx, dword ptr [ebp - 0x30]"
+bird-delay,0067cf29,chunk_0019f.c,926,0067c6ca,RAW-draft,"add eax, ecx"
+bird-delay,0067cf2b,chunk_0019f.c,927,0067c6ca,RAW-draft,"mov dword ptr [esi + 0x10], eax"
+bird-delay,0067d06c,chunk_0019f.c,1024,0067c6ca,RAW-draft,call 0x5cbf42
+bird-delay,0067d071,chunk_0019f.c,1025,0067c6ca,RAW-draft,inc dword ptr [ebp - 0x14]
+bird-delay,0067d077,chunk_0019f.c,1027,0067c6ca,RAW-draft,"cmp eax, dword ptr [ebp - 0x10]"

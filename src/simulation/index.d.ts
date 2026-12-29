@@ -31,6 +31,8 @@ export interface PlayerSkillSetDefinition extends Definition {
   };
   readonly combo?:{readonly id:string;readonly action:string;readonly rank:number;readonly body:{readonly durationMs:number};
     readonly advanced:{readonly id:string;readonly rank:number;readonly level:{readonly x:number;readonly prop:number}}};
+  readonly teleport?:{readonly id:string;readonly range:number;readonly rank:number};
+  readonly summonBindings?:{readonly summonId:string;readonly leftBumper:string;readonly rightBumper:string};
   readonly darkSight?:{readonly id:string;readonly action:string;readonly rank:number;readonly durationMs:number;readonly body:{readonly durationMs:number};readonly effectEndMs:number};
   readonly attacks:readonly (AvatarSetReference & {readonly form:string})[];
   readonly forms:Readonly<Record<string,{
@@ -44,6 +46,8 @@ export interface PlayerSkillSetContext {
   readonly actionsByForm:Readonly<Record<string,readonly string[]>>;
 }
 export type PlayerSkillCommand =
+  | {readonly kind:'summon';readonly skillId:string;readonly definition:PlayerSkill}
+  | {readonly kind:'teleport';readonly skillId:string;readonly range:number}
   | {readonly kind:'attack';readonly skillId:string;readonly definition:PlayerSkill;readonly repeatable?:boolean}
   | {readonly kind:'combo'|'endCombo'|'heroCombo'|'heroStance'|'heroFinal'|'enchant'|'endEnchant'|'magnet';readonly skillId:string;readonly repeatable:false}
   | {readonly kind:'enter';readonly skillId:string;readonly target:string}
@@ -52,7 +56,7 @@ export type PlayerSkillCommand =
   | {readonly kind:'blocked'};
 export interface BoundPlayerSkillSet extends Definition {
   formForMorph(morphId:string):string|undefined;
-  command(form:string,button:string,status?:{readonly orbs:number}|string|null):PlayerSkillCommand|null;
+  command(form:string,button:string,status?:{readonly orbs:number}|{readonly id:string}|string|null):PlayerSkillCommand|null;
 }
 export interface MobSkill extends Definition {readonly family:string;readonly events:readonly {atMs:number;operation:string}[];readonly requires?:readonly string[];readonly dependencies?:readonly string[]}
 export declare class PlayerSkillRegistry {
