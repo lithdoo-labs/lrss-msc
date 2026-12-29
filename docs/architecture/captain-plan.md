@@ -100,4 +100,6 @@ node --test projects/boss-battle/test/settings.browser.test.mjs
 
 本次本地构建因系统盘空间不足，将世界旅行的大型中间数据和地图中间包写到另一磁盘，保留原有校验和最终安装目录。测试组有交叉，计数不相加。
 
+**暂停与失焦复测。** Boss 战在恢复后的首个逻辑帧受理新输入前清除旧蓄力。以先蓄力 800 ms 为例，恢复后不重新按下 V 就不投弹。立即短按时，水平初速绝对值为 18 px/s，重新蓄力 300 ms 时为 180 px/s。两种途径都经过[场景回放与发布失败重试](../../projects/boss-battle/test/captain.mjs)，另有[输入测试](../../projects/boss-battle/test/captain-controls.test.mjs)检查尚未执行的按下事件和其他职业的 North 操作。
+
 产品回放只能证实本项目的行为。贴身处理、发射与结算时刻、船上投弹动作和投弹轨迹仍可用 079 同版实机录制校准。

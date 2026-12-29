@@ -14,17 +14,58 @@ const disarm = {kind:'cancel',skillId:BATTLESHIP};
 const charge = {kind:'attack',skillId:GRENADE,definition:grenade};
 const press = (s,cmd,m=player,canCast=true) => admitCommand(s,cmd,m,{field,canCast});
 
+test('Captain blur before the first tick drops only the unpaired grenade press',()=>{
+  for (const skill of [GRENADE,'4211006','4111002']) {
+    const input=createMapInput();
+    input.state(['east','north'],true);
+    input.press({button:'north',action:'down'},true,skill);
+    input.press({button:'east',action:'down'},true,skill===GRENADE?BATTLESHIP:'4001003');
+    input.state([],true);
+    assert.deepEqual(input.presses,['north','east']);
+    input.state([],true);
+    assert.deepEqual(input.presses,skill===GRENADE?['east']:['north','east']);
+    input.press({button:'north',action:'up'},true,skill);
+    assert.equal(input.northReleased,false);
+  }
+});
+
+test('Captain cancellation survives input clear and expires only when consumed',()=>{
+  for (const interruption of ['pause','blur']) {
+    const input=createMapInput();
+    input.state(['north'],true);
+    input.press({button:'north',action:'down'},true,GRENADE);
+    input.consume();
+    if (interruption==='pause') input.pause();
+    input.state([],true);
+    if (interruption==='blur') {
+      assert.equal(input.northPending,true);
+      assert.equal(input.northCancelled,false);
+      input.state([],true);
+    }
+    input.clear();
+    assert.equal(input.northPending,false);
+    assert.equal(input.northCancelled,true);
+    input.state(['north'],true);
+    input.press({button:'north',action:'down'},true,GRENADE);
+    assert.equal(input.northCancelled,true);
+    assert.deepEqual(input.presses,['north']);
+    input.consume();
+    assert.equal(input.northCancelled,false);
+    assert.deepEqual(input.presses,[]);
+  }
+});
+
 test('Captain keeps a release candidate across ticks only until the next snapshot or pause',()=>{
   for (const interruption of ['up','snapshot','pause']) {
     const input=createMapInput();
     input.state(['north'],true);
     input.press({button:'north',action:'down'},true,GRENADE);
     let state=press(initialSkills({}),charge);
-    input.clear();
+    input.consume();
     const drain=time=>{
       state=updateGrenadeHold(state,grenade,{...player,simulationTimeMs:time},
         input.held.includes('north'),input.northReleased,true,input.northPending);
-      input.clear();
+      input.consume();
     };
     input.state([],true);
     drain(420);

@@ -9,6 +9,7 @@ import {createMonster,receivers,settle} from '../systems/boss-map/boss/combat.mj
 import {hitEffects} from '../systems/boss-map/skill/skill-presentation.mjs';
 import {damageSounds,lineHitSounds} from '../systems/boss-map/audio.mjs';
 import {createMapHost} from '../systems/boss-map/runtime.mjs';
+import {createMapInput} from '../systems/boss-map/map-input.mjs';
 
 function target(key,worldX,worldY=100) {
   const body={left:worldX-5,right:worldX+5,top:worldY-55,bottom:worldY};
@@ -20,6 +21,53 @@ export function registerCaptain({records,content,viewport}) {
     const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','captain');
     const scene=configureEncounter(records.get('map'+map),{loadout:'captain',balrogCount:1});
     return equipLoadout(scene,preset);
+  }
+
+  for (const interruption of ['pause','blur']) for (const mode of ['no down','fresh tap','fresh hold']) {
+    test('Captain V after '+interruption+' before the next tick: '+mode,async t=>{
+      const {value:preset}=await content.record(null,'struct.BossBattleLoadouts','captain');
+      const host=createMapHost(equipLoadout(records.get('bootstrap'),preset));
+      t.after(()=>host.close());
+      const input=createMapInput(),sounds=[];
+      const send=(ticks,render=()=>{})=>{
+        const {held,presses,northReleased,northPending,northCancelled}=input;
+        const result=host.publish({ticks,viewport,held,presses,northReleased,northPending,northCancelled},
+          render,cue=>sounds.push(cue.data.clip));
+        if (ticks) input.consume();
+        return result.skills;
+      };
+      const edge=action=>{
+        input.state(action==='down'?['north']:[],true);
+        input.press({action,button:'north',repeat:false},true,'5201002');
+      };
+      for(let i=0;i<8;i++) send(8);
+      edge('down');
+      for(let i=0;i<5;i++) send(8);
+      const now=host.state.movement.simulationTimeMs;
+      assert.equal(now-host.state.skills.chargeStartedAt,800);
+      if (interruption==='pause') input.pause();
+      input.state([],true); // No up edge on blur or when the listener reattaches.
+      if (interruption==='pause') input.clear(); // resetClock on resume
+      if (mode==='no down') input.state(['north'],true);
+      else edge('down');
+      if (mode!=='fresh hold') edge('up');
+      send(0);
+      const before=host.state;
+      assert.throws(()=>send(1,()=>{throw Error('retry input');}),/retry input/);
+      assert.equal(host.state,before);
+      assert.deepEqual(sounds,[]);
+      if (mode==='fresh hold') {
+        assert.equal(send(8).chargeStartedAt,now);
+        assert.equal(send(7).chargeStartedAt,now);
+        edge('up');
+      }
+      const result=send(1);
+      assert.equal(result.chargeStartedAt,undefined);
+      assert.equal(result.pendingChargeAt,undefined);
+      const speeds=(result.grenades??[]).map(g=>Math.abs(g.vx));
+      assert.deepEqual(speeds,mode==='no down'?[]:[mode==='fresh hold'?180:18]);
+      assert.deepEqual(sounds,mode==='no down'?[]:['5201002']);
+    });
   }
 
   test('Captain guns lock once, draw ordinary damage per line and spend HP only on the first arrival',async()=>{

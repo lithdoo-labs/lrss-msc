@@ -168,7 +168,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     if (pending) prepared.guard?.();
     pending?.assertCurrent();
   }
-  function stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction, northReleased, northPending) {
+  function stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction, northReleased, northPending, northCancelled) {
     assertActive();
     if (!Number.isInteger(ticks) || ticks < 0 || ticks > 8) throw new TypeError('invalid tick drain');
     let {movement, action, elapsedMs, skills, boss, incoming, repeatButton, drops} = current;
@@ -179,6 +179,12 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     const physics = movementConfig(field.movementConfig, config.attributes);
     // Only a fresh skill press in this map can start repeating. Never inherit a held key on entry.
     if (set && ticks) {
+      // A new press can arrive before the first tick after blur or resume.
+      // Cancel both forms of the old hold before admitting this tick's input.
+      if (northCancelled && (skills.chargeStartedAt !== undefined || skills.pendingChargeAt !== undefined)) {
+        const {chargeStartedAt, pendingChargeAt, ...rest} = skills;
+        skills = rest;
+      }
       repeatButton = skills?.activeCast?.dispelled ? null : repeatAttack(repeatButton, presses, held,
         key => !(skills.darkSightMs > 0) && canRepeatCommand(bindings.command(skills.form ?? 'normal', key)));
     }
@@ -487,8 +493,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (pending) throw new Error('Map not yet published');
       handler.prepareAvatarConfiguration({attributes: {speed, jump}}).commit();
     },
-    publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], combat, readyAction, northReleased, northPending}, publish, emit) {
-      const candidate = stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction, northReleased, northPending);
+    publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], combat, readyAction, northReleased, northPending, northCancelled}, publish, emit) {
+      const candidate = stage(ticks, held, jumpPressed, viewport, presses, combat, readyAction, northReleased, northPending, northCancelled);
       const updateActor = pending || ticks > 0;
       const render = () => publish(candidate.batch.nodes, candidate.next.root, candidate.next.boss, candidate.batch.edits);
       if (pending) {

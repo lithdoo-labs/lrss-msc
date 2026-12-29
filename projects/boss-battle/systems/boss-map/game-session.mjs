@@ -76,7 +76,7 @@ export async function createBossWorld(scope, session) {
     const previousMusic = host.state.boss?.musicIntent;
     const readyAction = field.boss?.event.parallel ? replies : replies.values().next().value;
     const state = host.publish({ticks, held: input.held, presses: input.presses,
-      northReleased: input.northReleased, northPending: input.northPending,
+      northReleased: input.northReleased, northPending: input.northPending, northCancelled: input.northCancelled,
       jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
       const hud = bossHudPatch(field, host.state.boss, boss);
       if (hud) nodes.push(hud);
@@ -300,7 +300,7 @@ export async function createBossWorld(scope, session) {
       if (drain.ticksToRun) {
         project(drain.ticksToRun);
         status(field.skillSet.shadowPartner ?? field.skillSet.pickpocket, host.state.skills.partner?.remainingMs ?? host.state.skills.pickpocketMs);
-        input.clear();
+        input.consume();
       }
       accumulator = drain.nextAccumulatorMs;
     }), 4);
