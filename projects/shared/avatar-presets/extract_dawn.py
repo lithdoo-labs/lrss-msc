@@ -45,7 +45,7 @@ def pack_effects(out, images, role="dawn-warrior"):
 
 
 def extract(out):
-    parts = {**load(PRESETS / "dragon-knight/initial-avatar.json"), "weapon": 1402036}
+    parts = {**load(PRESETS / "warrior-outfit.json"), "weapon": 1402036}
     hashes, skills, images = {}, {}, {}
     with ExitStack() as stack:
         books = fixed_source(stack, "Skill", hashes)

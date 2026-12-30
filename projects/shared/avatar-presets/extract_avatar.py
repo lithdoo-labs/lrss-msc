@@ -135,6 +135,14 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
     for kind, (branch, stem, data) in looks.items():
         actions = {"info", "default", "hit"} if kind in ("face", "faceAcc") else movement
         selected = {k: v for k, v in data.items() if k in actions}
+        if kind == "body" and isinstance(additional_actions, dict):
+            # Only import redirects. Every target must be drawn from the selected skin.
+            for action, frames in additional_actions.items():
+                if action in selected:
+                    continue
+                require(frames and all(str(f.get("frame")) in selected.get(f.get("action"), {}) for f in frames),
+                        f"missing {stem} pose for {action}")
+                selected[action] = {str(i): frame for i, frame in enumerate(frames)}
         # Some original items contain dangling links in unrelated actions (e.g. 1082210/heal).
         # Never silently lose a canvas used by a playable pose.
         list(check_links(selected, stem))

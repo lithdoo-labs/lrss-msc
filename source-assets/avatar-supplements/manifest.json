@@ -174,5 +174,18 @@
       "sprites/info/icon.png": "fe5bd2d2ed075090d66eef5d992e9d0b9f14880d42b0f10358e539f8e6304e69",
       "look.json": "1d3a94b7941e3d10f87d16573f0fa608d6fb4ecee5cb8ccf55fde795aa8cebe7"
     }
+  },
+  "00064070": {
+    "slot": "hair",
+    "files": {
+      "sprites/backDefault/backHair.png": "8e3f61c4b18c6a8c1cf2c129c7a35a391c8a58642118c913d4f741cdcbd0153c",
+      "sprites/backDefault/backHairBelowCap.png": "86fde6966cd0aefc9355a37ac013fdafa22cd8785073dd15130cc719cefb9778",
+      "sprites/default/hair.png": "193752e641f0f4f8b10256cd4c6e25e42e4d8d37b4bee7008186b72d27c3b223",
+      "sprites/default/hairBelowBody.png": "76d2386b3e1ba28d34d309a0feb9c8285b7f351d642665af7fe8be53b41f6ad8",
+      "sprites/default/hairOverHead.png": "369f868886d97a8910fc699ebce0f064ef3f52b16e04bf65efc019f28f4d8be9",
+      "sprites/prone/0/hairBelowBody.png": "5e6caace63e368ea200c332c08a57e34346f00b26174644383257c03c206ae75",
+      "sprites/walk2/3/hairShade/0.png": "f2f6ecf4afc7b7ce7500c8656967a6b2034c703c9a8659ff9139b6fad23a300e",
+      "look.json": "e886db64d0cfb16dd112e8a6299727de4c6430f3ebc6ac3d16f8e5665b923a17"
+    }
   }
 }

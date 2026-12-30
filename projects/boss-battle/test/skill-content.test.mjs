@@ -56,13 +56,16 @@ test('all requested actions retain their signed source delays and resolve equipm
   assert.ok(avatar.data.expressions.default);
   assert.ok(avatar.data.expressions.hit);
   assert.ok(avatar.children.some(n => n.attrs.name === 'alert'));
-  assert.equal(parts.cape, 1102073);
-  assert.equal(Object.keys(avatar.data.sprites.pages).length, 13);
+  assert.equal(parts.body, 2003);
+  assert.equal(parts.hair, 64070);
+  assert.equal(parts.cape, 1102186);
+  assert.equal(Object.keys(avatar.data.sprites.pages).length, 12);
   for (const name of evidence.actions) {
     const {frames} = avatar.children.find(child => child.attrs.name === name).data.clip;
     assert.deepEqual(frames.map(frame => frame.durationMs), evidence.bodyFrames[name].map(row => Math.abs(row.delay)));
     for (const frame of frames) {
       const ids = new Set(frame.layers.map(layer => layer.id.split(':')[0]));
+      assert.ok(!ids.has('eyeAcc'));
       for (const id of Object.keys(parts)) {
         if (id !== 'face') assert.ok(ids.has(id), name + '/' + id);
       }

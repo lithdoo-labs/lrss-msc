@@ -60,7 +60,7 @@ def record(node, path, images, out):
     return {p.name: record(p, path + "/" + p.name, images, out) for p in children}
 
 
-def body_frames(body, actions):
+def body_frames(body, actions, *, aliases=None):
     # Follow aliases on the body. Emit each dependency once, even when several skills share it.
     result = {}
     pending = sorted(actions)
@@ -69,13 +69,22 @@ def body_frames(body, actions):
         if action in result:
             continue
         frames = result[action] = []
-        for frame in body.get(action).children():
+        pose = body.get(action)
+        # Skin 2003 supplies its own canvases but omits the skill redirects defined on 2000.
+        inherited = pose is None and aliases is not None
+        if inherited:
+            pose = aliases.get(action)
+        require(pose is not None, f"missing body action {action}")
+        for frame in pose.children():
             if not frame.name.isdecimal():
                 continue
             row = {k: v for k, v in properties(frame).items() if k in ("delay", "action", "frame", "move", "face")}
+            require(not inherited or "action" in row, f"cannot inherit a body canvas for {action}")
             if "action" in row:
                 target = row["action"]
-                require(body.get(target).get(str(row["frame"])) is not None, f"dangling {action} redirect")
+                target_pose = body.get(target)
+                require(target_pose is not None and target_pose.get(str(row["frame"])) is not None,
+                        f"dangling {action} redirect")
                 pending.append(target)
             require(int(frame.name) == len(frames), f"sparse {action}")
             frames.append(row)
@@ -141,7 +150,8 @@ def extract(parser, out=None):
         info = properties(looks[f"Weapon/{parts['weapon']:08d}.img"].parse().get("info"))
         weapon = {k: info[k] for k in ("attackSpeed", "afterImage", "attack", "stand", "walk")}
         return dict(archives=hashes, body=parts["body"], weaponId=parts["weapon"], weapon=weapon,
-                    actions=sorted(actions), bodyFrames=body_frames(body, actions), skills=skills, images=images)
+                    actions=sorted(actions), bodyFrames=body_frames(body, actions, aliases=looks["00002000.img"].parse()),
+                    skills=skills, images=images)
 
 
 if __name__ == "__main__":

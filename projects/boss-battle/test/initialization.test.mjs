@@ -2055,7 +2055,11 @@ test('mage previews and field atlases use every configured part including supple
 
 test('menu loadouts match both products and reference isolated idle poses and offline skill icons', async () => {
   const record = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'preview');
-  const {'dragon-knight': dragon, brawler} = JSON.parse(Buffer.from(record.body, 'base64'));
+  const {'dragon-knight': dragon, brawler, 'dawn-warrior': dawn, paladin, hero} = JSON.parse(Buffer.from(record.body, 'base64'));
+  const outfit = JSON.parse(await readFile(resolve(projectRoot, '../shared/avatar-presets/warrior-outfit.json')));
+  assert.deepEqual(dawn.parts, {...outfit, weapon: 1402036});
+  assert.deepEqual(paladin.parts, {...outfit, weapon: 1322052, shield: 1092028});
+  assert.deepEqual(hero.parts, {...outfit, weapon: 1412033});
   const config = JSON.parse(await readFile(resolve(sourceRoot, 'content/skills.json')));
   const alternate = payload.content.find(e => e.namespace === record.namespace && e.key === 'brawler');
   const preset = JSON.parse(Buffer.from(alternate.body, 'base64'));
@@ -2089,15 +2093,15 @@ test('menu loadouts match both products and reference isolated idle poses and of
   }
 });
 
-test('all five scenes use the selected CMS079 parts, equipment and locomotion', async () => {
-  const parts = {head: 12000, body: 2000, hair: 38330, face: 21001, weapon: 1432010, cap: 1002502, cape: 1102073,
-    coat: 1042001, glove: 1082002, pants: 1061129, shoes: 1072234, eyeAcc: 1022044, earAcc: 1032001};
+test('all five scenes use the selected Dragon Knight parts, equipment and locomotion', async () => {
+  const parts = {head: 12003, body: 2003, hair: 64070, face: 21033, weapon: 1432010, cap: 1003265, cape: 1102186,
+    coat: 1041130, glove: 1082249, pants: 1061138, shoes: 1072407, earAcc: 1032051};
   const report = JSON.parse(await readFile(resolve(projectRoot, 'dist/build-report.json')));
   assert.deepEqual(report.initialAvatar.parts, parts);
-  const pages = Object.entries(parts).map(([slot, id]) =>
-    [id < 1000000 ? 'part' : 'equip', slot, String(id).padStart(8, '0'), 0].join('/'));
+  const pages = Object.fromEntries(Object.entries(parts).map(([slot, id]) =>
+    [slot, [id < 1000000 ? 'part' : 'equip', slot, String(id).padStart(8, '0'), 0].join('/')]));
   assert.deepEqual(payload.content.filter(e => e.namespace === 'resource.Avatar' && /^(part|equip)\//.test(e.key))
-    .map(e => e.key).sort(), pages.sort());
+    .map(e => e.key).sort(), Object.values(pages).sort());
   const avatarOf = f => f.root.children.find(n => n.key === f.player.nodeKey).children[0];
   const avatar = avatarOf(field);
   assert.equal(avatar.attrs.action, 'stand2');
@@ -2107,13 +2111,15 @@ test('all five scenes use the selected CMS079 parts, equipment and locomotion', 
   const {pages: atlas, items} = avatar.data.sprites;
   for (const action of avatar.children) {
     for (const frame of action.data.clip.frames) {
-      const cape = frame.layers.filter(layer => layer.id.split(':')[0] === 'cape');
-      assert.ok(cape.length, 'missing cape in ' + action.attrs.name);
-      for (const layer of cape) {
+      const slots = new Set();
+      for (const layer of frame.layers) {
+        const slot = layer.id.split(':')[0];
+        slots.add(slot);
         const {page, source} = items[layer.sprite];
-        assert.equal(atlas[page].resource.key, 'equip/cape/01102073/0');
+        if (slot in pages) assert.equal(atlas[page].resource.key, pages[slot], slot + ' in ' + action.attrs.name);
         assert.ok(source.x + source.w <= atlas[page].width && source.y + source.h <= atlas[page].height);
       }
+      for (const slot of ['body', 'head', 'hair', 'cape']) assert.ok(slots.has(slot), slot + ' in ' + action.attrs.name);
     }
   }
   for (const clip of avatar.children.slice(0, 2)) {

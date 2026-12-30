@@ -1,4 +1,4 @@
-"""Import the two supplemental avatar parts from the supplied Unity exports."""
+"""Import supplemental avatar parts from the supplied Unity exports."""
 import hashlib
 import json
 import posixpath
@@ -9,7 +9,7 @@ from pathlib import Path
 import UnityPy
 
 ROOT = Path(__file__).resolve().parent
-ITEMS = {"01051864": "Longcoat", "01004829": "Cap"}
+ITEMS = {"01051864": "Longcoat", "01004829": "Cap", "00064070": "Hair"}
 JSON_BUNDLE = "json_c32a59ee3c932de5a701d0a99da05c7d.bundle"
 SHEET_BUNDLE = "spritesheet_20e010fab3671bb1376e25716a42edd6.bundle"
 

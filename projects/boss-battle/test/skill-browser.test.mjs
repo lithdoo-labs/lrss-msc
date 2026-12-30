@@ -113,8 +113,7 @@ test('MSC renders every spear pose and independent effect frame facing both ways
       }
     }
   }, {tag, key, name, frames});
-  for (const name of [...evidence.actions, 'stand2']) {
-    const clip = avatar.children.find(c => c.attrs.name === name).data.clip;
+  for (const {attrs: {name}, data: {clip}} of avatar.children) {
     await render('ms-avatar', avatar.key, name, clip.frames.map(() => ({})));
     await page.screenshot({path: resolve(dir, name + '.png'), clip: {x: 164, y: 136, width: 290, height: 192}});
   }
