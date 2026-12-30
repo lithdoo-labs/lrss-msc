@@ -1,7 +1,7 @@
 import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {HERO,heroTrack} from '../../../../../../src/simulation/skills/hero.mjs';
 import {paladinTrack, advanceMagnet} from '../../../../../../src/simulation/skills/paladin.mjs';
-import {dawnTrack,advanceOrbit} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
+import {dawnTrack,advanceOrbit,orbitFrame} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {advanceBowPose} from '../../../../../../src/simulation/skills/bow.mjs';
 import {advanceCharge} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
@@ -255,6 +255,21 @@ export function morphRenderNode({ key, action, facing, timing, actions, sceneEpo
     }),
     children: Object.freeze([]),
   });
+}
+
+export function comboOrbitTracks(orbit, player, clip, sceneEpoch) {
+  const tracks = [];
+  for (let i = 0; i < orbit.slots.length; i++) {
+    const orb = orbitFrame(orbit, i, player);
+    if (!orb) continue;
+    const frame = orb.book * 6 + orb.frame;
+    const key = `player:adventure:orb:e${sceneEpoch}:c${orbit.slots[i].birthSerial}:${i}`;
+    tracks.push({key,
+      clip,origin:{worldX:orb.x,worldY:orb.y},facing:'left',
+      opacity:String(orb.opacity),scale:orb.scale,timing:{'frame-index':String(frame),'elapsed-ms':String(frame*300)},
+      orderSerial:0,componentIndex:4+i,relation:'after'});
+  }
+  return tracks;
 }
 
 export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, alpha, opacity, scale, visible = true, presentation }) {

@@ -83,7 +83,10 @@ export function advanceOrbit(previous, combo, delta) {
     const visible = i===0 ? count>0 : i<=count && count<i+5;
     const exit = 200+60*(i%6);
     if (!visible && (!old || old.fade+delta>=exit)) continue;
-    slots[i] = {age:visible && (!old || old.fade) ? 0 : Math.min(300,old.age+delta),
+    // A slot keeps its identity until it leaves the orbit, including its fade.
+    // The next gain can reuse the position, even within the same Hero Combo.
+    slots[i] = {birthSerial:old?.birthSerial ?? combo?.last,
+      age:visible && (!old || old.fade) ? 0 : Math.min(300,old.age+delta),
       fade:visible ? 0 : old.fade+delta, book:i===0 ? (count ? Number(count>5) : old.book) : Number(i>5)};
   }
   if (slots.length) return {phase:((previous?.phase ?? 0)+delta)%2000,slots};

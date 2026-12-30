@@ -1,4 +1,4 @@
-import {DAWN,orbitFrame,releaseCombo} from '../../../../src/simulation/skills/dawn-warrior.mjs';
+import {DAWN,releaseCombo} from '../../../../src/simulation/skills/dawn-warrior.mjs';
 import {PARTNER_LAYER,partnerFrame} from '../../../../src/simulation/skills/shadow-partner.mjs';
 import {createFeedbackSlots} from '../../../../src/presentation/projection/feedback-slots.mjs';
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
@@ -89,6 +89,7 @@ import {
 } from "./avatar/avatar-locomotion.mjs";
 import {
   createPresentationState, forkPresentation,
+  comboOrbitTracks,
   displayedBodyAction,
   effectRenderNode,
   loadSkillPresentationPlan,
@@ -526,16 +527,8 @@ export default defineSubsystem(scope => {
         let playerTracks = outgoing?.projectile
           ? [...phase.effects, projectileTrack(outgoing.projectile, outgoing.contentPlan, sceneEpoch)] : phase.effects;
         if (playerPresentation.orbit && (skillPlan.combo || skillPlan.hero)) {
-          playerTracks=[...playerTracks];
-          for (let i=0;i<=10;i++) {
-            const orb=orbitFrame(playerPresentation.orbit,i,nextField.player);
-            if (!orb) continue;
-            const frame=orb.book*6+orb.frame;
-            playerTracks.push({key:'player:adventure:orb:e'+sceneEpoch+':'+i,
-              clip:skillPlan.effects.comboOrbit.clip,origin:{worldX:orb.x,worldY:orb.y},facing:'left',
-              opacity:String(orb.opacity),scale:orb.scale,timing:{'frame-index':String(frame),'elapsed-ms':String(frame*300)},
-              orderSerial:0,componentIndex:4+i,relation:'after'});
-          }
+          playerTracks = [...playerTracks, ...comboOrbitTracks(playerPresentation.orbit,
+            nextField.player, skillPlan.effects.comboOrbit.clip, sceneEpoch)];
         }
         const shadow = partnerFrame(playerPresentation.partner,skillPlan?.shadowPartner,nextField.player,body.attrs);
         if (shadow) playerTracks = [...playerTracks, {...shadow, key:'player:adventure:partner:e'+sceneEpoch+':'+playerPresentation.partner.serial,

@@ -5,6 +5,8 @@ import {DAWN,advanceOrbit,dawnCast,dawnDamage,dawnHit,dawnLimits,dawnMaxDamage,d
 import {lockBlade,launchBlade,advanceProjectile} from '../../src/simulation/skills/projectile.mjs';
 import {validateEffectAttrs} from '../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 import {canRepeatCommand} from '../../src/simulation/skills/cast-admission.mjs';
+import {HERO,heroToggle,releaseHero} from '../../src/simulation/skills/hero.mjs';
+import {comboOrbitTracks} from '../../projects/world-travel/systems/adventure-map/presentation/combat/skill-presentation.mjs';
 import {prepareBodyArrival,createBodyActionState,advanceBodyAction} from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
 
 const spec={advanced:{level:{x:10,prop:30}}};
@@ -79,6 +81,46 @@ test('Soul Blade uses a single moving shot, stable incarnations, near contact an
     assert.equal(launchBlade(spec,shot.dawn,origin,facing,locks,[]).locks.length,0);
   }
 });
+
+const orbKeys = orbit => comboOrbitTracks(orbit,{worldX:-1045,worldY:400},{},1).map(t=>t.key);
+for (const [name,id] of Object.entries({Blade:DAWN.blade,Brandish:DAWN.brandish,Driver:DAWN.driver})) {
+  test(`Travel keeps live orb keys through growth and fade, then allocates fresh keys for ${name} after Panic`,()=>{
+    const blade = (combo,serial) => releaseCombo(combo,dawnCast({id:DAWN.blade},combo,serial),1);
+    const first = blade(active(),2);
+    const orbit = advanceOrbit(null,first,0);
+    const more = blade(first,3);
+    const grown = advanceOrbit(orbit,more,300);
+    const firstKeys = orbKeys(orbit), grownKeys = orbKeys(grown);
+    assert.deepEqual(grownKeys.slice(0,firstKeys.length),firstKeys);
+    const spent = releaseCombo(more,dawnCast({id:DAWN.panic},more,4),0);
+    const fading = advanceOrbit(grown,spent,100);
+    assert.deepEqual(orbKeys(fading),grownKeys);
+    const retired = advanceOrbit(fading,spent,520);
+    assert.equal(retired,undefined);
+    const reopened = openCombo(5,spec);
+    const next = releaseCombo(reopened,dawnCast({id},reopened,6),1);
+    const retry = () => orbKeys(advanceOrbit(retired,next,0));
+    const fresh = retry();
+    assert.ok(fresh.length >= 2);
+    assert.deepEqual(retry(),fresh);
+    assert.ok(fresh.every(key=>!grownKeys.includes(key)));
+  });
+}
+
+for (const [name,id] of Object.entries({Coma:HERO.coma,Panic:HERO.panic})) {
+  test(`Travel Hero can replenish spent orbs with ${name} without replacing the active Combo`,()=>{
+    const hit = (combo,serial) => releaseHero(combo,{id,comboSerial:combo.serial,serial},true);
+    const first = hit(active(),2);
+    const spent = heroToggle('heroStance',{combo:first},{},3).patch.combo;
+    assert.equal(spent.serial,first.serial);
+    const orbit = advanceOrbit(null,first,0);
+    const next = advanceOrbit(advanceOrbit(orbit,spent,520),hit(spent,4),0);
+    const old = orbKeys(orbit), fresh = orbKeys(next);
+    assert.ok(fresh.length >= 2);
+    assert.ok(fresh.every(key=>!old.includes(key)));
+  });
+}
+
 test('Five rotating positions upgrade in place, enter at 300% and fade independently of the buff',()=>{
   const player={worldX:20,worldY:100};
   assert.equal(advanceOrbit(null,active(),0),undefined);
