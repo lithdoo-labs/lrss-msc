@@ -179,11 +179,11 @@ West（键盘 C）优先解除当前可以解除的异常。没有可解除的�
 
 ### 临时安装体积提示
 
-[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **80 MiB**。[构建脚本](scripts/build.mjs)先检查[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)，再从安装计量中扣除 `resource.Sound` 的字节数。剩余体积超过提示线时，构建打印警告、记录 `overWarning: true` 并继续。
+[临时配置](content/project.json)的 `temporaryBudget.nonAudioWarningMiB` 设为 **88 MiB**。[构建脚本](scripts/build.mjs)先检查[框架安装限制](../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs)，再从安装计量中扣除 `resource.Sound` 的字节数。剩余体积超过提示线时，构建打印警告、记录 `overWarning: true` 并继续。
 
 提示线按实际合包大小调整。[MG7 五图版本](../../docs/architecture/mage-skills-plan.md#L232)非音频为 66.41 MiB，当时从 64 MiB 调至 72 MiB。[双鱼王第 5 阶段](research/bosses/pianus/STAGE5.md)为 71.19 MiB。加入侠盗暗杀后的双鱼王合包为 75,587,034 字节（72.09 MiB），超过旧提示线 89,562 字节（87.46 KiB）。随后上调到 80 MiB。
 
-十四职业合包的保守安装估算为 101,198,618 字节，其中音频为 12,454,493 字节，非音频为 88,744,125 字节（84.63 MiB）。非音频超出 80 MiB 临时提示线 4,858,045 字节（4.63 MiB），合包通过框架安装限制检查。
+隐士和侠盗换装后，十四职业合包的保守安装估算为 100,901,954 字节，其中音频为 12,454,493 字节，非音频为 88,447,461 字节（84.35 MiB）。提示线从 80 MiB 调至 88 MiB 后，非音频预算还剩 3,827,227 字节（3.65 MiB）。
 
 `dist/build-report.json` 的 `installationSize` 记录音频、非音频字节数、临时提示值及是否超出。另按地图列出怪物图片字节数 `mobImageBytesByMap`，含地面预警，同图重复模板只计一次，跨图共用的模板会分别列出。安装体积与进场解码内存分开评估。
 
