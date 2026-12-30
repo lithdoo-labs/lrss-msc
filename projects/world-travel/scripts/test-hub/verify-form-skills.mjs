@@ -954,22 +954,22 @@ function verifyHero(plan,avatar,visuals,attacks,map,field) {
   assert.equal(visual.activeCast.body.action,'alert2');
   tick(600);
   pressVisual('rightBumper');
-  tick(800);
+  tick(visual.activeCast.body.durationMs);
   pressVisual('rightBumper');
   const {hero}=visual.activeCast;
   assert.ok(hero.proc);
   applyHeroRelease(visual,{hero,hit:true,follow:heroFollowUp(hero,plan.hero.final)});
-  tick(800);
+  tick(visual.activeCast.body.durationMs);
   assert.deepEqual(visual.effects.map(e=>e.pose),['stabOF']);
   assert.equal(visual.activeCast.body.action,'stabOF');
-  tick(700);
+  tick(visual.activeCast.body.durationMs);
   pressVisual('north');
   tick(900);
   assert.ok(!visual.finalAttack && !visual.combo.orbs);
   pressVisual('leftBumper');
   assert.deepEqual(visual.effects.map(e=>e.finish).filter(Boolean),[1]);
   applyHeroRelease(visual,{hero:visual.activeCast.hero,hit:true});
-  tick(800);
+  tick(visual.activeCast.body.durationMs);
   const orbs=visual.combo.orbs;
   assert.ok([1,2].includes(orbs));
   pressVisual('east');
@@ -1006,7 +1006,7 @@ function verifyHero(plan,avatar,visuals,attacks,map,field) {
       const before=host.inspect().body.combo.orbs;
       assert.ok([1,2].includes(before));
       createAttackFeedbackProjection(attacks).project(host.inspect().attack.feedback,runtime);
-      run(40-due);
+      run(Math.ceil(cast.body.durationMs/20)-due);
       press('east');
       assert.equal(host.inspect().body.combo.orbs,0);
       assert.equal(host.inspect().body.stanceMs,5000*before);
@@ -1030,7 +1030,7 @@ function verifyHero(plan,avatar,visuals,attacks,map,field) {
       run(30);
       for (const button of ['leftBumper','rightBumper']) {
         assert.ok(host.admit({button,intent:{facing:'right'}}));
-        const rows=run(40).flatMap(row=>row.outcomes);
+        const rows=run(Math.ceil(host.inspect().body.activeCast.body.durationMs/20)).flatMap(row=>row.outcomes);
         assert.ok(rows.length && rows.every(hit=>hit.kind==='miss'));
         assert.equal(host.inspect().body.activeCast,null);
         assert.equal(host.inspect().attack.state.cast,null);
@@ -1048,7 +1048,8 @@ function verifyHero(plan,avatar,visuals,attacks,map,field) {
         const cast=host.inspect().body.activeCast;
         assert.equal(cast.skillId,id);
         assert.equal(cast.hero.proc,serial===3);
-        const rows=run(40).flatMap(r=>r.outcomes);
+        assert.equal(cast.hero.durationMs,cast.body.durationMs);
+        const rows=run(Math.ceil(cast.body.durationMs/20)).flatMap(r=>r.outcomes);
         assert.ok(rows.length && rows.every(r=>r.amount===42 && r.skillId===id),id+' hit');
         if (serial===2) {
           assert.equal(host.inspect().body.activeCast,null);
@@ -1056,9 +1057,9 @@ function verifyHero(plan,avatar,visuals,attacks,map,field) {
         }
         const follow=host.inspect().body.activeCast;
         assert.equal(follow.skillId,'1100003');
-        assert.equal(follow.body.durationMs,700);
+        assert.equal(follow.body.durationMs,742);
         assert.ok(!host.admit({button:'north'}));
-        const hits=run(35).flatMap(r=>r.outcomes);
+        const hits=run(Math.ceil(follow.body.durationMs/20)).flatMap(r=>r.outcomes);
         assert.ok(hits.length && hits.every(r=>r.amount===42 && r.skillId==='1100003'));
         assert.deepEqual(hits.map(r=>r.targetInstanceId),rows.map(r=>r.targetInstanceId));
         assert.equal(host.inspect().attack.state.cast,null);

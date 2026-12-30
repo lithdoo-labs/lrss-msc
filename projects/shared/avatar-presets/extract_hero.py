@@ -86,17 +86,17 @@ def pack_effects(out, images):
 
 
 def extract(out):
-    parts = {**load(PRESETS / "warrior-outfit.json"), "weapon": 1412033}
+    parts = load(PRESETS / "hero.json")
     hashes, skills, images = {}, {}, {}
     with ExitStack() as stack:
         books = fixed_source(stack, "Skill", hashes)
         names = fixed_source(stack, "String", hashes)["Skill.img"].parse()
         sounds = fixed_source(stack, "Sound", hashes)["Skill.img"].parse()
         looks = fixed_source(stack, "Character", hashes)
-        weapon = looks["Weapon/01412033.img"].parse()
+        weapon = looks[f"Weapon/{parts['weapon']:08d}.img"].parse()
         info = properties(weapon.get("info"))
         require((info["attack"], info["attackSpeed"], info["afterImage"], info["sfx"]) ==
-                (5, 6, "axe", "swordS"), "unexpected two-handed axe")
+                (5, 7, "axe", "swordS"), "unexpected two-handed axe")
         axe = looks["Afterimage/axe.img"].parse().get("0")
         codec = cms.Codec(None, ["Sound"])
         for key, rank in RANKS.items():
@@ -139,13 +139,13 @@ def extract(out):
                                resistSound=cues.get("Use1"))
         pack_effects(out, images)
         actions = [*NORMAL, *FINAL, "alert2", "alert4"]
-        frames = body_frames(looks["00002000.img"].parse(), actions)
+        frames = body_frames(looks[f"{parts['body']:08d}.img"].parse(), actions, aliases=looks["00002000.img"].parse())
         for action in (*NORMAL, *FINAL, "alert"):
             for index in range(len(frames[action])):
                 require(weapon.get(action).get(str(index)) is not None, action)
         with redirect_stdout(sys.stderr):
             extract_avatar(source.WZ, out, frames, parts)
-        return dict(body=parts["body"], weaponId=parts["weapon"], skills=skills, images=images,
+        return dict(body=parts["body"], weaponId=parts["weapon"], speed=info["attackSpeed"], skills=skills, images=images,
                     actions=actions, bodyFrames=frames)
 
 

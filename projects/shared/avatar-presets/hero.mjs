@@ -5,18 +5,19 @@ import {actionDuration} from '../../../src/simulation/execution/action-state.mjs
 import {HERO as H, HERO_MARKERS, heroLimits, heroOff, heroOn} from '../../../src/simulation/skills/hero.mjs';
 import {equipmentReference, presetRoot} from './content.mjs';
 import {buildSkillContent} from './skill-content.mjs';
-import {versionSkillSet} from './skill-plan.mjs';
+import {applyWeaponSpeed, versionSkillSet} from './skill-plan.mjs';
 import {idleActor, skill} from './preview.mjs';
 
 const role = 'hero';
 
-function axePoses(trail, pose, followUp) {
+function axePoses(trail, pose, speed, sourceMs) {
   return Object.entries(trail.axe).map(([action, {lt,rb}]) => {
     const clip = pose(action);
+    assert.equal(actionDuration(clip), sourceMs);
+    applyWeaponSpeed(clip, speed);
     const durationMs = actionDuration(clip);
-    assert.equal(durationMs, followUp ? 700 : 800);
     const atMs = durationMs - clip.frames.at(-1).durationMs;
-    return {action, area:{lt,rb}, atMs, ...(followUp && {durationMs})};
+    return {action, area:{lt,rb}, atMs, durationMs};
   });
 }
 
@@ -79,9 +80,11 @@ export async function buildHero({root, parserRoot, player, wzRoot}) {
   for (const page of Object.values(avatar.data.sprites.pages)) page.resource.key = role + '/' + page.resource.key;
   for (const entry of resources) if (entry.namespace === 'resource.Avatar') entry.key = role + '/' + entry.key;
   const pose = action => avatar.children.find(n => n.attrs.name === action).data.clip;
+  // Round each frame before deriving release times and the matching axe trails.
+  const variants = axePoses(evidence.skills[H.strong].data.trail, pose, evidence.speed, 800);
+  const followUp = axePoses(evidence.skills[H.final].data.trail, pose, evidence.speed, 700);
   const tracks = buildTracks(assets, pose);
   const definitions = {}, skills = {};
-  const variants = axePoses(evidence.skills[H.strong].data.trail, pose, false);
   const {action, area, atMs} = variants[0];
   for (const [id, count] of Object.entries(heroLimits)) {
     const {rank, level} = evidence.skills[id];
@@ -102,7 +105,7 @@ export async function buildHero({root, parserRoot, player, wzRoot}) {
   const advanced = evidence.skills[H.advanced];
   const hero = {
     combo:{...ability(H.combo), advanced:{id:H.advanced, rank:advanced.rank, level:advanced.level}},
-    final:{...ability(H.final), variants:axePoses(evidence.skills[H.final].data.trail, pose, true)},
+    final:{...ability(H.final), variants:followUp},
     stance:ability(H.stance),
   };
   const set = versionSkillSet(role, {sounds, buttons:heroOff, definitions, tracks, hero});

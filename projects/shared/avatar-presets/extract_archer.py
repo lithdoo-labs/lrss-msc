@@ -27,7 +27,7 @@ def extract(out):
         area = {pose: {key: after.get(pose).get(key).value for key in ("lt", "rb")}
                 for pose in ("swingT1", "swingT3", "proneStab")}
         actions = ["shoot1", *area]
-        frames = body_frames(char[f"{parts['body']:08d}.img"].parse(), actions)
+        frames = body_frames(char[f"{parts['body']:08d}.img"].parse(), actions, aliases=char["00002000.img"].parse())
         eye = book["300.img"].parse().get("skill").get("3000002")
         reach = 300 + eye.get("level").get("8").get("range").value
         for key in ("3111004", "3111006", "3121003", "3121004"):

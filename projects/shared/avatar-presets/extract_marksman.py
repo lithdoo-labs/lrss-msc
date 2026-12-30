@@ -100,7 +100,9 @@ def extract(out, pack=False):
         labels = strings["Skill.img"].parse()
         voices = sound["Skill.img"].parse()
         codec = cms.Codec(None, ["Sound"])
-        info = properties(char[f"Weapon/{parts['weapon']:08d}.img"].parse().get("info"))
+        # The cosmetic cover has poses but no combat stats. Keep the equipped crossbow's timing and sound.
+        weapon_id = 1462050 if parts["weapon"] == 1702014 else parts["weapon"]
+        info = properties(char[f"Weapon/{weapon_id:08d}.img"].parse().get("info"))
         require(info["attack"] == 4 and info["sfx"] == "cBow" and info["afterImage"] == "crossBow",
                 "crossbow required")
         after = char["Afterimage/crossBow.img"].parse().get("0")
@@ -115,7 +117,7 @@ def extract(out, pack=False):
             if key == PHOENIX:
                 require(node.get("action").get("0").value == "alert2", key)
             else:
-                require(node.get("weapon").value == parts["weapon"] // 10000 % 100 == 46, key)
+                require(node.get("weapon").value == weapon_id // 10000 % 100 == 46, key)
             data = {}
             for branch in ("icon", "effect", "effect0", "ball", "special", "hit", "prepare", "keydown", "tile"):
                 if node.get(branch):

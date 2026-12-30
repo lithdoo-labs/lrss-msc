@@ -50,7 +50,7 @@ function bindHero(spec,definitions,actions,bindings) {
     final?.id===HERO.final && final.rank===30 && final.action==='alert2' && final.body?.durationMs===600 &&
     final.level?.prop===60 && Array.isArray(final.variants) && final.variants.length===2 &&
     ['swingTF','stabOF'].every(action=>actions.includes(action) &&
-      final.variants.some(v=>v.action===action && v.durationMs===700)) &&
+      final.variants.some(v=>v.action===action && [700,742].includes(v.durationMs))) &&
     actions.includes('alert2') && actions.includes('alert4'), 'INVALID_HERO');
   const attack = skillId => Object.freeze({kind:'attack',skillId,definition:definitions.get(skillId).definition});
   const op = (kind,skillId) => Object.freeze({kind,skillId,repeatable:false});

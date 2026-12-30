@@ -2032,7 +2032,7 @@ test('mage previews and field atlases use every configured part including supple
   for (const {id, parts} of specs) {
     const {avatar, equipment, set} = read(id);
     const {transparent = {}} = menu[id];
-    assert.deepEqual(transparent, ['fire-poison','bishop'].includes(id) ? {cape:1102039} : {});
+    assert.deepEqual(transparent, {'fire-poison':{cape:1102039}, bishop:{eyeAcc:1022079}}[id] ?? {});
     assert.deepEqual(menu[id].parts, parts);
     assert.deepEqual(menu[id].equipment, equipment);
     assert.deepEqual(menu[id].actor.data.appearance, avatar.data.appearance);
@@ -2081,11 +2081,24 @@ test('thief previews and field poses keep their separate outfits, including shir
 
 test('menu loadouts match both products and reference isolated idle poses and offline skill icons', async () => {
   const record = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'preview');
-  const {'dragon-knight': dragon, brawler, 'dawn-warrior': dawn, paladin, hero} = JSON.parse(Buffer.from(record.body, 'base64'));
-  const outfit = JSON.parse(await readFile(resolve(projectRoot, '../shared/avatar-presets/warrior-outfit.json')));
-  assert.deepEqual(dawn.parts, {...outfit, weapon: 1402036});
-  assert.deepEqual(paladin.parts, {...outfit, weapon: 1322052, shield: 1092028});
-  assert.deepEqual(hero.parts, {...outfit, weapon: 1412033});
+  const previews = JSON.parse(Buffer.from(record.body, 'base64'));
+  const {'dragon-knight': dragon, brawler} = previews;
+  for (const id of ['dawn-warrior','paladin','hero','archer','marksman','captain']) {
+    const parts = JSON.parse(await readFile(resolve(projectRoot, '../shared/avatar-presets', id + '.json')));
+    const {value: {avatar, equipment, nameTag}} = await content.record(null, record.namespace, id);
+    const menu = previews[id];
+    assert.deepEqual(menu.parts, parts);
+    assert.deepEqual(menu.equipment, equipment);
+    assert.deepEqual(menu.actor.clip, avatar.children.find(n => n.attrs.name === menu.actor.action).data.clip);
+    if (id === 'marksman') {
+      assert.deepEqual(menu.transparent, {earAcc:1032024});
+      assert.deepEqual(nameTag, {ring:1112116, style:17});
+      assert.deepEqual(menu.nameTag, nameTag);
+    }
+    const expected = Object.entries(parts).filter(([slot]) => slot !== 'ring' && !menu.transparent?.[slot])
+      .map(([slot, item]) => [id, item < 1000000 ? 'part' : 'equip', slot, String(item).padStart(8, '0'), 0].join('/'));
+    assert.deepEqual(Object.values(avatar.data.sprites.pages).map(p => p.resource.key).sort(), expected.sort(), id);
+  }
   const config = JSON.parse(await readFile(resolve(sourceRoot, 'content/skills.json')));
   const alternate = payload.content.find(e => e.namespace === record.namespace && e.key === 'brawler');
   const preset = JSON.parse(Buffer.from(alternate.body, 'base64'));

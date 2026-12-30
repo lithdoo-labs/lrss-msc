@@ -44,9 +44,9 @@ export function heroCast(skill, state, serial) {
   const {id,variants} = skill;
   const active = state.combo;
   if (!Object.hasOwn(heroLimits,id) || Boolean(active) !== (id===coma || id===panic)) return null;
-  const {action,area,atMs} = variants[roll(serial,0x4845524f,variants.length)];
+  const variant = variants[roll(serial,0x4845524f,variants.length)];
   const orbs = active?.orbs ?? 0;
-  return {id,action,area,atMs,serial,orbs,comboSerial:active?.serial ?? 0,
+  return {id,...variant,serial,orbs,comboSerial:active?.serial ?? 0,
     finish:active ? Math.max(1,orbs) : 0,
     proc:!active && !!state.finalAttack && roll(serial,0x46494e41,100)<60};
 }

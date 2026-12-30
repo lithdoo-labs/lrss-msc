@@ -59,7 +59,7 @@ export async function buildMarksman({root, parserRoot, player, wzRoot, packSheet
   if (wzRoot) args.push('--wz',wzRoot);
   if (packSheets) args.push('--pack-sheets');
   const evidence = JSON.parse(execFileSync(process.env.PYTHON ?? 'python',args));
-  const {avatar:source, sounds, parts, clips, resources, locomotion} = await buildSkillContent(out,evidence,player);
+  const {avatar:source, sounds, parts, nameTag, transparent, clips, resources, locomotion} = await buildSkillContent(out,evidence,player);
   const avatar = structuredClone(source);
   for (const page of Object.values(avatar.data.sprites.pages)) page.resource.key = id+'/'+page.resource.key;
   for (const entry of resources) if (entry.namespace === 'resource.Avatar') entry.key = id+'/'+entry.key;
@@ -106,7 +106,7 @@ export async function buildMarksman({root, parserRoot, player, wzRoot, packSheet
   const set = versionSkillSet(id,{buttons,definitions,sounds,tracks});
   const locomotionActions = {...locomotion,sit:'sit'};
   const equipment = equipmentReference(id,avatar,locomotionActions);
-  const preset = {avatar,set,locomotionActions,equipment};
-  return {preset,resources,preview:{parts,equipment,actor:idleActor(preset),skills,
+  const preset = {avatar,set,locomotionActions,equipment,nameTag};
+  return {preset,resources,preview:{parts,equipment,nameTag,transparent,actor:idleActor(preset),skills,
     skillSet:{id,revision:set.revision},forms:{normal:{bindings:buttons}}}};
 }

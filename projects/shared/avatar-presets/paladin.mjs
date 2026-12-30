@@ -6,7 +6,7 @@ import {castTimeline} from '../../../src/simulation/skills/cast-effects.mjs';
 import {PALADIN as P, PALADIN_NUMBERS, chargeBranch, chargeIds, paladinOff, paladinOn, paladinLimits} from '../../../src/simulation/skills/paladin.mjs';
 import {equipmentReference, presetRoot} from './content.mjs';
 import {buildSkillContent} from './skill-content.mjs';
-import {versionSkillSet} from './skill-plan.mjs';
+import {applyWeaponSpeed, versionSkillSet} from './skill-plan.mjs';
 import {idleActor, skill} from './preview.mjs';
 
 const role = 'paladin';
@@ -35,13 +35,12 @@ function buildTracks({clips, evidence}, pose) {
           ...(charged && {element:elements.get(variant)})});
       }
     } else if (branch === 'hit') {
-      // A stab can land 700 ms after a swing, before the 800 ms holy impact ends.
+      // A stab after a swing can land before the previous holy impact ends.
       const slots = owner === P.blow && elements.get(variant) === P.holy ? PALADIN_NUMBERS : paladinLimits[owner];
       tracks.push({...base, id:'hit' + owner, variant:Number(variant), slots});
     } else if (branch === 'mob') {
       const level = evidence.skills[owner].level;
-      // The sixth cast can stun before the first expires if the original swing
-      // (450 ms wind-up) is followed five actions later by a stab (350 ms).
+      // Account for the shorter wind-up when a stab follows a swing.
       const swing = pose('swingO1'), stab = pose('stabO1');
       const leadDifference = stab.frames.at(-1).durationMs - swing.frames.at(-1).durationMs;
       const slots = level.mobCount * Math.ceil((level.time * 1000 + leadDifference) / actionDuration(swing));
@@ -61,7 +60,7 @@ function attacks(evidence, tracks, pose) {
   function poses(trail) {
     return Object.entries(trail).map(([action, {lt,rb}]) => {
       const clip = pose(action);
-      assert.equal(actionDuration(clip), 800);
+      assert.equal(actionDuration(clip), actionDuration(pose('swingO1')));
       return {action, area:{lt,rb}, atMs:actionDuration(clip) - clip.frames.at(-1).durationMs};
     });
   }
@@ -105,6 +104,10 @@ export async function buildPaladin({root, parserRoot, player, wzRoot}) {
   for (const page of Object.values(avatar.data.sprites.pages)) page.resource.key = role + '/' + page.resource.key;
   for (const entry of resources) if (entry.namespace === 'resource.Avatar') entry.key = role + '/' + entry.key;
   const pose = action => avatar.children.find(n => n.attrs.name === action).data.clip;
+  // Elemental charges share the same five mace actions. Scale each just once.
+  for (const action of [...Object.keys(evidence.skills[P.strong].data.trail), blast.action]) {
+    applyWeaponSpeed(pose(action), evidence.speed);
+  }
   const tracks = buildTracks(assets, pose);
   const definitions = attacks(evidence, tracks, pose);
   const skills = {};

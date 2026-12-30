@@ -64,6 +64,8 @@ export function registerPaladin({content,records,field,viewport,signal}) {
         const start = press(state,key);
         const shot = start.activeCast.paladin;
         assert.equal(shot.id,id);
+        assert.equal(start.activeCast.body.durationMs,id===P.blast ? 734 : 699);
+        assert.equal(shot.atMs,id===P.blast ? 471 : shot.action.startsWith('stab') ? 306 : 393);
         assert.equal(shot.element,element);
         const tracks = visible(start).filter(t=>t.branch==='effect' && t.id===id);
         assert.equal(tracks.length,1);
@@ -188,8 +190,12 @@ export function registerPaladin({content,records,field,viewport,signal}) {
     for (let i=0;i<4;i++) step(8,['leftBumper']);
     const repeat = step(8,['leftBumper']);
     assert.equal(repeat.skills.serial,first.skills.serial+1);
-    for (let i=0;i<4;i++) step(8,['leftBumper']);
-    step(7,['leftBumper']);
+    // Press North on the first free tick, before holding LB starts a third swing.
+    const {body,elapsedMs} = repeat.skills.activeCast;
+    const remaining = Math.ceil((body.durationMs - elapsedMs) / 20);
+    for (let i=0;i<remaining;i+=8) step(Math.min(8,remaining-i),['leftBumper']);
+    assert.equal(host.state.skills.activeCast,null);
+    assert.equal(host.state.skills.serial,repeat.skills.serial);
     const start = step(1,['north','leftBumper'],['north']);
     assert.equal(start.skills.enchant,P.fire);
     assert.equal(start.repeatButton,null);

@@ -45,7 +45,7 @@ def pack_effects(out, images, role="dawn-warrior"):
 
 
 def extract(out):
-    parts = {**load(PRESETS / "warrior-outfit.json"), "weapon": 1402036}
+    parts = load(PRESETS / "dawn-warrior.json")
     hashes, skills, images = {}, {}, {}
     with ExitStack() as stack:
         books = fixed_source(stack, "Skill", hashes)
@@ -53,7 +53,7 @@ def extract(out):
         sound = fixed_source(stack, "Sound", hashes)
         sounds = sound["Skill.img"].parse()
         looks = fixed_source(stack, "Character", hashes)
-        info = properties(looks["Weapon/01402036.img"].parse().get("info"))
+        info = properties(looks[f"Weapon/{parts['weapon']:08d}.img"].parse().get("info"))
         require((info["attack"], info["attackSpeed"], info["afterImage"], info["sfx"]) ==
                 (5, 6, "swordTL", "swordL"), "unexpected two-handed sword")
         after = looks["Afterimage/swordTL.img"].parse().get("0")
@@ -85,7 +85,7 @@ def extract(out):
                                useSound=voices.get("Use"), hitSound=voices.get("Hit"))
         pack_effects(out, images)
         actions = [*SWORD, *(s["action"] for s in skills.values() if s["action"])]
-        frames = body_frames(looks["00002000.img"].parse(), actions)
+        frames = body_frames(looks[f"{parts['body']:08d}.img"].parse(), actions, aliases=looks["00002000.img"].parse())
         with redirect_stdout(sys.stderr):
             extract_avatar(source.WZ, out, frames, parts)
         return dict(body=parts["body"], weaponId=parts["weapon"], skills=skills, images=images,

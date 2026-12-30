@@ -63,16 +63,15 @@
   {
     "id": "bishop",
     "parts": {
-      "head": 12000,
-      "body": 2000,
-      "hair": 31990,
-      "face": 21001,
-      "weapon": 1372034,
-      "cap": 1002032,
-      "cape": 1102039,
-      "longcoat": 1051864,
-      "shoes": 1072186,
-      "eyeAcc": 1022014
+      "head": 12003,
+      "body": 2003,
+      "hair": 34697,
+      "face": 21031,
+      "weapon": 1702155,
+      "cap": 1002753,
+      "longcoat": 1052275,
+      "shoes": 1072189,
+      "eyeAcc": 1022079
     },
     "attack": "2301005",
     "secondary": "2301002",

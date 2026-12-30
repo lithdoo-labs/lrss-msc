@@ -30,6 +30,7 @@ function tick(state,ms,pool=targets,evaluate=()=>2222) {
     {receivers:pool,evaluate});
   return {state,requests};
 }
+const finishCast = (state,...args) => tick(state,state.activeCast.body.durationMs,...args);
 
 export function registerHero({content,records,field,viewport,signal}) {
   const settings = {loadout:'hero'};
@@ -74,15 +75,15 @@ export function registerHero({content,records,field,viewport,signal}) {
       assert.equal(attack.activeCast.hero.proc,false);
       assert.equal(attack.activeCast.hero.finish,1);
       assert.deepEqual(visible(attack).filter(t=>t.finish).map(t=>t.finish),[1]);
-      assert.equal(tick(attack,800,[]).state.combo.orbs,0);
-      assert.equal(tick(attack,800,targets,()=>0).state.combo.orbs,0);
-      const {state,requests:[result]} = tick(attack,800);
+      assert.equal(finishCast(attack,[]).state.combo.orbs,0);
+      assert.equal(finishCast(attack,targets,()=>0).state.combo.orbs,0);
+      const {state,requests:[result]} = finishCast(attack);
       assert.ok([1,2].includes(state.combo.orbs));
       assert.deepEqual(result.targets.map(t=>t.damage),Array.from({length:count},()=>[2222]));
       const full = {...state,combo:{...state.combo,orbs:10}};
       const next = press(full,key);
       assert.equal(next.activeCast.hero.finish,10);
-      assert.equal(tick(next,800).state.combo.orbs,10);
+      assert.equal(finishCast(next).state.combo.orbs,10);
       assert.equal(press(full,'north').combo,null);
     }
   });
@@ -112,32 +113,36 @@ export function registerHero({content,records,field,viewport,signal}) {
     }
   });
 
-  test('Hero Final Attack is a single extra 700ms physical swing, anchored to positive surviving generations',async()=>{
+  test('Hero Final Attack follows the equipped axe speed and stays anchored to positive surviving generations',async()=>{
     const {press,visible,set} = await fixture();
     for (const key of ['leftBumper','rightBumper']) {
       const swings=Array.from({length:24},(_,serial)=>press({...initialSkills(),serial,finalAttack:true},key));
       const start=swings.find(s=>s.activeCast.hero.proc);
-      assert.equal(tick(swings.find(s=>!s.activeCast.hero.proc),800).state.activeCast,null);
-      assert.equal(tick(start,800,targets,()=>0).state.activeCast,null);
-      assert.equal(tick(dispelPlayer(start,set.definitions),800).state.activeCast,null);
-      const first = tick(start,800);
+      for (const {activeCast:{hero,body}} of swings) {
+        assert.equal(body.durationMs,hero.action.startsWith('stab') ? 849 : 848);
+        assert.equal(hero.atMs,hero.action.startsWith('stab') ? 371 : 477);
+      }
+      assert.equal(finishCast(swings.find(s=>!s.activeCast.hero.proc)).state.activeCast,null);
+      assert.equal(finishCast(start,targets,()=>0).state.activeCast,null);
+      assert.equal(finishCast(dispelPlayer(start,set.definitions)).state.activeCast,null);
+      const first = finishCast(start);
       assert.equal(first.requests.length,1);
       const extra = first.state.activeCast;
       assert.equal(extra.hero.id,H.final);
       assert.equal(extra.hero.proc,false);
       assert.equal(extra.hero.serial,start.serial);
-      assert.equal(extra.hero.durationMs,700);
+      assert.equal(extra.hero.durationMs,742);
       assert.equal(extra.hero.action,start.activeCast.hero.action.startsWith('stab')?'stabOF':'swingTF');
       assert.ok(!visible(first.state).some(t=>t.id===H.final && t.branch==='effect'));
-      const second = tick(first.state,700,targets,()=>1234);
+      const second = finishCast(first.state,targets,()=>1234);
       assert.equal(second.requests.length,1);
       assert.equal(second.state.activeCast,null);
       const [result] = second.requests;
       assert.equal(result.id,H.final);
       assert.deepEqual(result.targets.map(t=>t.damage),first.requests[0].targets.map(()=>[1234]));
-      assert.ok(tick(first.state,700,targets,()=>0).requests[0].targets.every(t=>!t.hit));
+      assert.ok(finishCast(first.state,targets,()=>0).requests[0].targets.every(t=>!t.hit));
       const changed = targets.map((t,i)=>i===0 ? {...t,spawnedAt:2} : i===1 ? {...t,alive:false} : t);
-      assert.deepEqual(tick(first.state,700,changed).requests[0].targets.map(t=>t.key),
+      assert.deepEqual(finishCast(first.state,changed).requests[0].targets.map(t=>t.key),
         first.requests[0].targets.slice(2).map(t=>t.key));
     }
   });
@@ -158,7 +163,7 @@ export function registerHero({content,records,field,viewport,signal}) {
     const active=tick(press(initialSkills(),'north'),900).state;
     const hit = (key,pool=targets) => {
       const shot = press(active,key,pool);
-      const [request] = tick(shot,800,pool).requests;
+      const [request] = finishCast(shot,pool).requests;
       return settle(state,{...request,epoch:arena.sceneEpoch},arena);
     };
     const result = hit('leftBumper');
@@ -284,7 +289,7 @@ export function registerHero({content,records,field,viewport,signal}) {
     const attack=step(1,['right'],['leftBumper'],combat);
     assert.equal(attack.skills.activeCast.hero.id,H.coma);
     assert.equal(attack.skills.activeCast.facing,'right');
-    for (let i=0;i<5;i++) step(8,[],[],combat);
+    for (let i=0;i<6;i++) step(8,[],[],combat);
     const prior=host.state;
     assert.ok(prior.skills.combo.orbs>0);
     assert.throws(()=>host.publish({viewport,ticks:1,presses:['east']},()=>{throw Error('reject');}),/reject/);

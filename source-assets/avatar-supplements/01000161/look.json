@@ -1,0 +1,1845 @@
+{
+  "alert": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "backDefault": {
+    "backCap": {
+      "map": {
+        "brow": [
+          0,
+          0
+        ]
+      },
+      "origin": [
+        14,
+        16
+      ],
+      "z": "backCap",
+      "resource": "sprites/backDefault/backCap",
+      "width": 37,
+      "height": 31
+    }
+  },
+  "default": {
+    "cap": {
+      "map": {
+        "brow": [
+          0,
+          0
+        ]
+      },
+      "origin": [
+        21,
+        17
+      ],
+      "z": "cap",
+      "resource": "sprites/default/cap",
+      "width": 50,
+      "height": 28
+    }
+  },
+  "fly": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "heal": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "info": {
+    "cash": 1,
+    "icon": {
+      "origin": [
+        0,
+        27
+      ],
+      "z": 0,
+      "resource": "sprites/info/icon",
+      "width": 33,
+      "height": 27
+    },
+    "iconRaw": {
+      "origin": [
+        0,
+        27
+      ],
+      "z": 0,
+      "resource": "sprites/info/iconRaw",
+      "width": 33,
+      "height": 19
+    },
+    "islot": "Cp",
+    "reqDEX": 0,
+    "reqINT": 0,
+    "reqJob": 0,
+    "reqLUK": 0,
+    "reqLevel": 0,
+    "reqSTR": 0,
+    "vslot": "CpH1H5"
+  },
+  "jump": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "ladder": {
+    "0": {
+      "backCap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          16
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/backCap",
+        "width": 37,
+        "height": 31
+      }
+    },
+    "1": {
+      "backCap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          16
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/backCap",
+        "width": 37,
+        "height": 31
+      }
+    }
+  },
+  "prone": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "proneStab": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "rope": {
+    "0": {
+      "backCap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          16
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/backCap",
+        "width": 37,
+        "height": 31
+      }
+    },
+    "1": {
+      "backCap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          16
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/backCap",
+        "width": 37,
+        "height": 31
+      }
+    }
+  },
+  "shoot1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "shoot2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "3": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "4": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "shootF": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "sit": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stabO1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stabO2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stabOF": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stabT1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stabT2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stabTF": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "3": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stand1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "stand2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingO1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingO2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingO3": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingOF": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "backCap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          16
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/backCap",
+        "width": 37,
+        "height": 31
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "3": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingP1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingP2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingPF": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "3": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingT1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingT2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingT3": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "swingTF": {
+    "0": {
+      "backCap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          14,
+          16
+        ],
+        "z": "backCap",
+        "resource": "sprites/backDefault/backCap",
+        "width": 37,
+        "height": 31
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "3": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "walk1": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "3": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  },
+  "walk2": {
+    "0": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "1": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "2": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    },
+    "3": {
+      "cap": {
+        "map": {
+          "brow": [
+            0,
+            0
+          ]
+        },
+        "origin": [
+          21,
+          17
+        ],
+        "z": "cap",
+        "resource": "sprites/default/cap",
+        "width": 50,
+        "height": 28
+      }
+    }
+  }
+}

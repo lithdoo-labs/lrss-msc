@@ -6,10 +6,14 @@ export function versionSkillSet(id, set) {
   return {...set, version: 1, id, revision: 'sha256:' + sha256(Buffer.from(JSON.stringify(set)))};
 }
 
+export function applyWeaponSpeed(clip, attackSpeed) {
+  const speed = Math.max(2, Math.min(10, attackSpeed));
+  for (const frame of clip.frames) frame.durationMs = Math.trunc(frame.durationMs * (speed + 10) / 16);
+}
+
 export function compileSkills(assets, rank) {
   const {clips, evidence} = assets;
   const avatar = structuredClone(assets.avatar);
-  const speed = Math.max(2, Math.min(10, evidence.weapon.attackSpeed));
   const set = {sounds: assets.sounds, buttons: {}, definitions: {}, tracks: []};
   const effects = [];
   for (const [id, {button, data}] of Object.entries(evidence.skills)) {
@@ -22,7 +26,7 @@ export function compileSkills(assets, rank) {
     const preMs = rows.some(row => row.action)
       ? rows.reduce((sum, row) => sum + Math.max(0, -row.delay), 0)
       : sourceMs - clip.frames.at(-1).durationMs;
-    for (const frame of clip.frames) frame.durationMs = Math.trunc(frame.durationMs * (speed + 10) / 16);
+    applyWeaponSpeed(clip, evidence.weapon.attackSpeed);
     const durationMs = actionDuration(clip);
     const atMs = Math.trunc(durationMs * preMs / sourceMs);
     const afterimage = data.afterimage?.[evidence.weapon.afterImage]?.[action];

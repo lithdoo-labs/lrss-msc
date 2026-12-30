@@ -10,7 +10,8 @@ import UnityPy
 
 ROOT = Path(__file__).resolve().parent
 ITEMS = {"01051864": "Longcoat", "01004829": "Cap", "00064070": "Hair",
-         "01472297": "Weapon", "01102088": "Cape"}
+         "01472297": "Weapon", "01102088": "Cape", "01000161": "Cap",
+         "01053257": "Longcoat"}
 JSON_BUNDLE = "json_c32a59ee3c932de5a701d0a99da05c7d.bundle"
 SHEET_BUNDLE = "spritesheet_20e010fab3671bb1376e25716a42edd6.bundle"
 

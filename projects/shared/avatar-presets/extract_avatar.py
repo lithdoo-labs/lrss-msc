@@ -13,12 +13,14 @@ CONFIG = Path(__file__).resolve().parent / "dragon-knight/initial-avatar.json"
 FOLDERS = {
     "head": "", "body": "", "hair": "Hair/", "face": "Face/",
     "weapon": "Weapon/", "cap": "Cap/", "cape": "Cape/", "coat": "Coat/", "glove": "Glove/",
-    "longcoat": "Longcoat/", "shield": "Shield/",
+    "longcoat": "Longcoat/", "shield": "Shield/", "ring": "Ring/",
     "pants": "Pants/", "shoes": "Shoes/", "faceAcc": "Accessory/", "eyeAcc": "Accessory/", "earAcc": "Accessory/",
 }
 
 
 SUPPLEMENTS = Path(__file__).resolve().parents[3] / "source-assets/avatar-supplements"
+# String.wz identifies these as transparent. The cape uses an anomalous Cp slot.
+TRANSPARENT = {("cape", 1102039): "Cp", ("eyeAcc", 1022079): "Ay", ("earAcc", 1032024): "Ae"}
 
 
 def check_links(value, path):
@@ -92,6 +94,7 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
     avatar.write_metadata(dest)
     source = cms.open_package(wz, "Character.wz")
     looks, transparent = {}, {}
+    name_tag = None
     try:
         images = dict(source.root.walk_images())
         for kind, item in parts.items():
@@ -104,15 +107,21 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
                 data = avatar.load_json(avatar.SOURCE / "[struct]Look" / (stem + ".json"))
             else:
                 data = supplement(store, kind, stem)
-            if kind == "coat" and item in (1042080, 1042082):
+            if kind == "ring":
+                # Name-tag rings style a nameplate, not the animated body.
+                info = data["info"]
+                require(set(data) == {"info"} and info["islot"] == info["vslot"] == "Ri"
+                        and type(info.get("nameTag")) is int, f"unsupported ring {stem}")
+                name_tag = {"ring": item, "style": info["nameTag"]}
+                continue
+            if kind == "coat" and item in (1042080, 1042082, 1042125):
                 # These CMS079 Coat records claim the pants slot despite having only shirt layers.
                 info = data["info"]
                 require(info["islot"] == info["vslot"] == "MaPn", f"unexpected coat slots for {stem}")
                 data = {**data, "info": {**info, "islot": "Ma", "vslot": "Ma"}}
-            if kind == "cape" and item == 1102039:
-                # String.wz/Eqp.img/Eqp/Cape/1102039 is the transparent cape.
-                # Character.wz declares only icon metadata, with an anomalous Cp slot.
-                require(set(data) == {"info"} and data["info"]["islot"] == "Cp", "unexpected cape frames")
+            if (kind, item) in TRANSPARENT:
+                require(set(data) == {"info"} and data["info"]["islot"] == TRANSPARENT[kind, item],
+                        f"unexpected transparent item {stem}")
                 transparent[kind] = item
                 continue
             if kind == "weapon" and item == 1702004:
@@ -121,7 +130,14 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
                 require({"stand1", "walk1"} <= data["37"].keys() and
                         not {"stand2", "walk2"} & data["37"].keys(), "ambiguous mage weapon stance")
                 data = {"info": {**data["info"], "stand": 1, "walk": 1}, **data["37"]}
-            if kind == "weapon" and item == 1462050 and "dash" in additional_actions:
+            if kind == "weapon" and item in (1702155, 1702014):
+                # Cash weapons group their poses by the underlying weapon class.
+                group, stance = ("37", 1) if item == 1702155 else ("46", 2)
+                poses = data[group]
+                require(data["info"]["cash"] == 1 and {f"stand{stance}", f"walk{stance}"} <= poses.keys(),
+                        f"unexpected weapon cover {stem}")
+                data = {"info": {**data["info"], "stand": stance, "walk": stance}, **poses}
+            if kind == "weapon" and item in (1462050, 1702014) and "dash" in additional_actions:
                 # Piercing Arrow's dash aliases walk1/0. The crossbow only has walk2.
                 require("walk1" not in data and "0" in data["walk2"], "unexpected crossbow stance")
                 data = {**data, "walk1": {"0": data["walk2"]["0"]}}
@@ -159,5 +175,7 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
     result = dict(parts=parts, keys=keys, hashes=hashes)
     if transparent:
         result["transparent"] = transparent
+    if name_tag:
+        result["nameTag"] = name_tag
     (out / "avatar.json").write_text(json.dumps(result), encoding="utf8")
     return weapon

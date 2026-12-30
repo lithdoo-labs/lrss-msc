@@ -249,7 +249,8 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   const hero = skill.hero && heroCast(skill.hero,state,serial);
   if ((skill.dawn && !dawn) || (skill.paladin && !paladin) || (skill.hero && !hero)) return state;
   const pose = dawn ?? paladin ?? hero;
-  if (pose) skill = {...skill,action:pose.action,area:pose.area,nodes:[{...skill.nodes[0],atMs:pose.atMs}]};
+  if (pose) skill = {...skill,action:pose.action,area:pose.area,nodes:[{...skill.nodes[0],atMs:pose.atMs}],
+    ...(pose.durationMs && {body:{...skill.body,durationMs:pose.durationMs}})};
   const {prepare} = skill.body;
   const activeCast = {skill, elapsedMs: 0, body: skill.body, facing, nodeIndex: 0};
   if (dawn) activeCast.dawn = dawn;

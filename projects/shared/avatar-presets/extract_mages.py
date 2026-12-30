@@ -35,12 +35,13 @@ def extract(root):
         sounds = fixed_source(stack, "Sound", hashes)["Skill.img"].parse()
         names = fixed_source(stack, "String", hashes)["Skill.img"].parse()
         effect = fixed_source(stack, "Effect", hashes)["BasicEff.img"].parse().get("Teleport")
-        body = looks["00002000.img"].parse()
+        aliases = looks["00002000.img"].parse()
         codec = cms.Codec(None, ["Sound"])
         for spec in load(PRESETS / "mages.json"):
             role = spec["id"]
             dest = root / role if root else None
             parts = spec["parts"]
+            body = looks[f"{parts['body']:08d}.img"].parse()
             images, skills, poses = {}, {}, {}
             keys = [spec[slot] for slot in ("attack", "secondary", "zone", "summon", "teleport") if slot in spec]
             for key in keys + list(spec.get("summonBindings", {}).values()):
@@ -53,11 +54,11 @@ def extract(root):
                 level = tree(levels[-1])
                 action = node.get("action")
                 actions = list(properties(action).values()) if action else []
-                frames = body_frames(body, actions)
+                frames = body_frames(body, actions, aliases=aliases)
                 if key == "2111002":
                     prepare = properties(node.get("prepare")).get("action")
                     require(prepare == "alert5" and actions == ["magic3"], "Explosion phase actions")
-                    frames.update(body_frames(body, [prepare]))
+                    frames.update(body_frames(body, [prepare], aliases=aliases))
                     for alias, base in ((prepare, "alert"), (actions[0], "stand1")):
                         require(frames[alias] == [
                             {"action": base, "frame": i, "delay": delay}

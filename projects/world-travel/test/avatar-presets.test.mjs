@@ -88,6 +88,40 @@ test('Travel presets extend the verified payload without replacing its native ou
   assert.throws(() => travelPresetEntries(conflict, {presets, preview, resources}), /Preset conflict/);
 });
 
+test('Travel installs the selected outfits and keeps non-drawing accessories out of the sprite pages', () => {
+  const outfits = {
+    'bishop':{head:12003, body:2003, hair:34697, face:21031, weapon:1702155,
+      cap:1002753, longcoat:1052275, shoes:1072189, eyeAcc:1022079},
+    'hero':{head:12003, body:2003, hair:37050, face:21142, weapon:1412005,
+      cap:1003233, cape:1102186, glove:1082249, longcoat:1051139, shoes:1072329, faceAcc:1012083, eyeAcc:1022044},
+    'paladin':{head:12003, body:2003, hair:31680, face:21342, weapon:1322012,
+      cap:1002747, coat:1042030, pants:1060187, shield:1092002, shoes:1072235},
+    'archer':{head:12003, body:2003, hair:38650, face:21042, weapon:1452015,
+      cap:1002597, coat:1041112, pants:1061067, shoes:1072258},
+    'captain':{head:12000, body:2000, hair:30873, face:20014, weapon:1492018,
+      longcoat:1050133, shoes:1072200, eyeAcc:1022019},
+    'marksman':{head:12000, body:2000, hair:35506, face:20005, weapon:1702014,
+      cap:1000161, coat:1042125, glove:1082249, pants:1062094, shoes:1072407, faceAcc:1012083, eyeAcc:1022044, earAcc:1032024, ring:1112116},
+    'dawn-warrior':{head:12010, body:2010, hair:34455, face:21542, weapon:1402012,
+      cap:1002970, longcoat:1053257, shoes:1072258, faceAcc:1012083},
+  };
+  assert.deepEqual(installedPreview.bishop.transparent, {eyeAcc:1022079});
+  assert.deepEqual(installedPreview.marksman.transparent, {earAcc:1032024});
+  assert.deepEqual(installedPreview.marksman.nameTag, {ring:1112116, style:17});
+  assert.deepEqual(playable.marksman.nameTag, installedPreview.marksman.nameTag);
+  for (const [id, parts] of Object.entries(outfits)) {
+    const menu = installedPreview[id];
+    assert.deepEqual(menu.parts, parts, id);
+    assert.deepEqual(preview[id].parts, parts, id);
+    const visible = Object.entries(parts).filter(([slot]) => slot !== 'ring' && !menu.transparent?.[slot]);
+    const pages = Object.values(playable[id].avatar.data.sprites.pages).map(p => p.resource.key);
+    assert.equal(pages.length, visible.length, id);
+    for (const [slot, item] of visible) {
+      assert.ok(pages.some(p => p.includes('/' + slot + '/' + String(item).padStart(8, '0') + '/')), id + '/' + slot);
+    }
+  }
+});
+
 test('Travel panel and subsystem build independently and preview all fourteen outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
@@ -225,7 +259,7 @@ test('Travel resolves the same gun and grenade rules against Orbis and Aqua Road
 test('Travel keeps the ship and the shared grenade while switching guns, including underwater',async () => {
   const {plan} = (await installedRoles()).captain;
   assert.deepEqual(installedPreview.captain,preview.captain);
-  assert.equal(preview.captain.parts.weapon,1492010);
+  assert.equal(preview.captain.parts.weapon,1492018);
   const state=createPresentationState(1);
   const context={plan,facing:'right',locomotion:'stand'};
   const request=(button,extra)=>admitSkill(state,{button,...context,...extra});
@@ -340,7 +374,7 @@ test('Travel installs the same level 30 bow skills and all three Hurricane phase
   const {plan}=(await installedRoles()).archer;
   const menu = installedPreview.archer;
   assert.deepEqual(menu,preview.archer);
-  assert.equal(menu.parts.weapon,1452057);
+  assert.equal(menu.parts.weapon,1452015);
   assert.deepEqual(plan.forms.normal.bindings,{leftBumper:'3111004',rightBumper:'3111006',north:'3121003',east:'3121004'});
   for (const id of Object.values(plan.forms.normal.bindings)) {
     assert.equal(menu.skills[id].level,30);
@@ -403,7 +437,7 @@ test('installed Strafe and Hurricane keep overlapping hits on one receiver indep
 test('Travel keeps the crossbow bindings stable and prepares each attack and summon variant',async () => {
   const {plan}=(await installedRoles()).marksman;
   assert.deepEqual(installedPreview.marksman,preview.marksman);
-  assert.equal(preview.marksman.parts.weapon,1462050);
+  assert.equal(preview.marksman.parts.weapon,1702014);
   const ids=['3211004','3211003','3221005','3221001'];
   assert.deepEqual(plan.forms.normal.bindings,{leftBumper:ids[0],rightBumper:ids[1],north:ids[2],east:ids[3]});
   assert.ok(!plan.summonBindings);
@@ -580,7 +614,7 @@ test('Travel switches all three sword buttons at zero, then spends one full Driv
   const {plan}=(await installedRoles())['dawn-warrior'];
   const menu=installedPreview['dawn-warrior'];
   assert.deepEqual(menu,preview['dawn-warrior']);
-  assert.equal(menu.parts.weapon,1402036);
+  assert.equal(menu.parts.weapon,1402012);
   assert.equal(menu.skills['1111008'].name,'虎咆哮');
   assert.equal(menu.skills['11110005'].name,'进阶斗气');
   assert.deepEqual(plan.attacks['1111008'].stun,{chance:95,durationMs:10000});
@@ -629,7 +663,7 @@ test('Travel cycles permanent blunt charges, keeps Magnet on East and only carri
   const {plan}=(await installedRoles()).paladin;
   const menu=installedPreview.paladin;
   assert.deepEqual(menu,preview.paladin);
-  assert.deepEqual([menu.parts.weapon,menu.parts.shield],[1322052,1092028]);
+  assert.deepEqual([menu.parts.weapon,menu.parts.shield],[1322012,1092002]);
   assert.deepEqual(plan.attacks['1211002'].stun,{chance:90,durationMs:4000});
   let body=createBodyActionState(1);
   const press=(button,opts={})=>admitSkill(body,{plan,button,locomotion:'stand',facing:'right',...opts});
