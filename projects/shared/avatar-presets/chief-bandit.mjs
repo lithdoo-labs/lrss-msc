@@ -58,7 +58,7 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
   }
   const definitions = {}, skills = {};
   let darkSight, pickpocket, flashJump, shadowPartner;
-  assert.equal(evidence.speed,4);
+  assert.equal(evidence.speed,ranged ? 3 : 4);
   const melee = ranged && Object.entries(evidence.area).map(([action,{lt,rb}]) => ({
     action,lt,rb,...clawTiming(action),
   }));
@@ -123,7 +123,7 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
         top:-64,bottom:9,mode:single?'single':'pierce', actions,
         ...(single ? {melee} : {hitStart:Math.abs(area.rb[0]), melee:melee.filter(pose=>pose.action==='proneStab')})};
       const max = level.mobCount ?? 1;
-      assert.deepEqual([range,throwing.count,max,durationMs,atMs],single?[400,3,1,699,393]:[400,1,6,734,629]);
+      assert.deepEqual([range,throwing.count,max,durationMs,atMs],single?[400,3,1,648,364]:[400,1,6,681,583]);
       definitions[key] = {version:1,revision:'cms079-r1-'+key+'-'+rank,id:key,rank,action,area,throwing,
         level:{...level,mobCount:max},body:{durationMs},effectEndMs,nodes:[{atMs,operation:'release'}]};
       continue;

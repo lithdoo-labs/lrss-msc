@@ -1,0 +1,2859 @@
+{
+  "alert": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            -1
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            2,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/alert/0/capeArm",
+        "width": 16,
+        "height": 10
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            2,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/alert/1/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            2,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/alert/2/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    }
+  },
+  "fly": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/jump/0/capeArm",
+        "width": 14,
+        "height": 12
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/jump/0/capeArm",
+        "width": 14,
+        "height": 12
+      }
+    }
+  },
+  "heal": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            2,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/alert/1/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO2/1/cape",
+        "width": 15,
+        "height": 14
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -9,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO2/0/cape",
+        "width": 15,
+        "height": 14
+      }
+    }
+  },
+  "info": {
+    "cash": 1,
+    "icon": {
+      "origin": [
+        1,
+        28
+      ],
+      "resource": "sprites/info/icon",
+      "width": 34,
+      "height": 28
+    },
+    "iconRaw": {
+      "origin": [
+        1,
+        28
+      ],
+      "resource": "sprites/info/iconRaw",
+      "width": 34,
+      "height": 26
+    },
+    "islot": "Sr",
+    "reqJob": 0,
+    "reqLevel": 0,
+    "vslot": "Sr"
+  },
+  "jump": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/jump/0/capeArm",
+        "width": 14,
+        "height": 12
+      }
+    }
+  },
+  "ladder": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            -1
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "backCape",
+        "resource": "sprites/ladder/0/cape",
+        "width": 20,
+        "height": 14
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            -1
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "backCape",
+        "resource": "sprites/swingTF/0/cape",
+        "width": 20,
+        "height": 14
+      }
+    }
+  },
+  "prone": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            13,
+            12
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "cape",
+        "resource": "sprites/proneStab/1/cape",
+        "width": 36,
+        "height": 24
+      }
+    }
+  },
+  "proneStab": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            13,
+            12
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "cape",
+        "resource": "sprites/proneStab/1/cape",
+        "width": 36,
+        "height": 24
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            12,
+            12
+          ]
+        },
+        "origin": [
+          12,
+          9
+        ],
+        "z": "cape",
+        "resource": "sprites/proneStab/1/cape",
+        "width": 36,
+        "height": 24
+      }
+    }
+  },
+  "rope": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            0,
+            -1
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "backCape",
+        "resource": "sprites/rope/0/cape",
+        "width": 21,
+        "height": 14
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "backCape",
+        "resource": "sprites/rope/1/cape",
+        "width": 21,
+        "height": 14
+      }
+    }
+  },
+  "shoot1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot1/0/capeArm",
+        "width": 13,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot1/1/capeArm",
+        "width": 13,
+        "height": 11
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot1/1/capeArm",
+        "width": 13,
+        "height": 11
+      }
+    }
+  },
+  "shoot2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            10
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot2/3/capeArm",
+        "width": 14,
+        "height": 13
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot2/1/capeArm",
+        "width": 13,
+        "height": 9
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot2/2/capeArm",
+        "width": 13,
+        "height": 10
+      }
+    },
+    "3": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot2/3/capeArm",
+        "width": 14,
+        "height": 13
+      }
+    },
+    "4": {
+      "cape": {
+        "map": {
+          "navel": [
+            -5,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shoot2/4/capeArm",
+        "width": 14,
+        "height": 12
+      }
+    }
+  },
+  "shootF": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            2,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/shootF/0/cape",
+        "width": 21,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            5,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shootF/0/capeArm",
+        "width": 14,
+        "height": 9
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            3,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/shootF/1/cape",
+        "width": 21,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            7,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shootF/1/capeArm",
+        "width": 7,
+        "height": 11
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            3,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/shootF/1/cape",
+        "width": 21,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            7,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/shootF/1/capeArm",
+        "width": 7,
+        "height": 11
+      }
+    }
+  },
+  "sit": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -5,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -2,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/sit/0/capeArm",
+        "width": 11,
+        "height": 9
+      }
+    }
+  },
+  "stabO1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            0,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabO1/0/cape",
+        "width": 20,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stabO1/0/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/stabO2/1/cape",
+        "width": 21,
+        "height": 13
+      }
+    }
+  },
+  "stabO2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stabO2/0/capeArm",
+        "width": 15,
+        "height": 13
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/stabO2/1/cape",
+        "width": 21,
+        "height": 13
+      }
+    }
+  },
+  "stabOF": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            3,
+            6
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT3/1/cape",
+        "width": 23,
+        "height": 17
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            8,
+            11
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/stabOF/0/capeArm",
+        "width": 14,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            3,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabOF/1/cape",
+        "width": 22,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            8,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/stabOF/1/capeArm",
+        "width": 16,
+        "height": 10
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -5,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingTF/3/cape",
+        "width": 18,
+        "height": 11
+      }
+    }
+  },
+  "stabT1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -2,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabT2/0/cape",
+        "width": 21,
+        "height": 18
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            10
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stabT1/0/capeArm",
+        "width": 16,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabT2/1/cape",
+        "width": 22,
+        "height": 17
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabTF/3/cape",
+        "width": 24,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -5,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/stabT1/2/capeArm",
+        "width": 11,
+        "height": 10
+      }
+    }
+  },
+  "stabT2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            6
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabT2/0/cape",
+        "width": 21,
+        "height": 18
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            12
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/stabT2/0/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            1,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabT2/1/cape",
+        "width": 22,
+        "height": 17
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            9,
+            11
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/stabT2/1/capeArm",
+        "width": 17,
+        "height": 15
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabTF/3/cape",
+        "width": 24,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            5,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/stabT2/2/capeArm",
+        "width": 16,
+        "height": 11
+      }
+    }
+  },
+  "stabTF": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingTF/2/cape",
+        "width": 21,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            10
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingPF/0/capeArm",
+        "width": 16,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingTF/2/cape",
+        "width": 21,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            10
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingPF/1/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            5,
+            10
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/stabTF/2/capeArm",
+        "width": 16,
+        "height": 14
+      }
+    },
+    "3": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stabTF/3/cape",
+        "width": 24,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -5,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/stabTF/3/capeArm",
+        "width": 12,
+        "height": 10
+      }
+    }
+  },
+  "stand1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            3
+          ]
+        },
+        "origin": [
+          10,
+          8
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stand1/0/cape",
+        "width": 21,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -2,
+            6
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stand1/0/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          8
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stand1/1/cape",
+        "width": 23,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stand1/1/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -5,
+            3
+          ]
+        },
+        "origin": [
+          12,
+          8
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stand1/2/cape",
+        "width": 25,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            6
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stand1/2/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    }
+  },
+  "stand2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            3
+          ]
+        },
+        "origin": [
+          10,
+          8
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stand1/0/cape",
+        "width": 21,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -2,
+            6
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stand1/0/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          8
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stand1/1/cape",
+        "width": 23,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stand1/1/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -5,
+            3
+          ]
+        },
+        "origin": [
+          12,
+          8
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/stand1/2/cape",
+        "width": 25,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            6
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/stand1/2/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    }
+  },
+  "swingO1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO3/2/cape",
+        "width": 19,
+        "height": 15
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -8,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO1/1/cape",
+        "width": 17,
+        "height": 15
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -5,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingO1/2/cape",
+        "width": 23,
+        "height": 13
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -3,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/swingO1/2/capeArm",
+        "width": 13,
+        "height": 9
+      }
+    }
+  },
+  "swingO2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -9,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO2/0/cape",
+        "width": 15,
+        "height": 14
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO2/1/cape",
+        "width": 15,
+        "height": 14
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingO2/2/cape",
+        "width": 22,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -5,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/swingO2/2/capeArm",
+        "width": 8,
+        "height": 10
+      }
+    }
+  },
+  "swingO3": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingTF/2/cape",
+        "width": 21,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            5,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/swingO3/0/capeArm",
+        "width": 18,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO3/1/cape",
+        "width": 17,
+        "height": 14
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -8,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingO3/2/cape",
+        "width": 19,
+        "height": 15
+      }
+    }
+  },
+  "swingOF": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            0,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT3/0/cape",
+        "width": 21,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/swingOF/0/capeArm",
+        "width": 14,
+        "height": 13
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingOF/1/cape",
+        "width": 22,
+        "height": 16
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingOF/2/cape",
+        "width": 19,
+        "height": 13
+      }
+    },
+    "3": {
+      "cape": {
+        "map": {
+          "navel": [
+            1,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingOF/3/cape",
+        "width": 23,
+        "height": 17
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            8,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/swingOF/3/capeArm",
+        "width": 18,
+        "height": 12
+      }
+    }
+  },
+  "swingP1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            1
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingP1/0/capeArm",
+        "width": 14,
+        "height": 13
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            6
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT1/1/cape",
+        "width": 18,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            11
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailArmBelowHead",
+        "resource": "sprites/swingP1/1/capeArm",
+        "width": 15,
+        "height": 12
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingTF/3/cape",
+        "width": 18,
+        "height": 11
+      }
+    }
+  },
+  "swingP2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -9,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingP2/0/cape",
+        "width": 16,
+        "height": 14
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT1/1/cape",
+        "width": 18,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -2,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailArmBelowHead",
+        "resource": "sprites/swingP2/1/capeArm",
+        "width": 12,
+        "height": 12
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            0,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT3/1/cape",
+        "width": 23,
+        "height": 17
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailChestTop",
+        "resource": "sprites/swingT2/2/capeArm",
+        "width": 16,
+        "height": 14
+      }
+    }
+  },
+  "swingPF": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingTF/2/cape",
+        "width": 21,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            10
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingPF/0/capeArm",
+        "width": 16,
+        "height": 11
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingTF/2/cape",
+        "width": 21,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            1,
+            10
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingPF/1/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            5,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingPF/2/capeArm",
+        "width": 17,
+        "height": 12
+      }
+    },
+    "3": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingPF/3/cape",
+        "width": 20,
+        "height": 12
+      }
+    }
+  },
+  "swingT1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -5,
+            0
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "gloveWristBelowMailArm",
+        "resource": "sprites/swingT1/0/capeArm",
+        "width": 13,
+        "height": 14
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT1/1/cape",
+        "width": 18,
+        "height": 15
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/swingT1/1/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingTF/3/cape",
+        "width": 18,
+        "height": 11
+      }
+    }
+  },
+  "swingT2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -9,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingT2/0/cape",
+        "width": 18,
+        "height": 16
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT2/1/cape",
+        "width": 17,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailArmBelowHead",
+        "resource": "sprites/swingT2/1/capeArm",
+        "width": 13,
+        "height": 10
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            0,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT3/1/cape",
+        "width": 23,
+        "height": 17
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailArmBelowHead",
+        "resource": "sprites/swingT2/2/capeArm",
+        "width": 16,
+        "height": 14
+      }
+    }
+  },
+  "swingT3": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            0,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT3/0/cape",
+        "width": 21,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            2,
+            9
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailArmBelowHead",
+        "resource": "sprites/swingT3/0/capeArm",
+        "width": 11,
+        "height": 13
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            1,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingT3/1/cape",
+        "width": 23,
+        "height": 17
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            4,
+            6
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "mailArmBelowHead",
+        "resource": "sprites/swingT3/1/capeArm",
+        "width": 12,
+        "height": 9
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingT3/2/cape",
+        "width": 22,
+        "height": 12
+      }
+    }
+  },
+  "swingTF": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -1,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingTF/0/cape",
+        "width": 20,
+        "height": 14
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            5,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingTF/1/cape",
+        "width": 21,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            7,
+            3
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/swingTF/1/capeArm",
+        "width": 16,
+        "height": 6
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -3,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/swingTF/2/cape",
+        "width": 21,
+        "height": 14
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            3,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingTF/2/capeArm",
+        "width": 17,
+        "height": 9
+      }
+    },
+    "3": {
+      "cape": {
+        "map": {
+          "navel": [
+            -4,
+            5
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeOverHead",
+        "resource": "sprites/swingTF/3/cape",
+        "width": 18,
+        "height": 11
+      }
+    }
+  },
+  "walk1": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/2/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/1/cape",
+        "width": 20,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/1/capeArm",
+        "width": 13,
+        "height": 10
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/2/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "3": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/3/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    }
+  },
+  "walk2": {
+    "0": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/2/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "1": {
+      "cape": {
+        "map": {
+          "navel": [
+            -7,
+            2
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/1/cape",
+        "width": 20,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            -1,
+            7
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/1/capeArm",
+        "width": 13,
+        "height": 10
+      }
+    },
+    "2": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            3
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/2/capeArm",
+        "width": 16,
+        "height": 12
+      }
+    },
+    "3": {
+      "cape": {
+        "map": {
+          "navel": [
+            -6,
+            4
+          ]
+        },
+        "origin": [
+          11,
+          9
+        ],
+        "z": "capeBelowBody",
+        "resource": "sprites/walk1/3/cape",
+        "width": 22,
+        "height": 16
+      },
+      "capeArm": {
+        "map": {
+          "navel": [
+            0,
+            8
+          ]
+        },
+        "origin": [
+          4,
+          3
+        ],
+        "z": "cape",
+        "resource": "sprites/walk1/3/capeArm",
+        "width": 15,
+        "height": 11
+      }
+    }
+  }
+}

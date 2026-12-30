@@ -6,7 +6,9 @@
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | [01051864](01051864/look.json) | 冰雷巫师 | 套服 | 勘探队套裙 | 33 | 188 | 161 |
 | [01004829](01004829/look.json) | 炎术士 | 帽子 | 红贝雷帽 | 35 | 99 | 3 |
-| [00064070](00064070/look.json) | 龙骑士 | 发型 | — | 35 | 1364 | 7 |
+| [00064070](00064070/look.json) | 龙骑士、隐士 | 发型 | — | 35 | 1364 | 7 |
+| [01472297](01472297/look.json) | 隐士 | 拳套 | — | 15 | 37 | 13 |
+| [01102088](01102088/look.json) | 隐士 | 披风 | — | 33 | 163 | 90 |
 
 套服和帽子的名称来自[冒险岛小册子纸娃娃 4.0](https://mxd.dvg.cn/zhiwawa_v4/) 的「MXDC-怀旧服」装备搜索结果。动作、位置和像素均取自用户提供的怀旧服导出文件。动作目录数不含 info，帽子和发型包括 default、backDefault。
 
@@ -16,7 +18,7 @@
 
 ## 重新导入
 
-在仓库根目录执行 `python source-assets/avatar-supplements/import_parts.py <导出目录>`。已验证 UnityPy 1.25.4 和 Pillow 13.0.0。脚本只从指定的两个 bundle 读取以下记录，其中部件路径为 `Longcoat/01051864`、`Cap/01004829` 和 `Hair/00064070`。
+在仓库根目录执行 `python source-assets/avatar-supplements/import_parts.py <导出目录>`。已验证 UnityPy 1.25.4 和 Pillow 13.0.0。脚本只从指定的两个 bundle 读取以下记录，其中部件路径为 `Longcoat/01051864`、`Cap/01004829`、`Hair/00064070`、`Weapon/01472297` 和 `Cape/01102088`。
 
 - `Assets/WzAssets/Json/Character/<部件路径>.wzjson` 提供 WZJS v6 动作树。
 - `Assets/WzAssets/SpriteSheet/CN/Character/<部件路径>.asset` 和同名 `_0.png` 提供索引和纹理。

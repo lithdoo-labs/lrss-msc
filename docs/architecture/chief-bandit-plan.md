@@ -40,7 +40,9 @@ World Travel（WT）和 Boss Battle（BB）已共用侠盗预设。在自由市�
 
 按 20 ms 模拟步，611 ms 释放点在约 620 ms 结算，超过 655 ms 的同批爆点在约 660 ms 出现。每件独立抽取 9 种 079 特效之一，播放 510 ms。整批只播一次技能 Hit。两时点的差距、选区边界和无金额伤害规则是[第二阶段的推定或项目取舍](msc-meso-skills-research.md)，仍需对照同版实机。
 
-[共享预设](../../projects/shared/avatar-presets/chief-bandit.mjs)只有普通形态。[正式装备](../../projects/shared/avatar-presets/chief-bandit.json)使用飞羽刃、黑飞影衣裤和鞋、黑忍者头巾、女忍者口罩、黑暗影手套及黑龙纹披风。两肩键沿用已有攻击连发。隐身术只认新按下事件。保留跳跃、BB 解除异常和用户已有的手柄映射。
+[共享预设](../../projects/shared/avatar-presets/chief-bandit.mjs)只有普通形态。[侠盗](../../projects/shared/avatar-presets/chief-bandit.json)使用短刀 `1332020` 和盾牌 `1092020`，攻速值为 4。[隐士](../../projects/shared/avatar-presets/night-lord.json)独立配置拳套 `1472297`，攻速值为 3。两肩键沿用已有攻击连发。隐身术只认新按下事件。保留跳跃、BB 解除异常和用户已有的手柄映射。
+
+下文及隐士、船长的早期考证使用[当时的试装配置](../acceptance/evidence/thief-test-outfit.json)。两款游戏按现用武器的攻速计算动作时长。隐士三连环光击破首次出手为 364 ms，收招为 648 ms。多重飞镖出手为 583 ms，收招为 681 ms。
 
 ## 运行时与测试入口
 

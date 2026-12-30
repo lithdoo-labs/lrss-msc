@@ -9,7 +9,8 @@ from pathlib import Path
 import UnityPy
 
 ROOT = Path(__file__).resolve().parent
-ITEMS = {"01051864": "Longcoat", "01004829": "Cap", "00064070": "Hair"}
+ITEMS = {"01051864": "Longcoat", "01004829": "Cap", "00064070": "Hair",
+         "01472297": "Weapon", "01102088": "Cape"}
 JSON_BUNDLE = "json_c32a59ee3c932de5a701d0a99da05c7d.bundle"
 SHEET_BUNDLE = "spritesheet_20e010fab3671bb1376e25716a42edd6.bundle"
 
@@ -43,6 +44,8 @@ def character_nodes(raw, item):
             value = {}
             if kind != 2:
                 canvases.add(path)
+        elif kind == 5:
+            value, = struct.unpack_from("<h", body, header[9] + 2*index)
         elif kind == 6:
             value, = struct.unpack_from("<i", body, header[11] + 4*index)
         elif kind == 11:

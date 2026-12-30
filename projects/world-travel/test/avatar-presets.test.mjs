@@ -448,7 +448,10 @@ test('Travel installs the claw and star clips with shared mobility and Shadow Pa
   const roles=await installedRoles();
   const {plan}=roles['night-lord'];
   assert.deepEqual(installedPreview['night-lord'],preview['night-lord']);
-  assert.equal(installedPreview['night-lord'].parts.weapon,1472031);
+  assert.deepEqual(installedPreview['night-lord'].parts, {
+    head:12000, body:2000, hair:64070, face:21001, weapon:1472297, cap:1002176, cape:1102088,
+    coat:1042080, glove:1082255, pants:1062094, shoes:1072337, eyeAcc:1022020,
+  });
   assert.deepEqual(plan.forms.normal.bindings,{leftBumper:'4121007',rightBumper:'4111005',north:'4111002',east:'4001003'});
   assert.deepEqual(plan.effects['4111002'].tracks.map(t=>[t.durationMs,t.relation]),[[1500,'after'],[935,'before']]);
   assert.deepEqual(plan.shadowPartner.poses.avenger,plan.shadowPartner.poses.swingO3);
@@ -459,8 +462,8 @@ test('Travel installs the claw and star clips with shared mobility and Shadow Pa
   assert.equal(plan.specs['4221001'],undefined);
   assert.deepEqual(plan.attacks['4121007'].effects.ball.clip.frames.map(f=>f.durationMs),[30,30]);
   assert.equal(plan.attacks['4111005'].effects.ball.clip.rotatePeriod,400);
-  assert.deepEqual(plan.attacks['4121007'].nodeTimesMs,[393]);
-  assert.deepEqual(plan.attacks['4111005'].nodeTimesMs,[629]);
+  assert.deepEqual(plan.attacks['4121007'].nodeTimesMs,[364]);
+  assert.deepEqual(plan.attacks['4111005'].nodeTimesMs,[583]);
   assert.deepEqual(plan.attacks['4121007'].effects.hit.clip.frames.map(f=>f.durationMs),[120,120,120]);
 });
 
@@ -468,7 +471,10 @@ test('Travel blocks hidden dagger attacks but still casts Meso Explosion without
   const {plan} = (await installedRoles())['chief-bandit'];
   const menu = installedPreview['chief-bandit'];
   assert.deepEqual(menu,preview['chief-bandit']);
-  assert.equal(menu.parts.weapon,1332027);
+  assert.deepEqual(menu.parts, {
+    head:12000, body:2000, hair:34700, face:21001, weapon:1332020, cap:1002485, cape:1102109,
+    coat:1042082, pants:1061140, shield:1092020, shoes:1072330, eyeAcc:1022006,
+  });
   assert.deepEqual(menu.forms.normal.bindings,{leftBumper:'4211002',rightBumper:'4201005',north:'4211006',east:'4001003'});
   assert.deepEqual(Object.values(menu.skills).map(s=>s.level).sort(),[20,20,20,30,30,30,30]);
   assert.equal(menu.skills['4221001'].name,'暗杀');

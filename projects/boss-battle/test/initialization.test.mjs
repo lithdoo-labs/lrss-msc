@@ -142,25 +142,25 @@ test('Night Lord locks once and settles per receiver, with independent number, H
     return {requests,sounds};
   }
   const {requests:[triple],sounds}=cast('4121007');
-  assert.deepEqual(sounds,[['clawAttack',400],['clawAttack2',400],['clawAttack2',520],['clawAttack2',640]]);
-  assert.equal(triple.atMs,700);
+  assert.deepEqual(sounds,[['clawAttack',380],['clawAttack2',380],['clawAttack2',500],['clawAttack2',620]]);
+  assert.equal(triple.atMs,680);
   assert.deepEqual(triple.targets.map(t=>t.damage),[[123,0,123]]);
   assert.deepEqual(cast('4121007',true).requests.flatMap(r=>r.targets),[]);
   const multi=cast('4111005');
-  assert.deepEqual(multi.sounds,[['clawAttack',640],['clawAttack2',640]]);
+  assert.deepEqual(multi.sounds,[['clawAttack',600],['clawAttack2',600]]);
   assert.deepEqual(multi.requests.flatMap(r=>r.targets).map(t=>[t.key,t.damage]),targets.slice(0,6).map(t=>[t.key,[123]]));
   const nearBox={left:43,right:53,top:35,bottom:100};
   const near={...targets[0],key:'near',worldX:48,body:nearBox,hitBoxes:[nearBox]};
   const mixed=[targets[0],near];
   const pierce=cast('4111005',false,true,mixed);
-  assert.deepEqual(pierce.sounds,[['clawAttack',640],['clawAttack2',640],['clawAttack2',760]]);
+  assert.deepEqual(pierce.sounds,[['clawAttack',600],['clawAttack2',600],['clawAttack2',720]]);
   assert.deepEqual(pierce.requests.map(r=>[r.atMs,r.melee,r.targets.map(t=>[t.key,t.damage])]),[
-    [640,false,[['near',[101,50]]]], [940,false,[['mob0',[101,50]]]],
+    [600,false,[['near',[101,50]]]], [900,false,[['mob0',[101,50]]]],
   ]);
   const stab=cast('4121007',false,true,mixed);
-  assert.deepEqual(stab.sounds,[['clawAttack',320]]);
+  assert.deepEqual(stab.sounds,[['clawAttack',300]]);
   assert.deepEqual(stab.requests.map(r=>[r.atMs,r.melee,r.targets.map(t=>[t.key,t.damage])]),[
-    [320,true,[['near',[101,80]]]],
+    [300,true,[['near',[101,80]]]],
   ]);
   const ship=equipLoadout(configureEncounter(records.get('map200090010'),{loadout:set.id,balrogCount:1}),preset);
   const plan=ship.boss,slot=plan.slots[0];
@@ -194,7 +194,7 @@ test('Night Lord locks once and settles per receiver, with independent number, H
   assert.ok(!reset.volleys && !reset.activeCast);
   assert.equal(dispelPlayer(reset).partner.remainingMs,0);
   const six=cast('4121007',false,true);
-  assert.deepEqual(six.sounds.slice(1).map(([,time])=>time),[400,520,640,760,880,1000]);
+  assert.deepEqual(six.sounds.slice(1).map(([,time])=>time),[380,500,620,740,860,980]);
   assert.equal(six.requests.length,1);
   const volley=six.requests[0];
   assert.deepEqual(volley.targets[0].damage,[101,206,315,50,103,157]);
@@ -216,7 +216,7 @@ test('Night Lord locks once and settles per receiver, with independent number, H
   assert.equal(mob.hp,hp2-932);
 
   const two=cast('4111005',false,true);
-  assert.deepEqual(two.sounds.slice(1).map(([,time])=>time),[640,760]);
+  assert.deepEqual(two.sounds.slice(1).map(([,time])=>time),[600,720]);
   assert.deepEqual(two.requests.flatMap(r=>r.targets).map(t=>t.damage),Array(6).fill([101,50]));
   boss.numbers=[];
   const pair=settle(boss,{...two.requests[0],epoch:ship.sceneEpoch,serial:4,
@@ -2048,6 +2048,32 @@ test('mage previews and field atlases use every configured part including supple
         const slots = new Set(frame.layers.map(l => l.id.split(':')[0]));
         assert.ok(slots.has('longcoat'), id + '/' + name);
         assert.ok(slots.has('cap'), id + '/' + name);
+      }
+    }
+  }
+});
+
+test('thief previews and field poses keep their separate outfits, including shirt and pants', async () => {
+  const load = async id => (await content.record(null,'struct.BossBattleLoadouts',id)).value;
+  const menu = await load('preview');
+  for (const id of ['night-lord','chief-bandit']) {
+    const parts = JSON.parse(await readFile(resolve(projectRoot, '../shared/avatar-presets', id + '.json')));
+    const {avatar, equipment} = await load(id);
+    assert.deepEqual(menu[id].parts, parts);
+    assert.deepEqual(menu[id].equipment, equipment);
+    assert.deepEqual(menu[id].actor.clip, avatar.children.find(c => c.attrs.name === 'stand1').data.clip);
+    const {pages, items} = avatar.data.sprites;
+    const expected = Object.entries(parts).map(([slot, item]) =>
+      [id, item < 1000000 ? 'part' : 'equip', slot, String(item).padStart(8, '0'), 0].join('/'));
+    assert.deepEqual(Object.values(pages).map(p => p.resource.key).sort(), expected.sort());
+    for (const {attrs: {name}, data: {clip}} of avatar.children) {
+      // The face is animated separately. Climbing and sitting hide held equipment.
+      const visible = Object.keys(parts).filter(slot => slot !== 'face' &&
+        !(slot === 'eyeAcc' && ['rope','ladder'].includes(name)) &&
+        !(['weapon','shield'].includes(slot) && ['rope','ladder','sit'].includes(name)));
+      for (const frame of clip.frames) {
+        const slots = new Set(frame.layers.map(l => pages[items[l.sprite].page].resource.key.split('/')[2]));
+        assert.deepEqual(slots, new Set(visible), id + '/' + name);
       }
     }
   }

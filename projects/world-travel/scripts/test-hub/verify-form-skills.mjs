@@ -423,7 +423,8 @@ function verifyPartner(plan, attacks, map) {
       const step=stepPlayerAttackTick(state,view,input);
       assert.equal(step.kind,'stepped',JSON.stringify(step.state.error));
       if (step.outcomes.length) {
-        if (x===48) assert.equal(input.atMs,button==='leftBumper' ? 320 : 640);
+        // Speed 3 claw releases at 283 ms (stab) or 583 ms (Avenger), rounded up to a 20 ms tick.
+        if (x===48) assert.equal(input.atMs,button==='leftBumper' ? 300 : 600);
         assert.deepEqual(stepPlayerAttackTick(state,view,input).outcomes,step.outcomes);
         assert.ok(step.settlements.every(s=>s.countAfter===1));
         for (const outcome of step.outcomes) {

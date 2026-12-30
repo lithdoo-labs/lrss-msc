@@ -8,7 +8,7 @@ from pathlib import Path
 import extract_presets as source
 from extract_avatar import extract_avatar
 from extract_mages import audio, tree
-from extract_presets import PRESETS, body_frames, cms, fixed_source, load, properties, record, require
+from extract_presets import PRESETS, body_frames, cms, fixed_source, load, record, require
 
 
 def partner_frames(node, body, actions, key, images, out):
@@ -31,9 +31,7 @@ def partner_frames(node, body, actions, key, images, out):
 
 
 def extract(out, night_lord=False):
-    parts = load(PRESETS / "chief-bandit.json")
-    if night_lord:
-        parts["weapon"] = 1472031
+    parts = load(PRESETS / ("night-lord.json" if night_lord else "chief-bandit.json"))
     weapon = parts["weapon"]
     hashes, skills, images = {}, {}, {}
     with ExitStack() as stack:
@@ -43,23 +41,14 @@ def extract(out, night_lord=False):
         sounds = sound_book["Skill.img"].parse()
         looks = fixed_source(stack, "Character", hashes)
         basic = fixed_source(stack, "Effect", hashes)["BasicEff.img"].parse()
-        info = properties(looks[f"Weapon/{weapon:08d}.img"].parse().get("info"))
-        after = looks[f"Afterimage/{info['afterImage']}.img"].parse().get("0")
         codec = cms.Codec(None, ["Sound"])
         extra = {}
         if night_lord:
-            require(info["afterImage"] == "swordOL" and info["sfx"] == "tGlove", "Unexpected claw")
-            area = {pose: {k: after.get(pose).get(k).value for k in ("lt", "rb")}
-                    for pose in ("stabO1", "stabO2", "proneStab")}
+            stabs = ("stabO1", "stabO2", "proneStab")
             choices = (("4121007", 30), ("4111005", 30), ("4111002", 30))
             passive = books["400.img"].parse().get("skill").get("4000001")
             extra["reach"] = 200 + passive.get("level").get("8").get("range").value
-            voices = sound_book["Weapon.img"].parse().get(info["sfx"])
-            extra["weaponSounds"] = {key: audio(codec, voices.get(key), out / (key + ".mp3"))
-                                     for key in ("Attack", "Attack2")}
         else:
-            require(info["attack"] == 1 and not after.get("savage"), "Unreviewed dagger action")
-            area = {k: after.get("swingO1").get(k).value for k in ("lt", "rb")}
             choices = (("4211002", 30), ("4201005", 30), ("4211003", 20), ("4211006", 30), ("4221001", 30))
         for key, rank in (*choices[:2], ("4001003", 20), *choices[2:], ("4111006", 20)):
             node = books[key[:-4] + ".img"].parse().get("skill").get(key)
@@ -76,7 +65,7 @@ def extract(out, night_lord=False):
                 data["effect0"] = record(node.get("effect0"), key + "/effect0", images, out)
                 data["dead"] = record(node.get("special").get("dead"), key + "/dead", images, out)
                 poses = ["stand1", "walk1", "jump", "fly", "rope", "ladder", "prone", "sit", "alert",
-                         "darksight", "avenger", "swingO1", "swingO2", "swingO3", *area]
+                         "darksight", "avenger", "swingO1", "swingO2", "swingO3", *stabs]
                 data["special"], extra["partnerPoses"] = partner_frames(
                     node.get("special"), looks[f"{parts['body']:08d}.img"].parse(), poses, key, images, out)
             if key == "4121007":
@@ -114,10 +103,22 @@ def extract(out, night_lord=False):
         if not night_lord:
             actions.append("assassinationS")
         if night_lord:
-            actions.extend(["swingO1", "swingO2", "swingO3", *area])
+            actions.extend(["swingO1", "swingO2", "swingO3", *stabs])
         frames = body_frames(looks[f"{parts['body']:08d}.img"].parse(), actions)
         with redirect_stdout(sys.stderr):
-            extract_avatar(source.WZ, out, frames, parts)
+            # Use the same validated weapon for the sprite layers, combat timing and sound.
+            info = extract_avatar(source.WZ, out, frames, parts)
+        after = looks[f"Afterimage/{info['afterImage']}.img"].parse().get("0")
+        if night_lord:
+            require(info["attack"] == 7 and info["afterImage"] == "swordOL" and info["sfx"] == "tGlove",
+                    "Unexpected claw")
+            area = {pose: {k: after.get(pose).get(k).value for k in ("lt", "rb")} for pose in stabs}
+            voices = sound_book["Weapon.img"].parse().get(info["sfx"])
+            extra["weaponSounds"] = {key: audio(codec, voices.get(key), out / (key + ".mp3"))
+                                     for key in ("Attack", "Attack2")}
+        else:
+            require(info["attack"] == 1 and not after.get("savage"), "Unreviewed dagger action")
+            area = {k: after.get("swingO1").get(k).value for k in ("lt", "rb")}
         return dict(body=parts["body"], weaponId=weapon, speed=info["attackSpeed"], area=area,
                     skills=skills, images=images, actions=actions, bodyFrames=frames, **extra)
 

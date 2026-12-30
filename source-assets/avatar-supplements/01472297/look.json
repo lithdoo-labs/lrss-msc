@@ -1,0 +1,698 @@
+{
+  "alert": {
+    "0": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -15,
+            5
+          ]
+        },
+        "origin": [
+          23,
+          10
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/1/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -15,
+            4
+          ]
+        },
+        "origin": [
+          23,
+          10
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/1/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "2": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -14,
+            3
+          ]
+        },
+        "origin": [
+          23,
+          10
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/1/weapon",
+        "width": 20,
+        "height": 21
+      }
+    }
+  },
+  "fly": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -11,
+            11
+          ]
+        },
+        "origin": [
+          13,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO2/0/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -11,
+            11
+          ]
+        },
+        "origin": [
+          13,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO2/0/weapon",
+        "width": 20,
+        "height": 21
+      }
+    }
+  },
+  "heal": {
+    "0": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -15,
+            4
+          ]
+        },
+        "origin": [
+          23,
+          10
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/1/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            15,
+            15
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weapon",
+        "resource": "sprites/swingO2/0/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "2": {
+      "weapon": {
+        "map": {
+          "navel": [
+            11,
+            18
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weapon",
+        "resource": "sprites/swingO2/0/weapon",
+        "width": 20,
+        "height": 21
+      }
+    }
+  },
+  "info": {
+    "afterImage": "swordOL",
+    "attack": 7,
+    "attackSpeed": 3,
+    "cash": 0,
+    "icon": {
+      "origin": [
+        -1,
+        31
+      ],
+      "resource": "sprites/info/icon",
+      "width": 31,
+      "height": 31
+    },
+    "iconRaw": {
+      "origin": [
+        -1,
+        31
+      ],
+      "resource": "sprites/info/iconRaw",
+      "width": 31,
+      "height": 31
+    },
+    "incEVA": 20,
+    "incPAD": 23,
+    "islot": "Wp",
+    "price": 1,
+    "reqJob": 8,
+    "reqLevel": 43,
+    "sfx": "tGlove",
+    "stand": 1,
+    "tradeBlock": 1,
+    "tuc": 7,
+    "vslot": "Wp",
+    "walk": 1
+  },
+  "jump": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -11,
+            10
+          ]
+        },
+        "origin": [
+          13,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO2/0/weapon",
+        "width": 20,
+        "height": 21
+      }
+    }
+  },
+  "prone": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            14,
+            5
+          ]
+        },
+        "origin": [
+          5,
+          3
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/stabO1/1/weapon",
+        "width": 22,
+        "height": 12
+      }
+    }
+  },
+  "proneStab": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            14,
+            5
+          ]
+        },
+        "origin": [
+          5,
+          3
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/stabO1/1/weapon",
+        "width": 22,
+        "height": 12
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            30,
+            4
+          ]
+        },
+        "origin": [
+          5,
+          3
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/stabO1/1/weapon",
+        "width": 22,
+        "height": 12
+      }
+    }
+  },
+  "stabO1": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -19,
+            7
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            24,
+            8
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/stabO1/1/weapon",
+        "width": 22,
+        "height": 12
+      }
+    }
+  },
+  "stabO2": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -13,
+            13
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/stabO2/0/weapon",
+        "width": 21,
+        "height": 13
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            21,
+            7
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/stabO1/1/weapon",
+        "width": 22,
+        "height": 12
+      }
+    }
+  },
+  "stabOF": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -12,
+            11
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -16,
+            8
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    },
+    "2": {
+      "weapon": {
+        "map": {
+          "navel": [
+            26,
+            8
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/stabO1/1/weapon",
+        "width": 22,
+        "height": 12
+      }
+    }
+  },
+  "stand1": {
+    "0": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -18,
+            7
+          ]
+        },
+        "origin": [
+          25,
+          7
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -18,
+            7
+          ]
+        },
+        "origin": [
+          25,
+          7
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    },
+    "2": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -18,
+            7
+          ]
+        },
+        "origin": [
+          25,
+          7
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    }
+  },
+  "swingO1": {
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            3,
+            7
+          ]
+        },
+        "origin": [
+          11,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO1/1/weapon",
+        "width": 12,
+        "height": 22
+      }
+    },
+    "2": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -18,
+            24
+          ]
+        },
+        "origin": [
+          11,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO1/2/weapon",
+        "width": 20,
+        "height": 21
+      }
+    }
+  },
+  "swingO2": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            11,
+            18
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weapon",
+        "resource": "sprites/swingO2/0/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            15,
+            15
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weapon",
+        "resource": "sprites/swingO2/0/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "2": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -19,
+            6
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO2/2/weapon",
+        "width": 20,
+        "height": 21
+      }
+    }
+  },
+  "swingO3": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -19,
+            15
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO3/0/weapon",
+        "width": 22,
+        "height": 19
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "navel": [
+            16,
+            8
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO3/1/weapon",
+        "width": 22,
+        "height": 18
+      }
+    }
+  },
+  "swingOF": {
+    "0": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -19,
+            13
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/swingO2/2/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "3": {
+      "weapon": {
+        "map": {
+          "navel": [
+            -17,
+            21
+          ]
+        },
+        "origin": [
+          12,
+          5
+        ],
+        "z": "weapon",
+        "resource": "sprites/swingOF/3/weapon",
+        "width": 22,
+        "height": 18
+      }
+    }
+  },
+  "walk1": {
+    "0": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -18,
+            8
+          ]
+        },
+        "origin": [
+          25,
+          7
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    },
+    "1": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -19,
+            8
+          ]
+        },
+        "origin": [
+          25,
+          7
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/1/weapon",
+        "width": 20,
+        "height": 21
+      }
+    },
+    "2": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -18,
+            8
+          ]
+        },
+        "origin": [
+          25,
+          7
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    },
+    "3": {
+      "weapon": {
+        "map": {
+          "hand": [
+            -17,
+            9
+          ]
+        },
+        "origin": [
+          25,
+          7
+        ],
+        "z": "weaponOverGlove",
+        "resource": "sprites/walk1/0/weapon",
+        "width": 17,
+        "height": 21
+      }
+    }
+  }
+}

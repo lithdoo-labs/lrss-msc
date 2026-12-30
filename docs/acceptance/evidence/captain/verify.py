@@ -240,7 +240,7 @@ def main():
     sources = check_references(ref)
     data, frames, levels = read_source(args.parser.resolve())
     # Compile a temporary test mannequin. No production build, sprites or loadout changes.
-    parts = dict(load(PRESETS / 'chief-bandit.json'), weapon=1492010)
+    parts = dict(load(HERE.parent / 'thief-test-outfit.json'), weapon=1492010)
     with TemporaryDirectory(prefix='captain-audit-') as tmp:
         with redirect_stdout(sys.stderr):
             extract_avatar(WZ, Path(tmp), data['body'], parts)

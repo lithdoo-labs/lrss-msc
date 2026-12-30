@@ -223,7 +223,7 @@ def inspect(parser):
             data["visuals"][branch] = dict(rawMs=elapsed, count=index+1,
                                            action=group.get("action").value if group.get("action") else None)
         require([(v["count"], v["rawMs"]) for v in data["visuals"].values()] == [(25, 1960), (10, 600)], "fx")
-        parts = load(ROOT / "projects/shared/avatar-presets/chief-bandit.json")
+        parts = load(HERE.parent / "thief-test-outfit.json")
         data["body"] = body_frames(char[f"{parts['body']:08d}.img"].parse(), ACTIONS)
         info = properties(char[f"Weapon/{parts['weapon']:08d}.img"].parse().get("info"))
         data["dagger"] = dict(id=parts["weapon"], speed=info["attackSpeed"], sfx=info["sfx"],

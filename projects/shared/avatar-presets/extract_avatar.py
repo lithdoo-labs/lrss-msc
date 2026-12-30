@@ -104,6 +104,11 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
                 data = avatar.load_json(avatar.SOURCE / "[struct]Look" / (stem + ".json"))
             else:
                 data = supplement(store, kind, stem)
+            if kind == "coat" and item in (1042080, 1042082):
+                # These CMS079 Coat records claim the pants slot despite having only shirt layers.
+                info = data["info"]
+                require(info["islot"] == info["vslot"] == "MaPn", f"unexpected coat slots for {stem}")
+                data = {**data, "info": {**info, "islot": "Ma", "vslot": "Ma"}}
             if kind == "cape" and item == 1102039:
                 # String.wz/Eqp.img/Eqp/Cape/1102039 is the transparent cape.
                 # Character.wz declares only icon metadata, with an anomalous Cp slot.
@@ -155,3 +160,4 @@ def extract_avatar(wz, out, additional_actions=(), parts=None):
     if transparent:
         result["transparent"] = transparent
     (out / "avatar.json").write_text(json.dumps(result), encoding="utf8")
+    return weapon
