@@ -62,8 +62,12 @@ for (const speed of [3,4,5,6]) {
       ? rows.reduce((sum,f)=>sum+Math.max(0,-f.delay),0) : action.duration - rows.at(-1).delay;
     assert.equal(lock,durations.reduce((a,b)=>a+b,0));
     assert.equal(release,Math.trunc(lock*numerator/action.duration));
+    // The CSV preserves the original negative-delay-only comparison. The
+    // live MSC timeline also handles all-positive actions at the last frame.
+    const signedOnly = rows.reduce((sum,f)=>sum+Math.max(0,-f.delay),0);
+    assert.equal(castTimeline(rows,lock).atMs,release);
     timing.push({speed,action:name,framesMs:durations.join('/'),lockMs:lock,releaseMs:release,
-      on20ms:tick(release),end20ms:tick(lock),mscSignedOnlyMs:castTimeline(rows,lock).atMs});
+      on20ms:tick(release),end20ms:tick(lock),mscSignedOnlyMs:Math.trunc(lock*signedOnly/action.duration)});
   }
 }
 const ranges = [0,...data.skills['4000001'].rangeByLevel].map((range,rank)=>{

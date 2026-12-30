@@ -104,7 +104,7 @@ export function planThrow(id,spec,origin,facing,receivers,prone=false, index=0, 
     ...(gun && {gun:true}),
     ...((spec.weapon==='bow' || spec.weapon==='crossBow') && {weapon:spec.weapon,intervalMs:spec.intervalMs}),
     ...(spec.spray && !melee && {spray:spec.spray}),
-    ...(rain && {rain}), ...(!melee && spec.periodMs && {channel:spec}),
+    ...(rain && {rain,range:spec.range}), ...(!melee && spec.periodMs && {channel:spec}),
     ...(melee && {melee}), follow:!melee && single, baseCount, count:extra ? baseCount*2 : baseCount, ...extra,
     durationMs:melee ? 0 : flightMs(Math.hypot(end.x-startX,end.y-startY))};
 }

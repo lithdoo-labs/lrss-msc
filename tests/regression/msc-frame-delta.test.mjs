@@ -12,6 +12,36 @@ const body = playerWorldOrderKey({layer:0,zM:0});
 const order = (id, rank) => ({key:id,orderKey:{...body,primary:rank}});
 const node = (key,tag='ms-effect',attrs={},data={}) => ({key,tag,children:[],attrs,data});
 
+test('concurrent attachments keep body side, class, event and component independent of publication order', () => {
+  const effect = (key, opts) => ({key,orderKey:projectedEffectOrderKey(body,{
+    relation:'after',orderSerial:1,componentIndex:0,...opts,
+  })});
+  const frame = [
+    effect('companion',{relation:'before',effectClass:'summon',orderSerial:38}),
+    effect('ray',{relation:'before',branch:'effect'}),
+    {key:'body',orderKey:body},
+    effect('cast',{branch:'effect'}),
+    effect('missile',{branch:'ball'}),
+    effect('ordinary',{effectClass:'ordinary'}),
+    effect('first',{branch:'hit',eventSequence:1,componentIndex:8}),
+    effect('second',{branch:'hit0',eventSequence:2}),
+    effect('second-overlay',{branch:'hit1',eventSequence:2,componentIndex:1}),
+    effect('next-cast',{branch:'hit',orderSerial:2}),
+    effect('reaction',{effectClass:'reaction'}),
+    effect('status',{branch:'mob'}),
+    effect('area',{effectClass:'area'}),
+  ];
+  const first = planWorldRanks({staticUnits:[],dynamics:[...frame].reverse()});
+  assert.deepEqual(first.orderedKeys,frame.map(e=>e.key));
+  const rest = frame.filter(e=>e.key!=='first');
+  const next = planWorldRanks({staticUnits:[],dynamics:rest,previous:first});
+  assert.deepEqual(next.orderedKeys,rest.map(e=>e.key));
+  for (const opts of [{effectClass:'unknown'},{eventSequence:-1},{eventSequence:NaN},
+    {eventSequence:Number.MAX_SAFE_INTEGER+1},{componentIndex:0.5}]) {
+    assert.throws(()=>effect('invalid',opts),/invalid effect order/);
+  }
+});
+
 test('OpenMS Explosion raises only named cast layers, independent of support and emitter', () => {
   const opts={relation:'after',skillId:'2111002',castSerial:3,orderSerial:3};
   for (const branch of ['prepare','effect']) {

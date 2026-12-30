@@ -279,7 +279,9 @@ export class MsAudio extends (globalThis.HTMLElement ?? class {}) {
     if (!voice.source) return;
     voice.source.onended = null;
     if (voice.started !== undefined) {
-      voice.offset += this.mixer.audio.currentTime - voice.started;
+      // The parent mixer can close before the child's disconnect microtask.
+      const audio = voice.source.context ?? this.mixer?.audio;
+      if (audio) voice.offset += audio.currentTime - voice.started;
       voice.source.stop();
     }
     voice.source.disconnect();

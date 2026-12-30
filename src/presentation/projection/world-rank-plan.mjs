@@ -68,7 +68,12 @@ export function planWorldRanks({ staticUnits, dynamics, previous = null, minimum
   const width = capacity + 1;
   requireMob(width * (staticUnits.length + 1) - 1 <= FIELD_INPUT_LIMITS.stackRankMax, "CSS stack rank capacity exceeded");
   const ordered = [...dynamics].sort((a, b) => compareWorldOrder(a.orderKey, b.orderKey));
-  for (let i = 1; i < ordered.length; i++) requireMob(compareWorldOrder(ordered[i - 1].orderKey, ordered[i].orderKey) !== 0, "dynamic order keys must be unique");
+  for (let i = 1; i < ordered.length; i++) {
+    const a = ordered[i-1], b = ordered[i];
+    if (compareWorldOrder(a.orderKey, b.orderKey) === 0) {
+      requireMob(false, `dynamic order keys must be unique: ${a.key} / ${b.key} on ${a.orderKey.stableOwnerId} [${a.orderKey.effectOrder}]`);
+    }
+  }
   const ranks = {}, buckets = Array.from({ length: staticUnits.length + 1 }, () => []);
   // Both inputs are sorted, so no later dynamic can move back a bucket.
   let bucket = 0;

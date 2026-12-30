@@ -296,11 +296,11 @@ function probeManualSummon() {
   const command = {kind:'summon',skillId:id,definition:{id,action,body:{durationMs:bodyMs},
     level:{mobCount:attack.mobCount},area:attack.range,nodes:[{atMs:0,operation:'summon'}],summon:input.spec}};
   const movement = {...player,mode:'stand',grounded:true,simulationTimeMs:0,contact:{footholdId:1}};
-  let bb = admitCommand(initialSkills(),command,movement,{canCast:true});
+  const field = {mapId:'200090010',footholdCollisionPlan:{segments}};
+  let bb = admitCommand(initialSkills(),command,movement,{field,canCast:true});
   assert.deepEqual(bb.summon,toggle);
   assert.equal(canRepeatCommand(command),false);
   // Use the real BB summon/target pipeline. Keep the targets alive and damage deterministic.
-  const field = {mapId:'200090010',footholdCollisionPlan:{segments}};
   const definitions = {[id]:command.definition}, bbStrikes = [];
   const combat = ()=>({receivers:input.receivers,evaluate:()=>3000});
   const settle = (skills,request)=>{

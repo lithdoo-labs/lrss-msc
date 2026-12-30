@@ -45,6 +45,7 @@ test('Arrow Rain locks up to six on either side, independent of the six cosmetic
   const targets=[-211,-210,-20,0,20,105,209,210].map((x,i)=>mob(x,0,i));
   for (const facing of ['left','right']) {
     const row=plan(RAIN,targets,facing);
+    assert.equal(row.range,210);
     assert.equal(row.melee,undefined);
     assert.deepEqual(row.locks.map(l=>l.key),[1,2,3,4,5,6]);
     assert.ok(row.locks.every(l=>l.dueMs===400));
@@ -60,6 +61,7 @@ test('Arrow Rain locks up to six on either side, independent of the six cosmetic
     }
     peak=Math.max(peak,next?.shots.length??0);
     if (!next) break;
+    for (const shot of next.shots) assert.ok(Number.isFinite(shot.worldX) && Number.isFinite(shot.worldY));
     assert.equal(new Set(next.shots.map(s=>s.index)).size,next.shots.length);
     q=next;
   }

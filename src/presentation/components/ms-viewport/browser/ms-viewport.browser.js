@@ -1414,7 +1414,7 @@ class TransitionOverlay {
     const state = host._preparation.state;
     const error = state === 'error';
     host._stage.style.opacity = state === 'ready' ? '1' : '0';
-    const text = error ? 'Unable to load this scene.' : 'Loading';
+    const text = error ? (/^zh/i.test(host.ownerDocument?.documentElement?.lang || navigator.language) ? '场景加载失败。' : 'Unable to load this scene.') : 'Loading';
     if (host._loadingText.data !== text) host._loadingText.data = text;
     if (host._retry.hidden !== !error) host._retry.hidden = !error;
     if (error || (!this.data && state !== 'ready')) {
@@ -1466,6 +1466,8 @@ const HOST_STYLE = `
   flex-direction: column; gap: 12px; background: #000; color: #eee; font: 16px system-ui;
 }
 .loading[hidden], .loading:not(.waiting) i, .loading:not(.waiting):has(button[hidden]) span { display: none; }
+.loading button { min-height: 40px; padding: 6px 18px; border-radius: 8px; font: inherit; }
+.loading button[hidden] + button { display: none; }
 .loading.waiting span { display: flex; align-items: baseline; gap: 4px; animation: label-in 90ms ease-out; }
 .loading i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: pulse 900ms ease-in-out infinite; }
 .loading i:nth-child(2) { animation-delay: -750ms; }
@@ -1511,10 +1513,14 @@ class MsViewportFrame extends HTMLElement {
     label.append(this._loadingText);
     for (let i = 0; i < 3; i++) label.append(document.createElement("i"));
     this._retry = document.createElement("button");
-    this._retry.textContent = "Retry";
+    const zh = /^zh/i.test(this.ownerDocument.documentElement.lang || navigator.language);
+    this._retry.textContent = zh ? "重试" : "Retry";
     this._retry.hidden = true;
     this._retry.addEventListener("click", () => this._preparation.retry());
-    this._loading.append(label, this._retry);
+    const restart = document.createElement("button");
+    restart.textContent = zh ? "重新进入游戏" : "Re-enter game";
+    restart.addEventListener("click", () => this.ownerDocument.defaultView.location.reload());
+    this._loading.append(label, this._retry, restart);
     shadow.append(style, this._stage, this._loading);
     this._overlay = new TransitionOverlay(this);
     this._preparation = new ScenePreparation(this, (state, details) => {

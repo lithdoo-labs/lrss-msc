@@ -40,7 +40,7 @@ import {cameraForViewport, stepCameraFollow} from '../../../../src/presentation/
 import {projectLocalPlayer} from '../../../../src/simulation/movement/local-player-projection.mjs';
 import {UNCONTACTED_LAYER} from '../../../../src/simulation/movement/movement-sim.mjs';
 import {planWorldRanks, stableChildren} from '../../../../src/presentation/projection/world-rank-plan.mjs';
-import {attachedEffectOrderKey, playerWorldOrderKey, mobWorldOrderKey} from '../../../../src/content/map/world-order.mjs';
+import {projectedEffectOrderKey, playerWorldOrderKey, mobWorldOrderKey} from '../../../../src/content/map/world-order.mjs';
 import {presentationTimingAttrs} from '../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs';
 
 import {avatarActionFor as actionFor} from '../../../../src/simulation/avatar/avatar-equipment.mjs';
@@ -68,9 +68,12 @@ export function worldRanks(field, movement, companion, dropKeys = [], mobs = [],
     ? {...player, layer: field.arrivalLayer} : player);
   const dynamics = [...field.npcOrderKeys, {key: player.nodeKey, orderKey: owner}, ...dropKeys];
   const foreground = [];
-  const attach = (key, orderKey, componentIndex, behind = false, skillId, particle, branch, clip) => {
-    dynamics.push({key, orderKey: attachedEffectOrderKey(orderKey, {
-      relation: behind ? 'before' : 'after', castSerial: 0, componentIndex, skillId, particle, branch, clip,
+  const attach = (key, orderKey, componentIndex, track, clip) => {
+    // BB preallocates one distinct track per concurrent instance. Keep the
+    // track index as a tie-breaker inside MSC's shared attachment class.
+    dynamics.push({key, orderKey: projectedEffectOrderKey(orderKey, {
+      relation: track.behind ? 'before' : 'after', orderSerial: 0, componentIndex,
+      skillId:track.id, branch:track.branch, particle:track.particle, clip,
     })});
   };
   for (const [index,slot] of (field.boss?.slots ?? []).entries()) {
@@ -80,21 +83,21 @@ export function worldRanks(field, movement, companion, dropKeys = [], mobs = [],
     dynamics.push({key:slot.key,orderKey});
     let pose = 0;
     for (const [id, key] of Object.entries(slot.effects)) {
-      if (id.endsWith(':pose')) attach(key, orderKey, pose++);
+      if (id.endsWith(':pose')) attach(key, orderKey, pose++, {branch:'mob'});
       else foreground.push(key);
     }
   }
   const tracks = field.skillSet?.tracks ?? [];
   if (tracks.length) {
     const hosts = field.root.children.filter(n => n.tag === 'ms-effect' && n.key.startsWith('use:'));
-    tracks.forEach(({id,behind,summon,particle,branch}, i) => {
-      if (summon && companion) dynamics.push({key:hosts[i].key,orderKey:summonOrderKey(companion,i)});
-      else attach(hosts[i].key,owner,i,behind,id,particle,branch,hosts[i].data.clip);
+    tracks.forEach((track, i) => {
+      if (track.summon && companion) dynamics.push({key:hosts[i].key,orderKey:summonOrderKey(companion,i)});
+      else attach(hosts[i].key,owner,i,track,hosts[i].data.clip);
     });
   }
   let status = tracks.length;
   for (const [tag, key] of Object.entries(field.boss?.tracks ?? {})) {
-    if (tag.endsWith(':affected')) attach(key, owner, status++);
+    if (tag.endsWith(':affected')) attach(key, owner, status++, {branch:'mob'});
     else foreground.push(key);
   }
   // Keep the shared plan immutable. Encounter-specific layers belong to this scene.

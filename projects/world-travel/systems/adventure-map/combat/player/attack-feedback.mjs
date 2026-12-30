@@ -133,15 +133,18 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
     if (!skill.effects.hit || (periodic && skill.poison)) continue;
     const facing = request.direction === -1 ? "left" : "right", targetInstanceId = mob.instanceId;
     const base = { castSerial: outcome.castSerial, skillId: outcome.melee && !['bow','crossBow'].includes(skill.throwing?.weapon) ? '4111005' : outcome.skillId, targetInstanceId, facing, ageMs,
-      ...(outcome.throwPoint && {throwPoint:outcome.throwPoint,throwLine:count}), ...(savage && {variant:count % 3}),
+      ...(outcome.throwPoint && {throwPoint:outcome.throwPoint}), ...(savage && {variant:count % 3}),
       ...(outcome.variant!==undefined && {variant:outcome.variant}),
-      ...(outcome.delay!==undefined && {variant:outcome.variant,throwLine:outcome.line,
+      ...(outcome.delay!==undefined && {variant:outcome.variant,
         ageMs:dawnHitAge(outcome.skillId,outcome.delay)}) };
-    const key = `attack:e${state.sceneEpoch}:c${outcome.castSerial}:${targetInstanceId}:hit` + (periodic || savage || outcome.throwPoint || outcome.skillId===DAWN.brandish ? ':' + outcome.eventId : '');
+    // Single-flash skills coalesce all lines on a target. Only effects with
+    // independent lifetimes need the event identity in both keys.
+    const perEvent = periodic || savage || outcome.throwPoint || outcome.skillId===DAWN.brandish;
+    const key = `attack:e${state.sceneEpoch}:c${outcome.castSerial}:${targetInstanceId}:hit` + (perEvent ? ':' + outcome.eventId : '');
     const openingOnly = state.contentPlan.basePolicy && ['5121004','5121007'].includes(outcome.skillId);
     if ((outcome.skillId!==DAWN.driver || outcome.line===0) && (!openingOnly || outcome.nodeIndex === 0) && !hits.some(e => e.key === key)) {
       const point = dying ? outcome.hitAnchor : attackAnchor(runtime, mob, "hit", null, outcome.throwPoint); requireMob(point, "missing initial hit anchor");
-      hits.push({ ...base, key, anchor: point, ...(outcome.hitAnchor && {keepHit:true}) });
+      hits.push({ ...base, key, anchor: point, ...(perEvent && {eventSequence:sequence}), ...(outcome.hitAnchor && {keepHit:true}) });
     }
     if (!skill.effects.mob || (skill.stun && !request.stunMs)) continue;
     const point = attackAnchor(runtime, mob, "mob", null); requireMob(point, "missing initial marker anchor");

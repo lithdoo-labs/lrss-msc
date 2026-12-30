@@ -16,6 +16,8 @@ import {admitSkill, applyAdmission, createBodyActionState, advanceBodyAction, ta
 import {releaseCombo} from '../../../src/simulation/skills/dawn-warrior.mjs';
 import {createMapRuntime, createMapInstanceAllocator} from '../systems/adventure-map/map/map-runtime-state.mjs';
 import {createAttackFeedback, advanceAttackFeedback, commitAttackFeedback} from '../systems/adventure-map/combat/player/attack-feedback.mjs';
+import {createAttackFeedbackProjection} from '../systems/adventure-map/presentation/combat/attack-feedback-projection.mjs';
+import {planWorldRanks} from '../../../src/presentation/projection/world-rank-plan.mjs';
 import {prepareSkillMap, loadSkillPlayer} from '../systems/adventure-map/combat/mob/mob-skill-content.mjs';
 import {withFormAttacks} from '../systems/adventure-map/combat/player/player-attack-content-plan.mjs';
 import {createAttackRandomSequence} from '../systems/adventure-map/combat/player/player-attack-random.mjs';
@@ -349,6 +351,53 @@ test('Travel installs the same level 30 bow skills and all three Hurricane phase
   const storm=plan.attacks['3121004'];
   assert.deepEqual([plan.effects['3121004'].durationMs,storm.effects.keydown.durationMs,storm.effects.keydownend.durationMs],[980,420,280]);
   assert.equal(storm.throwing.periodMs,120);
+});
+
+test('installed Strafe and Hurricane keep overlapping hits on one receiver independently ranked',async () => {
+  const {plan} = (await installedRoles()).archer;
+  const record = (_,ns,key) => ({value:decodeEntry(payload.content.find(e=>e.namespace===ns && e.key===key))});
+  const map = await prepareSkillMap(record(null,'struct.AdventureFieldPlan','map200020000').value.mobPlan);
+  const contentPlan = withFormAttacks(await loadSkillPlayer({record},null,map),plan);
+  for (const [button,minimum] of [['rightBumper',4],['east',2]]) {
+    let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(256).fill(42))});
+    let state = createPlayerAttackState({map:view,contentPlan,sceneEpoch:1});
+    const runtime = createMapRuntime(map,createMapInstanceAllocator(),{skillSeed:1,
+      combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
+      attackRngState:view.attackRngState});
+    const player = {worldX:0,worldY:0}, body = createBodyActionState(1);
+    const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,action:map.placements[i].kind==='free'?'fly':'stand',
+      frameIndex:0,facing:'left',worldX:i===0 ? 200 : 800,worldY:0}));
+    const command = admitSkill(body,{plan,button,locomotion:'stand',facing:'right',movement:{grounded:true}});
+    assert.equal(command.accepted,true);
+    applyAdmission(body,command,plan);
+    const selection = planPlayerAttack(state,view,body.activeCast,player,targets);
+    state = beginPlayerAttack(state,body.activeCast,{ready:true,crossMapPreparing:false,selection}).state;
+    const projection = createAttackFeedbackProjection(contentPlan);
+    let feedback = createAttackFeedback({contentPlan,runtime,sceneEpoch:1}), peak=0;
+    // Stop at the first overlapping window, before a third pulse can kill the target.
+    while (state.atMs<1500 && peak<minimum) {
+      const tick = stepPlayerAttackTick(state,view,{sceneEpoch:1,mapGeneration:1,player,targets,bowSerial:body.activeCast.serial,
+        atMs:state.atMs+20,eventSequence:state.eventSequenceFloor,numberSlots:0,cancel:null});
+      assert.equal(tick.kind,'stepped',JSON.stringify(tick.state.error));
+      feedback = advanceAttackFeedback(feedback,runtime,tick.state.atMs);
+      for (const batch of tick.batches ?? [tick]) {
+        for (const hit of batch.settlements) {
+          const {combat} = runtime.mobs.find(m=>m.instanceId===hit.targetInstanceId);
+          combat.skillHitCount = hit.countAfter;
+          combat.reactionRemainingMs = 300;
+        }
+        feedback = commitAttackFeedback(feedback,runtime,batch);
+      }
+      const {dynamics} = projection.project(feedback,runtime);
+      planWorldRanks({staticUnits:[],dynamics});
+      const hits = dynamics.filter(d=>feedback.hits.some(h=>h.key===d.key));
+      assert.ok(hits.every(d=>d.orderKey.effectOrder[2]>0));
+      peak = Math.max(peak,hits.length);
+      state = tick.state;
+      view = tick.map;
+    }
+    assert.ok(peak>=minimum,button+' peak '+peak);
+  }
 });
 
 test('Travel keeps the crossbow bindings stable and prepares each attack and summon variant',async () => {

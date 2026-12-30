@@ -9,8 +9,6 @@ import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
 import { validateEffectAttrs, validateEffectData } from '../../../../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 
 const clips = new WeakMap();
-// Ordinary and player-hit feedback use indices 0–2 and have independent cast serials.
-const casterComponentIndex = 3;
 const controlLayout = {
   seal: { offsetX: -16, componentIndex: 0 },
   stun: { offsetX: 0, componentIndex: 1 },
@@ -58,7 +56,7 @@ export function projectControlFeedback(slot, context, bodyKey, visual, bodyAttrs
   const { offsetX, componentIndex } = controlLayout[slot.family];
   return {
     node: effectNode(key, sceneEpoch, prepared, age, 'left', anchor.worldX + offsetX, anchor.worldY),
-    effect: { key, relation: 'after', orderSerial: oneShot ? slot.applicationSequence : 0, componentIndex },
+    effect: { key, relation: 'after', effectClass:'status', orderSerial: oneShot ? slot.applicationSequence : 0, componentIndex },
   };
 }
 
@@ -79,7 +77,7 @@ export function projectCasterEffects(runtime) {
           const key = ['m104',sceneEpoch,mob.instanceId,attack.serial,kind,index].join(':');
           effects.push({
             node: effectNode(key,sceneEpoch,preparedClip(clip,'hold'),age,attack.facing,point.worldX,point.worldY),
-            effect: { key,relation:'after',orderSerial:attack.serial,
+            effect: { key,relation:'after',effectClass:'ordinary',orderSerial:attack.serial,
               componentIndex:(kind==='areaWarning'?20:30)+index,owner:{kind:'mob',instanceId:mob.instanceId} },
           });
         }
@@ -97,7 +95,7 @@ export function projectCasterEffects(runtime) {
       if (age<prepared.timeline.durationMs) {
         const key=['m86:summon',sceneEpoch,mob.instanceId].join(':');
         effects.push({node:effectNode(key,sceneEpoch,prepared,age,'left',worldX,worldY),
-          effect:{key,relation:'after',orderSerial:0,componentIndex:4,owner:{kind:'mob',instanceId:mob.instanceId}}});
+          effect:{key,relation:'after',effectClass:'summon',orderSerial:0,owner:{kind:'mob',instanceId:mob.instanceId}}});
       }
     }
     const area=mob.skill.mist;
@@ -107,21 +105,21 @@ export function projectCasterEffects(runtime) {
         const key=['m86:tile',sceneEpoch,mob.instanceId,area.serial,i].join(':');
         const prepared=preparedClip(b.clips['tile/'+tile.variant],'loop');
         effects.push({node:effectNode(key,sceneEpoch,prepared,(b.sourceFields.time*1000-area.remainingMs)%prepared.timeline.durationMs,'left',tile.x,area.box.bottom),
-          effect:{key,relation:'after',orderSerial:area.serial,componentIndex:10+i,owner:{kind:'mob',instanceId:mob.instanceId}}});
+          effect:{key,relation:'after',effectClass:'area',orderSerial:area.serial,componentIndex:i,owner:{kind:'mob',instanceId:mob.instanceId}}});
       }
     }
     if (mob.skill.selfBuffMs) {
       const serial = mob.skill.nextSerial - 1;
       const key = ['m10:selfBuff', sceneEpoch, mob.instanceId, serial].join(':');
       effects.push({node:effectNode(key,sceneEpoch,preparedClip(binding.clips.mob,'hold'),0,'left',worldX,worldY),
-        effect:{key,relation:'after',orderSerial:serial,componentIndex:4,owner:{kind:'mob',instanceId:mob.instanceId}}});
+        effect:{key,relation:'after',effectClass:'status',orderSerial:serial,componentIndex:0,owner:{kind:'mob',instanceId:mob.instanceId}}});
     }
     if (mob.skill.immunityMs) {
       const serial = mob.skill.immunitySerial ?? mob.skill.nextSerial - 1;
       const immunity=admittedSkillBinding(template,mob.skill.immunityIndex);
       const key = ['m86:'+immunity.family, sceneEpoch, mob.instanceId, serial].join(':');
       effects.push({node:effectNode(key,sceneEpoch,preparedClip(immunity.clips.mob,'hold'),0,'left',worldX,worldY),
-        effect:{key,relation:'after',orderSerial:serial,componentIndex:4,owner:{kind:'mob',instanceId:mob.instanceId}}});
+        effect:{key,relation:'after',effectClass:'status',orderSerial:serial,componentIndex:1,owner:{kind:'mob',instanceId:mob.instanceId}}});
     }
     if (!cast) continue;
     const raw = binding.clips.effect;
@@ -131,7 +129,7 @@ export function projectCasterEffects(runtime) {
     const key = ['m86:caster', sceneEpoch, mob.instanceId, cast.serial].join(':');
     effects.push({
       node: effectNode(key, sceneEpoch, prepared, cast.ageMs, cast.facing, worldX, worldY),
-      effect: { key, relation: 'after', orderSerial: cast.serial, componentIndex: casterComponentIndex, owner: { kind: 'mob', instanceId: mob.instanceId } },
+      effect: { key, relation: 'after', orderSerial: cast.serial, owner: { kind: 'mob', instanceId: mob.instanceId } },
     });
   }
   return effects;

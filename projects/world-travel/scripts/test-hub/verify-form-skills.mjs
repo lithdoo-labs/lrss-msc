@@ -742,7 +742,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
           const labels = nodes.filter(n=>n.tag==='ms-damage-number');
           assert.deepEqual(labels.map(n=>Number(n.attrs['world-y'])),[0,1,2].map(i=>first.outcome.numberAnchor.worldY-30*i));
           const flashes = dynamics.filter(d=>feedback.hits.some(h=>h.key===d.key));
-          assert.deepEqual(flashes.map(d=>d.orderKey.effectOrder[1]),[5,6,7]);
+          assert.deepEqual(flashes.map(d=>d.orderKey.effectOrder[2]),feedback.numbers.map(n=>Number(n.outcome.eventId.split(':')[1])));
         }
         if (id === '4201005' && i === 1) {
           const {feedback} = host.inspect().attack;

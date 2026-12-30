@@ -3,6 +3,15 @@ import { DEPTH_BASE, avatarSortKey } from "./depth.mjs";
 
 const fields = ["primary", "lane", "sourceOrder", "kindOrder", "stableOwnerId", "attachmentOrder", "effectOrder"];
 const sortFields = fields.slice(0, -1);
+// Within the same owner and side, independent producers must never share
+// a counter. Order classes back to front, then instances and their tracks.
+const effectClasses = ['summon', 'cast', 'projectile', 'ordinary', 'hit', 'reaction', 'status', 'area'];
+function trackClass(branch) {
+  if (branch === 'tile') return 'area';
+  if (branch === 'mob') return 'status';
+  if (branch === 'hit' || branch === 'hit0' || branch === 'hit1') return 'hit';
+  return branch === 'ball' ? 'projectile' : 'cast';
+}
 const validated = new WeakSet();
 export function validateWorldOrderKey(key) {
   if (validated.has(key)) return key;
@@ -11,8 +20,12 @@ export function validateWorldOrderKey(key) {
   if (![0, 1].includes(Object.hasOwn(key, "partition") ? key.partition : 0) || key.sourceOrder < 0 || ![0, 1].includes(key.lane) || ![0, 1].includes(key.kindOrder)
     || ![-1, 0, 1].includes(key.attachmentOrder)) throw new TypeError("invalid world order lane/kind/attachment");
   if (typeof key.stableOwnerId !== "string" || !key.stableOwnerId || key.stableOwnerId.length > 256) throw new TypeError("invalid world owner");
-  if (!Array.isArray(key.effectOrder) || key.effectOrder.length !== 2
-    || !key.effectOrder.every((n) => Number.isSafeInteger(n) && n >= 0)) throw new TypeError("invalid effect order");
+  // Keep the serialized static map/body format. Only live attachments carry
+  // [class, cast serial, event sequence, component].
+  const order = key.effectOrder;
+  if (!Array.isArray(order) || order.length !== (key.attachmentOrder ? 4 : 2)
+    || (key.attachmentOrder && order[0] >= effectClasses.length)) throw new TypeError("invalid effect order");
+  for (const n of order) if (!Number.isSafeInteger(n) || n < 0) throw new TypeError("invalid effect order");
   return key;
 }
 function make(primary, lane, sourceOrder, kindOrder, stableOwnerId, attachmentOrder = 0, effectOrder = [0, 0], partition = 0) {
@@ -26,7 +39,7 @@ export function compareWorldOrder(a, b) {
   for (const field of sortFields) {
     if (a[field] !== b[field]) return a[field] < b[field] ? -1 : 1;
   }
-  for (let i = 0; i < 2; i++) if (a.effectOrder[i] !== b.effectOrder[i]) return a.effectOrder[i] < b.effectOrder[i] ? -1 : 1;
+  for (let i = 0; i < a.effectOrder.length; i++) if (a.effectOrder[i] !== b.effectOrder[i]) return a.effectOrder[i] < b.effectOrder[i] ? -1 : 1;
   return 0;
 }
 export function staticWorldOrderKey(drawable) {
@@ -47,11 +60,12 @@ export function npcWorldOrderKey(p) {
 export function playerWorldOrderKey(player) {
   return make(avatarSortKey(player.layer, player.zM, player.controllerFlag), 1, 0, 0, "player:adventure");
 }
-// WT projects the same tracks both in a session and during isolated movement.
+// WT publishes individual instances and BB reserves concurrent tracks up front.
 export function projectedEffectOrderKey(owner, effect) {
   return effect.summonOrder ?? attachedEffectOrderKey(owner, {
     relation:effect.relation, castSerial:effect.orderSerial, componentIndex:effect.componentIndex,
-    skillId:effect.skillId, branch:effect.branch, particle:effect.clip?.particles, clip:effect.clip,
+    effectClass:effect.effectClass, eventSequence:effect.eventSequence,
+    skillId:effect.skillId, branch:effect.branch, particle:effect.particle ?? effect.clip?.particles, clip:effect.clip,
   });
 }
 
@@ -65,13 +79,14 @@ function usesEffectLayer(skillId, branch, particle, clip) {
   return !!particle || branch === 'prepare' || branch === 'effect' ||
     (!branch && /^skill\/2111002\/(prepare|effect)\//.test(path));
 }
-export function attachedEffectOrderKey(owner, { relation, castSerial, componentIndex = 0, skillId, branch, particle, clip }) {
+export function attachedEffectOrderKey(owner, { relation, castSerial, componentIndex = 0, skillId, branch, particle, clip,
+  effectClass = trackClass(branch), eventSequence = 0 }) {
   validateWorldOrderKey(owner);
   if ((owner.partition ?? 0) !== 0 || owner.attachmentOrder !== 0 || owner.effectOrder.some((n) => n !== 0)
     || !["before", "after"].includes(relation)) throw new TypeError("effect requires a body owner and explicit relation");
   const primary = usesEffectLayer(skillId, branch, particle, clip) ? DEPTH_BASE + 398500 : owner.primary;
   return make(primary, owner.lane, owner.sourceOrder, owner.kindOrder, owner.stableOwnerId,
-    relation === "before" ? -1 : 1, [castSerial, componentIndex]);
+    relation === "before" ? -1 : 1, [effectClasses.indexOf(effectClass), castSerial, eventSequence, componentIndex]);
 }
 
 /** Dedicated foreground partition: never use birth height or a magic maximum rank. */

@@ -75,7 +75,7 @@ export class TransitionOverlay {
     const state = host._preparation.state;
     const error = state === 'error';
     host._stage.style.opacity = state === 'ready' ? '1' : '0';
-    const text = error ? 'Unable to load this scene.' : 'Loading';
+    const text = error ? (/^zh/i.test(host.ownerDocument?.documentElement?.lang || navigator.language) ? '场景加载失败。' : 'Unable to load this scene.') : 'Loading';
     if (host._loadingText.data !== text) host._loadingText.data = text;
     if (host._retry.hidden !== !error) host._retry.hidden = !error;
     if (error || (!this.data && state !== 'ready')) {

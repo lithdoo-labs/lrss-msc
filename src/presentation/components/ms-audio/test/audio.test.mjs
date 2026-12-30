@@ -81,6 +81,20 @@ function fixture(t, read = async () => entry) {
   return {reports, doc, mixer, player, starts, remove};
 }
 
+test('closing the mixer before its last playing child still disconnects the source', async t => {
+  const {mixer,player,remove} = fixture(t);
+  const child = player();
+  play(child, '1');
+  await flush();
+  const source = child.voices.get('1').source;
+  remove(mixer);
+  remove(child);
+  await flush();
+  assert.equal(source.stopped, true);
+  assert.equal(child.voices.size, 0);
+  assert.equal(child.mixer, null);
+});
+
 test('two players share decoded PCM, mix independently, cap voices and release the last lease', async t => {
   const {mixer, player, starts, remove} = fixture(t);
   const a = player({clips: {use: ref('first')}, maxVoices: 1}), b = player();

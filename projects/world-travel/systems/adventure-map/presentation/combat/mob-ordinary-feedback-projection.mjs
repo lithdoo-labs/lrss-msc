@@ -4,7 +4,7 @@ import { ordinaryBodyAppearance } from '../../combat/mob/mob-ordinary-attack-pla
 import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
 import { seekClipPresentation } from '../../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import { validateEffectData, validateEffectAttrs } from '../../../../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
-import { attachedEffectOrderKey } from '../../../../../../src/content/map/world-order.mjs';
+import { projectedEffectOrderKey } from '../../../../../../src/content/map/world-order.mjs';
 import { freezeDeep } from '../../combat/mob/mob-contract.mjs';
 import { createFeedbackRenderPublisher } from './attack-feedback-projection.mjs';
 
@@ -29,11 +29,10 @@ export function createMobOrdinaryFeedbackProjection() {
           'stack-rank': '1', visible: 'true', facing: e.facing, ...ordinaryClipTiming(e.clip, e.ageMs) };
         validateEffectData(data); validateEffectAttrs(attrs, data);
         nodes.push(freezeDeep({ key: e.key, tag: 'ms-effect', attrs, data, children: [] }));
-        const descriptor = { key: e.key, relation: 'after', orderSerial: e.castSerial, componentIndex: { effect: 0, ball: 1, hit: 2 }[kind],
+        const descriptor = { key: e.key, relation: 'after', effectClass:'ordinary', orderSerial: e.castSerial, componentIndex: { effect: 0, ball: 1, hit: 2 }[kind],
           owner: kind === 'hit' ? { kind: 'player' } : e.owner ?? { kind: 'mob', instanceId: e.sourceInstanceId } };
         effects.push(descriptor);
-        dynamics.push({ key: e.key, orderKey: attachedEffectOrderKey(effectOwnerOrderKey(runtime, descriptor.owner, playerOrderKey),
-          { relation: descriptor.relation, castSerial: descriptor.orderSerial, componentIndex: descriptor.componentIndex }) });
+        dynamics.push({ key: e.key, orderKey: projectedEffectOrderKey(effectOwnerOrderKey(runtime, descriptor.owner, playerOrderKey), descriptor) });
       }
     }
     return {output:freezeDeep({ nodes, effects, dynamics }),commit(){dataByKey=next;}};

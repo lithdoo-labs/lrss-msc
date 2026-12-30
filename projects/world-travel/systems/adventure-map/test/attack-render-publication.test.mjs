@@ -94,7 +94,7 @@ for (const [id, name, spec] of persistentAreas) test(`overlapping ${name} keeps 
     assert.equal(new Set(frame.tiles.map(tile=>tile.key)).size,t<40000?2:1);
     identity ??= frame.nodes[0].data.presentation.effectKey;
     assert.equal(frame.nodes[0].data.presentation.effectKey,identity);
-    sources.push(frame.hosts.dynamics[0].orderKey.effectOrder[0]);
+    sources.push(frame.hosts.dynamics[0].orderKey.effectOrder[1]);
     frame.commit();
   }
   assert.deepEqual(sources,[13,13,13,13,14,14]);
@@ -206,6 +206,26 @@ test("stale render candidate is rejected BEFORE external publication and project
   attrs.publish((root, update) => { assert.equal(update.structural, false); w.root = root; });
   w.feedback = clearAttackFeedback(w.feedback, { numbers: true }); w.publisher.clear();
   publish(w); assert.ok(!w.root.children.some(n => ["ms-effect", "ms-damage-number"].includes(n.tag)));
+});
+
+test('overlapping lines and channel pulses sort by event, including after a host is recycled', () => {
+  const w = setup();
+  until(w,540);
+  const {runtime} = w.session.active, hit = w.feedback.hits[0];
+  assert.equal(hit.eventSequence,undefined); // This fixture has a single flash per target.
+  const projection = createAttackFeedbackProjection(content);
+  const slots = createFeedbackSlots(0);
+  for (const events of [[1,2,3,4],[2,3,4,5],[6,7],[7,8,9]]) {
+    const hits = events.map(eventSequence=>({...hit,key:'line:'+eventSequence,eventSequence,ageMs:0}));
+    const {nodes,dynamics} = projection.project({...w.feedback,numbers:[],markers:[],hits},runtime);
+    const hosts = slots(nodes,dynamics);
+    const frame = w.session.prepareRender(plan.fieldState.player,[],hosts.dynamics);
+    const keys = hits.map(h=>hosts.nodes.find(n=>n.data.presentation.effectKey===h.key).key);
+    assert.deepEqual(frame.ranks.orderedKeys.filter(key=>keys.includes(key)),keys);
+    hosts.commit();
+    frame.commit();
+  }
+  w.session.close(540);
 });
 
 test('a monster casting on the same serial as a player hit keeps all attached layers on retry', () => {

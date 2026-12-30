@@ -459,7 +459,8 @@
       if (!voice.source) return;
       voice.source.onended = null;
       if (voice.started !== void 0) {
-        voice.offset += this.mixer.audio.currentTime - voice.started;
+        const audio = voice.source.context ?? this.mixer?.audio;
+        if (audio) voice.offset += audio.currentTime - voice.started;
         voice.source.stop();
       }
       voice.source.disconnect();

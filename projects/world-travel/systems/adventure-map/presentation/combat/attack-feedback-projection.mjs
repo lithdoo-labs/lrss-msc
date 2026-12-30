@@ -1,5 +1,5 @@
 import {summonFrame,summonOrderKey} from '../../../../../../src/presentation/projection/player-summon.mjs';
-import {isCrossbowAttack,PHOENIX,PIERCE,ICE_ARROW} from '../../../../../../src/simulation/skills/crossbow.mjs';
+import {isCrossbowAttack,PHOENIX,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {areaEffects} from '../../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
@@ -50,11 +50,6 @@ export function withAttackResources(manifest, inputContent, skillResources=[], r
   return freezeDeep(structuredClone({ ...manifest, data: { resources } }));
 }
 
-// Player and monster casts have independent serial counters. On a shared
-// monster owner, 0..4 belong to the monster's attacks, caster and buffs,
-// and 10+ to area effects. A cannon volley has four concurrent flashes.
-// Stars reuse a lane after 3 × 120 ms, when the earlier flash has ended.
-const targetComponentBase = 5;
 export function createAttackFeedbackProjection(inputContent) {
   const content = validatePlayerAttackContentPlan(inputContent), numberProjection = createDamageNumberProjection(content.glyphs,{stackTargets:Boolean(content.basePolicy), limit:content.numberLimit});
   let effectData = new Map();
@@ -82,9 +77,12 @@ export function createAttackFeedbackProjection(inputContent) {
       const node = effectRenderNode({ key, worldX: mobDecimalAttr(record.anchor.worldX), worldY: mobDecimalAttr(record.anchor.worldY),
         rank: 1, facing: record.facing, timing: presentationTimingAttrs(clip, type === 'mob' && track.repeat ? record.ageMs % track.durationMs : record.ageMs), clip, alpha:track.alpha, presentation: data.presentation });
       projected.nodes.push(Object.freeze({ ...node, data }));
-      projected.dynamics.push({ key, orderKey: attachedEffectOrderKey(owner,
-        { relation: "after", castSerial: record.castSerial, componentIndex: targetComponentBase +
-          (record.catchTrack ? 4 : record.throwLine === undefined ? componentIndex : record.throwLine % (record.skillId === '5221007' ? 4 : 3)) }) });
+      // A channel shares a cast across pulses. Even same-tick hits have
+      // distinct committed event sequences, independent of render slot reuse.
+      projected.dynamics.push({ key, orderKey: attachedEffectOrderKey(owner, {
+        relation: "after", effectClass: type === 'mob' ? 'reaction' : 'hit',
+        castSerial: record.castSerial, eventSequence: record.eventSequence, componentIndex,
+      }) });
     }
     if (state.areas) {
       projected.tiles = [];
@@ -173,7 +171,7 @@ export function grenadeTracks(state, epoch) {
   const track = (shot, kind, componentIndex) => {
     const {clip,durationMs} = state.contentPlan.skills[shot.id].effects[kind];
     const origin = kind === 'ball' ? projectileFrame(shot,durationMs) : shot;
-    return {key:'player:adventure:grenade:e'+epoch+':'+shot.serial+':'+kind, clip, origin, facing:shot.facing,
+    return {key:'player:adventure:grenade:e'+epoch+':'+shot.serial+':'+kind, effectClass:'projectile', clip, origin, facing:shot.facing,
       timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial:shot.serial, componentIndex, relation:'after'};
   };
   return [...(state.grenades ?? []).map(g => track(g,'ball',5)), ...(state.bursts ?? []).map(b => track(b,'special',6))];
@@ -190,10 +188,10 @@ export function projectileTrack(shot, content, epoch) {
     shot.index === undefined ? shot.serial : shot.serial*32+(shot.phase ? 31 : shot.index);
   const emission = crossbow ? [shot.phase ?? 'ball',shot.emission ?? 0].join(':') : shot.phase ?? shot.emission;
   const key = 'player:adventure:ball:e'+epoch+':'+orderSerial+(emission===undefined ? '' : ':'+emission);
-  const componentIndex = shot.id === ICE_ARROW && shot.phase?.startsWith('special') ? 2+Number(shot.phase.at(-1)) : 1;
   if (shot.id===PIERCE && !shot.phase) origin.elapsedMs = Math.min(shot.elapsedMs,durationMs-1);
   return {key, clip, origin, facing:shot.facing,
-    timing:presentationTimingAttrs(clip,origin.elapsedMs), orderSerial, componentIndex, relation:'after'};
+    timing:presentationTimingAttrs(clip,origin.elapsedMs), effectClass:'projectile', orderSerial:shot.serial,
+    eventSequence:shot.emission === undefined ? 0 : shot.emission+1, componentIndex:shot.index ?? 0, relation:'after'};
 }
 
 import {mistClip} from '../../../../../../src/presentation/projection/mist-layout.mjs';
@@ -217,9 +215,9 @@ export function areaTracks(state, runtime, epoch) {
       ? row.id + ':' + row.target + ':' + row.spawnedAt + ':' + (state.atMs-row.ageMs)
       : row.serial + ':' + row.id + ':' + row.lane;
     return [{key:'player:adventure:area:e' + epoch + ':' + identity,
-      skillId:row.skillId, branch:row.target ? 'mob' : 'tile',
+      skillId:row.skillId, branch:row.target ? 'mob' : 'tile', effectClass:'area',
       clip, alpha, origin, owner, facing:'left', timing:presentationTimingAttrs(clip,row.ageMs % durationMs),
-      orderSerial:row.serial, componentIndex:100+i, relation:'after'}];
+      orderSerial:row.serial, componentIndex:i, relation:'after'}];
   });
 }
 

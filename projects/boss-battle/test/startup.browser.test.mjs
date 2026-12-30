@@ -50,4 +50,24 @@ test('Boss Battle shows actual install progress and keeps the retry path before 
     frame.diagnostics = () => ({transition: {phase: 'hold'}});
   });
   await panel.waitFor({state: 'detached'});
+  // A business failure can arrive long after the startup UI was removed.
+  await page.evaluate(() => {
+    const settled = (sessionEpoch, message) => ({status:'settled',sessionEpoch,
+      result:{kind:'root-outcome',outcome:{type:'failed',error:{message}}}});
+    window.__loomrealmPwa = {failure:null, sessionEpoch:'current', statuses:[settled('old','stale failure')]};
+    document.documentElement.dataset.loomrealmProduct = 'settled';
+  });
+  assert.equal(await panel.count(),0);
+  await page.evaluate(() => {
+    const pwa = window.__loomrealmPwa;
+    pwa.statuses.push({status:'settled',sessionEpoch:'current',
+      result:{kind:'root-outcome',outcome:{type:'failed',error:{message:'dynamic order keys must be unique'}}}});
+    document.documentElement.dataset.loomrealmProduct = 'settled';
+  });
+  await panel.getByText('游戏已中断').waitFor();
+  assert.equal(await panel.locator('ol').isVisible(), false);
+  assert.equal(await panel.locator('#failure-detail').textContent(), 'dynamic order keys must be unique');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.loomrealmProduct),'failed');
+  await Promise.all([page.waitForEvent('load'),panel.getByRole('button',{name:'重新进入游戏'}).click()]);
+  await panel.locator('progress').waitFor();
 });

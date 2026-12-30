@@ -54,9 +54,10 @@ export function observeStartupStatus({ id, name }) {
     observer.disconnect();
     window.removeEventListener('error', moduleError, true);
   };
-  const failed = () => {
-    if (finished) return;
+  const failed = (runtime = false) => {
+    if (finished && !runtime) return;
     cleanup();
+    if (runtime && !panel.isConnected) document.body.append(panel);
     panel.dataset.state = 'failed';
     title.textContent = text(name + ' could not start', name + ' 启动失败');
     detail.textContent = text(
@@ -77,6 +78,13 @@ export function observeStartupStatus({ id, name }) {
         '请关闭此游戏的所有窗口，联网重开以完成更新。');
     }
     const details = panel.querySelector('details');
+    if (runtime) {
+      title.textContent = text('Game interrupted', '游戏已中断');
+      detail.textContent = text('Re-enter the game to return to the market.', '重新进入游戏将返回市场。');
+      retry.textContent = text('Re-enter game', '重新进入游戏');
+      elapsed.hidden = true;
+      panel.querySelector('ol').hidden = true;
+    }
     if (details && failure) {
       details.hidden = false;
       details.dataset.controller = navigator.serviceWorker?.controller?.scriptURL ?? '';
@@ -85,12 +93,27 @@ export function observeStartupStatus({ id, name }) {
     byId('-slow').hidden = meter.hidden = percent.hidden = true;
   };
   const update = () => {
-    if (finished) return;
     const {
       loomrealmProduct: product,
       loomrealmPresentation: presentation,
       loomrealmRenderer: renderer,
     } = root.dataset;
+    // A failed root outcome is reported as a settled session, even when
+    // the worker and the transport closed cleanly. Keep the first cause.
+    const pwa = window.__loomrealmPwa;
+    if (product === 'settled') {
+      const settled = pwa?.statuses?.findLast(s => s.status === 'settled' && s.sessionEpoch === pwa.sessionEpoch);
+      const outcome = settled?.result?.outcome;
+      if (outcome?.type === 'failed') {
+        pwa.failure ??= outcome.error?.message || outcome.error?.code || 'Session failed';
+        root.dataset.loomrealmProduct = 'failed';
+        return failed(true);
+      }
+    }
+    if (finished) {
+      if (product === 'failed') failed(true);
+      return;
+    }
     if ([product, presentation, renderer].some(state => state === 'failed' || state === 'error')) return failed();
     // Since beta.4, "starting" also spans the SW handshake, download and OPFS
     // installation. The presentation is created only after installation selection.
@@ -120,6 +143,9 @@ export function observeStartupStatus({ id, name }) {
       }
       cleanup();
       panel.remove();
+      // Watch terminal product state only. Scene resource errors retain
+      // their own local retry flow and do not restart the game.
+      observer.observe(root, { attributes:true, attributeFilter:['data-loomrealm-product'] });
     }
     waitForScene();
   };
@@ -200,7 +226,7 @@ export function startupStatusHtml(bundle, product = 'world-travel') {
 @media(prefers-reduced-motion:reduce){#${id} progress:indeterminate{animation:none;background-position:50% 0}}
 #${id} .meta{display:flex;gap:14px;justify-content:space-between;color:var(--sub);font-size:14px;text-wrap:pretty;font-variant-numeric:tabular-nums}
 #${id} p{margin:0}
-#${id} ol{display:flex;justify-content:space-between;margin:22px 0 0;border-top:1px solid var(--line);padding:17px 0 0;list-style:none;counter-reset:stage;font-size:13px;font-weight:650}
+#${id} ol:not([hidden]){display:flex;justify-content:space-between;margin:22px 0 0;border-top:1px solid var(--line);padding:17px 0 0;list-style:none;counter-reset:stage;font-size:13px;font-weight:650}
 #${id} li{display:flex;align-items:center;gap:5px;counter-increment:stage;color:var(--muted)}
 #${id} li:before{content:counter(stage);display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--track);font-size:12px}
 #${id} li[data-step=current]{color:var(--active)}

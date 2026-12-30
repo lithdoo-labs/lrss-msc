@@ -41,6 +41,7 @@ export function pulsePush(originX, facing, targetX, serial, lane) {
 // Only the effect falls. Its sprites never acquire targets or generate hits.
 export function rainShots(shots,row,age) {
   const {offset,interval,count,duration,fall,x,y} = row.rain;
+  if (!Number.isFinite(row.range) || row.range <= 0) throw new RangeError('Invalid Arrow Rain range');
   const columns = count*Math.ceil(fall/interval);
   for (let at=offset,wave=0;at<=duration;at+=interval,wave++) {
     const t = age-at;
@@ -50,9 +51,10 @@ export function rainShots(shots,row,age) {
       const jitter = ((n*37 + row.serial*13)%101-50)/100;
       const dx = (i+0.5+jitter)*2*row.range/count-row.range;
       const progress = t/fall;
-      shots.push({id:row.id,serial:row.serial,index:n%columns,emission:n,facing:row.facing,elapsedMs:t,
-        worldX:Math.round(row.originX+dx + (row.facing==='left'?1:-1)*x*(1-progress)),
-        worldY:Math.round(row.originY-250 + y*progress)});
+      const worldX = Math.round(row.originX+dx + (row.facing==='left'?1:-1)*x*(1-progress));
+      const worldY = Math.round(row.originY-250 + y*progress);
+      if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) throw new RangeError('Invalid Arrow Rain position');
+      shots.push({id:row.id,serial:row.serial,index:n%columns,emission:n,facing:row.facing,elapsedMs:t,worldX,worldY});
     }
   }
 }

@@ -6,6 +6,19 @@ import {canHitWithSpell, healTargets} from '../../src/simulation/skills/heal.mjs
 import {stepSummon} from '../../src/simulation/skills/player-summon.mjs';
 import {magicStartDenied} from '../../src/simulation/skills/cast-admission.mjs';
 import {summonFrame, summonOrderKey} from '../../src/presentation/projection/player-summon.mjs';
+import {playerWorldOrderKey,projectedEffectOrderKey} from '../../src/content/map/world-order.mjs';
+import {planWorldRanks} from '../../src/presentation/projection/world-rank-plan.mjs';
+
+test('Dragon and Shining Ray have stable distinct ranks behind the player across both product layouts',()=>{
+  const player = playerWorldOrderKey({layer:2,zM:4,controllerFlag:1});
+  for (const [serial,orderSerial,slot] of [[1,1,0],[2,2,0],[1,2,0],[3,1,0],[1,0,4]]) {
+    const dragon = summonOrderKey({layer:2,platform:4,serial},slot);
+    const ray = projectedEffectOrderKey(player,{relation:'before',skillId:'2311004',orderSerial});
+    const dynamics = [{key:'avatar',orderKey:player},{key:'ray',orderKey:ray},{key:'dragon',orderKey:dragon}];
+    assert.deepEqual(planWorldRanks({staticUnits:[],dynamics}).orderedKeys,['dragon','ray','avatar']);
+    assert.throws(()=>planWorldRanks({staticUnits:[],dynamics:[...dynamics,{key:'alias',orderKey:ray}]}),/unique.*ray.*alias/);
+  }
+});
 import {admitSkill, applyAdmission, advanceBodyAction, createBodyActionState,
   prepareBodyArrival} from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
 import {bindTravelSkills, resolveSkillCommand} from '../../projects/world-travel/systems/adventure-map/avatar/form-skills.mjs';
