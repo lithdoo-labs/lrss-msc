@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { validateActionClip } from "../src/action-clip.mjs";
 import { validateAvatarRenderData } from "../src/avatar-render-data.mjs";
+import { AVATAR_RENDER_LIMITS } from "../src/limits.mjs";
+
+test("avatar byte limit counts separators, escaped characters and UTF-8 exactly", () => {
+  const data = {
+    appearance: { zOrder: ["body"], "眼镜\n": ['"', "\\", "⛄🧤", "\u0000", "\ud800", true, null], pad: "" },
+    sprites: { pages: {}, items: {} },
+    expressions: { default: { frames: [{ durationMs: 0, layers: [] }] } },
+  };
+  data.appearance.pad = "a".repeat(AVATAR_RENDER_LIMITS.maxParentDataBytes - Buffer.byteLength(JSON.stringify(data)));
+  assert.equal(validateAvatarRenderData(data), data);
+  data.appearance.pad += "b";
+  assert.throws(() => validateAvatarRenderData(data), /budget/);
+});
 
 test("validateActionClip rejects priority/tag mismatch", () => {
   assert.throws(() => validateActionClip({

@@ -8,14 +8,14 @@ import {chargeFrames,phoenixTiles,PHOENIX,PIERCE} from '../../../../src/simulati
 import {bowSupported} from '../../../../src/simulation/skills/bow.mjs';
 import {mobileCast} from '../../../../src/simulation/skills/held-skill.mjs';
 import {cancelCharge} from './avatar/avatar-body-action.mjs';
-import {summonTrack, projectileTrack, grenadeTracks} from './presentation/combat/attack-feedback-projection.mjs';
+import {summonTrack, projectileTrack, grenadeTracks, projectPlayerProjectiles} from './presentation/combat/attack-feedback-projection.mjs';
 import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
 import {createGameSession} from './game-session.mjs';
 import {worldMapCandidate} from './portal/logic/world-map-travel.mjs';
 import {createSettings} from '../game-settings/settings.mjs';
 import {mountTravelSettings} from '../game-settings/host.mjs';
 import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibility.mjs';
-import {bindAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
+import {bindAvatarCatalog, createAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection, publishSceneChanges} from '../../../../src/presentation/projection/scene-projection.mjs';
 import {loadFormPlan, loadTravelLoadouts} from './presentation/combat/form-plan.mjs';
@@ -504,14 +504,15 @@ export default defineSubsystem(scope => {
 
       // Build a complete candidate without installing render caches or player authority.
       const stagePresentation = (nextField = fieldState, contactState = contactRuntime.state, camera = {cameraX:Number(cameraX),cameraY:Number(cameraY)}, outgoing = attackOwner?.feedback, attackRuntime = lrss.maps?.active.runtime, ordinaryFeedback = lrss.combat?.ordinary,
-        {playerPresentation=presentation,prepareMobRender=lrss.maps?.prepareRender,relayout=false,slow=lrss.combat?.slow,stun=lrss.combat?.stun,seal=lrss.combat?.seal,playerEffects=lrss.combat?.playerEffects ?? [],clock=transportMs,dropField=drops}={}) => {
+        {replacementCatalog,playerPresentation=presentation,prepareMobRender=lrss.maps?.prepareRender,relayout=false,slow=lrss.combat?.slow,stun=lrss.combat?.stun,seal=lrss.combat?.seal,playerEffects=lrss.combat?.playerEffects ?? [],clock=transportMs,dropField=drops}={}) => {
         const selection = contactBodySelection(contactState,playerPresentation,nextField,avatarTemplate,skillPlan);
         const {phase,bodyAttrs,hostAttrs} = selection;
         const numberTicket = numberProjection.prepare(contactState.numbers);
         const attackTicket = outgoing && attackProjection.prepare(outgoing,attackRuntime);
-        const ordinaryTicket = ordinaryFeedback && ordinaryProjection.prepare(ordinaryFeedback,attackRuntime,playerDynamicOrderKey(nextField.player,lrss.maps.active.depth));
+        const playerOrder = prepareMobRender && playerDynamicOrderKey(nextField.player,lrss.maps.active.depth);
+        const ordinaryTicket = ordinaryFeedback && ordinaryProjection.prepare(ordinaryFeedback,attackRuntime,playerOrder);
         const numbers = numberTicket.output, attack = attackTicket?.output ?? {nodes:[],dynamics:[]};
-        const ordinary = ordinaryTicket?.output ?? {nodes:[],effects:[]};
+        const ordinary = ordinaryTicket?.output ?? {nodes:[],dynamics:[]};
         const activeRenderChildren = scene.root.children;
         const worldItem = scene.get(PLAYER_WORLD_ITEM_KEY);
         const currentBody = worldItem.children[0];
@@ -523,8 +524,10 @@ export default defineSubsystem(scope => {
         const bound = worldItem.data.avatarCatalog && sourceBody !== currentBody && sourceBody.tag === 'ms-avatar'
           ? avatarReference(sourceBody) : sourceBody;
         const body = {...bound,attrs:{...bound.attrs,...bodyAttrs}};
-        const host = worldItem.data.avatarCatalog && sourceBody !== currentBody && sourceBody.tag === 'ms-avatar'
-          ? bindAvatarCatalog({children:[worldItem]}, PLAYER_WORLD_ITEM_KEY, avatarTemplate).children[0] : worldItem;
+        // A morph changes the body binding, never the host's admitted atlas.
+        // Only a loadout publication replaces the catalog in an existing scene.
+        const host = replacementCatalog && worldItem.data.avatarCatalog
+          ? {...worldItem,data:{...worldItem.data,avatarCatalog:replacementCatalog}} : worldItem;
         const placed = withLiveWorldPlacement(host,nextField.player);
         const player = {...placed,attrs:{...placed.attrs,...hostAttrs},
           data:placed.data.presentation?.bodyKey === body.key ? placed.data :
@@ -551,22 +554,32 @@ export default defineSubsystem(scope => {
           playerTracks=[...playerTracks,...phases.map(shot=>projectileTrack(shot,{skills:skillPlan.attacks},sceneEpoch))];
         }
         if (attack.tiles) playerTracks = [...playerTracks, ...attack.tiles];
+        const nodes = [...numbers.nodes,...attack.nodes,...ordinary.nodes];
+        const order = [...numbers.dynamics,...attack.dynamics,...ordinary.dynamics];
+        // Only short-lived projectile tracks have no external render-key
+        // consumers. Transform readiness stays on its dedicated element.
+        if (playerOrder && playerTracks.some(track => track.effectClass === 'projectile')) {
+          const shots = projectPlayerProjectiles(playerTracks.filter(track => track.effectClass === 'projectile'), playerOrder, sceneEpoch);
+          nodes.push(...shots.nodes);
+          order.push(...shots.dynamics);
+          playerTracks = playerTracks.filter(track => track.effectClass !== 'projectile');
+        }
         const effects = playerTracks.map(effect=>effectRenderNode({key:effect.key,
           worldX:effect.origin?.worldX ?? nextField.player.worldX,
           worldY:effect.origin?.worldY ?? nextField.player.worldY,rank:'1',
           facing:effect.facing ?? bodyAttrs.facing,timing:effect.timing,clip:effect.clip,alpha:effect.alpha,opacity:effect.opacity,scale:effect.scale,
-          presentation:effect.presentation ?? {sceneEpoch,effectKey:effect.key},visible:effect.visible ?? true}));
+          presentation:effect.presentation ?? {sceneEpoch,effectKey:effect.key,notifyReady:false},visible:effect.visible ?? true}));
         const skillEffects = projectCasterEffects(attackRuntime);
         for (const slot of [seal, stun, slow, ...playerEffects]) if (slot) skillEffects.push(
           projectControlFeedback(slot,attackRuntime.combatContext,body.key,contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,nextField.player));
         effects.push(...skillEffects.map(entry => entry.node));
-        const feedback = prepareFeedback([...numbers.nodes,...attack.nodes], [...numbers.dynamics,...attack.dynamics]);
+        const feedback = prepareFeedback(nodes, order);
         const loose = dropField.items.length && projectDrops(dropField,dropPlan.clips,sceneEpoch,nextField.player,
           contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,loadouts?.['chief-bandit']?.plan.blasts);
         if (loose) effects.push(...loose.nodes);
-        const transient = [player,...effects,...feedback.nodes,...ordinary.nodes];
+        const transient = [player,...effects,...feedback.nodes];
         const dynamics = loose ? [...feedback.dynamics,...loose.dynamics] : feedback.dynamics;
-        const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...ordinary.effects,...skillEffects.map(entry => entry.effect)],dynamics,attackRuntime,mobViewBounds(camera, logicalViewport));
+        const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...skillEffects.map(entry => entry.effect)],dynamics,attackRuntime,mobViewBounds(camera, logicalViewport));
         let children, capacity;
         if (renderCandidate && renderCandidate.ranks === committedRanks) {
           // Same membership and depth. Update only live body/effect slots.
@@ -615,13 +628,13 @@ export default defineSubsystem(scope => {
         }};
       };
 
-      const publishPresentation = () => {
+      const publishPresentation = ({replacementCatalog} = {}) => {
         const view = logicalViewport ? applyCameraToFieldState(fieldState,logicalViewport,activePlan)
           : {fieldState,camera:{cameraX:Number(cameraX),cameraY:Number(cameraY)}};
         const relayout = logicalViewport && (logicalViewport.width !== projectedViewportWidth ||
           logicalViewport.height !== projectedViewportHeight);
         const staged = stagePresentation(view.fieldState, contactRuntime.state, view.camera,
-          undefined, undefined, undefined, {relayout});
+          undefined, undefined, undefined, {relayout, replacementCatalog});
         staged.publish();
         staged.commit();
         fieldState = view.fieldState;
@@ -646,7 +659,7 @@ export default defineSubsystem(scope => {
         presentation = next;
         try {
           refresh(plan);
-          publishPresentation();
+          publishPresentation({replacementCatalog:createAvatarCatalog(avatar)});
         } catch (error) {
           ({skillPlan, avatarTemplate, contactVisuals, presentation} = previous);
           refresh(skillPlan);

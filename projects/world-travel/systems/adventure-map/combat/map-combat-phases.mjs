@@ -1,3 +1,4 @@
+import { forkCombatPopulation } from '../map/map-runtime-state.mjs';
 import {attackBusiness} from './player/player-attack-runtime.mjs';
 const business=new WeakMap();
 const controlBusiness=new WeakMap();
@@ -77,7 +78,7 @@ const driveCombatTick = createPhaseDriver({
     const baseIncoming=args.bodyChanged ? resetIncomingHitContext(prior.state,{kind:'body'}) : prior.state;
     // A catch-up step must not mutate the prior frame exposed to afterTick.
     if (Object.isFrozen(draft.mobs)) {
-      draft.mobs = structuredClone(draft.mobs);
+      draft.mobs = forkCombatPopulation(draft.mobs);
       draft.combatContext = {...draft.combatContext};
     }
     const previousMobs=contactMobPositions(draft);

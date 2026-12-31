@@ -2,9 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { feedbackWorld, start, until } from '../../../test/m84-feedback-fixture.mjs';
 import { stepMobSimulation } from '../combat/mob/mob-simulation.mjs';
-import { captureSnapshot } from '../map/map-runtime-state.mjs';
+import { captureSnapshot, forkCombatPopulation, sealCombatFrame } from '../map/map-runtime-state.mjs';
 import { stepMapAttackTick, prepareMapAttackCancellation } from '../combat/map-attack-runtime.mjs';
 import { advanceAttackFeedback, commitAttackFeedback } from '../combat/player/attack-feedback.mjs';
+
+test('sealed ticks reuse unchanged branches without sharing writes or bypassing validation', () => {
+  const {runtime} = feedbackWorld([1], 2);
+  const prior = sealCombatFrame(runtime);
+  const prepare = () => ({...prior, mobs:forkCombatPopulation(prior.mobs)});
+  const bad = prepare();
+  bad.mobs[0].combat.skillHitCount = 4;
+  assert.throws(() => sealCombatFrame(bad));
+  assert.equal(prior.mobs[0].combat.skillHitCount,0);
+  const draft = prepare();
+  draft.mobs[0].combat.skillHitCount = 1;
+  const next = sealCombatFrame(draft);
+  assert.notEqual(next.mobs[0],prior.mobs[0]);
+  assert.notEqual(next.mobs[0].combat,prior.mobs[0].combat);
+  assert.equal(next.mobs[0].motion,prior.mobs[0].motion);
+  assert.equal(next.mobs[1],prior.mobs[1]);
+  assert.equal(prior.mobs[0].combat.skillHitCount,0);
+  assert.throws(() => { next.mobs[0].combat.skillHitCount = 0; }, TypeError);
+  const mutable = structuredClone(next.mobs);
+  assert.notEqual(forkCombatPopulation(mutable)[0].combat,mutable[0].combat);
+});
 
 test('feedback failure rolls back the entire six-target node, including RNG and shared sequence; retry never replays it', () => {
   const w=feedbackWorld([1,101,200,1,100,200],6);start(w,'5121005');until(w,260);

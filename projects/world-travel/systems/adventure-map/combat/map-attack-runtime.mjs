@@ -59,20 +59,30 @@ function react(plan, mob, reaction, count, context) {
 function prepareResult(runtime, result, prepareFeedback) {
   const changed = result.reactions.length || result.settlements.length || result.catches?.some(row=>row.success);
   const draft = { ...runtime, attackRngState: result.map.attackRngState,
-    mobs: changed ? structuredClone(runtime.mobs) : runtime.mobs };
-  const byId = new Map(draft.mobs.map(m => [m.instanceId, m]));
+    mobs: changed ? runtime.mobs.slice() : runtime.mobs };
+  // A target can occur in several batches. Copy it once, before its first
+  // write, so later batches see the earlier settlement and rejection is atomic.
+  const indices = changed ? new Map(runtime.mobs.map((m,i) => [m.instanceId,i])) : null;
+  function writable(id) {
+    const index = indices.get(id);
+    requireMob(index !== undefined, 'unknown combat target');
+    if (draft.mobs[index] === runtime.mobs[index]) draft.mobs[index] = structuredClone(runtime.mobs[index]);
+    return draft.mobs[index];
+  }
   // Preflight each source against the preceding counts, publish only the final draft.
   let feedback;
   for (const batch of result.batches ?? [result]) {
     for (const attempt of batch.catches ?? []) if (attempt.success)
-      applyMagnetControl(runtime.plan,byId.get(attempt.targetInstanceId),attempt,runtime.combatContext);
-    for (const reaction of batch.reactions) react(runtime.plan, byId.get(reaction.targetInstanceId), reaction,
-      byId.get(reaction.targetInstanceId).combat.skillHitCount, runtime.combatContext);
-    for (const settled of batch.settlements) byId.get(settled.targetInstanceId).combat.skillHitCount = settled.countAfter;
+      applyMagnetControl(runtime.plan,writable(attempt.targetInstanceId),attempt,runtime.combatContext);
+    for (const reaction of batch.reactions) {
+      const mob = writable(reaction.targetInstanceId);
+      react(runtime.plan, mob, reaction, mob.combat.skillHitCount, runtime.combatContext);
+    }
+    for (const settled of batch.settlements) writable(settled.targetInstanceId).combat.skillHitCount = settled.countAfter;
     feedback = prepareFeedback?.(draft,batch,feedback);
   }
   if (changed && draft.mobs.some(m=>m.summon)) {
-    draft.mobs=draft.mobs.filter(m=>!m.summon || byId.get(m.summon.owner)?.combat.life==='alive');
+    draft.mobs=draft.mobs.filter(m=>!m.summon || draft.mobs[indices.get(m.summon.owner)]?.combat.life==='alive');
   }
   if (changed) validateMapRuntime(draft);
   return { draft, feedback };

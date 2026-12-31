@@ -9,7 +9,8 @@ import { createDamageNumberProjection } from "./damage-number-projection.mjs";
 import { validatePlayerAttackContentPlan } from "../../combat/player/player-attack-content-plan.mjs";
 import { effectRenderNode } from "./skill-presentation.mjs";
 import { presentationTimingAttrs } from "../../../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs";
-import { mobWorldOrderKey, attachedEffectOrderKey, projectedEffectOrderKey } from "../../../../../../src/content/map/world-order.mjs";
+import { packEffectInstances } from "../../../../../../src/presentation/projection/effect-batch.mjs";
+import { compareWorldOrder, mobWorldOrderKey, attachedEffectOrderKey, projectedEffectOrderKey } from "../../../../../../src/content/map/world-order.mjs";
 import { effectOwnerOrderKey } from "../../combat/mob/mob-ordinary-feedback.mjs";
 import { mobPosition } from "../../map/map-runtime-state.mjs";
 import { mobDecimalAttr } from "../field/mob-render-projection.mjs";
@@ -56,8 +57,8 @@ export function createAttackFeedbackProjection(inputContent) {
   function prepare(state, runtime) {
     requireMob(state.contentPlan.compatibilityStamp === content.compatibilityStamp && state.mapId === runtime.plan.mapId
       && state.mapGeneration === runtime.instanceGeneration, "foreign feedback projection");
-    const numbers = numberProjection.prepare(state.numbers.filter(row => row.ageMs >= 0)), projected = numbers.output, next = new Map();
-    const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m]));
+    const numbers = numberProjection.prepare(state.numbers.length ? state.numbers.filter(row => row.ageMs >= 0) : state.numbers), projected = numbers.output, next = new Map();
+    const mobs = state.hits.length || state.markers.length ? new Map(runtime.mobs.map(m => [m.instanceId, m])) : null;
     const tracks = [['hit',state.hits],['mob',state.markers],['hit0',state.hits],['hit1',state.hits]];
     for (const [componentIndex,[type,records]] of tracks.entries()) for (const record of records) {
       const mob = mobs.get(record.targetInstanceId);
@@ -72,7 +73,7 @@ export function createAttackFeedbackProjection(inputContent) {
         ? mapLookups(runtime.plan).supports.get(mobPosition(runtime.plan, mob).supportId) : placement.depthAnchor;
       const owner = mobWorldOrderKey(placement, anchor);
       const cached = effectData.get(key), data = cached?.clip === clip ? cached : Object.freeze({ clip,
-        presentation: Object.freeze({ sceneEpoch: state.sceneEpoch, effectKey: key }) });
+        presentation: Object.freeze({ sceneEpoch: state.sceneEpoch, effectKey: key, notifyReady: false }) });
       next.set(key, data);
       const node = effectRenderNode({ key, worldX: mobDecimalAttr(record.anchor.worldX), worldY: mobDecimalAttr(record.anchor.worldY),
         rank: 1, facing: record.facing, timing: presentationTimingAttrs(clip, type === 'mob' && track.repeat ? record.ageMs % track.durationMs : record.ageMs), clip, alpha:track.alpha, presentation: data.presentation });
@@ -95,7 +96,7 @@ export function createAttackFeedbackProjection(inputContent) {
         // through the scene's reusable feedback slots, just like hit effects.
         const {key,origin} = track;
         projected.nodes.push(effectRenderNode({...track,worldX:origin.worldX,worldY:origin.worldY,rank:1,
-          presentation:{sceneEpoch:state.sceneEpoch,effectKey:key}}));
+          presentation:{sceneEpoch:state.sceneEpoch,effectKey:key,notifyReady:false}}));
         const owner = effectOwnerOrderKey(runtime,track.owner);
         projected.dynamics.push({key,orderKey:projectedEffectOrderKey(owner,track)});
       }
@@ -165,6 +166,38 @@ export function createFeedbackRenderPublisher(projection) {
     // Retain the bounded published key set until the next successful publication removes it.
     clear() { revision++; projection.clear(); },
   };
+}
+
+// All these effects attach to the same player, after the body. Order by
+// the actual rank keys before batching: generation order is lock-major.
+export function projectPlayerProjectiles(tracks, owner, sceneEpoch) {
+  const entries = tracks.map(track => ({track, orderKey: projectedEffectOrderKey(owner, track)}));
+  entries.sort((a,b) => compareWorldOrder(a.orderKey, b.orderKey));
+  const nodes = [], dynamics = [];
+  const packable = t => t.eventSequence > 0 && t.clip.frames.length === 1 &&
+    !t.clip.zoom && !t.clip.rotatePeriod && !t.clip.particles && !t.clip.frames[0].pieces &&
+    !t.presentation && !t.alpha && t.scale === undefined && t.opacity === undefined &&
+    t.visible !== false && Number.isSafeInteger(t.origin.worldX) && Number.isSafeInteger(t.origin.worldY);
+  for (let i = 0; i < entries.length;) {
+    const {track,orderKey} = entries[i];
+    const {key,origin,clip,facing,timing} = track;
+    let end = i+1, packed;
+    if (packable(track)) {
+      while (end < entries.length && end-i < 16) {
+        const other = entries[end].track;
+        if (other.clip !== clip || other.facing !== facing || other.orderSerial !== track.orderSerial ||
+          other.timing['elapsed-ms'] !== timing['elapsed-ms'] || !packable(other)) break;
+        end++;
+      }
+      if (end > i+1) packed = packEffectInstances(entries.slice(i,end).map(e => e.track.origin),clip.frames[0]);
+    }
+    nodes.push(effectRenderNode({...track,rank:1,worldX:packed?.worldX ?? origin.worldX,
+      worldY:packed?.worldY ?? origin.worldY, instances:packed?.instances,
+      presentation:{sceneEpoch,effectKey:key,notifyReady:false}}));
+    dynamics.push({key,orderKey});
+    i = packed ? end : i+1;
+  }
+  return {nodes,dynamics};
 }
 
 export function grenadeTracks(state, epoch) {

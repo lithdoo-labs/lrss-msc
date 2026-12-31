@@ -1,20 +1,31 @@
 import {activeForm} from '../../avatar/form-skills.mjs';
+import { mapLookups } from "../../map/map-simulation-plan.mjs";
 import { mobPlacement } from "../mob/mob-placement.mjs";
 /** Uses the existing business presentation selectors, before advancing a tick. */
 import { mobActionFrame, mobFacing } from "../../map/map-runtime-state.mjs";
 import { presentationPhase } from "../../presentation/combat/skill-presentation.mjs";
-import { freezeDeep, oneOf, requireMob } from "../mob/mob-contract.mjs";
+import { freezeDeep, isDeeplyFrozen, oneOf, requireMob } from "../mob/mob-contract.mjs";
 
+const contactFrames = new WeakMap();
 export function selectMobContactFrame(plan, mob) {
-  const template = plan.templates.find(t => t.templateId === mob.templateId);
+  const template = mapLookups(plan).templates.get(mob.templateId);
   const placement = mobPlacement(plan,mob);
   requireMob(template && placement, "missing contact template/placement");
   const facing = mobFacing(plan, mob);
   if (mob.combat.life !== "alive") return freezeDeep({ eligible: false, facing, action: mob.action,
     frameIndex: null, sourceFrame: null, bodyRectStatus: "source-absent", mainRect: null, contactRects: [] });
   const { frameIndex } = mobActionFrame(plan, mob);
-  return freezeDeep({ eligible: template.contact.eligible, facing, action: mob.action, frameIndex,
-    ...template.contact.actions[mob.action][frameIndex] });
+  const source = template.contact.actions[mob.action][frameIndex];
+  const eligible = template.contact.eligible;
+  const cached = contactFrames.get(source)?.[facing];
+  if (cached && cached.action === mob.action && cached.frameIndex === frameIndex && cached.eligible === eligible) return cached;
+  const frame = freezeDeep({eligible, facing, action: mob.action, frameIndex, ...source});
+  if (isDeeplyFrozen(source)) {
+    const views = contactFrames.get(source) ?? {};
+    views[facing] = frame;
+    contactFrames.set(source, views);
+  }
+  return frame;
 }
 
 export function selectPlayerContactFrame(state, { facing, ...context }) {

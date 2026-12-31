@@ -1482,7 +1482,7 @@ async function m85FormalFixture({cross=false}={}) {
     return base.record(db,ns,key,options);
   }};return {plan,target,content};
 }
-const ordinaryNodes=root=>root.children.filter(n=>n.key.startsWith('ordinary:'));
+const ordinaryNodes=root=>root.children.filter(n=>n.attrs.visible!=='false' && n.data?.presentation?.effectKey?.startsWith('ordinary:'));
 
 for (const formatVersion of [3, 4]) for (const morph of (formatVersion === 4 ? [false, true] : [true])) {
   for (const [action, x] of [['ladder', -84], ['rope', -102]]) {
@@ -1538,11 +1538,11 @@ function startM85PlayerHit(h,clock){
   assert.ok(outgoingNumbers(currentField(h)).length>0,'real V positive grants aggro');return gate;
 }
 function untilM85Source(h,clock){
-  for(let i=0;i<150&&!ordinaryNodes(currentField(h)).some(n=>n.key.includes(':effect'));i++){
+  for(let i=0;i<150&&!ordinaryNodes(currentField(h)).some(n=>n.data.presentation.effectKey.includes(':effect'));i++){
     clock.advance(20);if(h.domain().closed)break;
   }
   assert.equal(h.domain().closed,false,'formal v4 frame stays active');
-  const effect=ordinaryNodes(currentField(h)).find(n=>n.key.includes(':effect'));assert.ok(effect,'ordinary source effect from positive-player aggro');return effect;
+  const effect=ordinaryNodes(currentField(h)).find(n=>n.data.presentation.effectKey.includes(':effect'));assert.ok(effect,'ordinary source effect from positive-player aggro');return effect;
 }
 
 test('M8.5 formal Controls/clock: positive V grants aggro, loading freezes the ordinary attack and retry resumes it with unified incoming',async t=>{
@@ -1558,9 +1558,9 @@ test('M8.5 formal Controls/clock: positive V grants aggro, loading freezes the o
   gate.ready();clock.advance(20);
   const continued=currentField(h).children.find(n=>n.key===bodyKey);
   assert.equal(Number(continued.children[0].attrs['elapsed-ms']),age+20);
-  assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key));
-  for(let i=0;i<300&&!ordinaryNodes(currentField(h)).some(n=>n.key.includes(':hit:'));i++){clock.advance(20);if(h.domain().closed)break;}
-  assert.equal(h.domain().closed,false);const root=currentField(h);assert.ok(ordinaryNodes(root).some(n=>n.key.includes(':hit:')));
+  assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key && n.data.presentation.effectKey===source.data.presentation.effectKey));
+  for(let i=0;i<300&&!ordinaryNodes(currentField(h)).some(n=>n.data.presentation.effectKey.includes(':hit:'));i++){clock.advance(20);if(h.domain().closed)break;}
+  assert.equal(h.domain().closed,false);const root=currentField(h);assert.ok(ordinaryNodes(root).some(n=>n.data.presentation.effectKey.includes(':hit:')));
   assert.equal(incomingNumbers(root).length,1);assert.equal(validateFieldTree(root).ok,true);
   h.frame.abort();await h.outcome;assert.equal(clock.timers,0);assert.ok(h.domains.every(d=>d.closed));
 });
@@ -1621,9 +1621,9 @@ test('M8.5 formal target content failure keeps the source effect and actor ident
   const h=startMapFrame({content:fixture.content});t.after(()=>h.frame.abort());await waitFor(()=>h.domain(),'M85 failed prepare');
   startM85PlayerHit(h,clock);const source=untilM85Source(h,clock),before=currentField(h);
   pressDirection(h,'up',['up']);clock.advance(180);await waitFor(()=>failed,'failed v4 target read');await settle();assert.equal(h.domain().closed,false);
-  assert.equal(currentField(h).data.mapId,fixture.plan.mapId);assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key));
+  assert.equal(currentField(h).data.mapId,fixture.plan.mapId);assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key && n.data.presentation.effectKey===source.data.presentation.effectKey));
   assert.deepEqual(currentField(h).children.filter(n=>n.children?.[0]?.tag==='ms-mob').map(n=>n.key),before.children.filter(n=>n.children?.[0]?.tag==='ms-mob').map(n=>n.key));
-  clock.advance(20);assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key));
+  clock.advance(20);assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key && n.data.presentation.effectKey===source.data.presentation.effectKey));
 });
 
 test('M8.5 formal Portal publication rejection preserves source state and permits a fresh retry, for same/cross map',async t=>{
@@ -1634,7 +1634,8 @@ test('M8.5 formal Portal publication rejection preserves source state and permit
     await waitFor(()=>h.domain(),'M85 rejected publication');startM85PlayerHit(h,clock);const source=untilM85Source(h,clock);
     const before=currentField(h), domain=h.domain(), replace=domain.replace;
     const owner=handler(), snapshot=!cross && sourceSnapshot(h,owner);
-    const failure=!cross && rejectArrival(domain,'patch',-950);
+    // Hiding a pooled ordinary effect no longer removes a scene child.
+    const failure=!cross && rejectArrival(domain,'update',-950);
     const rejected=cross?[]:failure.rejected;
     if(cross)domain.replace=state=>{
       if(state.roots[0].children[0].data.mapId!==fixture.target.mapId)return replace(state);
@@ -1648,11 +1649,11 @@ test('M8.5 formal Portal publication rejection preserves source state and permit
       assert.deepEqual(sourceSnapshot(h,owner),snapshot);
     }
     assert.equal(h.domain().closed,false);assert.equal(currentField(h).data.mapId,fixture.plan.mapId);
-    assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key),'rejection leaves the accepted cast/effect present');
+    assert.ok(ordinaryNodes(currentField(h)).some(n=>n.key===source.key && n.data.presentation.effectKey===source.data.presentation.effectKey),'rejection leaves the accepted cast/effect present');
     if(cross)domain.replace=replace;else failure.restore();
     pressDirection(h,'up',[]);pressDirection(h,'up',['up']);
     if(cross){clock.advance(180);await waitFor(()=>h.domain().closed||currentField(h).data.mapId===fixture.target.mapId,'successful retry');}
-    else {assert.equal(playerX(currentField(h)),-950);assert.deepEqual(domain.patches.at(-1),rejected[0]);}
+    else {assert.equal(playerX(currentField(h)),-950);assert.deepEqual(domain.updates.at(-1),rejected[0]);}
     assert.equal(h.domain().closed,false);assert.equal(ordinaryNodes(currentField(h)).length,0);
     h.frame.abort();await h.outcome;assert.equal(clock.timers,0);
   }

@@ -6,13 +6,56 @@ import { STATUS_SLOTS } from "../../../../../src/presentation/projection/area-ef
 import { createFeedbackSlots } from "../../../../../src/presentation/projection/feedback-slots.mjs";
 import { createSceneProjection, publishSceneChanges } from "../../../../../src/presentation/projection/scene-projection.mjs";
 import { createMapSession } from "../map/map-session.mjs";
-import { createAttackRenderPublisher, createAttackFeedbackProjection } from "../presentation/combat/attack-feedback-projection.mjs";
+import { playerWorldOrderKey, projectedEffectOrderKey, compareWorldOrder } from "../../../../../src/content/map/world-order.mjs";
+import { crossbowSpray, ERUPTION } from "../../../../../src/simulation/skills/crossbow.mjs";
+import { createAttackRenderPublisher, createAttackFeedbackProjection, projectileTrack, projectPlayerProjectiles } from "../presentation/combat/attack-feedback-projection.mjs";
 import { createAttackFeedback, advanceAttackFeedback, commitAttackFeedback, clearAttackFeedback } from "../combat/player/attack-feedback.mjs";
 import { createAttackRandomSequence } from "../combat/player/player-attack-random.mjs";
 import { beginPlayerAttack } from "../combat/player/player-attack-state.mjs";
 import { mobPosition, captureSnapshot } from "../map/map-runtime-state.mjs";
 import { buildCanonicalAdventureMapSimulationPlanContent } from "../../../scripts/pwa/read-adventure-map-simulation-plan.mjs";
 import { buildCanonicalAdventureFieldPlanContent } from "../../../scripts/pwa/read-adventure-field-plan.mjs";
+
+test('six-lock spray packs only adjacent, opaque sprites and retains every world coordinate in draw order', () => {
+  const owner = playerWorldOrderKey({layer:0,zM:0,controllerFlag:0});
+  const clip = {frames:[{width:20,height:101,durationMs:1}],playback:{mode:'loop'}};
+  const content = {skills:{[ERUPTION]:{effects:{ball:{clip,durationMs:1}}}}};
+  for (const facing of ['left','right']) {
+    const row = {id:ERUPTION,serial:7,facing,spray:{offset:0,interval:90,count:3,duration:450,fall:150,x:5,y:-60},
+      locks:Array.from({length:6},(_,lane)=>({lane,x:lane*25,span:36,baseY:37-lane,dueMs:0}))};
+    const all = new Set();
+    let peak = 0;
+    for (let ms=0;ms<=600;ms+=20) {
+      const shots = [];
+      crossbowSpray(shots,row,ms);
+      const tracks = shots.map(s=>projectileTrack(s,content,3));
+      tracks.forEach(t=>all.add(t.key));
+      peak = Math.max(peak, tracks.length);
+      const expected = tracks.slice().sort((a,b)=>compareWorldOrder(projectedEffectOrderKey(owner,a),projectedEffectOrderKey(owner,b)));
+      const {nodes,dynamics} = projectPlayerProjectiles(tracks,owner,3);
+      if (tracks.length===36) assert.ok(nodes.length < 12);
+      const unpacked = nodes.flatMap(({attrs:a,data,key},i)=>{
+        assert.equal(dynamics[i].key,key);
+        assert.equal(data.presentation.effectKey,key);
+        assert.equal(data.presentation.notifyReady,false);
+        assert.equal(a.facing,facing);
+        const offsets = JSON.parse(a.instances ?? '[[0,0]]');
+        assert.ok(offsets.length<=16);
+        return offsets.map(([dx,dy])=>[Number(a['world-x'])+dx,Number(a['world-y'])+dy]);
+      });
+      assert.deepEqual(unpacked,expected.map(t=>[Number(String(t.origin.worldX)),Number(String(t.origin.worldY))]));
+      if (ms===0) {
+        const a=expected[0], b=expected[1];
+        for (const change of [{opacity:'127'},{facing:facing==='left'?'right':'left'},{clip:{...clip}},
+          {origin:{worldX:1000,worldY:0}},{origin:{worldX:0.5,worldY:0}}]) {
+          assert.equal(projectPlayerProjectiles([a,{...b,...change}],owner,3).nodes.length,2);
+        }
+      }
+    }
+    assert.equal(peak,36);
+    assert.equal(all.size,108);
+  }
+});
 
 const { plan: mobPlan } = await buildCanonicalAdventureMapSimulationPlanContent({ mapId: "230010000" });
 const { plan } = await buildCanonicalAdventureFieldPlanContent({ mapId: mobPlan.mapId, mobPlan });
@@ -92,6 +135,7 @@ for (const [id, name, spec] of persistentAreas) test(`overlapping ${name} keeps 
     const frame = prepare(areas,t);
     assert.equal(frame.nodes.length,1);
     assert.equal(new Set(frame.tiles.map(tile=>tile.key)).size,t<40000?2:1);
+    assert.equal(frame.nodes[0].data.presentation.notifyReady, false);
     identity ??= frame.nodes[0].data.presentation.effectKey;
     assert.equal(frame.nodes[0].data.presentation.effectKey,identity);
     sources.push(frame.hosts.dynamics[0].orderKey.effectOrder[1]);

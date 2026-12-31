@@ -284,7 +284,7 @@ export function comboOrbitTracks(orbit, player, clip, sceneEpoch) {
   return tracks;
 }
 
-export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, clip, alpha, opacity, scale, visible = true, presentation }) {
+export function effectRenderNode({ key, instances, worldX, worldY, rank, facing, timing, clip, alpha, opacity, scale, visible = true, presentation }) {
   return Object.freeze({
     key,
     tag: "ms-effect",
@@ -296,6 +296,7 @@ export function effectRenderNode({ key, worldX, worldY, rank, facing, timing, cl
       facing,
       "frame-index": timing["frame-index"],
       "elapsed-ms": timing["elapsed-ms"],
+      ...(instances !== undefined && {instances}),
       ...(scale !== undefined && {'scale-percent':String(Math.round(100*scale))}),
       ...(opacity !== undefined ? {opacity} : alpha && {opacity:String(effectOpacity(clip,alpha,Number(timing["elapsed-ms"])))})
     }),

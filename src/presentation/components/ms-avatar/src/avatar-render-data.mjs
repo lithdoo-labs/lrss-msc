@@ -3,6 +3,9 @@ import { validateActionClip } from "./action-clip.mjs";
 
 const AVATAR_CONTENT_VERSION = /^sha256:[0-9a-f]{64}$/;
 
+const needsJsonEncoding = /["\\\u0000-\u001f\u0080-\uffff]/;
+let encoder;
+
 function measureCompactJson(value, budget) {
   let total = 0;
   const visit = (node) => {
@@ -10,7 +13,11 @@ function measureCompactJson(value, budget) {
     switch (typeof node) {
       case "boolean": return (total += node ? 4 : 5);
       case "number": return (total += String(node).length);
-      case "string": return (total += new TextEncoder().encode(JSON.stringify(node)).length);
+      case "string": {
+        if (!needsJsonEncoding.test(node)) return (total += node.length + 2);
+        encoder ??= new TextEncoder();
+        return (total += encoder.encode(JSON.stringify(node)).length);
+      }
       case "object": {
         if (Array.isArray(node)) {
           total += 1;
@@ -22,8 +29,10 @@ function measureCompactJson(value, budget) {
           return (total += 1);
         }
         total += 1;
-        for (const key of Object.keys(node)) {
-          if (Object.keys(node).indexOf(key) > 0) total += 1;
+        const keys = Object.keys(node);
+        for (let i = 0; i < keys.length; i += 1) {
+          if (i > 0) total += 1;
+          const key = keys[i];
           visit(key);
           total += 1;
           visit(node[key]);

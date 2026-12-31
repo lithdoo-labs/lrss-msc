@@ -1,3 +1,19 @@
+// One contiguous, world-ordered run of opaque single-frame sprites. The
+// top-left host moves with the run; mirrored sprites keep world-space offsets.
+export function packEffectInstances(origins, frame) {
+  if (origins.length < 2 || origins.length > 16) return null;
+  const x = Math.min(...origins.map(o => o.worldX));
+  const y = Math.min(...origins.map(o => o.worldY));
+  const offsets = origins.map(o => [o.worldX - x, o.worldY - y]);
+  const w = frame.width + Math.max(...offsets.map(o => o[0]));
+  const h = frame.height + Math.max(...offsets.map(o => o[1]));
+  if (w > 512 || h > 384 || offsets.some(([dx,dy]) => !Number.isSafeInteger(dx) || !Number.isSafeInteger(dy))) return null;
+  // Avoid clearing a mostly empty canvas for widely separated sprites.
+  const pixels = Math.ceil(w / 64) * Math.ceil(h / 64) * 4096;
+  if (pixels > 4 * origins.length * frame.width * frame.height) return null;
+  return {worldX: x, worldY: y, instances: JSON.stringify(offsets)};
+}
+
 // The caller supplies one uninterrupted, same-depth run of slots from a
 // single track. Other actors, ranks and source clips are never reordered.
 export function batchEffectSlots(patches, frames, start = 0, end = patches.length) {

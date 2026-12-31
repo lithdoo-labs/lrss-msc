@@ -3,7 +3,7 @@ import {mapDefinitions} from '../hosts/logical-definitions.mjs';
 /** World Travel schema adapter. Product snapshots and fixed population remain unchanged. */
 import { createMapRuntimeRegistry } from '../../../../../src/simulation/map/map-runtime.mjs';
 import { requireMob, freezeDeep } from '../combat/mob/mob-contract.mjs';
-import { isSealedCombatPopulation, validateMapRuntime } from './map-runtime-state.mjs';
+import { forkCombatPopulation, isSealedCombatPopulation, validateMapRuntime } from './map-runtime-state.mjs';
 
 const fingerprint = runtime => JSON.stringify({ mobs: runtime.mobs, time: runtime.simulationTimeMs,
   rng: runtime.attackRngState, context: runtime.combatContext });
@@ -22,7 +22,7 @@ export const mapRuntimeFor = createMapRuntimeRegistry({
       ? runtime.mobs === base.mobs && runtime.combatContext === base.context &&
         runtime.simulationTimeMs === base.time && runtime.attackRngState === base.rng
       : fingerprint(runtime) === base.fingerprint),
-  fork: runtime => ({ ...runtime, mobs: structuredClone(runtime.mobs),
+  fork: runtime => ({ ...runtime, mobs: forkCombatPopulation(runtime.mobs),
     ...(runtime.combatContext ? { combatContext: { ...runtime.combatContext } } : {}) }),
   prepareInstall(runtime, draft, { reuseCombatFrames = false } = {}) {
     // Only the game session owns its committed population exclusively. Mutable

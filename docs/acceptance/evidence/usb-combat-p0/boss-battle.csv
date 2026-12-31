@@ -1,0 +1,9 @@
+包,轮次,职业,按键,切换次数,还原复用目录次数,最长页面间隔 ms,大于40ms,错误,地图,速度,跳跃,视口,离线,bundleId
+before,1,brawler,XXVVXXVV,8,4,33.3,0,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-43cf81151bab384aba13038dff4b64418094ae978d0b1eda23bbfe3a015bd6ab
+before,1,captain,XXXX,4,2,16.8,0,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-43cf81151bab384aba13038dff4b64418094ae978d0b1eda23bbfe3a015bd6ab
+before,2,brawler,XXVVXXVV,8,4,33.3,0,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-43cf81151bab384aba13038dff4b64418094ae978d0b1eda23bbfe3a015bd6ab
+before,3,brawler,XXVVXXVV,8,4,33.3,0,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-43cf81151bab384aba13038dff4b64418094ae978d0b1eda23bbfe3a015bd6ab
+after,1,brawler,XXVVXXVV,8,4,150.1,4,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-35141a0425bf1c27a61b5a23f167522de4ca4bc79fae78755a12f641176a5751
+after,1,captain,XXXX,4,2,33.3,0,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-35141a0425bf1c27a61b5a23f167522de4ca4bc79fae78755a12f641176a5751
+after,2,brawler,XXVVXXVV,8,4,33.3,0,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-35141a0425bf1c27a61b5a23f167522de4ca4bc79fae78755a12f641176a5751
+after,3,brawler,XXVVXXVV,8,4,33.4,0,0,910000000,140,123,640 / 325 / 1.5,local,loomrealm-pwa-v2-35141a0425bf1c27a61b5a23f167522de4ca4bc79fae78755a12f641176a5751

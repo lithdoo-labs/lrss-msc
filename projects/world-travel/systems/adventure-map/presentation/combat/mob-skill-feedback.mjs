@@ -32,7 +32,7 @@ function preparedClip(raw, mode) {
 }
 
 function effectNode(key, sceneEpoch, { clip, timeline }, age, facing, x, y) {
-  const data = { presentation: { sceneEpoch, effectKey: key }, clip };
+  const data = { presentation: { sceneEpoch, effectKey: key, notifyReady: false }, clip };
   const attrs = {
     'world-x': mobDecimalAttr(x),
     'world-y': mobDecimalAttr(y),

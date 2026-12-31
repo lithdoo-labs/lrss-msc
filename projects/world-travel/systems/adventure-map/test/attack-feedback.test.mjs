@@ -12,6 +12,17 @@ import { mobOpacity, mobActionDuration, createMapRuntime, createMapInstanceAlloc
 import { buildCanonicalAdventureMapSimulationPlanContent } from "../../../scripts/pwa/read-adventure-map-simulation-plan.mjs";
 import { validateMobAttrs } from "../../../../../src/presentation/components/ms-mob/src/validate.mjs";
 
+test("empty feedback advances the clock without traversing mobs, preserving immutable queues", () => {
+  const {feedback, runtime} = feedbackWorld([1]);
+  const empty = {...runtime, get mobs() { throw Error("unexpected population traversal"); }};
+  const next = advanceAttackFeedback(feedback, empty, feedback.atMs + 20);
+  assert.equal(next.atMs, feedback.atMs + 20);
+  for (const key of ['hits', 'numbers', 'markers']) assert.equal(next[key], feedback[key]);
+  const batch = {outcomes: [], reactions: [], state: {}};
+  assert.equal(commitAttackFeedback(next, empty, batch), next);
+  assert.throws(() => advanceAttackFeedback(next, empty, next.atMs), /exactly/);
+});
+
 test("X first positive starts one Hit; later positives reset marker only; death clears targets and keeps frozen lethal numbers", () => {
   const w = feedbackWorld(Array(8).fill(1), 1, 2); start(w); until(w, 540);
   const first = w.feedback.hits[0], numberAnchor = w.feedback.numbers[0].outcome.numberAnchor;

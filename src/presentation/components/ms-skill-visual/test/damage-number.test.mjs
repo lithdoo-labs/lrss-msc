@@ -170,6 +170,31 @@ test('effect surface reuse resets mirrors and transparency, retaining the visibl
     retained:[255,0,0], again:[0,0,255], left:'-2px', slices:[255,255,0], flipped:[0,255,255]});
 });
 
+test('batched sprites mirror individually, preserve offsets and clear the reused surface', async t => {
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({content: await readFile(new URL('../browser/ms-skill-visual.browser.js', import.meta.url), 'utf8')});
+  const rows = await page.evaluate(() => {
+    const image = document.createElement('canvas');
+    image.width = 3;
+    image.height = 1;
+    image.getContext('2d').fillRect(0,0,1,1);
+    const frame = {width:3, height:1, origin:[1,0]};
+    const effect = document.createElement('ms-effect');
+    const draw = (facing,instances) => {
+      effect._draw({frame,facing,instances,sourceFacing:'left'},image);
+      const canvas = effect._canvas;
+      const imageData = canvas.getContext('2d').getImageData(0,0,10,5).data;
+      const painted = [];
+      for (let i=0;i<50;i++) if (imageData[4*i+3]) painted.push([i%10, Math.floor(i/10)]);
+      return [canvas.style.left,painted];
+    };
+    return [draw('right',[[0,0],[5,2]]),draw('left',[[0,1],[4,0]]),draw('right')];
+  });
+  assert.deepEqual(rows, [['-2px',[[2,0],[7,2]]], ['-1px',[[4,0],[0,1]]], ['-2px',[[2,0]]]]);
+});
+
 test('a drop crop resets on a whole image and falls back to the same pixels on ImageBitmap', async t => {
   const browser = await launchChromium();
   t.after(() => browser.close());

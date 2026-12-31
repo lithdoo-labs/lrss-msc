@@ -1,0 +1,37 @@
+样本,职业,采样时刻 ms,增益状态,观察到的动作,最后一次技能键,按下时刻 ms
+p6-full-dawn-warrior,dawn-warrior,5778,斗气集中 0 / 10,alert4,KeyV,5722.6
+p6-full-dawn-warrior,dawn-warrior,7904,斗气集中 2 / 10,blade,KeyQ,7866.9
+p6-full-dawn-warrior,dawn-warrior,8941.5,斗气集中 3 / 10,blade,KeyQ,8866.9
+p6-full-dawn-warrior,dawn-warrior,9940.1,斗气集中 4 / 10,blade,KeyQ,9834.5
+p6-full-dawn-warrior,dawn-warrior,10889.3,斗气集中 5 / 10,blade,KeyQ,10617.8
+p6-full-dawn-warrior,dawn-warrior,15918.1,斗气集中 7 / 10,stand2,KeyX,15916.6
+p6-full-dawn-warrior,dawn-warrior,18198.9,斗气集中 9 / 10,blade,KeyQ,17101.7
+p6-full-dawn-warrior,dawn-warrior,19196.6,斗气集中 10 / 10,blade,KeyQ,17101.7
+p6-full-dawn-warrior,dawn-warrior,20987.7,无,stabO2,KeyV,20582.9
+p6-full-night-lord,night-lord,2592.4,影分身,alert,KeyV,2522.1
+p6-full-chief-bandit,chief-bandit,2577.8,敛财术 剩余180秒,alert4,KeyV,2504.6
+p6-full-chief-bandit,chief-bandit,3582.3,敛财术 剩余179秒,alert,KeyV,2504.6
+p6-full-chief-bandit,chief-bandit,4586.2,敛财术 剩余178秒,savage,KeyE,4397.7
+p6-full-chief-bandit,chief-bandit,5574,敛财术 剩余177秒,savage,KeyE,5395
+p6-full-chief-bandit,chief-bandit,6578.3,敛财术 剩余176秒,savage,KeyE,6434
+p6-full-chief-bandit,chief-bandit,7561.5,敛财术 剩余175秒,jump,KeyE,6636.1
+p6-full-chief-bandit,chief-bandit,8578.3,敛财术 剩余174秒,assaulter,KeyQ,8438.9
+p6-full-chief-bandit,chief-bandit,9588.2,敛财术 剩余173秒,alert,KeyQ,9436.3
+p6-full-chief-bandit,chief-bandit,10586,敛财术 剩余172秒,alert,KeyQ,9436.3
+p6-full-chief-bandit,chief-bandit,10987.7,无,prone2,KeyV,10875.2
+p6-full-hero,hero,2594.5,终极斧,alert2,KeyX,2515.2
+p6-full-hero,hero,10162.5,斗气集中 0 / 10,alert4,KeyV,10102.5
+p6-full-hero,hero,16372.7,斗气集中 1 / 10,stabO1,KeyE,16321.9
+p6-full-hero,hero,21133.4,斗气集中 0 / 10,alert4,KeyX,21099.9
+p6-full-hero,hero,24286.5,斗气集中 2 / 10,stabO2,KeyE,24205.3
+p6-full-hero,hero,25369.6,斗气集中 3 / 10,swingT3,KeyE,25008.2
+p6-full-paladin,paladin,8033.3,烈焰钝器,alert4,KeyV,7996.1
+p6-full-paladin,paladin,18826.3,寒冰钝器,alert4,KeyV,18786.9
+p6-full-paladin,paladin,20519.4,雷电之击：钝器,alert4,KeyV,20454.4
+p6-full-paladin,paladin,22182.1,圣灵之锤,alert4,KeyV,22103.2
+p6-dawncheck,dawn-warrior,8025.3,斗气集中 0 / 10,alert4,KeyV,7975.1
+p6-dawncheck,dawn-warrior,10245.5,斗气集中 1 / 10,blade,KeyQ,10146.5
+p6-dawncheck,dawn-warrior,11189.3,斗气集中 2 / 10,blade,KeyQ,11159.9
+p6-dawncheck,dawn-warrior,12187.8,斗气集中 3 / 10,blade,KeyQ,12125.6
+p6-dawncheck,dawn-warrior,13207.7,斗气集中 4 / 10,blade,KeyQ,13077.6
+p6-dawncheck,dawn-warrior,16433,无,stabO1,KeyV,16065.4

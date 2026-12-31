@@ -1,0 +1,84 @@
+职业,技能 ID,名称,样本及信号
+marksman,3211003,寒冰箭,p6-bow1 特效+音效 / p6-bow2 特效+音效 / p6-bow3 特效+音效 / p6-bow4 特效+音效 / p6-bow5 特效+音效
+marksman,3211004,升龙弩,p6-bow1 特效+音效 / p6-bow2 特效+音效 / p6-bow3 特效+音效 / p6-bow4 特效+音效 / p6-bow5 特效+音效 / p6-full-marksman 特效+音效
+marksman,3221001,穿透箭,p6-full-marksman 特效
+marksman,3221005,冰凤凰,p6-bow1 特效+音效 / p6-bow2 特效+音效 / p6-bow3 特效+音效 / p6-bow4 特效+音效 / p6-bow5 特效+音效
+dragon-knight,1311001,枪连击,p6-full-dragon-knight 特效+音效
+dragon-knight,1311003,无双枪,p6-sync 特效+音效 / p6-full-dragon-knight 特效+音效
+dragon-knight,1311006,龙咆哮,p6-sync 特效+音效 / p6-full-dragon-knight 特效+音效
+dragon-knight,1321003,突进,p6-full-dragon-knight 特效+音效
+brawler,5001001,百裂拳,p6-full-brawler 音效+动作 straight
+brawler,5001002,半月踢,p6-full-brawler 音效+动作 somersault
+brawler,5111005,超人变形,p6-form 音效 / p6-full-brawler 音效
+brawler,5111006,碎石乱击,p6-full-brawler 音效+动作 shockwave
+brawler,5121003,超级变身,p6-form 音效 / p6-full-brawler 音效
+brawler,5121004,金手指,p6-full-brawler 特效+音效+动作 demolition
+brawler,5121005,索命,p6-full-brawler 特效+音效+动作 snatch
+brawler,5121007,光速拳,p6-full-brawler 音效+动作 fist
+captain,5201002,投弹攻击,p6-full-captain 特效+音效
+captain,5201004,迷惑射击,p6-full-captain 特效+音效
+captain,5210000,三连射杀,p6-full-captain 特效+音效
+captain,5221006,武装,p6-ship 特效+音效 / p6-full-captain 特效+音效
+captain,5221007,急速射,p6-full-captain 特效+音效
+captain,5221008,重量炮击,p6-full-captain 特效+音效
+dawn-warrior,1111008,虎咆哮,p6-full-dawn-warrior 特效+音效
+dawn-warrior,11001002,强力攻击,p6-dawncheck 特效+音效
+dawn-warrior,11001003,群体攻击,p6-full-dawn-warrior 特效+音效
+dawn-warrior,11101004,灵魂之刃,p6-full-dawn-warrior 特效+音效 / p6-dawncheck 特效+音效
+dawn-warrior,11110005,进阶斗气,p6-full-dawn-warrior 状态栏斗气增加两颗
+dawn-warrior,11111001,斗气集中,p6-full-dawn-warrior 特效+音效 / p6-dawncheck 特效+音效
+dawn-warrior,11111002,恐慌,p6-full-dawn-warrior 特效+音效 / p6-dawncheck 特效+音效
+dawn-warrior,11111004,轻舞飞扬,p6-full-dawn-warrior 特效+音效
+dawn-warrior,11111006,灵魂突刺,p6-full-dawn-warrior 特效+音效
+archer,3111004,箭雨,p6-full-archer 特效+音效
+archer,3111006,箭扫射,p6-full-archer 特效+音效
+archer,3121003,飞龙冲击波,p6-full-archer 特效+音效
+archer,3121004,暴风箭雨,p6-full-archer 特效+音效
+fire-poison,2101002,快速移动,p6-full-fire-poison 特效+音效
+fire-poison,2111002,末日烈焰,p6-full-fire-poison 特效+音效
+fire-poison,2111003,致命毒雾,p6-full-fire-poison 特效+音效
+fire-poison,2111006,火毒合击,p6-full-fire-poison 特效+音效
+ice-lightning,2121005,冰破魔兽,p6-full-ice-lightning 特效+音效
+ice-lightning,2201002,快速移动,p6-full-ice-lightning 特效+音效
+ice-lightning,2211002,冰咆哮,p6-full-ice-lightning 特效+音效
+ice-lightning,2211003,落雷枪,p6-full-ice-lightning 特效+音效
+blaze-wizard,12101003,快速移动,p6-full-blaze-wizard 特效+音效
+blaze-wizard,12101006,火柱,p6-full-blaze-wizard 特效+音效
+blaze-wizard,12111005,火牢术屏障,p6-full-blaze-wizard 特效+音效
+blaze-wizard,12111006,火风暴,p6-full-blaze-wizard 特效+音效
+bishop,2301001,快速移动,p6-full-bishop 特效+音效
+bishop,2301002,群体治愈,p6-full-bishop 特效+音效
+bishop,2301005,圣箭术,p6-full-bishop 特效+音效
+bishop,2311004,圣光,p6-full-bishop 特效+音效
+bishop,2321003,强化圣龙,p6-full-bishop 特效+音效
+bishop,2321007,光芒飞箭,p6-full-bishop 特效+音效
+night-lord,4001003,隐身术,p6-full-night-lord 特效+音效
+night-lord,4111002,影分身,p6-full-night-lord 特效+音效
+night-lord,4111005,多重飞镖,p6-full-night-lord 特效+音效
+night-lord,4111006,二段跳,p6-full-night-lord 特效+音效
+night-lord,4121007,三连环光击破,p6-full-night-lord 特效+音效
+chief-bandit,4001003,隐身术,p6-full-chief-bandit 特效+音效 / p6-rogue 特效+音效
+chief-bandit,4111006,二段跳,p6-rogue 特效+音效
+chief-bandit,4201005,回旋斩,p6-full-chief-bandit 特效+音效 / p6-rogue 特效+音效
+chief-bandit,4211002,落叶斩,p6-full-chief-bandit 特效+音效 / p6-rogue 特效+音效
+chief-bandit,4211003,敛财术,p6-full-chief-bandit 特效+音效
+chief-bandit,4211006,金钱炸弹,p6-full-chief-bandit 特效+音效
+chief-bandit,4221001,暗杀,p6-rogue 特效+音效
+hero,1001004,强力攻击,p6-full-hero 特效+音效
+hero,1001005,群体攻击,p6-full-hero 特效+音效
+hero,1100003,终极斧,p6-full-hero 特效+音效
+hero,1111002,斗气集中,p6-full-hero 特效+音效
+hero,1111004,狂乱之斧,p6-full-hero 特效+音效
+hero,1111006,气绝斧,p6-full-hero 特效+音效
+hero,1120003,进阶斗气,p6-full-hero 状态栏斗气增加两颗
+hero,1121002,稳如泰山,p6-full-hero 特效+音效
+paladin,1001004,强力攻击,p6-full-paladin 特效+音效
+paladin,1001005,群体攻击,p6-full-paladin 特效+音效
+paladin,1211002,属性攻击,p6-full-paladin 特效+音效
+paladin,1211004,烈焰钝器,p6-full-paladin 特效+音效
+paladin,1211006,寒冰钝器,p6-full-paladin 特效+音效
+paladin,1211008,雷电之击：钝器,p6-full-paladin 特效+音效
+paladin,1220010,万佛归一破,p6-full-paladin 属性攻击起手 1.03 秒后仍保留原附魔 7 次
+paladin,1221001,磁石,p6-full-paladin 特效+音效
+paladin,1221004,圣灵之锤,p6-full-paladin 特效+音效
+paladin,1221009,连环环破,p6-full-paladin 特效+音效

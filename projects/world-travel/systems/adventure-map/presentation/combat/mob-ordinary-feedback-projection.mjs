@@ -23,7 +23,7 @@ export function createMobOrdinaryFeedbackProjection() {
     for (const [kind, records] of [['effect', state.effects], ['ball', state.balls], ['hit', state.hit ? [state.hit] : []]]) {
       for (const e of records) {
         const old = dataByKey.get(e.key);
-        const data = old ?? freezeDeep({ presentation: { sceneEpoch: state.context.sceneEpoch, effectKey: e.key }, clip: ordinaryBodyAppearance(e.clip) });
+        const data = old ?? freezeDeep({ presentation: { sceneEpoch: state.context.sceneEpoch, effectKey: e.key, notifyReady: false }, clip: ordinaryBodyAppearance(e.clip) });
         next.set(e.key, data);
         const attrs = { 'world-x': mobDecimalAttr(e.anchor.worldX), 'world-y': mobDecimalAttr(e.anchor.worldY),
           'stack-rank': '1', visible: 'true', facing: e.facing, ...ordinaryClipTiming(e.clip, e.ageMs) };

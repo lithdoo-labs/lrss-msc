@@ -54,6 +54,7 @@ test("smoke and fade start after both paints, finish independently, and never bl
   assert.equal(displayedBodyOpacity(state), 255);
   assert.equal(state.transformEffect.elapsedMs, 500);
   const phase = presentationPhase(state, { locomotion: "walk", plan: built });
+  assert.deepEqual(phase.effects[0].presentation, {sceneEpoch: 3, effectKey});
   assert.equal(phase.effects[0].timing["frame-index"], "5");
   advancePresentation(state, { deltaMs: 199, climbing: true });
   assert.equal(state.transformEffect.elapsedMs, 699);

@@ -8,6 +8,7 @@ import {GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
+import { mapLookups } from "../../map/map-simulation-plan.mjs";
 import { mobActionFrame, mobPosition, mobFacing } from "../../map/map-runtime-state.mjs";
 import { layoutDamageNumber } from "../../presentation/combat/damage-number-projection.mjs";
 import { contactWorldRect, validateContactPoint } from "../contact/contact-geometry.mjs";
@@ -30,7 +31,7 @@ export function createAttackFeedback({ contentPlan, runtime, sceneEpoch, atMs = 
 
 /** Missing main boxes hold the last anchor; no image-size fallback. */
 export function attackAnchor(runtime, mob, type, previous, hit) {
-  const template = runtime.plan.templates.find(t => t.templateId === mob.templateId);
+  const template = mapLookups(runtime.plan).templates.get(mob.templateId);
   const timing = mobActionFrame(runtime.plan, mob), rect = timing && template.contact.actions[mob.action][timing.frameIndex].mainRect;
   if (!rect) return previous;
   const p = mobPosition(runtime.plan, mob), facing = mobFacing(runtime.plan, mob);
@@ -40,37 +41,72 @@ export function attackAnchor(runtime, mob, type, previous, hit) {
     worldY: p.worldY + y - (type === 'mob' ? 12 : 0) };
 }
 
+// Skills are deep-frozen when admitted into an owned feedback snapshot.
+const lifetimes = new WeakMap();
+function hitLifetime(skill) {
+  let lifetime = lifetimes.get(skill);
+  if (lifetime === undefined) {
+    lifetime = -Infinity;
+    for (const name of Object.keys(skill.effects)) {
+      if (name.startsWith('hit')) lifetime = Math.max(lifetime, skill.effects[name].durationMs);
+    }
+    lifetimes.set(skill, lifetime);
+  }
+  return lifetime;
+}
+
 /** Advance OLD records after mob motion, before committing this tick's outcomes. */
 export function advanceAttackFeedback(state, runtime, atMs) {
   check(state); assertMap(state, runtime); clock(atMs);
   requireMob(atMs === state.atMs + 20, "feedback must execute each 20ms tick exactly once");
-  const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m]));
-  const update = (records, type) => records.flatMap(record => {
-    const mob = mobs.get(record.targetInstanceId), ageMs = record.ageMs + 20;
-    if (record.catchTrack) {
-      const effect = state.contentPlan.skills[PALADIN.magnet].effects[record.catchTrack];
-      if (mob?.combat.life !== 'alive' || ageMs >= effect.durationMs) return [];
-      return [{...record,ageMs,anchor:attackAnchor(runtime,mob,'mob',record.anchor)}];
+  if (!state.numbers.length && !state.hits.length && !state.markers.length && !state.bursts) {
+    return own({ ...state, atMs });
+  }
+  let mobs;
+  const target = id => (mobs ??= new Map(runtime.mobs.map(m => [m.instanceId, m]))).get(id);
+  const update = (records, type) => {
+    if (!records.length) return records;
+    const next = [];
+    for (const record of records) {
+      const mob = target(record.targetInstanceId), ageMs = record.ageMs + 20;
+      const skill = state.contentPlan.skills[record.skillId];
+      if (record.catchTrack) {
+        const effect = state.contentPlan.skills[PALADIN.magnet].effects[record.catchTrack];
+        if (mob?.combat.life === 'alive' && ageMs < effect.durationMs)
+          next.push({...record, ageMs, anchor:attackAnchor(runtime,mob,'mob',record.anchor)});
+        continue;
+      }
+      // Committed flashes finish at the last anchor even on a killing cast.
+      if (record.keepHit && mob && mob.combat.life !== 'alive') {
+        if (ageMs < skill.effects.hit.durationMs) next.push({...record, ageMs});
+        continue;
+      }
+      if (mob?.combat.life !== 'alive') continue;
+      if (type === 'mob' ? (skill.stun ? !mob.combat.stunMs : !attackFeedbackReactionActive(state.contentPlan, mob))
+        : ageMs >= hitLifetime(skill)) continue;
+      next.push({ ...record, ageMs, anchor: attackAnchor(runtime, mob, type, record.anchor, record.throwPoint) });
     }
-    // Committed flashes finish at the last anchor even on a killing cast.
-    if (record.keepHit && mob && mob.combat.life !== 'alive')
-      return ageMs < state.contentPlan.skills[record.skillId].effects.hit.durationMs ? [{...record,ageMs}] : [];
-    if (!mob || mob.combat.life !== "alive" || (type === "mob" ? (state.contentPlan.skills[record.skillId].stun ? !mob.combat.stunMs : !attackFeedbackReactionActive(state.contentPlan, mob))
-      : ageMs >= Math.max(...Object.entries(state.contentPlan.skills[record.skillId].effects)
-        .filter(([name])=>name.startsWith('hit')).map(([,effect])=>effect.durationMs)))) return [];
-    return [{ ...record, ageMs, anchor: attackAnchor(runtime, mob, type, record.anchor, record.throwPoint) }];
-  });
+    return next;
+  };
   // A delayed line samples the moving receiver only on its first visible tick.
   // Already displayed labels and the committed damage record stay fixed.
-  const numbers = state.numbers.filter(n=>n.ageMs+20<1000).map(n=>{
-    const ageMs = n.ageMs+20;
-    if (ageMs !== 0 || !n.follow) return {...n,ageMs};
-    const {follow,...row} = n, mob = mobs.get(row.outcome.targetInstanceId);
-    if (mob?.combat.life !== 'alive') return {...row,ageMs};
+  const numbers = state.numbers.length ? [] : state.numbers;
+  for (const n of state.numbers) {
+    const ageMs = n.ageMs + 20;
+    if (ageMs >= 1000) continue;
+    if (ageMs !== 0 || !n.follow) {
+      numbers.push({...n,ageMs});
+      continue;
+    }
+    const {follow,...row} = n, mob = target(row.outcome.targetInstanceId);
+    if (mob?.combat.life !== 'alive') {
+      numbers.push({...row,ageMs});
+      continue;
+    }
     const now = mobPosition(runtime.plan,mob), start = row.outcome.numberAnchor;
-    return {...row,ageMs,anchor:{worldX:start.worldX + (now.worldX-follow.worldX),
-      worldY:start.worldY + (now.worldY-follow.worldY)}};
-  });
+    numbers.push({...row,ageMs,anchor:{worldX:start.worldX + (now.worldX-follow.worldX),
+      worldY:start.worldY + (now.worldY-follow.worldY)}});
+  }
   const {bursts, ...rest} = state;
   const active = bursts?.map(b => ({...b,elapsedMs:b.elapsedMs+20}))
     .filter(b => b.elapsedMs < state.contentPlan.skills[GRENADE].effects.special.durationMs);
@@ -83,6 +119,10 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
   check(state); assertMap(state, runtime);
   const bomb = outcomes?.[0]?.skillId === '4211006';
   requireMob(Array.isArray(outcomes) && outcomes.length <= (periodic ? 128 : bomb ? 30 : outcomes[0]?.skillId===DAWN.driver ? 32 : 15) && Array.isArray(reactions), "invalid feedback node");
+  // A cast can move a projectile or retire an area without settling a hit.
+  if (!outcomes.length && !reactions.length && (catches == null || (Array.isArray(catches) && !catches.length)) && !settlements.length && !burst
+    && state.projectile === attack?.projectile && state.volleys === attack?.volleys
+    && state.companion === attack?.companion && state.areas === attack?.areas && state.grenades === attack?.grenades) return state;
   const reacted = new Set();
   const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m])), requests = new Map(reactions.filter(r => !r.terminal).map(r => [r.eventId, r]));
   requireMob(requests.size === reactions.filter(r => !r.terminal).length, "duplicate reaction");

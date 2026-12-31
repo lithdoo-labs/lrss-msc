@@ -55,9 +55,57 @@ export function isSealedCombatPopulation(runtime, plan = runtime.plan) {
   return !!checked && checked.plan === plan && checked.generation === runtime.instanceGeneration &&
     checked.context === runtime.combatContext && checked.time === runtime.simulationTimeMs;
 }
+// Only admitted, deeply frozen populations have the plain record layout below.
+// Keep immutable target contexts, geometry and summon placement. All clocks,
+// motion, control and attack state belong to the new candidate.
+const forkSources = new WeakMap();
+export function forkCombatPopulation(mobs) {
+  if (!checkedPopulations.has(mobs)) return structuredClone(mobs);
+  return mobs.map(source => {
+    const mob = {...source, motion:{...source.motion}, combat:{...source.combat}};
+    if (source.combat.recoil) mob.combat.recoil = {...source.combat.recoil};
+    if (source.ai) mob.ai = {...source.ai};
+    if (source.skill) {
+      const skill = mob.skill = {...source.skill};
+      if (skill.cast) skill.cast = {...skill.cast};
+      if (skill.mist) skill.mist = {...skill.mist};
+      if (skill.extraCooldowns) skill.extraCooldowns = skill.extraCooldowns.slice();
+    }
+    if (source.ordinaryAttack) mob.ordinaryAttack = {...source.ordinaryAttack};
+    if (source.projectile) mob.projectile = structuredClone(source.projectile);
+    if (source.summon) mob.summon = {...source.summon};
+    forkSources.set(mob,source);
+    return mob;
+  });
+}
+
+function sameFields(next, previous) {
+  if (next === previous) return true;
+  if (!next || !previous) return false;
+  for (const key in next) {
+    if (!Object.hasOwn(previous,key) || !Object.is(next[key],previous[key])) return false;
+  }
+  return Object.keys(next).length === Object.keys(previous).length;
+}
+
+// Reconcile only the final value, after validation and all reducers have run.
+// Release the source link even when a live candidate becomes the next base.
+function reuseCombatBranches(mobs) {
+  for (let i = 0; i < mobs.length; i++) {
+    const mob = mobs[i], source = forkSources.get(mob);
+    if (!source) continue;
+    forkSources.delete(mob);
+    for (const key of ['motion','combat','ai','skill','summon']) {
+      if (mob[key] && sameFields(mob[key],source[key])) mob[key] = source[key];
+    }
+    if (sameFields(mob,source)) mobs[i] = source;
+  }
+}
+
 export function sealCombatFrame(draft) {
   const frame = {...draft};
   validateMapRuntime(frame);
+  reuseCombatBranches(frame.mobs);
   freezeDeep(frame.mobs);
   freezeDeep(frame.combatContext);
   checkedPopulations.set(frame.mobs, {

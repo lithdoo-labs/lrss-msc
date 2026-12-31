@@ -251,6 +251,8 @@ test('installed Travel pauses for Start, equips fourteen roles only in the marke
       if (visit===1 && id==='night-lord') await checkNightLordButtons(page,button,action,'swingO2');
       if (visit===1 && id==='chief-bandit') await checkBanditButtons(page,button,action);
       if (visit===1 && id==='captain') {
+        const catalog = await page.evaluateHandle(() => document.querySelector('ms-avatar').parentElement._data.avatarCatalog);
+        assert.ok(await catalog.evaluate(value => !!value));
         const pose = name => page.waitForFunction(name => document.querySelector('ms-morph')?.getAttribute('action') === name,
           name, {timeout:5000});
         const visible = path => page.waitForFunction(path => [...document.querySelectorAll('ms-effect[visible=true]')]
@@ -293,6 +295,8 @@ test('installed Travel pauses for Start, equips fourteen roles only in the marke
         await button(1);
         await action('stand1');
         assert.equal(await page.locator('ms-morph').count(),0);
+        assert.ok(await catalog.evaluate(value => value === document.querySelector('ms-avatar').parentElement._data.avatarCatalog));
+        await catalog.dispose();
       }
       if (visit===1 && poses[id]) {
         await checkMageButtons(page, button, action, resolve(sourceRoot,'.work/settings'), id);
