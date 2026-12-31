@@ -4,16 +4,17 @@ import {resolve} from 'node:path';
 import {projectRoot} from '../scripts/content.mjs';
 import {RENDER_RESOURCE_DEFAULTS} from '../../../src/presentation/resources/render-resource-service.mjs';
 import {playArena,selectBossSettings} from './play-arena.mjs';
+import {enterPianus,reenterPianusViaMarket} from './pianus-travel.mjs';
 import {publicCave} from './pianus-fixture.mjs';
 
-const cave='230040420',market='910000000';
 const jobs=['dragon-knight','chief-bandit','fire-poison','blaze-wizard','brawler','ice-lightning'];
 for (const side of ['right','left']) for (const role of jobs) {
   test(side+' Pianus PWA '+role+' clears and returns',{timeout:350000},async t=>{
     const dir=resolve(projectRoot,'.work/pianus',side);
     const stage=publicCave ? undefined : resolve(dir,'staging/boss-battle');
     const out=resolve(dir,publicCave?'public-browser':'browser',role);
-    await playArena({role,out,stage,traceName:'fishTrace'},async ({page,report,screenshot,arrived,music,move,errors})=>{
+    await playArena({role,out,stage,traceName:'fishTrace'},async arena=>{
+      const {page,report,screenshot,move,errors}=arena;
       if (publicCave) await selectBossSettings(page,{pianusMode:side});
       await move(1025);
       await page.evaluate(()=>{
@@ -43,11 +44,7 @@ for (const side of ['right','left']) for (const role of jobs) {
         sample();
       });
       const k=page.keyboard, right=side==='right', direction=right?'ArrowRight':'ArrowLeft';
-      await k.press('ArrowUp',{delay:60});
-      await arrived(cave);
-      await music('Bgm12/AquaCave');
-      const hud=page.locator('bb-altar-status');
-      assert.equal(await hud.getAttribute('data-phase'),'waiting');
+      const hud=await enterPianus(arena);
       const step=async ()=>page.evaluate(()=>{
         const actor=document.querySelector('ms-avatar,ms-morph');
         const status=document.querySelector('bb-altar-status');
@@ -96,31 +93,7 @@ for (const side of ['right','left']) for (const role of jobs) {
       assert.deepEqual(trace.events.map(e=>e.phase),['waiting','active','dying','victory']);
       assert.ok(trace.actions.includes('die1') && trace.peak.inUse>0);
       assert.ok(trace.peak.bytes<=RENDER_RESOURCE_DEFAULTS.maxDecodedBytes);
-      assert.equal(await page.locator('ms-damage-number[visible=true]').count(),0);
-      // Reach the rope from the floor. Holding up through dismount cannot activate out00.
-      await page.waitForTimeout(550);
-      const back=right?'ArrowLeft':'ArrowRight';
-      await move(right?150:36);
-      await k.down('ArrowUp');
-      await k.down(back);
-      try {
-        await page.waitForFunction(()=>Number(document.querySelector('ms-avatar,ms-morph').parentElement.getAttribute('world-y'))<145,
-          null,{timeout:4000});
-        await k.up(back);
-        await page.waitForFunction(()=>Number(document.querySelector('ms-avatar,ms-morph').parentElement.getAttribute('world-y'))===18,
-          null,{timeout:6000});
-        await page.waitForTimeout(300);
-        assert.equal(await hud.getAttribute('data-phase'),'victory');
-      } finally {await k.up(back);await k.up('ArrowUp');}
-      await page.waitForTimeout(130);
-      await k.press('ArrowUp',{delay:65});
-      await arrived(market);
-      await music('Bgm00/FloralLife');
-      assert.equal(await hud.count(),0);
-      assert.equal(await page.locator('ms-mob,bb-core-preload').count(),0);
-      await k.press('ArrowUp',{delay:60});
-      await arrived(cave);
-      assert.equal(await hud.getAttribute('data-phase'),'waiting');
+      await reenterPianusViaMarket(arena,hud,right);
       assert.deepEqual(errors,[]);
       report.returned=true;
       t.diagnostic(JSON.stringify({side,role,result:report.result,peak:trace.peak,shields:trace.shields.length}));

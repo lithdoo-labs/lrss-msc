@@ -24,9 +24,23 @@ const movementConfig = Object.freeze({
   swimSpeedDec: 0.9,
 });
 
+// Share only the immutable terrain. Each test creates its own movement state.
+const terrainByMap = new Map();
+async function loadTerrain(mapId) {
+  const { scene } = await buildMapProjection({ mapId, gameRoot: repoRoot });
+  return Object.freeze({
+    plan: buildFootholdCollisionPlan(scene.footholds),
+    bounds: scene.bounds,
+  });
+}
+
+function terrainFor(mapId) {
+  if (!terrainByMap.has(mapId)) terrainByMap.set(mapId, loadTerrain(mapId));
+  return terrainByMap.get(mapId);
+}
+
 test("createMovementState snaps canonical spawn onto reachable foothold", async () => {
-  const map = await buildMapProjection({ mapId: "222000000", gameRoot: repoRoot });
-  const plan = buildFootholdCollisionPlan(map.scene.footholds);
+  const { plan } = await terrainFor("222000000");
   const movement = createMovementState({
     worldX: -92,
     worldY: 294,
@@ -65,28 +79,26 @@ function replayWalkTicks(footholdCollisionPlan, bounds) {
 }
 
 test("replay hash is stable for walk+release on real foothold plan", async () => {
-  const map = await buildMapProjection({ mapId: "222000000", gameRoot: repoRoot });
-  const footholdCollisionPlan = buildFootholdCollisionPlan(map.scene.footholds);
-  const first = replayWalkTicks(footholdCollisionPlan, map.scene.bounds);
-  const second = replayWalkTicks(footholdCollisionPlan, map.scene.bounds);
+  const { plan, bounds } = await terrainFor("222000000");
+  const first = replayWalkTicks(plan, bounds);
+  const second = replayWalkTicks(plan, bounds);
   assert.deepEqual(first.hashes, second.hashes, "identical intent/tick sequences yield identical hashes");
   assert.ok(first.movement.worldX > -92, "walk moved the player");
   assert.ok(Number.isFinite(first.fieldState.camera.cameraX));
 });
 
 test("jump and land restores grounded contact", async () => {
-  const map = await buildMapProjection({ mapId: "222000000", gameRoot: repoRoot });
-  const footholdCollisionPlan = buildFootholdCollisionPlan(map.scene.footholds);
+  const { plan } = await terrainFor("222000000");
   let movement = createMovementState({
     worldX: -92,
     worldY: 294,
     facing: "right",
-    segments: footholdCollisionPlan.segments,
+    segments: plan.segments,
   });
   movement = stepMovement(
     movement,
     movementIntentFromHeld(["up"]),
-    footholdCollisionPlan,
+    plan,
     movementConfig,
     { jumpPressed: true },
   );
@@ -94,7 +106,7 @@ test("jump and land restores grounded contact", async () => {
   assert.ok(movement.velocityY < 0);
   let landed = false;
   for (let tick = 0; tick < 80; tick += 1) {
-    movement = stepMovement(movement, movementIntentFromHeld([]), footholdCollisionPlan, movementConfig, {});
+    movement = stepMovement(movement, movementIntentFromHeld([]), plan, movementConfig, {});
     if (movement.grounded) {
       landed = true;
       break;
@@ -161,7 +173,7 @@ test("holding down without a direction goes prone and stays on the foothold", ()
   assert.equal(next.velocityX, 0);
 });
 
-test("down plus jump falls through the current foothold onto the one below", () => {
+test("a down jump hops upward and still falls through to the lower foothold", () => {
   const upper = { layer: 0, platform: 0, id: 1, x1: -20, y1: 0, x2: 20, y2: 0 };
   const lower = { layer: 0, platform: 1, id: 2, x1: -20, y1: 80, x2: 20, y2: 80 };
   const plan = { segments: [upper, lower] };
@@ -169,6 +181,9 @@ test("down plus jump falls through the current foothold onto the one below", () 
   movement = stepMovement(movement, movementIntentFromHeld(["down", "south"]), plan, movementConfig, { dropPressed: true });
   assert.equal(movement.grounded, false);
   assert.equal(movement.ignoredFootholdId, 1);
+  assert.ok(movement.worldY < 0);
+  assert.ok(movement.velocityY < 0);
+  assert.ok(movement.velocityY > -movementConfig.jumpSpeed);
   let landedId = null;
   for (let tick = 0; tick < 40 && landedId === null; tick += 1) {
     movement = stepMovement(movement, movementIntentFromHeld(["down"]), plan, movementConfig);
@@ -362,8 +377,7 @@ test("a jump keeps the foothold layer instead of the uncontacted layer", () => {
 });
 
 test("the well arrival stays on the uncontacted layer until the shaft floor", async () => {
-  const map = await buildMapProjection({ mapId: "222000001", gameRoot: repoRoot });
-  const plan = buildFootholdCollisionPlan(map.scene.footholds);
+  const { plan } = await terrainFor("222000001");
   let movement = buildArrivalMovementState({ x: 22, y: -286 }, plan);
   assert.equal(movement.grounded, false);
   assert.equal(movement.worldX, 22);
@@ -386,8 +400,7 @@ test("the well arrival stays on the uncontacted layer until the shaft floor", as
 });
 
 test("map 222000001 stops a walk from the unlinked ledge into either shaft wall", async () => {
-  const map = await buildMapProjection({ mapId: "222000001", gameRoot: repoRoot });
-  const plan = buildFootholdCollisionPlan(map.scene.footholds);
+  const { plan } = await terrainFor("222000001");
   let right = createMovementState({ worldX: 40, worldY: 514, segments: plan.segments });
   assert.equal(right.contact.footholdId, 18);
   for (let tick = 0; tick < 80; tick += 1) {
@@ -404,8 +417,7 @@ test("map 222000001 stops a walk from the unlinked ledge into either shaft wall"
 });
 
 test("the village flat chain keeps walk from the spawn seam through the one-pixel link", async () => {
-  const map = await buildMapProjection({ mapId: "222000000", gameRoot: repoRoot });
-  const plan = buildFootholdCollisionPlan(map.scene.footholds);
+  const { plan } = await terrainFor("222000000");
   assert.equal(plan.segments.find((segment) => segment.id === 163).next, 160);
   let movement = createMovementState({ worldX: -92, worldY: 294, segments: plan.segments });
   let saw160 = false;
@@ -419,30 +431,6 @@ test("the village flat chain keeps walk from the spawn seam through the one-pixe
   }
   assert.equal(saw160, true);
   assert.equal(saw168, true);
-});
-
-test("a down jump hops upward and still falls through to the lower foothold", () => {
-  const upper = { layer: 0, platform: 0, id: 1, x1: -20, y1: 0, x2: 20, y2: 0 };
-  const lower = { layer: 0, platform: 1, id: 2, x1: -20, y1: 80, x2: 20, y2: 80 };
-  const plan = { segments: [upper, lower] };
-  let movement = createMovementState({ worldX: 0, worldY: 0, segments: plan.segments });
-  movement = stepMovement(
-    movement,
-    movementIntentFromHeld(["down", "south"]),
-    plan,
-    movementConfig,
-    { dropPressed: true },
-  );
-  assert.equal(movement.grounded, false);
-  assert.ok(movement.worldY < 0);
-  assert.ok(movement.velocityY < 0);
-  assert.ok(movement.velocityY > -movementConfig.jumpSpeed);
-  let landedId = null;
-  for (let tick = 0; tick < 40 && landedId === null; tick += 1) {
-    movement = stepMovement(movement, movementIntentFromHeld(["down"]), plan, movementConfig);
-    if (movement.grounded) landedId = movement.contact.footholdId;
-  }
-  assert.equal(landedId, 2);
 });
 
 test("forbidFallDown and the field limit keep a down jump on the foothold", () => {
@@ -628,8 +616,7 @@ test("a held foothold keeps feet that are more than 4px off its surface", () => 
 });
 
 test("map 222000000 walks the left slope onto foothold 302 and a stale height falls", async () => {
-  const map = await buildMapProjection({ mapId: "222000000", gameRoot: repoRoot });
-  const plan = buildFootholdCollisionPlan(map.scene.footholds);
+  const { plan } = await terrainFor("222000000");
   let movement = createMovementState({
     worldX: -226,
     worldY: 243,

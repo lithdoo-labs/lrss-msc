@@ -1,6 +1,5 @@
 import {worldTravelRoot} from "../../../../../tests/helpers/world-travel-fixture.mjs";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test, { after, before } from "node:test";
@@ -17,6 +16,7 @@ import {
   INSTALLATION_ID,
   SCRIPT_PATH,
   launchChromium,
+  loadResourceIndex,
   openFieldPage,
   preparePresentation,
   startFieldServer,
@@ -26,59 +26,6 @@ import {
 const componentRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = worldTravelRoot;
 const scriptBytes = await readFile(path.join(componentRoot, "browser", "ms-field.browser.js"));
-
-function sha256(bytes) {
-  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-}
-
-function walkResources(node, sink) {
-  const image = node.data?.image;
-  if (image?.resource) sink.push(image.resource);
-  const pages = node.data?.sprites?.pages;
-  if (pages) {
-    for (const page of Object.values(pages)) {
-      if (page?.resource) sink.push(page.resource);
-    }
-  }
-  const frames = node.data?.frames;
-  if (Array.isArray(frames)) {
-    for (const frame of frames) {
-      if (frame?.image?.resource) sink.push(frame.image.resource);
-    }
-  }
-  for (const child of node.children ?? []) walkResources(child, sink);
-}
-
-const FSDB_BY_NAMESPACE = (gameRoot) => Object.freeze({
-  "resource.Map": path.join(gameRoot, "content", "[FSDB]adventure", "[resource]Map"),
-  "resource.Avatar": path.join(gameRoot, "content", "[FSDB]adventure", "[resource]Avatar"),
-});
-
-async function loadResourceIndex(root, gameRoot) {
-  const refs = [];
-  walkResources(root, refs);
-  const unique = new Map();
-  for (const ref of refs) unique.set(`${ref.namespace}\0${ref.key}`, ref);
-  const roots = FSDB_BY_NAMESPACE(gameRoot);
-  const index = new Map();
-  for (const ref of unique.values()) {
-    const fsdbRoot = roots[ref.namespace];
-    if (!fsdbRoot) throw new Error(`unsupported resource namespace ${ref.namespace}`);
-    const filePath = path.join(fsdbRoot, `${ref.key.split("/").join(path.sep)}.png`);
-    const bytes = await readFile(filePath);
-    index.set(`${ref.namespace}\0${ref.key}`, {
-      bytes,
-      mime: "image/png",
-      contentVersion: ref.contentVersion,
-    });
-  }
-  index.set(`resource.Presentation\0ms-field/ms-field.browser.js`, {
-    bytes: scriptBytes,
-    mime: "text/javascript",
-    contentVersion: sha256(scriptBytes),
-  });
-  return index;
-}
 
 let chromium;
 
@@ -98,7 +45,7 @@ test("M7.8 aqua link 230030100 paints within release budgets and keeps static co
   const nodeBudget = summarizeProjectionCanvasBudget(plan.root);
   assert.ok(nodeBudget.canvasCount <= M7_8_RELEASE_VALIDATION_BUDGETS.maxAquaLinkVisualCanvases);
   assert.equal(nodeBudget.canvasCount, M7_8_MEASURED_RELEASE_BUDGETS.aquaLinkVisualCanvases);
-  const index = await loadResourceIndex(plan.root, repoRoot);
+  const index = await loadResourceIndex(plan.root, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({

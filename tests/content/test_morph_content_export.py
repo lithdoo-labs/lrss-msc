@@ -1,25 +1,20 @@
 import copy
-import importlib.util
 import json
-import shutil
-import tempfile
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('morph_exporter', ROOT / 'tools/content/export-morph-content.py')
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
+if __package__:
+    from .export_fixture import ROOT, ExportTestCase, load_exporter
+else:
+    from export_fixture import ROOT, ExportTestCase, load_exporter
+
+module = load_exporter('morph')
 
 
-class MorphExportTests(unittest.TestCase):
+class MorphExportTests(ExportTestCase):
+    exporter = module
+
     def setUp(self):
-        (ROOT / '.work').mkdir(exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=ROOT / '.work')
-        self.root = Path(self.temp.name)
-        self.original = module.CANDIDATE
-        shutil.copytree(self.original, self.root / 'candidate')
-        module.CANDIDATE = self.root / 'candidate'
+        super().setUp()
         self.profile = json.loads((module.CANDIDATE / 'profile.json').read_text(encoding='utf-8'))
         self.lock = json.loads((module.CANDIDATE / 'source-lock.json').read_text(encoding='utf-8'))
         self.morph = json.loads(module.source_bytes(self.lock['records'][0]))
@@ -27,18 +22,9 @@ class MorphExportTests(unittest.TestCase):
         self.resources = {r['resource']: {'width': r['width'], 'height': r['height']}
                           for r in self.rows if r['action'] in self.profile['actions']}
 
-    def tearDown(self):
-        module.CANDIDATE = self.original
-        self.temp.cleanup()
-
     def test_repeat_export_retains_linked_images_and_source_timing(self):
-        first = module.export(self.root / 'a')
-        second = module.export(self.root / 'b')
-        self.assertEqual(first, second)
+        first = self.assert_reproducible_export()
         self.assertEqual((first['logicalFrames'], first['resources']), (58, 52))
-        for p in (self.root / 'a').rglob('*'):
-            if p.is_file():
-                self.assertEqual(p.read_bytes(), (self.root / 'b' / p.relative_to(self.root / 'a')).read_bytes())
         body = json.loads((self.root / 'a/body.candidate.json').read_text(encoding='utf-8'))
         self.assertEqual(set(body['actions']), {'stand', 'walk', 'jump', 'prone', 'snatch'})
         prone = body['actions']['prone']['frames'][0]

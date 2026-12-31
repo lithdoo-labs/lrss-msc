@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, realpath, writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {launchChromium} from '../../src/presentation/components/cms-actor/test/harness.mjs';
 import * as travel from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 import * as battle from '../../projects/boss-battle/scripts/serve.mjs';
@@ -21,20 +22,36 @@ const tabs = [
 const sample = page => page.evaluate(() => window.menuAudit.sample());
 const keyboard = page => code => page.keyboard.press(code, {delay: 45});
 
-async function install(t, {name, server: product, map}) {
-  const id = map === 'boss-map' ? 'boss-battle' : 'adventure-island';
-  const override = map === 'adventure-map' ? process.env.GAME_STAGING_DIR : undefined;
-  const {index, launch, generation} = await inspectStage(override ?? 'projects/' + name + '/dist/staging/' + id);
+// Only the sealed staging files are shared. Each scenario still installs into a fresh browser.
+const verifiedStages = new Map();
+async function verifyStage(directory, id, prefix, map) {
+  const generationText = await readFile(join(directory, 'generation.json'), 'utf8');
+  const launchText = await readFile(join(directory, 'installation-launch.json'), 'utf8');
+  const key = JSON.stringify([directory, id, prefix, map, generationText, launchText]);
+  if (verifiedStages.has(key)) return verifiedStages.get(key);
+
+  const {index, launch, generation} = await inspectStage(directory);
+  assert.deepEqual(generation, JSON.parse(generationText));
+  assert.deepEqual(launch, JSON.parse(launchText));
   const entry = JSON.parse(index.gameEntryText);
   const keys = ['base', map, 'game-settings'];
   const bindings = keys.map(key => ({key, module: 'subsystems/' + key + '.mjs'}));
   assert.equal(generation.appId, id);
-  assert.equal(generation.basePath, product.prefix);
+  assert.equal(generation.basePath, prefix);
   assert.deepEqual(entry.initial, {subsystem: 'base', input: map === 'boss-map' ? null : {settings: true}});
   assert.deepEqual(entry.subsystems.map(s => s.key), keys);
   assert.deepEqual(JSON.parse(index.launchManifestText).subsystems, bindings);
   assert.deepEqual(index.executables.map(e => e.logicalModule).sort(), bindings.map(b => b.module).sort());
-  const server = product.createGameServer(override);
+  verifiedStages.set(key, launch.bundleId);
+  return launch.bundleId;
+}
+
+async function install(t, {name, server: product, map}) {
+  const id = map === 'boss-map' ? 'boss-battle' : 'adventure-island';
+  const override = map === 'adventure-map' ? process.env.GAME_STAGING_DIR : undefined;
+  const directory = await realpath(override ?? 'projects/' + name + '/dist/staging/' + id);
+  const bundleId = await verifyStage(directory, id, product.prefix, map);
+  const server = product.createGameServer(directory);
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => closeTestServer(server));
   const browser = await launchChromium();
@@ -45,7 +62,7 @@ async function install(t, {name, server: product, map}) {
   await observeFrameStacks(page);
   await page.goto('http://127.0.0.1:' + server.address().port + product.prefix);
   await ready(page, '910000000', 'confirmed');
-  return {page, server, errors, chromium: browser.version(), bundleId: launch.bundleId};
+  return {page, server, errors, chromium: browser.version(), bundleId};
 }
 
 async function ready(page, mapId, mode) {

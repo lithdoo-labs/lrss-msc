@@ -1,7 +1,6 @@
 import {bindAvatarCatalog} from "../../../projection/avatar-catalog.mjs";
 import {worldTravelRoot} from "../../../../../tests/helpers/world-travel-fixture.mjs";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test, { after, before } from "node:test";
@@ -23,6 +22,8 @@ import {
   INSTALLATION_ID,
   SCRIPT_PATH,
   launchChromium,
+  loadResourceIndex,
+  walkResources,
   openFieldPage,
   preparePresentation,
   startFieldServer,
@@ -32,59 +33,6 @@ import {
 const componentRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = worldTravelRoot;
 const scriptBytes = await readFile(path.join(componentRoot, "browser", "ms-field.browser.js"));
-
-function sha256(bytes) {
-  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-}
-
-function walkResources(node, sink) {
-  const image = node.data?.image;
-  if (image?.resource) sink.push(image.resource);
-  const pages = node.data?.sprites?.pages;
-  if (pages) {
-    for (const page of Object.values(pages)) {
-      if (page?.resource) sink.push(page.resource);
-    }
-  }
-  const frames = node.data?.frames;
-  if (Array.isArray(frames)) {
-    for (const frame of frames) {
-      if (frame?.image?.resource) sink.push(frame.image.resource);
-    }
-  }
-  for (const child of node.children ?? []) walkResources(child, sink);
-}
-
-const FSDB_BY_NAMESPACE = (gameRoot) => Object.freeze({
-  "resource.Map": path.join(gameRoot, "content", "[FSDB]adventure", "[resource]Map"),
-  "resource.Avatar": path.join(gameRoot, "content", "[FSDB]adventure", "[resource]Avatar"),
-});
-
-async function loadResourceIndex(root, gameRoot) {
-  const refs = [];
-  walkResources(root, refs);
-  const unique = new Map();
-  for (const ref of refs) unique.set(`${ref.namespace}\0${ref.key}`, ref);
-  const roots = FSDB_BY_NAMESPACE(gameRoot);
-  const index = new Map();
-  for (const ref of unique.values()) {
-    const fsdbRoot = roots[ref.namespace];
-    if (!fsdbRoot) throw new Error(`unsupported resource namespace ${ref.namespace}`);
-    const filePath = path.join(fsdbRoot, `${ref.key.split("/").join(path.sep)}.png`);
-    const bytes = await readFile(filePath);
-    index.set(`${ref.namespace}\0${ref.key}`, {
-      bytes,
-      mime: "image/png",
-      contentVersion: ref.contentVersion,
-    });
-  }
-  index.set(`resource.Presentation\0ms-field/ms-field.browser.js`, {
-    bytes: scriptBytes,
-    mime: "text/javascript",
-    contentVersion: sha256(scriptBytes),
-  });
-  return index;
-}
 
 let chromium;
 
@@ -104,7 +52,7 @@ test("real map field tree keeps player between paint units in WebProjector", { t
     viewport: { width: 96, height: 96 },
     avatarPlan,
   });
-  const index = await loadResourceIndex(projection.root, repoRoot);
+  const index = await loadResourceIndex(projection.root, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -156,7 +104,7 @@ test("camera update keeps static batch paint counts stable", { timeout: 120_000 
     paintUnitCap: 20,
     viewport: { width: 96, height: 96 },
   });
-  const index = await loadResourceIndex(projection.root, repoRoot);
+  const index = await loadResourceIndex(projection.root, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -286,7 +234,7 @@ test("field scene commits drawable pixels on ms-avatar and finite canvases", { t
     viewport: { width: 96, height: 96 },
     avatarPlan,
   });
-  const index = await loadResourceIndex(projection.root, repoRoot);
+  const index = await loadResourceIndex(projection.root, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -361,7 +309,7 @@ test("standalone map objects and portal visuals paint first-frame pixels in DOM 
     viewport: { width: 96, height: 96 },
   });
   const tree = minimalStandaloneEvidenceTree(projection.root);
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -430,7 +378,7 @@ test("initial standalone resource failure stays hidden with an empty canvas", { 
       : standalone.data.image;
   frameImage.resource.key = "missing/frame";
   frameImage.resource.contentVersion = `sha256:${"0".repeat(64)}`;
-  const index = await loadResourceIndex(projection.root, repoRoot);
+  const index = await loadResourceIndex(projection.root, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -474,7 +422,7 @@ test("failed standalone replacement keeps last-good pixels, geometry, and paint 
     viewport: { width: 96, height: 96 },
   });
   const goodTree = minimalStandaloneEvidenceTree(projection.root);
-  const index = await loadResourceIndex(goodTree, repoRoot);
+  const index = await loadResourceIndex(goodTree, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -567,7 +515,7 @@ test("Obj flow camera attrs retain decoded frames and static paint commits", { t
   assert.equal(validateFieldTree(tree).ok, true);
   const flowObject = flowObjects[0];
 
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -627,7 +575,7 @@ test("retiring Obj flow releases leases and closes idle bitmaps when retention i
   assert.ok(flowObject?.data.frames.length > 1);
   flowObject.attrs["stack-rank"] = "1";
   tree.children = [flowObject];
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const delayed = flowObject.data.frames[1].image.resource;
   const resourceDelayMs = new Map([[`${delayed.namespace}\0${delayed.key}`, 5_000]]);
   const server = await startFieldServer({ index, scriptBytes, resourceDelayMs });
@@ -690,7 +638,7 @@ test("M7.6 relayout during Content load cannot restore stale viewport geometry",
   tree.children.forEach((child, index) => {
     child.attrs["stack-rank"] = String(index + 1);
   });
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const delayedRefs = [];
   walkResources(tree, delayedRefs);
   const resourceDelayMs = new Map(delayedRefs.map((ref) => [`${ref.namespace}\0${ref.key}`, 750]));
@@ -808,7 +756,7 @@ test("M7.6 viewport relayout retains decoded Content and bounded animation clock
     child.attrs["stack-rank"] = String(index + 1);
   });
   tree.children = relayoutHosts;
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -999,7 +947,7 @@ test("M7.7 animated Back loops without further Content reads after frame closure
   const isolatedBack = { ...back, attrs: { ...back.attrs, "stack-rank": "1" } };
   const tree = { ...projection.root, children: [isolatedBack] };
   assert.equal(validateFieldTree(tree).ok, true);
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({
@@ -1083,7 +1031,7 @@ test("M7.7 retire during later-frame Back load cannot commit stale bitmaps", { t
   const isolatedBack = { ...back, attrs: { ...back.attrs, "stack-rank": "1" } };
   const tree = { ...projection.root, children: [isolatedBack] };
   assert.equal(validateFieldTree(tree).ok, true);
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const delayed = back.data.frames[1].image.resource;
   const resourceDelayMs = delayed
     ? new Map([[`${delayed.namespace}\0${delayed.key}`, 5_000]])
@@ -1129,7 +1077,7 @@ test("M7.7 failed animated Back replacement retains last-good pixels", { timeout
   const isolatedBack = { ...back, attrs: { ...back.attrs, "stack-rank": "1" } };
   const tree = { ...projection.root, children: [isolatedBack] };
   assert.equal(validateFieldTree(tree).ok, true);
-  const index = await loadResourceIndex(tree, repoRoot);
+  const index = await loadResourceIndex(tree, repoRoot, scriptBytes);
   const server = await startFieldServer({ index, scriptBytes });
   t.after(() => server.close());
   const prepared = await preparePresentation({

@@ -6,7 +6,7 @@ import {checkBishopButtons} from '../../shared/avatar-presets/bishop-browser.mjs
 import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
-import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
+import {checkMageButtons, checkMageSecondary, checkMageNorth} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bossDefaults} from './settings-fixture.mjs';
@@ -567,62 +567,19 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
         await pose('stand1');
       }
       if (expected !== 'dragon-knight') {
-        const [action,path] = {'ice-lightning':['magic2','2211002/effect'], 'fire-poison':['shoot6','2111006/ball'],
-          'blaze-wizard':['firestrike','12111006/ball']}[expected];
-        await pad(5);
-        await pose(action);
-        await page.waitForFunction(path=>[...document.querySelectorAll('ms-effect[visible=true]')]
-          .some(e=>e._data?.clip?.frames[0].resource.key.startsWith('skill/'+path+'/')),path,{timeout:3500});
-        await page.waitForTimeout(125);
-        await page.screenshot({path:resolve(output,expected+'-secondary.png')});
-        await pose('stand1');
-        if (expected === 'ice-lightning') {
-          const waitSummon = action => page.waitForFunction(action => {
-            const hosts = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e=>
-              e._data?.clip?.frames[0].resource.key.startsWith('skill/2121005/summon/'));
-            return action ? hosts.length === 1 && hosts[0].dataset.renderState === 'ready' &&
-              hosts[0]._data.clip.frames[0].resource.key.includes('/'+action+'/') &&
-              (!['summoned','die'].includes(action) || Number(hosts[0].getAttribute('frame-index')) >= 7) : !hosts.length;
-          },action,{timeout:6500});
-          const capture = action => page.screenshot({path:resolve(output,'ice-'+action+'.png')});
-          await pad(3);
-          await pose('alert2');
-          await waitSummon('summoned');
-          await capture('summoned');
-          await waitSummon('stand');
-          await capture('stand');
+        await checkMageSecondary(page, pad, pose, output, expected);
+        if (expected !== 'ice-lightning' && priorZones) {
+          // Test coexistence at a third distinct anchor. A stationary recast
+          // can be fully covered and must not require an extra visible tile.
+          const [from] = await snapshot();
           await page.keyboard.down('ArrowRight');
           try {
-            await waitSummon('move');
-            await capture('move');
+            await page.waitForFunction(x => Number(document.querySelector('ms-avatar')
+              .parentElement.getAttribute('world-x')) >= x + 80, Number(from), {timeout:5000});
           } finally { await page.keyboard.up('ArrowRight'); }
-          await pad(3);
-          await waitSummon('die');
-          await capture('die');
-          await waitSummon(null);
           await pose('stand1');
-        } else {
-          const fog = expected === 'fire-poison';
-          if (priorZones) {
-            // Test coexistence at a third distinct anchor. A stationary recast
-            // can be fully covered and must not require an extra visible tile.
-            const [from] = await snapshot();
-            await page.keyboard.down('ArrowRight');
-            try {
-              await page.waitForFunction(x => Number(document.querySelector('ms-avatar')
-                .parentElement.getAttribute('world-x')) >= x + 80, Number(from), {timeout:5000});
-            } finally { await page.keyboard.up('ArrowRight'); }
-            await pose('stand1');
-          }
-          await pad(3);
-          await pose(fog ? 'alert3' : 'flamegear');
-          await page.waitForFunction(([path,count]) => [...document.querySelectorAll('ms-effect[visible=true]')]
-            .filter(e=>e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith(path)).length === count,
-            [fog ? 'skill/2111003/tile/' : 'skill/12111005/tile/', priorZones + 1], {timeout:5000});
-          await pose('stand1');
-          await page.waitForTimeout(250);
-          await page.screenshot({path:resolve(output,expected+'-zone.png')});
         }
+        await checkMageNorth(page, pad, pose, output, expected, priorZones);
       }
       if (expected === 'fire-poison') {
         await page.keyboard.down('q');

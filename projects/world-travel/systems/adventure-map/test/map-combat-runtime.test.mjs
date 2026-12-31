@@ -2,6 +2,7 @@ import { avatarExecutionWrites } from '../avatar/avatar-execution-writes.mjs';
 import { Handler } from '../../../../../src/simulation/orchestration/handler.mjs';
 import { avatarCombatQueries } from '../avatar/avatar-combat-queries.mjs';
 import test from 'node:test';
+import {recordTest} from '../../../test/record-test.mjs';
 import assert from 'node:assert/strict';
 import { buildCanonicalMobOrdinaryAttackContent } from '../../../scripts/pwa/read-mob-ordinary-attack-content.mjs';
 import { buildCanonicalAdventureMapSimulationPlanContent } from '../../../scripts/pwa/read-adventure-map-simulation-plan.mjs';
@@ -288,9 +289,9 @@ test('DR-06 final death frame keeps its binding on rejection and retires with th
   assert.deepEqual(w.session.prepareRender(player).removeKeys,[]);
 });
 
-test('M8.6 slow cast cancellation preserves cooldown on departure and terminal hits take priority', {
-  skip: !process.env.M86_COMPLETE_CANDIDATE && 'requires verified DR-02 complete candidate',
-},async ()=>{
+const skillRecordTest = recordTest('M86_COMPLETE_CANDIDATE');
+
+skillRecordTest('M8.6 slow cast cancellation preserves cooldown on departure and terminal hits take priority', async ()=>{
   const {readFile}=await import('node:fs/promises');
   const {prepareSkillMap,loadSkillPlayer}=await import('../combat/mob/mob-skill-content.mjs');
   const {createMapRuntime,createMapInstanceAllocator,restoreSnapshot}=await import('../map/map-runtime-state.mjs');
@@ -323,9 +324,7 @@ test('M8.6 slow cast cancellation preserves cooldown on departure and terminal h
   assert.deepEqual(stepMobOrdinaryAttacks(runtime,{...input,tick:1}).skillReleases,[]);
 });
 
-test('M8.6 water support releases recheck dispel range and restore only active immunity time', {
-  skip: !process.env.M86_COMPLETE_CANDIDATE && 'requires verified DR-02 complete candidate',
-},async ()=>{
+skillRecordTest('M8.6 water support releases recheck dispel range and restore only active immunity time', async ()=>{
   const {readFile}=await import('node:fs/promises');
   const {prepareSkillMap,loadSkillPlayer}=await import('../combat/mob/mob-skill-content.mjs');
   const {createMapRuntime,createMapInstanceAllocator,restoreSnapshot}=await import('../map/map-runtime-state.mjs');
@@ -364,9 +363,7 @@ test('M8.6 water support releases recheck dispel range and restore only active i
   }
 });
 
-test('M8.6 v5 skill probability commits once and resumes from a validated departure cursor', {
-  skip: !process.env.M86_COMPLETE_CANDIDATE && 'requires verified DR-02 complete candidate',
-}, async () => {
+skillRecordTest('M8.6 v5 skill probability commits once and resumes from a validated departure cursor', async () => {
   const { readFile } = await import('node:fs/promises');
   const { prepareSkillMap } = await import('../combat/mob/mob-skill-content.mjs');
   const { createMapRuntime, createMapInstanceAllocator, restoreSnapshot } = await import('../map/map-runtime-state.mjs');
@@ -406,9 +403,7 @@ test('M8.6 v5 skill probability commits once and resumes from a validated depart
   assert.equal(restoreSnapshot(plan,bad,{combatContext:ctx()}).kind,'invalid-snapshot');
 });
 
-test('M8.6 remaining boss snapshot restores summons and rotation without replaying entry effects', {
-  skip: !process.env.M86_COMPLETE_CANDIDATE && 'requires complete candidate',
-},async ()=>{
+skillRecordTest('M8.6 remaining boss snapshot restores summons and rotation without replaying entry effects', async ()=>{
   const {readFile}=await import('node:fs/promises');
   const {prepareSkillMap,loadSkillPlayer}=await import('../combat/mob/mob-skill-content.mjs');
   const {createMapRuntime,createMapInstanceAllocator,restoreSnapshot}=await import('../map/map-runtime-state.mjs');
@@ -522,30 +517,50 @@ test('fixed baseline differential: four original maps, combat ticks, rejected ba
 });
 
 
+// Verify and decompress the archive once per file. Every consumer gets a fresh
+// decoded plan because the host and reference implementation both mutate it.
+let baselineRecords;
+async function readBaselineRecords() {
+  const {readFile} = await import('node:fs/promises');
+  const {gunzipSync} = await import('node:zlib');
+  const {createHash} = await import('node:crypto');
+  const directory = new URL('../../../../../tests/fixtures/', import.meta.url);
+  const bytes = await readFile(new URL('original-runtime-records.json.gz', directory));
+  const manifest = JSON.parse(await readFile(new URL('original-runtime-records.manifest.json', directory)));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), manifest.snapshotSha256);
+  const {m86, m87} = JSON.parse(gunzipSync(bytes));
+  const plans = m87.entries.filter(e => e.namespace === 'struct.AdventureFieldPlan');
+  const decode = entry => JSON.parse(Buffer.from(entry.body, 'base64'));
+  return {
+    fieldPlan: id => decode(plans.find(e => e.key === 'map' + id)),
+    skillContent: {record: async (_domain, namespace, key) => ({
+      value: decode(m86.entries.find(e => e.namespace === namespace && e.key === key)),
+    })},
+  };
+}
+
+function originalRecords() {
+  return baselineRecords ??= readBaselineRecords();
+}
+
 test('fixed baseline v5 controls: committed slow/stun/seal state, rejected batches, teleport and close',async()=>{
-  const {readFile,writeFile}=await import('node:fs/promises');
-  const {gunzipSync}=await import('node:zlib');
+  const {writeFile}=await import('node:fs/promises');
   const {createHash}=await import('node:crypto');
   const {resolve}=await import('node:path');
   const {loadBaselineMapRuntime,root,baselineCommit}=await import('../../../../../tests/helpers/baseline-map-runtime.mjs');
   const {prepareSkillMap,loadSkillPlayer}=await import('../combat/mob/mob-skill-content.mjs');
   const outputDirectory=resolve(root,'.work/lrss-combat-state');
   const reference=await loadBaselineMapRuntime({outputDirectory,extraModules:['mob-skill-content']});
-  const bytes=await readFile(resolve(root,'tests/fixtures/original-runtime-records.json.gz'));
-  const manifest=JSON.parse(await readFile(resolve(root,'tests/fixtures/original-runtime-records.manifest.json')));
-  assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.snapshotSha256);
-  const records=JSON.parse(gunzipSync(bytes)),archive=records.m87;
-  const skillContent={record:async(_domain,namespace,key)=>({value:JSON.parse(Buffer.from(records.m86.entries.find(e=>e.namespace===namespace&&e.key===key).body,'base64'))})};
+  const {fieldPlan, skillContent} = await originalRecords();
   const current={createMapSession,createMapCombatRuntime,createContactRandomSequence,createContactRandom,prepareSkillMap,loadSkillPlayer};
   const plain=value=>JSON.parse(JSON.stringify(value));
   const state=w=>plain({runtime:w.runtime,incoming:w.owner.state,attack:w.owner.attack,ordinary:w.owner.ordinary,
     eventSequence:w.owner.eventSequence,slow:w.owner.slow,stun:w.owner.stun,seal:w.owner.seal,playerEffects:w.owner.playerEffects});
   const rows=[];
   for(const [mapId,family] of [['222010100','slow'],['200020000','stun'],['200030000','seal']]){
-    const entry=archive.entries.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map'+mapId);
     const worlds=[];
     for(const implementation of [reference,current]){
-      const plan=JSON.parse(Buffer.from(entry.body,'base64'));plan.mobPlan=await implementation.prepareSkillMap(plan.mobPlan);
+      const plan=fieldPlan(mapId);plan.mobPlan=await implementation.prepareSkillMap(plan.mobPlan);
       const contentPlan=await implementation.loadSkillPlayer(skillContent,undefined,plan.mobPlan);
       const w=setup({implementation,plan,contentPlan,bindAvatar:implementation===current,words:Array(1000).fill(200),skillSeed:{plan:plan.mobPlan,generation:1,seed:0}});
       w.mob=w.runtime.mobs.find(m=>w.runtime.plan.templates.find(t=>t.templateId===m.templateId).skillBindings?.some(b=>b.family===family));
@@ -585,8 +600,7 @@ test('fixed baseline v5 controls: committed slow/stun/seal state, rejected batch
 
 
 test('fixed baseline execution boundaries: private expiry, dispel continuation and rejected cancellation publication',async()=>{
-  const {readFile,writeFile}=await import('node:fs/promises');
-  const {gunzipSync}=await import('node:zlib');
+  const {writeFile}=await import('node:fs/promises');
   const {createHash}=await import('node:crypto');
   const {resolve}=await import('node:path');
   const {loadBaselineMapRuntime,root,baselineCommit}=await import('../../../../../tests/helpers/baseline-map-runtime.mjs');
@@ -594,8 +608,7 @@ test('fixed baseline execution boundaries: private expiry, dispel continuation a
   const outputDirectory=resolve(root,'.work/lrss-execution');
   const reference=await loadBaselineMapRuntime({outputDirectory,extraModules:['skill-presentation','mob-skill-content']});
   const current={createMapSession,createMapCombatRuntime,createContactRandomSequence,createContactRandom,prepareSkillMap,loadSkillPlayer};
-  const records=JSON.parse(gunzipSync(await readFile(resolve(root,'tests/fixtures/original-runtime-records.json.gz'))));
-  const skillContent={record:async(_d,n,k)=>({value:JSON.parse(Buffer.from(records.m86.entries.find(e=>e.namespace===n&&e.key===k).body,'base64'))})};
+  const {fieldPlan, skillContent} = await originalRecords();
   const plain=value=>JSON.parse(JSON.stringify(value));
   const snapshot=w=>plain({runtime:w.runtime,presentation:w.presentation,attack:w.owner.attack,incoming:w.owner.state,
     ordinary:w.owner.ordinary,eventSequence:w.owner.eventSequence,playerEffects:w.owner.playerEffects});
@@ -605,8 +618,7 @@ test('fixed baseline execution boundaries: private expiry, dispel continuation a
     for(const implementation of [reference,current]){
       let plan=plans[0],contentPlan=content;
       if(name==='dispel'){
-        const record=records.m87.entries.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map230040400');
-        plan=JSON.parse(Buffer.from(record.body,'base64'));plan.mobPlan=await implementation.prepareSkillMap(plan.mobPlan);
+        plan=fieldPlan('230040400');plan.mobPlan=await implementation.prepareSkillMap(plan.mobPlan);
         contentPlan=await implementation.loadSkillPlayer(skillContent,undefined,plan.mobPlan);
       }
       const w=setup({implementation,plan,contentPlan,bindAvatar:implementation===current,words:Array(1000).fill(200),
@@ -683,8 +695,7 @@ test('independent logical host matches pinned body, movement, sustained executio
   const {applyMovementToFieldState}=await import('../avatar/movement-field-projection.mjs');
   const {projectAvatarLocomotionAttrs}=await import('../avatar/avatar-locomotion.mjs');
   const {movementIntentDuringSkillBody}=await import('../../../../../src/simulation/movement/movement-intent.mjs');
-  const {readFile,writeFile}=await import('node:fs/promises');
-  const {gunzipSync}=await import('node:zlib');
+  const {writeFile}=await import('node:fs/promises');
   const {createHash}=await import('node:crypto');
   const {resolve}=await import('node:path');
   const {build}=await import('esbuild');
@@ -692,8 +703,7 @@ test('independent logical host matches pinned body, movement, sustained executio
   const outputDirectory=resolve(root,'.work/lrss-mainchain');
   const reference=await loadBaselineMapRuntime({outputDirectory,extraModules:['skill-presentation','mob-skill-content',
     '../../../../lrss/movement/movement-step']});
-  const records=JSON.parse(gunzipSync(await readFile(resolve(root,'tests/fixtures/original-runtime-records.json.gz'))));
-  const skillContent={record:async(_d,n,k)=>({value:JSON.parse(Buffer.from(records.m86.entries.find(e=>e.namespace===n&&e.key===k).body,'base64'))})};
+  const {fieldPlan, skillContent} = await originalRecords();
   const plain=value=>JSON.parse(JSON.stringify(value)),keys=Object.keys(createBodyActionState());
   const logical=p=>Object.fromEntries(keys.map(k=>[k,p[k]]));
   const snapshot=w=>plain({body:logical(w.presentation),movement:w.movement,runtime:w.runtime,attack:w.owner.attack,incoming:w.owner.state,
@@ -702,7 +712,7 @@ test('independent logical host matches pinned body, movement, sustained executio
   for(const scenario of ['complete','complete-v','expiry-before-node','expiry-after-node','teleport','dispel']){
     let plan=plans[0],contentPlan=content;
     if(scenario==='dispel'){
-      plan=JSON.parse(Buffer.from(records.m87.entries.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map230040400').body,'base64'));
+      plan=fieldPlan('230040400');
       plan.mobPlan=await reference.prepareSkillMap(plan.mobPlan);
       contentPlan=await reference.loadSkillPlayer(skillContent,undefined,plan.mobPlan);
     }
@@ -716,7 +726,7 @@ test('independent logical host matches pinned body, movement, sustained executio
     let hostPlan=plan,hostContent=contentPlan;
     if(scenario==='dispel'){
       const current=await import('../combat/mob/mob-skill-content.mjs');
-      hostPlan=JSON.parse(Buffer.from(records.m87.entries.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map230040400').body,'base64'));
+      hostPlan=fieldPlan('230040400');
       hostPlan.mobPlan=await current.prepareSkillMap(hostPlan.mobPlan);
       hostContent=await current.loadSkillPlayer(skillContent,undefined,hostPlan.mobPlan);
     }
@@ -993,13 +1003,11 @@ test('independent logical transfer v5 preserves adopted control carry, banish ar
   const {createWorldTravelLogicalHost}=await import('../hosts/logical-host.mjs');
   const {createMapRuntime,createMapInstanceAllocator}=await import('../map/map-runtime-state.mjs');
   const current=await import('../combat/mob/mob-skill-content.mjs');
-  const {readFile,writeFile}=await import('node:fs/promises');const {gunzipSync}=await import('node:zlib');const {resolve}=await import('node:path');
+  const {writeFile}=await import('node:fs/promises');const {resolve}=await import('node:path');
   const {loadBaselineMapRuntime,root,baselineCommit}=await import('../../../../../tests/helpers/baseline-map-runtime.mjs');
   const outputDirectory=resolve(root,'.work/lrss-transfer-v5');
   const reference=await loadBaselineMapRuntime({outputDirectory,extraModules:['skill-presentation','portal-transaction','mob-skill-content']});
-  const records=JSON.parse(gunzipSync(await readFile(resolve(root,'tests/fixtures/original-runtime-records.json.gz'))));
-  const contentPort={record:async(_d,n,k)=>({value:JSON.parse(Buffer.from(records.m86.entries.find(e=>e.namespace===n&&e.key===k).body,'base64'))})};
-  const raw=id=>JSON.parse(Buffer.from(records.m87.entries.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map'+id).body,'base64'));
+  const {fieldPlan: raw, skillContent: contentPort} = await originalRecords();
   const plain=v=>JSON.parse(JSON.stringify(v)),rows=[];
   for(const [mapId,family] of [['222010100','slow'],['200020000','stun'],['200030000','seal'],['211010000','banish']]){
     const source=raw(mapId);source.mobPlan=await reference.prepareSkillMap(source.mobPlan);
@@ -1112,13 +1120,12 @@ test('public host uses configured movement for both bodies, queries and subseque
 
 test('delivery public host: original input acquires targets and executes adopted controls and banishment without AI writes',async()=>{
   const {defineWorldTravel,createWorldTravelHost}=await import('../public-host.mjs');
-  const {readFile,writeFile,mkdir}=await import('node:fs/promises'),{gunzipSync}=await import('node:zlib');
+  const {writeFile,mkdir}=await import('node:fs/promises');
   const current=await import('../combat/mob/mob-skill-content.mjs');
-  const records=JSON.parse(gunzipSync(await readFile(new URL('../../../../../tests/fixtures/original-runtime-records.json.gz',import.meta.url))));
-  const port={record:async(_d,n,k)=>({value:JSON.parse(Buffer.from(records.m86.entries.find(e=>e.namespace===n&&e.key===k).body,'base64'))})};
+  const {fieldPlan, skillContent: port} = await originalRecords();
   const rows=[];
   for(const [mapId,family] of [['200030000','ordinary'],['222010100','slow'],['211010000','banish']]){
-    const plan=family==='ordinary'?plans[1]:JSON.parse(Buffer.from(records.m87.entries.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map'+mapId).body,'base64'));
+    const plan=family==='ordinary'?plans[1]:fieldPlan(mapId);
     if(family!=='ordinary')plan.mobPlan=await current.prepareSkillMap(plan.mobPlan);
     const contentPlan=family==='ordinary'?content:await current.loadSkillPlayer(port,undefined,plan.mobPlan);
     const template=plan.mobPlan.templates.find(t=>family==='ordinary'?t.ordinaryAttacks.some(a=>a.sourceType===2):t.skillBindings.some(b=>b.family===family));
@@ -1127,7 +1134,7 @@ test('delivery public host: original input acquires targets and executes adopted
     const host=createWorldTravelHost({definition:defineWorldTravel({fieldPlan:plan,contentPlan,skillPlan,avatar,visuals}),
       initial:{movement,skillSeed:0,attackRandom:createAttackRandomSequence(Array(100).fill(1))},
       async loadMap({targetMapId,signal}){
-        const target=JSON.parse(Buffer.from(records.m87.entries.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='map'+targetMapId).body,'base64'));
+        const target=fieldPlan(targetMapId);
         target.mobPlan=await current.prepareSkillMap(target.mobPlan);signal.throwIfAborted();
         const targetContent=await current.loadSkillPlayer(port,undefined,target.mobPlan);
         return {definition:defineWorldTravel({fieldPlan:target,contentPlan:targetContent,skillPlan,avatar,visuals}),skillSeed:0};

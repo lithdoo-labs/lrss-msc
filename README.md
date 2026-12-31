@@ -49,6 +49,17 @@ npm run dev -- --port 4174
 
 ## 验证
 
+日常修改优先跑相关单文件或专项命令。根目录的组合命令已经包含下列分项，同一次验证无需再逐项补跑。
+
+| 范围 | 根目录命令 | 选择说明 |
+|---|---|---|
+| 模拟逻辑和迁移约束 | `npm run test:simulation` | 包含 `test:migration` 和 `test:runtime` |
+| World Travel 游戏回归，跳过大型打包测试 | `npm run test:game -- --no-packaging` | 仅排除 `pwa-bundle` 和 `pwa-staging`，仍会运行部分浏览器用例 |
+| World Travel 完整历史回归 | `npm run test:game` | 包含打包、运行时和选定的表现组件 |
+| 根目录历史回归 | `npm test` | 内容、迁移、完整表现层和其余游戏测试，重叠的组件只执行一次 |
+
+完整交付 CI 通过[游戏清单](projects/world-travel/scripts/test-suites.mjs)运行完整 WZ 源码回归，并用冻结快照复核依赖历史记录的场景。新增读取两套数据的用例时，使用 [recordTest](projects/world-travel/test/record-test.mjs) 声明对应环境变量，把文件加入 `snapshotTests`。独立的 Chromium 性能预算、音频资源、宿主轨迹和历史里程碑仍分别验证。
+
 [神射手](docs/architecture/archer-research.md)在两款游戏中用 LB / Q 放箭雨，RB / E 放箭扫射，North / V 放飞龙冲击波，按住 East / X 持续发射暴风箭雨。用 `npm run test:archer` 复核选敌、弹道和长按时序。
 
 [箭神](docs/architecture/crossbow-research.md)用 LB / Q 放升龙弩，RB / E 放寒冰箭，North / V 召唤或收回冰凤凰，按住 East / X 蓄力，松开射出穿透箭。蓄力只增加穿透目标上限。用 `npm run test:marksman` 复核四招、召唤和双产品输入。

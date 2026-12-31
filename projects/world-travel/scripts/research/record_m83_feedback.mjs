@@ -32,7 +32,7 @@ const files=[
   '../../src/presentation/components/ms-field/src/validate.mjs','../../src/presentation/components/ms-field/src/elements.mjs','../../src/presentation/components/ms-field/browser/ms-field.browser.js',
   'systems/adventure-map/content-build/field-static-projection.mjs','systems/adventure-map/presentation/combat/contact-feedback-projection.mjs',
   'systems/adventure-map/test/contact-feedback-projection.test.mjs','test/m83-feedback-browser.e2e.test.mjs',
-  'test/m83-feedback-pwa.e2e.test.mjs','scripts/research/record_m83_feedback.mjs'];
+  'test/m83-feedback-pwa.e2e.test.mjs','test/m83-pwa-scene.mjs','scripts/research/record_m83_feedback.mjs'];
 const fingerprints=await Promise.all(files.map(async path=>({path,sha256:createHash('sha256').update(await readFile(new URL(path,root))).digest('hex')})));
 const unitFiles=['systems/adventure-map/test/contact-feedback-projection.test.mjs','systems/adventure-map/test/contact-state.test.mjs',
   '../../src/presentation/components/ms-avatar/test/plan-projection.test.mjs','../../src/presentation/components/ms-avatar/test/composition.test.mjs','../../src/presentation/components/ms-avatar/test/validate.test.mjs',

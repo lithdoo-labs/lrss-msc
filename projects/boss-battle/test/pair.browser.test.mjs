@@ -4,8 +4,8 @@ import {resolve} from 'node:path';
 import {projectRoot} from '../scripts/content.mjs';
 import {RENDER_RESOURCE_DEFAULTS} from '../../../src/presentation/resources/render-resource-service.mjs';
 import {playArena} from './play-arena.mjs';
+import {enterPianus,reenterPianusViaMarket} from './pianus-travel.mjs';
 
-const cave='230040420',market='910000000';
 const jobs=['dragon-knight','chief-bandit','fire-poison','blaze-wizard','brawler','ice-lightning'];
 for (const role of [...jobs,'handheld']) {
   const handheld=role==='handheld',job=handheld?'chief-bandit':role;
@@ -15,7 +15,8 @@ for (const role of [...jobs,'handheld']) {
     assert.match(sample,/^\d{0,3}$/);
     const out=resolve(projectRoot,'.work/pair-browser'+(sample?'-'+sample:''),role);
     const context=handheld ? {viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true} : undefined;
-    await playArena({role:job,out,stage,context,traceName:'fishTrace'},async ({page,report,screenshot,arrived,music,move,errors})=>{
+    await playArena({role:job,out,stage,context,traceName:'fishTrace'},async arena=>{
+      const {page,report,screenshot,move,errors}=arena;
       await move(1025);
       await page.evaluate(()=>{
         const peak={inUse:0,bytes:0,idleBytes:0,pendingBytes:0,refs:0,active:0,queued:0,raw:0};
@@ -74,11 +75,7 @@ for (const role of [...jobs,'handheld']) {
       });
       const k=page.keyboard;
       let right=true,direction='ArrowRight';
-      await k.press('ArrowUp',{delay:60});
-      await arrived(cave);
-      await music('Bgm12/AquaCave');
-      const hud=page.locator('bb-altar-status');
-      assert.equal(await hud.getAttribute('data-phase'),'waiting');
+      const hud=await enterPianus(arena);
       assert.equal(await page.locator('bb-core-preload').count(),2);
       if(job==='chief-bandit') await k.press('KeyV',{delay:70});
       const step=async ()=>page.evaluate(()=>{
@@ -142,31 +139,7 @@ for (const role of [...jobs,'handheld']) {
       assert.deepEqual(trace.down.map(e=>e.side),['right','left']);
       assert.ok(trace.actions.every(a=>a.includes('die1')) && trace.peak.inUse>0);
       assert.ok(trace.peak.bytes<=RENDER_RESOURCE_DEFAULTS.maxDecodedBytes);
-      assert.equal(await page.locator('ms-damage-number[visible=true]').count(),0);
-      // Reach the rope from the floor. Holding up through dismount cannot activate out00.
-      await page.waitForTimeout(550);
-      const back=right?'ArrowLeft':'ArrowRight';
-      await move(right?150:36);
-      await k.down('ArrowUp');
-      await k.down(back);
-      try {
-        await page.waitForFunction(()=>Number(document.querySelector('ms-avatar,ms-morph').parentElement.getAttribute('world-y'))<145,
-          null,{timeout:4000});
-        await k.up(back);
-        await page.waitForFunction(()=>Number(document.querySelector('ms-avatar,ms-morph').parentElement.getAttribute('world-y'))===18,
-          null,{timeout:6000});
-        await page.waitForTimeout(300);
-        assert.equal(await hud.getAttribute('data-phase'),'victory');
-      } finally {await k.up(back);await k.up('ArrowUp');}
-      await page.waitForTimeout(130);
-      await k.press('ArrowUp',{delay:65});
-      await arrived(market);
-      await music('Bgm00/FloralLife');
-      assert.equal(await hud.count(),0);
-      assert.equal(await page.locator('ms-mob,bb-core-preload').count(),0);
-      await k.press('ArrowUp',{delay:60});
-      await arrived(cave);
-      assert.equal(await hud.getAttribute('data-phase'),'waiting');
+      await reenterPianusViaMarket(arena,hud,right);
       await page.waitForTimeout(300);
       report.reentry=await page.evaluate(()=>{fishTrace.stop=true;return fishTrace.last;});
       const final=await page.evaluate(()=>fishTrace);

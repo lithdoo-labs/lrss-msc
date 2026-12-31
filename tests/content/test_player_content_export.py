@@ -1,36 +1,20 @@
-import importlib.util
 import json
-import shutil
-import tempfile
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('player_exporter', ROOT/'tools/content/export-player-content.py')
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
+if __package__:
+    from .export_fixture import ROOT, ExportTestCase, load_exporter
+else:
+    from export_fixture import ROOT, ExportTestCase, load_exporter
+
+module = load_exporter('player')
 
 
-class PlayerContentTests(unittest.TestCase):
-    def setUp(self):
-        (ROOT/'.work').mkdir(exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=ROOT/'.work')
-        self.root = Path(self.temp.name)
-        self.original = module.CANDIDATE
-        shutil.copytree(self.original, self.root/'candidate')
-        module.CANDIDATE = self.root/'candidate'
-
-    def tearDown(self):
-        module.CANDIDATE = self.original
-        self.temp.cleanup()
+class PlayerContentTests(ExportTestCase):
+    exporter = module
 
     def test_reproducible_avatar_and_skill_closure(self):
-        first = module.export(self.root/'a')
-        self.assertEqual(first, module.export(self.root/'b'))
+        first = self.assert_reproducible_export()
         self.assertEqual((first['avatarFrames'], first['images']), (13, 34))
-        for p in (self.root/'a').rglob('*'):
-            if p.is_file():
-                self.assertEqual(p.read_bytes(), (self.root/'b'/p.relative_to(self.root/'a')).read_bytes())
         skills = json.loads((self.root/'a/player-skills.json').read_text(encoding='utf-8'))
         appearance = json.loads((self.root/'a/avatar-appearance.json').read_text(encoding='utf-8'))['plan']
         self.assertEqual(appearance['locomotionActions']['climb'], 'rope')

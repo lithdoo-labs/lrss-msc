@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import {recordTest} from '../../../test/record-test.mjs';
 import { readFile } from 'node:fs/promises';
 import { createNpcRuntime,advanceNpcRuntime,createNpcDisplayOwner,captureNpcSnapshot,restoreNpcSnapshot } from '../npc/npc-runtime-state.mjs';
 import { npcFrameAt,validateNpcMapPlan } from '../npc/npc-plan.mjs';
@@ -8,7 +8,7 @@ import { buildNpcProjection,createNpcProjectionOwner } from '../npc/npc-projecti
 
 const path=process.env.M87_NPC_PLANS;
 const plans=path?JSON.parse(await readFile(path,'utf8')).map(validateNpcMapPlan):[];
-const run=(name,fn)=>test(name,{skip:!path&&'set M87_NPC_PLANS to the verified DR02 plan export'},fn);
+const run = recordTest('M87_NPC_PLANS');
 const plan=plans.find(p=>p.demo),demo=plan?.demo.placementId;
 const advance=(s,ticks,batch=null)=>advanceNpcRuntime(plan,s,{ticks,batch,contextRevision:7});
 const batch=(s,changes)=>({mapId:plan.mapId,expectedPlanStamp:plan.compatibilityStamp,expectedContextRevision:7,revision:s.displayRevision+1,changes});

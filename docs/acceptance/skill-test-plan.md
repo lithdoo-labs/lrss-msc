@@ -29,4 +29,4 @@
 
 本次把共享法师用例、表现层、两项目设置、历史源码、里程碑、真机全职业和完整发布构建叠在一起。WT 的默认历史测试列表还含 PWA 打包和 staging，单个 CLI 确定性用例就构建三次、耗时约 17.6 分钟。并行重任务期间旧地图计时超限，另有一次源码快照早于最后的渲染改动，导致重新构建。共享法师用例本身约半秒。以上是本机单次记录，不作为通用时限。
 
-[WT 历史列表](../../projects/world-travel/scripts/test-suites.mjs)、[源码测试入口](../../tools/testing/test-source.mjs)及 [CI](../../.github/workflows/pwa-ci.yml)保留原有职责。日常技能验证不默认串联这些流程。
+[WT 历史列表](../../projects/world-travel/scripts/test-suites.mjs)、[源码测试入口](../../tools/testing/test-source.mjs)及 [CI](../../.github/workflows/pwa-ci.yml)保留完整发布验证。日常技能验证按上表选用专项命令。如果需要跨系统游戏回归且未改动打包逻辑，可用 `npm run test:game -- --no-packaging` 跳过两组重型打包测试。该命令已覆盖运行时和部分表现层，避免再跑 `test:runtime`。

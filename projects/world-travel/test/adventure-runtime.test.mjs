@@ -40,6 +40,7 @@ import {
 import { Handler } from "../../../src/simulation/index.mjs";
 import { npcFrameAt } from "../systems/adventure-map/npc/npc-plan.mjs";
 import test from "node:test";
+import {recordTest} from './record-test.mjs';
 
 import baseSubsystem from "../systems/base/subsystem.mjs";
 import mapSubsystem from "../systems/adventure-map/subsystem.mjs";
@@ -1847,9 +1848,9 @@ async function startReviewedSkillField(t,field,record,baseline,...targetFields) 
   return h;
 }
 
-test('M8.6 formal 126/1 uses a real V hit, projects skill1 and slows held Controls movement', {
-  skip: !process.env.M86_COMPLETE_CANDIDATE && 'requires verified DR-02 complete candidate',
-},async t=>{
+const skillRecordTest = recordTest('M86_COMPLETE_CANDIDATE');
+
+skillRecordTest('M8.6 formal 126/1 uses a real V hit, projects skill1 and slows held Controls movement', async t=>{
   const {prepareSkillMap,prepareSkillField,loadSkillPlayer}=await import('../systems/adventure-map/combat/mob/mob-skill-content.mjs');
   const {record,baseline}=await reviewedSkillRecords();
   const mapId='222010100',raw=record('struct.AdventureMapSimulationPlan','map.'+mapId);
@@ -1936,10 +1937,6 @@ test('M8.6 formal 126/1 uses a real V hit, projects skill1 and slows held Contro
   assert.equal(game.domain().closed,false);
 });
 
-const reviewedCandidate = {
-  skip: !process.env.M86_COMPLETE_CANDIDATE && 'requires verified DR-02 complete candidate',
-};
-
 async function combinationField(record,mapId,nextMap,{templateId,climb,arrival}) {
   const {prepareSkillMap}=await import('../systems/adventure-map/combat/mob/mob-skill-content.mjs');
   const mobPlan=await prepareSkillMap(record('struct.AdventureMapSimulationPlan','map.'+mapId));
@@ -1986,7 +1983,7 @@ async function startCombinationRoute(t,clock,fields,record,baseline) {
   return {h,player,slot,x,establishAggro,travel,closeGate:()=>gate(),readyGate:()=>gate.ready()};
 }
 
-test('M8.6 formal combination carries slow and seal into cached stun, rolls back release and expires each slot', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal combination carries slow and seal into cached stun, rolls back release and expires each slot', async t=>{
   const {record,baseline}=await reviewedSkillRecords();
   const fields=await Promise.all([
     combinationField(record,'200020000','222010100',{templateId:'3000001'}),
@@ -2071,7 +2068,7 @@ test('M8.6 formal combination carries slow and seal into cached stun, rolls back
 });
 
 for (const [family,mapId,templateId] of [['slow','222010100','5100005'],['seal','200030000','3000002']]) {
-  test('M8.6 formal combination stun with '+family+' restores only the permitted action',reviewedCandidate,async t=>{
+  skillRecordTest('M8.6 formal combination stun with '+family+' restores only the permitted action', async t=>{
     const {record,baseline}=await reviewedSkillRecords();
     const fields=await Promise.all([
       combinationField(record,'200020000',mapId,{templateId:'3000001'}),
@@ -2109,7 +2106,7 @@ for (const [family,mapId,templateId] of [['slow','222010100','5100005'],['seal',
 }
 
 for (const climb of ['rope','ladder']) {
-  test('M8.6 formal combination carried slow scales airborne drive and '+climb+' motion',reviewedCandidate,async t=>{
+  skillRecordTest('M8.6 formal combination carried slow scales airborne drive and '+climb+' motion', async t=>{
     const {record,baseline}=await reviewedSkillRecords();
     const fields=await Promise.all([
       combinationField(record,'222010100','211000000',{templateId:'5100005'}),
@@ -2152,7 +2149,7 @@ for (const climb of ['rope','ladder']) {
 for (const [templateId,arrival,family] of [
   ['8150101',[410,1749],'slow'],['8150100',[55,821],'dispel'],
 ]) {
-  test('M8.6 formal combination carried 126/1 meets water '+family,reviewedCandidate,async t=>{
+  skillRecordTest('M8.6 formal combination carried 126/1 meets water '+family, async t=>{
     const {record,baseline}=await reviewedSkillRecords();
     const fields=await Promise.all([
       combinationField(record,'222010100','230040400',{templateId:'5100005'}),
@@ -2182,7 +2179,7 @@ for (const [templateId,arrival,family] of [
   });
 }
 
-test('M8.6 formal combination banishment carries slow into the authored destination',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal combination banishment carries slow into the authored destination', async t=>{
   const {record,baseline}=await reviewedSkillRecords();
   const {prepareSkillMap}=await import('../systems/adventure-map/combat/mob/mob-skill-content.mjs');
   const targetMap='211000000';
@@ -2212,7 +2209,7 @@ test('M8.6 formal combination banishment carries slow into the authored destinat
   clock.advance(20);assert.equal(f.slot('slow'),undefined);
 });
 
-test('M8.6 formal combination stun holds an attached rope and resumes held climb on expiry',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal combination stun holds an attached rope and resumes held climb on expiry', async t=>{
   const {record,baseline}=await reviewedSkillRecords();
   const mapId='200020000';
   const {prepareSkillMap}=await import('../systems/adventure-map/combat/mob/mob-skill-content.mjs');
@@ -2278,7 +2275,7 @@ async function startStunCast(t, seed, portalAtRelease=false) {
   return { h, gate, clock, player, stun, pos, x, y, arrivalX };
 }
 
-test('M8.6 formal 123/1 preserves an accepted X sequence', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 123/1 preserves an accepted X sequence', async t=>{
   const { h, clock, player, stun } = await startStunCast(t,5);
   pressDirection(h,'east',[]);
   assert.equal(player().children[0].attrs.action,'demolition','X admitted before release');
@@ -2289,7 +2286,7 @@ test('M8.6 formal 123/1 preserves an accepted X sequence', reviewedCandidate, as
   assert.ok(outgoingNumbers(currentField(h)).length,'accepted X continues to its damage nodes');
 });
 
-test('M8.6 formal 123/1 carries stun through an automatic portal accepted on release', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 123/1 carries stun through an automatic portal accepted on release', async t=>{
   const { h, clock, pos, arrivalX, stun } = await startStunCast(t,4,true);
   pressDirection(h,'south',['south']);clock.advance(20);
   assert.equal(pos('x'),arrivalX,'automatic portal admitted on the release tick completes');
@@ -2297,7 +2294,7 @@ test('M8.6 formal 123/1 carries stun through an automatic portal accepted on rel
   assert.equal(stun().attrs['elapsed-ms'],'0');
 });
 
-test('M8.6 formal 123/1 failed probability leaves motion and automatic travel available', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 123/1 failed probability leaves motion and automatic travel available', async t=>{
   const { h, clock, pos, y, arrivalX, stun } = await startStunCast(t,0);
   pressDirection(h,'south',['south']);clock.advance(20);
   assert.equal(stun(),undefined,'first word 2812521609 misses the 50% threshold');
@@ -2306,7 +2303,7 @@ test('M8.6 formal 123/1 failed probability leaves motion and automatic travel av
   assert.equal(pos('x'),arrivalX,'unstunned ascent enters the automatic portal');
 });
 
-test('M8.6 formal 123/1 retries atomically and gates input and portals until expiry', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 123/1 retries atomically and gates input and portals until expiry', async t=>{
   const { h, gate, clock, player, stun, pos, x, y, arrivalX } = await startStunCast(t,1);
   const domain=h.domain(), replace=domain.patch;
   let rejected;
@@ -2421,7 +2418,7 @@ async function startSealCast(t, seed, { testExit=false, rejectStart=false }={}) 
   return {h,clock,gate,player,caster,seal,source:()=>find(n=>n.key===source.key)};
 }
 
-test('M8.6 formal 120/1 seal blocks new casts for 30 seconds and permits walking and jumping', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 120/1 seal blocks new casts for 30 seconds and permits walking and jumping', async t=>{
   const handler=observeHandler(t);
   const {h,clock,gate,player,caster,seal,source}=await startSealCast(t,0);
   clock.advance(20);
@@ -2463,7 +2460,7 @@ test('M8.6 formal 120/1 seal blocks new casts for 30 seconds and permits walking
   assert.equal(validateFieldTree(currentField(h)).ok,true);
 });
 
-test('M8.6 formal 120/1 probability miss still plays the caster clip', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 120/1 probability miss still plays the caster clip', async t=>{
   const {h,clock,caster,seal,player,source}=await startSealCast(t,2,{rejectStart:true});
   clock.advance(20);
   assert.equal(seal(),undefined);
@@ -2482,7 +2479,7 @@ test('M8.6 formal 120/1 probability miss still plays the caster clip', reviewedC
   assert.equal(seal(),undefined);
 });
 
-test('M8.6 formal 120/1 preserves X accepted before the seal release', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 120/1 preserves X accepted before the seal release', async t=>{
   const {h,clock,player,seal}=await startSealCast(t,1);
   pressDirection(h,'east',[]);
   clock.advance(20);
@@ -2492,7 +2489,7 @@ test('M8.6 formal 120/1 preserves X accepted before the seal release', reviewedC
   assert.ok(outgoingNumbers(currentField(h)).length,'ongoing X reaches a damage node');
 });
 
-test('M8.6 formal 120/1 permits Portal travel and retains seal through return', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 120/1 permits Portal travel and retains seal through return', async t=>{
   const {h,clock,player,seal,caster}=await startSealCast(t,0,{testExit:true});
   clock.advance(120);
   const original=seal();
@@ -2573,7 +2570,7 @@ async function startWaterCast(t, count) {
   return {pair,clock,press,release,source};
 }
 
-test('M8.6 formal 126/2 starts before attack1, then yields to the ordinary attack on recovery', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 126/2 starts before attack1, then yields to the ordinary attack on recovery', async t=>{
   const {pair:[field],clock,source}=await startWaterCast(t,1);
   assert.deepEqual(field.mobPlan.templates.map(t=>[t.templateId,t.skillBindings.map(b=>[b.skillId,b.level])]),[
     ['8140555',[[140,4]]],['8150100',[[127,3]]],['8150101',[[126,2]]],
@@ -2590,7 +2587,7 @@ test('M8.6 formal 126/2 starts before attack1, then yields to the ordinary attac
   assert.equal(sourceBody().attrs['elapsed-ms'],'0');
 });
 
-test('M8.6 formal 126/2 reduces active swimming and restores the first post-expiry stroke', reviewedCandidate, async t=>{
+skillRecordTest('M8.6 formal 126/2 reduces active swimming and restores the first post-expiry stroke', async t=>{
   const {pair,clock,press,release}=await startWaterCast(t,2);
   const [slow,base]=pair;
   base.gate(); // Same cast, with only its release denied.
@@ -2629,7 +2626,7 @@ test('M8.6 formal 126/2 reduces active swimming and restores the first post-expi
   t.diagnostic(JSON.stringify({scaled,full,restored,scaledUp,fullUp,restoredUp}));
 });
 
-for (const [seed,applied] of [[2,true],[0,false]]) test('M8.6 formal 123/8 selects skill2 and '+(applied?'stuns for 2000 ms':'misses'),reviewedCandidate,async t=>{
+for (const [seed,applied] of [[2,true],[0,false]]) skillRecordTest('M8.6 formal 123/8 selects skill2 and '+(applied?'stuns for 2000 ms':'misses'), async t=>{
   const {record,baseline}=await reviewedSkillRecords(), clock=controlledBusinessClock(t);
   contactMissSeed(t,seed);
   const f=await startControlField(t,clock,'211040101',record,baseline,{worldX:266,worldY:274,layer:5,zM:0});
@@ -2693,7 +2690,7 @@ async function startWaterSupportCast(t, templateId, waitAfterHitMs=760) {
   return {...f,clock,source:()=>f.find(n=>n.key===source.key)};
 }
 
-test('M8.6 formal 140/4 publishes its caster effect and an 8000 ms self immunity',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal 140/4 publishes its caster effect and an 8000 ms self immunity', async t=>{
   const {clock,effect,source,gate,h}=await startWaterSupportCast(t,'8140555');
   const cast=effect('caster');
   assert.equal(cast.data.clip.frames.length,10);
@@ -2713,7 +2710,7 @@ test('M8.6 formal 140/4 publishes its caster effect and an 8000 ms self immunity
   clock.advance(20);assert.equal(effect('physical'),undefined);
 });
 
-test('M8.6 formal 140/4 preserves X/V numbers, recoil and three-cast retirement',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal 140/4 preserves X/V numbers, recoil and three-cast retirement', async t=>{
   const {clock,effect,source,h,gate}=await startWaterSupportCast(t,'8140555');
   clock.advance(20);
   const x=source().attrs['world-x'];
@@ -2728,7 +2725,7 @@ test('M8.6 formal 140/4 preserves X/V numbers, recoil and three-cast retirement'
   assert.equal(effect('physical'),undefined);
 });
 
-test('M8.6 formal 127/3 dispels C while accepted X completes on the avatar',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal 127/3 dispels C while accepted X completes on the avatar', async t=>{
   const handler=observeHandler(t);
   const {clock,effect,player,h}=await startWaterSupportCast(t,'8150100');
   pressDirection(h,'east',[]);
@@ -2756,7 +2753,7 @@ test('M8.6 formal 127/3 dispels C while accepted X completes on the avatar',revi
   pressDirection(h,'west',[]);assert.equal(player().children[0].tag,'ms-morph','fresh C can transform again');
 });
 
-test('M8.6 formal 127/3 retries the body swap and preserves an admitted V',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal 127/3 retries the body swap and preserves an admitted V', async t=>{
   const {clock,effect,player,h}=await startWaterSupportCast(t,'8150100',1400);
   pressDirection(h,'north',[]);
   assert.equal(player().children[0].attrs.action,'snatch');
@@ -2792,7 +2789,7 @@ async function startRemainingBinding(t,mapId,templateId,[worldX,worldY,layer,zM]
   return {...f,clock,source:()=>f.find(n=>n.key===mob.key)};
 }
 
-test('M8.6 formal remaining 9410051 dispels its own target',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal remaining 9410051 dispels its own target', async t=>{
   const f=await startRemainingBinding(t,'230030200','9410051',[-98,580,3,48]);
   f.clock.advance(20);
   assert.equal(f.player().children[0].tag,'ms-avatar');
@@ -2803,7 +2800,7 @@ test('M8.6 formal remaining 9410051 dispels its own target',reviewedCandidate,as
 for (const [level,mapId,id,start,dest,x,y] of [
   [4,'211010000','6090001',[1285,-206,5,0],'211000000',-1297,-7],
   [9,'222010300','6090003',[1756,153,5,1],'222000000',-92,284],
-]) test('M8.6 formal remaining 129/'+level+' banishes to first authored spawn',reviewedCandidate,async t=>{
+]) skillRecordTest('M8.6 formal remaining 129/'+level+' banishes to first authored spawn', async t=>{
   const f=await startRemainingBinding(t,mapId,id,start,0,dest);
   f.clock.advance(20);
   f.clock.cover();await waitFor(()=>currentField(f.h).data.mapId===dest,'banishment arrival '+dest);
@@ -2815,7 +2812,7 @@ for (const [level,mapId,id,start,dest,x,y] of [
   f.clock.advance(Math.ceil(ms/20)*20,100);assert.equal(f.effect('banish'),undefined);
 });
 
-test('M8.6 formal remaining 140/3 and 141/3 keep distinct cooldowns and exclusive icons',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal remaining 140/3 and 141/3 keep distinct cooldowns and exclusive icons', async t=>{
   const f=await startRemainingBinding(t,'230040000','8140600',[-915,330.8,4,32]);
   f.clock.advance(1080,120);assert.equal(f.effect('physical'),undefined);
   f.clock.advance(20);assert.equal(f.effect('physical')?.data.clip.frames[0].resource.key,'mobSkill/140/3/mob/0');
@@ -2832,7 +2829,7 @@ test('M8.6 formal remaining 140/3 and 141/3 keep distinct cooldowns and exclusiv
   assert.equal(f.effect('physical'),undefined);
 });
 
-test('M8.6 formal remaining 131/3 releases its field at 760 ms for five seconds',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal remaining 131/3 releases its field at 760 ms for five seconds', async t=>{
   const f=await startRemainingBinding(t,'230040300','8141300',[-182,431.7,4,26],1);
   f.clock.advance(740,100);assert.equal(f.effect('tile'),undefined);
   f.clock.advance(20);
@@ -2846,7 +2843,7 @@ test('M8.6 formal remaining 131/3 releases its field at 760 ms for five seconds'
   f.clock.advance(20);assert.equal(f.effect('tile'),undefined);
 });
 
-test('M8.6 formal remaining 200/77 and 131/7 rotate through summons, stun and mist',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal remaining 200/77 and 131/7 rotate through summons, stun and mist', async t=>{
   const f=await startRemainingBinding(t,'211040101','8220001',[266,274,5,0],1);
   const mobs=()=>currentField(f.h).children.filter(n=>n.children?.[0]?.tag==='ms-mob');
   const before=new Set(mobs().map(n=>n.key));
@@ -2888,7 +2885,7 @@ test('M8.6 formal remaining 200/77 and 131/7 rotate through summons, stun and mi
   f.clock.advance(20);assert.equal(f.effect('tile'),undefined);
 });
 
-test('M8.6 formal remaining summoned population retires with its caster on a real V',reviewedCandidate,async t=>{
+skillRecordTest('M8.6 formal remaining summoned population retires with its caster on a real V', async t=>{
   const f=await startRemainingBinding(t,'211040101','8220001',[266,274,5,0],1);
   const population=()=>currentField(f.h).children.filter(n=>n.children?.[0]?.tag==='ms-mob').map(n=>n.key);
   const authored=new Set(population());f.clock.advance(20);
@@ -2922,9 +2919,9 @@ async function m87FormalContent(){
   const plan=value(FIELD_PLAN_NAMESPACE,'bootstrap');
   return {plan,content:{...contactContent,record:async(_db,ns,key)=>({value:ns===FIELD_PLAN_NAMESPACE&&key==='bootstrap'?plan:value(ns,key)})}};
 }
-test('NPC diagnostics move to the resume Frame without resetting the NPC phase', {
-  skip: !process.env.M87_DR02_CANDIDATE && 'requires the reviewed NPC archive',
-}, async t => {
+const npcRecordTest = recordTest('M87_DR02_CANDIDATE');
+
+npcRecordTest('NPC diagnostics move to the resume Frame without resetting the NPC phase', async t => {
   const {content} = await m87FormalContent();
   const clock = controlledBusinessClock(t);
   const h = startMapFrame({content, params: {key: 'initial'}});
@@ -2953,9 +2950,7 @@ test('NPC diagnostics move to the resume Frame without resetting the NPC phase',
   assert.equal(npcFrameDiagnostics(next), null);
 });
 
-test('M8.7 formal Frame advances NPC on accepted combat ticks, consumes bounded owner input, and keeps phase through loading/error',{
-  skip:!process.env.M87_DR02_CANDIDATE&&'set M87_DR02_CANDIDATE to the reviewed NPC archive'
-},async t=>{
+npcRecordTest('M8.7 formal Frame advances NPC on accepted combat ticks, consumes bounded owner input, and keeps phase through loading/error', async t=>{
   const {content}=await m87FormalContent(),clock=controlledBusinessClock(t),h=startMapFrame({content});t.after(()=>h.frame.abort());
   await Promise.race([waitFor(()=>h.domain(),'M87 formal scene'),h.outcome.then(v=>assert.fail(JSON.stringify(v)))]);
   const state=()=>npcFrameDiagnostics(h.frame).npc,find=()=>state().state.placements.find(p=>p.placementId==='npc:222000000:life:12');
@@ -2980,9 +2975,7 @@ test('M8.7 formal Frame advances NPC on accepted combat ticks, consumes bounded 
   assert.throws(()=>replaceNpcDisplayBatch(h.frame,{...input,changes:[{...input.changes[0],markerCandidates:[]}]}));
   h.frame.abort();assert.deepEqual(await h.outcome,{type:'cancelled'});assert.equal(npcFrameDiagnostics(h.frame),null);assert.throws(()=>replaceNpcDisplayBatch(h.frame,input));
 });
-test('M8.7 formal rejected publication preserves NPC phase/revision/pending batch and retries the identical visual sample',{
-  skip:!process.env.M87_DR02_CANDIDATE&&'set M87_DR02_CANDIDATE'
-},async t=>{
+npcRecordTest('M8.7 formal rejected publication preserves NPC phase/revision/pending batch and retries the identical visual sample', async t=>{
   const {content}=await m87FormalContent(),clock=controlledBusinessClock(t),h=startMapFrame({content});t.after(()=>h.frame.abort());
   await Promise.race([waitFor(()=>h.domain(),'M87 atomic owner'),h.outcome.then(v=>assert.fail(JSON.stringify(v)))]);openContactGate(h);
   const before=npcFrameDiagnostics(h.frame).npc,input={mapId:'222000000',expectedPlanStamp:before.planStamp,expectedContextRevision:before.contextRevision,revision:1,
@@ -2994,9 +2987,7 @@ test('M8.7 formal rejected publication preserves NPC phase/revision/pending batc
   assert.deepEqual(accepted,rejected);assert.equal(npcFrameDiagnostics(h.frame).npc.state.displayRevision,1);assert.equal(npcFrameDiagnostics(h.frame).npc.pending,false);
 });
 
-test('M8.7 formal Portal waits for NPC preparation, preserves source on failure, and A-B-A restores the latest phase with fresh visuals',{
- skip:!process.env.M87_DR02_CANDIDATE&&'set M87_DR02_CANDIDATE'
-},async t=>{
+npcRecordTest('M8.7 formal Portal waits for NPC preparation, preserves source on failure, and A-B-A restores the latest phase with fresh visuals', async t=>{
  const fixture=await m87FormalContent(),{content}=fixture,read=content.record;
  const source=structuredClone(fixture.plan),target=structuredClone((await read('adventure',FIELD_PLAN_NAMESPACE,'map200000000')).value);
  for(const [p,other] of [[source,target],[target,source]]){const a=p.fieldState.player,fh=p.footholdCollisionPlan.segments.find(f=>f.y1===f.y2&&f.x2-f.x1>40);
@@ -3026,9 +3017,7 @@ test('M8.7 formal Portal waits for NPC preparation, preserves source on failure,
  assert.equal(npcFrameDiagnostics(h.frame).cached.length,1);
 });
 
-test('M8.7 formal same-map Portal retains NPC body identities, phases and display override',{
- skip:!process.env.M87_DR02_CANDIDATE&&'set M87_DR02_CANDIDATE'
-},async t=>{
+npcRecordTest('M8.7 formal same-map Portal retains NPC body identities, phases and display override', async t=>{
  const {content,plan:original}=await m87FormalContent(),read=content.record,plan=structuredClone(original);
  const player=plan.fieldState.player,fh=plan.footholdCollisionPlan.segments.find(f=>f.y1===f.y2&&f.x2-f.x1>140);
  Object.assign(player,{worldX:Math.round((fh.x1+fh.x2)/2),worldY:fh.y1,layer:fh.layer,zM:fh.platform});
@@ -3051,9 +3040,7 @@ test('M8.7 formal same-map Portal retains NPC body identities, phases and displa
  assert.equal(npc().state.placements.find(p=>p.placementId==='npc:222000000:life:12').markerSemantic,'ready');
 });
 
-test('M8.7 formal 129/4 banishment prepares NPC target before arrival and caches the latest source sidecar',{
- skip:!process.env.M87_DR02_CANDIDATE&&'set M87_DR02_CANDIDATE'
-},async t=>{
+npcRecordTest('M8.7 formal 129/4 banishment prepares NPC target before arrival and caches the latest source sidecar', async t=>{
  const {content}=await m87FormalContent(),read=content.record;
  const source=structuredClone((await read('adventure',FIELD_PLAN_NAMESPACE,'map211010000')).value);
  Object.assign(source.fieldState.player,{worldX:1285,worldY:-206,layer:5,zM:0,facing:'right'});

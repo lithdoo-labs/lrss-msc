@@ -205,26 +205,24 @@ jobs:
           npm run test:migration
           npm run test:entrypoints:types
           echo "actor_fsdb=$(node -p "JSON.parse(require('fs').readFileSync('projects/world-travel/.work/source-build/out/source-build.json')).fixtures.CMS_ACTOR_REAL_FSDB")" >> "$GITHUB_OUTPUT"
-      - name: Public v1 and logical host regression
+      - name: Verify independent logical host traces
         if: env.FAST_DELIVERY != 'true'
-        run: |
-          npm run test:host
-          npm run test:host:traces
-      - name: Full presentation suite with real actor fixtures
+        run: npm run test:host:traces
+      - name: Presentation checks outside source regression and the isolated Chromium budget
         if: env.FAST_DELIVERY != 'true'
         env:
           CMS_ACTOR_REAL_FSDB: ${{ steps.contracts.outputs.actor_fsdb }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          npm run test:presentation
-      - name: Runtime regression
+          npm run test:presentation -- --delivery
+      - name: Repeat only record-dependent cases with the frozen runtime snapshot
         if: env.FAST_DELIVERY != 'true'
         env:
           CMS_ACTOR_REAL_FSDB: ${{ steps.contracts.outputs.actor_fsdb }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          npm run test:runtime
-      - name: Source-built regression with WZ fixtures
+          npm run test:runtime -- --snapshot-only
+      - name: Full game and runtime regression with WZ fixtures
         if: env.FAST_DELIVERY != 'true'
         env:
           CMS_ACTOR_REAL_FSDB: ${{ steps.contracts.outputs.actor_fsdb }}
@@ -237,7 +235,7 @@ jobs:
       - name: Audio, skills and original implementation comparison
         if: env.FAST_DELIVERY != 'true'
         run: |
-          node --test projects/world-travel/systems/adventure-map/test/audio.test.mjs projects/world-travel/test/audio-assets.e2e.test.mjs
+          node --test projects/world-travel/test/audio-assets.e2e.test.mjs
           (cd projects/world-travel && node scripts/m9/verify-browser.mjs --audio)
           node tools/verification/compare-original-game.mjs
           LD_PRELOAD="$ZLIB_NG_LIB" npm run test:avatar-presets --workspace adventure-island
@@ -265,6 +263,7 @@ jobs:
           include-hidden-files: true
           path: |
             .work/pages/
+            .work/original-runtime/snapshot.tap
             .work/lrss-mainchain/host-run.json
             .work/lrss-transfer/host-roundtrip.json
             .work/lrss-portal-logical/host-portals.json

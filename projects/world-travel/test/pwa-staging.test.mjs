@@ -27,11 +27,11 @@ import {readInstalledBundle} from '../../../tools/pwa/offline-release.mjs';
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { access, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { access, copyFile, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { probePwaLinks } from "./pwa-content-fixture.mjs";
+import { probePwaLinks, snapshotTree } from "./pwa-content-fixture.mjs";
 import { verifyStaging } from "../scripts/pwa/verify-staging.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -50,8 +50,11 @@ import {
 const repoRoot = new URL("../", import.meta.url);
 const repoRootPath = fileURLToPath(repoRoot);
 const stagingScriptPath = fileURLToPath(new URL("../scripts/pwa/build-staging.mjs", import.meta.url));
-const canonicalAdventure = await buildCanonicalAdventurePwaContent();
-const CANONICAL_CONTENT_COUNT = canonicalAdventure.entries.length + Object.keys(CONTENT_SCRIPT_SOURCE_BINDINGS).length;
+let canonicalContent;
+function getCanonicalAdventure() {
+  return canonicalContent ??= buildCanonicalAdventurePwaContent();
+}
+const canonicalContentCount = ({ entries }) => entries.length + Object.keys(CONTENT_SCRIPT_SOURCE_BINDINGS).length;
 
 // Absolute sources for the fixture payload builder: esbuild resolves the
 // pinned framework workspace from the REAL repository sources, so isolated
@@ -162,7 +165,7 @@ function fixturePayloadBuilder({ gameRoot, frameworkRoot, outputFile }) {
     frameworkRoot,
     outputFile,
     executableSources: EXECUTABLE_ABSOLUTE_SOURCES,
-    adventureContent: () => canonicalAdventure,
+    adventureContent: getCanonicalAdventure,
     contentScriptSources: Object.fromEntries(Object.entries(CONTENT_SCRIPT_SOURCE_BINDINGS).map(([id,p])=>[id,p.replace('../../src/presentation/','').replace('../../frameworks/','frameworks/')])),
   });
 }
@@ -225,19 +228,6 @@ async function installStubBuilder(framework) {
   const esbuild = path.join(framework, "apps", "pwa", "node_modules", "esbuild");
   await mkdir(esbuild, { recursive: true });
   await writeFile(path.join(esbuild, "package.json"), "{\"name\":\"esbuild\"}\n", "utf8");
-}
-
-async function snapshotTree(root) {
-  const entries = [];
-  const walk = async (dir, prefix) => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      entries.push(`${entry.isDirectory() ? "d" : entry.isSymbolicLink() ? "l" : "f"} ${relativePath}`);
-      if (entry.isDirectory()) await walk(path.join(dir, entry.name), relativePath);
-    }
-  };
-  await walk(root, "");
-  return entries.sort();
 }
 
 const symlinkSupport = await probePwaLinks();
@@ -304,7 +294,8 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
     // The canonical Content whitelist travels through staging intact: the two
     // classic presentation scripts, the read-only FSDB closure, and the
     // derived bootstrap AvatarPlan record — nothing else may be staged.
-    assert.equal(payload.content.length, CANONICAL_CONTENT_COUNT);
+    const canonicalAdventure = await getCanonicalAdventure();
+    assert.equal(payload.content.length, canonicalContentCount(canonicalAdventure));
     assert.ok(
       payload.content.some((entry) => entry.kind === "resource"
         && entry.namespace === "resource.Presentation"
@@ -500,7 +491,10 @@ test("staging verifies the builder's real output and fails on divergence", async
   const scripts = () => path.join(fixture.framework, "apps", "pwa", "scripts");
   try {
     await installStubBuilder(fixture.framework);
-    const build = () => buildAdventureIslandPwaStaging({ gameRoot: fixture.game, frameworkRoot: fixture.framework, runPayloadBuilder: fixturePayloadBuilder });
+    // Only the stub output changes. Its staging directory is separate from the input bundle.
+    let payload;
+    const runPayloadBuilder = options => payload ??= fixturePayloadBuilder(options);
+    const build = () => buildAdventureIslandPwaStaging({ gameRoot: fixture.game, frameworkRoot: fixture.framework, runPayloadBuilder });
 
     await writeFile(path.join(scripts(), "stub-mode"), "wrong-appid", "utf8");
     await assert.rejects(build, /generation\.json does not describe the pinned Adventure Island staging product/);
@@ -553,7 +547,7 @@ test("real generic-builder integration produces a verifiable staging directory",
   const options = { stagingDir: result.stagingDir, legacyFixture: true };
   const provenance = await verifyStaging(options);
   assert.equal(provenance.bundleId, result.bundleId);
-  assert.equal(provenance.contentRecords, CANONICAL_CONTENT_COUNT);
+  assert.equal(provenance.contentRecords, canonicalContentCount(await getCanonicalAdventure()));
   assert.equal(provenance.executableCount, result.executableCount);
   assert.deepEqual(await verifyStaging({ ...options, writeProvenance: false }), provenance);
   const generation = JSON.parse(await readText(path.join(result.stagingDir, "generation.json")));

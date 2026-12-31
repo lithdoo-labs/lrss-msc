@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
@@ -35,6 +36,59 @@ export async function waitForFullCanonicalFieldReady(page, {
     if (!hosts.every((host) => host.diagnostics().state === "ready")) return false;
     return (window.__resourceActive ?? 0) === 0;
   }, "full field scene ready", timeout, hostCount);
+}
+
+function sha256(bytes) {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+export function walkResources(node, sink) {
+  const image = node.data?.image;
+  if (image?.resource) sink.push(image.resource);
+  const pages = node.data?.sprites?.pages;
+  if (pages) {
+    for (const page of Object.values(pages)) {
+      if (page?.resource) sink.push(page.resource);
+    }
+  }
+  const frames = node.data?.frames;
+  if (Array.isArray(frames)) {
+    for (const frame of frames) {
+      if (frame?.image?.resource) sink.push(frame.image.resource);
+    }
+  }
+  for (const child of node.children ?? []) walkResources(child, sink);
+}
+
+const FSDB_BY_NAMESPACE = (gameRoot) => Object.freeze({
+  "resource.Map": path.join(gameRoot, "content", "[FSDB]adventure", "[resource]Map"),
+  "resource.Avatar": path.join(gameRoot, "content", "[FSDB]adventure", "[resource]Avatar"),
+});
+
+export async function loadResourceIndex(root, gameRoot, scriptBytes, {mapOnly = false} = {}) {
+  const refs = [];
+  walkResources(root, refs);
+  const unique = new Map();
+  for (const ref of refs) unique.set(`${ref.namespace}\0${ref.key}`, ref);
+  const roots = FSDB_BY_NAMESPACE(gameRoot);
+  const index = new Map();
+  for (const ref of unique.values()) {
+    const fsdbRoot = roots[mapOnly ? "resource.Map" : ref.namespace];
+    if (!fsdbRoot) throw new Error(`unsupported resource namespace ${ref.namespace}`);
+    const filePath = path.join(fsdbRoot, `${ref.key.split("/").join(path.sep)}.png`);
+    const bytes = await readFile(filePath);
+    index.set(`${ref.namespace}\0${ref.key}`, {
+      bytes,
+      mime: "image/png",
+      contentVersion: ref.contentVersion,
+    });
+  }
+  index.set(`resource.Presentation\0ms-field/ms-field.browser.js`, {
+    bytes: scriptBytes,
+    mime: "text/javascript",
+    contentVersion: sha256(scriptBytes),
+  });
+  return index;
 }
 
 export async function startFieldServer({ index, scriptBytes, resourceDelayMs = new Map() }) {

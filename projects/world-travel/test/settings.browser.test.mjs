@@ -6,7 +6,7 @@ import {checkBishopButtons} from '../../shared/avatar-presets/bishop-browser.mjs
 import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
 import {travelControls} from './travel-controls.mjs';
-import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
+import {checkMageButtons, checkMageSecondary, checkMageNorth} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
@@ -315,56 +315,14 @@ test('installed Travel pauses for Start, equips fourteen roles only in the marke
             canvas.width > 300 && canvas.offsetWidth === canvas.width && canvas.offsetHeight === canvas.height;
         }, null, {timeout:3000});
         await action('stand1');
-        const [secondary,path] = {'ice-lightning':['magic2','2211002/effect'], 'fire-poison':['shoot6','2111006/ball'],
-          'blaze-wizard':['firestrike','12111006/ball']}[id];
+        const output = resolve(sourceRoot, '.work/settings');
         // Keep the shot clear of the market's foreground sign on the left.
         if (id === 'blaze-wizard') {
           await page.keyboard.press('ArrowRight',{delay:320});
           await action('stand1');
         }
-        await button(5);
-        await action(secondary);
-        await page.waitForFunction(path=>[...document.querySelectorAll('ms-effect[visible=true]')]
-          .some(e=>e._data?.clip?.frames[0].resource.key.startsWith('skill/'+path+'/')),path,{timeout:3500});
-        await page.waitForTimeout(125);
-        await page.screenshot({path:resolve(sourceRoot,'.work/settings',id+'-secondary.png')});
-        await action('stand1');
-        if (id === 'ice-lightning') {
-          const waitSummon = action => page.waitForFunction(action => {
-            const hosts = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e=>
-              e._data?.clip?.frames[0].resource.key.startsWith('skill/2121005/summon/'));
-            return action ? hosts.length === 1 && hosts[0].dataset.renderState === 'ready' &&
-              hosts[0]._data.clip.frames[0].resource.key.includes('/'+action+'/') &&
-              (!['summoned','die'].includes(action) || Number(hosts[0].getAttribute('frame-index')) >= 7) : !hosts.length;
-          },action,{timeout:6500});
-          const capture = action => page.screenshot({path:resolve(sourceRoot,'.work/settings','ice-'+action+'.png')});
-          await button(3);
-          await action('alert2');
-          await waitSummon('summoned');
-          await capture('summoned');
-          await waitSummon('stand');
-          await capture('stand');
-          await page.keyboard.down('ArrowRight');
-          try {
-            await waitSummon('move');
-            await capture('move');
-          } finally { await page.keyboard.up('ArrowRight'); }
-          await button(3);
-          await waitSummon('die');
-          await capture('die');
-          await waitSummon(null);
-          await action('stand1');
-        } else {
-          const fog = id === 'fire-poison';
-          await button(3);
-          await action(fog ? 'alert3' : 'flamegear');
-          await page.waitForFunction(([path,count]) => [...document.querySelectorAll('ms-effect[visible=true]')]
-            .filter(e=>e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith(path)).length === count,
-            fog ? ['skill/2111003/tile/',1] : ['skill/12111005/tile/',1], {timeout:5000});
-          await action('stand1');
-          await page.waitForTimeout(250);
-          await page.screenshot({path:resolve(sourceRoot,'.work/settings',id+'-zone.png')});
-        }
+        await checkMageSecondary(page, button, action, output, id);
+        await checkMageNorth(page, button, action, output, id);
         const fixed = await areaPosition();
         assert.equal(fixed.length,id === 'ice-lightning' ? 0 : 1);
         const [from] = await pos();

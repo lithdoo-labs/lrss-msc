@@ -7,6 +7,54 @@ const cases = {
   'blaze-wizard': ['12101006/', '12111006/ball/', '12111005/tile/', 'magic5', 'firestrike'],
 };
 
+export async function checkMageSecondary(page, button, pose, output, id) {
+  const [, path, , , action] = cases[id];
+  await button(5);
+  await pose(action);
+  await page.waitForFunction(path => [...document.querySelectorAll('ms-effect[visible=true]')]
+    .some(e => e._data?.clip?.frames[0].resource.key.startsWith('skill/' + path)), path, {timeout: 3500});
+  await page.waitForTimeout(125);
+  await page.screenshot({path: resolve(output, id + '-secondary.png')});
+  await pose('stand1');
+}
+
+export async function checkMageNorth(page, button, pose, output, id, priorZones = 0) {
+  await button(3);
+  if (id !== 'ice-lightning') {
+    await pose(id === 'fire-poison' ? 'alert3' : 'flamegear');
+    await page.waitForFunction(([path, count]) => [...document.querySelectorAll('ms-effect[visible=true]')]
+      .filter(e => e.dataset.renderState === 'ready' && e._data?.clip?.frames[0].resource.key.startsWith(path)).length === count,
+      ['skill/' + cases[id][2], priorZones + 1], {timeout: 5000});
+    await pose('stand1');
+    await page.waitForTimeout(250);
+    await page.screenshot({path: resolve(output, id + '-zone.png')});
+    return;
+  }
+
+  const waitSummon = action => page.waitForFunction(action => {
+    const hosts = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e =>
+      e._data?.clip?.frames[0].resource.key.startsWith('skill/2121005/summon/'));
+    return action ? hosts.length === 1 && hosts[0].dataset.renderState === 'ready' &&
+      hosts[0]._data.clip.frames[0].resource.key.includes('/' + action + '/') &&
+      (!['summoned', 'die'].includes(action) || Number(hosts[0].getAttribute('frame-index')) >= 7) : !hosts.length;
+  }, action, {timeout: 6500});
+  const capture = async action => {
+    await waitSummon(action);
+    await page.screenshot({path: resolve(output, 'ice-' + action + '.png')});
+  };
+  await pose('alert2');
+  await capture('summoned');
+  await capture('stand');
+  await page.keyboard.down('ArrowRight');
+  try {
+    await capture('move');
+  } finally { await page.keyboard.up('ArrowRight'); }
+  await button(3);
+  await capture('die');
+  await waitSummon(null);
+  await pose('stand1');
+}
+
 // Exercise the installed products through their actual controllers, after an offline role swap.
 export async function checkMageButtons(page, button, stand, output, id) {
   const [primary, secondary, area, first, second] = cases[id];

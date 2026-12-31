@@ -38,7 +38,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 import { build } from "esbuild";
 import { assertPublishableBundleContent } from "../scripts/pwa/build-staging.mjs";
-import { copyPwaContentInputs, probePwaLinks } from "./pwa-content-fixture.mjs";
+import { copyPwaContentInputs, probePwaLinks, snapshotTree } from "./pwa-content-fixture.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -109,11 +109,14 @@ const EXPECTED_PRESENTATION = Object.freeze({
   ]),
 });
 
-/** The canonical Content closure, computed once (read-only FSDB + plans). */
-const canonicalAdventure = await buildCanonicalAdventurePwaContent();
+/** Only tests that need the read-only FSDB and plans pay to build them. */
+let canonicalContent;
+function getCanonicalAdventure() {
+  return canonicalContent ??= buildCanonicalAdventurePwaContent();
+}
 
 /** The exact canonical Content identity set, sorted. */
-const expectedContentIdentities = () => [
+const expectedContentIdentities = (canonicalAdventure) => [
   ...canonicalAdventure.entries.map(({ kind, namespace, key }) => `${kind}\0${namespace}\0${key}`),
   `resource\0resource.Presentation\0${CONTROLS_SCRIPT_KEY}`,
   `resource\0resource.Presentation\0${VIEWPORT_SCRIPT_KEY}`,
@@ -207,10 +210,10 @@ async function makeIsolatedGameRoot({ copyContent = false } = {}) {
   );
   // Only FSDB mutation cases need a private copy. Output tests use the same
   // canonical bytes with a fresh manifest, script set and output tree.
-  if (copyContent) await copyPwaContentInputs(repoRootPath, isolatedRoot, canonicalAdventure.sources);
+  if (copyContent) await copyPwaContentInputs(repoRootPath, isolatedRoot, (await getCanonicalAdventure()).sources);
   const build = (outputFile, options = {}) => buildAdventureIslandInstallationBundle({
     gameRoot: isolatedRoot,
-    ...(!copyContent && { adventureContent: () => canonicalAdventure }),
+    ...(!copyContent && { adventureContent: getCanonicalAdventure }),
     outputFile,
     verifyGitlink: false,
     contentScriptSources: Object.fromEntries(Object.entries(CONTENT_SCRIPT_SOURCE_BINDINGS).map(([id,p])=>[id,p.replace('../../src/presentation/','').replace('../../frameworks/','frameworks/')])),
@@ -222,22 +225,6 @@ async function makeIsolatedGameRoot({ copyContent = false } = {}) {
 
 // Use ordinary symlinks where available and Windows junctions otherwise.
 const symlinkSupport = await probePwaLinks();
-
-// Full recursive snapshot of a directory tree ("d"/"f"/"l" + relative path),
-// so tests can prove that a rejected build leaves ZERO filesystem traces —
-// not merely "the bundle file was not written".
-async function snapshotTree(root) {
-  const entries = [];
-  const walk = async (dir, prefix) => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      entries.push(`${entry.isDirectory() ? "d" : entry.isSymbolicLink() ? "l" : "f"} ${relativePath}`);
-      if (entry.isDirectory()) await walk(path.join(dir, entry.name), relativePath);
-    }
-  };
-  await walk(root, "");
-  return entries.sort();
-}
 
 // The builder's exclusive temp files are named `.<basename>.tmp-<pid>-<hex>`.
 const TEMP_RESIDUE_PATTERN = /^\..+\.tmp-\d+-[0-9a-f]{6,}$/u;
@@ -369,7 +356,7 @@ test("the CLI builds a byte-deterministic installation-bundle v1 payload", async
   assert.match(first.stdout, /Prepared Adventure Island installation-bundle v1 from canonical root sources/);
   const summary = JSON.parse(first.stdout.split("\n")[1]);
   assert.equal(summary.executableCount, 2);
-  assert.equal(summary.contentCount, expectedContentIdentities().length);
+  assert.equal(summary.contentCount, expectedContentIdentities(await getCanonicalAdventure()).length);
   assert.deepEqual(summary.executableModules, ["subsystems/base.mjs", "subsystems/adventure-map.mjs"]);
   const gitlink = execFileSync("git", ["-C", repoRootPath, "rev-parse", ":frameworks/loom-realm"], { encoding: "utf8" }).trim();
   assert.match(gitlink, /^[0-9a-f]{40}$/u);
@@ -458,12 +445,13 @@ test("the payload schema and provenance are exact", withPublishedText(async (tex
     // The Content set is the exact PR-B whitelist, canonically ordered.
     assert.deepEqual(
       payload.content.map((entry) => [entry.kind, entry.namespace, entry.key].join("\0")),
-      expectedContentIdentities(),
+      expectedContentIdentities(await getCanonicalAdventure()),
       "the Content whitelist must be exact (identity and order)",
     );
 }));
 
 test("the Content whitelist is exact: the eight classic scripts plus the read-only FSDB closure and derived plans", withPublishedText(async (text) => {
+    const canonicalAdventure = await getCanonicalAdventure();
     const payload = JSON.parse(text);
     const fieldScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-field/browser/ms-field.browser.js", repoRoot)));
     const viewportScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-viewport/browser/ms-viewport.browser.js", repoRoot)));
@@ -541,6 +529,7 @@ test("the Content whitelist is exact: the eight classic scripts plus the read-on
 }));
 
 test("T4: the plan and every referenced PNG round-trip from the FINAL published bundle", withPublishedText(async (text) => {
+    const canonicalAdventure = await getCanonicalAdventure();
     const payload = JSON.parse(text);
 
     // Identity uniqueness across the whole published set.
@@ -744,7 +733,7 @@ test("non-sanctioned executable sources are rejected — never the shims, never 
       buildAdventureIslandInstallationBundle({
         outputFile: path.join(temp, "out-1.json"),
         verifyGitlink: false,
-        adventureContent: () => canonicalAdventure,
+        adventureContent: getCanonicalAdventure,
         executableSources: { ...EXECUTABLE_ABSOLUTE_SOURCES, "subsystems/base.mjs": "subsystems/base.mjs" },
       }),
       /sanctioned systems\/\* implementation/,
@@ -754,7 +743,7 @@ test("non-sanctioned executable sources are rejected — never the shims, never 
       buildAdventureIslandInstallationBundle({
         outputFile: path.join(temp, "out-2.json"),
         verifyGitlink: false,
-        adventureContent: () => canonicalAdventure,
+        adventureContent: getCanonicalAdventure,
         executableSources: { ...EXECUTABLE_ABSOLUTE_SOURCES, "subsystems/base.mjs": "apps/pwa/subsystems/smoke.mjs" },
       }),
       /sanctioned systems\/\* implementation/,
@@ -764,7 +753,7 @@ test("non-sanctioned executable sources are rejected — never the shims, never 
       buildAdventureIslandInstallationBundle({
         outputFile: path.join(temp, "out-3.json"),
         verifyGitlink: false,
-        adventureContent: () => canonicalAdventure,
+        adventureContent: getCanonicalAdventure,
         executableSources: { "subsystems/adventure-map.mjs": EXECUTABLE_ABSOLUTE_SOURCES["subsystems/adventure-map.mjs"] },
       }),
       /no sanctioned executable source/,
@@ -809,7 +798,7 @@ test("non-sanctioned executable sources are rejected — never the shims, never 
     const summary = await buildAdventureIslandInstallationBundle({
       outputFile: bundlePath,
       verifyGitlink: false,
-      adventureContent: () => canonicalAdventure,
+      adventureContent: getCanonicalAdventure,
       executableSources: EXECUTABLE_ABSOLUTE_SOURCES,
     });
     assert.equal(summary.executableCount, 2);
@@ -936,6 +925,7 @@ test("adventure FSDB preflight rejects duplicate action frames and symlinked dir
 });
 
 test("tampered adventure Content fails the builder's consistency checks", async () => {
+  const canonicalAdventure = await getCanonicalAdventure();
   const temp = await makeTempDir();
   try {
     const output = path.join(temp, "bundle.json");
@@ -1031,7 +1021,7 @@ test("tampered adventure Content fails the builder's consistency checks", async 
 
     // The untampered canonical closure still builds.
     const summary = await buildWith(async () => canonicalAdventure);
-    assert.equal(summary.contentCount, expectedContentIdentities().length);
+    assert.equal(summary.contentCount, expectedContentIdentities(canonicalAdventure).length);
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
@@ -1094,7 +1084,7 @@ test("illegal CLI usage and failing inputs are rejected without writing output",
       const output = path.join(temp, "fixture-bundle.json");
       const runBuild = () => buildAdventureIslandInstallationBundle({
         gameRoot: fixture,
-        adventureContent: () => canonicalAdventure,
+        adventureContent: getCanonicalAdventure,
         contentScriptSources: Object.fromEntries(Object.entries(CONTENT_SCRIPT_SOURCE_BINDINGS).map(([id,p])=>[id,p.replace('../../src/presentation/','').replace('../../frameworks/','frameworks/')])),
         outputFile: output,
         verifyGitlink: false,
@@ -1216,7 +1206,7 @@ test("output path safety: a project root without dist/ supports both dist and te
     const distSummary = await isolated.build(distTarget);
     const payload = JSON.parse(await readText(distSummary.outputFile));
     assert.equal(payload.executables.length, 2);
-    assert.equal(payload.content.length, expectedContentIdentities().length);
+    assert.equal(payload.content.length, expectedContentIdentities(await getCanonicalAdventure()).length);
     await assert.rejects(readText(path.join(isolated.root, "research", "bundle.json")), /ENOENT/);
 
     // Multi-level missing parents are created along the trusted chain — both
@@ -1364,6 +1354,7 @@ test("bundle screening distinguishes source labels from archive entries and raw 
 });
 
 test("the artifact carries no research material or sensitive markers", withPublishedText(async (text) => {
+    const canonicalAdventure = await getCanonicalAdventure();
     assertPublishableBundleContent(JSON.parse(text));
     const forbidden = [
       fileURLToPath(repoRoot),

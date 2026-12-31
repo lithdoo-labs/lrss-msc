@@ -39,3 +39,17 @@ export async function probePwaLinks() {
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+// Keep links in the listing without following them when checking for side effects.
+export async function snapshotTree(root) {
+  const entries = [];
+  const walk = async (dir, prefix) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      entries.push(`${entry.isDirectory() ? "d" : entry.isSymbolicLink() ? "l" : "f"} ${relativePath}`);
+      if (entry.isDirectory()) await walk(join(dir, entry.name), relativePath);
+    }
+  };
+  await walk(root, "");
+  return entries.sort();
+}

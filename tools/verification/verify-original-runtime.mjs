@@ -1,5 +1,5 @@
 /** Run original regression assertions using the original reviewed record fixtures. */
-import {gameTests} from '../../projects/world-travel/scripts/test-suites.mjs';
+import {gameTestArgs, productTests, runtimeTests, snapshotTests} from '../../projects/world-travel/scripts/test-suites.mjs';
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
@@ -27,16 +27,27 @@ if(process.argv.includes('--prepare-only')){
   }
   console.log('Prepared hash-verified original regression fixtures');process.exit(0);
 }
-const requested=process.argv.slice(2);
-if(requested.includes('--game-suite')){
-  requested.splice(0, requested.length, ...gameTests);
-}
-const args=['--test','--test-reporter=tap',...requested];
-if(args.length===2)args.push('test/adventure-runtime.test.mjs','systems/adventure-map/test/*.test.mjs');
-const log=createWriteStream(resolve(out,'tests.tap'));
+const requested = process.argv.slice(2);
+const snapshotOnly = requested.includes('--snapshot-only');
+const args = ['--test', '--test-reporter=tap'];
+if (snapshotOnly) {
+  // Other cases in these files have the same inputs in the full source run.
+  args.push('--test-name-pattern=\\[record:.*\\]$', ...snapshotTests);
+} else if (requested.includes('--product-only')) args.push(...productTests);
+else if (requested.includes('--game-suite')) args.push(...gameTestArgs(requested.filter(arg => arg !== '--game-suite')));
+else args.push(...(requested.length ? requested : runtimeTests));
+const logPath = resolve(out, snapshotOnly ? 'snapshot.tap' : 'tests.tap');
+const log=createWriteStream(logPath);
 const run=spawn(process.execPath,args,{cwd:game,env,stdio:['ignore','pipe','pipe']});
 run.stdout.on('data',chunk=>{log.write(chunk);process.stdout.write(chunk);});
 run.stderr.on('data',chunk=>{log.write(chunk);process.stderr.write(chunk);});
 const code=await new Promise((resolve,reject)=>{run.once('error',reject);run.once('close',resolve);});
 await new Promise((resolve,reject)=>{log.once('error',reject);log.end(resolve);});
 process.exitCode=code??1;
+if (snapshotOnly && code === 0) {
+  const tap = await readFile(logPath, 'utf8');
+  assert.match(tap, /^# skipped 0$/m);
+  for (const [key] of exports) {
+    assert.ok(tap.includes('[record:' + key + ']'), 'No snapshot checks ran for ' + key);
+  }
+}

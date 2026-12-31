@@ -1,23 +1,21 @@
-import importlib.util, json, tempfile, unittest, shutil
-from pathlib import Path
-ROOT=Path(__file__).resolve().parents[2]
-spec=importlib.util.spec_from_file_location('exporter',ROOT/'tools/content/export-map-content.py')
-module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+import json
+import unittest
 
-class ExportTests(unittest.TestCase):
-    def setUp(self):
-        (ROOT/'.work').mkdir(exist_ok=True)
-        self.temp=tempfile.TemporaryDirectory(dir=ROOT/'.work')
-        self.root=Path(self.temp.name);self.original=module.CANDIDATE
-        shutil.copytree(self.original,self.root/'candidate');module.CANDIDATE=self.root/'candidate'
-    def tearDown(self):
-        module.CANDIDATE=self.original;self.temp.cleanup()
+if __package__:
+    from .export_fixture import ExportTestCase, load_exporter
+else:
+    from export_fixture import ExportTestCase, load_exporter
+
+module = load_exporter('map')
+
+
+class ExportTests(ExportTestCase):
+    exporter = module
+
     def change(self,name,fn):
         p=module.CANDIDATE/name;v=json.loads(p.read_text(encoding='utf-8'));fn(v);module.dump(p,v)
     def test_reproducible_export(self):
-        a=module.export(self.root/'a');b=module.export(self.root/'b');self.assertEqual(a,b)
-        for p in (self.root/'a').rglob('*'):
-            if p.is_file(): self.assertEqual(p.read_bytes(),(self.root/'b'/p.relative_to(self.root/'a')).read_bytes())
+        a = self.assert_reproducible_export()
         self.assertEqual(a['resources'],22)
         ropes=json.loads((self.root/'a/definitions/spatial/rope-definitions.json').read_text(encoding='utf-8'))
         well=ropes['maps']['222000001']['segments'][0]
