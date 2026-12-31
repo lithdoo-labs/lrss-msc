@@ -60,7 +60,9 @@
 - 使用本地 CMS079 输入。234 图转换共 177,911 行、9,325 个资源，转换错误和冲突均为 0。正式入口在 `scripts/source-build/build.mjs`，指定 `--m11 N`，其中 N 为 1 到 6。未指定时保留原有构建行为。M11.7 复用第六批范围，不追加地图。
 - 本轮分批验证复用 M11.0 已生成的 M8.7 和赫丽奥斯输入。隔离构建输出在 `dist/m11/`，不覆盖原 staging。测试记录在 `.work/m11/`。安装包身份以索引中的 bundleId 和独立复验的 SHA-256 为准。
 - 所有新增地图编译预检得到 7,211 个怪物、449 个 NPC、226 个机关。全量导航和传送图预检覆盖 16,874 对有向导航，550 条跨图、179 条同图普通门，其中 40 条自动门。含 12 条目标缺失的隔离记录。可用门执行提交和 2 秒无输入检查，未发现不可达、无法返回或落点不稳定。该检查没有走完每条玩家路线。
-- 地图 101010103 的缺失目标保持关闭，见 [#101](https://github.com/lithdoo-labs/lrss-msc/issues/101)。105040302 仅隔离异常绳梯 6，见 [#102](https://github.com/lithdoo-labs/lrss-msc/issues/102)。19 个旋转装饰暂按原始帧呈现，见 [#103](https://github.com/lithdoo-labs/lrss-msc/issues/103)。缺失怪物音源仅对明确缺失的条目静音，见 [#104](https://github.com/lithdoo-labs/lrss-msc/issues/104)。
+- 地图 101010103 的缺失目标保持关闭，见 [#101](https://github.com/lithdoo-labs/lrss-msc/issues/101)。105040302 仅隔离异常绳梯 6，见 [#102](https://github.com/lithdoo-labs/lrss-msc/issues/102)。
+- [#103 装饰标志](https://github.com/lithdoo-labs/lrss-msc/issues/103) 的 19 处 `r=1` 分布在 102000004、103000008、120000000、120000200，分别有 2、2、13、2 处。18 个不同资源各有一帧。120000200 的 `acc9/inside/back/3` 另有 7 处 `r=0` 可供比对。导入器只对已核实的地图、行号和完整资源路径移除标志，原行保存在 `visual-adoption.json`。四图重放所得对象表与 M11.6 逐字节一致。标志语义仍待原版视觉比对。
+- [#104 怪物音效](https://github.com/lithdoo-labs/lrss-msc/issues/104) 在 CMS079 中缺 14 个完整音库（31 个动作请求）及 7 个独立动作。只对已核准的完整路径和缺失类型静音，`audio-coverage.json` 用 `missing=bank` 和 `missing=clip` 区分。7 个部分缺项模板的其余 15 项及 8130100 的 8 项对照均与 M11.6 一致。原版是否有意静音仍缺少证据。
 - [#98](https://github.com/lithdoo-labs/lrss-msc/issues/98)、[#99](https://github.com/lithdoo-labs/lrss-msc/issues/99)、[#100](https://github.com/lithdoo-labs/lrss-msc/issues/100) 仍独立跟踪。没有并回模拟、角色驻留或合批实验。
 
 ## M11.1 射手村

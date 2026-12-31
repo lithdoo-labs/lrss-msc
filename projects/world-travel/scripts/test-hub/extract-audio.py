@@ -8,13 +8,24 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'wz_fsdb'))
 import convert_cms as cms
 
-# Audited exceptions in the pinned archive. Never substitute a nearby template.
-NO_BANK = {'9300101', '9500200', '9500201', '9500202', '9500203', '9500204'}
-NO_BANK.update({'4090000', '9400505', '9400614', '9400615', '9400616', '9400617', '9400618',
-                '9400619', '9400620', '9400621', '9400622', '9400655', '9400656', '9400657'})
+# #104. An absent bank only excuses actions reviewed for that bank in CMS079.
+# New actions and missing clips in a recovered bank need a fresh review.
+NO_BANK_CLIPS = {
+    f'Mob/{tid}/{action}'
+    for tid in ('9300101', '9500200', '9500201', '9500202', '9500203', '9500204',
+                '4090000', '9400505', '9400614', '9400615', '9400616', '9400617', '9400618',
+                '9400619', '9400620', '9400621', '9400622', '9400655', '9400656', '9400657')
+    for action in ('Damage', 'Die')
+} | {'Mob/4090000/Skill1', 'Mob/9400505/Attack1', 'Mob/9400505/CharDam1'}
 NO_CLIP = {'Mob/8220001/Skill2', 'Mob/4130103/CharDam1', 'Mob/4240000/Skill1', 'Mob/7130100/CharDam1'}
 NO_CLIP.update('Mob/' + tid + '/Skill1' for tid in ('3230300', '3230301', '4230103', '5130101', '5130102', '5150000'))
 DANGLING = {'Attack1', 'CharDam1', 'Damage', 'Die', 'Skill1'}
+
+
+def missing_sound(path, bank_absent):
+    if path not in (NO_BANK_CLIPS if bank_absent else NO_CLIP):
+        raise ValueError('Missing sound ' + path)
+    return 'bank' if bank_absent else 'clip'
 
 
 def extract(selection, parser, root, out):
@@ -34,14 +45,12 @@ def extract(selection, parser, root, out):
         stack.callback(archive.close)
         return dict(archive.root.walk_images())
 
-    def sound(node, path, dest, key):
+    def sound(node, path, dest, key, *, bank_absent=False):
         row = dict(path=path, key=key)
         coverage.append(row)
         if node is None:
-            if path.split('/')[1] in NO_BANK or path in NO_CLIP:
-                row['silent'] = 'absent'
-                return
-            raise ValueError('Missing sound ' + path)
+            row.update(silent='absent', missing=missing_sound(path, bank_absent))
+            return
         if cms.is_uol(node):
             row['link'] = node.value
         source, status = cms.resolve_uol(node)
@@ -90,7 +99,7 @@ def extract(selection, parser, root, out):
                 for name in names:
                     actual = 'skill1' if name == 'Skill1' and tid in ('8140600', '8141300') else name
                     node = bank.get(actual) if bank is not None else None
-                    sound(node, 'Mob/' + tid + '/' + actual, clips, name)
+                    sound(node, 'Mob/' + tid + '/' + actual, clips, name, bank_absent=bank is None)
     plan['resources'] = {h: dict(namespace='resource.Sound', key=path, contentVersion='sha256:' + h)
                          for h, path in resources.items()}
     return dict(plan=plan, archives=hashes, coverage=coverage)

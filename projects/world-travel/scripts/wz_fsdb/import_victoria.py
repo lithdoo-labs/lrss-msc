@@ -33,9 +33,30 @@ def order_portals(dest, maps, ids):
             mob.write_rows(path, [p for _,p in sorted(zip(order, portals))])
 
 
-def normalize_visual_rows(out, dest, ids):
+# #103. The first batch and exact Obj row/resource for each reviewed r=1
+# placement. The flag's meaning is unresolved, so do not infer any motion.
+REVIEWED_ORNAMENTS = {
+    '102000004': (3, {0: 'acc1/lv200/warrior/0', 1: 'acc1/lv200/warrior/1'}),
+    '103000008': (3, {0: 'acc1/lv200/thief/0', 2: 'acc1/lv200/thief/2'}),
+    '120000000': (6, {
+        61: 'acc9/nautilus/cannon/0',
+        81: 'acc9/nautilus/shark/0', 82: 'acc9/nautilus/shark/1',
+        83: 'acc9/nautilus/shark/2', 84: 'acc9/nautilus/shark/3',
+        85: 'acc9/nautilus/shark/4', 86: 'acc9/nautilus/shark/5',
+        87: 'acc9/nautilus/shark/10', 88: 'acc9/nautilus/shark/11',
+        183: 'acc9/nautilus/land/20', 184: 'acc9/nautilus/land/19',
+        188: 'acc9/nautilus/land/18', 189: 'acc9/nautilus/land/17',
+    }),
+    '120000200': (6, {3: 'acc9/inside/back/3', 7: 'acc9/inside/back/3'}),
+}
+
+
+def normalize_visual_rows(out, dest, ids, stage):
     # Keep the archive and its converted tables intact. Only adjust staging data.
     defaults, ornaments = [], []
+    pending = {(mid, index): key.split('/')
+               for mid, (batch, entries) in REVIEWED_ORNAMENTS.items() if batch <= stage
+               for index, key in entries.items()}
     for mid in ids:
         path = dest / '[group]map.Back' / f'map.{mid}.jsonl'
         backs = read_rows(path)
@@ -52,13 +73,13 @@ def normalize_visual_rows(out, dest, ids):
         for index, row in enumerate(objects):
             if not row.get('r'):
                 continue
-            # #103. Retain the authored placement and clip. Do not invent motion.
-            expected = {'102000004': ('acc1','lv200'), '103000008': ('acc1','lv200'),
-                        '120000000': ('acc9','nautilus'), '120000200': ('acc9','inside')}
-            require(row['r'] == 1 and (row['oS'],row['l0']) == expected.get(mid), mid)
+            key = [row.get(k) for k in ('oS', 'l0', 'l1', 'l2')]
+            require(type(row['r']) is int and row['r'] == 1 and pending.pop((mid, index), None) == key,
+                    f'#103 unexpected ornament {mid}/{index} {key}')
             ornaments.append(dict(mapId=mid, index=index, source=dict(row)))
             del row['r']
         mob.write_rows(path, objects)
+    require(not pending, f'#103 missing ornaments {sorted(pending)}')
     tiles = dest / '[group]map.TileFrame/map.tile.blueCave2.jsonl'
     depths = []
     if tiles.exists():
@@ -204,7 +225,7 @@ def build(out, wz, stage, converted=None):
             require(not store.errors and not store.collisions, 'Victoria conversion')
         field.SOURCE, field.DEST = converted, dest
         field.import_maps(tuple(ids), keep_existing=True)
-        normalize_visual_rows(out, dest, ids)
+        normalize_visual_rows(out, dest, ids, stage)
         derive_layout(out, dest, ids, stage)
         maps = dict(package.root.walk_images())
         order_portals(dest, maps, ids)
