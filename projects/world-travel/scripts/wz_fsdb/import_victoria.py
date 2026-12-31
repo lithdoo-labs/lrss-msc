@@ -74,6 +74,20 @@ def normalize_visual_rows(out, dest, ids):
                    baseTileDepth=depths, ornaments=ornaments))
 
 
+def exclude_reversed_rope(out, dest):
+    # #102. The gap between ropes 5 and 7 has a landing at y=435.
+    # Only the reviewed, reversed two-pixel segment is excluded.
+    path = dest / '[group]map.Rope/map.105040302.jsonl'
+    ropes = read_rows(path)
+    invalid = [r for r in ropes if r['y1'] >= r['y2']]
+    valid = [r for r in ropes if r['y1'] < r['y2']]
+    require(invalid == [dict(id=6, x=-414, y1=374, y2=372, l=1, uf=0, page=3)], '#102 source')
+    require([r['id'] for r in valid] == [1, 2, 3, 4, 5, 7, 8, 9], '#102 remaining ropes')
+    mob.write_json(out / 'excluded-rope.json', dict(issue=102, mapId='105040302', rows=invalid,
+                   sourceCount=len(ropes), retainedCount=len(valid)))
+    mob.write_rows(path, valid)
+
+
 def derive_layout(out, dest, ids, stage):
     wide = []
     for mid in ids:
@@ -87,12 +101,7 @@ def derive_layout(out, dest, ids, stage):
     for mid, derived in json.loads(layout.read_bytes())['derivedBackRows'].items():
         mob.write_rows(dest / '[group]map.Back' / f'map.{mid}.jsonl', derived)
     if '105040302' in ids:
-        path = dest / '[group]map.Rope/map.105040302.jsonl'
-        ropes = read_rows(path)
-        invalid = [r for r in ropes if r['y1'] >= r['y2']]
-        require([(r['id'], r['y1'], r['y2']) for r in invalid] == [(6, 374, 372)], '#102')
-        mob.write_json(out / 'excluded-rope.json', dict(issue=102, mapId='105040302', rows=invalid))
-        mob.write_rows(path, [r for r in ropes if r not in invalid])
+        exclude_reversed_rope(out, dest)
 
 
 def export_encounters(out, dest, archives, ids):

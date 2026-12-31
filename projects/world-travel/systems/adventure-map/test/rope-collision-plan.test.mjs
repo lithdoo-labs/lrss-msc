@@ -99,6 +99,12 @@ test("rope plan rejects empty source, missing content identity, and a tampered h
   );
 });
 
+test("rope plan rejects the unfiltered Forest Dungeon II segment 6 (#102)", () => {
+  const rope = { stableId: "rope/5/6", sourceOrder: 5, id: 6, x: -414, y1: 374, y2: 372, l: 1, uf: 0, page: 3 };
+  const source = { groupFileKey: "map.105040302.jsonl", contentVersion: `sha256:${"1".repeat(64)}` };
+  assert.throws(() => buildRopeCollisionPlan("105040302", [rope], SOURCE_PRESENT, source), /y1 < y2/u);
+});
+
 test("rope plan enforces the segment budget", () => {
   const row = {
     stableId: "rope/0/1",

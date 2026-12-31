@@ -5,6 +5,25 @@ import {assertTravelScope} from '../scripts/m11/audit-travel.mjs';
 import {backgroundPool,compactInstallation} from '../scripts/m11/installation-content.mjs';
 import {createHash} from 'node:crypto';
 import {mobActionTiming} from '../systems/adventure-map/combat/mob/mob-combat-state.mjs';
+import {buildPortalLogicalIndex} from '../systems/adventure-map/portal/logic/portal-logical-index.mjs';
+import {resolveTravelTarget} from '../systems/adventure-map/portal/logic/portal-target-resolve.mjs';
+
+test('goSleepy doors stay closed after Sleepywood is published without jumpSP (#101)',()=>{
+  const rows=Array.from({length:12},(_,i)=>({
+    sourceOrder:i+2,pn:'goSleepy'+i,pt:3,x:-542+i*88,y:2058,tm:105040300,tn:'jumpSP',
+  }));
+  const exit={sourceOrder:1,pn:'under00',pt:2,x:226,y:-53,tm:101010102,tn:'top00'};
+  for(const published of [new Set(['101010102']),new Set(['101010102','105040300'])]){
+    const [under,...doors]=buildPortalLogicalIndex('101010103',[exit,...rows],published).entries;
+    assert.equal(under.enabled,true);
+    assert.equal(doors.length,12);
+    for(const [i,door] of doors.entries()){
+      assert.deepEqual([door.sourceOrder,door.name,door.targetName,door.enabled],[i+2,'goSleepy'+i,'jumpSP',false]);
+      const target={mapId:'105040300',entries:[{name:'sp',type:0}]};
+      assert.equal(resolveTravelTarget(door,target).code,'PORTAL_SOURCE_DISABLED');
+    }
+  }
+});
 
 test('swamp 2130103 movement freezes on frame zero even when all source delays are absent',()=>{
   const action={playback:{mode:'freeze-first'},frames:[null,null,null].map(durationMs=>({durationMs}))};
