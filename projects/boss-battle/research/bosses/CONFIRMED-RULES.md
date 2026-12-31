@@ -2,7 +2,7 @@
 
 [调研总览](PAPULATUS-AND-PIANUS.md) · [与原版的差异及原因](DESIGN-DIFFERENCES.md) · [分阶段实施方案](SHARED-CAPABILITIES-PLAN.md) · [能力对照](READINESS.md) · [闹钟战斗](papulatus/COMBAT.md) · [鱼王战斗](pianus/COMBAT.md) · [定案后的补证与实测边界](PRE-INTEGRATION-VERIFICATION.md) · [首测参数与验收](FIRST-RELEASE-RECOMMENDATIONS.md) · [Q15–Q19 补充规则](CONFIRMED-RULES.md#L245-L295)
 
-**Q1–Q19 已确认，尚未开发。** 本页记录 Boss Battle（BB）的产品规则。Q1、Q3、Q4、Q11–Q13、Q15、Q17、Q19 适用于两场战斗，Q2、Q5–Q7、Q16 只适用于闹钟。Q8–Q10、Q14、Q18 只适用于鱼王。文中“原版依据”区分 CMS079 数据、GMS062 客户端线索、参考实现和玩家记录，版本见[复核约定](REPRODUCE.md)。未取得同版官服完整结算代码或逐帧实战记录。下文标注「首测」的数值按表接入，允许依据实测调整。调整时分别保留来源值、首测值和新结果。
+**本页保留接入前确认的首测规则。** Q7、Q8、Q10 中的固定血量、回血比例和仅双鱼出场限制已由[五档参数与出场配置](../../../../docs/architecture/boss-battle-settings.md#51-闹钟与鱼王)更新。见[默认档复测](PRESET-RESULTS.md)。Q1、Q3、Q4、Q11–Q13、Q15、Q17、Q19 适用于两场战斗，Q2、Q5–Q7、Q16 只适用于闹钟。Q8–Q10、Q14、Q18 只适用于鱼王。文中“原版依据”区分 CMS079 数据、GMS062 客户端线索、参考实现和玩家记录，版本见[复核约定](REPRODUCE.md)。未取得同版官服完整结算代码或逐帧实战记录。
 
 ## Q1　单人训练场
 

@@ -878,7 +878,8 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(report.playerSkills, 4);
   assert.deepEqual(report.skillCache, skillBudget(payload.content));
   const {peaks, shipSlots, scenes, market} = report.skillAudit;
-  assert.equal(scenes.length, roles.length * (4 + 5));
+  assert.equal(scenes.length, roles.length * (4 + 5 + 2));
+  for (const side of ['left','right']) assert.equal(scenes.filter(s => s.side === side).length, roles.length);
   assert.deepEqual(shipSlots.hero,{1:18,2:18,4:18,8:18,12:18});
   assert.deepEqual(shipSlots.paladin,{1:12,2:12,4:12,8:12,12:12});
   assert.equal(peaks.rgba.map, '280030000');
@@ -1594,7 +1595,8 @@ test('brawler switches in place, keeps a live form across portals and resets it 
 });
 
 test('a failed restore or return keeps the previous loadout playable until the market is ready', async t => {
-  const choices = {loadout: 'brawler', speed: 140, jump: 123, zakumHpDivisor: 12, balrogCount: 8};
+  const choices = {loadout: 'brawler', speed: 140, jump: 123, zakumHpDivisor: 12, balrogCount: 8,
+    clockHpPreset: 3, pianusHpDivisor: 36, pianusMode: 'left'};
   const settings = createSettings(field.settings, choices);
   const original = settings.active;
   const broken = {...content, resource: async () => ({contentVersion: 'changed'})};
@@ -1925,7 +1927,7 @@ test('every Zakum preset agrees with the 11 source templates, heal spells, phase
   const settings = createSettings(field.settings);
   assert.equal(settings.active.zakumHpDivisor, altarConfig.hpDivisor);
   assert.equal(settings.active.balrogCount, project.mapMonsters.find(m => m.kind === 'ship-invasion').count);
-  const menu = panelFields(settings.panel(field.mapId).zakum).find(f => f.key === 'zakumHpDivisor');
+  const menu = panelFields(settings.panel(field.mapId)).find(f => f.key === 'zakumHpDivisor');
   assert.deepEqual(menu.options.map(o => o.value), [500, 250, 100, 40, 12, 3, 1]);
   for (const {value, stats} of menu.options) {
     settings.save(field.mapId, {...settings.active, zakumHpDivisor: value});

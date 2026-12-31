@@ -11,6 +11,21 @@ import {resourceEntry} from '../../shared/avatar-presets/skill-content.mjs';
 import {addSkills} from './skill-plan.mjs';
 import {buildAvatarPresets} from '../../shared/avatar-presets/loadouts.mjs';
 import {buildDropContent} from '../../shared/field-drops/build.mjs';
+import {BOSS_DEFAULTS, CLOCK_MAP, CAVE_MAP} from '../systems/game-settings/boss-presets.mjs';
+
+// Keep only raw WZ numbers in the market. Each package supplies its own roster.
+function previewStats(boss) {
+  const parts = {};
+  for (const id of boss.event.sequence) {
+    const {maxHP, hpRecovery = 0} = boss.templates[id].info;
+    parts[id] = {maxHP, hpRecovery};
+  }
+  const heals = Object.values(boss.spells).filter(s => s.id === 114);
+  assert.ok(heals.length, 'Missing healing data for ' + boss.event.sequence);
+  const {x,y} = heals[0];
+  assert.ok(heals.every(s => s.x === x && s.y === y));
+  return {parts, heal: {x,y}};
+}
 
 // Reuse the parser view created by the complete source build. Only load pinned files.
 export async function buildMapContent(hub, original, payload, writeCatalog = false, validatePianus = false) {
@@ -42,8 +57,6 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
     // Supply the menu with the same source values without loading the altar to open it.
     const altar = fields.find(f => f.boss?.event.kind === 'altar').boss;
     const invasion = fields.find(f => f.boss?.event.kind === 'ship-invasion').boss;
-    fields[0].settings = {zakum: altar.originalStats, zakumHpDivisor: altar.event.hpDivisor,
-      balrogCount: invasion.event.count};
     const cave = variants.length && fields.find(f=>f.mapId===variants[0].placement.mapId);
     const songs = new Map();
     for (const field of fields) {
@@ -59,6 +72,12 @@ export async function buildMapContent(hub, original, payload, writeCatalog = fal
     }
     const loadouts = {preview, ...Object.fromEntries(Object.entries(presets).filter(([id]) => id !== compiled.set.id))};
     async function pack(fields,resources,archives) {
+      const clock = fields.find(f => f.mapId === CLOCK_MAP).boss;
+      const fish = fields.find(f => f.mapId === CAVE_MAP).boss;
+      const settings = {zakum: altar.originalStats, zakumHpDivisor: altar.event.hpDivisor,
+        balrogCount: invasion.event.count, ...BOSS_DEFAULTS, pianusMode: fish.event.side ?? BOSS_DEFAULTS.pianusMode,
+        clock: previewStats(clock), pianus: previewStats(fish)};
+      fields = [{...fields[0], settings}, ...fields.slice(1)];
       const content = await adoptContent(fields, {payload, gameRoot, resources, loadouts});
       const maps = fields.map(f => ({mapId: f.mapId, portals: f.portals, sourceSha256: f.sourceSha256,
         npcs: f.npcOrderKeys.length, bosses: f.boss ? f.boss.slots.map(slot => slot.templateId) : [], footholds: f.footholdCollisionPlan.segments.length,

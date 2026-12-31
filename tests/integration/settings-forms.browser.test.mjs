@@ -6,6 +6,7 @@ import {launchChromium} from '../../src/presentation/components/cms-actor/test/h
 import {avatarPage} from '../../projects/shared/game-settings/avatar-page.mjs';
 import {bossPage} from '../../projects/boss-battle/systems/game-settings/boss-page.mjs';
 import {createSettings, settings} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
+import {bossDefaults, bossDetails} from '../../projects/boss-battle/test/settings-fixture.mjs';
 
 // Mount both pages directly to verify the renderer independently of Base.
 test('one MSC dialog tag renders both page titles, notices and page-local saves', async t => {
@@ -41,7 +42,7 @@ test('one MSC dialog tag renders both page titles, notices and page-local saves'
 
   const ship = '200090010';
   const zakum = Array.from({length: 8}, () => ({part: 'arm', maxHP: 501}));
-  const state = createSettings({zakum, zakumHpDivisor: 500, balrogCount: 2}, {balrogCount: 4});
+  const state = createSettings({zakum, ...bossDetails, zakumHpDivisor: 500, balrogCount: 2}, {balrogCount: 4});
   const panel = page.locator(settings.tag);
   async function open(form, title, labels) {
     await page.evaluate(({tag, data}) => mount(tag, data), {tag: form.tag, data: form.data});
@@ -66,12 +67,12 @@ test('one MSC dialog tag renders both page titles, notices and page-local saves'
   await close(avatar, {loadout: 'dragon-knight', speed: 110, jump: 100});
 
   const boss = await bossPage({params: state.panel(ship)});
-  const arena = await open(boss, 'BOSS 配置', ['扎昆血量', '蝙蝠魔数量']);
+  const arena = await open(boss, 'BOSS 配置', ['扎昆血量', '蝙蝠魔数量', '闹钟血量', '鱼王血量', '鱼王出场方式']);
   assert.equal(await arena.locator('ms-avatar').count(), 0);
   assert.equal(await arena.locator('dd').first().textContent(), '16');
   assert.match(await arena.locator('.notice').textContent(), /已调整/);
   await arena.getByRole('button', {name: '蝙蝠魔数量下一项'}).click();
-  await close(boss, {zakumHpDivisor: 500, balrogCount: 8});
+  await close(boss, {zakumHpDivisor: 500, balrogCount: 8, ...bossDefaults});
   assert.deepEqual(state.saved, {...state.active, speed: 110, balrogCount: 8});
   assert.deepEqual(errors, []);
 });

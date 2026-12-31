@@ -1,5 +1,5 @@
-// Compare the standard fights with the checked-in G5/G6/G7 records.
-// Generate fresh runs from the installed bundles. Never rewrite the CSVs.
+// Compare the lowest presets against deterministic records. The original
+// STAGE3/4/5 CSVs still describe the historical builds and are never rewritten.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
@@ -8,6 +8,7 @@ import {resolve} from 'node:path';
 import {projectRoot} from '../../scripts/content.mjs';
 
 function run(script, ...args) {
+  if (process.argv.includes('--from-results')) return;
   execFileSync(process.execPath, [fileURLToPath(new URL(script, import.meta.url)), ...args],
     {cwd: projectRoot, stdio: 'inherit'});
 }
@@ -15,11 +16,6 @@ function run(script, ...args) {
 async function results(name) {
   return JSON.parse(await readFile(resolve(projectRoot, '.work', name + '.json'), 'utf8'));
 }
-
-// The recordings contain only identifiers and integer counters. Ignore host timings
-// and the historical 500 ms mine experiment. The game uses the 600 ms fuse.
-const excluded = new Set(['loadMs', 'wallMs', 'startWallMs', 'playWallMs',
-  'fuse500VictoryMs', 'fuse500IncomingEvents']);
 
 async function compare(file, rows, count) {
   const text = await readFile(new URL(file, import.meta.url), 'utf8');
@@ -42,7 +38,6 @@ async function compare(file, rows, count) {
       if (/^(cast|player)_/.test(field)) assert.ok(columns.includes(field), key + ' new counter ' + field);
     }
     for (const field of columns) {
-      if (excluded.has(field)) continue;
       // G6 emits sparse per-skill counters. An uncast skill has no entry in the JSON.
       const counter = field.startsWith('cast_') || field.startsWith('player_');
       const value = counter ? row[field] ?? 0 : row[field];
@@ -57,7 +52,7 @@ async function compare(file, rows, count) {
 async function clock() {
   run('papulatus/clock-runs.mjs');
   const {rows} = await results('clock-runs');
-  await compare('papulatus/STAGE3-RUNS.csv', rows.map(r => {
+  await compare('papulatus/PRESET-RUNS.csv', rows.map(r => {
     assert.equal(r.fuseMs, 600, `${r.job}/${r.seed} mine fuse changed`);
     return {
       job:r.job, seed:r.seed, orbFirstMs:r.first[0], orbDeadMs:r.death[0],
@@ -80,7 +75,8 @@ async function singles() {
   run('pianus/pianus-runs.mjs');
   const rows = [];
   for (const side of ['right', 'left']) {
-    for (const r of await results('pianus/' + side + '/runs')) {
+    const name = process.env.BB_PIANUS_PUBLIC === '1' ? 'public-runs' : 'runs';
+    for (const r of await results('pianus/' + side + '/' + name)) {
       assert.equal(r.side, side);
       const counters = {};
       for (const [key, value] of Object.entries(r.spells)) counters['cast_' + key.replace('/', '_')] = value;
@@ -88,7 +84,7 @@ async function singles() {
       rows.push({...r, ...counters});
     }
   }
-  await compare('pianus/STAGE4-RUNS.csv', rows, 60);
+  await compare('pianus/PRESET-SINGLES.csv', rows, 60);
 }
 
 async function pair() {
@@ -105,11 +101,12 @@ async function pair() {
         rightBlocked:r.blocked[0], leftBlocked:r.blocked[1]});
     }
   }
-  await compare('pianus/STAGE5-RUNS.csv', rows, 300);
+  await compare('pianus/PRESET-PAIR.csv', rows, 300);
 }
 
 const suites = new Map([['clock', clock], ['pair', pair], ['singles', singles]]);
-const requested = process.argv.length > 2 ? process.argv.slice(2) : ['clock', 'pair'];
+const args = process.argv.slice(2).filter(arg => arg !== '--from-results');
+const requested = args.length ? args : ['clock', 'pair'];
 for (const name of requested) {
   const suite = suites.get(name);
   assert.ok(suite, 'Unknown replay suite ' + name);

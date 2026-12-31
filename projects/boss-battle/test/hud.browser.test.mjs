@@ -13,22 +13,26 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
       '<button style="position:fixed;inset:0">game</button><bb-altar-status></bb-altar-status>');
     await page.addScriptTag({path: fileURLToPath(new URL('../presentation/boss-hud.browser.js', import.meta.url))});
     const hud = page.locator('bb-altar-status');
-    const pair = {phase:'active',parallel:true,stages:1,stage:1,label:'鱼王',leftHP:96000,leftMax:96000,
-      rightHP:120000,rightMax:120000};
+    const pair = {phase:'active',parallel:true,stages:1,stage:1,label:'鱼王',leftHP:192000,leftMax:192000,
+      rightHP:240000,rightMax:240000};
     for (const [width, height] of [[280, 640], [320, 568], [390, 844], [640, 360], [844, 390],
       [596, 370], [609, 427], [610, 427], [639, 427], [640, 427], [640, 480], [768, 768], [820, 430],
       [1000, 700], [1280, 720], [1920, 1080], [3840, 2160]]) {
       await page.setViewportSize({width, height});
-      let pairHeight;
+      const pairHeight = new Map();
       for (const status of [
         pair,
+        {...pair,leftHP:24000000,leftMax:24000000,rightHP:30000000,rightMax:30000000},
+        {...pair,leftHP:24000000,leftMax:24000000,rightHP:30000000,rightMax:30000000,
+          leftShield:140,leftSeconds:12,rightShield:141,rightSeconds:12},
         {...pair,leftHP:24000,rightHP:90000,rightShield:141,rightSeconds:3},
         {...pair,leftShield:140,rightShield:141,leftSeconds:12,rightSeconds:11,cleanse:true},
         {...pair,leftHP:0,rightShield:141,rightSeconds:10},
         {...pair,rightHP:0},
         {...pair,phase:'dying',leftHP:0,rightHP:0},
-        {phase:'active',label:'挑战',stages:3,stage:2,elapsed:125,hp:230000,maxHP:230000,cleanse:true},
-        {phase:'dying',label:'挑战',stages:3,stage:2,elapsed:132,hp:0,maxHP:230000},
+        {phase:'active',label:'挑战',stages:3,stage:2,elapsed:125,hp:23000000,maxHP:23000000,cleanse:true},
+        {phase:'dying',label:'挑战',stages:3,stage:2,elapsed:132,hp:0,maxHP:460000},
+        {phase:'active',label:'右鱼王',side:'right',stages:1,stage:1,elapsed:90,hp:30000000,maxHP:30000000},
         {phase: 'arms', stage: 0, cleanse: true, count: 5, total: 8},
         {phase: 'core', stage: 3, hp: 110000000, maxHP: 110000000},
         {phase: 'core-dying', stage: 3, hp: 0, maxHP: 220000},
@@ -90,8 +94,8 @@ test('standalone HUD fits portrait, landscape and desktop screens without captur
         const {height: panelHeight, ...layout} = outcome;
         let visible = status.phase === 'victory' ? 3 : 4;
         if (status.parallel) {
-          pairHeight ??= panelHeight;
-          assert.equal(panelHeight, pairHeight, 'immunity or defeat changed HUD height at '+width);
+          if (!pairHeight.has(status.rightMax)) pairHeight.set(status.rightMax, panelHeight);
+          assert.equal(panelHeight, pairHeight.get(status.rightMax), 'immunity or defeat changed HUD height at '+width);
           visible = 5 + Number(!status.leftHP || !!status.leftShield) + Number(!status.rightHP || !!status.rightShield);
         }
         assert.deepEqual(layout, {fits: true, overlap: false, passthrough: true, visible},

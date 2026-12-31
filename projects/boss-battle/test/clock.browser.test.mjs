@@ -40,7 +40,7 @@ async function climb(page,move) {
 }
 
 for (const role of ['dragon-knight','chief-bandit']) test('Time Tower PWA • '+role+' clears three lives and resets on re-entry',
-  {timeout:360000},async t=>{
+  {timeout:480000},async t=>{
   const bandit=role==='chief-bandit';
   const out=resolve(projectRoot,'.work/clock-browser',role);
   await playArena({role,out,traceName:'clockTrace'},async ({page,report,screenshot,arrived,music,move,errors})=>{
@@ -104,7 +104,7 @@ for (const role of ['dragon-knight','chief-bandit']) test('Time Tower PWA • '+
       await page.waitForFunction(()=>document.querySelector('bb-altar-status')?.dataset.stage==='2',null,{timeout:105000});
     } finally {await page.keyboard.up(opener);}
     await screenshot('clock');
-    const deadline=performance.now()+200000;
+    const deadline=performance.now()+320000;
     let held='',attack=false,lastStage='2';
     while (performance.now()<deadline) {
       const {stage,phase,cleanse,dx,facing}=await page.evaluate(()=>{

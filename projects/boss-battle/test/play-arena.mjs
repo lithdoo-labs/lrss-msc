@@ -9,6 +9,27 @@ const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/apps/pw
 const market = '910000000';
 export const xOfAvatar=()=>Number(document.querySelector('ms-avatar,ms-morph').parentElement.getAttribute('world-x'));
 
+export async function selectBossSettings(page, values) {
+  await page.locator('bb-settings-launcher button').click();
+  await page.locator('bb-basic-menu [data-key=boss-setting]').click();
+  const panel = page.locator('bb-settings');
+  await panel.locator('dialog[open]').waitFor();
+  const before = await panel.evaluate(n => ({active: n.data.active, saved: n.values}));
+  const inputs = await panel.evaluate(n => n.data.fields.map(f => [f.key, f.options.length]));
+  for (const [i, [key, count]] of inputs.entries()) {
+    if (!Object.hasOwn(values, key)) continue;
+    const current = () => panel.evaluate((n, k) => n.values[k], key);
+    for (let j = 0; j < count && await current() !== values[key]; j++) {
+      await panel.locator('section .next').nth(i).click();
+    }
+    assert.equal(await current(), values[key], key);
+  }
+  await panel.locator('header button').click();
+  await panel.waitFor({state: 'detached'});
+  await page.waitForFunction(() => !document.querySelector('bb-basic-menu'));
+  return before;
+}
+
 async function selectRole(page,role) {
   await page.locator('bb-settings-launcher button').click();
   await page.locator('bb-basic-menu [data-key=avatar-setting]').click();

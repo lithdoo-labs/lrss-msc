@@ -14,7 +14,7 @@
     "build:pianus": "node scripts/build.mjs --pianus",
     "pwa:staging": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs",
-    "test": "node --test test/initialization.test.mjs test/settings.test.mjs test/clock.test.mjs",
+    "test": "node --test test/initialization.test.mjs test/settings.test.mjs test/clock.test.mjs test/boss-presets.test.mjs",
     "test:replays": "node research/bosses/check-runs.mjs",
     "test:pair": "node --test test/pair.test.mjs test/pair-leases.browser.test.mjs",
     "test:pair:runs": "node research/bosses/pianus/pair-runs.mjs",
@@ -26,7 +26,7 @@
     "test:clock:browser": "node --test test/clock.browser.test.mjs",
     "test:shared": "node --test test/map-session-resume.test.mjs ../../tests/regression/game-flow.test.mjs test/shared-leases.browser.test.mjs",
     "test:skills:browser": "node --test test/skill-browser.test.mjs",
-    "test:browser": "node --test test/browser.test.mjs test/hud.browser.test.mjs test/core-preload.browser.test.mjs test/startup.browser.test.mjs test/settings.browser.test.mjs test/brawler.browser.test.mjs test/settings-release.browser.test.mjs"
+    "test:browser": "node --test test/browser.test.mjs test/hud.browser.test.mjs test/core-preload.browser.test.mjs test/startup.browser.test.mjs test/settings.browser.test.mjs test/brawler.browser.test.mjs test/settings-release.browser.test.mjs test/boss-presets.browser.test.mjs"
   },
   "dependencies": {
     "@loomrealm-game/common-controls": "0.1.0-beta.9",

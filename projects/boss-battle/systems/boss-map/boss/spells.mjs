@@ -3,10 +3,13 @@ import {applyAilment} from '../../../../../src/simulation/actor/ailments.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {roll} from './motion.mjs';
 import {living,activateSlot} from './roster.mjs';
+import {recoveryAmount} from '../../game-settings/boss-presets.mjs';
 
 export function healAmount(rule,recipient,plan,draw) {
-  const divisor = recipient.capabilities?.hpDivisor ?? (recipient.part === 'summon' ? 1 : plan.event.hpDivisor ?? 1);
-  return Math.ceil((rule.x + draw((rule.y ?? 0)+1))/divisor);
+  const raw = rule.x + draw((rule.y ?? 0)+1);
+  const caps = recipient.capabilities;
+  if (caps?.recoveryScale || caps?.hpDivisor) return recoveryAmount(raw, caps);
+  return Math.ceil(raw / (recipient.part === 'summon' ? 1 : plan.event.hpDivisor ?? 1));
 }
 
 const diseases = {120: 'seal', 121: 'darkness', 122: 'weakness', 123: 'stun', 124: 'curse', 126:'slow'};

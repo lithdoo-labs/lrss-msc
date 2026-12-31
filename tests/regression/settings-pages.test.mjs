@@ -14,12 +14,13 @@ const market = '910000000';
 const navigation = {key: 'map-router', mapId: market};
 const mapNamespace = 'struct.AdventureWorldMapPlan';
 const plan = {version: 1, regions: {}, mapImage: {}};
+import {bossDefaults, bossDetails} from '../../projects/boss-battle/test/settings-fixture.mjs';
 const zakum = [
   ...Array.from({length: 8}, () => ({part: 'arm', maxHP: 501})),
   ...[1000, 1500, 2000].map(maxHP => ({part: 'body', maxHP})),
 ];
 const travelPanel = travelSettings({speed: 130}).panel(market);
-const battlePanel = battleSettings({zakum, zakumHpDivisor: 500, balrogCount: 2},
+const battlePanel = battleSettings({zakum, ...bossDetails, zakumHpDivisor: 500, balrogCount: 2},
   {loadout: 'brawler', zakumHpDivisor: 40, balrogCount: 12}).panel(market);
 const keyed = ({market, values, active}) => ({key: 'avatar-setting', market, values, active});
 const avatarValues = ({loadout, speed, jump}) => ({loadout, speed, jump});
@@ -162,9 +163,9 @@ test('BOSS page uses the pause snapshot for HP, with no avatar record or fields'
   assert.equal(page.tag, bb.tag);
   assert.equal(page.data.title, 'BOSS 配置');
   assert.equal(Object.hasOwn(page.data, 'loadouts'), false);
-  assert.deepEqual(page.data.values, {zakumHpDivisor: 40, balrogCount: 12});
-  assert.deepEqual(page.data.active, {zakumHpDivisor: 500, balrogCount: 2});
-  assert.deepEqual(page.data.fields.map(f => f.key), ['zakumHpDivisor', 'balrogCount']);
+  assert.deepEqual(page.data.values, {zakumHpDivisor: 40, balrogCount: 12, ...bossDefaults});
+  assert.deepEqual(page.data.active, {zakumHpDivisor: 500, balrogCount: 2, ...bossDefaults});
+  assert.deepEqual(page.data.fields.map(f => f.key), ['zakumHpDivisor', 'balrogCount', ...Object.keys(bossDefaults)]);
   const [hp, count] = page.data.fields;
   assert.deepEqual(hp.options[0].stats.map(s => s.value), [16, 2, 3, 4]);
   assert.deepEqual(hp.options.at(-1).stats.map(s => s.value), [4008, 1000, 1500, 2000]);
@@ -193,13 +194,13 @@ for (const first of ['avatar', 'boss']) {
   test('BB saves ' + first + ' first and preserves both pending edits until market arrival', async () => {
     const ship = '200090010';
     const legacy = {loadout: 'brawler', zakumHpDivisor: 40, balrogCount: 4};
-    const state = battleSettings({zakum, zakumHpDivisor: 500, balrogCount: 2}, legacy);
-    const initial = {...legacy, speed: 100, jump: 100};
+    const state = battleSettings({zakum, ...bossDetails, zakumHpDivisor: 500, balrogCount: 2}, legacy);
+    const initial = {...legacy, speed: 100, jump: 100, ...bossDefaults};
     assert.deepEqual(state.saved, initial);
     state.arrived(market);
     const edits = {
       avatar: [avatarPage(bb), {loadout: 'hero', speed: 140, jump: 123}],
-      boss: [bossPage, {zakumHpDivisor: 250, balrogCount: 12}],
+      boss: [bossPage, {zakumHpDivisor: 250, balrogCount: 12, clockHpPreset: 4, pianusHpDivisor: 3, pianusMode: 'left'}],
     };
     let expected = initial;
     for (const key of first === 'avatar' ? ['avatar', 'boss'] : ['boss', 'avatar']) {
@@ -469,7 +470,7 @@ for (const [factory, model, panel] of [[battle, bb, battlePanel], [travel, wt, t
       if (key === 'avatar-setting') {
         await page(keyed(panel), 'settings.save', {values: avatarValues(panel.values)}, {key: 'save', values: panel.values});
       } else if (key === 'boss-setting') {
-        const values = {zakumHpDivisor: 250, balrogCount: 8};
+        const values = {zakumHpDivisor: 250, balrogCount: 8, ...bossDefaults};
         await page({key, ...panel}, 'settings.save', {values}, {key: 'save', values: {...panel.values, ...values}});
       } else if (key === 'map-router') {
         await page({key, mapId: market}, 'settings.cancel', {}, {key: 'cancel'});

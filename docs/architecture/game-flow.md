@@ -4,7 +4,7 @@
 
 [WT](../../projects/world-travel/systems/game-settings/settings.mjs) 和 [BB](../../projects/boss-battle/systems/game-settings/settings.mjs) 都用同一份菜单定义驱动按键逻辑、浏览器按钮和本产品路由。左侧「角色配置」共用，右侧由产品选择「地图导航」或「BOSS 配置」。WT 右上角按钮直达角色配置，BB 右上角打开左右菜单。
 
-两款游戏通过[共享表单](../../projects/shared/game-settings/form-page.mjs)保存编辑结果。只有[角色页](../../projects/shared/game-settings/avatar-page.mjs)读取预览。[BOSS 页](../../projects/boss-battle/systems/game-settings/boss-page.mjs)从暂停快照计算扎昆血量。
+两款游戏通过[共享表单](../../projects/shared/game-settings/form-page.mjs)保存编辑结果。只有[角色页](../../projects/shared/game-settings/avatar-page.mjs)读取角色预览。[BOSS 页](../../projects/boss-battle/systems/game-settings/boss-page.mjs)从暂停快照计算扎昆、闹钟和鱼王的血量，以及闹钟和鱼王的回血量。
 
 World Travel 和 Boss Battle 各保留三个正式子系统。`base` 决定下一次调用，地图子系统保留游戏世界，`game-settings` 每次只打开一个页面。**按 Start 后，地图先暂停，再结束当前 Frame。恢复时，新 Frame 接回原有游戏世界。**
 
@@ -111,7 +111,7 @@ LoomRealm 的 [Frame / Call 契约](../../frameworks/loom-realm/doc/15-contracts
 | --- | --- | --- |
 | `basic`，两产品 | [共享左右菜单](../../projects/shared/game-settings/basic/basic-menu.browser.mjs)注册为 `wt-basic-menu` 和 `bb-basic-menu` | 默认选中左侧「角色配置」，右侧为 WT「地图导航」或 BB「BOSS 配置」。左右选择，South 确定，East 取消。点击直接确认 |
 | `avatar-setting`，两产品 | `wt-settings`、`bb-settings` | 职业、移动速度和跳跃力。上下选行、左右调整，Start、Esc、× 或点遮罩保存并关闭 |
-| `boss-setting`，仅 BB | `bb-settings` | 扎昆血量和蝙蝠魔数量。操作与角色页相同，只比较本页的待生效值 |
+| `boss-setting`，仅 BB | `bb-settings` | 扎昆血量、蝙蝠魔数量、闹钟血量、鱼王血量和鱼王出场方式。操作与角色页相同，只比较本页的待生效值 |
 | `map-router`，仅 WT | [`wt-map-router`](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) | 单行平级 Tab。LB 上一张，RB 下一张，首尾循环。点击切换，East 或关闭按钮直接恢复游戏。方向键选点，South 按住 600 ms 传送或切子图，同场景保留窗口 |
 
 基础菜单及导航忽略额外 Start 和按键重复。默认键盘对应 Enter、方向键、Z、X、Q、E，使用现有逻辑按键映射。新窗口遵循现有全屏控制面板互斥和焦点处理。注意原生按钮获得焦点可能让键盘采集暂停，实际验收需要混用点击和键盘。

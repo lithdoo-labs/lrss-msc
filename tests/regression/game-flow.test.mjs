@@ -7,6 +7,7 @@ import {routes as wt} from '../../projects/world-travel/systems/base/routes.mjs'
 import {routes as bb} from '../../projects/boss-battle/systems/base/routes.mjs';
 import {createSettings as travelSettings} from '../../projects/world-travel/systems/game-settings/settings.mjs';
 import {createSettings as battleSettings} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
+import {bossDetails} from '../../projects/boss-battle/test/settings-fixture.mjs';
 
 const launch = {settings: true, mapStateCache: {maxInactiveMaps: 3, inactiveTtlMs: 300000}};
 const initial = ['adventure-map', {...launch, key: 'initial'}];
@@ -27,6 +28,7 @@ const town = {mapId: '220000000', settings: travel.panel('220000000')};
 const market = {mapId: '910000000', settings: travel.panel('910000000')};
 const changed = {...town.settings.values, jump: 115};
 const battle = battleSettings({
+  ...bossDetails,
   zakum: [{part: 'arm', maxHP: 100000, hpRecovery: 50}], zakumHpDivisor: 500, balrogCount: 2,
 }, {});
 const arena = {mapId: '280030000', settings: battle.panel('280030000')};
@@ -95,13 +97,13 @@ test('WT: launcher goes straight to settings, cancelling does not change the nex
   ], [start({...market, entry: 'launcher'}), cancel, start(town), cancel, cancelled]);
 });
 
-test('BB: Start and launcher open the same menu, only the BOSS page gets Zakum data', async () => {
+test('BB: Start and launcher open the same menu, only the BOSS page gets encounter data', async () => {
   const values = {...arena.settings.values, balrogCount: 8};
-  const {zakum, ...settings} = arena.settings;
+  const {zakum, clock, pianus, ...settings} = arena.settings;
   const pending = {...arena, settings: {...arena.settings, values}};
   const moved = {...values, speed: 140};
   await check(bb, [
-    ['boss-map', {key: 'initial'}], basic, ['game-settings', {key: 'boss-setting', ...settings, zakum}],
+    ['boss-map', {key: 'initial'}], basic, ['game-settings', {key: 'boss-setting', ...settings, zakum, clock, pianus}],
     ['boss-map', {key: 'resume', settings: {values}}],
     basic, ['game-settings', {key: 'avatar-setting', ...settings, values}],
     ['boss-map', {key: 'resume', settings: {values: moved}}],

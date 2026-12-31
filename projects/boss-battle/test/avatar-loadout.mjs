@@ -260,7 +260,7 @@ export async function checkSessionTravel(t, field, content, viewport) {
   assert.equal(ship.field.boss.event.count, 8);
   assert.equal(player.handler.avatar.body.form, 'super');
   const held = player.handler.avatar.configuration;
-  settings.remember({loadout: 'dragon-knight', speed: 110, jump: 105, balrogCount: 2, zakumHpDivisor: 3});
+  settings.remember({...settings.saved, loadout: 'dragon-knight', speed: 110, jump: 105, balrogCount: 2, zakumHpDivisor: 3});
   const back = await travel(ship, settings.saved);
   t.after(() => back.host.close());
   assert.throws(() => back.host.publish({viewport}, () => { throw Error('render failed'); }), /render failed/);

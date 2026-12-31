@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {bossDefaults} from './settings-fixture.mjs';
 import {createRequire} from 'node:module';
 import {createGameServer, prefix} from '../scripts/serve.mjs';
 import {SETTINGS_KEY, MARKET} from '../systems/game-settings/settings.mjs';
@@ -68,9 +69,9 @@ test('pending settings survive offline restart, invalid values and storage failu
   });
   const read = () => page.evaluate(key => localStorage.getItem(key), SETTINGS_KEY);
   const seed = raw => page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [SETTINGS_KEY, raw]);
-  const defaults = {loadout: 'dragon-knight', speed: 100, jump: 100, zakumHpDivisor: 500, balrogCount: 2};
+  const defaults = {loadout: 'dragon-knight', speed: 100, jump: 100, zakumHpDivisor: 500, balrogCount: 2, ...bossDefaults};
   const legacy = {loadout: 'brawler', zakumHpDivisor: 250, balrogCount: 4};
-  const saved = {...legacy, speed: 110, jump: 105};
+  const saved = {...legacy, speed: 110, jump: 105, clockHpPreset: 2, pianusHpDivisor: 36, pianusMode: 'left'};
   await page.goto('http://127.0.0.1:' + server.address().port + prefix);
   await ready();
   await page.keyboard.down('ArrowRight');
@@ -126,11 +127,13 @@ test('pending settings survive offline restart, invalid values and storage failu
   await close();
   assert.deepEqual(JSON.parse(await read()), {...defaults, loadout: 'brawler', speed: 110, jump: 105});
   const boss = await open('boss-setting');
-  assert.deepEqual(boss.values, {zakumHpDivisor: 500, balrogCount: 2});
+  assert.deepEqual(boss.values, {zakumHpDivisor: 500, balrogCount: 2, ...bossDefaults});
   assert.equal(await panel.locator('.notice').textContent(), '返回自由市场后生效');
   await press('ArrowRight');
-  await press('ArrowDown');
-  await press('ArrowRight');
+  for (let i = 0; i < 4; i++) {
+    await press('ArrowDown');
+    await press('ArrowRight');
+  }
   await close();
   assert.ok(await sameEncounter());
   await encounter.dispose();
@@ -158,7 +161,7 @@ test('pending settings survive offline restart, invalid values and storage failu
   await press('ArrowDown');
   await press('ArrowLeft');
   await close();
-  const upgraded = {...legacy, speed: 140, jump: 100};
+  const upgraded = {...legacy, speed: 140, jump: 100, ...bossDefaults};
   assert.deepEqual((await both()).active, upgraded);
   assert.deepEqual(JSON.parse(await read()), upgraded);
   await close();
@@ -170,7 +173,8 @@ test('pending settings survive offline restart, invalid values and storage failu
   await close();
   await checkJump(110);
   assert.ok(await actor.evaluate(el => el.isConnected), 'a jump-only edit must retain the live scene');
-  const mixed = JSON.stringify({...saved, loadout: 'unknown', speed: '140', balrogCount: '12', mapId: '280030000'});
+  const mixed = JSON.stringify({...saved, loadout: 'unknown', speed: '140', balrogCount: '12', mapId: '280030000',
+    clockHpPreset: 0, pianusHpDivisor: '36', pianusMode: 'random'});
   await seed(mixed);
   await page.reload();
   await ready();
@@ -188,7 +192,7 @@ test('pending settings survive offline restart, invalid values and storage failu
       return set.call(this, name, value);
     };
   }, SETTINGS_KEY);
-  await press('ArrowUp');
+  await press('ArrowDown');
   await press('ArrowRight');
   await close();
   await page.locator('bb-settings-launcher output').filter({hasText: '仅在本次游戏中保留'}).waitFor();

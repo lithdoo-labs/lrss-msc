@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {pair,viewport,replies} from '../../../test/pair-fixture.mjs';
+import {hitTotals} from '../hit-totals.mjs';
 const extended=process.argv.includes('--extended');
 const seeds=extended ? Array.from({length:20},(_,i)=>i+1) : [42,2025,79062,2201004,8500001];
 const jobs=['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','chief-bandit'];
@@ -38,7 +39,7 @@ async function run(job,seed) {
   try {
     while(host.state.boss.phase!=='victory') {
       const prev=host.state,old=prev.boss,p=prev.movement;
-      if (old.time>=360000) throw Error(JSON.stringify({row,x:p.worldX,y:p.worldY,hp:old.mobs.slice(0,2).map(m=>m.hp)}));
+      if (old.time>=720000) throw Error(JSON.stringify({row,x:p.worldX,y:p.worldY,hp:old.mobs.slice(0,2).map(m=>m.hp)}));
       const side=reverse ? (row.dead[1]?'right':'left') : (row.dead[0]?'left':'right');
       if (old.time%100===0) input=decide(prev,job,side);
       else input={held:input.held,presses:[],jumpPressed:false};
@@ -71,8 +72,9 @@ async function run(job,seed) {
           if (!row.firstMs) row.firstMs=b.time;
           dealt+=target.damage.reduce(sum,0);
         }
-        row.damage[i]+=Math.min(prior.hp,dealt);
-        if (m.hp) row.healing[i]+=Math.max(0,m.hp-prior.hp+dealt);
+        const {damage,healing}=hitTotals(prior.hp,m,b.time,dealt);
+        row.damage[i]+=damage;
+        row.healing[i]+=healing;
       }
       if (!live.length) assert.ok(b.mobs.slice(2).every(m=>m.hidden) && !b.pendingAreas.length);
     }
@@ -80,7 +82,7 @@ async function run(job,seed) {
     row.ms=boss.victoryAt;
     row.incoming=boss.hits;
     assert.equal(row.ms,Math.max(...row.dead)+1260);
-    assert.deepEqual(row.damage.map((n,i)=>n-row.healing[i]),[120000,96000]);
+    assert.deepEqual(row.damage.map((n,i)=>n-row.healing[i]),[240000,192000]);
     assert.ok(row.firstMs>=2000 && row.peakEyes<=10 && row.maxImmuneMs<=12000);
     assert.equal(host.publish({viewport,ticks:8},()=>{}).boss.time,row.ms);
     row.wallMs=Math.round(performance.now()-begin);

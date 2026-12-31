@@ -9,7 +9,7 @@ const cave='230040420',market='910000000';
 const jobs=['dragon-knight','chief-bandit','fire-poison','blaze-wizard','brawler','ice-lightning'];
 for (const role of [...jobs,'handheld']) {
   const handheld=role==='handheld',job=handheld?'chief-bandit':role;
-  test('Paired Pianus PWA '+role+' clears and returns',{timeout:450000},async t=>{
+  test('Paired Pianus PWA '+role+' clears and returns',{timeout:810000},async t=>{
     const stage=resolve(projectRoot,'dist/staging/boss-battle');
     const sample=process.env.BB_PAIR_SAMPLE??'';
     assert.match(sample,/^\d{0,3}$/);
@@ -93,7 +93,7 @@ for (const role of [...jobs,'handheld']) {
           defeated:status.shadowRoot.querySelector('[data-side=right]')?.dataset.down==='true',
           shield:!!status.shadowRoot.querySelector('.fish[data-shield="140"],.fish[data-shield="141"]')};
       });
-      const deadline=performance.now()+355000;
+      const deadline=performance.now()+720000;
       let walking=false,attacking=false,opener=false,since=0;
       const saved=new Set();
       const capture=async name=>{if (!saved.has(name)) {saved.add(name);await screenshot(name);}};

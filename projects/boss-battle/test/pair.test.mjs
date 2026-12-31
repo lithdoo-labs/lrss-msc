@@ -252,7 +252,7 @@ test('in04 opens both actual bodies and admits both full replacements per loadou
   assert.equal(b.phase,'active');
   assert.equal(b.time,2000);
   assert.deepEqual(b.mobs.slice(0,2).map(m=>[m.templateId,m.worldX,m.worldY,m.hp,m.readyAt]),
-    [[ids[0],568,138,120000,4400],[ids[1],-459,138,96000,4400]]);
+    [[ids[0],568,138,240000,4400],[ids[1],-459,138,192000,4400]]);
   assert.ok(b.mobs.slice(2).every(m=>m.hidden));
   assert.equal(b.mobs.length,12);
   for (const [i,id] of ids.entries()) {
@@ -295,7 +295,7 @@ test('late, wrong-lane and failed replies are independent and a stopped fish rem
   assert.ok(!matchesPreload(message,field,state,'field'));
   for(let n=0;n<240;n++) state=tick(host,replies(state)).boss;
   assert.ok(state.mobs[1].castSerial>=2);
-  strike(state,field,[state.mobs[1],96000]);
+  strike(state,field,[state.mobs[1],192000]);
   state=advance(host,70);
   assert.equal(state.mobs[0].castSerial,0);
   assert.equal(state.mobs[0].stopped,true);
@@ -584,18 +584,18 @@ test('Q18 two real life keys in both directions, initial block, blocked refresh 
 
 test('Q10 asymmetric healing skips dead and detonating eyes, includes survivors from the other school',async t=>{
   const {b,host,field,goals:[r,l]}=await run(t);
-  l.hp-=3000;
-  r.hp-=3000;
+  l.hp-=12000;
+  r.hp-=12000;
   inject(b,field,l,'200/43');
   const [hurt,armed,dead]=livingEyes(b);
   strike(b,field,[hurt,4999],[armed,5000],[dead,10000]);
   inject(b,field,r,'114/5');
   assert.deepEqual([hurt.hp,armed.hp,dead.hp],[10000,5000,0]);
-  assert.ok(l.hp>=93120 && l.hp<=93160);
+  assert.ok(l.hp>=183000 && l.hp<=184000);
   const rightHp=r.hp;
   inject(b,field,l,'114/6');
   assert.equal(r.hp,rightHp);
-  assert.ok(l.hp>=93240 && l.hp<=93320);
+  assert.ok(l.hp>=186000 && l.hp<=188000);
   strike(b,field,[l,l.hp],[hurt,4500]);
   b.time+=3000;
   inject(b,field,r,'114/5');
@@ -682,7 +682,7 @@ test('Q8 Pickpocket drops build up during both lives and remain after the first 
   const next=advance(host,65);
   assert.equal(next.phase,'active');
   assert.ok(next.mobs[1].retired);
-  assert.equal(next.mobs[0].hp,120000);
+  assert.equal(next.mobs[0].hp,240000);
   assert.ok(host.state.skills.pickpocketMs>0);
   assert.ok(ids.every(key=>host.state.drops.items.some(d=>d.id===key)));
 });

@@ -1,6 +1,7 @@
 import {HERO_NUMBERS} from '../../../../src/simulation/skills/hero.mjs';
 import {DAWN_NUMBERS} from '../../../../src/simulation/skills/dawn-warrior.mjs';
 import {PALADIN_NUMBERS} from '../../../../src/simulation/skills/paladin.mjs';
+import {BOSS_DEFAULTS, CLOCK_MAP, CAVE_MAP, clockPreset, clockStats, pianusEvent, pianusPreset} from './boss-presets.mjs';
 export const HP_DIVISORS = [500, 250, 100, 40, 12, 3, 1];
 export const BALROG_COUNTS = [1, 2, 4, 8, 12];
 
@@ -71,11 +72,67 @@ function damageLanes(field, loadout) {
   return {...field,boss:{...boss,numbers},root:{...root,children}};
 }
 
+function configureGoals(field, stats) {
+  const slots = field.boss.slots.map(slot => slot.capabilities.goal
+    ? {...slot, capabilities: {...slot.capabilities, ...stats(slot.templateId)}} : slot);
+  return {...field, boss: {...field.boss, slots}};
+}
+
+// The pair's render keys are permanent. Only lookup tags follow the compact
+// roster (additional attack columns and explosion markers use slot indices).
+function singleFish(field, mode) {
+  const {boss, root} = field;
+  const {parallel, ...base} = boss.event;
+  const event = {...base, ...pianusEvent(mode)};
+  const id = event.sequence[0];
+  const unused = new Set();
+  const slots = boss.slots.filter(slot => {
+    if (!slot.capabilities.goal || slot.templateId === id) return true;
+    unused.add(slot.key);
+    for (const key of Object.values(slot.effects)) unused.add(key);
+    return false;
+  });
+  const templates = Object.fromEntries(slots.map(s => [s.templateId, boss.templates[s.templateId]]));
+  const spells = Object.fromEntries(templates[id].info.skills.map(({skill, level}) => {
+    const key = skill + '/' + level;
+    return [key, boss.spells[key]];
+  }));
+  const tracks = {};
+  const indices = boss.slots.map(s => slots.indexOf(s));
+  for (const [tag, key] of Object.entries(boss.tracks)) {
+    const [owner, kind, caster] = tag.split(':');
+    if (owner === 'area') {
+      tracks['area:' + indices[kind]] = key;
+    } else if (kind === 'line') {
+      if (owner === id) tracks[tag.slice(id.length + 1)] = key;
+    } else if (owner.includes('/')) {
+      // Shared immunity clips in the public bundle are keyed per caster.
+      if (spells[owner] && (!caster || caster === id)) tracks[tag] = key;
+    } else if (indices[owner] >= 0) {
+      tracks[indices[owner] + tag.slice(owner.length)] = key;
+    }
+  }
+  const retained = new Set(Object.values(tracks));
+  for (const key of Object.values(boss.tracks)) if (!retained.has(key)) unused.add(key);
+  return {...field, boss: {...boss, event, slots, templates, spells, tracks, onDemand: {[id]: boss.onDemand[id]}},
+    root: {...root, children: root.children.filter(node => !unused.has(node.key))}};
+}
+
 // Always start with the immutable installed record. Never rescale a live encounter.
 export function configureEncounter(field, settings) {
   const event = field.boss?.event;
   if (event?.kind === 'altar') field = altar(field, settings?.zakumHpDivisor ?? event.hpDivisor);
   else if (event?.kind === 'ship-invasion') field = ship(field, settings?.balrogCount ?? event.count, settings?.loadout);
   else if (!event) return field;
+  else if (event.kind === 'sequence' && field.mapId === CLOCK_MAP) {
+    const preset = clockPreset(settings?.clockHpPreset ?? BOSS_DEFAULTS.clockHpPreset);
+    field = configureGoals(field, id => clockStats(id, preset));
+  } else if (event.kind === 'sequence' && field.mapId === CAVE_MAP) {
+    const preset = pianusPreset(settings?.pianusHpDivisor ?? BOSS_DEFAULTS.pianusHpDivisor);
+    // Standalone validation packages ship one side only.
+    const mode = event.side ?? settings?.pianusMode ?? BOSS_DEFAULTS.pianusMode;
+    if (event.parallel && mode !== 'both') field = singleFish(field, mode);
+    field = configureGoals(field, () => preset);
+  }
   return ['chief-bandit','night-lord','bishop','archer','marksman','captain','dawn-warrior','paladin','hero'].includes(settings?.loadout) ? damageLanes(field,settings.loadout) : field;
 }

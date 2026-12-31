@@ -3,5 +3,5 @@ import {panelFields, settings} from './settings.mjs';
 
 export const bossPage = formPage(settings, {
   title: 'BOSS 配置',
-  panelFields: ({zakum}) => panelFields(zakum),
+  panelFields,
 });

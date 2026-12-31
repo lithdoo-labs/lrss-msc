@@ -26,8 +26,8 @@ export async function installation(bundle,gate) {
   return {content,market,portal};
 }
 
-export async function enterBattle({content,market,portal},loadout,seed,{speed,patch}={}) {
-  const settings = {...createSettings(market.settings).active,loadout,...(speed && {speed})};
+export async function enterBattle({content,market,portal},loadout,seed,{speed,patch,choices}={}) {
+  const settings = {...createSettings(market.settings).active,loadout,...(speed && {speed}),...choices};
   const incoming = createIncomingHitState({admission:'ready',context:{
     playerId:market.player.nodeKey,playerSessionToken:'boss-battle-player',sceneEpoch:market.sceneEpoch,
     contextRevision:market.sceneEpoch},

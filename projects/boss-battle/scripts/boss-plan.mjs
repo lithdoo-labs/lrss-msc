@@ -191,7 +191,8 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
       event.kind === 'altar' ? !info.noFlip : idle === 'fly';
     const {actions, auxiliaryResources, warnings, poses, effects:deferredEffects} = art.get(templateId);
     const deferred = onDemand[templateId];
-    const key = 'boss:' + templateId + ':' + index, bodyKey = key + ':body';
+    const key = spawns[index].orderKey?.stableOwnerId ?? 'boss:' + templateId + ':' + index;
+    const bodyKey = key + ':body';
     const orderKey = spawns[index].orderKey ?? mobWorldOrderKey({placementId: key, sourceOrder: index, depthAnchor});
     const presentation = {sceneEpoch: field.sceneEpoch, bodyKey};
     const effects = {};
@@ -246,6 +247,9 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
       }
       if (capabilities.hpDivisor !== undefined) assert.ok(Number.isSafeInteger(capabilities.hpDivisor) &&
         capabilities.hpDivisor > 0,templateId+' invalid HP divisor');
+      const scale = capabilities.recoveryScale;
+      if (scale !== undefined) assert.ok(Array.isArray(scale) && scale.length === 2 &&
+        scale.every(Number.isSafeInteger) && scale[0] > 0 && scale[0] <= scale[1],templateId+' invalid recovery scale');
       if (capabilities.motion === 'ground') assert.ok(Number.isFinite(capabilities.speed) && capabilities.speed > 0,
         templateId+' invalid ground speed');
       for (const flag of ['goal','initial','damage','contact','cast','control']) {

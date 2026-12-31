@@ -33,7 +33,7 @@ async function clockStage(t,role,seed) {
   hit(run,orb,16000);
   assert.equal(advance(host,59).boss.stage,1);
   const clock=tick(host).boss.mobs[1];
-  assert.deepEqual([clock.hp,clock.recovery,clock.worldX,clock.worldY],[230000,100,-410,-387]);
+  assert.deepEqual([clock.hp,clock.recovery,clock.worldX,clock.worldY],[460000,2000,-410,-387]);
   return run;
 }
 
@@ -208,7 +208,7 @@ test('one first-cast lease, fixed aim, full shell, healing clock and no stale co
   const cast=tick(host,[],[],ok).boss.mobs[1];
   assert.equal(cast.mp,1999990);
   const x=cast.worldX;
-  hit(run,cast,2000);
+  hit(run,cast,6000);
   for (const [age,closed] of [[2920,false],[2940,true],[8020,true],[8040,false]]) {
     const b=advance(host,(age-host.state.boss.mobs[1].elapsedMs)/20).boss;
     const actor=b.mobs[1];
@@ -219,7 +219,7 @@ test('one first-cast lease, fixed aim, full shell, healing clock and no stale co
     assert.equal(receivers(b,plan).receivers.length,closed?0:1);
     if (closed) assert.deepEqual(hit(run,actor,2000).targets,[]);
   }
-  assert.equal(host.state.boss.mobs[1].hp,228200);
+  assert.equal(host.state.boss.mobs[1].hp,458000);
   assert.equal(tick(host,[],[],ok).boss.mobs[1].castSerial,1);
 });
 
@@ -229,9 +229,9 @@ test('whole waves reserve disjoint points, big mines buff themselves and all ret
   const plan=field.boss,b=host.state.boss,m=b.mobs[1];
   const choices=()=>availableSpells(b,plan,m,host.state.movement).map(s=>s.key);
   assert.ok(!choices().includes('114/4'));
-  m.hp=227700;
+  m.hp=455400;
   assert.ok(choices().includes('114/4'));
-  m.hp=218500;
+  m.hp=437000;
   for (const key of ['200/39','200/40']) {
     assert.ok(choices().includes(key));
     queueSpell(b,plan,m,{key,after:0});
@@ -257,7 +257,7 @@ test('whole waves reserve disjoint points, big mines buff themselves and all ret
   assert.ok(last.mobs.slice(3).every(n=>n.hidden));
   assert.equal(tick(host).boss.releasedAreas.length,0);
   const flight=advance(host,56).boss.mobs[2];
-  assert.equal(flight.hp,39750);
+  assert.equal(flight.hp,79500);
   assert.equal(flight.recovery,0);
   assert.equal(flight.readyAt,undefined);
   hit(run,flight,flight.hp);

@@ -1,9 +1,10 @@
 // Single-side validation. Only keys and preparation replies are supplied to the installed host.
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {projectRoot} from '../../../scripts/content.mjs';
-import {enterCave,sides,viewport} from '../../../test/pianus-fixture.mjs';
+import {enterCave,sides,viewport,publicCave} from '../../../test/pianus-fixture.mjs';
+import {hitTotals} from '../hit-totals.mjs';
 import {requestedAction} from '../../../systems/boss-map/boss/core-action.mjs';
 import {isMagicSource} from '../../../systems/boss-map/boss/damage-source.mjs';
 
@@ -40,7 +41,7 @@ async function fight(side,job,seed) {
   try {
     while (host.state.boss.phase!=='victory') {
       const prev=host.state, old=prev.boss;
-      if (old.time>=240000) throw Error(JSON.stringify({row,x:prev.movement.worldX,y:prev.movement.worldY,hp:old.mobs[0]?.hp}));
+      if (old.time>=480000) throw Error(JSON.stringify({row,x:prev.movement.worldX,y:prev.movement.worldY,hp:old.mobs[0]?.hp}));
       if (!input || old.time%100===0) input=controls(prev,job,side);
       else input={held:input.held,presses:[],jumpPressed:false};
       const req=requestedAction(field.boss,old);
@@ -76,13 +77,14 @@ async function fight(side,job,seed) {
         row.firstMs??=b.time;
         dealt+=target.damage.reduce((s,n)=>s+n,0);
       }
-      row.damage+=Math.min(prior.hp,dealt);
-      if (m.hp) row.healing+=Math.max(0,m.hp-prior.hp+dealt);
+      const {damage,healing}=hitTotals(prior.hp,m,b.time,dealt);
+      row.damage+=damage;
+      row.healing+=healing;
     }
     row.ms=host.state.boss.victoryAt;
     row.incoming=host.state.boss.hits;
     assert.equal(row.ms-row.deadMs,1260);
-    assert.equal(row.damage-row.healing,side==='right'?120000:96000);
+    assert.equal(row.damage-row.healing,side==='right'?240000:192000);
     assert.ok(row.firstMs>=2000 && row.peakEyes<=10 && row.maxImmuneMs<=12000);
     assert.equal(host.publish({viewport,ticks:8},()=>{}).boss.time,row.ms);
     row.wallMs=Math.round(performance.now()-begin);
@@ -98,5 +100,8 @@ for (const side of sides) {
     rows.push(row);
     console.log(side,job,seed,row.ms,row.maxImmuneMs,row.sealMs,row.peakEyes);
   }
-  await writeFile(resolve(projectRoot,'.work/pianus',side,trial?'trial.json':'runs.json'),JSON.stringify(rows,null,2));
+  const dir=resolve(projectRoot,'.work/pianus',side);
+  await mkdir(dir,{recursive:true});
+  const name=(publicCave?'public-':'')+(trial?'trial.json':'runs.json');
+  await writeFile(resolve(dir,name),JSON.stringify(rows,null,2));
 }

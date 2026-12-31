@@ -1,3 +1,5 @@
+import {lifeStats} from '../../game-settings/boss-presets.mjs';
+
 export function box(actor, {lt, rb}) {
   const {worldX: x, worldY: y, facing} = actor;
   return {left: x + (facing === 'left' ? lt[0] : -rb[0]), right: x + (facing === 'left' ? rb[0] : -lt[0]),
@@ -22,8 +24,7 @@ export function createMonster(slot, template, time, event, generation = slot.cap
       delete mob.spawnedAt;
       return mob;
     }
-    mob.maxHP = Math.ceil(info.maxHP / (caps.hpDivisor ?? 1));
-    mob.recovery = Math.ceil((info.hpRecovery ?? 0) / (caps.hpDivisor ?? 1));
+    Object.assign(mob, lifeStats(info, caps));
     mob.hp = mob.maxHP;
     mob.mp = info.maxMP;
     mob.layer = slot.depthAnchor?.layer;

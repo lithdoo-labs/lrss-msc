@@ -10,6 +10,7 @@ import {catalogOf,effectColumns} from './encounter-art.mjs';
 import {addEncounter} from './boss-plan.mjs';
 import {projectRoot,sha256} from './content.mjs';
 import {resourceEntry} from './skill-content.mjs';
+import {BOSS_DEFAULTS, clockPreset, clockStats} from '../systems/game-settings/boss-presets.mjs';
 
 const upper = [[-599,-584],[-535,-584],[-284,-586],[-220,-586],[-113,-538],[-49,-538]];
 const floor = {layer:5,platform:0};
@@ -26,14 +27,16 @@ export function clockInsertionKeys(slots) {
 export function clockSlots({mapId,sequence,x,y,clockSpeed,mineSpeed}) {
   assert.equal(mapId,'220080001');
   assert.deepEqual(sequence,['8500000','8500001','8500002']);
+  const preset = clockPreset(BOSS_DEFAULTS.clockHpPreset);
   return [...sequence,...Array(4).fill(small),...Array(4).fill(large)].map((templateId,i)=>{
     const mine = i>=3, fixed = templateId===small, cast = i===1 || mine;
     const depthAnchor = fixed ? {layer:3,platform:19} : floor;
     const orderKey = mobWorldOrderKey({placementId:'boss:'+templateId+':'+i,sourceOrder:i,depthAnchor});
     const capabilities = {initial:i===0,goal:!mine,motion:'fixed',damage:true,contact:true,cast,aim:cast,control:false};
-    if (i===1) Object.assign(capabilities,{motion:'ground',speed:clockSpeed,first:'attack1',hpDivisor:100,
+    Object.assign(capabilities,clockStats(templateId,preset));
+    if (i===1) Object.assign(capabilities,{motion:'ground',speed:clockSpeed,first:'attack1',
       bounds:patrol,footOffset:-1});
-    if (i===2) Object.assign(capabilities,{motion:'fly',hpDivisor:40,bounds:{left:-905,right:231,top:-650,bottom:-235}});
+    if (i===2) Object.assign(capabilities,{motion:'fly',bounds:{left:-905,right:231,top:-650,bottom:-235}});
     if (templateId===large) Object.assign(capabilities,{motion:'ground',speed:mineSpeed});
     return {templateId,x,y,depthAnchor,orderKey,capabilities,...(mine && {part:'summon',pool:fixed?'upper':'lower'})};
   });

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSettings, MARKET, fields, validSettings} from '../systems/game-settings/settings.mjs';
+import {createSettings, MARKET, fields, panelFields, validSettings} from '../systems/game-settings/settings.mjs';
 import {createMapInput} from '../systems/boss-map/map-input.mjs';
+import {bossDefaults, bossDetails} from './settings-fixture.mjs';
 
 test('Start requires a down event, including the first press after closing the menu', () => {
   const input = createMapInput();
@@ -149,10 +150,37 @@ test('a lost North release cannot discard a summon or disarm a committed East ch
 });
 
 const ship = '200090010', altar = '280030000';
-const defaults = {zakum: [], zakumHpDivisor: 500, balrogCount: 2};
+const defaults = {zakum: [], zakumHpDivisor: 500, balrogCount: 2, ...bossDetails};
+
+test('five-field saves preserve both old encounters and restore new choices independently', () => {
+  const old = {loadout: 'captain', speed: 120, jump: 105, zakumHpDivisor: 12, balrogCount: 8};
+  assert.deepEqual(createSettings(defaults, old).saved, {...old, ...bossDefaults});
+  assert.equal(validSettings(old), false);
+  const saved = {...old, clockHpPreset: 5, pianusHpDivisor: 3, pianusMode: 'right'};
+  for (const [key, invalid] of [
+    ['clockHpPreset', ['1', 0, 6, 2.5]], ['pianusHpDivisor', ['125', 250, 5, 0]],
+    ['pianusMode', ['Left', 'random', 1, null]],
+  ]) for (const value of invalid) {
+    const bad = {...saved, [key]: value};
+    assert.equal(validSettings(bad), false);
+    assert.deepEqual(createSettings(defaults, bad).saved, {...saved, [key]: bossDefaults[key]});
+  }
+});
+
+test('a single-side validation package cannot offer the other side after restoring a shared save', () => {
+  const {parts, heal} = bossDetails.pianus;
+  const pianus = {parts: {'8520000': parts['8520000']}, heal};
+  const state = createSettings({...defaults, pianus}, {pianusMode: 'both', pianusHpDivisor: 36});
+  assert.equal(state.active.pianusMode, 'left');
+  assert.equal(state.saved.pianusMode, 'left');
+  assert.equal(state.saved.pianusHpDivisor, 36);
+  const mode = panelFields(state.panel(MARKET)).find(field => field.key === 'pianusMode');
+  assert.deepEqual(mode.options.map(o => o.value), ['left']);
+});
 
 test('movement fields use discrete percentages and the jump cap follows 120', () => {
-  assert.deepEqual(fields.map(f => f.key), ['loadout', 'speed', 'jump', 'zakumHpDivisor', 'balrogCount']);
+  assert.deepEqual(fields.map(f => f.key), ['loadout', 'speed', 'jump', 'zakumHpDivisor', 'balrogCount',
+    'clockHpPreset', 'pianusHpDivisor', 'pianusMode']);
   for (const [field, values] of [
     [fields[1], [100, 110, 120, 130, 140]],
     [fields[2], [100, 105, 110, 115, 120, 123]],
@@ -168,9 +196,9 @@ test('movement fields use discrete percentages and the jump cap follows 120', ()
 test('legacy saves retain all choices and invalid movement values fall back independently', () => {
   const legacy = {loadout: 'brawler', zakumHpDivisor: 40, balrogCount: 12};
   const restored = createSettings(defaults, legacy);
-  assert.deepEqual(restored.saved, {...legacy, speed: 100, jump: 100});
+  assert.deepEqual(restored.saved, {...legacy, speed: 100, jump: 100, ...bossDefaults});
   assert.equal(validSettings(legacy), false);
-  const max = {...legacy, speed: 140, jump: 123};
+  const max = {...legacy, speed: 140, jump: 123, ...bossDefaults};
   for (const [key, invalid] of [['speed', [90, 105, 123, 150, '140']], ['jump', [95, 121, 122, 125, '123']]]) {
     for (const value of invalid) {
       const input = {...max, [key]: value};
@@ -206,7 +234,7 @@ test('settings are isolated per map host, validated and committed only in the ma
   settings.arrived(ship);
   const next = {...values, speed: 130, jump: 115, zakumHpDivisor: 40, balrogCount: 8};
   settings.save(ship, next);
-  assert.deepEqual(settings.panel(ship), {market: false, active: values, values: next, zakum: []});
+  assert.deepEqual(settings.panel(ship), {market: false, active: values, values: next, zakum: [], ...bossDetails});
   settings.save(ship, values);
   assert.deepEqual(settings.panel(ship).values, values);
   settings.save(ship, {...next, balrogCount: 12});

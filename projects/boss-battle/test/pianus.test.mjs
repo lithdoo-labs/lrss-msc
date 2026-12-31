@@ -60,7 +60,7 @@ const range=arr=>[Math.min(...arr),Math.max(...arr)];
 
 for (const side of sides) {
   const right=side==='right', id=right?'8510000':'8520000';
-  const hp=right?120000:96000;
+  const hp=right?240000:192000;
   const aid=right?'114/5':'114/6', seal=right?'120/5':'120/6', dispel=right?'127/2':'127/4';
   const first=right?'200/41':'200/43', second=right?'200/42':'200/44';
 
@@ -74,11 +74,15 @@ for (const side of sides) {
     assert.deepEqual(plan.event.sequence,[id]);
     assert.equal(Object.keys(plan.spells).length,7);
     assert.equal(plan.slots.length,11);
+    assert.deepEqual(plan.slots.map(s=>s.orderKey.stableOwnerId), [
+      'boss:'+id+':'+(right?0:1), ...Array.from({length:10},(_,i)=>'boss:8510100:'+(i+2)),
+    ]);
+    for (const slot of plan.slots) assert.equal(slot.key,slot.orderKey.stableOwnerId+':e2');
     const pre=advance(host,99).boss;
     assert.deepEqual([pre.time,pre.phase,pre.mobs.length],[1980,'waiting',0]);
     const m=press(host).boss.mobs[0];
     assert.deepEqual([m.hp,m.mp,m.recovery,m.readyAt,m.worldX,m.worldY,m.facing],
-      [hp,3000000,40,4400,right?568:-459,138,'left']);
+      [hp,3000000,1000,4400,right?568:-459,138,'left']);
     assert.equal(plan.templates[id].info.pushed,10000);
     assert.equal(plan.templates['8510100'].info.pushed,10000);
     assert.equal(m.capabilities.first,right?'attack1':undefined);
@@ -91,7 +95,7 @@ for (const side of sides) {
     if (right) assert.equal(req.name,'attack1');
     assert.equal(advance(host,129).boss.mobs[0].hp,hp-1000);
     const b=press(host).boss;
-    assert.equal(b.mobs[0].hp,hp-960);
+    assert.equal(b.mobs[0].hp,hp);
     damage({field,b},b.mobs[0],hp);
     assert.equal(requestedAction(plan,b),null);
     const late=press(host,[],[],{readyAction:{token:req.token,ready:true}}).boss;
@@ -286,7 +290,7 @@ for (const side of sides) {
     opposite.hp=6000;
     const old=m.hp, mp=m.mp;
     use(run,aid);
-    assert.ok(m.hp-old>=120 && m.hp-old<=160);
+    assert.ok(m.hp-old>=3000 && m.hp-old<=4000);
     assert.deepEqual([m.mp,m.cooldowns[aid],healthy.hp,armed.hp,dead.hp,opposite.hp],
       [mp-10,b.time+3000,10000,5000,0,right?10000:6000]);
     assert.deepEqual([edge.hp,beyond.hp],[10000,6000]);

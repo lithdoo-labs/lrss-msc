@@ -3,16 +3,18 @@ import {test} from 'node:test';
 import {resolve} from 'node:path';
 import {projectRoot} from '../scripts/content.mjs';
 import {RENDER_RESOURCE_DEFAULTS} from '../../../src/presentation/resources/render-resource-service.mjs';
-import {playArena} from './play-arena.mjs';
+import {playArena,selectBossSettings} from './play-arena.mjs';
+import {publicCave} from './pianus-fixture.mjs';
 
 const cave='230040420',market='910000000';
 const jobs=['dragon-knight','chief-bandit','fire-poison','blaze-wizard','brawler','ice-lightning'];
 for (const side of ['right','left']) for (const role of jobs) {
   test(side+' Pianus PWA '+role+' clears and returns',{timeout:350000},async t=>{
     const dir=resolve(projectRoot,'.work/pianus',side);
-    const stage=resolve(dir,'staging/boss-battle');
-    const out=resolve(dir,'browser',role);
+    const stage=publicCave ? undefined : resolve(dir,'staging/boss-battle');
+    const out=resolve(dir,publicCave?'public-browser':'browser',role);
     await playArena({role,out,stage,traceName:'fishTrace'},async ({page,report,screenshot,arrived,music,move,errors})=>{
+      if (publicCave) await selectBossSettings(page,{pianusMode:side});
       await move(1025);
       await page.evaluate(()=>{
         const peak={inUse:0,bytes:0,refs:0},events=[],actions=[],shields=[];

@@ -73,6 +73,17 @@ export function auditComponents(field) {
 
 const decode = entry => JSON.parse(Buffer.from(entry.body, 'base64'));
 
+function* encounterVariants(content) {
+  for (const entry of content) {
+    if (entry.namespace !== 'struct.BossBattleField') continue;
+    const field = decode(entry);
+    yield field;
+    if (field.boss?.event.parallel) {
+      for (const pianusMode of ['left', 'right']) yield configureEncounter(field, {pianusMode});
+    }
+  }
+}
+
 // One set includes all casts, projectiles, impacts, persistent areas and summon poses.
 // The core may start preparing its next body and effect before releasing the last pair.
 export function auditSkills(content) {
@@ -87,9 +98,9 @@ export function auditSkills(content) {
   const peaks = {}, shipSlots = {}, scenes = [];
   const components=[],residency=[];
   let market;
-  for (const entry of content.filter(e => e.namespace === 'struct.BossBattleField')) {
-    const field = decode(entry);
-    components.push({map:field.mapId,...auditComponents(field)});
+  for (const field of encounterVariants(content)) {
+    const side = field.boss?.event.side;
+    components.push({map:field.mapId,...(side && {side}),...auditComponents(field)});
     const ship = field.boss?.event.kind === 'ship-invasion';
     const deferred = Object.entries(field.boss?.onDemand ?? {}).flatMap(([part, actions]) =>
       Object.entries(actions).map(([key, action]) => ({name:part + '/' + key, keys:render([action.effect, action.body])})));
@@ -101,7 +112,7 @@ export function auditSkills(content) {
         const effects = f.root.children.filter(n => n.tag === 'ms-effect');
         const active = preset ? [effects.filter(n => !n.key.startsWith('use:')), preset.set] : effects;
         const resident = render([active, f.boss?.glyphs, f.boss?.incomingGlyphs, f.drops?.clips]);
-        const witness = {map:f.mapId, role, count};
+        const witness = {map:f.mapId, role, count, ...(side && {side})};
         if (ship) {
           const actual = f.boss.numbers.length;
           const expected = role==='bishop' ? 2*Math.min(6,count)+Math.min(3,count)

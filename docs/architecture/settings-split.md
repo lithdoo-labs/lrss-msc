@@ -39,12 +39,12 @@
 | 功能页 | 字段顺序 | 页面数据 |
 | --- | --- | --- |
 | `avatar-setting` 角色配置 | 职业 `loadout`、移动速度 `speed`、跳跃力 `jump` | 两产品均接收 `market`、`values`、`active`。仅此页读取本产品的 `preview`，展示装备动画、技能和按键。WT 默认拳手，BB 默认龙骑士 |
-| `boss-setting` BOSS 配置 | 扎昆血量 `zakumHpDivisor`、蝙蝠魔数量 `balrogCount` | 在上述三个参数外，只有此页接收 `zakum`，用于计算八臂合计及三阶段本体血量。无需角色预览 |
+| `boss-setting` BOSS 配置 | 扎昆血量 `zakumHpDivisor`、蝙蝠魔数量 `balrogCount`、闹钟血量 `clockHpPreset`、鱼王血量 `pianusHpDivisor`、鱼王出场方式 `pianusMode` | 仅此页额外接收 `zakum`、`clock`、`pianus`，用于计算[血量与回血预览](boss-battle-settings.md#51-闹钟与鱼王)。无需角色预览 |
 | `map-router` 地图导航 | 原有地图标签、选点和传送 | 仅传入当前 `mapId`。只有此页可返回 `travel`，地图恢复后校验并消费目标 |
 
 ## 分页保存与生效时机
 
-沿用 WT 的 `adventure-island:world-travel:settings:v1` 三项存档和 BB 的 `adventure-island:boss-battle:settings:v1` 五项存档。旧存档逐项恢复，缺失或无效的值取默认值。未修改时不重写存档。
+沿用 WT 的 `adventure-island:world-travel:settings:v1` 三项存档和 BB 的 `adventure-island:boss-battle:settings:v1` 存储键。BB 现保存八项，旧三项或五项存档逐项恢复。新增字段默认闹钟第 1 档、鱼王 1/125、双鱼。缺失或无效的值独立回退。未修改时不重写存档。
 
 1. 地图暂停时提供完整的 `values`（已保存）和 `active`（实际生效）。`formPage` 校验快照，保留本次已保存值的副本。浏览器只接收本页字段及对应值。
 2. 表单只提交本页全部字段。缺项、夹带另一页字段或越界的提交会被拒绝。校验通过后，按本次 **`values`** 合并，校验整份配置并返回 `{key:'save', values}`。

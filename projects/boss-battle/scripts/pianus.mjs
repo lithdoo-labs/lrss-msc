@@ -8,17 +8,17 @@ import {planEncounters} from './encounters.mjs';
 import {addEncounter} from './boss-plan.mjs';
 import {catalogOf, effectColumns} from './encounter-art.mjs';
 import {projectRoot,sha256} from './content.mjs';
+import {BOSS_DEFAULTS, CAVE_MAP, FISH, pianusEvent, pianusPreset} from '../systems/game-settings/boss-presets.mjs';
 
-const cave = '230040420', eye = '8510100';
+const cave = CAVE_MAP, eye = '8510100';
 const sides = {
-  right:{id:'8510000',x:568,fh:10,platform:6,title:'右鱼王'},
-  left:{id:'8520000',x:-459,fh:6,platform:5,title:'左鱼王'},
+  right:{id:FISH.right,x:568,fh:10,platform:6},
+  left:{id:FISH.left,x:-459,fh:6,platform:5},
 };
 const points = [[0,78],[180,78],...[-304,-200,-96,8,184,272,360,448].map(x=>[x,168])]
   .map(([x,y])=>({x,y}));
 const anchor = (layer,platform)=>({layer,platform});
-const order = (id,sourceOrder,depthAnchor)=>mobWorldOrderKey({
-  placementId:'boss:'+id+':'+sourceOrder,sourceOrder,depthAnchor});
+const order = (placementId,sourceOrder,depthAnchor)=>mobWorldOrderKey({placementId,sourceOrder,depthAnchor});
 
 function participants(side) {
   return side==='both' ? [sides.right,sides.left] : [sides[side]];
@@ -26,14 +26,19 @@ function participants(side) {
 
 function slots({side}) {
   const goals=participants(side);
+  const preset=pianusPreset(BOSS_DEFAULTS.pianusHpDivisor);
   return [...goals,...Array(10).fill({id:eye,x:0})].map(({id,x,platform},i)=>{
     const goal=id!==eye, depthAnchor=goal ? anchor(3,platform) : anchor(4,0);
     const capabilities={initial:goal,goal,motion:'fixed',damage:true,contact:true,cast:true,aim:false,control:false};
     if (goal) {
-      capabilities.hpDivisor=250;
+      Object.assign(capabilities,preset);
       if (id===sides.right.id) capabilities.first='attack1';
     }
-    return {templateId:id,x,y:138,depthAnchor,orderKey:order(id,i,depthAnchor),capabilities,
+    // Area skill rolls include the target identity. Keep the public pair's
+    // placement IDs in both validation builds, even with a compact draw order.
+    const index=goal ? (id===FISH.right ? 0 : 1) : 2+i-goals.length;
+    const placementId='boss:'+id+':'+index;
+    return {templateId:id,x,y:138,depthAnchor,orderKey:order(placementId,i,depthAnchor),capabilities,
       ...(!goal && {part:'summon',pool:'eye'})};
   });
 }
@@ -94,8 +99,9 @@ async function compile({arena,map,placement:{side},slots,parserRoot,gameRoot,dam
       Object.assign(rule,{activeMs:12000,restMs:10000});
     }
   }
-  const event={kind:'sequence',sequence,...(parallel?{parallel:true,title:'鱼王'}:{side,title:goals[0].title}),
+  const event={kind:'sequence',...pianusEvent(side),
     spawnMs:2000,attackIntervalMs:2400,cleanseDelayMs:1000,clearOnStage:true,damagePolicy:'pianus'};
+  assert.deepEqual(event.sequence,sequence);
   await addEncounter(arena,event,inputs,slots,damage,resources,{catalog,levels,first:sequence[0],lines});
   for (const rule of Object.values(arena.boss.spells)) if (rule.pool) {
     assert.equal(rule.points.length,10);
@@ -106,11 +112,11 @@ async function compile({arena,map,placement:{side},slots,parserRoot,gameRoot,dam
   return archives;
 }
 
-// The public route always uses both goals. Single sides have separate validation builds.
+// The public bundle carries both goals. Single-side validation builds still compile one.
 export function pianusPlan(side,maps) {
   assert.ok(side==='both' || Object.hasOwn(sides,side));
-  const insertionKeys=slots=>slots.flatMap(({orderKey,templateId,capabilities},i)=>capabilities.goal ? [orderKey] :
-    [orderKey,order(templateId,i,anchor(3,11)),order(templateId,i,anchor(3,12))]);
+  const insertionKeys=slots=>slots.flatMap(({orderKey,capabilities},i)=>capabilities.goal ? [orderKey] :
+    [orderKey,order(orderKey.stableOwnerId,i,anchor(3,11)),order(orderKey.stableOwnerId,i,anchor(3,12))]);
   const registry=new Map([['sequence',{slots,insertionKeys,compile}]]);
   return planEncounters([{kind:'sequence',mapId:cave,side}],maps,registry).get(cave);
 }

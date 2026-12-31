@@ -26,6 +26,7 @@
       .stage3 i{background:linear-gradient(#ffb9ae,#f64355 35%,#b51431)}
       /* Reserve the launcher, buff and end diamond on both sides of the safe area. */
       .duel{max-width:calc(100% - 204px)}
+      .duel[data-long]{width:min(36em,100% - 28px)}
       @container hud (width < 610px){
         .duel{top:54px;max-width:none}
       }
@@ -49,6 +50,10 @@
       @container pair (width < 28.6em){
         .fish{flex-wrap:wrap}
         .fish output{flex-basis:100%}
+      }
+      @container pair (width < 33em){
+        [data-long] .fish{flex-wrap:wrap}
+        [data-long] .fish output{flex-basis:100%}
       }
       .won{top:max(32%,4.6em);transform:translate(-50%,-50%);text-align:center;width:min(24.3em,100% - 28px);padding:1.35em .85em}
       .won strong{display:block;color:#ffd379;font-size:1.86em;letter-spacing:4px;margin:7px auto 10px}
@@ -103,6 +108,7 @@
       el('section').hidden = !sequence && phase === 'waiting';
       el('.cleanse').hidden = !data.cleanse;
       const duel=data.parallel && phase!=='waiting' && phase!=='victory';
+      el('section').toggleAttribute('data-long', duel && data.rightMax >= 1000000);
       el('.pair').hidden=!duel;
       if (duel) {
         this.fish ??= this.createPair();

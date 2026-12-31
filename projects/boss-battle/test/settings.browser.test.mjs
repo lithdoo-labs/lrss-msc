@@ -9,6 +9,7 @@ import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
 import {checkMageButtons} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {bossDefaults} from './settings-fixture.mjs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
@@ -72,7 +73,7 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
   assert.equal(await panel.locator('.selected .value').textContent(), '123%');
   await close();
   await open('confirmed', 'boss-setting');
-  assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 4});
+  assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 4, ...bossDefaults});
   await panel.getByRole('button', {name: '蝙蝠魔数量下一项'}).tap();
   await close();
   await page.context().setOffline(true);
@@ -81,7 +82,7 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
   assert.deepEqual(await panel.evaluate(el => [el.data.active.speed, el.data.active.jump]), [140, 123]);
   await close();
   await open('local', 'boss-setting');
-  assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 8});
+  assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 8, ...bossDefaults});
   assert.equal(await page.evaluate(() => localStorage.getItem('adventure-island:world-travel:settings:v1')), 'untouched');
 });
 
@@ -314,7 +315,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.keyboard.press('ArrowLeft');
     await visibleSelection('1 只');
     await page.screenshot({path: resolve(output, 'short.png')});
-    for (const label of ['1/250', '1 只']) {
+    for (const label of ['1/50', '1/125', '双鱼', '1/250', '1 只']) {
       await pad(13);
       await visibleSelection(label);
     }
@@ -390,9 +391,9 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.equal(await page.locator('bb-basic-menu,bb-settings').count(), 0);
     await presentation('ready');
     await waitOpen('boss-setting');
-    assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 1});
+    assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 1, ...bossDefaults});
     assert.equal(await panel.locator('header h2 + .notice').textContent(), '返回自由市场后生效');
-    await panel.locator('.title').last().click();
+    await panel.locator('.title').nth(1).click();
     // Spend more than the invasion delay in the menu. No simulation time should elapse.
     await page.waitForTimeout(process.env.BB_RELEASE === '1' ? 60000 : 5100);
     const mobs = page.locator('ms-world-item[visible=true] > ms-mob');
@@ -409,7 +410,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pad(9);
     await waitOpen('boss-setting');
     assert.deepEqual(await panel.evaluate(el => [el.data.active.balrogCount, el.data.values.balrogCount]), [1, 2]);
-    await pad(12);
+    await pad(13);
     await pad(14);
     await pad(14);
     await selected('12 只');
@@ -433,7 +434,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     for (const [direction, label] of [[14, '8 只'], [15, '12 只']]) {
       await pad(9);
       await waitOpen('boss-setting');
-      await pad(12);
+      await pad(13);
       await pad(direction);
       await selected(label);
       await pad(9);
@@ -677,8 +678,8 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitClose();
     await pad(9);
     await waitOpen('boss-setting');
-    assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 12});
-    await pad(12);
+    assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 12, ...bossDefaults});
+    await pad(13);
     await selected('12 只');
     await pad(9);
     await waitClose();

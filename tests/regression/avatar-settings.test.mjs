@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {setImmediate as nextTurn} from 'node:timers/promises';
 import {settings as battle} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
+import {bossDefaults} from '../../projects/boss-battle/test/settings-fixture.mjs';
 import {createSettings, settings as travel} from '../../projects/world-travel/systems/game-settings/settings.mjs';
 import {Handler} from '../../src/simulation/index.mjs';
 import {mountTravelSettings} from '../../projects/world-travel/systems/game-settings/host.mjs';
@@ -24,7 +25,7 @@ test('Travel shares only avatar choices, with independent defaults, persistence 
   assert.match(dagger.description,/暗杀/);
   for (const {value:loadout} of travel.fields[0].options) {
     const restored = {...choice, loadout};
-    const defaults = {zakumHpDivisor:500, balrogCount:1};
+    const defaults = {zakumHpDivisor:500, balrogCount:1, ...bossDefaults};
     const sessions = [createSettings(restored), battle.createSettings(defaults, restored)];
     for (const session of sessions) {
       assert.equal(session.saved.loadout, loadout);

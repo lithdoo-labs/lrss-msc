@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 import {dropLanding} from '../../../../../src/simulation/drops/field-drops.mjs';
 import {projectRoot} from '../../../scripts/content.mjs';
 import {enterTower,climbToOrb,viewport} from '../../../test/clock-fixture.mjs';
+import {hitTotals} from '../hit-totals.mjs';
 import {requestedAction} from '../../../systems/boss-map/boss/core-action.mjs';
 import {availableSpells} from '../../../systems/boss-map/boss/spells.mjs';
 
@@ -48,7 +49,7 @@ async function fight(job,seed) {
     climbToOrb(host);
     run.fh6=host.state.boss.time;
     let input,gap=0;
-    while (host.state.boss.phase!=='victory' && host.state.boss.time<360000) {
+    while (host.state.boss.phase!=='victory' && host.state.boss.time<720000) {
       const before=host.state, old=before.boss;
       if (!input || old.time%100===0) input=drive(before,job);
       else input={held:input.held,presses:[]};
@@ -116,14 +117,15 @@ async function fight(job,seed) {
         }
       }
       const hp=b.stage===old.stage ? prev.hp : m.maxHP;
-      run.damage[i]+=Math.min(hp,dealt);
-      if (m.hp) run.healed[i]+=Math.max(0,m.hp-hp+dealt);
+      const {damage,healing}=hitTotals(hp,m,b.time,dealt);
+      run.damage[i]+=damage;
+      run.healed[i]+=healing;
     }
     run.incoming=host.state.boss.hits;
     run.ms=host.state.boss.victoryAt;
     assert.ok(run.ms,JSON.stringify(run));
     assert.equal(run.ms-run.death[2],840);
-    assert.deepEqual(run.damage.map((n,i)=>n-run.healed[i]),[16000,230000,39750]);
+    assert.deepEqual(run.damage.map((n,i)=>n-run.healed[i]),[16000,460000,79500]);
     assert.equal(host.publish({viewport,ticks:8},()=>{}).boss.time,run.ms);
     run.wallMs=Math.round(performance.now()-started);
     return run;
