@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { assertInstallShell } from "./install-shell.mjs";
-import { readInstallation, verifyOfflineRelease } from "../../../../tools/pwa/offline-release.mjs";
+import { readInstalledBundle, verifyOfflineRelease } from "../../../../tools/pwa/offline-release.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -34,7 +34,7 @@ export async function verifyStaging({
   const game = resolve(gameRoot);
   const dir = stagingDir ?? join(game, "dist", "staging", "adventure-island");
   const [bundle, generation, serviceWorker] = await Promise.all([
-    readInstallation(dir).then(JSON.parse),
+    readInstalledBundle(dir),
     readFile(join(dir, "generation.json"), "utf8").then(JSON.parse),
     readFile(join(dir, "service-worker.js"), "utf8"),
   ]);

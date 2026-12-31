@@ -16,6 +16,7 @@ const controlLayout = {
   poison: { offsetX: -32, componentIndex: 7 },
   curse: { offsetX: 0, componentIndex: 8 },
   darkness: { offsetX: 48, componentIndex: 9 },
+  weaken: { offsetX: 32, componentIndex: 10 },
   mist: { offsetX: 0, componentIndex: 6 },
   banish: { offsetX: 0, componentIndex: 5 },
   dispel: { offsetX: 0, componentIndex: 4 },
@@ -84,7 +85,7 @@ export function projectCasterEffects(runtime) {
       }
     }
     const cast = mob.skill?.cast;
-    if (!cast && !mob.skill?.selfBuffMs && !mob.skill?.immunityMs && !mob.skill?.mist && !mob.summon) continue;
+    if (!cast && !mob.skill?.buffs && !mob.skill?.selfBuffMs && !mob.skill?.immunityMs && !mob.skill?.mist && !mob.summon) continue;
     const template = runtime.plan.templates.find(t => t.templateId === mob.templateId);
     const binding = admittedSkillBinding(template,cast?.bindingIndex);
     const { worldX, worldY } = mobPosition(runtime.plan, mob);
@@ -106,6 +107,24 @@ export function projectCasterEffects(runtime) {
         const prepared=preparedClip(b.clips['tile/'+tile.variant],'loop');
         effects.push({node:effectNode(key,sceneEpoch,prepared,(b.sourceFields.time*1000-area.remainingMs)%prepared.timeline.durationMs,'left',tile.x,area.box.bottom),
           effect:{key,relation:'after',effectClass:'area',orderSerial:area.serial,componentIndex:i,owner:{kind:'mob',instanceId:mob.instanceId}}});
+      }
+    }
+    for (const buff of mob.skill.buffs ?? []) {
+      const active = admittedSkillBinding(template,buff.index);
+      const age = active.durationMs-buff.remainingMs;
+      for (const id of buff.targets) {
+        const target=runtime.mobs.find(m=>m.instanceId===id);
+        if (target?.combat.life!=='alive') continue;
+        const pos=mobPosition(runtime.plan,target);
+        for(const [kind,index] of [['mob',0],['mob0',1]]) {
+          if(!active.clips[kind])continue;
+          const prepared=preparedClip(active.clips[kind],'hold');
+          if(index && age>=prepared.timeline.durationMs)continue;
+          const key=['m11',sceneEpoch,mob.instanceId,buff.serial,id,kind].join(':');
+          effects.push({node:effectNode(key,sceneEpoch,prepared,index ? age : 0,'left',pos.worldX,pos.worldY),
+            effect:{key,relation:'after',effectClass:'status',orderSerial:buff.serial,componentIndex:2*buff.index+index,
+              owner:{kind:'mob',instanceId:id}}});
+        }
       }
     }
     if (mob.skill.selfBuffMs) {

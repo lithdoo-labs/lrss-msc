@@ -1,12 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMapSimulationPlan, assertMapSimulationPlanHash, deriveMobMotionConfig } from "../content-build/map-simulation-plan-build.mjs";
+import { buildAndAssertFootholdCollisionPlan } from "../content-build/foothold-collision-plan-build.mjs";
 import { validateMapSimulationPlan, mobSpeed, groundPosition } from "../map/map-simulation-plan.mjs";
 import { planInput, fixturePlan, stamp } from "./mob-plan-fixture.mjs";
 import { buildCanonicalAdventureMapSimulationPlanContent as buildContent } from "../../../scripts/pwa/read-adventure-map-simulation-plan.mjs";
 import { PUBLISHED_FIELD_PLAN_MAP_IDS, buildCanonicalAdventureFieldPlanContent } from "../../../scripts/pwa/read-adventure-field-plan.mjs";
 import { captureSnapshot, createMapInstanceAllocator, createMapRuntime, restoreSnapshot, mobPosition } from "../map/map-runtime-state.mjs";
 import { footholdYAtX } from "../../../../../src/simulation/movement/foothold-collision-plan.mjs";
+
+test("monster terrain admits 2048 segments while an individual patrol stays bounded at 512", () => {
+  const input = planInput();
+  input.worldBounds.right = 2048;
+  input.footholdCollisionPlan = buildAndAssertFootholdCollisionPlan(Array.from({length:2048}, (_,i) => ({
+    layer:0, platform:0, x1:i, x2:i+1, y1:50, y2:50, id:i+1, prev:i, next:i === 2047 ? 0 : i+2,
+  })));
+  Object.assign(input.placements[0], {rx0:0, rx1:512, fh:26});
+  input.placements[2].fh = 11;
+  const plan = buildMapSimulationPlan(input);
+  assert.equal(plan.routes[0].segments.length, 512);
+  const excessive = structuredClone(plan);
+  const rows = excessive.footholdCollisionPlan.segments;
+  rows.push({...rows.at(-1), id: 2049});
+  assert.throws(() => validateMapSimulationPlan(excessive), /collection exceeds contract limit/);
+  input.placements[0].rx1 = 513;
+  assert.throws(() => buildMapSimulationPlan(input), /collection exceeds contract limit/);
+});
 
 test("plan owns immutable business data and stable canonical identity, without presentation state", () => {
   const input = planInput(), plan = buildMapSimulationPlan(input);

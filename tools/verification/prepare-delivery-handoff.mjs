@@ -1,4 +1,4 @@
-import {readInstallation} from '../pwa/offline-release.mjs';
+import {readInstalledBundle} from '../pwa/offline-release.mjs';
 /** Rebuild the historical DR-07 input from its recorded original Content and current worker. */
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -6,7 +6,7 @@ import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const originalBytes=fs.readFileSync(process.env.M86_HANDOFF_SOURCE??'.work/delivery-inputs/m86-original-installation-bundle.json');
 if(sha(originalBytes)!=='2eb372957727aea5b4cc03cc61c2d14cafb5d772bea157ca472dbe8b7e374567')throw Error('historical input mismatch');
-const original=JSON.parse(originalBytes),current=JSON.parse(await readInstallation('projects/world-travel/dist/staging/adventure-island'));
+const original=JSON.parse(originalBytes),current=await readInstalledBundle('projects/world-travel/dist/staging/adventure-island');
 const {bundleId,...payload}=original;payload.executables=current.executables;
 for(const path of ['.work','.work/delivery-handoff','.work/delivery-handoff/staging'])if(fs.existsSync(path)&&fs.lstatSync(path).isSymbolicLink())throw Error('unsafe handoff artifact path');
 fs.mkdirSync('.work/delivery-handoff',{recursive:true});fs.writeFileSync('.work/delivery-handoff/payload.json',JSON.stringify(payload));

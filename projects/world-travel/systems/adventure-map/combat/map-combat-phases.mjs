@@ -35,7 +35,7 @@ export function advanceControls(prior, releases, runtime) {
     const { family, skillId, level, durationMs, activeMotionScale, probabilityPercent } = binding;
     const record=status=>facts.push({id:`control:${runtime.plan.mapId}:${runtime.instanceGeneration}:${instanceId}:${serial}:${family}`,
       status,family,skill:{id:skillId,level},source:{mapId:runtime.plan.mapId,generation:runtime.instanceGeneration,templateId,instanceId,serial}});
-    if (family === 'poison' || family === 'curse' || family === 'darkness') {
+    if (family === 'poison' || family === 'curse' || family === 'darkness' || family === 'weaken') {
       // Presentation slots, scoped to this scene. No periodic hit, HP or EXP event.
       if (next.playerEffects.some(slot => slot.family === family)) { record('noop'); continue; }
       if (!rollSkillProbability(runtime, probabilityPercent)) { record('miss'); continue; }

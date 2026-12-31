@@ -1,3 +1,4 @@
+import {NPC_RENDER_CATALOG as victoria} from './victoria-permissions.mjs';
 import {NPC_RENDER_CATALOG as base} from './permissions.mjs';
 import {NPC_RENDER_CATALOG as east} from './east-permissions.mjs';
 import {NPC_RENDER_CATALOG as town} from './town-permissions.mjs';
@@ -13,7 +14,7 @@ function combine(original, extension) {
   return Object.freeze({...original,...extension});
 }
 
-const regions = [base, east, town, prairie, factory, deep, boss];
+const regions = [base, east, town, prairie, factory, deep, boss, victoria];
 const merge = key => regions.map(region => region[key]).reduce(combine);
 
 export const NPC_RENDER_CATALOG = Object.freeze({

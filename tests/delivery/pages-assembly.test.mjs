@@ -3,13 +3,17 @@ import test from 'node:test';
 import {mkdir, writeFile, readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {assembleSite, config, root, sha} from '../../tools/pages/assemble.mjs';
-import {readInstallation, releaseNumber, verifyOfflineRelease} from '../../tools/pwa/offline-release.mjs';
+import {releaseNumber, verifyOfflineRelease} from '../../tools/pwa/offline-release.mjs';
 
 test('release sequences are canonical positive safe integers', () => {
   for (const invalid of ['0', '-1', '01', '1.1', '1e2', ' 7', '', '9007199254740992']) {
     assert.throws(() => releaseNumber(invalid), /PWA_RELEASE_SEQUENCE/);
   }
   assert.equal(releaseNumber('123'), 123);
+});
+
+test('Pages rejects partial M11 batches before writing output', async () => {
+  await assert.rejects(assembleSite({m11: 5}), /complete World Travel release/);
 });
 
 test('site assembly admits exactly both qualified scopes, APKs and root association files', async () => {
@@ -27,6 +31,11 @@ test('site assembly admits exactly both qualified scopes, APKs and root associat
     assert.deepEqual(product.offline, {release: launch.offlineRelease.release, launchSha256: sha(raw)});
     assert.ok(!report.files[product.basePath.slice(1) + 'installation-bundle.json']);
     const index = JSON.parse(await read('installation-index.json'));
+    if (product.id === 'world-travel') {
+      const maps = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan' && e.key !== 'bootstrap');
+      assert.equal(maps.length, 271);
+      assert.ok(maps.some(e => e.key === 'map221030000'));
+    }
     assert.equal(index.packs.length, product.distribution.packCount);
     assert.equal(index.packs.reduce((n, p) => n + p.size, 0), launch.packBytes);
     const inputs = {basePath: product.basePath, appId: launch.offlineRelease.appId, bundle: launch, read};
@@ -34,10 +43,6 @@ test('site assembly admits exactly both qualified scopes, APKs and root associat
     await assert.rejects(verifyOfflineRelease({...inputs, expected: product.offline.release + 1}), /Unexpected release/);
     await assert.rejects(verifyOfflineRelease({...inputs, read: name => name === 'bootstrap.js' ? Buffer.from('changed') : read(name)}), /bootstrap.js/);
   }
-  const travel = JSON.parse(await readInstallation(resolve(output, 'pwa/v2/world-travel')));
-  const maps = travel.content.filter(e => e.namespace === 'struct.AdventureFieldPlan' && e.key !== 'bootstrap');
-  assert.equal(maps.length, 271);
-  assert.ok(maps.some(e => e.key === 'map221030000'));
   const links = JSON.parse(await readFile(resolve(output, '.well-known/assetlinks.json')));
   assert.deepEqual(links.map(l => l.target.package_name), config.products.map(p => p.packageId));
   assert.ok(Object.keys(report.files).every(name => !/\.(wz|keystore|p12)$/.test(name) && !name.includes('source-assets')));

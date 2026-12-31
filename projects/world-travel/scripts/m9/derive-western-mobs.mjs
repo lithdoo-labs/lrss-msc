@@ -152,12 +152,15 @@ async function compileTemplate(read, base, region, makeBinding) {
     t.skillBindings = Array.isArray(result) ? result : [result];
     const expected = {};
     for (const [index,b] of t.skillBindings.entries()) {
-      assert.equal(b.action, 'skill'+(index+1));
-      expected[index] = {skill:b.skillId,action:index+1,level:b.level,effectAfter:0};
+      const slot = region?.bindings?.[tid]?.[index]?.action ?? index + 1;
+      assert.equal(b.action, 'skill' + slot);
+      expected[index] = {skill:b.skillId,action:slot,level:b.level,effectAfter:b.sourceEffectAfter ?? 0};
+      if (t.actions[b.action]) assert.deepEqual(t.actions[b.action], ordinaryBodyAppearance(b.clips.body));
       t.actions[b.action] = ordinaryBodyAppearance(b.clips.body);
       t.skillResources.push(...Object.entries(b.clips).filter(([key])=>key!=='body')
         .flatMap(([,clip])=>clip.frames.map(descriptor)));
     }
+    if (region?.bindings) t.skillResources = images(t.skillResources);
     assert.deepEqual(source.info.skill, expected);
   }
   if (region?.shareBodies) t.shareBodies = true;

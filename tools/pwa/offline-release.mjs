@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {bundleJsonChunks} from './payload-records.mjs';
 import {finalizeOfflineRelease} from '../../frameworks/loom-realm/apps/pwa/scripts/finalize-offline-release.mjs';
 import {parseLaunch, shellFiles, indexPath, packPath, verifyIdentity} from '../../frameworks/loom-realm/apps/pwa/src/offline-format.mjs';
 import {MAX_CONTENT_ENTRIES, MAX_EXECUTABLE_MODULES, MAX_INSTALLATION_BYTES, MAX_OBJECT_BYTES} from '../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs';
@@ -105,9 +106,25 @@ export async function inspectStage(dir, options = {}) {
   return inspectInstallation({read, appId, basePath, ...options});
 }
 
-export async function readInstallation(dir) {
+export function installedBundleDigest(bundle) {
+  const hash = createHash('sha256');
+  let fileBytes = 0;
+  for (const chunk of bundleJsonChunks(bundle, true)) {
+    fileBytes += Buffer.byteLength(chunk);
+    hash.update(chunk);
+  }
+  return {sha256: hash.digest('hex'), fileBytes};
+}
+
+export async function readInstalledBundle(dir) {
   const {bundle} = await inspectStage(dir, {materialize: true});
-  return Buffer.from(JSON.stringify(bundle) + '\n');
+  return bundle;
+}
+
+// Older callers compare or serve exact v1 bytes. New audits consume records directly.
+export async function readInstallation(dir) {
+  const bundle = await readInstalledBundle(dir);
+  return Buffer.concat(Array.from(bundleJsonChunks(bundle, true), chunk => Buffer.from(chunk)));
 }
 
 export async function loadRelease({read, basePath, appId, expected = process.env.PWA_RELEASE_SEQUENCE, ...options}) {

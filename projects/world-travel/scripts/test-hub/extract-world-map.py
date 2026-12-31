@@ -40,7 +40,8 @@ def region(root):
     for node in numbered(required(root, "MapList")):
         spots.append(dict(id=node.name, type=required(node, "type").value,
                           position=required(node, "spot").value,
-                          mapNo=[n.value for n in numbered(required(node, "mapNo"))]))
+                          mapNo=[int(n.value) if isinstance(n.value, str) and n.value.isdecimal() else n.value
+                                 for n in numbered(required(node, "mapNo"))]))
     return dict(background=canvas(root, "BaseImg/0"), spots=spots)
 
 
@@ -76,6 +77,11 @@ def extract(parser, wz, out, region_ids):
         tower = dict(title=required(maps["WorldMap030"], "MapList/32/title").value,
                      link=required(maps["WorldMap030"], "MapLink/0/link/linkMap").value,
                      parent=required(maps["WorldMap031"], "info/parentMap").value)
+        if "WorldMap010" in maps:
+            for i, child in enumerate(("WorldMap011", "WorldMap012")):
+                if (required(maps["WorldMap010"], f"MapLink/{i}/link/linkMap").value != child
+                        or required(maps[child], "info/parentMap").value != "WorldMap010"):
+                    raise ValueError("Unexpected Victoria link " + child)
         helper = required(images["MapHelper.img"].parse(), "worldMap")
         icons = [canvas(helper, f"mapImage/{i}") for i in range(4)]
         markers = [dict(canvas(helper, f"curPos/{i}"), delayMs=required(helper, f"curPos/{i}/delay").value)

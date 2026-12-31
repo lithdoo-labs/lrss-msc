@@ -1,4 +1,4 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {readInstalledBundle, installedBundleDigest} from '../../../../tools/pwa/offline-release.mjs';
 /** Record final source, package, regression and actual keyboard evidence for the hub. */
 import assert from 'node:assert/strict';
 import {readFile,writeFile,stat} from 'node:fs/promises';
@@ -8,7 +8,7 @@ import {changedGameContentPaths,readHeadGameFile} from './git-content-paths.mjs'
 const sha=b=>createHash('sha256').update(b).digest('hex'),json=async p=>JSON.parse(await readFile(p,'utf8'));
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024}).trim();
 const installation=await json('.work/test-hub/installation.json'),cost=await json('.work/test-hub/costs.json'),pwa=await json('.work/test-hub/pwa/run.json');
-assert.equal(sha(await readInstallation('dist/staging/adventure-island')),installation.sha256);
+assert.equal(installedBundleDigest(await readInstalledBundle('dist/staging/adventure-island')).sha256,installation.sha256);
 for(const p of [cost,pwa]){assert.equal(p.sha256,installation.sha256);assert.equal(p.bundleId,installation.bundleId);}
 assert.equal(cost.maps.length,123);assert.equal(cost.pairs.length,7626);assert.deepEqual(cost.issues,[]);
 assert.equal(pwa.status,'passed');assert.equal(pwa.steps.length,7);assert.ok(pwa.steps.every(s=>s.status==='passed'));assert.deepEqual(pwa.errors,[]);

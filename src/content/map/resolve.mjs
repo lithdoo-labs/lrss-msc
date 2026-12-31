@@ -670,6 +670,10 @@ export function resolveMapSceneWithLayout(facts, layout, { portalLayers } = {}) 
     if (hidden) {
       const variant = portalImageVariant(row.image);
       const sources = variant === null ? null : hiddenPortalClipSources(pt, variant);
+      // CMS079 curseforest has all three clips in psh/2 and no ph/2.
+      if (mapId === '100040105' && row.pn === 'secret00' && pt === 11 && variant === '2') {
+        sources.portalContinue = ['psh', variant];
+      }
       const clips = {};
       const clipNames = ["portalStart", "portalContinue", "portalExit"];
       if (sources === null) {

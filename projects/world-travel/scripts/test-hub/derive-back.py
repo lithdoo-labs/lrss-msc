@@ -12,6 +12,9 @@ def derive_back(base, layout_path):
     derived frame group, its struct and the two piece PNGs are written below
     `base`; the lossless-reconstruction report is written to `layout_path`.
     """
+    return split_back(base, layout_path, ['910000000'])
+
+def split_back(base, layout_path, map_ids):
     base=Path(base)
     rows=[json.loads(l) for l in (base/'[group]map.BackFrame/map.back.grassySoil.jsonl').read_text(encoding='utf-8').splitlines()]
     original=next(r for r in rows if r['no']==2)
@@ -28,11 +31,18 @@ def derive_back(base, layout_path):
     frames.sort(key=lambda f:f['no'])
     (base/'[group]map.BackFrame/map.back.testHubGrassySoil.jsonl').write_text(''.join(json.dumps(r,ensure_ascii=False,separators=(',',':'))+'\n' for r in frames),encoding='utf-8')
     (base/'[struct]map.Back/map.back.testHubGrassySoil.json').write_text('{}\n',encoding='utf-8')
-    raw=[json.loads(l) for l in (base/'[group]map.Back/map.910000000.jsonl').read_text(encoding='utf-8').splitlines()]
-    derived=[]
-    for r in raw:
-        assert r['bS']=='grassySoil'
-        for no in ([200,201] if r['no']==2 else [r['no']]):derived.append({**r,'bS':'testHubGrassySoil','no':no})
+    by_map = {}
+    for mid in map_ids:
+        raw = (base/f'[group]map.Back/map.{mid}.jsonl').read_text(encoding='utf-8').splitlines()
+        derived = by_map[mid] = []
+        for line in raw:
+            row = json.loads(line)
+            if row.get('bS') == 'grassySoil' and row.get('no') == 2 and not row.get('ani'):
+                assert not row.get('type') and not row.get('f')
+                derived.extend({**row, 'bS':'testHubGrassySoil', 'no':no} for no in (200,201))
+            else:
+                derived.append({**row,'bS':'testHubGrassySoil'} if mid == '910000000' else row)
+    derived = by_map['910000000'] if map_ids == ['910000000'] else by_map
     report={'schemaVersion':1,'sourceResource':original['resource'],'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(),
         'sourceSize':list(image.size),'rgbaSha256':hashlib.sha256(image.tobytes()).hexdigest(),'losslessReconstruction':True,
         'pieces':pieces,'derivedBackRows':derived}

@@ -4,7 +4,7 @@ import {resolve, dirname, relative, isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {installedStage} from '../../projects/world-travel/scripts/m10/scope.mjs';
+import {verifyFieldKeys} from '../../projects/world-travel/scripts/m11/scope.mjs';
 import {loadRelease} from '../pwa/offline-release.mjs';
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -30,7 +30,9 @@ export async function verifyApk(file, product) {
   return {packageId: product.packageId, versionCode, certificateSha256: config.certificateSha256};
 }
 
-export async function assembleSite({output = resolve(root, 'dist/pages'), apkDirectory = resolve(root, 'dist/twa'), verify = verifyApk} = {}) {
+export async function assembleSite({output = resolve(root, 'dist/pages'), apkDirectory = resolve(root, 'dist/twa'),
+  verify = verifyApk, m11 = 0} = {}) {
+  assert.ok(m11 === 0 || m11 === 6, 'Pages requires a complete World Travel release');
   const dist = resolve(root, 'dist'), target = resolve(output), inside = relative(dist, target);
   assert.ok(inside && !inside.startsWith('..') && !isAbsolute(inside), 'Pages output must be below repository dist');
   for (let path = target; path !== dirname(root); path = dirname(path)) {
@@ -43,8 +45,12 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
     assert.ok((await lstat(source)).isFile() && !(await lstat(source)).isSymbolicLink(), 'Only regular release files are admitted');
     const bytes = await readFile(source); files.set(name, bytes); return bytes;
   };
+  let travelMaps;
   for (const product of config.products) {
-    const prefix = product.basePath.slice(1), staging = resolve(root, product.staging);
+    const prefix = product.basePath.slice(1);
+    const staging = product.id === 'world-travel' && m11
+      ? resolve(root, 'projects/world-travel/dist/m11/native-' + m11 + '/adventure-island')
+      : resolve(root, product.staging);
     for (const name of [...common, 'bootstrap.js']) await admit(prefix + name, resolve(staging, name));
     const manifest = JSON.parse(files.get(prefix + 'manifest.json'));
     for (const key of ['id', 'scope', 'start_url']) assert.equal(manifest[key], product.basePath, product.id + ':' + key);
@@ -58,7 +64,7 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
 
     if (product.id === 'world-travel') {
       const fields = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
-      assert.equal(installedStage(fields.map(e => e.key)), 4, 'Pages requires the complete 271-map World Travel release');
+      travelMaps = verifyFieldKeys(fields.map(e => e.key), m11).maps;
     }
     const apkPath = resolve(apkDirectory, product.id + '.apk');
     const apk = await verify(apkPath, product);
@@ -82,7 +88,8 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
   const travel = products.find(p => p.id === 'world-travel');
   assert.equal(source.steps.product.bundleId, travel.bundleId);
   for (const [key, value] of Object.entries(travel.distribution)) assert.equal(source.steps.product.installation[key], value, key);
-  assert.equal(source.steps.product.costs.maps, 271);
+  assert.equal(source.m11?.batch ?? 0, m11, 'World Travel report belongs to a different batch');
+  assert.equal(source.steps.product.costs.maps, travelMaps);
   assert.deepEqual(source.admission.differences, []);
   const sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
   const release = {formatVersion: 1, sourceRepository: config.sourceRepository, sourceSha, origin: config.origin,
@@ -95,5 +102,8 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
   return release;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const result = await assembleSite(); console.log(JSON.stringify({sourceSha: result.sourceSha, products: result.products, totalBytes: result.totalBytes}));
+  const args = process.argv.slice(2);
+  assert.ok(!args.length || (args.length === 2 && args[0] === '--m11' && args[1] === '6'), 'Expected [--m11 6]');
+  const result = await assembleSite({m11: args.length ? 6 : 0});
+  console.log(JSON.stringify({sourceSha: result.sourceSha, products: result.products, totalBytes: result.totalBytes}));
 }

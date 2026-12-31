@@ -7,7 +7,8 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import test from 'node:test';
 import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
-import {readInstallation, sealProduct} from '../../tools/pwa/offline-release.mjs';
+import {readInstalledBundle, sealProduct} from '../../tools/pwa/offline-release.mjs';
+import {bundleJsonChunks} from '../../tools/pwa/payload-records.mjs';
 import {createGameServer as worldServer} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 import {createGameServer as bossServer} from '../../projects/boss-battle/scripts/serve.mjs';
 import {writeInstallShell} from '../../projects/world-travel/scripts/pwa/install-shell.mjs';
@@ -55,11 +56,11 @@ async function variants(product, root) {
   const read = async (dir, name) => JSON.parse(await readFile(join(dir, name)));
   const {offlineRelease: {release, appId, generation}, bundleId} = await read(initial, 'installation-launch.json');
   const serve = dir => (world ? worldServer : bossServer)(dir).listeners('request')[0];
-  const {bundleId: original, ...payload} = JSON.parse(await readInstallation(initial));
+  const {bundleId: original, ...payload} = await readInstalledBundle(initial);
   const hashes = async dir => new Set((await read(dir, 'installation-index.json')).packs.map(pack => pack.hash));
   assert.equal(original, bundleId);
   const bundlePath = join(root, id + '.json');
-  await writeFile(bundlePath, JSON.stringify(payload));
+  await writeFile(bundlePath, bundleJsonChunks(payload));
   // Match production: every release is built into a fresh directory. Never reseal an already published sequence.
   async function publish(name, offset, updatedShell = false) {
     const build = await buildPwaBundle({appId, basePath, bundlePath, outputDir: join(root, id + '-' + name)});
@@ -80,7 +81,7 @@ async function variants(product, root) {
   const entry = payload.executables[0];
   entry.source += '\n// Upgrade qualification\n';
   entry.contentVersion = 'sha256:' + createHash('sha256').update(entry.source).digest('hex');
-  await writeFile(bundlePath, JSON.stringify(payload));
+  await writeFile(bundlePath, bundleJsonChunks(payload));
   const next = await publish('next', 2);
   const originalPacks = await hashes(initial);
   const changed = [...await hashes(next)].filter(h => !originalPacks.has(h));

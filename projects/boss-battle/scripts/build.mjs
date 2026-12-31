@@ -128,7 +128,8 @@ async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives
   const report = {mapIds, maps, skillCache, skillAudit, initialAvatar, skillLevels, playerSkills: Object.keys(skillLevels).length, mapMonsters: maps.reduce((n, m) => n + m.bosses.length, 0),
     npcCount: maps.reduce((n, map) => n + map.npcs, 0),
     sourceSha256: field.sourceSha256, source: {archives, route: source.route, payloadSha256: source.steps.product.payloadSha256,
-      freeMarket: source.steps.product.freeMarket, viewStamp: source.steps['source-view'].stamp},
+      freeMarket: source.steps.product.freeMarket, bossSource: source.steps.product.bossSource,
+      viewStamp: source.steps['source-view'].stamp},
     runtimeInputs: [...inputs].sort(), ...budget, installationSize: size, product, release, distribution};
   await writeFile(resolve(dist, 'build-report.json'), JSON.stringify(report, null, 2));
   return {mapIds: report.mapIds, npcCount: report.npcCount, ...budget, installationSize: size, outputDir};

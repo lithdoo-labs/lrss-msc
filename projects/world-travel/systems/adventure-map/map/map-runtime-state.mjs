@@ -9,7 +9,7 @@ import { createSkillRandom, validateSkillRandom } from "../combat/mob/mob-skill-
 import { MobContractError, contains, freezeDeep, id, list, number, oneOf, record, requireMob, uniqueBy } from "../combat/mob/mob-contract.mjs";
 import { groundPosition, mapLookups, mobSpeed, resolveMobMedium, validateMapSimulationPlan, assertSnapshotPlanCompatibility } from "./map-simulation-plan.mjs";
 import { createAttackRandom, restoreAttackRandom } from "../combat/player/player-attack-random.mjs";
-import { createMobAiState, validateMobTargetContext, validateMobCombatState, combatMobFacing,
+import { mobActionTiming, createMobAiState, validateMobTargetContext, validateMobCombatState, combatMobFacing,
   leaveMobOrdinaryOccupancy, finishMobSkill, disengageMobCombat } from '../combat/mob/mob-combat-state.mjs';
 
 export { actionDuration as mobActionDuration } from "../../../../../src/simulation/execution/action-state.mjs";
@@ -297,6 +297,7 @@ export function prepareMapRuntimeDeparture(runtime) {
     delete mob.combat.freezeMs;
     finishMobSkill(plan,mob);
     if (mob.skill?.mist) delete mob.skill.mist;
+    if (mob.skill?.buffs) delete mob.skill.buffs;
     if (mob.summon) mob.summon.bornMs=null;
     if (mob.ordinaryAttack || mob.projectile) leaveMobOrdinaryOccupancy(plan, mob, { cancelled: true });
     if (mob.ai.target && mob.ai.aggroRemainingMs === 0) disengageMobCombat(plan, mob);
@@ -371,13 +372,7 @@ export function mobPosition(plan, mob) {
 export function mobActionFrame(plan, mob) {
   if (mob.combat.life === "retired") return null;
   const action = mapLookups(plan).templates.get(mob.templateId).actions[mob.action];
-  if (action.playback.mode === "freeze-first") return { frameIndex: 0, elapsedMs: 0 };
-  let phase = action.playback.mode === "once" ? mob.actionElapsedMs : mob.actionElapsedMs % mobActionDuration(action);
-  requireMob(phase >= 0 && phase < mobActionDuration(action), "action frame outside duration");
-  for (let i = 0; i < action.frames.length; i++) {
-    if (phase < action.frames[i].durationMs) return { frameIndex: i, elapsedMs: mob.actionElapsedMs };
-    phase -= action.frames[i].durationMs;
-  }
+  return mobActionTiming(action, mob.actionElapsedMs);
 }
 
 /** Source alpha is sampled at the business frame age, never a renderer clock. */

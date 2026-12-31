@@ -153,6 +153,7 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
     if (c.recoil?.kind) c.recoil = null;
     if(mob.skill)mob.skill.cast=null;
     if (mob.skill?.selfBuffMs) mob.skill.selfBuffMs=0;
+    if (mob.skill?.buffs) delete mob.skill.buffs;
     if (mob.skill?.immunityMs) mob.skill.immunityMs=0;
     if (mob.skill?.mist) delete mob.skill.mist;
     c.life = 'dying'; c.pose = 'die'; c.reactionRemainingMs = 0; c.reactionFacing = terminalFacing;
@@ -219,7 +220,23 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     const hasImmunityClock = bindings.some(isImmunity) && Object.hasOwn(mob.skill,'immunityMs');
     record(mob.skill,['cooldownMs','nextSerial','ordinaryFirst','cast',...(hasImmunityClock ? ['immunityMs'] : []),
       ...(hasSelfBuff && Object.hasOwn(mob.skill,'selfBuffMs') ? ['selfBuffMs'] : [])],
-      [...(bindings.length>1 ? ['cursor','extraCooldowns',...(bindings.some(isImmunity) ? ['immunityIndex','immunitySerial'] : [])] : []), ...(bindings.some(b=>b.family==='mist') && !snapshot ? ['mist'] : [])]);
+      [...(bindings.length>1 ? ['cursor','extraCooldowns',...(bindings.some(isImmunity) ? ['immunityIndex','immunitySerial'] : [])] : []), ...(bindings.some(b=>b.family==='mist') && !snapshot ? ['mist'] : []),
+        ...(!snapshot && bindings.length>1 && bindings.some(b=>['areaBuff','selfBuff'].includes(b.family)) ? ['buffs'] : [])]);
+    if (mob.skill.buffs) {
+      const seen=new Set();
+      requireMob(Array.isArray(mob.skill.buffs) && c.life==='alive','invalid buff owner');
+      for (const buff of mob.skill.buffs) {
+        record(buff,['index','serial','remainingMs','targets']);
+        number(buff.index,0,bindings.length-1,true);
+        const b=bindings[buff.index];
+        requireMob(!seen.has(buff.index) && ['areaBuff','selfBuff'].includes(b.family),'invalid buff slot');
+        seen.add(buff.index);
+        number(buff.serial,1,mob.skill.nextSerial-1,true);
+        tickValue(buff.remainingMs,b.durationMs);
+        requireMob(Array.isArray(buff.targets) && buff.targets.length<=128 &&
+          new Set(buff.targets).size===buff.targets.length && buff.targets.every(id=>typeof id==='string'),'invalid buff targets');
+      }
+    }
     requireMob((mob.skill.cursor!==undefined)===(mob.skill.extraCooldowns!==undefined),'incomplete skill rotation');
     if (mob.skill.immunityIndex!==undefined) {
       number(mob.skill.immunityIndex,0,bindings.length-1,true);
@@ -346,10 +363,23 @@ export function mobOrdinaryGeometryReaches(definition, source, facing, playerWor
   const dy = y - Math.max(playerWorldRect.top, Math.min(playerWorldRect.bottom, y));
   return dx * dx + dy * dy < g.radius * g.radius;
 }
+// Contact geometry and rendering must sample the same frame. A frozen WZ
+// action has no frame delays, so it never enters the timed playback loop.
+export function mobActionTiming(action, elapsedMs) {
+  if (action.playback.mode === 'freeze-first') return {frameIndex:0, elapsedMs:0};
+  const total = duration(action);
+  let phase = action.playback.mode === 'once' ? elapsedMs : elapsedMs % total;
+  requireMob(phase >= 0 && phase < total, 'action frame outside duration');
+  for (const [frameIndex, frame] of action.frames.entries()) {
+    if (phase < frame.durationMs) return {frameIndex, elapsedMs};
+    phase -= frame.durationMs;
+  }
+  throw new RangeError('Unresolved mob action frame');
+}
+
 function contactReach(template, placement, mob, source, playerWorldRect) {
   if (!template.contact.eligible || playerWorldRect === null) return false;
-  const action = template.actions[mob.action]; let phase = action.playback.mode === 'freeze-first' ? 0 : mob.actionElapsedMs % duration(action), index = 0;
-  while (phase >= action.frames[index].durationMs) phase -= action.frames[index++].durationMs;
+  const {frameIndex:index} = mobActionTiming(template.actions[mob.action], mob.actionElapsedMs);
   const frame = template.contact.actions[mob.action][index], facing = combatMobFacing(template, placement, mob);
   return frame.contactRects.some(({ index: ignored, ...r }) => contactRectsIntersect(playerWorldRect, contactWorldRect(r, facing, source)))
     || contactRectsIntersect(playerWorldRect, shrinkMobContactRect(contactWorldRect(frame.mainRect, facing, source)));

@@ -84,8 +84,23 @@ function advanceOrdinaryAttacks(runtime,input) {
             }
           }
         }
-        // CMS079 100/1 is visual only. Never route it to player hits or immunity.
-        else if (binding.family==='selfBuff') mob.skill.selfBuffMs=binding.sourceFields.time*1000;
+        // Follow the existing visual-only buff policy. Shared animation slots
+        // still have separate targets, cooldowns, icons and expiry times.
+        else if (binding.family==='selfBuff' && template.skillBindings.length===1)
+          mob.skill.selfBuffMs=binding.sourceFields.time*1000;
+        else if (binding.family==='selfBuff' || binding.family==='areaBuff') {
+          const targets = binding.family==='selfBuff' ? [mob] : mobs.filter(other=>{
+            if (other.combat.life!=='alive') return false;
+            const {worldX,worldY}=combatMobPosition(plan,other);
+            const {lt,rb}=binding.sourceFields;
+            const dx=worldX-source.worldX,dy=worldY-source.worldY;
+            return dx>=lt[0] && dx<=rb[0] && dy>=lt[1] && dy<=rb[1];
+          });
+          const next = (mob.skill.buffs ?? []).filter(b=>b.index!==cast.bindingIndex);
+          next.push({index:cast.bindingIndex,serial:cast.serial,remainingMs:binding.durationMs,
+            targets:targets.map(other=>other.instanceId)});
+          mob.skill.buffs=next;
+        }
         else if (binding.family==='summon') spawnSkillMobs(runtime,mob,binding);
         else if (binding.family==='mist') {
           if (rollSkillProbability(runtime,binding.probabilityPercent)) mob.skill.mist=createMist(runtime,binding,cast.bindingIndex ?? 0,cast,source);

@@ -39,7 +39,7 @@ def export_life(root, wz_dir, dest, maps, corridor, *, towns=(), prairie=(), fac
         west_ids = set()
         west_count = 0
         for mid in corridor:
-            life = maps[f"Map/Map2/{mid}.img"].parse().get("life")
+            life = maps[f"Map/Map{str(mid)[0]}/{mid}.img"].parse().get("life")
             mobs, people = [], []
             for i, (source, row) in enumerate(zip(life.children() if life else [], rows(life))):
                 if row["type"] == "m":

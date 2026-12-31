@@ -53,20 +53,26 @@ def attacks(root, tid, dest):
 
 
 def export_body(root, tid, dest, info, names):
+    artwork = str(info.get("link", tid))
     actions = [n.name for n in root.children() if n.name != "info"]
     frames = []
     for action in actions:
         for f in root.get(action).children():
             if not f.name.isdecimal():
                 continue
-            row = canvas(f, dest, "Mob", f"mob/{tid}/{action}/{f.name}")
+            row = canvas(f, dest, "Mob", f"mob/{artwork}/{action}/{f.name}")
             p = row["properties"]
+            if tid in ("0210100", "1210103") and isinstance(p.get("delay"), str):
+                require(p["delay"].isdecimal(), row["resource"])
+                p["delay"] = int(p["delay"])
             rect = "lt" in p and "rb" in p
             require(rect or action in ("die1", "regen"), row["resource"])
             frames.append(dict(action=action, **row, bodyRectStatus="source" if rect else "source-absent"))
     mob.write_rows(dest / "[group]mob.ActionFrame" / f"mob.{tid}.jsonl", frames)
     mob.write_json(dest / "[struct]mob.Mob" / f"mob.{tid}.json",
-                   dict(mobId=tid, name=names.get(tid + "/name").value, artworkId=tid, linkChain=[tid],
+                   dict(mobId=tid, name=names.get(str(int(tid)) + "/name").value,
+                        artworkId=str(info.get("link", tid)),
+                        linkChain=[tid, str(info["link"])] if "link" in info else [tid],
                         info=info, actions=actions, missingGameplayBodyRects=0,
                         gameplayBodyRectStatus="source-complete"))
     return actions

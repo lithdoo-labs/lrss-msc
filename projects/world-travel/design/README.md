@@ -1,3 +1,5 @@
+**M11 金银岛扩展**　以原版 LoomRealm 的 271 图安装包为基线，六批共新增 234 图。505 图使用项目侧资源归组与分块清单，保留原安装上限。详见[实施与验收记录](roadmap/M11-DELIVERY-STATUS.md)、[分阶段计划](roadmap/M11-DESIGN-AND-DELIVERY.md#stages)和[性能标准](roadmap/M11-PERFORMANCE-PLAN.md)。
+
 > **2026-12-16 M10.3 本地候选。** 使用 `--m10 3` 构建 247 图。见[露台、工厂与 R31 验证](roadmap/M10-FACTORY-IMPLEMENTATION.md)。
 
 > **2026-12-16 M10.2 本地候选。** 使用 `--m10 2` 构建 222 图。见[草原、隐藏的塔和召唤系统验证](roadmap/M10-PRAIRIE-IMPLEMENTATION.md)。

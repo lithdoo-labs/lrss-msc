@@ -28,9 +28,19 @@ test("only the reviewed tower geometry can use compacted wall chains", () => {
     id:i + 1, layer:4, platform:0, x1:265, x2:265, y1:i, y2:i+1,
     prev:i, next:i===797 ? 0 : i+2,
   }));
-  assert.throws(() => buildFootholdCollisionPlan(rows), /exceeds cap/);
-  assert.throws(() => buildFootholdCollisionPlan(rows, "221022300"), /exceeds cap/);
+  assert.equal(buildFootholdCollisionPlan(rows).segments.length, rows.length);
+  assert.equal(buildFootholdCollisionPlan(rows, "221022300").segments.length, rows.length);
   assert.throws(() => buildFootholdCollisionPlan(rows, "221022200"), /Unreviewed toy tower/);
+});
+
+test("full terrain admits 2048 segments in both build and movement validation", () => {
+  const rows = Array.from({length: 2049}, (_, i) => ({
+    id: i + 1, layer: 0, platform: 0, x1: i, x2: i + 1, y1: 0, y2: 0, prev: 0, next: 0,
+  }));
+  const plan = buildFootholdCollisionPlan(rows.slice(0, 2048));
+  assert.equal(validateFootholdCollisionPlan(plan).segments.length, 2048);
+  assert.throws(() => buildFootholdCollisionPlan(rows), /exceeds cap/);
+  assert.throws(() => validateFootholdCollisionPlan({...plan, segments: rows}), /exceeds segment cap/);
 });
 
 test("vertical footholds never become one-pixel-wide ground", () => {

@@ -1,8 +1,10 @@
+import { victoriaEffects } from './victoria-skill.mjs';
 import { deepEffects } from './deep-skill.mjs';
 import { factoryEffects } from './factory-skill.mjs';
 import { prairieEffects } from './prairie-skill.mjs';
 // Generated from verified M8.6 bindings by scripts/m86/render-permissions.mjs.
 const skillImages = new Map([
+  ...victoriaEffects,
   ...deepEffects,
   ...factoryEffects,
   ...prairieEffects,

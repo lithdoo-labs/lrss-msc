@@ -1,0 +1,2141 @@
+{
+  "stages": [
+    {
+      "stage": 1,
+      "maps": 282,
+      "pairs": 39903,
+      "bundleId": "loomrealm-pwa-v2-470c7836d34e93b504293718ca4e1903de9b88cd53b6425df29b6d8b1d0a0eff",
+      "sha256": "1ccfec6cd4b29022d97c23549f217a3bf488c3aacfcd16c1982aec06a6c759bf",
+      "indexSha256": "a9809fef038131a2f4c8e0f8f522a47c239f187fd3547d81da29690c70e3692d",
+      "workerSha256": "3df772f03ced66cfae71b17bd63bd5d9d128901ab579dd2cad2019ade13703c3",
+      "fileBytes": 492489302,
+      "contentCount": 13896,
+      "packCount": 126,
+      "packBytes": 368051628,
+      "conservativeInstallationBytes": 368051990,
+      "spots": {
+        "WorldMap020": 38,
+        "WorldMap030": 72,
+        "WorldMap031": 12,
+        "WorldMap040": 22,
+        "WorldMap010": 3
+      },
+      "matched": 248,
+      "navigationPairs": 7118,
+      "points": 147,
+      "placements": {
+        "npc": 76,
+        "mobs": 0,
+        "reactors": 0,
+        "cross": 22,
+        "same": 25,
+        "automatic": 0
+      },
+      "doorsChecked": 47,
+      "disabled": 0,
+      "single": 255,
+      "handoff": 293,
+      "desktop": [
+        [
+          "100000000",
+          1915
+        ],
+        [
+          "222000000",
+          1791
+        ],
+        [
+          "100000000",
+          1428
+        ],
+        [
+          "100000100",
+          1462
+        ],
+        [
+          "100000200",
+          1323
+        ],
+        [
+          "200000000",
+          1664
+        ],
+        [
+          "222000000",
+          1400
+        ],
+        [
+          "100000000",
+          1356
+        ]
+      ],
+      "android": {
+        "installMs": 27626,
+        "reloadMs": 10388,
+        "runs": [
+          {
+            "scenario": "pilot",
+            "attempt": 1,
+            "sourceSha256": "dabf298c0672ccc936b3785a46156df7d1f242b676550c69f42246e031a25298",
+            "startupMs": 9864,
+            "trips": 2,
+            "failure": "TypeError: Cannot convert undefined or null to object"
+          },
+          {
+            "scenario": "pilot",
+            "attempt": 2,
+            "sourceSha256": "eed6cbee8ed24c04fdcc66b9ac153f88e5b72438da96c9504247203dba5f7e77",
+            "startupMs": 7807,
+            "trips": 8,
+            "route": [
+              "100000000",
+              "222000000",
+              "100000000",
+              "100000100",
+              "100000200",
+              "200000000",
+              "222000000",
+              "100000000"
+            ],
+            "walkedPortals": 0,
+            "loadsMs": {
+              "n": 8,
+              "p50": 3234,
+              "p95": 5104,
+              "p99": 5104,
+              "max": 5104
+            },
+            "audio": [
+              "playing"
+            ],
+            "windows": {
+              "henesys": {
+                "count": 1,
+                "page": {
+                  "intervals": 585,
+                  "over40": 0,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.7,
+                    "worst": 16.7
+                  },
+                  "p99": {
+                    "median": 16.8,
+                    "worst": 16.8
+                  },
+                  "max": {
+                    "median": 33.3,
+                    "worst": 33.3
+                  }
+                },
+                "surface": {
+                  "intervals": 472,
+                  "over40": 17,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.66,
+                    "worst": 16.66
+                  },
+                  "p95": {
+                    "median": 33.4,
+                    "worst": 33.4
+                  },
+                  "p99": {
+                    "median": 66.81,
+                    "worst": 66.81
+                  },
+                  "max": {
+                    "median": 99.94,
+                    "worst": 99.94
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 0,
+                    "unknown": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stage": 2,
+      "maps": 319,
+      "pairs": 51040,
+      "bundleId": "loomrealm-pwa-v2-eced27df8c6eb4df9012ac541e6a6fba9380374ad9331dfc3e4526d8942c86c3",
+      "sha256": "77c99857a3a262325080f4630030d245f47fdd060d31e3780c7de636c2fd9fd0",
+      "indexSha256": "253edb7bea5bdf709de445c0352d58c76e0517a473f88a0f878e7cd5710256a3",
+      "workerSha256": "dd5335f73dc51d31e58690351e61238ba0c78cf67dced0f766d34713835180a5",
+      "fileBytes": 594811403,
+      "contentCount": 15285,
+      "packCount": 145,
+      "packBytes": 444706119,
+      "conservativeInstallationBytes": 444706481,
+      "spots": {
+        "WorldMap020": 38,
+        "WorldMap030": 72,
+        "WorldMap031": 12,
+        "WorldMap040": 22,
+        "WorldMap010": 40
+      },
+      "matched": 285,
+      "navigationPairs": 8672,
+      "points": 184,
+      "placements": {
+        "npc": 243,
+        "mobs": 1662,
+        "reactors": 38,
+        "cross": 98,
+        "same": 95,
+        "automatic": 0
+      },
+      "doorsChecked": 193,
+      "disabled": 0,
+      "single": 255,
+      "handoff": 293,
+      "desktop": [
+        [
+          "100000000",
+          1812
+        ],
+        [
+          "222000000",
+          1821
+        ],
+        [
+          "100000000",
+          1413
+        ],
+        [
+          "100000100",
+          1430
+        ],
+        [
+          "100000200",
+          1349
+        ],
+        [
+          "200000000",
+          1693
+        ],
+        [
+          "222000000",
+          1420
+        ],
+        [
+          "100000000",
+          1358
+        ]
+      ],
+      "android": {
+        "installMs": 32547,
+        "reloadMs": 10970,
+        "runs": [
+          {
+            "scenario": "towns",
+            "attempt": 1,
+            "sourceSha256": "1ae6e1cf72ddafc6c59e4a653e3afe800b96af0636d7edc3e6b58029cedaf35e",
+            "startupMs": 9892,
+            "trips": 11,
+            "route": [
+              "101000000",
+              "101020000",
+              "102000000",
+              "103000000",
+              "104020000",
+              "104000000",
+              "104020000",
+              "104040000",
+              "100000000",
+              "100010000",
+              "101000000"
+            ],
+            "walkedPortals": 0,
+            "loadsMs": {
+              "n": 11,
+              "p50": 3620,
+              "p95": 5340,
+              "p99": 5340,
+              "max": 5340
+            },
+            "audio": [
+              "playing"
+            ],
+            "windows": {
+              "towns-101000000": {
+                "count": 1,
+                "page": {
+                  "intervals": 897,
+                  "over40": 0,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.7,
+                    "worst": 16.7
+                  },
+                  "p99": {
+                    "median": 33.3,
+                    "worst": 33.3
+                  },
+                  "max": {
+                    "median": 33.4,
+                    "worst": 33.4
+                  }
+                },
+                "surface": {
+                  "intervals": 617,
+                  "over40": 74,
+                  "over100": 3,
+                  "p50": {
+                    "median": 16.66,
+                    "worst": 16.66
+                  },
+                  "p95": {
+                    "median": 50,
+                    "worst": 50
+                  },
+                  "p99": {
+                    "median": 83.39,
+                    "worst": 83.39
+                  },
+                  "max": {
+                    "median": 133.17,
+                    "worst": 133.17
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 3,
+                    "unknown": 0
+                  }
+                }
+              },
+              "towns-101020000": {
+                "count": 1,
+                "page": {
+                  "intervals": 909,
+                  "over40": 0,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.7,
+                    "worst": 16.7
+                  },
+                  "p99": {
+                    "median": 16.8,
+                    "worst": 16.8
+                  },
+                  "max": {
+                    "median": 16.9,
+                    "worst": 16.9
+                  }
+                },
+                "surface": {
+                  "intervals": 770,
+                  "over40": 5,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.65,
+                    "worst": 16.65
+                  },
+                  "p95": {
+                    "median": 33.33,
+                    "worst": 33.33
+                  },
+                  "p99": {
+                    "median": 33.5,
+                    "worst": 33.5
+                  },
+                  "max": {
+                    "median": 50.18,
+                    "worst": 50.18
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 0,
+                    "unknown": 0
+                  }
+                }
+              },
+              "towns-104000000": {
+                "count": 1,
+                "page": {
+                  "intervals": 905,
+                  "over40": 0,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.7,
+                    "worst": 16.7
+                  },
+                  "p99": {
+                    "median": 16.8,
+                    "worst": 16.8
+                  },
+                  "max": {
+                    "median": 17.3,
+                    "worst": 17.3
+                  }
+                },
+                "surface": {
+                  "intervals": 613,
+                  "over40": 67,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.66,
+                    "worst": 16.66
+                  },
+                  "p95": {
+                    "median": 66.55,
+                    "worst": 66.55
+                  },
+                  "p99": {
+                    "median": 83.2,
+                    "worst": 83.2
+                  },
+                  "max": {
+                    "median": 99.9,
+                    "worst": 99.9
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 0,
+                    "unknown": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stage": 3,
+      "maps": 412,
+      "pairs": 85078,
+      "bundleId": "loomrealm-pwa-v2-a382c476c8eb8aa53d4daf9c94843ff6dd36807737e89bb45a68ed05be9e7319",
+      "sha256": "93efb59e25675eb0ec4ce24d500eb4cf138831cf5662470f73229ac176df334e",
+      "indexSha256": "c6ed396adf86a64cf1cfe37a692d810a13754d12c7e72d791bdd71c232bee242",
+      "workerSha256": "88163ce06d498c386bcc214a30142f641168c631a9fc2533f98b22f3408e22be",
+      "fileBytes": 669038821,
+      "contentCount": 17093,
+      "packCount": 158,
+      "packBytes": 500157365,
+      "conservativeInstallationBytes": 500157727,
+      "spots": {
+        "WorldMap020": 38,
+        "WorldMap030": 72,
+        "WorldMap031": 12,
+        "WorldMap040": 22,
+        "WorldMap010": 66
+      },
+      "matched": 349,
+      "navigationPairs": 11402,
+      "points": 210,
+      "placements": {
+        "npc": 345,
+        "mobs": 4412,
+        "reactors": 60,
+        "cross": 350,
+        "same": 152,
+        "automatic": 29
+      },
+      "doorsChecked": 502,
+      "disabled": 0,
+      "single": 255,
+      "handoff": 293,
+      "desktop": [
+        [
+          "104040002",
+          1532
+        ],
+        [
+          "222000000",
+          1983
+        ],
+        [
+          "104040001",
+          1256
+        ],
+        [
+          "101010103",
+          1169
+        ],
+        [
+          "101030109",
+          1336
+        ],
+        [
+          "103030200",
+          1359
+        ],
+        [
+          "104040002",
+          1321
+        ]
+      ],
+      "android": {
+        "installMs": 35969,
+        "reloadMs": 10884,
+        "runs": [
+          {
+            "scenario": "training",
+            "attempt": 1,
+            "sourceSha256": "62c06aad1ba15256379711d9b3045fda5f31fdad7e6da30c570452f5ce5fdec4",
+            "startupMs": 8402,
+            "trips": 6,
+            "route": [
+              "104040002",
+              "104040001",
+              "101010103",
+              "101030109",
+              "103030200",
+              "104040002"
+            ],
+            "walkedPortals": 0,
+            "loadsMs": {
+              "n": 6,
+              "p50": 2354,
+              "p95": 3348,
+              "p99": 3348,
+              "max": 3348
+            },
+            "audio": [
+              "playing"
+            ],
+            "windows": {
+              "training-104040002": {
+                "count": 1,
+                "page": {
+                  "intervals": 856,
+                  "over40": 9,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.9,
+                    "worst": 16.9
+                  },
+                  "p99": {
+                    "median": 49.9,
+                    "worst": 49.9
+                  },
+                  "max": {
+                    "median": 83.3,
+                    "worst": 83.3
+                  }
+                },
+                "surface": {
+                  "intervals": 777,
+                  "over40": 21,
+                  "over100": 1,
+                  "p50": {
+                    "median": 16.65,
+                    "worst": 16.65
+                  },
+                  "p95": {
+                    "median": 33.35,
+                    "worst": 33.35
+                  },
+                  "p99": {
+                    "median": 49.99,
+                    "worst": 49.99
+                  },
+                  "max": {
+                    "median": 116.66,
+                    "worst": 116.66
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 1,
+                    "unknown": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stage": 4,
+      "maps": 443,
+      "pairs": 98346,
+      "bundleId": "loomrealm-pwa-v2-b9fb70bf89b9a158c11e323abcd7b61b3a32f8ce6ec4ea35fa18ebf2ffd2c71b",
+      "sha256": "aa812af2adf1706c8c699c4f76370c155bb75010bc0941fbb697188a9d37144d",
+      "indexSha256": "0b4552251327a1c51d95b77f218d13d5fcfb2c52c1966da4a451ceafeda16266",
+      "workerSha256": "56d862b106de4bb437942231778321644b722047aa95b11598640f59a09efdec",
+      "fileBytes": 694468015,
+      "contentCount": 17514,
+      "packCount": 164,
+      "packBytes": 519178108,
+      "conservativeInstallationBytes": 519178470,
+      "spots": {
+        "WorldMap020": 38,
+        "WorldMap030": 72,
+        "WorldMap031": 12,
+        "WorldMap040": 22,
+        "WorldMap010": 82
+      },
+      "matched": 365,
+      "navigationPairs": 13754,
+      "points": 226,
+      "placements": {
+        "npc": 352,
+        "mobs": 5464,
+        "reactors": 130,
+        "cross": 412,
+        "same": 152,
+        "automatic": 30
+      },
+      "doorsChecked": 564,
+      "disabled": 0,
+      "single": 255,
+      "handoff": 293,
+      "desktop": [
+        [
+          "107000000",
+          1621
+        ],
+        [
+          "222000000",
+          2248
+        ],
+        [
+          "107000200",
+          1422
+        ],
+        [
+          "106010100",
+          1626
+        ],
+        [
+          "107000000",
+          1403
+        ]
+      ],
+      "android": {
+        "installMs": 36294,
+        "reloadMs": 10762,
+        "runs": [
+          {
+            "scenario": "swamp",
+            "attempt": 1,
+            "sourceSha256": "f1afb9c5bb20cfcb645f433c14bd150f09c1bf961b0808c7c5dbe7f0841fc53a",
+            "startupMs": 8140,
+            "trips": 7,
+            "route": [
+              "107000000",
+              "107000100",
+              "107000200",
+              "107000300",
+              "107000400",
+              "106010100",
+              "107000000"
+            ],
+            "walkedPortals": 0,
+            "loadsMs": {
+              "n": 7,
+              "p50": 2411,
+              "p95": 3074,
+              "p99": 3074,
+              "max": 3074
+            },
+            "audio": [
+              "playing"
+            ],
+            "windows": {
+              "swamp-107000000": {
+                "count": 1,
+                "page": {
+                  "intervals": 896,
+                  "over40": 0,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.7,
+                    "worst": 16.7
+                  },
+                  "p99": {
+                    "median": 33.3,
+                    "worst": 33.3
+                  },
+                  "max": {
+                    "median": 33.4,
+                    "worst": 33.4
+                  }
+                },
+                "surface": {
+                  "intervals": 754,
+                  "over40": 16,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.65,
+                    "worst": 16.65
+                  },
+                  "p95": {
+                    "median": 33.33,
+                    "worst": 33.33
+                  },
+                  "p99": {
+                    "median": 49.96,
+                    "worst": 49.96
+                  },
+                  "max": {
+                    "median": 99.88,
+                    "worst": 99.88
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 0,
+                    "unknown": 0
+                  }
+                }
+              },
+              "swamp-107000200": {
+                "count": 1,
+                "page": {
+                  "intervals": 898,
+                  "over40": 2,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.7,
+                    "worst": 16.7
+                  },
+                  "p99": {
+                    "median": 33.3,
+                    "worst": 33.3
+                  },
+                  "max": {
+                    "median": 66.6,
+                    "worst": 66.6
+                  }
+                },
+                "surface": {
+                  "intervals": 732,
+                  "over40": 22,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.66,
+                    "worst": 16.66
+                  },
+                  "p95": {
+                    "median": 33.35,
+                    "worst": 33.35
+                  },
+                  "p99": {
+                    "median": 49.98,
+                    "worst": 49.98
+                  },
+                  "max": {
+                    "median": 99.91,
+                    "worst": 99.91
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 0,
+                    "unknown": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stage": 5,
+      "maps": 485,
+      "pairs": 117855,
+      "bundleId": "loomrealm-pwa-v2-d38009d974aa33684c88019f995397754b5a012ef113837913918586b825dbe6",
+      "sha256": "8e303090ca1d4be859e58c95b73be3772893e85f179726a0641856c274f6d922",
+      "indexSha256": "9109c596cc66587dd164c9f5b6ea56cf82a0d2137d66ad59a175e9ec086f69eb",
+      "workerSha256": "56d862b106de4bb437942231778321644b722047aa95b11598640f59a09efdec",
+      "fileBytes": 669311184,
+      "contentCount": 17746,
+      "packCount": 159,
+      "packBytes": 500292484,
+      "conservativeInstallationBytes": 500292846,
+      "spots": {
+        "WorldMap020": 38,
+        "WorldMap030": 72,
+        "WorldMap031": 12,
+        "WorldMap040": 22,
+        "WorldMap010": 83,
+        "WorldMap012": 39
+      },
+      "matched": 407,
+      "navigationPairs": 15400,
+      "points": 266,
+      "placements": {
+        "npc": 398,
+        "mobs": 6974,
+        "reactors": 130,
+        "cross": 514,
+        "same": 156,
+        "automatic": 40
+      },
+      "doorsChecked": 658,
+      "disabled": 12,
+      "single": 269,
+      "handoff": 307,
+      "desktop": [
+        [
+          "105040305",
+          1712
+        ],
+        [
+          "230040200",
+          1616
+        ],
+        [
+          "105040305",
+          1327
+        ],
+        [
+          "105050200",
+          1527
+        ],
+        [
+          "105090000",
+          1688
+        ],
+        [
+          "105090900",
+          1326
+        ],
+        [
+          "105040302",
+          1408
+        ],
+        [
+          "105040305",
+          1389
+        ]
+      ],
+      "android": {
+        "installMs": 35585,
+        "reloadMs": 10741,
+        "runs": []
+      }
+    },
+    {
+      "stage": 6,
+      "maps": 505,
+      "pairs": 127765,
+      "bundleId": "loomrealm-pwa-v2-b101be8ea78a954ad3b43d4a463f71df9f3dbb2e9a223d5cc5ac27f5154a3891",
+      "sha256": "fa32e295812e81ed72125cb0b7d6f08c0e0612f39d94cd5f5624838ff0f3db97",
+      "indexSha256": "56aac045e140aa09ceaf16c24b63587a9a5370eb67ced77d172863d6b8278c16",
+      "workerSha256": "56d862b106de4bb437942231778321644b722047aa95b11598640f59a09efdec",
+      "fileBytes": 713526807,
+      "contentCount": 18485,
+      "packCount": 166,
+      "packBytes": 533365750,
+      "conservativeInstallationBytes": 533366112,
+      "spots": {
+        "WorldMap020": 38,
+        "WorldMap030": 72,
+        "WorldMap031": 12,
+        "WorldMap040": 22,
+        "WorldMap010": 91,
+        "WorldMap011": 10,
+        "WorldMap012": 39
+      },
+      "matched": 425,
+      "navigationPairs": 16874,
+      "points": 284,
+      "placements": {
+        "npc": 449,
+        "mobs": 7211,
+        "reactors": 226,
+        "cross": 550,
+        "same": 179,
+        "automatic": 40
+      },
+      "doorsChecked": 717,
+      "disabled": 12,
+      "single": 269,
+      "handoff": 307,
+      "desktop": [
+        [
+          "110000000",
+          1387
+        ],
+        [
+          "222000000",
+          1907
+        ],
+        [
+          "120010000",
+          1236
+        ],
+        [
+          "120000100",
+          1277
+        ],
+        [
+          "120000300",
+          1219
+        ],
+        [
+          "105040305",
+          2080
+        ],
+        [
+          "110000000",
+          1258
+        ]
+      ],
+      "android": {
+        "installMs": 37419,
+        "reloadMs": 10725,
+        "runs": [
+          {
+            "scenario": "coast",
+            "attempt": 1,
+            "sourceSha256": "afc17b0ddbcf826c6316b2d4a461b1bed9abe243b0bc6dbaa833e384047cb223",
+            "startupMs": 8044,
+            "trips": 9,
+            "route": [
+              "110000000",
+              "110010000",
+              "110020000",
+              "110030000",
+              "110040000",
+              "120000100",
+              "120000300",
+              "120010000",
+              "110000000"
+            ],
+            "walkedPortals": 0,
+            "loadsMs": {
+              "n": 9,
+              "p50": 2211,
+              "p95": 2764,
+              "p99": 2764,
+              "max": 2764
+            },
+            "audio": [
+              "playing"
+            ],
+            "windows": {
+              "coast-110000000": {
+                "count": 1,
+                "page": {
+                  "intervals": 905,
+                  "over40": 0,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.6,
+                    "worst": 16.6
+                  },
+                  "p95": {
+                    "median": 16.7,
+                    "worst": 16.7
+                  },
+                  "p99": {
+                    "median": 16.8,
+                    "worst": 16.8
+                  },
+                  "max": {
+                    "median": 17.1,
+                    "worst": 17.1
+                  }
+                },
+                "surface": {
+                  "intervals": 612,
+                  "over40": 56,
+                  "over100": 0,
+                  "p50": {
+                    "median": 16.66,
+                    "worst": 16.66
+                  },
+                  "p95": {
+                    "median": 50.02,
+                    "worst": 50.02
+                  },
+                  "p99": {
+                    "median": 66.69,
+                    "worst": 66.69
+                  },
+                  "max": {
+                    "median": 99.92,
+                    "worst": 99.92
+                  },
+                  "gapMovement": {
+                    "changed": 0,
+                    "unchanged": 0,
+                    "unknown": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "peaks": {
+    "scene": {
+      "images": {
+        "a": "220000000",
+        "b": "230040400",
+        "role": "chief-bandit",
+        "images": 1150,
+        "rgba": 102460480,
+        "raw": 18799613
+      },
+      "rgba": {
+        "a": "104000000",
+        "b": "230000000",
+        "role": "hero",
+        "images": 871,
+        "rgba": 147217140,
+        "raw": 25551118
+      },
+      "raw": {
+        "a": "104000000",
+        "b": "220060000",
+        "role": "hero",
+        "images": 844,
+        "rgba": 143472636,
+        "raw": 28171823
+      }
+    },
+    "manifest": {
+      "images": {
+        "mapId": "105040305",
+        "role": "chief-bandit",
+        "images": 262,
+        "rgba": 7072372,
+        "raw": 1225060
+      },
+      "rgba": {
+        "mapId": "105040305",
+        "role": "hero",
+        "images": 163,
+        "rgba": 22809012,
+        "raw": 4042485
+      },
+      "raw": {
+        "mapId": "105040305",
+        "role": "hero",
+        "images": 163,
+        "rgba": 22809012,
+        "raw": 4042485
+      }
+    },
+    "single": {
+      "images": {
+        "from": "105040305",
+        "to": "105040305",
+        "hit": "resource.Mob/mob/3210800/attack1/hit/0",
+        "role": "chief-bandit",
+        "images": 269,
+        "rgba": 7162736,
+        "raw": 1241556
+      },
+      "rgba": {
+        "from": "220060400",
+        "to": "220060400",
+        "hit": "resource.Mob/mob/8160000/attack2/hit/0",
+        "role": "hero",
+        "images": 134,
+        "rgba": 24549196,
+        "raw": 3958798
+      },
+      "raw": {
+        "from": "105040305",
+        "to": "105040305",
+        "hit": "resource.Mob/mob/3210800/attack1/hit/0",
+        "role": "hero",
+        "images": 170,
+        "rgba": 22899376,
+        "raw": 4058981
+      }
+    },
+    "skill": {
+      "images": {
+        "from": "105040305",
+        "to": "230040200",
+        "hit": "resource.Mob/mob/3210800/attack1/hit/0",
+        "role": "chief-bandit",
+        "images": 307,
+        "rgba": 8056184,
+        "raw": 1445596
+      },
+      "rgba": {
+        "from": "220060400",
+        "to": "105040305",
+        "hit": "resource.Mob/mob/8160000/attack2/hit/0",
+        "role": "hero",
+        "images": 196,
+        "rgba": 26567736,
+        "raw": 4518251
+      },
+      "raw": {
+        "from": "220060400",
+        "to": "105040305",
+        "hit": "resource.Mob/mob/8160000/attack2/hit/0",
+        "role": "hero",
+        "images": 196,
+        "rgba": 26567736,
+        "raw": 4518251
+      }
+    }
+  },
+  "probes": [
+    {
+      "id": "103000201",
+      "count": 120,
+      "templates": 3,
+      "frozen": [
+        "2130103"
+      ],
+      "images": 60,
+      "bindings": 0
+    },
+    {
+      "id": "104040002",
+      "count": 106,
+      "templates": 12,
+      "frozen": [],
+      "images": 142,
+      "bindings": 0
+    },
+    {
+      "id": "105040305",
+      "count": 92,
+      "templates": 8,
+      "frozen": [
+        "2130103"
+      ],
+      "images": 216,
+      "bindings": 8
+    },
+    {
+      "id": "105090900",
+      "count": 1,
+      "templates": 1,
+      "frozen": [],
+      "images": 86,
+      "bindings": 0
+    }
+  ],
+  "climbing": {
+    "maps": 234,
+    "large": 32,
+    "terrain": 61875,
+    "ropes": 1977,
+    "captured": 1977,
+    "dock": {
+      "id": "120000000",
+      "terrain": 980,
+      "ropes": 74,
+      "captured": 74
+    }
+  },
+  "navigation": {
+    "total": 284,
+    "passed": 284,
+    "submaps": 3,
+    "earlyRelease": 7,
+    "markers": 277,
+    "maxErrorPx": 0.00004835128788727161,
+    "failures": []
+  },
+  "operations": {
+    "subway": [
+      {
+        "from": "103000000",
+        "to": "103000100",
+        "landed": "103000100",
+        "mobs": 0
+      },
+      {
+        "from": "103000100",
+        "to": "103000101",
+        "landed": "103000101",
+        "mobs": 64
+      },
+      {
+        "from": "103000101",
+        "to": "103000102",
+        "landed": "103000102",
+        "mobs": 38
+      },
+      {
+        "from": "103000102",
+        "to": "103000200",
+        "landed": "103000200",
+        "mobs": 97
+      },
+      {
+        "from": "103000200",
+        "to": "103000201",
+        "landed": "103000201",
+        "mobs": 120
+      }
+    ],
+    "dock": [
+      {
+        "from": "120010000",
+        "to": "120000000",
+        "landed": "120000000",
+        "mobs": 0
+      }
+    ]
+  },
+  "roles": [
+    {
+      "role": "dragon-knight",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        16,
+        16,
+        16
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "brawler",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "ice-lightning",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        3,
+        3,
+        3,
+        3
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "fire-poison",
+      "population": 106,
+      "damagePeaks": [
+        4,
+        4,
+        4,
+        4,
+        5
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "blaze-wizard",
+      "population": 106,
+      "damagePeaks": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "minMobs": 105
+    },
+    {
+      "role": "bishop",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        1,
+        3
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "archer",
+      "population": 106,
+      "damagePeaks": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "marksman",
+      "population": 106,
+      "damagePeaks": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "minMobs": 104
+    },
+    {
+      "role": "night-lord",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        1,
+        5
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "chief-bandit",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "captain",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        1,
+        7
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "dawn-warrior",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        12,
+        13
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "paladin",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "minMobs": 106
+    },
+    {
+      "role": "hero",
+      "population": 106,
+      "damagePeaks": [
+        1,
+        1,
+        1,
+        1,
+        4
+      ],
+      "minMobs": 106
+    }
+  ],
+  "upgrades": [
+    {
+      "platform": "desktop",
+      "from": 271,
+      "sourceSha256": "22a7465ba61667580ccb3642edf7a29a838283276a5eb243a750c55d4e01fd15",
+      "passed": true,
+      "original": "loomrealm-pwa-v2-c8e294309932434ed716fdb58785d70d0c75699d407fc2a88b389eda229beb91",
+      "legacyLocation": "120000000",
+      "delta": 120,
+      "runs": [
+        {
+          "label": "install",
+          "ms": 11277,
+          "requests": 120,
+          "before": 0,
+          "peak": 352588844,
+          "after": 352588844,
+          "scene": "910000000"
+        },
+        {
+          "label": "original-cold",
+          "ms": 2982,
+          "requests": 0,
+          "before": 350131863,
+          "peak": 352485320,
+          "after": 352485320,
+          "scene": "910000000"
+        },
+        {
+          "label": "missing",
+          "ms": 767,
+          "requests": 1,
+          "before": 350131863,
+          "peak": 353392297,
+          "after": 353392297
+        },
+        {
+          "label": "missing-recovery",
+          "ms": 2648,
+          "requests": 0,
+          "before": 351093911,
+          "peak": 353524529,
+          "after": 353524529,
+          "scene": "910000000"
+        },
+        {
+          "label": "corrupt",
+          "ms": 520,
+          "requests": 1,
+          "before": 351093911,
+          "peak": 353426662,
+          "after": 353426662
+        },
+        {
+          "label": "corrupt-recovery",
+          "ms": 2531,
+          "requests": 0,
+          "before": 351093911,
+          "peak": 353623759,
+          "after": 353623759,
+          "scene": "910000000"
+        },
+        {
+          "label": "transport",
+          "ms": 2837,
+          "requests": 4,
+          "before": 351093911,
+          "peak": 355944868,
+          "after": 355794376
+        },
+        {
+          "label": "transport-recovery",
+          "ms": 2844,
+          "requests": 0,
+          "before": 353562089,
+          "peak": 358308874,
+          "after": 358308874,
+          "scene": "910000000"
+        },
+        {
+          "label": "quota",
+          "ms": 1038,
+          "requests": 9,
+          "before": 356159204,
+          "peak": 386112716,
+          "after": 386112716
+        },
+        {
+          "label": "quota-recovery",
+          "ms": 2920,
+          "requests": 0,
+          "before": 383193563,
+          "peak": 386074869,
+          "after": 386074869,
+          "scene": "910000000"
+        },
+        {
+          "label": "activate",
+          "ms": 15165,
+          "requests": 112,
+          "before": 383193563,
+          "peak": 893388150,
+          "after": 891334624,
+          "scene": "910000000"
+        },
+        {
+          "label": "candidate-cold",
+          "ms": 3661,
+          "requests": 0,
+          "before": 884507773,
+          "peak": 895245091,
+          "after": 895245091,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback",
+          "ms": 3179,
+          "requests": 0,
+          "before": 884507773,
+          "peak": 891493584,
+          "after": 891493584,
+          "scene": "910000000"
+        },
+        {
+          "label": "reactivate",
+          "ms": 3239,
+          "requests": 0,
+          "before": 885469821,
+          "peak": 891422325,
+          "after": 891422325,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback-cold",
+          "ms": 2768,
+          "requests": 0,
+          "before": 885469821,
+          "peak": 891189841,
+          "after": 891189841,
+          "scene": "910000000"
+        }
+      ]
+    },
+    {
+      "platform": "android",
+      "from": 271,
+      "sourceSha256": "e21587386e2e31813697e2e3f5649b7d91e8302bd2e056543bb017046b61088e",
+      "passed": true,
+      "original": "loomrealm-pwa-v2-c8e294309932434ed716fdb58785d70d0c75699d407fc2a88b389eda229beb91",
+      "legacyLocation": "120000000",
+      "delta": 120,
+      "runs": [
+        {
+          "label": "original-cold",
+          "ms": 10564,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "missing",
+          "ms": 1836,
+          "requests": 1,
+          "before": 352948197,
+          "peak": 356100233,
+          "after": 354064333
+        },
+        {
+          "label": "missing-recovery",
+          "ms": 10506,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "corrupt",
+          "ms": 1694,
+          "requests": 1,
+          "before": 354411023,
+          "peak": 357241250,
+          "after": 354570489
+        },
+        {
+          "label": "corrupt-recovery",
+          "ms": 10549,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "interrupted",
+          "ms": 3788,
+          "requests": 4,
+          "before": 354963071,
+          "peak": 357612823,
+          "after": 357612527
+        },
+        {
+          "label": "interrupted-recovery",
+          "ms": 10855,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "quota",
+          "ms": 3037,
+          "requests": 9,
+          "before": 358102575,
+          "peak": 387952432,
+          "after": 387952432
+        },
+        {
+          "label": "quota-recovery",
+          "ms": 10591,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "upgrade",
+          "ms": 34905,
+          "requests": 112,
+          "before": 388488360,
+          "peak": 895088577,
+          "after": 895088577,
+          "scene": "910000000"
+        },
+        {
+          "label": "activated",
+          "ms": 6,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "candidate-cold",
+          "ms": 11218,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback",
+          "ms": 7803,
+          "requests": 0,
+          "before": 891094233,
+          "peak": 892558387,
+          "after": 892558387,
+          "scene": "910000000"
+        },
+        {
+          "label": "restored",
+          "ms": 11,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback-cold",
+          "ms": 10565,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "reupgrade",
+          "ms": 8089,
+          "requests": 0,
+          "before": 891870871,
+          "peak": 893312072,
+          "after": 893312072,
+          "scene": "910000000"
+        },
+        {
+          "label": "reactivated",
+          "ms": 7,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "reupgrade-cold",
+          "ms": 11194,
+          "requests": 0,
+          "scene": "910000000"
+        }
+      ]
+    },
+    {
+      "platform": "desktop",
+      "from": 485,
+      "sourceSha256": "d6a710f5b0d3bf53e060625c6d8a592388fc6f75c38dbacb5dcbfe71bc2a85bd",
+      "passed": true,
+      "original": "loomrealm-pwa-v2-d38009d974aa33684c88019f995397754b5a012ef113837913918586b825dbe6",
+      "legacyLocation": "120000000",
+      "delta": 101,
+      "runs": [
+        {
+          "label": "install",
+          "ms": 10410,
+          "requests": 159,
+          "before": 0,
+          "peak": 509273663,
+          "after": 505187568,
+          "scene": "910000000"
+        },
+        {
+          "label": "original-cold",
+          "ms": 2128,
+          "requests": 0,
+          "before": 501357191,
+          "peak": 504249907,
+          "after": 504248615,
+          "scene": "910000000"
+        },
+        {
+          "label": "missing",
+          "ms": 530,
+          "requests": 1,
+          "before": 501357191,
+          "peak": 507691672,
+          "after": 505224965
+        },
+        {
+          "label": "missing-recovery",
+          "ms": 2187,
+          "requests": 0,
+          "before": 502319239,
+          "peak": 505353865,
+          "after": 505353865,
+          "scene": "910000000"
+        },
+        {
+          "label": "corrupt",
+          "ms": 411,
+          "requests": 1,
+          "before": 502319239,
+          "peak": 505259223,
+          "after": 505259223
+        },
+        {
+          "label": "corrupt-recovery",
+          "ms": 2450,
+          "requests": 0,
+          "before": 502319239,
+          "peak": 505456140,
+          "after": 505456140,
+          "scene": "910000000"
+        },
+        {
+          "label": "transport",
+          "ms": 2801,
+          "requests": 4,
+          "before": 502319239,
+          "peak": 507777394,
+          "after": 507626952
+        },
+        {
+          "label": "transport-recovery",
+          "ms": 2080,
+          "requests": 0,
+          "before": 504787417,
+          "peak": 510135132,
+          "after": 510135132,
+          "scene": "910000000"
+        },
+        {
+          "label": "quota",
+          "ms": 773,
+          "requests": 8,
+          "before": 507991521,
+          "peak": 537945033,
+          "after": 537945033
+        },
+        {
+          "label": "quota-recovery",
+          "ms": 2167,
+          "requests": 0,
+          "before": 534418891,
+          "peak": 537906539,
+          "after": 537906539,
+          "scene": "910000000"
+        },
+        {
+          "label": "activate",
+          "ms": 9210,
+          "requests": 94,
+          "before": 534418891,
+          "peak": 1045128255,
+          "after": 1043166833,
+          "scene": "910000000"
+        },
+        {
+          "label": "candidate-cold",
+          "ms": 2136,
+          "requests": 0,
+          "before": 1035733101,
+          "peak": 1042137203,
+          "after": 1042137203,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback",
+          "ms": 2289,
+          "requests": 0,
+          "before": 1035733101,
+          "peak": 1045603559,
+          "after": 1045603559,
+          "scene": "910000000"
+        },
+        {
+          "label": "reactivate",
+          "ms": 2152,
+          "requests": 0,
+          "before": 1036695149,
+          "peak": 1045567457,
+          "after": 1045567457,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback-cold",
+          "ms": 2057,
+          "requests": 0,
+          "before": 1036695149,
+          "peak": 1043146682,
+          "after": 1043146682,
+          "scene": "910000000"
+        },
+        {
+          "label": "reupgrade",
+          "ms": 2003,
+          "requests": 0,
+          "before": 1036695149,
+          "peak": 1044425696,
+          "after": 1044425696,
+          "scene": "910000000"
+        },
+        {
+          "label": "reupgrade-cold",
+          "ms": 2050,
+          "requests": 0,
+          "before": 1037657197,
+          "peak": 1044120148,
+          "after": 1044120148,
+          "scene": "910000000"
+        }
+      ]
+    },
+    {
+      "platform": "desktop",
+      "from": 485,
+      "sourceSha256": "5148fc945f08bbd5cef0c8108d9ed8e03ce886c67fc8508b420023ce65c6a5d9",
+      "passed": false,
+      "original": "loomrealm-pwa-v2-d38009d974aa33684c88019f995397754b5a012ef113837913918586b825dbe6",
+      "delta": 101,
+      "runs": [
+        {
+          "label": "install",
+          "ms": 17902,
+          "requests": 159,
+          "before": 0,
+          "peak": 509255348,
+          "after": 505151350,
+          "scene": "910000000"
+        },
+        {
+          "label": "original-cold",
+          "ms": 2872,
+          "requests": 0,
+          "before": 501357191,
+          "peak": 504249825,
+          "after": 504249825,
+          "scene": "910000000"
+        },
+        {
+          "label": "missing",
+          "ms": 520,
+          "requests": 1,
+          "before": 501357191,
+          "peak": 507335563,
+          "after": 507335563
+        },
+        {
+          "label": "missing-recovery",
+          "ms": 2499,
+          "requests": 0,
+          "before": 502319239,
+          "peak": 505354440,
+          "after": 505354440,
+          "scene": "910000000"
+        },
+        {
+          "label": "corrupt",
+          "ms": 630,
+          "requests": 1,
+          "before": 502319239,
+          "peak": 507370874,
+          "after": 507370874
+        },
+        {
+          "label": "corrupt-recovery",
+          "ms": 2603,
+          "requests": 0,
+          "before": 502319239,
+          "peak": 507534948,
+          "after": 505452532,
+          "scene": "910000000"
+        },
+        {
+          "label": "transport",
+          "ms": 2762,
+          "requests": 4,
+          "before": 502319239,
+          "peak": 507778017,
+          "after": 507559640
+        },
+        {
+          "label": "transport-recovery",
+          "ms": 2589,
+          "requests": 0,
+          "before": 504787417,
+          "peak": 508019023,
+          "after": 508019023,
+          "scene": "910000000"
+        }
+      ]
+    },
+    {
+      "platform": "desktop",
+      "from": 485,
+      "sourceSha256": "8f1110f1ff1e953802539c692162b8ba1aece4432a5a7747f3fa1a1093121480",
+      "passed": false,
+      "original": "loomrealm-pwa-v2-d38009d974aa33684c88019f995397754b5a012ef113837913918586b825dbe6",
+      "delta": 101,
+      "runs": [
+        {
+          "label": "install",
+          "ms": 15553,
+          "requests": 159,
+          "before": 0,
+          "peak": 505188543,
+          "after": 505188543,
+          "scene": "910000000"
+        },
+        {
+          "label": "original-cold",
+          "ms": 3169,
+          "requests": 0,
+          "before": 501357191,
+          "peak": 504296244,
+          "after": 504249929,
+          "scene": "910000000"
+        },
+        {
+          "label": "missing",
+          "ms": 639,
+          "requests": 1,
+          "before": 501357191,
+          "peak": 506917248,
+          "after": 505226140
+        },
+        {
+          "label": "missing-recovery",
+          "ms": 2953,
+          "requests": 0,
+          "before": 502319239,
+          "peak": 507469655,
+          "after": 507469655,
+          "scene": "910000000"
+        },
+        {
+          "label": "corrupt",
+          "ms": 558,
+          "requests": 1,
+          "before": 502319239,
+          "peak": 507718524,
+          "after": 505260515
+        },
+        {
+          "label": "corrupt-recovery",
+          "ms": 2800,
+          "requests": 0,
+          "before": 502319239,
+          "peak": 505453269,
+          "after": 505453269,
+          "scene": "910000000"
+        },
+        {
+          "label": "transport",
+          "ms": 3004,
+          "requests": 4,
+          "before": 502319239,
+          "peak": 507778698,
+          "after": 507628280
+        },
+        {
+          "label": "transport-recovery",
+          "ms": 2853,
+          "requests": 0,
+          "before": 504787417,
+          "peak": 508020037,
+          "after": 508020037,
+          "scene": "910000000"
+        },
+        {
+          "label": "quota",
+          "ms": 1809,
+          "requests": 8,
+          "before": 507993043,
+          "peak": 537953031,
+          "after": 537953031
+        },
+        {
+          "label": "quota-recovery",
+          "ms": 3752,
+          "requests": 0,
+          "before": 534418891,
+          "peak": 537908474,
+          "after": 537908474,
+          "scene": "910000000"
+        },
+        {
+          "label": "activate",
+          "ms": 14311,
+          "requests": 91,
+          "before": 534418891,
+          "peak": 1021237153,
+          "after": 505346721
+        }
+      ]
+    },
+    {
+      "platform": "android",
+      "from": 485,
+      "sourceSha256": "5ee3d49605a87af9644223df8bfce46f9e74f5635dfe836594124f1e4121fdab",
+      "passed": true,
+      "original": "loomrealm-pwa-v2-d38009d974aa33684c88019f995397754b5a012ef113837913918586b825dbe6",
+      "legacyLocation": "120000000",
+      "delta": 101,
+      "runs": [
+        {
+          "label": "original-cold",
+          "ms": 11179,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "missing",
+          "ms": 1444,
+          "requests": 1,
+          "before": 505546421,
+          "peak": 506662557,
+          "after": 506662557
+        },
+        {
+          "label": "missing-recovery",
+          "ms": 10839,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "corrupt",
+          "ms": 1717,
+          "requests": 1,
+          "before": 506968738,
+          "peak": 509780545,
+          "after": 507109784
+        },
+        {
+          "label": "corrupt-recovery",
+          "ms": 10882,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "interrupted",
+          "ms": 3837,
+          "requests": 4,
+          "before": 507502366,
+          "peak": 510152125,
+          "after": 510151829
+        },
+        {
+          "label": "interrupted-recovery",
+          "ms": 10876,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "quota",
+          "ms": 3010,
+          "requests": 8,
+          "before": 510641877,
+          "peak": 540491734,
+          "after": 540491734
+        },
+        {
+          "label": "quota-recovery",
+          "ms": 10884,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "upgrade",
+          "ms": 33676,
+          "requests": 94,
+          "before": 537628706,
+          "peak": 1047647588,
+          "after": 1043253602,
+          "scene": "910000000"
+        },
+        {
+          "label": "activated",
+          "ms": 9,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "candidate-cold",
+          "ms": 10998,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback",
+          "ms": 8076,
+          "requests": 0,
+          "before": 1043615975,
+          "peak": 1045080122,
+          "after": 1045080122,
+          "scene": "910000000"
+        },
+        {
+          "label": "restored",
+          "ms": 6,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "rollback-cold",
+          "ms": 11152,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "reupgrade",
+          "ms": 8035,
+          "requests": 0,
+          "before": 1041502134,
+          "peak": 1042969109,
+          "after": 1042969109,
+          "scene": "910000000"
+        },
+        {
+          "label": "reactivated",
+          "ms": 20,
+          "requests": 0,
+          "scene": "910000000"
+        },
+        {
+          "label": "reupgrade-cold",
+          "ms": 10853,
+          "requests": 0,
+          "scene": "910000000"
+        }
+      ]
+    }
+  ]
+}

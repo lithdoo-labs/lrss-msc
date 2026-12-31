@@ -1,4 +1,4 @@
-import {readInstallation} from '../pwa/offline-release.mjs';
+import {installedBundleDigest, readInstalledBundle} from '../pwa/offline-release.mjs';
 /** Reproducible local delivery gate. No network publication, fixture updates or budget changes. */
 import {gameTests} from '../../projects/world-travel/scripts/test-suites.mjs';
 import assert from 'node:assert/strict';
@@ -95,10 +95,10 @@ try{
   script('build');script('msc-reproducibility','check:components');script('installation','pwa:verify');
   const stagingDir=resolve(game,'dist/staging/adventure-island');
   if(existsSync(resolve(stagingDir,'installation-launch.json'))){
-    const bytes=await readInstallation(stagingDir),bundle=JSON.parse(bytes);
+    const bundle=await readInstalledBundle(stagingDir);
     const original=JSON.parse(gunzipSync(readFileSync(resolve(root,'tests/fixtures/original-presentation.json.gz'))));
     const size=payload=>Buffer.byteLength(payload.executables.find(e=>e.logicalModule==='subsystems/adventure-map.mjs').source);
-    report.build={bundleId:bundle.bundleId,sha256:sha(bytes),originalWorkerBytes:size(original),workerBytes:size(bundle),growth:size(bundle)-size(original),limit:16384};
+    report.build={bundleId:bundle.bundleId,sha256:installedBundleDigest(bundle).sha256,originalWorkerBytes:size(original),workerBytes:size(bundle),growth:size(bundle)-size(original),limit:16384};
     assert.ok(report.build.growth<=report.build.limit);save();
   }
   // The historical game suite already includes all system tests and a subset of MSC tests.
@@ -118,7 +118,7 @@ try{
   // The historical real-builder test intentionally writes its legacy staging product.
   // Restore the canonical 123-map product and prove its bytes still match the initial build.
   script('product-restaging','pwa:staging');
-  if(!selection||selection.includes('product-restaging'))assert.equal(sha(await readInstallation(stagingDir)),report.build.sha256,'canonical rebuild changed');
+  if(!selection||selection.includes('product-restaging'))assert.equal(installedBundleDigest(await readInstalledBundle(stagingDir)).sha256,report.build.sha256,'canonical rebuild changed');
   const included=new Set(gameTests.flatMap(p=>expand(p,game)));
   const remaining=[...expand('src/presentation/components/*/test/*.test.mjs'),
     ...expand('msc/components/ms-map-adapter/test/*.test.mjs')].filter(p=>!included.has(p));

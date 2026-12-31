@@ -6,9 +6,16 @@ import {createAutomaticPortalGate} from '../../systems/adventure-map/portal/logi
 // MapLink identifies a region pair, but does not identify a MapList key.
 const entrance = 'WorldMap030/32';
 const tower = 'WorldMap031';
+// The dock belongs to the parent. The three cave maps only occur in the
+// parent group. The western forest is on the cave page as well as its own spot.
+const victoriaLinks = new Map([
+  ['WorldMap010/89', {id:'WorldMap011', name:'诺特勒斯号', parentOnly:['120000000'], childOnly:[]}],
+  ['WorldMap010/5', {id:'WorldMap012', name:'林中之城与地下区域',
+    parentOnly:['105040306','105040400','105070002'], childOnly:['107000500']}],
+]);
 const overrides = new Map(); // point -> {targetMapId?, spawnSourceOrder?, reason}
 
-function landing(field, portal) {
+export function landing(field, portal) {
   const {footholdCollisionPlan: floors, ropeCollisionPlan: ropes, movementConfig, mapEnvironment,
     portalLogicalIndex: index, sourceBounds: bounds} = field;
   let pos = buildArrivalMovementState(portal, floors, {mapEnvironment});
@@ -62,7 +69,14 @@ export function destinations(regions, choices, source) {
   for (const [id, region] of Object.entries(regions)) for (const spot of region.spots) {
     const label = id + '/' + spot.id;
     let name, result;
-    if (label === entrance) {
+    const link = victoriaLinks.get(label);
+    if (link) {
+      const child = new Set(regions[link.id].spots.flatMap(s=>s.mapIds));
+      assert.deepEqual(spot.mapIds.filter(m=>!child.has(m)).sort(), link.parentOnly);
+      assert.deepEqual([...child].filter(m=>!spot.mapIds.includes(m)).sort(), link.childOnly);
+      name = link.name;
+      result = {action:{kind:'region',targetRegionId:link.id}};
+    } else if (label === entrance) {
       const child = regions[tower].spots.flatMap(s => s.mapIds);
       assert.deepEqual(new Set(spot.mapIds), new Set(child), 'Invalid tower membership at ' + label);
       if (source) {

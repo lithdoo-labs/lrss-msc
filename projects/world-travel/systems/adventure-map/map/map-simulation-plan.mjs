@@ -7,7 +7,7 @@ import { PLAYER_ATTACK_POLICY, M85_PLAYER_ATTACK_POLICY, assertAdoptedValue } fr
 import { MOB_ORDINARY_POLICY } from '../combat/mob/mob-ordinary-attack-policy.mjs';
 import { validateOrdinaryAttack, ordinaryBodyAppearance } from '../combat/mob/mob-ordinary-attack-plan.mjs';
 import { contains, freezeDeep, id, list, number, oneOf, record, rect, requireMob, stamp, uniqueBy } from "../combat/mob/mob-contract.mjs";
-import { footholdYAtX } from "../../../../../src/simulation/movement/foothold-collision-plan.mjs";
+import { FOOTHOLD_COLLISION_PLAN_MAX_SEGMENTS, footholdYAtX } from "../../../../../src/simulation/movement/foothold-collision-plan.mjs";
 import { validateMobAppearance } from "../../../../../src/presentation/components/ms-mob/src/validate.mjs";
 import { MOB_RENDER_LIMITS } from "../../../../../src/presentation/components/ms-mob/src/limits.mjs";
 import { CONTACT_POLICY, validateMobContact } from "../combat/contact/contact-plan.mjs";
@@ -85,7 +85,7 @@ function validateTemplate(t, resources, ordinary) {
 
 function validateTerrain(terrain) {
   record(terrain, ["formatVersion", "hash", "segments"]); oneOf(terrain.formatVersion, [1]); stamp(terrain.hash);
-  for (const s of list(terrain.segments, 512)) {
+  for (const s of list(terrain.segments, FOOTHOLD_COLLISION_PLAN_MAX_SEGMENTS)) {
     record(s, ["id", "layer", "platform", "x1", "x2", "y1", "y2", "prev", "next"], ["friction", "force", "forbidFallDown"]);
     for (const key of ["id", "layer", "platform", "prev", "next"]) number(s[key], 0, 1_000_000, true);
     for (const key of ["x1", "x2", "y1", "y2"]) number(s[key], -1_000_000, 1_000_000);

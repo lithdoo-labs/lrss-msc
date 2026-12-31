@@ -1,7 +1,7 @@
-import {readInstallation} from '../../../tools/pwa/offline-release.mjs';
+import {readInstalledBundle} from '../../../tools/pwa/offline-release.mjs';
+import {readPayload} from '../../../tools/pwa/payload-records.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import {installedStage} from '../scripts/m10/scope.mjs';
@@ -12,8 +12,8 @@ import {prepareAudio} from '../systems/adventure-map/presentation/audio/scene-au
 const {chromium} = createRequire(new URL('../../../frameworks/loom-realm/package.json', import.meta.url))('playwright');
 
 test('all installed audio decodes in Chromium and every scene uses only its own clips', {timeout: 240000}, async t => {
-  const payload = JSON.parse(process.env.GAME_PAYLOAD ? await readFile(process.env.GAME_PAYLOAD)
-    : await readInstallation(fileURLToPath(new URL('../dist/staging/adventure-island/', import.meta.url))));
+  const payload = process.env.GAME_PAYLOAD ? await readPayload(process.env.GAME_PAYLOAD)
+    : await readInstalledBundle(fileURLToPath(new URL('../dist/staging/adventure-island/', import.meta.url)));
   const stats = await verifyAudio(payload, fileURLToPath(new URL('../', import.meta.url)));
   const stage = installedStage(payload.content.filter(e => e.namespace === 'struct.AdventureFieldPlan').map(e => e.key));
   assert.equal(stats.maps, [180,201,222,247,271][stage]);

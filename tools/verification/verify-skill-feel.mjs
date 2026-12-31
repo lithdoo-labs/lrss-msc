@@ -1,4 +1,4 @@
-import {readInstallation} from '../pwa/offline-release.mjs';
+import {installedBundleDigest,readInstalledBundle} from '../pwa/offline-release.mjs';
 /** S4 keyboard acceptance. Read only the installed game's public render output.
  * Run after building both products. The Travel combat probe uses the same
  * authored field and spawn as the M9 normal-combat browser test. */
@@ -12,7 +12,6 @@ import {createGameServer as travelServer} from '../../projects/world-travel/scri
 import {buildAdventureIslandPwaStaging} from '../../projects/world-travel/scripts/pwa/build-staging.mjs';
 import {decodeEntry,compressFields} from '../../projects/world-travel/scripts/test-hub/field-codec.mjs';
 
-import {createHash} from 'node:crypto';
 import {verifyCoverage, writeSummary} from './skill-feel-report.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
@@ -145,7 +144,7 @@ async function run(label,server,path,work) {
     const skills=verifyCoverage(label,report,[...traces,latest]);
     assert.deepEqual(failures,[]);
     const bundle=label==='battle' ? 'boss-battle/dist/staging/boss-battle' : 'world-travel/dist/staging/skill-feel';
-    const sha256=createHash('sha256').update(await readInstallation(resolve(root,'projects',bundle))).digest('hex');
+    const sha256=installedBundleDigest(await readInstalledBundle(resolve(root,'projects',bundle))).sha256;
     passed=true;
     return {label,sha256,skills};
   } finally {

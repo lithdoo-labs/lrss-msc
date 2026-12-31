@@ -6,6 +6,12 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 export const gameTests = Object.freeze([
   'test/game-entry.test.mjs',
   'test/m10-town.test.mjs',
+  'test/m11-scope.test.mjs',
+  'test/m11-mob-frames.test.mjs',
+  'test/payload-records.test.mjs',
+  'test/pwa-from-payload.test.mjs',
+  'test/m11-usb.test.mjs',
+  'test/m11-victoria.test.mjs',
   'test/presentation.test.mjs',
   'test/adventure-runtime.test.mjs',
   'test/adventure-map-field-bridge.test.mjs',

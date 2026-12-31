@@ -1,4 +1,7 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {writePayload} from '../../../../tools/pwa/payload-records.mjs';
+import {installedBundleDigest} from '../../../../tools/pwa/offline-release.mjs';
+import {createReadStream} from 'node:fs';
+import {fieldIds, manifestSha256, verifyFieldKeys} from '../m11/scope.mjs';
 /**
  * From-source build: the WZ originals are the build input.
  *
@@ -12,7 +15,7 @@ import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
  * source view. The build also emits the fixtures the env-gated tests need.
  *
  *   node --max-old-space-size=6144 scripts/source-build/build.mjs
- *     [--m10 0|1|2|3|4] [--out DIR] [--cache DIR] [--wz-root DIR] [--parser-checkout DIR] [--payload-only] [--cache-helios]
+ *     [--m10 0|1|2|3|4] [--m11 0|1|2|3|4|5|6] [--out DIR] [--cache DIR] [--wz-root DIR] [--parser-checkout DIR] [--payload-only] [--cache-helios]
  */
 
 import { execFile } from "node:child_process";
@@ -74,6 +77,12 @@ const decode = (e) => JSON.parse(Buffer.from(e.body, "base64"));
 const exists = (path) => stat(path).then(() => true, () => false);
 const run = promisify(execFile);
 
+async function fileHash(path) {
+  const hash = createHash('sha256');
+  for await (const block of createReadStream(path)) hash.update(block);
+  return hash.digest('hex');
+}
+
 function parseArguments(argv) {
   const options = { out: join(ROOT, ".work/source-build/out"), cache: join(ROOT, ".work/source-build/cache"),
     wzRoot: resolve(ROOT, "../../source-assets/cms079"), parserCheckout: process.env.WZ_PYTHON_CHECKOUT,
@@ -81,6 +90,10 @@ function parseArguments(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const name = argv[index];
     if (name === "--m10" && ["0","1","2","3","4"].includes(argv[index+1])) options.m10 = Number(argv[++index]);
+    else if (name === "--m11") {
+      if (!/^[0-6]$/u.test(argv[++index])) throw new Error("Expected M11 batch 0 through 6");
+      options.m11 = Number(argv[index]);
+    }
     else if (name === "--payload-only") options.payloadOnly = true;
     else if (name === "--verify") options.verify = true;
     else if (name === "--no-cache") options.noCache = true;
@@ -88,22 +101,36 @@ function parseArguments(argv) {
     else if (OPTIONS[name] !== undefined && argv[index + 1] !== undefined) options[OPTIONS[name]] = resolve(argv[++index]);
     else throw new Error(`unknown or incomplete argument: ${name}`);
   }
+  if (options.m11 !== undefined && options.m10 !== 4) throw new Error("M11 requires the M10.4 baseline");
   if (!options.verify && options.parserCheckout === undefined) {
     throw new Error("pass --parser-checkout DIR (a wz-python checkout) or set WZ_PYTHON_CHECKOUT");
   }
   return options;
 }
 
+function stagingDirectory({m11}) {
+  return join(ROOT, m11 ? `dist/m11/native-${m11}/adventure-island` : 'dist/staging/adventure-island');
+}
+
+async function auditVerifiedHub(verified, options) {
+  const {payload, report: {sha256: fileSha256, fileBytes}} = verified;
+  const scope = options.m10 === 4 ? verifyFieldKeys(payload.content
+    .filter(e => e.namespace === 'struct.AdventureFieldPlan').map(e => e.key), options.m11) : null;
+  const {skillEnvelope, m86Map} = await readReviewedEnvelopes(M86_BUDGET);
+  const costs = await auditHubCosts({helios: true, m10: options.m10, m11: options.m11, payload, fileSha256, fileBytes, skillEnvelope, m86Map});
+  if (scope && (costs.maps.length !== scope.maps || costs.pairs.length !== scope.pairs)) {
+    throw new Error("Incomplete M11 resource audit");
+  }
+  return costs;
+}
+
 /** Re-verify the installed staging against the package of the last from-source build in `--out`. */
 async function verifyOnly(options) {
   const payload = JSON.parse(await readFile(join(options.out, "m87-package.json"), "utf8"));
   const view = await ensureSourceView({ repoRoot: ROOT, parent: resolve(options.cache, "..") });
-  const stagingDir = join(ROOT, "dist/staging/adventure-island");
-  const verified = await verifyInstalledHub({ m10:options.m10, stagingDir, gameRoot: view.directory, base: payload, heliosRoot: join(options.out, "helios") });
-  const envelopes = await readReviewedEnvelopes(M86_BUDGET);
-  const installed = await readInstallation(stagingDir);
-  const costs = await auditHubCosts({ helios: true, m10:options.m10, payload: JSON.parse(installed.toString("utf8")), fileSha256: sha(installed), fileBytes: installed.length,
-    skillEnvelope: envelopes.skillEnvelope, m86Map: envelopes.m86Map });
+  const stagingDir = stagingDirectory(options);
+  const verified = await verifyInstalledHub({ m10:options.m10, m11:options.m11, victoriaRoot:join(options.out,'victoria'), stagingDir, gameRoot: view.directory, base: payload, heliosRoot: join(options.out, "helios") });
+  const costs = await auditVerifiedHub(verified, options);
   console.log(JSON.stringify({ installation: verified.report, flow: { regeneratedMaps: verified.flow.maps.length, legacyFlow1: verified.flow.legacyFlow1 },
     costs: { loadouts: costs.loadouts, maps: costs.maps.length, pairs: costs.pairs.length, peakSceneRgba: costs.peakScene.scene.rgba, peakNpcRgba: costs.peakNpc.npc.rgba } }));
 }
@@ -244,12 +271,37 @@ export async function prepareSourceOutput({out, cacheHelios, noCache}) {
 
 async function main() {
   const options = parseArguments(process.argv.slice(2));
+  const manifest = options.m11 === undefined ? null : await fileHash(join(options.wzRoot, 'manifest.json'));
+  if (manifest && manifest !== manifestSha256) throw new Error('CMS079 manifest changed for M11: ' + manifest);
   if (options.verify) return verifyOnly(options);
   const started = Date.now();
   const report = { formatVersion: 1, route: "wz-source", steps: {}, fixtures: {} };
+  if (manifest) report.m11 = {batch: options.m11, manifestSha256: manifest,
+    scopeSha256: sha(JSON.stringify(fieldIds(options.m11))), node: process.version, phases: {}};
+  // Sample the orchestrator separately from WZ subprocesses and the PWA CLI.
+  // maxRSS is a lifetime high-water mark, not a per-phase measurement.
+  const measure = async (name, run) => {
+    if (!report.m11) return run();
+    const start = performance.now();
+    const stats = {rssBytes: 0, heapUsedBytes: 0, samples: 0};
+    const sample = () => {
+      const {rss, heapUsed} = process.memoryUsage();
+      stats.rssBytes = Math.max(stats.rssBytes, rss);
+      stats.heapUsedBytes = Math.max(stats.heapUsedBytes, heapUsed);
+      stats.samples++;
+    };
+    sample();
+    const timer = setInterval(sample, 200);
+    try { return await run(); }
+    finally {
+      clearInterval(timer);
+      sample();
+      report.m11.phases[name] = {...stats, elapsedMs: Math.round(performance.now() - start)};
+    }
+  };
   const step = async (name, run) => {
     const begin = Date.now();
-    const facts = await run();
+    const facts = await measure(name, run);
     report.steps[name] = { ...facts, seconds: Number(((Date.now() - begin) / 1000).toFixed(1)) };
     console.log(`[source-build] ${name} ${JSON.stringify(facts)} (${report.steps[name].seconds}s)`);
   };
@@ -272,7 +324,7 @@ async function main() {
   await step("source-view", async () => ({ files: seed.fileCount, stamp: seed.stamp, formal: seed.formalIdentity, extended: seed.extended.length }));
 
   const generation = { view: seed, parser, options, toolsStamp, generatorKey };
-  const content = await generate({ ...generation, phase: "content", key: sha(generatorKey + parser.stamp + toolsStamp) });
+  const content = await measure("generate-content", () => generate({ ...generation, phase: "content", key: sha(generatorKey + parser.stamp + toolsStamp) }));
   const admitted = await admitContent({ repoRoot: ROOT, generated: join(content.directory, "content/[FSDB]adventure"),
     testHub: join(content.directory, "test-hub") });
   report.admission = admitted.report;
@@ -289,8 +341,8 @@ async function main() {
   if (fromWz.stamp !== seed.stamp) throw new Error("the source view built from the WZ output differs from the view built from the commit");
   await step("source-view-from-wz", async () => ({ identical: true, files: fromWz.fileCount, regenerated: admitted.content.size, fromCommit: fromWz.fromCommit.length }));
 
-  const stages = await generate({ ...generation, phase: "stages", formalFsdb: seed.formalFsdb,
-    key: sha(generatorKey + parser.stamp + toolsStamp + seed.formalIdentity.sha256) });
+  const stages = await measure("generate-stages", () => generate({ ...generation, phase: "stages", formalFsdb: seed.formalFsdb,
+    key: sha(generatorKey + parser.stamp + toolsStamp + seed.formalIdentity.sha256) }));
   const stageReport = JSON.parse(await readFile(join(stages.directory, "generation.json"), "utf8"));
   await step("stages", async () => ({ cached: stages.cached, skillFiles: stageReport.skillFiles, npcFiles: stageReport.npcFiles,
     skillContentIdentity: stageReport.skill.contentIdentity, npcCounts: stageReport.npc.counts }));
@@ -305,6 +357,14 @@ async function main() {
         "--parser-root", parser.directory, "--wz-root", options.wzRoot, "--game-root", seed.directory,
         "--out", heliosRoot, "--west", "--m10", String(options.m10)], {cwd: ROOT, encoding: "utf8", maxBuffer: 2 * 1024 * 1024}));
     return { cached, m10: options.m10, maps: (await readFile(join(heliosRoot, "corridor.txt"), "utf8")).trim().split(/\s+/u) };
+  });
+
+  const victoriaRoot = join(out, "victoria");
+  if (options.m11) await step("victoria", async () => {
+    await run(PYTHON, ["-B", "-X", "utf8", join(ROOT, "scripts/wz_fsdb/import_victoria.py"),
+      "--parser-root", parser.directory, "--wz-root", options.wzRoot, "--out", victoriaRoot,
+      "--stage", String(options.m11)], {cwd:ROOT, encoding:"utf8", maxBuffer:2*1024*1024});
+    return {batch:options.m11, maps:fieldIds(options.m11).slice(fieldIds(0).length)};
   });
 
   await step("real-actor-fixture", async () => {
@@ -378,31 +438,46 @@ async function main() {
   await step("initial-avatar", async () => avatar.selection);
   const formSkills = await buildFormSkills({gameRoot:seed.directory, parser:parser.directory, wzRoot:options.wzRoot, out});
   const worldMapSource = await extractWorldMapSource({gameRoot: seed.directory, parser: parser.directory, wzRoot: options.wzRoot, out});
-  const hubOptions = {m10: options.m10, avatar, formSkills, worldMapSource, heliosRoot, base: m87.payload, gameRoot: seed.directory, audio, reportDir: out,
+  const hubOptions = {m10: options.m10, m11:options.m11, victoriaRoot, avatar, formSkills, worldMapSource, heliosRoot, base: m87.payload, gameRoot: seed.directory, audio, reportDir: out,
     compress: true};
+  const payloadPath = options.m11 ? join(out, 'm11-payload.json') : join(ROOT, 'dist/adventure-island-installation-bundle.json');
+  const assemble = outputFile => buildTestHubPayload({...hubOptions, outputFile});
   if (options.payloadOnly) {
-    const outputFile = join(ROOT, "dist/adventure-island-installation-bundle.json");
-    await buildTestHubPayload({ ...hubOptions, outputFile });
-    const bytes = await readFile(outputFile);
-    await step("hub-payload", async () => ({ outputFile, content: JSON.parse(bytes.toString("utf8")).content.length, sha256: sha(bytes) }));
+    const result = await assemble(payloadPath);
+    if (options.m11) await writePayload(payloadPath, result.payload);
+    await step("hub-payload", async () => ({outputFile:payloadPath, content:result.contentCount, sha256:await fileHash(payloadPath)}));
   } else {
-    const staging = await buildAdventureIslandPwaStaging({ gameRoot: ROOT, frameworkRoot: join(ROOT, "../../frameworks/loom-realm"),
-      runPayloadBuilder: ({ outputFile }) => buildTestHubPayload({ ...hubOptions, outputFile }) });
-    const payloadPath = staging.payloadOutputFile;
-    const installed = await readInstallation(staging.stagingDir);
-    // Composing the hub payload again from the same package must reproduce the published bytes.
-    const again = join(out, "hub-payload-again.json");
-    await buildTestHubPayload({ ...hubOptions, outputFile: again });
-    const first = sha(await readFile(payloadPath)), second = sha(await readFile(again));
-    await rm(again);
+    const productInput = {productRoot:ROOT, gameRoot:seed.directory, payloadPath, viewStamp:seed.stamp};
+    let input, first;
+    const staging = await measure("stage-including-assembly", () => buildAdventureIslandPwaStaging({
+      gameRoot: ROOT, frameworkRoot: join(ROOT, "../../frameworks/loom-realm"),
+      fromPayload: Boolean(options.m11), stagingDir: stagingDirectory(options),
+      runPayloadBuilder: async ({outputFile}) => {
+        const result = await measure("assemble", () => assemble(outputFile));
+        if (!options.m11) return result;
+        const {payload, logicalPayload, packing} = result;
+        first = installedBundleDigest(payload).sha256;
+        const manifest = await writePayload(payloadPath, payload);
+        report.m11.storage = {packing, manifest, canonicalSha256:first};
+        input = await exportProductInput({...productInput, payloadSha256:manifest.sha256, logicalPayload});
+        return {payload};
+      } }));
+    const second = await measure("reassemble", async () => {
+      if (options.m11) return installedBundleDigest((await assemble()).payload).sha256;
+      first = await fileHash(payloadPath);
+      const again = join(out, "hub-payload-again.json");
+      await assemble(again);
+      const hash = await fileHash(again);
+      await rm(again);
+      return hash;
+    });
     if (first !== second) throw new Error("the hub payload is not deterministic");
-    const verified = await verifyInstalledHub({ m10:options.m10, heliosRoot, stagingDir: staging.stagingDir, gameRoot: seed.directory, base: m87.payload, worldMapSource });
-    const envelopes = await readReviewedEnvelopes(M86_BUDGET);
-    const costs = await auditHubCosts({ helios: true, m10:options.m10, payload: JSON.parse(installed.toString("utf8")), fileSha256: sha(installed), fileBytes: installed.length,
-      skillEnvelope: envelopes.skillEnvelope, m86Map: envelopes.m86Map });
+    const verified = await measure("verify", () => verifyInstalledHub({
+      m10:options.m10, m11:options.m11, victoriaRoot, heliosRoot, stagingDir: staging.stagingDir, gameRoot: seed.directory, base: m87.payload, worldMapSource }));
+    const costs = await measure("audit", () => auditVerifiedHub(verified, options));
     await writeJson(join(out, "hub-costs.json"), costs);
     await writeJson(join(out, "flow-fields.json"), verified.flow);
-    const input = await exportProductInput({ productRoot: ROOT, gameRoot: seed.directory, payloadPath, payloadSha256: first, viewStamp: seed.stamp });
+    input ??= await exportProductInput({...productInput, payloadSha256:first});
     await step("product", async () => ({ stagingDir: staging.stagingDir, ...input, deterministic: true, bundleId: staging.bundleId,
       content: staging.contentCount, installation: verified.report,
       flow: { regeneratedMaps: verified.flow.maps.length, legacyFlow1: verified.flow.legacyFlow1 },
@@ -410,13 +485,14 @@ async function main() {
   }
   m87 = undefined;
   report.seconds = Number(((Date.now() - started) / 1000).toFixed(1));
+  if (report.m11) report.m11.nodeMaxRSSKiB = process.resourceUsage().maxRSS;
   report.fixtures = {
     ...Object.fromEntries(Object.entries(FIXTURES).map(([name, file]) => [name, join(fixtures, file)])),
     SOURCE_VIEW_ROOT: seed.directory,
     CMS_ACTOR_REAL_FSDB: join(out, "real-actor"),
     M86_SKILL_STAGE: join(stages.directory, "skill/[FSDB]adventure"),
     M87_NPC_STAGE: join(stages.directory, "npc/[FSDB]adventure"),
-    ...(options.payloadOnly ? {} : { TEST_HUB_BUNDLE: join(ROOT, "dist/adventure-island-installation-bundle.json") }),
+    ...(options.payloadOnly ? {} : { TEST_HUB_BUNDLE: payloadPath }),
   };
   await writeJson(join(out, "source-build.json"), report);
   console.log(`[source-build] done in ${report.seconds}s: ${join(out, "source-build.json")}`);

@@ -10,6 +10,10 @@ import convert_cms as cms
 
 # Audited exceptions in the pinned archive. Never substitute a nearby template.
 NO_BANK = {'9300101', '9500200', '9500201', '9500202', '9500203', '9500204'}
+NO_BANK.update({'4090000', '9400505', '9400614', '9400615', '9400616', '9400617', '9400618',
+                '9400619', '9400620', '9400621', '9400622', '9400655', '9400656', '9400657'})
+NO_CLIP = {'Mob/8220001/Skill2', 'Mob/4130103/CharDam1', 'Mob/4240000/Skill1', 'Mob/7130100/CharDam1'}
+NO_CLIP.update('Mob/' + tid + '/Skill1' for tid in ('3230300', '3230301', '4230103', '5130101', '5130102', '5150000'))
 DANGLING = {'Attack1', 'CharDam1', 'Damage', 'Die', 'Skill1'}
 
 
@@ -34,7 +38,7 @@ def extract(selection, parser, root, out):
         row = dict(path=path, key=key)
         coverage.append(row)
         if node is None:
-            if path.split('/')[1] in NO_BANK or path in ('Mob/8220001/Skill2', 'Mob/4130103/CharDam1', 'Mob/4240000/Skill1'):
+            if path.split('/')[1] in NO_BANK or path in NO_CLIP:
                 row['silent'] = 'absent'
                 return
             raise ValueError('Missing sound ' + path)

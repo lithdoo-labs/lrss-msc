@@ -3,7 +3,7 @@
  * Browser-safe: no Node crypto. Hash verification happens at bundle build time.
  */
 
-export const FOOTHOLD_COLLISION_PLAN_MAX_SEGMENTS = 512;
+export const FOOTHOLD_COLLISION_PLAN_MAX_SEGMENTS = 2048;
 
 export function finiteFootholdSegment(raw) {
   for (const key of ["layer", "platform", "id", "x1", "y1", "x2", "y2"]) {

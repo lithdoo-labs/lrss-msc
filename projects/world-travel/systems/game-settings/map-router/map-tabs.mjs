@@ -5,3 +5,10 @@ export const mapTabs = Object.freeze([
   {id: 'WorldMap031', name: '时间塔最底层'},
   {id: 'WorldMap040', name: '水下世界'},
 ].map(Object.freeze));
+
+export const allMapTabs = Object.freeze([
+  ...mapTabs,
+  {id: 'WorldMap010', name: '金银岛'},
+  {id: 'WorldMap011', name: '诺特勒斯号'},
+  {id: 'WorldMap012', name: '林中之城与地下区域'},
+].map(Object.freeze));

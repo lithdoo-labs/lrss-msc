@@ -24,6 +24,8 @@ export function ordinaryMaps(stage = 0) {
   return Object.values(batches).slice(0,stage).flat();
 }
 
+export const m10FieldIds = Object.freeze([...baseline, ...ordinaryMaps(4)]);
+
 // Browser tests run against an already installed package. Require the complete
 // reviewed delta, even when no build flags are available to the test runner.
 export function installedStage(fieldKeys) {

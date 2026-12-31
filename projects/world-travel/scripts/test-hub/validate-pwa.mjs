@@ -1,4 +1,4 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {readInstalledBundle, installedBundleDigest} from '../../../../tools/pwa/offline-release.mjs';
 /** Unmodified shipped worker, actual install, actual Controls: all installed hub round trips. */
 import {decodeEntry} from './field-codec.mjs';
 import assert from 'node:assert/strict';
@@ -6,12 +6,11 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
 import {resolve,join} from 'node:path';
-import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {createGameServer} from './serve.mjs';
 import {trackInstallationTransfer} from './installation-transfer.mjs';
 const staging=resolve(process.env.GAME_STAGING_DIR??'dist/staging/adventure-island'),out=process.env.GAME_BROWSER_OUTPUT??'.work/test-hub/pwa',prefix='/pwa/v2/world-travel/';await mkdir(out,{recursive:true});
-const bytes=await readInstallation(staging),payload=JSON.parse(bytes),sha=b=>createHash('sha256').update(b).digest('hex');
+const payload=await readInstalledBundle(staging);
 const route=JSON.parse(await readFile('content/test-hub/routes.json')),errors=[];
 const installed=new Set(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
 if(installed.size===124)route.links=route.links.filter(link=>installed.has('map'+link.mapId));
@@ -25,7 +24,7 @@ page.on('requestfailed',r=>{
  if(musicUrls.has(r.url()) && r.failure()?.errorText==='net::ERR_ABORTED')return;
  errors.push(r.url()+': '+r.failure()?.errorText);
 });page.setDefaultTimeout(15000);
-const report={schemaVersion:1,bundleId:payload.bundleId,sha256:sha(bytes),browser:browser.version(),steps:[],fixture:'none; unmodified staging scripts, Content, executable and clock'};
+const report={schemaVersion:1,bundleId:payload.bundleId,sha256:installedBundleDigest(payload).sha256,browser:browser.version(),steps:[],fixture:'none; unmodified staging scripts, Content, executable and clock'};
 const audioEntry=payload.content.find(e=>e.namespace==='struct.AdventureAudioPlan');
 const audio=audioEntry && decodeEntry(audioEntry);
 const forms = process.env.GAME_FROZEN_PRESENTATION !== '1' && payload.content.some(e=>e.namespace==='struct.AdventurePlayerSkillPlan');
@@ -50,6 +49,14 @@ async function attack(key,action) {
  else await page.keyboard.press(key,{delay:35});
  await page.waitForFunction(a=>document.querySelector('ms-avatar,ms-morph')?.getAttribute('action')===a,action);
  await page.waitForFunction(a=>document.querySelector('ms-avatar,ms-morph')?.getAttribute('action')!==a,action);
+}
+// The Savage Blow impact channel shares the skill group with the player.
+// Check the unique owner of the requested clip, independent of DOM order.
+async function skillPlays(id) {
+ const counts=await page.locator('ms-audio[group=skill]').evaluateAll((players,clip)=>
+  players.filter(el=>el.clips.has(clip)).map(el=>Number(el.dataset.plays??0)),id);
+ assert.equal(counts.length,1,'Expected one skill player for '+id);
+ return counts[0];
 }
 async function checkMusic(mapId) {
  if(!audio)return;
@@ -103,21 +110,21 @@ try{
    await attack(4,'somersault');
    await attack(5,'straight');
    if (audio?.skills['5001001']) {
-    const skill = page.locator('ms-audio[group=skill]');
-    const before = Number(await skill.getAttribute('data-plays'));
+    const before = await skillPlays('5001001');
     await page.keyboard.down('KeyE');
     try {
-     await page.waitForFunction(count=>Number(document.querySelector('ms-audio[group=skill]').dataset.plays)>=count+2,before,{timeout:5000});
+     await page.waitForFunction(count=>[...document.querySelectorAll('ms-audio[group=skill]')]
+       .some(el=>el.clips.has('5001001') && Number(el.dataset.plays)>=count+2),before,{timeout:5000});
     } finally {await page.keyboard.up('KeyE');}
     await page.waitForFunction(()=>document.querySelector('ms-avatar').getAttribute('action')!=='straight');
     await page.waitForTimeout(250);
-    assert.equal(Number(await skill.getAttribute('data-plays')),before+2);
+    assert.equal(await skillPlays('5001001'),before+2);
    }
    await padPress(1);await expectBody('1100');
    await padPress(3);await expectBody('1100');
    await attack(4,'shockwave');
    // Free Market has no receivers. A failed Fist cannot consume an action or play Use.
-   const plays = () => page.locator('ms-audio[group=skill]').getAttribute('data-plays');
+   const plays = () => skillPlays('5001001');
    const before = audio ? await plays() : null;
    await padPress(5);
    await page.waitForTimeout(200);
@@ -161,12 +168,12 @@ try{
    const keys=forms?['KeyV','KeyE','KeyQ']:['KeyC','KeyX','KeyV'];
    for(const [index,key] of keys.entries()){
     const skill=['5121003','5121004','5121005'][index];
-    const player=page.locator('ms-audio[group=skill]');
-    const count=audio?.skills[skill] ? Number(await player.getAttribute('data-plays')) : null;
+    const count=audio?.skills[skill] ? await skillPlays(skill) : null;
     await page.keyboard.press(key,{delay:30});
     if(count!==null){
-      await page.waitForFunction(id=>document.querySelector('ms-audio[group=skill]')?.dataset.lastClip===id,skill);
-      assert.equal(Number(await player.getAttribute('data-plays')),count+1);
+      await page.waitForFunction(id=>[...document.querySelectorAll('ms-audio[group=skill]')]
+        .some(el=>el.clips.has(id) && el.dataset.lastClip===id),skill);
+      assert.equal(await skillPlays(skill),count+1);
     }
     await page.waitForTimeout(250);
     await page.waitForFunction(()=>!['demolition','snatch'].includes(document.querySelector('ms-avatar,ms-morph')?.getAttribute('action')),null,{timeout:10000});

@@ -1,9 +1,14 @@
 import {installTravelSettings} from './settings-content.mjs';
+import {bundleJsonChunks} from '../../../../tools/pwa/payload-records.mjs';
+import {packMobFrames} from '../m11/mob-frames.mjs';
 import {buildWorldMapContent} from './world-map-content.mjs';
 import {installAvatar} from './initial-avatar.mjs';
 import {compressFields} from './field-codec.mjs';
 import {registerAudio, verifyAudio} from './audio-content.mjs';
 import {verifyCorridorPermissions} from '../m9/render-permissions.mjs';
+import {buildVictoria,verifyVictoriaPermissions} from '../m11/build-victoria.mjs';
+import {compactInstallation} from '../m11/installation-content.mjs';
+import {verifyFieldKeys} from '../m11/scope.mjs';
 import {checkScope} from '../m10/scope.mjs';
 import {buildCorridor} from '../m9/build-corridor.mjs';
 import {readReviewedBaseline} from './reviewed-baseline.mjs';
@@ -45,7 +50,7 @@ export function connectHubField(field,route,publishedMapIds){
  * where the content, the classic scripts and the production subsystem are read
  * from; the from-source pipeline passes its isolated source view.
  */
-export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-island-installation-bundle.json',base,gameRoot=process.cwd(),heliosRoot,avatar,formSkills,worldMapSource,audio,compress=Boolean(audio),reportDir}={}){
+export async function buildTestHubPayload({m10=0,m11=0,victoriaRoot,outputFile='dist/adventure-island-installation-bundle.json',base,gameRoot=process.cwd(),heliosRoot,avatar,formSkills,worldMapSource,audio,compress=Boolean(audio),reportDir}={}){
   base??=await frozenBase();
   const root=resolve(gameRoot),read=path=>readFile(resolve(root,path));
   const admission=JSON.parse(await read('content/test-hub/admission.json'));
@@ -58,7 +63,8 @@ export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-isla
   const free=JSON.parse(await read('content/test-hub/free-market-field.json'));fields.push(free);
   const ids=new Set(fields.map(f=>f.mapId));assert.equal(ids.size,123);
   const put=e=>content.set(e.namespace+'/'+e.key,e);
-  const corridorIds = new Set();
+  const sourceRoots = new Map();
+  if (m11) assert.ok(m10===4 && victoriaRoot && heliosRoot, 'Missing M11 inputs');
   if(heliosRoot){
     const {fields:corridor,catalog,prairieCatalog,factoryCatalog,deepCatalog}=await buildCorridor(heliosRoot,fields,m10);
     put(record('struct.AdventureMobSkillPlan','m9.west-combat',catalog));
@@ -66,22 +72,32 @@ export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-isla
     if(m10>=3) put(record('struct.AdventureMobSkillPlan','m10.factory-combat',factoryCatalog));
     if(m10>=4) put(record('struct.AdventureMobSkillPlan','m10.deep-combat',deepCatalog));
     await verifyCorridorPermissions(corridor,m10);
-    for(const field of corridor){
-      const id=field.mapId;
-      corridorIds.add(id);
-      if(id==='222020100'){
-        fields[fields.findIndex(f=>f.mapId===id)]=field;
-        continue;
+    const append = async (batch, source) => {
+      for(const field of batch){
+        const id=field.mapId;
+        sourceRoots.set(id,source);
+        if(id==='222020100'){
+          fields[fields.findIndex(f=>f.mapId===id)]=field;
+          continue;
+        }
+        assert.ok(!ids.has(id));
+        fields.push(field);
+        ids.add(id);
+        put(record('struct.AdventureNpcMapPlan','map'+id,field.npcPlan));
+        put(record('struct.AdventureMapSimulationPlan','map.'+id,field.mobPlan));
+        const path='content/[FSDB]adventure/[struct]map.Map/map.'+id+'.json';
+        put(record('struct.map.Map','map.'+id,JSON.parse(await readFile(resolve(source,path)))));
       }
-      assert.ok(!ids.has(id));
-      fields.push(field);
-      ids.add(id);
-      put(record('struct.AdventureNpcMapPlan','map'+id,field.npcPlan));
-      put(record('struct.AdventureMapSimulationPlan','map.'+id,field.mobPlan));
-      const path='content/[FSDB]adventure/[struct]map.Map/map.'+id+'.json';
-      put(record('struct.map.Map','map.'+id,JSON.parse(await readFile(resolve(heliosRoot,path)))));
-    }
+    };
+    await append(corridor,heliosRoot);
     checkScope(fields,m10);
+    if (m11) {
+      const victoria = await buildVictoria(victoriaRoot, fields, m11);
+      await verifyVictoriaPermissions(victoria.fields);
+      for (const {key,catalog} of victoria.regions) put(record('struct.AdventureMobSkillPlan',key,catalog));
+      await append(victoria.fields,victoriaRoot);
+      verifyFieldKeys(['bootstrap', ...fields.map(f=>'map'+f.mapId)],m11);
+    }
   }
   if (avatar) installAvatar(content, avatar);
   const skillStamp = formSkills?.(content,record);
@@ -98,9 +114,17 @@ export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-isla
     ...field.mobPlan.preparedImages.map(({width,height,...resource})=>({resource,width,height}))]){
    const r=d.resource,key=r.namespace+'/'+r.key;if(content.has(key)){assert.equal('sha256:'+sha(Buffer.from(content.get(key).body,'base64')),r.contentVersion,key);continue;}
    assert.ok(['resource.Map','resource.Npc','resource.Mob','resource.MobSkill'].includes(r.namespace),'unknown extra resource '+key);
-   const png=await readFile(resolve(corridorIds.has(field.mapId)?heliosRoot:root,'content/[FSDB]adventure/[resource]'+r.namespace.slice('resource.'.length)+'/'+r.key+'.png'));
+   const png=await readFile(resolve(sourceRoots.get(field.mapId) ?? root,'content/[FSDB]adventure/[resource]'+r.namespace.slice('resource.'.length)+'/'+r.key+'.png'));
    assert.equal('sha256:'+sha(png),r.contentVersion,key);assert.equal(png.readUInt32BE(16),d.width);assert.equal(png.readUInt32BE(20),d.height);
    put({databasePath:'adventure',kind:'resource',namespace:r.namespace,key:r.key,mime:'image/png',encoding:'base64',body:png.toString('base64')});
+  }
+  // Boss consumes source keys before World Travel canonicalizes duplicate backgrounds.
+  const omittedBackgrounds = [];
+  if (m11 >= 5) {
+    const backgrounds = [...content].filter(([,e])=>e.namespace==='resource.Map' && e.key.startsWith('back/'));
+    const saved = compactInstallation(content,fields);
+    for (const [id,entry] of backgrounds) if (!content.has(id)) omittedBackgrounds.push(entry);
+    if (reportDir) await writeFile(resolve(reportDir,'installation-dedup.json'),JSON.stringify(saved,null,2));
   }
   for(const [id,path] of Object.entries(CONTENT_SCRIPT_SOURCE_BINDINGS)){
    const [kind,namespace,key]=id.split('\0');put({databasePath:'adventure',kind,namespace,key,mime:'text/javascript; charset=utf-8',encoding:'base64',body:(await read(path)).toString('base64')});}
@@ -145,9 +169,18 @@ export async function buildTestHubPayload({m10=0,outputFile='dist/adventure-isla
     const stats = await verifyAudio(payload, root);
     if (reportDir) await writeFile(resolve(reportDir,'audio-budget.json'),JSON.stringify(stats,null,2));
   }
+  if (m11) {
+    const logicalPayload = {...payload, presentation:structuredClone(payload.presentation),
+      content:payload.content.concat(omittedBackgrounds)};
+    const packing = packMobFrames(payload);
+    assertPublishableBundleContent(payload);
+    const budget = assertInstallationBudget(payload);
+    if (reportDir) await writeFile(resolve(reportDir,'mob-frames.json'),JSON.stringify(packing,null,2));
+    return {payload, logicalPayload, packing, ...budget, initialMapId:route.initialMapId, maps:ids.size, baselineSha256:BASELINE_SHA};
+  }
   assertPublishableBundleContent(payload);const budget=assertInstallationBudget(payload);
   const output=resolve(outputFile),allowed=[resolve(productRoot,'dist'),resolve(productRoot,'.work')];assert.ok(allowed.some(p=>output.startsWith(p+'\\')||output.startsWith(p+'/')),'output must stay in dist or .work');
-  await mkdir(dirname(output),{recursive:true});await writeFile(output,JSON.stringify(payload));
+  await mkdir(dirname(output),{recursive:true});await writeFile(output,bundleJsonChunks(payload));
   return {outputFile:output,...budget,initialMapId:route.initialMapId,maps:ids.size,baselineSha256:BASELINE_SHA};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

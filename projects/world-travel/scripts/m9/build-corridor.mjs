@@ -84,7 +84,7 @@ export function buildNpc(field, source, reference, oldTemplates, policy = 'm9-ea
       layer: fh.layer,
       platform: fh.platform,
       flipX: f.f === 1,
-      sourcePath: `Map.wz:Map/Map2/${source.mapId}.img/life/${p.sourceIndex}`,
+      sourcePath: `Map.wz:Map/Map${source.mapId[0]}/${source.mapId}.img/life/${p.sourceIndex}`,
     };
   });
   const frames = templates.flatMap((t) => [

@@ -1,4 +1,5 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {readPayload} from '../../../../tools/pwa/payload-records.mjs';
+import {readInstalledBundle} from '../../../../tools/pwa/offline-release.mjs';
 /** Exercise real FSDB plans and portal commits, with no wall-clock waits. */
 import {decodeEntry} from '../test-hub/field-codec.mjs';
 import assert from 'node:assert/strict';
@@ -34,9 +35,9 @@ const route = JSON.parse(
   await readFile(new URL('../../design/references/M9-HELIOS-ROUTE.json', import.meta.url)),
 );
 if (installed) {
-  const { content } = JSON.parse(
-    gameRoot ? await readFile(gameRoot) : await readInstallation('dist/staging/adventure-island'),
-  );
+  const { content } = gameRoot
+    ? await readPayload(gameRoot)
+    : await readInstalledBundle('dist/staging/adventure-island');
   const reader = {
     record: async (_, ns, key) => {
       const entry = content.find((e) => e.namespace === ns && e.key === key);

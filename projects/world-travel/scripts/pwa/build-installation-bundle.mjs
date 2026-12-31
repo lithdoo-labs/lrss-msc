@@ -48,6 +48,7 @@
  * must not be a Git-tracked file, and must not sit in a protected tree.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { bundleJsonChunks } from "../../../../tools/pwa/payload-records.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
@@ -1168,7 +1169,7 @@ export async function buildAdventureIslandInstallationBundle({
 
   // Reject installer-incompatible publication before atomically replacing output.
   assertInstallationBudget(payload);
-  const canonical = await writeBundleSafely(destination, game, `${JSON.stringify(payload)}\n`);
+  const canonical = await writeBundleSafely(destination, game, bundleJsonChunks(payload, true));
   return Object.freeze({
     outputFile: canonical,
     executableCount: payload.executables.length,

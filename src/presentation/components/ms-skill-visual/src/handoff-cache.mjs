@@ -59,9 +59,9 @@ export class HandoffCache extends SkillResourceCache {
         if (!prior) bytes += frame.width * frame.height * 4;
         union.set(key, frame);
       }
-      if (group.size > SKILL_PRELOAD_LIMITS.maxResources) throw new RangeError('single scene exceeds 256 skill images');
+      if (group.size > SKILL_PRELOAD_LIMITS.maxResources) throw new RangeError(`single scene exceeds ${SKILL_PRELOAD_LIMITS.maxResources} skill images`);
     }
-    if (union.size > HANDOFF_IMAGES) throw new RangeError('handoff exceeds 320 skill images');
+    if (union.size > HANDOFF_IMAGES) throw new RangeError(`handoff exceeds ${HANDOFF_IMAGES} skill images`);
     if (bytes > SKILL_PRELOAD_LIMITS.maxBytes) throw new RangeError('skill resource decoded byte budget exceeded');
     this.owner.maxEntries = HANDOFF_IMAGES;
     return union;

@@ -2,11 +2,15 @@
 
 正式 source-build 与 Pages 发布采用 M10.4，包含 271 张地图（180 张基础地图和 91 张扩展地图）。本地复核历史版本时，构建和验证都可显式传入 `--m10 0` 选择 180 张基础地图。历史 classic 路线保留 123 图。路线与音频分别见 [M9 计划](design/roadmap/M9-HELIOS-ELEVATOR-PLAN.md)和[音频改造记录](../../docs/architecture/world-travel-audio-plan.md)。
 
+**M11 金银岛扩展**　使用仓库固定的原版 LoomRealm 和 271 图基线，分六批新增 234 图。505 图本地候选已生成，默认构建和 Pages 发布保持原版本。见[实施记录](design/roadmap/M11-DELIVERY-STATUS.md)、[分阶段计划](design/roadmap/M11-DESIGN-AND-DELIVERY.md#stages)和[性能标准](design/roadmap/M11-PERFORMANCE-PLAN.md)。
+
+使用下文的 source-build 环境，在构建和独立验证命令后同时追加 `--m11 6` 可选择完整候选。批次 1 至 6 分别对应 282、319、412、443、485 和 505 图。只复查旧版时使用原命令。M11 候选生成到 `dist/m11/native-N/adventure-island/`，不覆盖默认 staging。构建中间件为 `<out>/m11-payload.json` 及同级 `m11-payload.objects/`，必须一同保留。在本目录运行 `node scripts/m11/verify-capacity.mjs <out>/m11-payload.json` 可只读复核容量。
+
 ### 暂停菜单
 
 按 Start 或 Enter 暂停，默认选中左侧「角色配置」，右侧为「地图导航」。左右选择，South（Z）确认，East（X）、Esc 或点击遮罩取消。也可以直接点击按钮。关闭功能页直接回到游戏，确认传送后前往目标地图。
 
-地图导航优先定位当前场景，没有匹配点时默认显示「冰峰雪域」。按 RB（E）依次查看「时间停止之湖」「时间塔最底层」「水下世界」并循环回到第一项。LB（Q）反向切换，也可以点选标签。方向键选点，按住 South（Z）600 毫秒传送或切换子图。按 East（X）或点右上角关闭。
+地图导航优先定位当前场景，没有匹配点时默认显示「冰峰雪域」。按 RB（E）依次查看「时间停止之湖」「时间塔最底层」「水下世界」并循环回到第一项。LB（Q）反向切换，也可以点选标签。M11 候选会按已安装内容追加「金银岛」「诺特勒斯号」「林中之城与地下区域」。方向键选点，按住 South（Z）600 毫秒传送或切换子图。按 East（X）或点右上角关闭。
 
 ### 角色配置
 

@@ -127,7 +127,7 @@ test("replacement invalidates an old preparation and drops resources outside all
 test("count/byte reservations apply to the union of owners, and conflicts fail before loading", () => {
   const { cache } = fixture(); const first = cache.createLease(), second = cache.createLease();
   first.retain(Array.from({ length: 200 }, (_, i) => resource(i)));
-  assert.throws(() => second.retain(Array.from({ length: 100 }, (_, i) => resource(i + 200))), /manifest/);
+  assert.throws(() => second.retain(Array.from({ length: 121 }, (_, i) => resource(i + 200))), /manifest/);
   assert.equal(second.frames.size, 0);
   assert.throws(() => second.retain([resource(0, 3, 3)]), /conflicting/);
   assert.throws(() => validateSkillResources({ resources: [resource("big", 4096, 4096)] }), /byte budget/);
@@ -216,11 +216,21 @@ test('manifest union changes are transactional and never cover a stale version, 
   b.close();
 });
 
+test('single scene accepts 320 resources and rejects 321 before any read', () => {
+  const cache = new HandoffCache({resource:assert.fail});
+  const source = cache.createLease({manifest:true,mapId:'105040305',epoch:1});
+  const images = Array.from({length:320},(_,i)=>resource(i));
+  source.retain(images);
+  assert.throws(()=>source.retain([...images,resource(320)]), /single scene|invalid skill resource manifest/);
+  assert.equal(source.frames.size,320);
+  source.close();
+});
+
 test('a cached source manifest cannot cover the target epoch during handoff or survive its cancellation', () => {
   const cache = new HandoffCache({resource:assert.fail});
   const mapId = '211040101';
   const source = cache.createLease({manifest:true,mapId,epoch:1});
-  source.retain(Array.from({length:256},(_,i)=>resource(i)));
+  source.retain(Array.from({length:320},(_,i)=>resource(i)));
   const old = cache.createLease({epoch:1});
   const scans = countScans(cache);
   old.retain([resource(0)]);
@@ -228,17 +238,18 @@ test('a cached source manifest cannot cover the target epoch during handoff or s
   const target = cache.createLease({manifest:true,mapId:'230040200',fromMapId:mapId,epoch:2});
   old.retain([resource(1)]);
   assert.equal(scans(),1,'a pending map immediately disables the fast path');
-  target.retain([resource(256)]);
+  assert.throws(()=>target.retain([resource(320)]), /handoff exceeds 320/);
+  target.retain([resource(319)]);
   const incoming = cache.createLease({epoch:2});
-  incoming.retain([resource(256)]);
-  assert.throws(()=>old.retain([resource(256)]), /single scene/);
+  incoming.retain([resource(319)]);
+  assert.throws(()=>old.retain([resource(320)]), /single scene/);
   assert.deepEqual([...old.frames.values()],[resource(1)]);
   target.close();
   assert.ok(incoming.closed);
   const after = scans();
   old.retain([resource(0)]);
   assert.equal(scans(),after);
-  assert.throws(()=>old.retain([resource(256)]), /manifest/);
+  assert.throws(()=>old.retain([resource(320)]), /manifest/);
   source.close();
   assert.ok(old.closed);
 });

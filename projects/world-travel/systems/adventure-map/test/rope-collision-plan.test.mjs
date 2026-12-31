@@ -111,17 +111,14 @@ test("rope plan enforces the segment budget", () => {
     page: 0,
     id: 1,
   };
-  const rows = Array.from(
-    { length: ROPE_COLLISION_PLAN_MAX_SEGMENTS + 1 },
-    (_, sourceOrder) => ({ ...row, stableId: `rope/0/${sourceOrder}`, sourceOrder }),
-  );
-  assert.throws(
-    () => buildRopeCollisionPlan(
-      "budget-map",
-      rows,
-      SOURCE_PRESENT,
-      { groupFileKey: "map.budget-map.jsonl", contentVersion: `sha256:${"1".repeat(64)}` },
-    ),
-    /exceeds cap/u,
-  );
+  assert.equal(ROPE_COLLISION_PLAN_MAX_SEGMENTS, 96);
+  const rows = Array.from({length: 97}, (_, sourceOrder) => ({
+    ...row, stableId: `rope/0/${sourceOrder}`, id: sourceOrder + 1, sourceOrder,
+  }));
+  const build = ropes => buildRopeCollisionPlan("budget-map", ropes, SOURCE_PRESENT,
+    {groupFileKey: "map.budget-map.jsonl", contentVersion: `sha256:${"1".repeat(64)}`});
+  const plan = build(rows.slice(0, 96));
+  assert.equal(validateRopeCollisionPlan(plan).segments.length, 96);
+  assert.throws(() => build(rows), /exceeds cap/u);
+  assert.throws(() => validateRopeCollisionPlan({...plan, segments: rows}), /exceeds segment cap/u);
 });

@@ -546,6 +546,10 @@ const RESOURCE_READ_CONCURRENCY = 8;
 // the Window under a global symbol so ms-field and ms-avatar still share one
 // client-scoped concurrency/deduplication boundary regardless of script order.
 const RESOURCE_POOLS_SYMBOL = Symbol.for("adventure-island.resource-read-pools.v1");
+// A product may supply a directory in its own presentation scripts. Pool the
+// physical read, including cancellation and priority, before extracting a
+// logical image. Clients with no directory continue to read individual images.
+const RESOURCE_SLICES_SYMBOL = Symbol.for("adventure-island.resource-slices.v1");
 const resourcePools = globalThis[RESOURCE_POOLS_SYMBOL] instanceof WeakMap
   ? globalThis[RESOURCE_POOLS_SYMBOL]
   : new WeakMap();
@@ -608,7 +612,8 @@ function resourceReadDiagnostics(client) {
 
 function prioritizeResourceRead(client, resource) {
   const pool = resourcePool(client);
-  const key = `${ADVENTURE_DATABASE_PATH}\0${resource.namespace}\0${resource.key}\0${resource.contentVersion}`;
+  const ref = globalThis[RESOURCE_SLICES_SYMBOL]?.(resource.namespace, resource.key, resource.contentVersion) ?? resource;
+  const key = `${ADVENTURE_DATABASE_PATH}\0${ref.namespace}\0${ref.key}\0${ref.contentVersion}`;
   const entry = pool.entries.get(key);
   if (entry?.task) entry.task.priority = true;
   pumpResourcePool(pool);
@@ -669,6 +674,15 @@ function waitForSharedResource(promise, signal, release) {
 
 function readSharedResource(client, namespace, key, contentVersion, signal, priority = false) {
   if (signal?.aborted) return Promise.reject(cancelledResourceRead());
+  const slice = globalThis[RESOURCE_SLICES_SYMBOL]?.(namespace, key, contentVersion);
+  if (slice) {
+    return readPhysicalResource(client, slice.namespace, slice.key, slice.contentVersion, signal, priority)
+      .then(result => slice.extract(result, signal));
+  }
+  return readPhysicalResource(client, namespace, key, contentVersion, signal, priority);
+}
+
+function readPhysicalResource(client, namespace, key, contentVersion, signal, priority) {
   if (client === null || typeof client !== "object" || typeof client.resource !== "function") {
     return Promise.reject(Object.assign(new Error("missing resource client"), { code: "CONTENT_UNAVAILABLE" }));
   }

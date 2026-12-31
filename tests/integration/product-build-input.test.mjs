@@ -4,10 +4,13 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {sha256Hex} from '../../src/content/identity/hash.mjs';
+import {collectRenderResources} from '../../src/presentation/rendering/render-preparation.mjs';
 import {sourceViewStamp} from '../../projects/world-travel/scripts/source-build/source-view.mjs';
 import {collectSharedSources} from '../../projects/world-travel/scripts/source-build/shared-sources.mjs';
 import {exportProductInput} from '../../projects/world-travel/scripts/source-build/product-input.mjs';
 import {readProductInput} from '../../projects/boss-battle/scripts/product-input.mjs';
+import {readProductInput as readTravelInput} from '../../projects/shared/avatar-presets/product-input.mjs';
+import {writePayload} from '../../tools/pwa/payload-records.mjs';
 import {adoptField, projectRoot, sourceRoot as gameRoot} from '../../projects/boss-battle/scripts/content.mjs';
 
 test('Boss Battle build code uses no private World Travel systems or inferred staging paths', async () => {
@@ -35,7 +38,7 @@ async function fixture(t) {
     await writeFile(sourceReport, JSON.stringify(value));
     return readProductInput({sourceRoot, sourceReport});
   }
-  return {options, report, read, sidecar: join(sourceRoot, product.freeMarket.path)};
+  return {options, report, read, sourceReport, sidecar: join(sourceRoot, product.freeMarket.path)};
 }
 
 test('declared inputs reproduce the reviewed Boss Battle field without staging or source-view paths', async t => {
@@ -51,6 +54,48 @@ test('declared inputs reproduce the reviewed Boss Battle field without staging o
   assert.equal(field.npcOrderKeys.length, 6);
   // SHA-256 of JSON.stringify(await adoptField()) with the five Free Market portraits removed.
   assert.equal(sha256Hex(JSON.stringify(field)), 'c9d878d4114a7cb3b06d117abad3fd6961558935b580d362c16173906c4f592b');
+});
+
+test('M11 exports the original hub keys and shared avatar inputs without other maps or physical packs', async t => {
+  const {options, report, read, sidecar, sourceReport} = await fixture(t);
+  const {fieldJson, npc} = JSON.parse(await readFile(sidecar));
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64');
+  const content = collectRenderResources([JSON.parse(fieldJson).root, npc.nodes])
+    .map(({resource: {namespace, key}}) => ({namespace, key, kind: 'resource', body: 'e30='}));
+  function add(namespace, key, data = {}) {
+    content.push({namespace, key, kind: namespace.startsWith('group.') ? 'group' : 'record', body: encode(data)});
+  }
+  add('struct.AdventureAvatarPlan', 'bootstrap');
+  add('struct.AdventureAvatarPlan', 'feedback.hit');
+  add('struct.AdventureInitialAvatar', 'default');
+  add('struct.AdventureFieldPlan', 'bootstrap');
+  add('struct.AdventureFieldPlan', 'map120000000');
+  add('struct.AdventurePlayerAttackPlan', 'm86.player-attack');
+  add('struct.AdventurePlayerSkillPlan', 'travel.v1', {config: {levels: {}}});
+  add('struct.AdventureAudioPlan', 'default', {skills: {}});
+  add('group.skill.Level', 'skill.5121003');
+  add('group.skill.MorphFrame', 'morph.1001');
+  add('group.skill.VisualFrame', 'skill.5121004');
+  add('group.skill.VisualFrame', 'skill.5121005');
+  add('group.effect.Frame', 'basic.Transform');
+  add('group.effect.Frame', 'basic.TransformOnLadder');
+  const physical = {content: [{namespace: 'struct.AdventureFieldPlan', key: 'map120000000', encoding: 'base64', body: 'e30='}]};
+  const {sha256: payloadSha256} = await writePayload(options.payloadPath, physical);
+  const product = await exportProductInput({...options, payloadSha256, logicalPayload: {content}});
+  report.steps.product = {...product, deterministic: true};
+  report.m11 = {batch: 6};
+  const {payload} = await read();
+  assert.deepEqual((await readTravelInput({sourceRoot: options.productRoot, sourceReport})).payload, physical);
+  assert.deepEqual(payload.content.filter(e => e.namespace === 'resource.Map'), content.filter(e => e.namespace === 'resource.Map'));
+  assert.ok(!payload.content.some(e => e.key === 'map120000000'));
+  const file = join(options.productRoot, product.bossSource.path);
+  const changed = JSON.stringify({...payload, payloadSha256: sha256Hex('unrelated')});
+  await writeFile(file, changed);
+  await assert.rejects(read(), /Boss source input changed/);
+  product.bossSource.sha256 = sha256Hex(changed);
+  await assert.rejects(read(), /Boss source payload mismatch/);
+  delete report.steps.product.bossSource;
+  await assert.rejects(read(), /missing or unsupported Boss source input/);
 });
 
 test('rejects unadmitted, incomplete or ambiguously located inputs', async t => {

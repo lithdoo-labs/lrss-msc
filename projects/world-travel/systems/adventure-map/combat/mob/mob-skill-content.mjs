@@ -1,3 +1,4 @@
+import { victoriaRegions } from './victoria-map-stamps.mjs';
 import { deepMapStamps, deepCatalogStamp } from './deep-map-stamps.mjs';
 /** Verify the reviewed skill maps before allocating their population or using player v3. */
 import { canonicalJson } from '../../../../../../src/content/identity/canonical-json.mjs';
@@ -10,6 +11,7 @@ import { FREE_MARKET_MOB_STAMP } from '../../test-hub-admission.mjs';
 
 // Exact map digests from the reviewed complete v5 candidate.
 const mapStamps = new Map([
+  ...victoriaRegions.flatMap(region => Object.entries(region.maps)),
   ...Object.entries(westMapStamps),
   ...Object.entries(prairieMapStamps),
   ...Object.entries(factoryMapStamps),
@@ -175,6 +177,7 @@ export async function prepareSkillMap(plan) {
 }
 
 const regionalCatalogs = [
+  ...victoriaRegions,
   { maps:deepMapStamps, key:'m10.deep-combat', stamp:deepCatalogStamp },
   { maps:factoryMapStamps, key:'m10.factory-combat', stamp:factoryCatalogStamp },
   { maps:prairieMapStamps, key:'m10.prairie-combat', stamp:prairieCatalogStamp },

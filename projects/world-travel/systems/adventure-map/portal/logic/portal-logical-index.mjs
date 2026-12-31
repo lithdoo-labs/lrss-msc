@@ -13,6 +13,12 @@ function portalRowEnabled(mapId, row, publishedTargetMapIds) {
       row.pt === 3 && row.tm === 220000000 && ['ev99','ev12'].includes(row.tn)) return false;
   const pt = Number(row.pt);
   if (pt === 0) return false;
+  if (mapId.startsWith('1') || mapId === '910320000') {
+    if (row.script || ![1, 2, 3, 10].includes(pt)) return false;
+    // #101. CMS079 has no jumpSP in the destination. Never guess a fallback.
+    if (mapId === '101010103' && row.tm === 105040300 && row.tn === 'jumpSP' &&
+        /^goSleepy(?:[0-9]|1[01])$/u.test(row.pn)) return false;
+  }
   const targetName = typeof row.tn === "string" ? row.tn : "";
   if (targetName.length === 0) return false;
   const targetMap = String(row.tm);

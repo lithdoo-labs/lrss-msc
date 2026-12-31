@@ -1,3 +1,4 @@
+import {readPayload} from '../../../tools/pwa/payload-records.mjs';
 import {unpackField} from '../systems/adventure-map/map/field-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -99,7 +100,7 @@ test('all adopted Free Market inputs match the recorded admission bytes',async()
 test('installed avatar mirrors every moved action frame and equipment layer at the actor origin',{
  skip:!process.env.TEST_HUB_BUNDLE&&'set TEST_HUB_BUNDLE to the built hub installation'
 },async()=>{
- const payload=await json(process.env.TEST_HUB_BUNDLE);
+ const payload=await readPayload(process.env.TEST_HUB_BUNDLE);
  const entry=payload.content.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='bootstrap');
  const hub=await unpackField(JSON.parse(Buffer.from(entry.body,'base64')));
  const player=hub.root.children.find(n=>n.key===hub.fieldState.player.nodeKey);
@@ -124,7 +125,7 @@ test('installed avatar mirrors every moved action frame and equipment layer at t
 test('the actual target reader reaches the published village record when Free Market owns bootstrap',{
  skip:!process.env.TEST_HUB_BUNDLE&&'set TEST_HUB_BUNDLE to the built hub installation'
 },async()=>{
- const payload=await json(process.env.TEST_HUB_BUNDLE),byId=new Map(payload.content.map(e=>[e.namespace+'/'+e.key,e])),reads=[];
+ const payload=await readPayload(process.env.TEST_HUB_BUNDLE),byId=new Map(payload.content.map(e=>[e.namespace+'/'+e.key,e])),reads=[];
  const value=(ns,key)=>{const e=byId.get(ns+'/'+key);assert.ok(e,ns+'/'+key);return JSON.parse(Buffer.from(e.body,'base64'));};
  const hub=await unpackField(value('struct.AdventureFieldPlan','bootstrap'));assert.equal(hub.mapId,'910000000');assert.equal(value('struct.AdventureFieldPlan','map222000000').mapId,'222000000');
  const content={record:async(_,ns,key)=>{reads.push([ns,key]);return {value:value(ns,key)};}};
@@ -153,7 +154,7 @@ test('the actual target reader reaches the published village record when Free Ma
 test('installed market gates resolve both ways through bootstrap and the city records',{
  skip:!process.env.TEST_HUB_BUNDLE&&'set TEST_HUB_BUNDLE to the built hub installation'
 },async()=>{
- const payload=await json(process.env.TEST_HUB_BUNDLE);
+ const payload=await readPayload(process.env.TEST_HUB_BUNDLE);
  const records=new Map(payload.content.map(e=>[e.namespace+'/'+e.key,e]));
  const content={record:async(_,ns,key)=>{
   const e=records.get(ns+'/'+key);

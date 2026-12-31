@@ -896,7 +896,10 @@ function validateBackLayout(layout, path = "data.layout") {
     if (!plainObject(layout.scroll) || !sameKeys(layout.scroll, ["pixelsPerMs"])
       || !Number.isFinite(layout.scroll.pixelsPerMs)
       || layout.scroll.pixelsPerMs === 0
-      || Math.abs(layout.scroll.pixelsPerMs) > 1) {
+      // The subway's horizontal train travels 100 px in 66 ms (rx = -300).
+      || (Math.abs(layout.scroll.pixelsPerMs) > 1 &&
+          !(layout.tileHorizontal && layout.tileVertical && layout.parallaxRx === null &&
+            layout.scroll.pixelsPerMs === 100 / 66))) {
       return invalid("INPUT_INVALID", `${path}.scroll`, "scroll must be null or a bounded non-zero pixelsPerMs value");
     }
   }

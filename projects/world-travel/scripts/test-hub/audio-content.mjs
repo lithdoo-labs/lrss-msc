@@ -16,7 +16,7 @@ function select(fields, mode, skills) {
   for (const field of fields) for (const t of field.mobPlan.templates) {
     const names = templates.get(t.templateId) ?? new Set(['Damage', 'Die']);
     for (const {action} of t.ordinaryAttacks) {
-      assert.match(action, /^attack[12]$/);
+      assert.match(action, t.templateId === '8130100' ? /^attack[123]$/ : /^attack[12]$/);
       names.add('Attack' + action.slice(6));
       names.add('CharDam' + action.slice(6));
     }

@@ -1,4 +1,6 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {victoriaRegions} from '../../systems/adventure-map/combat/mob/victoria-map-stamps.mjs';
+import {victoriaMaps} from '../m11/scope.mjs';
+import {installedBundleDigest,readInstalledBundle} from '../../../../tools/pwa/offline-release.mjs';
 import {ordinaryMapEnvelope} from '../pwa/mob-ordinary-publication-budget.mjs';
 import {SKILL_PRELOAD_LIMITS} from '../../../../src/presentation/components/ms-skill-visual/src/skill-preload-policy.mjs';
 import {HANDOFF_IMAGES} from '../../../../src/presentation/components/ms-skill-visual/src/handoff-cache.mjs';
@@ -17,6 +19,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {imageAccounting, marketCosts, recordPeaks, union} from '../../../shared/avatar-presets/resource-audit.mjs';
+import {expandMobFrames} from '../m11/mob-frames.mjs';
 import {assertInstallationBudget} from '../pwa/assert-installation-budget.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex'),id=e=>e.namespace+'/'+e.key;
 /** Identity of the reviewed M8.6 budget report (design/references/M8.6-DR07-FINAL.json). */
@@ -30,11 +33,11 @@ export const M86_BUDGET_SHA256='b87e38fe8681031c5e520b8f982c8720d9cdf16012070091
  * reads them from the committed M8.6 report after the source-built package
  * reproduced its scene closures.
  */
-export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,m86Map,helios=false,m10=0}){
+export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,m86Map,helios=false,m10=0,m11=0}){
   const equivalent = new Map([['910000000','222000000']]);
   if (m10) assert.ok(helios);
-  const added = ordinaryMaps(m10);
-  const regionStamps = {...(m10>=2 && prairieMapStamps), ...(m10>=3 && factoryMapStamps), ...(m10>=4 && deepMapStamps)};
+  const added = [...ordinaryMaps(m10),...victoriaMaps(m11)];
+  const regionStamps = {...Object.assign({}, ...victoriaRegions.slice(0,m11).map(r=>r.maps)), ...(m10>=2 && prairieMapStamps), ...(m10>=3 && factoryMapStamps), ...(m10>=4 && deepMapStamps)};
   const regionIds = Object.keys(regionStamps);
   for (const id of ordinaryMaps(Math.min(m10,1))) equivalent.set(id, '222000000');
   if(helios){
@@ -43,6 +46,8 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
   }
   const west = helios ? Object.keys(westMapStamps) : [];
   const sourceId = id => west.includes(id) || regionIds.includes(id) ? '222020100' : equivalent.get(id) ?? id;
+  const installationBudget = assertInstallationBudget(payload);
+  payload = expandMobFrames(payload);
   const accounting = imageAccounting(payload.content);
   const {frames, render, checked, measure} = accounting;
   const defaults = render(payload.content.filter(e=>e.namespace==='struct.AdventureAvatarPlan').map(decode));
@@ -183,7 +188,7 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
     const limit = category === 'skill' ? HANDOFF_IMAGES : SKILL_PRELOAD_LIMITS.maxResources;
     assert.ok(cost.images<=limit && cost.rgba<=SKILL_PRELOAD_LIMITS.maxBytes, JSON.stringify(peaks[category]));
   }
-  return {loadouts,bundleId:payload.bundleId,sha256:fileSha256,fileBytes,installationBudget:assertInstallationBudget(payload),maps:maps.map(({whole,npc,skill,active,hits,...r})=>r),pairs,
+  return {loadouts,bundleId:payload.bundleId,sha256:fileSha256,fileBytes,installationBudget,maps:maps.map(({whole,npc,skill,active,hits,...r})=>r),pairs,
     peakScene:peak,peakNpc,issues:[],playerSkillCost:current,skillAccounting:!manifests ? 'Reviewed M86 skill envelopes.' : 'Installed role manifests and both handoff directions, including simultaneous ordinary effects, balls and one incoming hit. M86 source keys retained for comparison.',
     canvas:'Existing M87 per-Canvas gates retained; the static 2493x340 Back is losslessly split into 1247x340 + 1246x340; exact reconstruction tested. Higher-DPR refusals retained.'};
 }
@@ -197,7 +202,8 @@ export async function readReviewedEnvelopes(path='design/references/M8.6-DR07-FI
   return {skillEnvelope:key=>skill.get(key),scenePair:(a,b)=>scene.get([a,b].sort().join('/')),m86Map:mapId=>maps.get(mapId)};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  const bytes=await readInstallation('dist/staging/adventure-island'),p=JSON.parse(bytes);
+  const p=await readInstalledBundle('dist/staging/adventure-island');
+  const {sha256:fileSha256,fileBytes}=installedBundleDigest(p);
   const oldRecord=JSON.parse(await readFile('design/references/M8.7-DR07-PUBLICATION-COSTS-VERIFICATION.json'));
   const oldCostPath='.work/m87-dr07/final-v2/costs.json',oldCostBytes=await readFile(oldCostPath);assert.equal(sha(oldCostBytes),oldRecord.artifacts[oldCostPath].sha256);
   const previous=JSON.parse(oldCostBytes),oldPair=new Map(previous.pairs.map(r=>[[r.a,r.b].sort().join('/'),r]));
@@ -208,7 +214,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   for(const f of oldFields)assert.deepEqual(fields.get(f.mapId).mobPlan,f.mobPlan,'existing combat plan changed');
   const free=fields.get('910000000').mobPlan,village=fields.get('222000000').mobPlan;
   for(const k of ['templates','placements','preparedImages','skillPreparationResources','playerStatusResources','attackPolicy','skillContentStamp','ordinaryPolicy'])assert.deepEqual(free[k],village[k],'empty hub combat envelope '+k);
-  const report=await auditHubCosts({payload:p,fileSha256:sha(bytes),fileBytes:bytes.length,
+  const report=await auditHubCosts({payload:p,fileSha256,fileBytes,
     skillEnvelope:key=>{const prior=oldPair.get(key);assert.ok(prior);return {images:prior.skillImages,rgba:prior.skillRgba};},m86Map:mapId=>oldMap.get(mapId)});
   await mkdir('.work/test-hub',{recursive:true});await writeFile('.work/test-hub/costs.json',JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({maps:report.maps.length,pairs:report.pairs.length,peakScene:report.peakScene,installation:report.installationBudget,sha256:report.sha256}));

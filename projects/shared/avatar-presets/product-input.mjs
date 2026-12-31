@@ -1,10 +1,11 @@
-/** The report declares both files relative to World Travel, independent of cwd and staging layout. */
+/** The report declares inputs relative to World Travel, independent of cwd and staging layout. */
 import assert from 'node:assert/strict';
 import {readFile, realpath} from 'node:fs/promises';
 import {isAbsolute, relative, resolve, sep} from 'node:path';
 import {sha256Hex} from '../../../src/content/identity/hash.mjs';
 import {validateWorldOrderKey} from '../../../src/content/map/world-order.mjs';
 import {validateWorldItemTree} from '../../../src/presentation/components/ms-field/src/validate.mjs';
+import {readPayload} from '../../../tools/pwa/payload-records.mjs';
 
 async function readDeclared(root, path, digest, label) {
   assert.ok(typeof path === 'string' && !/[\\:\0]/.test(path) &&
@@ -14,7 +15,7 @@ async function readDeclared(root, path, digest, label) {
   assert.ok(local && local !== '..' && !local.startsWith('..' + sep) && !isAbsolute(local), label + ' outside World Travel');
   const bytes = await readFile(file);
   assert.equal(sha256Hex(bytes), digest, label + ' changed after admission');
-  return JSON.parse(bytes);
+  return {file, bytes};
 }
 
 function validateInitialDisplay(npc, plan) {
@@ -39,7 +40,7 @@ function validateInitialDisplay(npc, plan) {
   });
 }
 
-export async function readProductInput({sourceRoot, sourceReport}) {
+export async function readProductInput({sourceRoot, sourceReport, useBossSource = false}) {
   const source = JSON.parse(await readFile(sourceReport, 'utf8'));
   assert.equal(source.formatVersion, 1, 'unsupported source-build format');
   assert.equal(source.route, 'wz-source');
@@ -52,7 +53,7 @@ export async function readProductInput({sourceRoot, sourceReport}) {
   assert.equal(product.freeMarket?.formatVersion, 1, 'missing or unsupported Free Market input');
   const root = await realpath(sourceRoot);
   const {freeMarket} = product;
-  const input = await readDeclared(root, freeMarket.path, freeMarket.sha256, 'Free Market input');
+  const input = JSON.parse((await readDeclared(root, freeMarket.path, freeMarket.sha256, 'Free Market input')).bytes);
   assert.equal(input.formatVersion, freeMarket.formatVersion, 'Free Market version mismatch');
   assert.equal(input.payloadSha256, product.payloadSha256, 'Free Market payload mismatch');
   assert.match(source.steps['source-view']?.stamp, /^[a-f0-9]{64}$/, 'missing source view stamp');
@@ -60,6 +61,17 @@ export async function readProductInput({sourceRoot, sourceReport}) {
   assert.equal(sha256Hex(input.fieldJson), freeMarket.fieldSha256, 'reviewed Free Market source changed');
   const original = JSON.parse(input.fieldJson);
   validateInitialDisplay(input.npc, original.npcPlan);
-  const payload = await readDeclared(root, product.payloadPath, product.payloadSha256, 'source payload');
+  const declared = await readDeclared(root, product.payloadPath, product.payloadSha256, 'source payload');
+  let payload;
+  if (useBossSource && source.m11?.batch) {
+    const {bossSource} = product;
+    assert.equal(bossSource?.formatVersion, 1, 'missing or unsupported Boss source input');
+    payload = JSON.parse((await readDeclared(root, bossSource.path, bossSource.sha256, 'Boss source input')).bytes);
+    assert.equal(payload.formatVersion, bossSource.formatVersion, 'Boss source version mismatch');
+    assert.equal(payload.payloadSha256, product.payloadSha256, 'Boss source payload mismatch');
+  } else {
+    payload = await readPayload(declared.file, declared.bytes);
+  }
+  assert.ok(Array.isArray(payload.content), 'missing shared source content');
   return {source, payload, fieldInput: {original, fieldSha256: freeMarket.fieldSha256, npc: input.npc}};
 }

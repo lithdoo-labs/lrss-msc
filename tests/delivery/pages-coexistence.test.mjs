@@ -13,7 +13,8 @@ import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build
 import {maintenance} from '../../frameworks/loom-realm/apps/pwa/dist/types/offline-store.js';
 import {INSTALLATION_DATABASE} from '../../frameworks/loom-realm/apps/pwa/dist/types/installation-store.js';
 import {writeShell} from '../../projects/boss-battle/scripts/shell.mjs';
-import {readInstallation, sealProduct} from '../../tools/pwa/offline-release.mjs';
+import {readInstalledBundle, sealProduct} from '../../tools/pwa/offline-release.mjs';
+import {bundleJsonChunks} from '../../tools/pwa/payload-records.mjs';
 const {chromium} = createRequire(new URL('../../frameworks/loom-realm/apps/pwa/package.json', import.meta.url))('playwright');
 const output = resolve('.work/pages');
 const ready = page => page.waitForFunction(() => document.documentElement.dataset.loomrealmProduct === 'ready'
@@ -87,14 +88,14 @@ test('same-origin products retain active installations across refresh, update, i
   await mkdir(output, {recursive: true});
   const updateRoot = resolve('projects/boss-battle/dist/coexistence-update');
   const staged = resolve('projects/boss-battle/dist/staging/boss-battle');
-  const {bundleId, ...payload} = JSON.parse(await readInstallation(staged));
+  const {bundleId, ...payload} = await readInstalledBundle(staged);
   const current = JSON.parse(await readFile(resolve(staged, 'installation-launch.json')));
   assert.equal(bundleId, current.bundleId);
   // A build identity change only: no gameplay or resource mutation.
   payload.executables[0].source += '\n// coexistence update qualification\n';
   payload.executables[0].contentVersion = 'sha256:' + createHash('sha256').update(payload.executables[0].source).digest('hex');
   const updatePayload = resolve(output, 'boss-update.json');
-  await writeFile(updatePayload, JSON.stringify(payload));
+  await writeFile(updatePayload, bundleJsonChunks(payload));
   const candidate = await buildPwaBundle({bundlePath: updatePayload, outputDir: updateRoot, appId: 'boss-battle', basePath: '/pwa/v2/boss-battle/'});
   await writeShell(updateRoot, payload);
   await sealProduct(candidate, current.offlineRelease.release + 1);

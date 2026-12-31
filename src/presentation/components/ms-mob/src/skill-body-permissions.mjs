@@ -1,8 +1,10 @@
+import { victoriaBodies } from './victoria-skill.mjs';
 import { deepBodies } from './deep-skill.mjs';
 import { factoryBodies } from './factory-skill.mjs';
 import { prairieBodies } from './prairie-skill.mjs';
 // Generated from verified M8.6 bindings by scripts/m86/render-permissions.mjs.
 const skillBodies = new Map([
+  ...victoriaBodies,
   ...deepBodies,
   ...factoryBodies,
   ...prairieBodies,
