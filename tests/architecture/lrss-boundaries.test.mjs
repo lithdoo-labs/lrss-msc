@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import { createMapRuntimeRegistry, TickDriver, MapLifecycle, CommittedState, createPhaseDriver, Handler, prepareHandoff } from '../../src/simulation/index.mjs';
 
 // An unrelated schema verifies that the extracted mechanics need no Adventure
@@ -47,6 +48,27 @@ test('Avatar residency is a revocable map view with one live movement owner acro
   assert.equal(a.map.avatar.movement,handler.movement);
   const final=handler.avatar.residency;handler.close();assert.equal(final.active,false);assert.equal(b.map.avatar,null);
   assert.equal(a.map.avatar,null);assert.equal(handler.avatar.residency,null);assert.equal(handler.movement.worldX,7);assert.throws(()=>handler.prepareArrival(a.map,movement(0)),/closed/);
+});
+
+test('Avatar residency releases retired maps while the current view remains live',()=>{
+  const moduleUrl=new URL('../../src/simulation/actor/avatar-residency.mjs',import.meta.url);
+  // Use a fresh V8 isolate with explicit GC, outside the test runner's own references.
+  execFileSync(process.execPath,['--expose-gc','--input-type=module'],{input:`
+    import {AvatarResidency} from ${JSON.stringify(moduleUrl.href)};
+    import assert from 'node:assert/strict';
+    import {setImmediate} from 'node:timers/promises';
+    const owner=new AvatarResidency('player',()=>42);
+    const refs=Array.from({length:32},()=>{
+      const map={avatar:null,installAvatarAccess(view){this.avatar=view;}};
+      owner.prepare(map).install();
+      return new WeakRef(map);
+    });
+    // A WeakRef's target stays alive until the end of the job that created it.
+    for(let i=0;i<4;i++){await setImmediate();global.gc();}
+    assert.equal(owner.current.movement,42);
+    assert.equal(refs.pop().deref(),owner.current.map);
+    assert.equal(refs.filter(ref=>ref.deref()).length,0,'Retained retired maps');
+  `});
 });
 
 test('handoff checks precede publication and post-publication installation failure cannot replay publication',()=>{
