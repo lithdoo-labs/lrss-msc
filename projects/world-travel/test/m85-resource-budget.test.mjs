@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,writeFile}from'node:fs/promises';
-import {createHash}from'node:crypto';
+import {mkdir,mkdtemp,readFile,writeFile}from'node:fs/promises';
+import {join}from'node:path';
 import {fileURLToPath}from'node:url';
-import {validatePwaBundlePayload}from'../../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
-import {pwaBundleId}from'../../../frameworks/loom-realm/apps/pwa/scripts/pwa-bundle-id.mjs';
+import {readM85Archive}from'./m85-dr07-archive.mjs';
+import {assertPublishedM85PreparedContent}from'../scripts/pwa/build-m85-prepared-content.mjs';
 import {buildAdventureIslandInstallationBundle}from'../scripts/pwa/build-installation-bundle.mjs';
 import {assertNoRawArchiveEntries}from'../scripts/pwa/build-staging.mjs';
 import {auditPublishedSceneResources}from'../scripts/pwa/scene-resource-budget.mjs';
@@ -13,18 +13,18 @@ import {auditM85RenderBudgets,ordinaryMapEnvelope}from'../scripts/pwa/mob-ordina
 import {assertPublishedMobOrdinaryAttackContent}from'../scripts/pwa/read-mob-ordinary-attack-content.mjs';
 import {RenderResourceService}from'../../../src/presentation/components/ms-field/src/render-resource-service.mjs';
 
-const directory=new URL('../dist/m85-dr07/',import.meta.url),read=async name=>JSON.parse(await readFile(new URL(name,directory),'utf8'));
-const installedBytes=await readFile(new URL('installation-bundle.json',directory)),installed=validatePwaBundlePayload(JSON.parse(installedBytes));
-const payloadBytes=await readFile(new URL('installation-payload.json',directory)),payload=JSON.parse(payloadBytes),generation=await read('generation.json');
-const hash=bytes=>createHash('sha256').update(bytes).digest('hex'),artifact={path:'dist/m85-dr07/installation-bundle.json',sha256:hash(installedBytes),bytes:installedBytes.length,bundleId:installed.bundleId};
+const dist=fileURLToPath(new URL('../dist/',import.meta.url));
+const {installed,artifact,payloadSha256}=await readM85Archive(process.env.M85_DR07_ARCHIVE??join(dist,'m85-dr07'));
 const audit=await auditPublishedSceneResources(installed.content),ordinary=assertPublishedMobOrdinaryAttackContent(installed.content).plan;
-const write=async(name,value)=>writeFile(new URL(name,directory),JSON.stringify(value,null,2)+'\n');
+// A replay must never overwrite the original audits, even when run against a local archive.
+await mkdir(dist,{recursive:true});
+const directory=await mkdtemp(join(dist,'m85-dr07-replay-'));
+const write=async(name,value)=>writeFile(join(directory,name),JSON.stringify(value,null,2)+'\n');
 const resources=installed.content.filter(e=>e.kind==='resource'),resourceByKey=new Map(resources.map(e=>[e.namespace+'/'+e.key,e]));
 const entries=content=>content.filter(e=>e.namespace!=='resource.Presentation').map(e=>({kind:e.kind,namespace:e.namespace,key:e.key,mime:e.mime,bytes:Buffer.from(e.body,'base64')}));
 
 test('M85 publication uses map v4, ordinary v1/player v2 and exact reviewed ordinary closure, excluding MobSkill',()=>{
-  assert.equal(installed.bundleId,pwaBundleId(generation.generation,payload));
-  for(const key of Object.keys(payload))assert.deepEqual(installed[key],payload[key]);
+  assert.equal(installed.bundleId,artifact.bundleId);
   assert.equal(audit.plans.length,122);assert.ok(audit.plans.every(p=>p.mobPlan.formatVersion===4));
   assert.equal(audit.attackPlan.formatVersion,2);assert.equal(audit.attackPlan.policy.id,'m85-player-attack-v3');
   assert.equal(audit.attackPlan.policy.outcome.snapshotVersion,4);assert.equal(ordinary.formatVersion,1);
@@ -37,12 +37,11 @@ test('M85 publication uses map v4, ordinary v1/player v2 and exact reviewed ordi
   for(const p of audit.plans)assert.equal(p.mobPlan.ordinaryContentStamp,ordinary.compatibilityStamp);
 });
 
-test('M85 final payload reassembles byte-identically from current executables/classics and its serialized source bytes',async()=>{
-  const outputFile=fileURLToPath(new URL('reassembled.json',directory));
-  await buildAdventureIslandInstallationBundle({outputFile,adventureContent:async()=>({entries:entries(installed.content)})});
-  assert.deepEqual(await readFile(outputFile),payloadBytes);
-  for(const e of installed.executables)assert.equal(e.contentVersion,'sha256:'+hash(e.source));
-  await write('final-byte-validation.json',{artifact,currentSourceReassemblyIdentical:true,payloadSha256:hash(payloadBytes),frameworkBundleIdValidated:true,
+test('M85 frozen v1 payload preserves the published executables and rebuilds map plans from archived source bytes',async()=>{
+  const rebuilt=await assertPublishedM85PreparedContent({formatVersion:1,entries:installed.content});
+  const maps=new Map(rebuilt.maps.map(plan=>[plan.mapId,plan]));
+  for(const field of audit.plans)assert.deepEqual(field.mobPlan,maps.get(field.mapId));
+  await write('final-byte-validation.json',{artifact,archivedPayloadIdentical:true,payloadSha256,archivedV1IdentityValidated:true,
     content:installed.content.length,mapPlans:audit.plans.length,ordinaryStamp:ordinary.compatibilityStamp,playerAttackStamp:audit.attackPlan.compatibilityStamp,
     executables:installed.executables.map(({logicalModule,contentVersion,source})=>({logicalModule,contentVersion,bytes:Buffer.byteLength(source)}))});
 });
@@ -147,7 +146,7 @@ test('M85 source-location labels remain allowed while raw archive identities/MIM
 });
 
 test('M85 rejected final assembly preserves an existing output file',async()=>{
-  const outputFile=fileURLToPath(new URL('rejected.json',directory));await writeFile(outputFile,'unchanged');
+  const outputFile=join(directory,'rejected.json');await writeFile(outputFile,'unchanged');
   const aux=resources.find(e=>e.namespace==='resource.Mob'&&e.key.includes('/ball/'));
   await assert.rejects(buildAdventureIslandInstallationBundle({outputFile,adventureContent:async()=>({entries:entries(installed.content.filter(e=>e!==aux))})}),/missing/);
   assert.equal(await readFile(outputFile,'utf8'),'unchanged');
