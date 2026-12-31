@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planThrow,enqueueThrow,stepThrows,throwHit,throwAnchor} from '../../src/simulation/skills/throwing.mjs';
 import {startPartner, endPartner, transferPartner, stepPartner, partnerFrame, partnerDamage} from '../../src/simulation/skills/shadow-partner.mjs';
+import {pickpocketStatus} from '../../src/presentation/settings/pickpocket.mjs';
 import {visualAttrs} from '../../src/presentation/projection/visual-delta.mjs';
 import {rayContact} from '../../src/simulation/skills/ray.mjs';
 import {collectSounds} from '../../projects/world-travel/systems/adventure-map/presentation/audio/combat-audio.mjs';
@@ -140,12 +141,12 @@ test('Travel preserves the silent MISS between two skill hits',()=>{
   }
   assert.deepEqual(cues,[['hit4121007','1:1'],['hit4121007','1:3']]);
 });
-const spec = {durationMs:180000,rank:30,level:{x:80,y:50},poses:{avenger:[3,4,5],stand1:[6,7,8]},deadStart:34};
+const spec = {rank:30,level:{x:80,y:50},poses:{avenger:[3,4,5],stand1:[6,7,8]},deadStart:34};
 const right = {...origin,facing:'right'};
 const bodyAttrs = {action:'avenger','frame-index':'2','elapsed-ms':'691',facing:'right',opacity:'128'};
 
 test('Shadow Partner follows the displayed frame and eases only its relative offset',()=>{
-  const first = startPartner(null,spec,7);
+  const first = startPartner(spec,7);
   const moving = stepPartner(first,100,right);
   assert.equal(moving.dx,-15);
   const reversed = stepPartner(moving,100,{...right,worldX:50,facing:'left'});
@@ -157,21 +158,42 @@ test('Shadow Partner follows the displayed frame and eases only its relative off
   const hold = stepPartner(climb,100,{...right,mode:'climb'});
   assert.deepEqual([hold.dx,hold.dy],[0,50]);
   assert.equal(stepPartner(hold,0,right),hold);
-  const refresh = startPartner(hold,spec,8);
-  assert.deepEqual(refresh,{...hold,remainingMs:180000});
+  const permanent = stepPartner(hold,360000,{...right,mode:'climb'});
+  assert.equal(permanent.active,true);
+  assert.equal(Object.hasOwn(permanent,'remainingMs'),false);
+  assert.deepEqual([permanent.serial,permanent.dx,permanent.dy],[7,0,50]);
   const layer = partnerFrame(moving,spec,{worldX:70,worldY:80},bodyAttrs);
   assert.deepEqual(layer,{origin:{worldX:55,worldY:80},facing:'right',opacity:'128',
     timing:{'frame-index':'5','elapsed-ms':'691'}});
   const transfer = transferPartner(left);
-  assert.equal(transfer.remainingMs,179700);
+  assert.equal(transfer.active,true);
   assert.equal(transfer.dx,0);
   assert.equal(transfer.worldX,undefined);
 });
 
-test('Expiration or dispel leaves one fixed 200/120/120 ms exit and no benefit',()=>{
-  const last = stepPartner(startPartner(null,spec,7),179999,right);
-  assert.equal(last.remainingMs,1);
-  const gone = stepPartner(last,1,right);
+test('Shadow Partner sends one untimed badge per activation and never inherits a Pickpocket timer',()=>{
+  const changes=[];
+  const update=pickpocketStatus({emit:({data})=>changes.push(data)});
+  const lord={id:'4111002',icon:'shadow'};
+  const bandit={id:'4211003',icon:'coin',durationMs:180000};
+  update(lord,0,{partner:false});
+  update(lord,0,{partner:true});
+  update(lord,0,{partner:true});
+  assert.deepEqual(changes,[{name:'影分身',symbol:'影',icon:'shadow'}]);
+  update(lord,0,{partner:false});
+  update(lord,0,{});
+  assert.deepEqual(changes.slice(1),[{seconds:0,step:0}]);
+  update(bandit,180000,{});
+  update(lord,0,{partner:true});
+  update(bandit,180000,{});
+  assert.deepEqual(changes.slice(2),[
+    {seconds:180,step:15,icon:'coin'},changes[0],{seconds:180,step:15,icon:'coin'}]);
+});
+
+test('Manual dismissal or dispel leaves one fixed 200/120/120 ms exit and no benefit',()=>{
+  const last = stepPartner(startPartner(spec,7),180001,right);
+  const gone = endPartner(last);
+  assert.equal(gone.active,false);
   assert.equal(endPartner(gone),gone);
   assert.deepEqual(endPartner(last),gone);
   assert.equal(transferPartner(gone),undefined);
@@ -182,12 +204,14 @@ test('Expiration or dispel leaves one fixed 200/120/120 ms exit and no benefit',
     assert.deepEqual(layer.origin,{worldX:-30,worldY:100});
   }
   assert.equal(stepPartner(gone,440,right),null);
-  assert.equal(startPartner(gone,spec,8).serial,8);
+  const reactivated = startPartner(spec,8);
+  assert.equal(reactivated.serial,8);
+  assert.ok(reactivated.active && !('fadeMs' in reactivated));
 });
 
 for (const [facing,d] of [['left',-1],['right',1]]) {
-  test('Six releases keep the first three trajectories and a fixed offset across expiry '+facing,()=>{
-    const buff = stepPartner(startPartner(null,spec,1),179999,right);
+  test('Six releases keep the first three trajectories and a fixed offset across dismissal '+facing,()=>{
+    const buff = stepPartner(startPartner(spec,1),360000,right);
     const target=mob(d*265);
     const plan=planThrow('4121007',triple,origin,facing,[target],false,0,buff);
     assert.deepEqual([plan.count,plan.baseCount,plan.durationMs,plan.partnerX,plan.partnerPercent],[6,3,300,35*d,50]);
@@ -200,7 +224,7 @@ for (const [facing,d] of [['left',-1],['right',1]]) {
       assert.equal(shot(at+150).worldY,72+dy/2);
       assert.equal(throwHit(plan.locks[0],i,plan.baseCount).dy,dy-28);
     }
-    const next=planThrow('4121007',triple,origin,facing,[],false,0,stepPartner(buff,1,right));
+    const next=planThrow('4121007',triple,origin,facing,[],false,0,endPartner(buff));
     assert.equal(next.count,3);
     const turn=planThrow('4121007',triple,origin,d===1?'left':'right',[],false,1);
     const pending=enqueueThrow(stepThrows(volley,700,[target]).next,turn,3,393);
@@ -211,7 +235,7 @@ for (const [facing,d] of [['left',-1],['right',1]]) {
 }
 
 test('Two piercing stars keep six unique targets, their own spin phases and one release sound per star',()=>{
-  const partner = startPartner(null,spec,1);
+  const partner = startPartner(spec,1);
   const group = [365,165,315,115,265,215,90].map(x=>mob(x));
   const plan = planThrow('4111005',avenger,origin,'right',group,false,0,partner);
   assert.equal(plan.count,2);

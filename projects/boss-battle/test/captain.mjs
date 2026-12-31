@@ -188,12 +188,12 @@ export function registerCaptain({records,content,viewport}) {
       assert.ok(host.state.movement.grounded);
       const hold=send(1,['north'],['north']);
       assert.ok(Number.isFinite(hold.chargeStartedAt));
-      assert.equal(body().attrs.action,'dash');
+      assert.equal(body().attrs.action,'alert');
       const armed=send(1,['east'],['east','north']);
       assert.equal(armed.form,'armed');
       assert.equal(armed.chargeStartedAt,hold.chargeStartedAt);
       assert.equal(body().tag,'ms-morph');
-      assert.equal(body().attrs.action,'dash');
+      assert.equal(body().attrs.action,'stand');
       const check=validateFieldTree(host.state.root);
       assert.ok(check.ok,JSON.stringify(check.detail));
       const between=send(2,[],['left'],false,undefined,true);

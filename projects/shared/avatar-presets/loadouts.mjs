@@ -123,7 +123,7 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
   addDistinct(resources, bandit.resources, lord.resources);
   resources.push(...mages.resources);
   const captain = await buildCaptain(options);
-  resources.push(...captain.resources);
+  addDistinct(resources, marksman.resources, captain.resources);
   const presets = {'dragon-knight': dragon, brawler, ...mages.presets,
     archer:archer.preset, marksman:marksman.preset,
     'night-lord':lord.preset, 'chief-bandit':bandit.preset, captain:captain.preset,

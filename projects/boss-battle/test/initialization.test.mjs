@@ -129,7 +129,7 @@ test('Night Lord locks once and settles per receiver, with independent number, H
     return {key:'mob'+i,active:true,alive:true,worldX,worldY:100,body,hitBoxes:[body,body],spawnedAt:1};
   });
   function cast(id,stale=false,shadow=false,candidates=targets) {
-    const start = shadow ? {...initialSkills(),partner:{remainingMs:1,x:80,y:50,rank:30,serial:1}} : initialSkills();
+    const start = shadow ? {...initialSkills(),partner:{active:true,x:80,y:50,rank:30,serial:1}} : initialSkills();
     let state=admitSkill(start,set.definitions[id],movement,0,candidates);
     const requests=[],sounds=[];
     for (let t=0;t<1440;t+=20) {
@@ -181,18 +181,29 @@ test('Night Lord locks once and settles per receiver, with independent number, H
   const command=bindBossSkills(set,()=>({actions:Object.fromEntries(preset.avatar.children.map(n=>[n.attrs.name,true]))}))
     .command('normal','north');
   assert.equal(command.kind,'shadowPartner');
+  assert.equal(command.repeatable,false);
   const activate = (state,player=movement) => admitCommand(state,command,player,{field:ship,canCast:true});
   const initial=initialSkills();
   assert.equal(activate(initial,{...movement,mode:'climb'}),initial);
   const active=activate({...initial,darkSightMs:5000});
   assert.equal(active.darkSightMs,5000);
-  assert.equal(active.partner.remainingMs,180000);
+  assert.equal(active.partner.active,true);
+  assert.ok(!('remainingMs' in active.partner));
   assert.equal(active.activeCast.skill.action,'alert');
   assert.equal(activate(active),active);
   const reset=initialSkills(null,active);
-  assert.equal(reset.partner.remainingMs,180000);
+  assert.equal(reset.partner.active,true);
   assert.ok(!reset.volleys && !reset.activeCast);
-  assert.equal(dispelPlayer(reset).partner.remainingMs,0);
+  const off=activate(reset);
+  assert.equal(off.partner.active,false);
+  assert.equal(off.partner.fadeMs,0);
+  assert.equal(off.activeCast,null);
+  assert.equal(off.serial,reset.serial);
+  assert.equal(initialSkills(null,off).partner,undefined);
+  const again=activate(off);
+  assert.equal(again.partner.active,true);
+  assert.ok(again.partner.serial>reset.partner.serial);
+  assert.equal(dispelPlayer(reset).partner.active,false);
   const six=cast('4121007',false,true);
   assert.deepEqual(six.sounds.slice(1).map(([,time])=>time),[380,500,620,740,860,980]);
   assert.equal(six.requests.length,1);

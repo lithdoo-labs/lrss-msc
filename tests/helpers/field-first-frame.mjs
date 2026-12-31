@@ -11,6 +11,7 @@ export async function assertFirstFieldFrame(page, mapId) {
     if (frame.presentation.state === "error") throw new Error(`Failed to prepare map ${id}: ${frame.preparation.error}`);
     if (frame.presentation.state !== "ready" || frame.transition.alpha >= 1) return false;
     return {
+      viewport: [frame.width, frame.height],
       camera: ["camera-x", "camera-y"].map(name => Number(scene.getAttribute(name))),
       layers: [...scene.querySelectorAll("ms-map-back")].map(node => {
         const rect = node.getBoundingClientRect();
@@ -29,12 +30,13 @@ export async function assertFirstFieldFrame(page, mapId) {
       }),
     };
   }, mapId, { polling: "raf", timeout: 90_000 });
-  const { camera, layers } = await first.jsonValue();
+  const { camera, layers, viewport } = await first.jsonValue();
   await first.dispose();
   assert.ok(layers.some(layer => layer.onScreen), `no painted background in view on ${mapId}`);
   for (const { id, layout, x, y, state, paintCommits, pixels, logical, scale } of layers) {
     assert.ok(layout, `missing layout on ${mapId} ${id}`);
     const label = `${mapId} first frame ${id}`;
+    assert.deepEqual([layout.viewportWidth, layout.viewportHeight], viewport, label);
     assert.ok(state === "ready" && paintCommits > 0, label);
     assert.ok(pixels[0] > 0 && pixels[0] <= FIELD_CANVAS_LIMITS.maxCanvasWidth
       && pixels[1] > 0 && pixels[1] <= FIELD_CANVAS_LIMITS.maxCanvasHeight

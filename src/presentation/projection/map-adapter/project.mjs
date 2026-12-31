@@ -44,6 +44,30 @@ function backAnimationEnvelope(frames, flip) {
   });
 }
 
+// Reviewed structural Back assets (set, animation flag, number). Clouds can
+// also have ry=0, so neither the rate nor a fixed VR axis identifies a wall.
+const WORLD_Y_BACKS = new Set([
+  "toyCastleB1:0:0", // arches
+  "toyCastleB1:0:1", // columns
+  "toyCastleB1:0:2", // lower wall
+  "toyCastleB1:1:1", // clockwork
+  "toyCastleB1:0:5", // upper wall
+]);
+
+function registerBack(bounds, placement, mapBounds, front) {
+  const ref = mapBounds?.effectiveBounds;
+  const { bS, ani, no, type, rx, ry } = placement;
+  if (bounds && !front && mapBounds?.source === "vr" && Number.isFinite(ref?.top)
+    && ref.top === ref.bottom && (type === 0 || type === 1) && rx === -100 && ry === 0
+    && WORLD_Y_BACKS.has(`${bS}:${ani}:${no}`)) {
+    // The original camera had exactly one Y centre. Bake its contribution
+    // once, then let the scene move the wall with the floor on short screens.
+    // Keep the original placement in data.source for provenance.
+    return { bounds: { ...bounds, y: bounds.y + ref.top }, placement: { ...placement, ry: -100 } };
+  }
+  return { bounds, placement };
+}
+
 function projectBack(plan, projectionContext) {
   const d = plan.drawable;
   const frame = d.frames[0];
@@ -64,8 +88,7 @@ function projectBack(plan, projectionContext) {
   const laidOut = layoutBounds && frameWidth > 0 && frameHeight > 0
     ? layoutBackView({
       type,
-      bounds: layoutBounds,
-      placement: d.placement,
+      ...registerBack(layoutBounds, d.placement, projectionContext.mapBounds, d.front),
       frameWidth,
       frameHeight,
       // The first original canvas fixes the period, not the animation envelope.
@@ -344,7 +367,7 @@ function projectBatch(plan) {
 }
 
 export function projectRenderTree(scene, paintUnits, { cameraX = 0, cameraY = 0, viewport } = {}) {
-  const projectionContext = { cameraX, cameraY, viewport };
+  const projectionContext = { cameraX, cameraY, viewport, mapBounds: scene.bounds };
   const children = paintUnits.map((plan) => {
     if (plan.kind === "ms-map-back") return projectBack(plan, projectionContext);
     if (plan.kind === "ms-portal-visual") return projectPortal(plan);

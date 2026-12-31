@@ -229,6 +229,8 @@ export function stepLandMovementWithRope(
   stepMovementFn,
 ) {
   const next = stepMovementFn(state, intent, footholdCollisionPlan, movementConfig, edges);
+  // A battleship can walk, jump, drop and swim. Only skip the two grab tests.
+  if (edges?.blockClimb) return next;
   const segments = ropeCollisionPlan?.segments ?? [];
   const verticalKey = verticalAxisFromIntent(intent);
   if (segments.length === 0 || !canGrab(next, verticalKey)) return next;

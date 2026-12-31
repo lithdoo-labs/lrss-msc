@@ -48,15 +48,15 @@ export function createAvatarSkillAdmission(host) {
     if ((!grenadeRelease && !releasing && !release && event?.action !== 'down') || event.repeat === true || !(host.skillPlan?.forms ? FORM_BUTTONS.includes(event.button) : SKILL_BY_BUTTON[event.button])) return false;
     // The producer publishes the combined held state before its edges. A stale
     // key-up in a poll where East is still held cannot release a newer charge.
-    if (release && host.heldButtons?.includes('east')) return true;
+    if ((release || releasing) && host.heldButtons?.includes('east')) return true;
     const serial = release && host.presentation.activeCast.serial;
     // Settle elapsed ticks before reading readiness, controls, body or admission.
-    if (!repeating) host.onWallClock(releasing);
+    if (!repeating) host.onWallClock();
     if (release && serial !== host.presentation.activeCast?.serial) return true;
     const chargeMs = grenadeRelease ? takeGrenadeCharge(host.presentation) : undefined;
     if (grenadeRelease && chargeMs === undefined) return true;
     const denied = () => {
-      if (release) host.cancelCharge();
+      if (release || releasing) host.cancelCharge();
       return true;
     };
     if (host.closed || host.fatalCode !== null || host.transition?.playable === false) return denied();

@@ -141,7 +141,7 @@ test('Marksman releases exactly once against paired Pianus and ordinary taps kee
       assert.equal(row.skills.volleys,undefined);
       assert.equal(row.repeatButton,null);
       assert.equal(row.requests.length,0);
-      assert.equal(row.action,'dash');
+      assert.equal(row.action,'alert');
     }
     const release = {eastReleased:true,presses:age ? [] : ['east']};
     const previous = host.state;

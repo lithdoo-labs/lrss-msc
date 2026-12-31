@@ -1,50 +1,45 @@
-// CMS079 4111002. One timed buff, one pose layer and no independent actor.
+// CMS079 4111002. One toggle and one pose layer. Only the exit animation expires.
 export const SHADOW_PARTNER = '4111002';
 export const PARTNER_LAYER = 'partner' + SHADOW_PARTNER;
 const SHIFT_MS = 200;
 
-export function startPartner(previous, spec, serial) {
-  if (previous?.remainingMs > 0) return {...previous, remainingMs:spec.durationMs};
+export function startPartner(spec, serial) {
   const {rank, level:{x,y}} = spec;
-  return {rank, x, y, serial, remainingMs:spec.durationMs, dx:0, dy:0};
+  return {rank, x, y, serial, active:true, dx:0, dy:0};
 }
 
 // Use the destination's coordinates and clock. Don't bring a fading layer across scenes.
 export function transferPartner(previous) {
-  if (!(previous?.remainingMs > 0)) return;
-  const {rank,x,y,serial,remainingMs} = previous;
-  return {rank,x,y,serial,remainingMs,dx:0,dy:0};
+  if (!previous?.active) return;
+  const {rank,x,y,serial} = previous;
+  return {rank,x,y,serial,active:true,dx:0,dy:0};
 }
 
 export function endPartner(state) {
-  return state?.remainingMs > 0 ? {...state, remainingMs:0, fadeMs:0} : state;
+  return state?.active ? {...state, active:false, fadeMs:0} : state;
 }
 
 export function stepPartner(state, delta, player, facing = player?.facing) {
   if (!state || !delta) return state;
-  if (!state.remainingMs) {
+  if (!state.active) {
     const fadeMs = state.fadeMs + delta;
     return fadeMs < 440 ? {...state,fadeMs} : null;
   }
-  const remainingMs = Math.max(0,state.remainingMs-delta);
   const climb = player?.mode === 'climb' || player?.locomotion === 'climb';
   const tx = climb ? 0 : facing === 'left' ? 30 : -30, ty = climb ? 50 : 0;
   const turn = state.tx !== tx || state.ty !== ty;
   const fromX = turn ? state.dx : state.fromX, fromY = turn ? state.dy : state.fromY;
-  const age = Math.min(SHIFT_MS,(turn ? 0 : state.age)+Math.min(delta,state.remainingMs));
+  const age = Math.min(SHIFT_MS,(turn ? 0 : state.age)+delta);
   const dx = fromX + (tx-fromX)*age/SHIFT_MS, dy = fromY + (ty-fromY)*age/SHIFT_MS;
-  const next = {...state,remainingMs,tx,ty,fromX,fromY,age,dx,dy,facing,
+  return {...state,tx,ty,fromX,fromY,age,dx,dy,facing,
     worldX:(player?.worldX ?? 0)+dx,worldY:(player?.worldY ?? 0)+dy};
-  if (remainingMs) return next;
-  const fadeMs = delta-state.remainingMs;
-  return fadeMs < 440 ? {...next,fadeMs} : null;
 }
 
 // Use the final *displayed* body pose, including redirects and hit reactions.
 // Only the three disappearance frames have a clock of their own.
 export function partnerFrame(state, spec, player, attrs) {
   if (!state || !spec || !attrs) return null;
-  const live = state.remainingMs > 0;
+  const live = state.active;
   const index = live ? spec.poses[attrs.action]?.[Number(attrs['frame-index'])]
     : spec.deadStart + (state.fadeMs < 200 ? 0 : state.fadeMs < 320 ? 1 : 2);
   if (index === undefined) return null;

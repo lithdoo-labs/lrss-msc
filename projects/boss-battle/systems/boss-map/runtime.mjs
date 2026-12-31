@@ -44,9 +44,13 @@ import {projectedEffectOrderKey, playerWorldOrderKey, mobWorldOrderKey} from '..
 import {presentationTimingAttrs} from '../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs';
 
 import {avatarActionFor as actionFor} from '../../../../src/simulation/avatar/avatar-equipment.mjs';
+import {heldAction,mobileCast} from '../../../../src/simulation/skills/held-skill.mjs';
 export {actionFor};
 
-const castingAction = cast => cast?.chargeMs !== undefined ? cast.skill.charge.action : cast?.skill.action;
+function movementAction(skills,movement,body) {
+  const ordinary = actionFor(movement,body.locomotion);
+  return heldAction(skills,movement.simulationTimeMs,movement.locomotion,ordinary,skills?.form==='armed') ?? ordinary;
+}
 
 /** Original ambient NPC clip timing; no quest overrides or NPC business system. */
 export function ambientNpcState(data, timeMs, sequence) {
@@ -141,10 +145,6 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   function appearance(incoming, movement, skills, action, elapsedMs) {
     const {actions, node} = bodyFor(skills);
     const cast = skills?.activeCast;
-    if (skills?.chargeStartedAt !== undefined) {
-      action = set.definitions[GRENADE].action;
-      elapsedMs = movement.simulationTimeMs - skills.chargeStartedAt;
-    }
     if (cast?.dispelled) action = actionFor(movement,bodyFor(skills).locomotion);
     else if (cast?.body.offsetMs && elapsedMs >= cast.body.offsetMs) {
       action = cast.skill.finisher.action;
@@ -178,7 +178,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     if (pending) prepared.guard?.();
     pending?.assertCurrent();
   }
-  function stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, northReleased, northPending, northCancelled, eastReleased, cancelCharge) {
+  function stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, chargeInput) {
+    const {northReleased,northPending,northCancelled,eastReleased,eastPending,cancelCharge} = chargeInput;
     assertActive();
     if (!Number.isInteger(ticks) || ticks < 0 || ticks > 8) throw new TypeError('invalid tick drain');
     let {movement, action, elapsedMs, skills, boss, incoming, repeatButton, drops} = current;
@@ -233,14 +234,15 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       // A missing held snapshot alone can be a pause or lost input. Only an
       // actual up edge can fire, including a complete tap between two ticks.
       const finishCharge = () => {
-        const next = releasePierce(skills,movement,fighting ? receivers(boss,field.boss).receivers : combat?.receivers);
+        const aim = intent.facing ? {...movement,facing:intent.facing} : movement;
+        const next = releasePierce(skills,aim,fighting ? receivers(boss,field.boss).receivers : combat?.receivers);
         if (!next.activeCast.melee) sounds.push(skillSound(field,next,PIERCE));
         skills = next;
       };
       const released = i === 0 && eastReleased;
       if (skills?.activeCast?.chargeMs !== undefined) {
         const interrupted = cancelCharge || !policy.canCast || !bowSupported(movement);
-        if (interrupted || released || !held.includes('east')) {
+        if (interrupted || released || (!eastPending && !held.includes('east'))) {
           sounds.push(chargeSound(field,skills,true));
           if (!interrupted && released) finishCharge();
           else skills = {...skills,activeCast:null};
@@ -264,7 +266,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         for (const button of repeatButton ? [...buttons, repeatButton] : buttons) {
           const command = bindings.command(skills.form ?? 'normal', button, skills.combo ?? skills.enchant ?? skills.summon);
           if (!command || (paired && command.skillId !== paired) || (command.skillId===HURRICANE && !held.includes(button))) continue;
-          if (command.skillId === PIERCE && (cancelCharge || (!released && !held.includes(button)))) continue;
+          if (command.skillId === PIERCE && (cancelCharge || (!released && !eastPending && !held.includes(button)))) continue;
           if (command.kind === 'teleport') {
             if (skills.rush || controlDenial(command, policy.canCast)) continue;
             const landing = teleport(movement, intent, command.range, field, skills.teleportReadyAt);
@@ -287,7 +289,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           const next = admitCommand(skills, command, aim, {field, canCast: policy.canCast,drops,tickStart,
             receivers:targets?.receivers, canAttach:targets?.canAttach});
           if (next === skills) continue;
-          const toggle = ((set.combo || set.enchant) && button==='north') || (set.hero && (button==='north' || button==='east')) || command.kind === 'darkSight' || command.skillId === MESO_BOMB;
+          const toggle = ((set.combo || set.enchant) && button==='north') || (set.hero && (button==='north' || button==='east')) ||
+            command.kind === 'darkSight' || command.kind === 'shadowPartner' || command.skillId === MESO_BOMB;
           if (toggle || next.magnet || command.skillId === GRENADE || (set.summonBindings && next.summon !== skills.summon)) repeatButton = null;
           const cue = next.activeCast?.melee || next.magnet || next.activeCast?.chargeMs !== undefined ? null
             : command.skillId === PHOENIX ? 'summon'+PHOENIX : command.skillId === PALADIN.blast
@@ -326,23 +329,25 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       }
       const magnetReleased = i === 0 && releases.includes('east');
       if (skills?.magnet) {
-        if (!policy.canCast || movement.mode === 'climb' || (!magnetReleased && !held.includes('east'))) {
+        if (cancelCharge || !policy.canCast || movement.mode === 'climb' || (!magnetReleased && !eastPending && !held.includes('east'))) {
           skills = cancelMagnet(skills);
-        } else if (intent.facing && intent.facing !== skills.activeCast.facing) {
-          skills = {...skills,activeCast:{...skills.activeCast,facing:intent.facing}};
         }
       }
       const casting = skills?.activeCast;
       const loop = chargeSound(field,skills);
       if (loop) sounds.push(loop);
       const body = bodyFor(skills);
-      const stepIntent = casting ? movementIntentDuringSkillBody(intent, casting.facing) : intent;
-      const dropPressed = policy.canJump && !casting && i === 0 && jumpPressed && intent.down;
+      const locked = casting && !mobileCast(skills);
+      const stepIntent = locked ? movementIntentDuringSkillBody(intent, casting.facing) : intent;
+      const dropPressed = policy.canJump && !locked && i === 0 && jumpPressed && intent.down;
       movement = stepMovementForMap(movement, stepIntent, field.footholdCollisionPlan, field.ropeCollisionPlan,
-        physics, field.mapEnvironment, {jumpPressed: policy.canJump && !casting && i === 0 && jumpPressed && !intent.down,
+        physics, field.mapEnvironment, {jumpPressed: policy.canJump && !locked && i === 0 && jumpPressed && !intent.down,
+          blockClimb:skills?.form==='armed',
           activeMotionScale: policy.activeMotionScale, flashJump: set?.flashJump, sealed: !policy.canCast,
           jumpHeld: stepIntent.jump, dropPressed,
           fieldLimit: dropPressed ? deckDropLimit(field, movement) : skillLimit(field, set?.flashJump?.id)});
+      if (mobileCast(skills) && movement.facing !== casting.facing)
+        skills = {...skills,activeCast:{...casting,facing:movement.facing}};
       if (movement.flashJump) {
         skills = {...skills, serial:skills.serial + 1, effects:[...skills.effects, movement.flashJump]};
         sounds.push(skillSound(field,skills,movement.flashJump.id));
@@ -369,8 +374,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       }
       let player;
       if (incoming) {
-        const pose = castingAction(casting) ?? actionFor(movement, body.locomotion);
-        const age = casting?.elapsedMs ?? (pose === action ? elapsedMs : 0);
+        const pose = locked ? casting.skill.action : movementAction(skills,movement,body);
+        const age = locked ? casting.elapsedMs : (pose === action ? elapsedMs : 0);
         const {bodyAttrs} = appearance(incoming, movement, skills, pose, age);
         // A recovery must not sweep the player's hitbox across the field.
         player = playerContact(incoming, recovery ?? previous, movement, bodyAttrs, body.visual, body.geometry);
@@ -468,14 +473,14 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         repeatButton = null;
         continue;
       }
-      if (casting) {
+      if (locked) {
         action = skills.activeCast?.dispelled ? actionFor(movement,body.locomotion)
           : skills.activeCast?.body.offsetMs ? skills.activeCast.skill.finisher.action
-          : castingAction(skills.activeCast) ?? actionFor(movement, body.locomotion);
+          : skills.activeCast?.skill.action ?? actionFor(movement, body.locomotion);
         elapsedMs = skills.activeCast?.dispelled ? elapsedMs+20 : skills.activeCast?.elapsedMs ?? skills.remainder;
         continue;
       }
-      const nextAction = actionFor(movement, body.locomotion);
+      const nextAction = movementAction(skills,movement,body);
       if (nextAction !== action) elapsedMs = 0;
       action = nextAction;
       if (movement.mode !== 'climb' || previous.mode === 'climb' && previous.worldY !== movement.worldY) elapsedMs += 20;
@@ -564,9 +569,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       handler.prepareAvatarConfiguration({attributes: {speed, jump}}).commit();
     },
     publish({ticks = 0, held = [], jumpPressed = false, viewport, presses = [], releases = [], combat, readyAction,
-      northReleased = false, northPending = false, northCancelled = false, eastReleased = false, cancelCharge = false}, publish, emit) {
+      northReleased = false, northPending = false, northCancelled = false, eastReleased = false, eastPending = false, cancelCharge = false}, publish, emit) {
       const candidate = stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction,
-        northReleased, northPending, northCancelled, eastReleased, cancelCharge);
+        {northReleased,northPending,northCancelled,eastReleased,eastPending,cancelCharge});
       const updateActor = pending || ticks > 0;
       const render = () => publish(candidate.batch.nodes, candidate.next.root, candidate.next.boss, candidate.batch.edits);
       if (pending) {

@@ -44,6 +44,21 @@ def properties(node):
     return {child.name: child.value for child in node.children()}
 
 
+def export_key_down_bar(stack, out, hashes, name):
+    """Bake the 68 integer fills once. Bottom, 1px gauge columns, graduation."""
+    from PIL import Image
+    node = fixed_source(stack, "UI", hashes)["Basic.img"].parse().get(name)
+    bar, gauge, ticks = (cms.decode_scaled_canvas(node.get(layer), cms.decode_canvas).convert("RGBA")
+                         for layer in ("bar", "gauge", "graduation"))
+    require(bar.size == ticks.size == (72, 12) and gauge.size == (1, 8), name)
+    sheet = Image.new("RGBA", (72, 68 * 12))
+    for row in range(68):
+        bar.alpha_composite(gauge, (row + 2, 2))
+        sheet.paste(Image.alpha_composite(bar, ticks), (0, row * 12))
+    out.mkdir(parents=True, exist_ok=True)
+    sheet.save(out / (name + ".png"))
+
+
 def record(node, path, images, out):
     require(not cms.is_uol(node), f"unreviewed skill link at {path}")
     children = list(node.children())

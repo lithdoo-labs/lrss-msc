@@ -50,8 +50,9 @@ export const MAGNET_CHANCE = 95;
 const fullMs = 1000;
 export const startMagnet = serial => ({serial,elapsedMs:0});
 export function advanceMagnet(hold, deltaMs) {
-  if (!hold || hold.elapsedMs >= fullMs) return hold;
-  return {...hold,elapsedMs:Math.min(fullMs,hold.elapsedMs + deltaMs)};
+  if (!hold) return hold;
+  const ageMs = (hold.ageMs ?? hold.elapsedMs) + deltaMs;
+  return {...hold,ageMs,elapsedMs:Math.min(fullMs,ageMs)};
 }
 export function magnetLimit(elapsedMs) {
   return 1 + Math.floor(5 * Math.max(30,Math.min(fullMs,elapsedMs)) / fullMs);

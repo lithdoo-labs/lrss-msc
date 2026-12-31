@@ -6,11 +6,12 @@ import {actionDuration} from '../../../src/simulation/execution/action-state.mjs
 import {buildPlayerContactPlan} from '../../../src/simulation/contact/contact-plan.mjs';
 import {BATTLESHIP, CAPTAIN_SHOTS, GRENADE, GRENADE_LIMIT} from '../../../src/simulation/skills/captain.mjs';
 import {composeInternalPaintPlan} from '../../../src/presentation/components/ms-avatar/src/compose-internal-plan.mjs';
-import {avatarVisualItems} from '../../../src/presentation/components/ms-avatar/src/visual-geometry.mjs';
-import {validateMorphData} from '../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
+import {seekClipPresentation} from '../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
+import {avatarVisualItems, avatarVisualRects} from '../../../src/presentation/components/ms-avatar/src/visual-geometry.mjs';
+import {validateEffectData, validateMorphData} from '../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 import {equipmentReference, presetRoot, sha256} from './content.mjs';
 import {idleActor, skill} from './preview.mjs';
-import {buildSkillContent, resourceEntry} from './skill-content.mjs';
+import {buildSkillContent, keyDownBar, resourceEntry} from './skill-content.mjs';
 import {versionSkillSet} from './skill-plan.mjs';
 
 const role = 'captain';
@@ -18,6 +19,27 @@ const buttons = {leftBumper:'5201004',rightBumper:'5210000',east:BATTLESHIP,nort
 const armed = {leftBumper:'5221007',rightBumper:'5221008',east:'cancel',north:'inherit'};
 const throwMs = 300;
 const releases = {'5201004':90, '5210000':90, [GRENADE]:0, '5221007':180, '5221008':600};
+
+// The flag and muzzle flashes are authored relative to the gun at release.
+// Convert once to the actor origin so both games can mirror the whole clip about the feet.
+function alignGunEffects(avatar, actions, skills, clips) {
+  const plan = composeInternalPaintPlan(avatar.data, actions);
+  for (const id of [buttons.leftBumper, buttons.rightBumper]) {
+    const {action} = skills[id];
+    const {frameIndex} = seekClipPresentation(actions[action], releases[id]);
+    const frame = plan.actions[action].frames[frameIndex];
+    const {layout} = avatarVisualItems(frame, plan.zOrder);
+    const muzzle = layout.anchors.get('muzzle');
+    assert.ok(muzzle, 'Missing muzzle at release of ' + action);
+    const clip = clips[id + '/effect'];
+    const [point] = avatarVisualRects(frame, layout,
+      [{left:muzzle[0], top:muzzle[1], width:0, height:0}], clip.sourceFacing);
+    for (const image of clip.frames) {
+      image.origin = [image.origin[0] - point.left, image.origin[1] - point.top];
+    }
+    validateEffectData({clip});
+  }
+}
 
 // Use the same atlas crop, anchor placement, z order and hidden-layer filter as the live avatar.
 function riderLayers(avatar, resources) {
@@ -107,6 +129,7 @@ export async function buildCaptain({root,parserRoot,player,wzRoot}) {
   normal.dash.frames[0].durationMs = throwMs;
   const ship = await buildShip(out,avatar,resources);
   const forms = {normal:{bindings:buttons},armed:ship};
+  alignGunEffects(avatar,normal,evidence.skills,clips);
   const tracks = skillTracks(clips,evidence.skills);
   const definitions = {}, skills = {};
   for (const [id,{action,name,rank,level}] of Object.entries(evidence.skills)) {
@@ -125,7 +148,7 @@ export async function buildCaptain({root,parserRoot,player,wzRoot}) {
       level:{...level,mobCount},body:{durationMs},effectEndMs,extraReuseMs:0,nodes:[{atMs,operation:'release'}],
       ...(throwing && {throwing}), ...(id===buttons.leftBumper && {stun:{chance:level.prop,durationMs:level.time*1000}})};
   }
-  const set = versionSkillSet(role,{forms,buttons,definitions,tracks,sounds});
+  const set = versionSkillSet(role,{forms,buttons,definitions,tracks,sounds,chargeBar:await keyDownBar(out,resources,'KeyDownBar')});
   const locomotionActions = {...assets.locomotion,sit:'sit'};
   const equipment = equipmentReference(role,avatar,locomotionActions);
   const preset = {avatar,locomotionActions,set,equipment};

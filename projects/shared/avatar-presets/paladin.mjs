@@ -5,7 +5,7 @@ import {actionDuration} from '../../../src/simulation/execution/action-state.mjs
 import {castTimeline} from '../../../src/simulation/skills/cast-effects.mjs';
 import {PALADIN as P, PALADIN_NUMBERS, chargeBranch, chargeIds, paladinOff, paladinOn, paladinLimits} from '../../../src/simulation/skills/paladin.mjs';
 import {equipmentReference, presetRoot} from './content.mjs';
-import {buildSkillContent} from './skill-content.mjs';
+import {buildSkillContent, keyDownBar} from './skill-content.mjs';
 import {applyWeaponSpeed, versionSkillSet} from './skill-plan.mjs';
 import {idleActor, skill} from './preview.mjs';
 
@@ -125,7 +125,8 @@ export async function buildPaladin({root, parserRoot, player, wzRoot}) {
     advanced:{id:P.advanced, rank:advanced.rank, level:advanced.level},
     magnet:{...ability(P.magnet), level:evidence.skills[P.magnet].level},
   };
-  const set = versionSkillSet(role, {sounds, buttons:paladinOff, definitions, tracks, enchant});
+  const set = versionSkillSet(role, {sounds, buttons:paladinOff, definitions, tracks, enchant,
+    chargeBar:await keyDownBar(out,resources,'KeyDownBar1')});
   const locomotionActions = {...locomotion, sit:'sit'};
   const equipment = equipmentReference(role, avatar, locomotionActions);
   const preset = {avatar, set, equipment, locomotionActions};

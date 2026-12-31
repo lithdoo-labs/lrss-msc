@@ -19,7 +19,7 @@ export function crossbowSpec(id, level, reach, melee, special) {
   throw new RangeError('Unknown crossbow attack '+id);
 }
 
-// Hold only the charging pose. Releasing installs a real shoot2 or melee cast.
+// The hold reserves a skill slot. Locomotion advances separately until release.
 // The loop keeps moving after the piercing capacity has reached its cap.
 export function advanceCharge(cast,delta) {
   if (cast?.chargeMs === undefined) return false;
@@ -33,7 +33,7 @@ export function chargeFrames(cast,player) {
   if (cast?.chargeMs === undefined) return [];
   const age = cast.chargeAgeMs ?? cast.chargeMs;
   const preparing = age < 1200;
-  return [{id:PIERCE,serial:cast.serial,index:0,facing:cast.facing,phase:preparing?'prepare':'keydown',
+  return [{id:PIERCE,serial:cast.serial,index:0,facing:player.facing ?? cast.facing,phase:preparing?'prepare':'keydown',
     elapsedMs:preparing ? age : (age-1200)%480,worldX:player.worldX,worldY:player.worldY}];
 }
 

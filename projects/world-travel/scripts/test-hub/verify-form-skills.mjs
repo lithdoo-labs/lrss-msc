@@ -403,7 +403,7 @@ function verifyPartner(plan, attacks, map) {
     const context = {plan,locomotion:'stand',facing:'right'};
     applyAdmission(body,admitSkill(body,{...context,button:'north'}),plan,context);
     body.activeCast=null;
-    body.partner.remainingMs=1;
+    assert.equal(body.partner.active,true);
     const request = admitSkill(body,{...context,button});
     const selection = planPlayerAttack(state,view,request,player,targets);
     assert.equal(selection.volley.count,expected.length);
@@ -596,17 +596,27 @@ function verifyPreset({plan, avatar}, base, map, field) {
         continue;
       }
       if (id === plan.shadowPartner?.id) {
-        assert.equal(host.inspect().body.partner.remainingMs,180000);
+        assert.equal(host.inspect().body.partner.active,true);
         assert.equal(host.inspect().attack.state.cast,null);
         assert.equal(host.admit({button}),false);
         const tick = host.prepareTicks(5);
         assert.throws(()=>tick.publish(()=>{throw Error('reject partner');}),/reject partner/);
-        assert.equal(host.inspect().body.partner.remainingMs,180000);
+        assert.equal(host.inspect().body.partner.active,true);
         for (let i=0;i<15;i++) host.prepareTicks(5).commit();
-        assert.equal(host.inspect().body.partner.remainingMs,178500);
+        const active = host.inspect().body.partner;
+        assert.ok(active.active && !('remainingMs' in active));
+        const arrival = () => prepareBodyArrival(host.inspect().body,createBodyActionState(2)).partner;
+        assert.equal(arrival().active,true);
+        assert.equal(arrival().worldX,undefined);
         assert.equal(host.admit({button,repeat:true}),false);
         assert.equal(host.admit({button}),true);
-        assert.equal(host.inspect().body.partner.remainingMs,180000);
+        assert.equal(host.inspect().body.partner.active,false);
+        assert.equal(arrival(),undefined);
+        assert.equal(host.inspect().body.activeCast,null);
+        assert.equal(host.admit({button,repeat:true}),false);
+        assert.equal(host.admit({button}),true);
+        assert.ok(host.inspect().body.partner.serial>active.serial);
+        assert.equal(host.inspect().body.partner.active,true);
         continue;
       }
       if (id === '4211006') {

@@ -4,6 +4,8 @@ import {paladinTrack, advanceMagnet} from '../../../../../../src/simulation/skil
 import {dawnTrack,advanceOrbit,orbitFrame} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {advanceBowPose} from '../../../../../../src/simulation/skills/bow.mjs';
 import {advanceCharge} from '../../../../../../src/simulation/skills/crossbow.mjs';
+import {chargeBarTiming} from '../../../../../../src/presentation/projection/charge-bar.mjs';
+import {mobileCast,heldAction} from '../../../../../../src/simulation/skills/held-skill.mjs';
 import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
@@ -158,6 +160,7 @@ export function advancePresentation(state, { plan, player, deltaMs = 0, climbSte
     const snapshot = castSnapshot(cast.body.prepare,cast.elapsedMs,cast.elapsedMs+delta,player);
     if (snapshot?.facing) cast.facing = snapshot.facing;
   }
+  if (mobileCast(state)) state.locomotionElapsedMs += delta;
   if (state.magnet) state.magnet=advanceMagnet(state.magnet,delta);
   else if (!advanceCharge(cast,delta) && !advanceBowPose(cast,delta)) {
     const next=advanceCastAction(state,delta,climbStep,climbing,plan);
@@ -196,8 +199,11 @@ function bodyPose({body, elapsedMs}) {
 
 export function presentationPhase(state, { locomotion, ropeLadder = false, avatarClip, avatarAction, plan }) {
   const charging = state.grenadeAt !== undefined;
-  const skillBody = charging
-    ? {action:'dash',clip:activeForm(plan,state.activeBody).actions.dash,elapsedMs:0}
+  const aboard = state.activeBody.morphId === '1932000';
+  const motion = aboard ? locomotionActionName(locomotion,ropeLadder) : avatarAction ?? plan?.locomotionActions?.[locomotion] ?? 'stand1';
+  const hold = heldAction(state,state.elapsedMs,locomotion,motion,aboard);
+  const skillBody = hold
+    ? {action:hold,clip:activeForm(plan,state.activeBody).actions[hold],elapsedMs:state.locomotionElapsedMs}
     : state.activeCast && bodyPose(state.activeCast);
   const action = skillBody
     ? skillBody.action
@@ -219,6 +225,12 @@ export function presentationPhase(state, { locomotion, ropeLadder = false, avata
       orderSerial:state.castSerial+1,componentIndex:4,
       timing:presentationTimingAttrs(track.clip,(state.elapsedMs-state.grenadeAt)%track.durationMs)});
   }
+  const gauge = plan?.effects?.chargeBar;
+  const gaugeTiming = gauge && chargeBarTiming(state,state.elapsedMs);
+  // The bar belongs to the actor's status layer, above Piercing Arrow's light.
+  if (gaugeTiming) effects.push({...gauge, facing:'left', timing:gaugeTiming, effectClass:'status',
+    key:'player:adventure:meter:e'+state.sceneEpoch+':'+(state.grenadeAt ?? state.castSerial),
+    orderSerial:state.castSerial+2,componentIndex:5});
   if (state.transformEffect) effects.push({
     ...state.transformEffect,
     visible: state.transformEffect.ready && (!state.bodyFade || state.bodyFade.ready),

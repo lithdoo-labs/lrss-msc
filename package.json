@@ -12,6 +12,7 @@
   "scripts": {
     "test:background": "npm run test:background --workspace adventure-island --",
     "test:background-pwa": "npm run test:background-pwa --workspace adventure-island --",
+    "test:field-view": "node --test tests/regression/field-view.test.mjs tests/regression/field-view-maps.test.mjs",
     "test": "npm run test:content && npm run test:migration && npm run test:presentation && npm run test:game",
     "pwa:bundle": "npm run pwa:bundle --workspace adventure-island --",
     "pwa:staging": "npm run pwa:staging --workspace adventure-island --",

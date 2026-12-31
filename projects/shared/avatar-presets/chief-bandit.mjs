@@ -98,7 +98,7 @@ async function buildThief(id, {root, parserRoot, player, wzRoot}) {
         actionDuration(clips[key+'/effect0'])],['alert',30,180,80,50,1500,1500,935]);
       const combined = {...layer,frames:[...layer.frames,...dead.frames]};
       tracks.push({id:PARTNER_LAYER,branch:'special',behind:true,clip:combined,startMs:0,endMs:actionDuration(dead)});
-      shadowPartner = {id:key,action,rank,level,poses,deadStart,durationMs:level.time*1000,
+      shadowPartner = {id:key,action,rank,level,poses,deadStart,
         body:{durationMs:actionDuration(clip)},effectEndMs,icon:skills[key].icon};
       continue;
     }

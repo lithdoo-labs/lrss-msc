@@ -95,6 +95,7 @@ def extract(out, pack=False):
     parts = load(PRESETS / "marksman.json")
     hashes, images, skills = {}, {}, {}
     with ExitStack() as stack:
+        source.export_key_down_bar(stack, out, hashes, "KeyDownBar")
         book, strings, sound, char, items = (fixed_source(stack, name, hashes)
                                              for name in ("Skill", "String", "Sound", "Character", "Item"))
         labels = strings["Skill.img"].parse()

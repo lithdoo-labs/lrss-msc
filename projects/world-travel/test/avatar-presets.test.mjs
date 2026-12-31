@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 import test from 'node:test';
 import {build} from 'esbuild';
 import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
+import {effectBounds} from '../../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
 import {readProductInput} from '../../shared/avatar-presets/product-input.mjs';
 import {equipmentReference, sourceRoot} from '../../shared/avatar-presets/content.mjs';
@@ -256,6 +257,34 @@ test('Travel resolves the same gun and grenade rules against Orbis and Aqua Road
   assert.ok(elapsed[1]>elapsed[0]);
 });
 
+test('Captain flag and all three flashes meet the firing muzzle in both directions',async () => {
+  const {plan} = (await installedRoles()).captain;
+  // CMS079 effect canvas origins, before registration to weapon 1492018.
+  const samples = {
+    leftBumper: [[90,9,6], [540,39,5]],
+    rightBumper: [[90,84,32], [330,83,27], [570,83,27]],
+  };
+  for (const [button,frames] of Object.entries(samples)) for (const facing of ['left','right']) {
+    const state = createPresentationState(1);
+    const context = {plan,facing,locomotion:'stand'};
+    const admission = admitSkill(state,{button,...context});
+    assert.ok(admission.accepted);
+    present(state,admission,plan,context);
+    for (const [ms,x,y] of frames) {
+      advancePresentation(state,{plan,deltaMs:ms-state.elapsedMs});
+      const {frameIndex,effects:[effect]} = presentationPhase(state,context);
+      assert.equal(frameIndex,1);
+      assert.equal(effect.facing,facing);
+      const frame = effect.clip.frames[effect.timing['frame-index']];
+      const box = effectBounds({...effect.clip,frames:[frame]},facing);
+      const anchorX = box.left + (facing==='left' ? x : frame.width-x);
+      assert.deepEqual([anchorX,box.top+y],[facing==='left' ? -49 : 49,-25],button+' at '+ms);
+    }
+  }
+  assert.deepEqual(plan.attacks['5210000'].effects.ball.clip.frames[0].origin,[16,8]);
+  assert.deepEqual(plan.attacks['5201004'].effects.hit.clip.frames[0].origin,[28,32]);
+});
+
 test('Travel keeps the ship and the shared grenade while switching guns, including underwater',async () => {
   const {plan} = (await installedRoles()).captain;
   assert.deepEqual(installedPreview.captain,preview.captain);
@@ -282,9 +311,14 @@ test('Travel keeps the ship and the shared grenade while switching guns, includi
   assert.equal(request('leftBumper',{locomotion:'swim'}).accepted,true);
   assert.equal(press('north').kind,'charge');
   assert.equal(state.activeCast,null);
-  assert.equal(presentationPhase(state,context).action,'dash');
+  assert.equal(presentationPhase(state,context).action,'stand');
+  const gauge = () => presentationPhase(state,context).effects.find(e=>e.key.includes(':meter:'));
+  assert.equal(gauge().clip.frames[0].resource.key,'skill/ui/KeyDownBar');
+  assert.equal(gauge().effectClass,'status');
+  assert.equal(gauge().timing['frame-index'],'0');
   assert.equal(request('leftBumper').code,'charging');
   advancePresentation(state,{deltaMs:1600});
+  assert.equal(gauge().timing['frame-index'],'67');
   assert.equal(press('east').kind,'cancel');
   assert.equal(state.activeBody.kind,'avatar');
   const chargeMs=takeGrenadeCharge(state);
@@ -463,6 +497,7 @@ test('Travel keeps the crossbow bindings stable and prepares each attack and sum
   assert.equal(bird.effects.hit.durationMs,1560);
   assert.equal(bird.effects.hit1.durationMs,780);
   assert.equal(pierce.effects.prepare.durationMs,1200);
+  assert.equal(plan.effects.chargeBar.clip.frames[0].resource.key,'skill/ui/KeyDownBar');
   const frames=pierce.effects.prepare.clip.frames;
   assert.ok(frames.some(frame=>frame.sourceX>0 || frame.sourceY>0));
   for(const frame of frames) {
@@ -698,6 +733,7 @@ test('Travel cycles permanent blunt charges, keeps Magnet on East and only carri
   apply('east');
   tick(620);
   assert.equal(body.magnet.elapsedMs,620);
+  assert.equal(plan.effects.chargeBar.clip.frames[0].resource.key,'skill/ui/KeyDownBar1');
   assert.equal(body.activeCast.elapsedMs,0);
   assert.equal(press('north').code,'busy');
   body=prepareBodyArrival(body,createBodyActionState(2));

@@ -93,6 +93,24 @@ test("vertical axis arbitration cancels simultaneous up and down (C-091)", () =>
   assert.equal(verticalAxisFromIntent({ up: false, down: true }), 1);
 });
 
+test("battleship skips rope and ladder grabs without disabling movement or dismount", () => {
+  const standing = createMovementState({worldX:0, worldY:0, facing:"right", segments:GROUND.segments});
+  const falling = {...standing, worldY:-40, grounded:false, mode:"fall", contact:null, velocityY:40, locomotion:"jump"};
+  for (const l of [0,1]) {
+    const segment = ropeSegment({l});
+    for (const [state,button] of [[standing,"up"],[standing,"down"],[falling,"up"]]) {
+      const ship = land(state,[button],segment,{blockClimb:true});
+      assert.notEqual(ship.mode,"climb");
+      assert.deepEqual(ship,land(state,[button],ropeSegment({x:100})));
+      assert.equal(land(ship,[button],segment).mode,"climb");
+    }
+    const field = {segments:[{...GROUND.segments[0],x1:-500,x2:500}]};
+    let moving = createMovementState({worldX:0,worldY:0,segments:field.segments});
+    for (let tick=0;tick<6;tick++) moving = land(moving,["right","up"],segment,{blockClimb:true},field);
+    assert.ok(moving.worldX > 0,JSON.stringify(moving));
+  }
+});
+
 test("down grab snaps to the rope top and up grab keeps the current height", () => {
   const rope = ropeSegment();
   const standing = createMovementState({

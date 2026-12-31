@@ -1,4 +1,5 @@
 import {checkDawnButtons} from '../../shared/avatar-presets/dawn-browser.mjs';
+import {chargeBar} from '../../shared/avatar-presets/charge-browser.mjs';
 import {checkMarksmanButtons} from '../../shared/avatar-presets/marksman-browser.mjs';
 import {checkArcherButtons} from '../../shared/avatar-presets/archer-browser.mjs';
 import {checkBishopButtons} from '../../shared/avatar-presets/bishop-browser.mjs';
@@ -437,11 +438,13 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
           await pose('stand1');
           await page.keyboard.down('v');
           try {
-            await pose('dash');
+            await pose('alert');
+            await chargeBar(page,'KeyDownBar');
             await pad(1);
-            await pose('dash','ms-morph');
-            await page.waitForTimeout(450);
+            await pose('stand','ms-morph');
+            await chargeBar(page,'KeyDownBar','full');
           } finally { await page.keyboard.up('v'); }
+          await chargeBar(page,'KeyDownBar','hidden');
           await pose('stand','ms-morph');
           await page.waitForFunction(() => [...document.querySelectorAll('ms-effect[visible=true]')]
             .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/5201002/special/')),null,{timeout:5000});

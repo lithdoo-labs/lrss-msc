@@ -74,7 +74,8 @@ export async function createBossWorld(scope, session) {
     try { work(); } catch (error) { console.warn('Boss Battle notification failed',error); }
   };
   function interruptCharge() {
-    cancelCharge = Boolean(host?.state.skills?.activeCast?.chargeMs !== undefined || input.presses.includes('east'));
+    cancelCharge = Boolean(host?.state.skills?.activeCast?.chargeMs !== undefined ||
+      host?.state.skills?.magnet || input.presses.includes('east'));
     const stop = chargeSound(field,host?.state.skills,true);
     if (stop) notify(()=>domain.emit(stop));
   }
@@ -83,7 +84,7 @@ export async function createBossWorld(scope, session) {
     const readyAction = field.boss?.event.parallel ? replies : replies.values().next().value;
     const state = host.publish({ticks, held: input.held, presses: input.presses, releases:input.releases,
       northReleased: input.northReleased, northPending: input.northPending, northCancelled: input.northCancelled,
-      eastReleased: input.eastReleased, cancelCharge,
+      eastReleased: input.eastReleased, eastPending:input.eastPending, cancelCharge:cancelCharge || input.eastCancelled,
       jumpPressed: input.jump, viewport, readyAction}, (nodes, root, boss, edits) => {
       const hud = bossHudPatch(field, host.state.boss, boss);
       if (hud) nodes.push(hud);
@@ -108,11 +109,11 @@ export async function createBossWorld(scope, session) {
   let field;
   function projectStatus() {
     const {skills} = host.state, set = field.skillSet;
-    if (set.hero) return status(set.hero,skills.stanceMs,skills.combo,null,null,skills.finalAttack);
+    if (set.hero) return status(set.hero,skills.stanceMs,skills.combo,null,skills.finalAttack);
     status(set.enchant ?? set.combo ?? set.shadowPartner ?? set.pickpocket,
-      skills.partner?.remainingMs ?? skills.pickpocketMs,
-      skills.combo ?? {phoenix:skills.summon?.id==='3221005',chargeMs:skills.activeCast?.chargeMs},
-      skills.enchant,skills.magnet);
+      skills.pickpocketMs,
+      skills.combo ?? {partner:skills.partner?.active,phoenix:skills.summon?.id==='3221005'},
+      skills.enchant);
   }
   function activeSettings() {
     const {equipment, attributes} = player.handler.avatar.configuration;

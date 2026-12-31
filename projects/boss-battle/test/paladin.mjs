@@ -207,12 +207,16 @@ export function registerPaladin({content,records,field,viewport,signal}) {
     assert.equal(sounds.at(-1),P.blast+'_'+chargeBranch(P.fire));
     for(let n=0;n<6;n++) step(8);
     const down = step(1,['east'],['east']);
-    assert.equal(down.action,'dash');
+    assert.equal(down.action,'alert');
+    const startX = host.state.movement.worldX;
     assert.equal(sounds.includes(P.magnet),false);
     for(let n=0;n<7;n++) step(8,['east','right']);
+    // The new held snapshot can be visible several drains before its Up.
+    for(let n=0;n<3;n++) host.publish({viewport,ticks:2,held:[],eastPending:true},()=>{});
     const prior = host.state;
     assert.equal(prior.skills.magnet.elapsedMs,1000);
     assert.equal(prior.skills.activeCast.facing,'right');
+    assert.ok(prior.movement.worldX > startX);
     assert.throws(()=>host.publish({viewport,ticks:1,releases:['east']},()=>{throw Error('reject');}),/reject/);
     assert.equal(host.state,prior);
     const end = step(1,[],[],['east']);
@@ -226,7 +230,9 @@ export function registerPaladin({content,records,field,viewport,signal}) {
     assert.equal(sounds.filter(x=>x===P.magnet).length,2);
     for(let n=0;n<13;n++) step(8);
     step(1,['east'],['east']);
-    assert.equal(step(1).skills.magnet,null);
+    const lost = host.publish({viewport,ticks:1,eastPending:true,cancelCharge:true},()=>{});
+    assert.equal(lost.skills.magnet,null);
+    assert.equal(step(1,[],[],['east']).skills.magnet,null);
     assert.equal(sounds.filter(x=>x===P.magnet).length,2);
     for(let n=0;n<13;n++) step(8);
     const held = step(1,['east'],['east']);

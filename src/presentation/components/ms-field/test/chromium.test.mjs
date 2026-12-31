@@ -682,9 +682,11 @@ test("M7.6 relayout during Content load cannot restore stale viewport geometry",
   const tiledBacks = tree.children.filter((child) => child.tag === "ms-map-back" && child.data?.layout?.tileHorizontal);
   const back = tiledBacks[0];
   const otherBack = tiledBacks[1];
+  const single = tree.children.find(child => child.tag === "ms-map-back" && child.data.source.type === 0);
   assert.ok(back?.data?.draw);
   assert.ok(otherBack);
-  tree.children = [back, otherBack];
+  assert.equal(single.data.mode, "local-animation");
+  tree.children = [back, otherBack, single];
   tree.children.forEach((child, index) => {
     child.attrs["stack-rank"] = String(index + 1);
   });
@@ -710,7 +712,7 @@ test("M7.6 relayout during Content load cannot restore stale viewport geometry",
   });
   await page.evaluate((opened) => window.__open(opened), tree);
   await waitFor(page, () => (
-    document.querySelectorAll("ms-map-back, ms-map-object").length === 2
+    document.querySelectorAll("ms-map-back, ms-map-object").length === 3
       && window.__resourceActive > 0
   ), "M7.6 delayed Content reads start", 20_000);
   const camera = {
@@ -735,7 +737,7 @@ test("M7.6 relayout during Content load cannot restore stale viewport geometry",
     const chosen = chooseBackCanvas(layout, layout.canvasWidth, layout.canvasHeight, 1);
     return `${chosen.w}px`;
   };
-  assert.deepEqual(latestGeometry, [back, otherBack].map((child) => {
+  assert.deepEqual(latestGeometry, tree.children.map((child) => {
     const patch = relayout.find((node) => node.key === child.key);
     const layout = patch?.data?.set?.layout ?? child.data.layout;
     return {
@@ -744,6 +746,34 @@ test("M7.6 relayout during Content load cannot restore stale viewport geometry",
       canvasWidth: fittedWidth(layout),
     };
   }));
+
+  // A second resize moves the untiled host without clearing its bitmap or
+  // restarting the animation that finished loading during the first resize.
+  const first = relayout.find(patch => patch.key === single.key);
+  const live = {...single, attrs: {...single.attrs, ...first.attrs.set}, data: {...single.data, ...first.data.set}};
+  const mobile = {width: 829, height: 481};
+  const [patch] = projectViewportRelayoutUpdates([live], mobile, camera);
+  await page.setViewportSize(mobile);
+  const result = await page.evaluate(async update => {
+    const host = document.querySelectorAll("ms-map-back")[2];
+    const canvas = host.shadowRoot.querySelector("canvas");
+    const start = host._presentationStart;
+    const reads = host.diagnostics().resourceReads;
+    let resets = 0;
+    const observer = new MutationObserver(records => { resets += records.length; });
+    observer.observe(canvas, {attributes: true, attributeFilter: ["width", "height"]});
+    const before = host._validated.layout.viewportHeight;
+    window.__update([{op: "update", ...update}]);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    observer.disconnect();
+    const rect = host.getBoundingClientRect();
+    return {before, after: host._validated.layout.viewportHeight, x: rect.x, y: rect.y,
+      retained: host._presentationStart === start && host.shadowRoot.querySelector("canvas") === canvas,
+      reads: host.diagnostics().resourceReads - reads, resets};
+  }, patch);
+  assert.deepEqual(result, {before: 600, after: 481,
+    x: Number(patch.attrs.set["view-x"]) - camera.cameraX, y: Number(patch.attrs.set["view-y"]) - camera.cameraY,
+    retained: true, reads: 0, resets: 0});
 
   const beforeDrawChange = await page.evaluate(() => document.querySelector("ms-map-back").diagnostics());
   const nextDraw = structuredClone(back.data.draw);

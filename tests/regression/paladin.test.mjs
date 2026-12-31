@@ -79,7 +79,7 @@ test('Magnet scales only the target count and selects eligible body boxes symmet
     [1,1,2,2,3,3,4,4,5,5,6,6]);
   assert.equal(MAGNET_CHANCE,95);
   assert.equal(MAGNET_REUSE_MS,2000);
-  assert.deepEqual(advanceMagnet(startMagnet(17),10000),{serial:17,elapsedMs:1000});
+  assert.deepEqual(advanceMagnet(startMagnet(17),10000),{serial:17,elapsedMs:1000,ageMs:10000});
   for(const sign of [1,-1]) {
     const target=(d,offset=0)=>({key:d,boxes:[{left:sign*d-6,right:sign*d+6,top:62+offset,bottom:82+offset}]});
     const origin={worldX:0,worldY:100};
@@ -94,7 +94,7 @@ test('Magnet scales only the target count and selects eligible body boxes symmet
   }
 });
 
-test('The permanent element and six-step hold meter update independently and clear on loadout change',()=>{
+test('The permanent element has no custom magnet counter and clears on loadout change',()=>{
   const {enchant}=fixture();
   const events=[];
   const status=pickpocketStatus({emit:e=>events.push(e.data)});
@@ -104,8 +104,7 @@ test('The permanent element and six-step hold meter update independently and cle
   assert.equal(events[0].name,'烈焰钝器');
   assert.equal(events[0].next,'冰');
   assert.ok(!('seconds' in events[0]));
-  for (const elapsedMs of [0,100,199,200,1000]) status(enchant,0,null,P.fire,{elapsedMs});
-  assert.deepEqual(events.map(e=>e.limit),[0,1,2,6]);
+  assert.ok(!('limit' in events[0]));
   status(enchant,0,null,P.holy);
   assert.equal(events.at(-1).next,'解除');
   status(undefined,0);

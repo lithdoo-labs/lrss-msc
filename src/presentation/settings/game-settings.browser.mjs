@@ -78,10 +78,6 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
             border:1px solid #acf1ff61;border-radius:6px;background:#102239e8;box-shadow:0 2px 6px #0004;
             font-family:inherit;font-size:13px;font-weight:600;line-height:28px}
           .marksman .bird{color:#97eaff}
-          .capacity{position:relative;overflow:hidden;font-variant-numeric:tabular-nums}
-          .capacity:after{content:'';position:absolute;bottom:0;left:0;height:3px;width:var(--fill);background:#6edbff}
-          .capacity[data-full]{color:#ffe5a4;border-color:#ffd073}
-          .capacity[data-full]:after{background:#ffd073}
           .buff:before{content:"";position:absolute;inset:0;background:#060a1da8;height:var(--elapsed)}
           .buff span,.stance span{position:absolute;inset:auto 0 0;color:#fff;font:bold 12px/14px Arial;text-align:center;
             text-shadow:1px 1px #000,-1px 1px #000,0 -1px #000;background:linear-gradient(transparent,#0009)}
@@ -89,20 +85,16 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
             gap:4px;height:30px;pointer-events:none;font-size:12px;color:#e7f8ff;white-space:nowrap}
           .charge:has(+ .buff[hidden]){right:48px}
           .charge:has(~ .stance:not([hidden])){right:126px}
-          .next:not(:empty),.magnet{padding:2px 6px;background:#101c2cdb;border-radius:5px;box-shadow:0 1px 4px #0004}
-          .magnet{width:68px;height:7px;padding:3px 4px}
-          .magnet:before{display:block;content:"";height:100%;border-radius:2px;
-            background:linear-gradient(to right,#7bf1d5 var(--filled),#54677a var(--filled));
-            mask:repeating-linear-gradient(to right,#000 0 10px,transparent 10px 12px)}
+          .next:not(:empty){padding:2px 6px;background:#101c2cdb;border-radius:5px;box-shadow:0 1px 4px #0004}
           output:not(:empty){position:absolute;right:0;top:44px;width:max-content;max-width:80vw;
             background:#181e29;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px #0005}
         </style>
         <button type="button" tabindex="-1" aria-label="游戏配置">${sliders}</button>
-        <div class="charge"><span class="next"></span><div class="magnet" role="status" hidden></div></div>
+        <div class="charge"><span class="next"></span></div>
         <div class="buff" hidden><canvas width="32" height="32"></canvas><span></span></div>
         <div class="stance" hidden><canvas width="32" height="32"></canvas><span></span></div>
         <div class="marksman" role="status">
-          <span class="bird" hidden>冰凤凰</span><span class="capacity" hidden></span>
+          <span class="bird" hidden>冰凤凰</span>
         </div>
         <output role="status"></output>`;
       this.cancelCharge = () => this.context?.emitCustomEvent('settings.cancelCharge',{},routing);
@@ -137,7 +129,7 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
         box.icon=null;
       }
     }
-    showBuff({seconds,step,icon,partner,orbs,symbol,name,next,limit,stance,hint}) {
+    showBuff({seconds,step,icon,orbs,symbol,name,next,stance,hint}) {
       this.shadowRoot.querySelector('.next').textContent = next ? 'V → '+next : hint ?? '';
       const timer = this.shadowRoot.querySelector('.stance');
       timer.hidden = !stance;
@@ -146,16 +138,10 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
         timer.querySelector('span').textContent = stance.seconds;
       }
       this.showIcon(timer,stance?.icon);
-      const meter = this.shadowRoot.querySelector('.magnet');
-      meter.hidden = !limit;
-      if (limit) {
-        meter.setAttribute('aria-label','磁石 '+limit+' / 6');
-        meter.style.setProperty('--filled',(12*limit-2)+'px');
-      }
       const box = this.shadowRoot.querySelector('.buff');
       box.hidden = !seconds && orbs===undefined && !symbol;
       if (box.hidden) return this.showIcon(box);
-      box.setAttribute('aria-label',name ?? (orbs!==undefined ? '斗气集中 '+orbs+' / 10' : (partner ? '影分身' : '敛财术') + ' 剩余' + seconds + '秒'));
+      box.setAttribute('aria-label',name ?? (orbs!==undefined ? '斗气集中 '+orbs+' / 10' : '敛财术 剩余' + seconds + '秒'));
       box.querySelector('span').textContent = symbol ?? (orbs!==undefined ? orbs+'/10' : seconds);
       box.style.setProperty('--elapsed',seconds ? (15-step)*100/16 + '%' : '0%');
       this.showIcon(box,icon);
@@ -188,13 +174,7 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
     }
     receiveRenderEvent({name, data}) {
       if (name === 'settings.marksman') {
-        const {phoenix,capacity} = data;
-        this.shadowRoot.querySelector('.bird').hidden = !phoenix;
-        const meter = this.shadowRoot.querySelector('.capacity');
-        meter.hidden = !capacity;
-        meter.textContent = capacity ? '穿透 '+capacity+' / 6' : '';
-        meter.toggleAttribute('data-full',capacity===6);
-        meter.style.setProperty('--fill',100*capacity/6+'%');
+        this.shadowRoot.querySelector('.bird').hidden = !data.phoenix;
       }
       if (name === 'settings.pickpocket') void this.showBuff(data);
       if (name === 'settings.persist' && validSettings(data.values)) {

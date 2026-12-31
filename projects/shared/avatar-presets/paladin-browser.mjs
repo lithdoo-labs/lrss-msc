@@ -1,4 +1,5 @@
 import {openLoadout} from './loadout-browser.mjs';
+import {chargeBar} from './charge-browser.mjs';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 
@@ -8,7 +9,12 @@ export async function checkPaladinButtons(page, tag) {
   const actor = page.locator('ms-world-item > ms-avatar');
   const launcher = page.locator(tag+'-settings-launcher');
   const status = launcher.locator('.buff');
-  const meter = launcher.locator('.magnet');
+  const meter = phase=>chargeBar(page,'KeyDownBar1',phase);
+  const feedback = visible=>page.waitForFunction(expected=>
+    [...document.querySelectorAll('ms-effect[visible=true]')].some(e=>
+      e.dataset.renderState==='ready' && e._data?.clip?.frames[0].resource.key.startsWith('skill/1221001/catchFail/'))===expected,
+    visible,{timeout:4000});
+  assert.equal(await launcher.locator('.magnet').count(),0);
   const digest = () => status.evaluate(box=>({
     name:box.getAttribute('aria-label'), mark:box.querySelector('span').textContent,
     shade:box.style.getPropertyValue('--elapsed'),
@@ -30,11 +36,17 @@ export async function checkPaladinButtons(page, tag) {
   await attack('e',melee);
   await attack('q',melee);
   await page.keyboard.down('x');
-  await pose('dash');
-  await meter.waitFor({state:'visible',timeout:4000});
-  await launcher.locator('.magnet[aria-label="磁石 6 / 6"]').waitFor({state:'visible',timeout:5000});
+  await pose('alert');
+  await meter('full');
+  const x = await actor.evaluate(el=>Number(el.parentElement.getAttribute('world-x')));
+  await page.keyboard.down('ArrowLeft');
+  await pose('walk1');
+  await page.waitForFunction(start=>Number(document.querySelector('ms-world-item > ms-avatar').parentElement.getAttribute('world-x'))<start-6,x,{timeout:2500});
+  await meter('full');
+  await page.keyboard.up('ArrowLeft');
   await page.keyboard.up('x');
-  await meter.waitFor({state:'hidden',timeout:3000});
+  await meter('hidden');
+  await feedback(true);
   await pose('stand1');
   for (const [name,mark,next] of [['烈焰钝器','火','冰'],['寒冰钝器','冰','雷'],
     ['雷电之击：钝器','雷','圣'],['圣灵之锤','圣','解除']]) {
@@ -49,10 +61,15 @@ export async function checkPaladinButtons(page, tag) {
     await attack('e','blast');
     assert.deepEqual(await digest(),{name,mark,shade:'0%'});
     if (mark==='冰') {
+      await feedback(false);
       await page.keyboard.down('x');
-      await pose('dash');
-      await page.keyboard.up('x');
+      await pose('alert');
+      await meter();
+      await page.evaluate(()=>window.dispatchEvent(new Event('gamepaddisconnected')));
+      await meter('hidden');
       await pose('stand1');
+      await page.keyboard.up('x');
+      await feedback(false);
       assert.equal((await digest()).name,name);
     }
   }

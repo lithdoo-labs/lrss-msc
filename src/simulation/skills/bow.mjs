@@ -3,6 +3,9 @@ import {lineInterval} from './skill-timing.mjs';
 // CMS079 bow skill data plus replaceable timing and targeting decisions.
 // See docs/architecture/archer-research.md for the 062 and OpenMS differences.
 export const RAIN = '3111004', STRAFE = '3111006', PULSE = '3121003', HURRICANE = '3121004';
+// Skill/312.img/3121004/prepare/time. Independent of the 980 ms bitmap
+// sequence and the firing interval. Checked against the source during export.
+export const HURRICANE_PREPARE_MS = 960;
 export const isBowAttack = id => id === RAIN || id === STRAFE || id === PULSE || id === HURRICANE;
 export const bowSupported = movement => !!(movement?.grounded || movement?.medium === 'water' || movement?.locomotion === 'swim')
   && movement.mode !== 'climb' && !movement.ropeContact;

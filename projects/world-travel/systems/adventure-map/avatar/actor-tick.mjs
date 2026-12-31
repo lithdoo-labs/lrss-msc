@@ -10,6 +10,7 @@ import {pickpocket} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
 import {advanceOnGround} from '../../../../../src/simulation/skills/ground-motion.mjs';
 import {movementIntentDuringSkillBody} from '../../../../../src/simulation/movement/movement-intent.mjs';
+import {mobileCast} from '../../../../../src/simulation/skills/held-skill.mjs';
 import {applyMovementToFieldState} from './movement-field-projection.mjs';
 import {projectAvatarLocomotionAttrs} from './avatar-locomotion.mjs';
 import {avatarCombatQueries} from './avatar-combat-queries.mjs';
@@ -35,9 +36,11 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
         body.locomotionElapsedMs=0;
         if (body.effects) body.effects=body.effects.filter(e=>e.skillId!==HURRICANE);
       }
-      const locked=body.activeCast!=null||stunned,pressed=!locked&&jump;
+      const mobile=mobileCast(body);
+      const locked=(body.activeCast!=null&&!mobile)||stunned,pressed=!locked&&jump;
       const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):intent;
-      let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1,sealed);
+      let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1,sealed,body.activeBody.morphId==='1932000');
+      if (mobile) body.activeCast.facing=moved.facing;
       if (body.grenadeAt !== undefined && (stunned || sealed || moved.mode === 'climb')) body.grenadeAt = undefined;
       if (!bowSupported(moved)) cancelCharge(body);
       if (body.rush) {
@@ -63,7 +66,7 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
       }
       const before=projectAvatarLocomotionAttrs(field).action;
       field=applyMovementToFieldState(field,moved);
-      if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body.locomotionElapsedMs=0;
+      if((!body.activeCast||mobile)&&before!==projectAvatarLocomotionAttrs(field).action)body.locomotionElapsedMs=0;
       write.write('advance',movement,moved,landing && finish);
       if(!expired)write.write('morph',field);jump=false;
       const args={ready,ordinaryPrepared,travelPending:travelPending(field),previousPlayer:landing ?? movement,movement:moved,

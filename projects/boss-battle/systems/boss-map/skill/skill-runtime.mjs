@@ -40,7 +40,7 @@ export function bindBossSkills(set, bodyFor) {
 
 export function initialSkills(forms, previous) {
   const state = {activeCast: null, effects: [], serial: 0, rush: null, rushReadyMs: 0, selfStunMs: 0};
-  if (previous?.partner?.remainingMs > 0) {
+  if (previous?.partner?.active) {
     state.partner = transferPartner(previous.partner);
     state.serial = previous.serial;
   }
@@ -166,6 +166,8 @@ export function admitCommand(state, command, movement, {field, receivers, canAtt
     return bomb ? {...next,reserved:bomb.field} : next;
   }
   if (meso || command.kind === 'combo' || command.kind === 'darkSight' || command.kind === 'shadowPartner') {
+    if (command.kind === 'shadowPartner' && state.partner?.active)
+      return {...state,partner:endPartner(state.partner)};
     if (command.kind === 'darkSight' && state.darkSightMs > 0) {
       const visible = {...state,darkSightMs:0};
       const skill = command.revealAttack;
@@ -179,7 +181,7 @@ export function admitCommand(state, command, movement, {field, receivers, canAtt
     const activeCast = {skill, elapsedMs:0, body:skill.body, facing};
     const smoke = {id:skill.id, facing, elapsedMs:0, endMs:skill.effectEndMs, serial};
     const status = command.kind==='combo' ? {combo:openCombo(serial,skill)}
-      : command.kind === 'shadowPartner' ? {partner:startPartner(state.partner,skill,serial)}
+      : command.kind === 'shadowPartner' ? {partner:startPartner(skill,serial)}
       : {[meso ? 'pickpocketMs' : 'darkSightMs']:skill.durationMs};
     return {...state,serial,activeCast,...status,effects:[...state.effects,smoke]};
   }
@@ -206,7 +208,7 @@ export function releasePierce(state, movement, receivers) {
   if (cast?.chargeMs === undefined) return state;
   const skill = cast.skill;
   const limit = Math.min(skill.throwing.limit,chargeLimit(cast.chargeMs));
-  return startThrow(state,skill,movement,cast.facing,receivers,state.serial,{...skill.throwing,limit});
+  return startThrow(state,skill,movement,movement.facing ?? cast.facing,receivers,state.serial,{...skill.throwing,limit});
 }
 
 function startThrow(state,skill,movement,facing,receivers,serial,spec) {
@@ -384,7 +386,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
   if (state.stanceMs > 0) state = {...state,stanceMs:Math.max(0,state.stanceMs-delta)};
   if (state.magnetReuseMs > 0) state = {...state,magnetReuseMs:Math.max(0,state.magnetReuseMs-delta)};
   if (state.magnet) {
-    // The 1 ms dash alias is a held pose. Only the key-up edge can release it.
+    // The one-shot and walking clocks do not determine when the hold ends.
     return {...state,magnet:advanceMagnet(state.magnet,delta),
       effects:state.effects.map(e=>advanceEffect(e,delta,player)).filter(e=>e.elapsedMs<e.endMs)};
   }

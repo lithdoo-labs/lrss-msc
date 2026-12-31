@@ -5,7 +5,7 @@ import {actionDuration} from '../../../src/simulation/execution/action-state.mjs
 import {validateEffectData} from '../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 import {castTimeline} from '../../../src/simulation/skills/cast-effects.mjs';
 import {ERUPTION, ICE_ARROW, PHOENIX, PIERCE, MAX_CHARGE_MS, crossbowSpec} from '../../../src/simulation/skills/crossbow.mjs';
-import {buildSkillContent} from './skill-content.mjs';
+import {buildSkillContent, keyDownBar} from './skill-content.mjs';
 import {equipmentReference, presetRoot} from './content.mjs';
 import {versionSkillSet} from './skill-plan.mjs';
 import {idleActor, skill} from './preview.mjs';
@@ -103,7 +103,7 @@ export async function buildMarksman({root, parserRoot, player, wzRoot, packSheet
       ...(charge && {charge}), ...(key===ICE_ARROW && {freezeMs:level.time*1000})};
   }
   const tracks = marksmanTracks(clips,evidence.skills,definitions);
-  const set = versionSkillSet(id,{buttons,definitions,sounds,tracks});
+  const set = versionSkillSet(id,{buttons,definitions,sounds,tracks,chargeBar:await keyDownBar(out,resources,'KeyDownBar')});
   const locomotionActions = {...locomotion,sit:'sit'};
   const equipment = equipmentReference(id,avatar,locomotionActions);
   const preset = {avatar,set,locomotionActions,equipment,nameTag};

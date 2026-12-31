@@ -1,6 +1,6 @@
-import {chargeLimit} from '../../simulation/skills/crossbow.mjs';
+import {SHADOW_PARTNER} from '../../simulation/skills/shadow-partner.mjs';
 import {HERO_MS_PER_ORB} from '../../simulation/skills/hero.mjs';
-import {PALADIN,magnetLimit,nextCharge} from '../../simulation/skills/paladin.mjs';
+import {PALADIN,nextCharge} from '../../simulation/skills/paladin.mjs';
 
 const elements = {
   [PALADIN.fire]:['火','烈焰钝器'], [PALADIN.ice]:['冰','寒冰钝器'],
@@ -10,19 +10,27 @@ const elements = {
 // Emit only visible changes. The field owns cast time and persistent state.
 export function pickpocketStatus(launcher) {
   let lastSeconds = 0, lastStep = 0, lastId, lastOrbs;
-  let lastCharge, lastLimit = 0;
+  let lastCharge, partnerActive = false;
   let lastHero;
-  let bird = false, count = 0;
-  return (skill,ms,status,enchant,magnet,finalAttack) => {
+  let bird = false;
+  return (skill,ms,status,enchant,finalAttack) => {
     const combo = status?.orbs !== undefined ? status : null;
     const marksman = combo ? null : status;
     const phoenix = Boolean(marksman?.phoenix);
-    const capacity = marksman?.chargeMs == null ? 0 : chargeLimit(marksman.chargeMs);
-    if (phoenix !== bird || capacity !== count) {
-      launcher.emit({targetKey:'settings-launcher',name:'settings.marksman',data:{phoenix,capacity}});
+    if (phoenix !== bird) {
+      launcher.emit({targetKey:'settings-launcher',name:'settings.marksman',data:{phoenix}});
       bird = phoenix;
-      count = capacity;
     }
+    if (skill?.id === SHADOW_PARTNER && status?.partner) {
+      if (partnerActive) return;
+      partnerActive = true;
+      lastHero = lastCharge = lastOrbs = undefined;
+      lastSeconds = -1;
+      launcher.emit({targetKey:'settings-launcher',name:'settings.pickpocket',
+        data:{name:'影分身',symbol:'影',icon:skill.icon}});
+      return;
+    }
+    partnerActive = false;
     if (skill?.stance) {
       const seconds = Math.ceil((ms || 0)/1000);
       const orbs = combo?.orbs;
@@ -39,25 +47,22 @@ export function pickpocketStatus(launcher) {
     if (lastHero) {
       lastHero=undefined;
       lastCharge=lastOrbs=undefined;
-      lastLimit=lastSeconds=-1;
+      lastSeconds=-1;
     }
     if (skill?.charges) {
-      const limit = magnet ? magnetLimit(magnet.elapsedMs) : 0;
-      if (lastCharge===enchant && lastLimit===limit && lastOrbs===undefined && !lastSeconds) return;
+      if (lastCharge===enchant && lastOrbs===undefined && !lastSeconds) return;
       const active = skill.charges[enchant];
       const [symbol, name] = elements[enchant] ?? [];
       launcher.emit({targetKey:'settings-launcher',name:'settings.pickpocket',data:{
-        limit,...(active && {icon:active.icon,symbol,name,next:elements[nextCharge(enchant)]?.[0] ?? '解除'}),
+        ...(active && {icon:active.icon,symbol,name,next:elements[nextCharge(enchant)]?.[0] ?? '解除'}),
       }});
       lastCharge=enchant;
-      lastLimit=limit;
       lastOrbs=undefined;
       lastSeconds=lastStep=0;
       return;
     }
-    const clearCharge = lastCharge || lastLimit;
+    const clearCharge = lastCharge;
     lastCharge=undefined;
-    lastLimit=0;
     if (combo) {
       if (combo.orbs===lastOrbs) return;
       launcher.emit({targetKey:'settings-launcher',name:'settings.pickpocket',
@@ -69,7 +74,7 @@ export function pickpocketStatus(launcher) {
     const step = seconds ? Math.min(15,Math.floor(ms*16/skill.durationMs)) : 0;
     if (!clearCharge && lastOrbs===undefined && lastSeconds === seconds && lastStep === step && (!seconds || lastId === skill.id)) return;
     launcher.emit({targetKey:'settings-launcher',name:'settings.pickpocket',
-      data:{seconds,step,...(seconds && {icon:skill.icon,...(skill.id==='4111002' && {partner:true})})}});
+      data:{seconds,step,...(seconds && {icon:skill.icon})}});
     lastOrbs=undefined;
     lastId = skill?.id;
     lastSeconds = seconds;

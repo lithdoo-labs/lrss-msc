@@ -296,7 +296,14 @@ function backContentSignature(data) {
 }
 
 function backLayoutSignature(data) {
-  return JSON.stringify(data?.layout ?? null);
+  const layout = data?.layout;
+  if (layout && !layout.tileHorizontal && !layout.tileVertical) {
+    // A new viewport centre moves the host only. Keep an untiled canvas
+    // and its animation running when its own dimensions haven't changed.
+    const { viewportWidth, viewportHeight, ...surface } = layout;
+    return JSON.stringify(surface);
+  }
+  return JSON.stringify(layout ?? null);
 }
 
 function mapObjectContentSignature(validated) {
@@ -1204,6 +1211,7 @@ export class MsMapBack extends SpikeElement {
         this._layoutSignature = layoutSignature;
         return;
       }
+      this._validated = validated;
       this._writeHost(attrs.value.visible, box);
       this._syncAnimLoop();
       this._followBackPhase();

@@ -1,4 +1,4 @@
-import {rainShots} from './bow.mjs';
+import {HURRICANE,HURRICANE_PREPARE_MS,rainShots} from './bow.mjs';
 import {crossbowSpray,ERUPTION,ICE_ARROW,PIERCE} from './crossbow.mjs';
 import {aimAxis, projectileAim, rayContact} from './ray.mjs';
 import {lineIntervalMs} from './skill-timing.mjs';
@@ -98,7 +98,7 @@ export function planThrow(id,spec,origin,facing,receivers,prone=false, index=0, 
   // Freeze the copy operation at admission. The second origin is not the moving
   // shadow sprite. Both groups keep the base spread, flight time and target locks.
   const baseCount = melee ? 1 : spec.count;
-  const extra = !gun && partner?.remainingMs > 0 && {partnerPercent:melee ? partner.x : partner.y,
+  const extra = !gun && partner?.active && {partnerPercent:melee ? partner.x : partner.y,
     partnerRank:partner.rank, partnerX:startX-30*d};
   return {id,action,facing,originX:x,originY:y,startX,startY,end,locks,
     ...(gun && {gun:true}),
@@ -133,8 +133,11 @@ function advanceChannel(queue, delta, live, {player,held}, shots) {
   const tail = hold.tail === undefined ? 0 : hold.tail+delta;
   if (released && tail >= 280) return {rows:queue.pending};
   const channel = {...hold,age,...(released && {tail})};
-  shots.push({id,serial,facing,index:0,phase:released?'keydownend':'keydown',elapsedMs:released?tail:age,
-    worldX:player.worldX,worldY:player.worldY});
+  const loopAge = age - (id === HURRICANE ? HURRICANE_PREPARE_MS : 0);
+  if (released || loopAge >= 0) {
+    shots.push({id,serial,facing,index:0,phase:released?'keydownend':'keydown',elapsedMs:released?tail:loopAge,
+      worldX:player.worldX,worldY:player.worldY});
+  }
   if (released || age < (hold.pulse+1)*spec.periodMs) return {channel,rows:queue.pending};
   const pulse = ++channel.pulse;
   const candidates = live.filter(t=>t.active!==false && t.alive!==false && !t.invincible && !t.fault &&

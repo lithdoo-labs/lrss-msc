@@ -4,13 +4,14 @@ import {paladinCast, PALADIN, MAGNET_REUSE_MS, startMagnet, advanceMagnet} from 
 import {dawnCast,openCombo,advanceOrbit} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {advanceBowPose, bowSupported, isBowAttack, PULSE} from '../../../../../src/simulation/skills/bow.mjs';
 import {advanceCharge, ICE_ARROW, PHOENIX, PIERCE, isCrossbowAttack} from '../../../../../src/simulation/skills/crossbow.mjs';
-import {startPartner, stepPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
+import {startPartner, endPartner, stepPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {magicStartDenied, skillOperation} from '../../../../../src/simulation/skills/cast-admission.mjs';
 import {armBomb,MESO_BOMB} from '../../../../../src/simulation/skills/meso-skills.mjs';
 /** World Travel logical body/action rules. No Renderer, MSC or paint readiness.
  * Identity strings, skill IDs, timers and adoption rules remain product policy.
  */
 import { advanceActionState } from '../../../../../src/simulation/execution/action-state.mjs';
+import {mobileCast} from '../../../../../src/simulation/skills/held-skill.mjs';
 import {activeForm,resolveSkillCommand,FORM_ATTACKS} from './form-skills.mjs';
 // Frozen M8 fixtures have no form plan.
 export const SKILL_BY_BUTTON = Object.freeze({
@@ -83,7 +84,7 @@ export function createBodyActionState(sceneEpoch = 0) {
 // Transfer at final departure, never at the beginning of an asynchronous fetch.
 // The destination combat simulation starts at zero and owns a fresh cast sequence.
 export function prepareBodyArrival(previous, next) {
-  if (previous.partner?.remainingMs > 0) next.partner = transferPartner(previous.partner);
+  if (previous.partner?.active) next.partner = transferPartner(previous.partner);
   if (previous.pickpocketMs > 0) next.pickpocketMs = previous.pickpocketMs;
   if (previous.darkSightMs > 0) next.darkSightMs = previous.darkSightMs;
   if (previous.stanceMs > 0) next.stanceMs = previous.stanceMs;
@@ -262,6 +263,8 @@ export function admitSkill(state, request) {
   }
   if (command?.kind === 'shadowPartner' || command?.kind==='combo' || command?.kind==='endCombo') {
     if (climbing) return reject('climb');
+    if (command.kind === 'shadowPartner' && state.partner?.active)
+      return Object.freeze({accepted:true,kind:'endPartner',skillId});
     return Object.freeze({accepted:true,...command,facing:request.facing});
   }
   if (command && command.kind !== 'attack' && command.kind !== 'summon') {
@@ -290,7 +293,7 @@ export function admitSkill(state, request) {
     || !(request.plan.effects?.[skillId]?.durationMs > 0)) return reject("missing-plan");
   if ((state.reuseDeadlineBySkill[skillId] ?? 0) > state.elapsedMs) return reject("reuse");
   if (skillId === PIERCE) {
-    const facing = release ? state.activeCast.facing : request.facing === 'right' ? 'right' : 'left';
+    const facing = release ? request.facing ?? state.activeCast.facing : request.facing === 'right' ? 'right' : 'left';
     return Object.freeze({accepted:true,skillId,facing,attackSpeed:PRESENTATION_ATTACK_SPEED,
       ...(release ? {kind:'attack',chargeMs:state.activeCast.chargeMs,prone:request.locomotion==='prone'} : {kind:'charge'})});
   }
@@ -300,7 +303,7 @@ export function admitSkill(state, request) {
   if (spec.paladin && !paladin) return reject('wrong-form');
   const dawn = spec.dawn && dawnCast(spec.dawn,state.combo,state.castSerial+1);
   if (spec.dawn && !dawn) return reject('wrong-form');
-  return Object.freeze({ accepted: true, ...(hero && {hero}), ...(paladin && {paladin}), ...(dawn && {dawn}), ...(command && {kind:command.kind}), ...(state.partner?.remainingMs > 0 && {partner:state.partner}), ...(request.locomotion === 'prone' && {prone:true}),
+  return Object.freeze({ accepted: true, ...(hero && {hero}), ...(paladin && {paladin}), ...(dawn && {dawn}), ...(command && {kind:command.kind}), ...(state.partner?.active && {partner:state.partner}), ...(request.locomotion === 'prone' && {prone:true}),
     ...(skillId === GRENADE && {chargeMs:request.chargeMs}), skillId, facing: request.facing === "right" ? "right" : "left",
     attackSpeed: PRESENTATION_ATTACK_SPEED });
 }
@@ -350,6 +353,11 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
       state.revision++;
       return state;
     }
+  }
+  if (admission.kind==='endPartner') {
+    state.partner=endPartner(state.partner);
+    state.revision++;
+    return state;
   }
   if (admission.kind==='endCombo') {
     state.combo=null;
@@ -405,7 +413,7 @@ export function applyAdmission(state, admission, plan, context = {}, changed, st
       body: { action, clip, durationMs, ...(spec.prepare && {prepare:{...spec.prepare, clip:plan.actions[spec.prepare.action]}}) },
     };
     if (admission.kind === 'summon') state.summon = {id:admission.skillId,serial:state.castSerial};
-    if (admission.kind === 'shadowPartner') state.partner = startPartner(state.partner,spec,state.castSerial);
+    if (admission.kind === 'shadowPartner') state.partner = startPartner(spec,state.castSerial);
     else if (admission.kind==='enchant') state.enchant=admission.skillId;
     else if (admission.kind==='combo') state.combo=openCombo(state.castSerial,spec);
     else if (buff) state.pickpocketMs = spec.durationMs;
@@ -459,6 +467,7 @@ export function advanceBodyAction(state, {deltaMs=0,climbStepMs=0,climbing=false
   if (state.partner) state.partner = stepPartner(state.partner,delta,player,state.activeCast?.facing);
   if (state.pickpocketMs > 0) state.pickpocketMs = Math.max(0,state.pickpocketMs-delta);
   if (state.darkSightMs > 0) state.darkSightMs = Math.max(0,state.darkSightMs-delta);
+  if (mobileCast(state)) state.locomotionElapsedMs += delta;
   if (advanceCharge(state.activeCast,delta) || advanceBowPose(state.activeCast,delta)) return state;
   if (state.magnet) {
     state.magnet = advanceMagnet(state.magnet,delta);

@@ -7,6 +7,7 @@ import {ASSASSINATE, ASSASSINATE_FINISH, FINISH_ACTION} from '../../../../../../
 import {ERUPTION,ICE_ARROW,PIERCE,PHOENIX} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {effectCopies,impactMetadata} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {skillTracks} from '../../../../../../src/simulation/skills/skill-particles.mjs';
+import {chargeBarTrack} from '../../../../../../src/presentation/projection/charge-bar.mjs';
 import {canonicalJson} from '../../../../../../src/content/identity/canonical-json.mjs';
 import {validateMorphData,validateEffectData} from '../../../../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 import {FORM_ATTACKS,FORM_NAMESPACE,FORM_KEY,validateFormConfig,bindTravelSkills} from '../../avatar/form-skills.mjs';
@@ -119,6 +120,7 @@ function prepareVariant(preset, preview, base, attacks) {
   const actions = avatarActions(preset.avatar);
   for (const action of Object.values(locomotionActions)) requireMob(actions[action], 'missing preset pose');
   const effects = {}, specs = {};
+  if (set.chargeBar) effects.chargeBar = effect(chargeBarTrack(set.chargeBar).clip.frames);
   let hitCapacity = 0;
   requireMob(JSON.stringify(preview[set.id].summonBindings) === JSON.stringify(set.summonBindings),
     'inconsistent summon bindings');

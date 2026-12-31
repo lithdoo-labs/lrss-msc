@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {actionDuration} from '../../../src/simulation/execution/action-state.mjs';
 import {castTimeline} from '../../../src/simulation/skills/cast-effects.mjs';
-import {RAIN, STRAFE, PULSE, HURRICANE, bowSpec} from '../../../src/simulation/skills/bow.mjs';
+import {RAIN, STRAFE, PULSE, HURRICANE, HURRICANE_PREPARE_MS, bowSpec} from '../../../src/simulation/skills/bow.mjs';
 import {buildSkillContent} from './skill-content.mjs';
 import {equipmentReference, presetRoot} from './content.mjs';
 import {versionSkillSet} from './skill-plan.mjs';
@@ -31,6 +31,7 @@ export async function buildArcher({root, parserRoot, player, wzRoot}) {
   }
   const melee = Object.entries(evidence.area).map(([action,rect])=>({action,...rect,...timing[action]}));
   const action = evidence.skills[HURRICANE].data.prepare.action;
+  assert.equal(evidence.skills[HURRICANE].data.prepare.time,HURRICANE_PREPARE_MS);
   const {durationMs,atMs} = timing[action];
   assert.deepEqual([action,durationMs,atMs,evidence.reach],['shoot1',800,450,420]);
   for (const [key, entry] of Object.entries(evidence.skills)) {

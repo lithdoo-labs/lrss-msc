@@ -6,6 +6,7 @@ import {chargeFrames, isCrossbowAttack, PHOENIX, phoenixTiles, PIERCE} from '../
 import {throwHit, throwAnchor} from '../../../../../src/simulation/skills/throwing.mjs';
 import {bishopImpactDelay, SAVAGE_BLOW, lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {GRENADE} from '../../../../../src/simulation/skills/captain.mjs';
+import {chargeBarTiming} from '../../../../../src/presentation/projection/charge-bar.mjs';
 import {impactAnchor, effectInstance, castPlacement, visibleAge} from '../../../../../src/simulation/skills/cast-effects.mjs';
 import {summonFrame} from '../../../../../src/presentation/projection/player-summon.mjs';
 import {batchEffectSlots} from '../../../../../src/presentation/projection/effect-batch.mjs';
@@ -94,6 +95,12 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
   const add = patch => patches.push(patch);
   tracks.forEach((track, i) => {
     const {key, data} = hosts[i];
+    if (track.id === 'chargeBar') {
+      const timing = chargeBarTiming(state,movement.simulationTimeMs);
+      if (!timing) return add(scene.get(key).attrs.visible === 'false' ? null : {key,attrs:{set:{visible:'false'}}});
+      return add({key,attrs:{set:{visible:'true',facing:'left',...timing,
+        'world-x':String(movement.worldX),'world-y':String(movement.worldY)}}});
+    }
     if (track.id==='comboOrbit') {
       const orb=orbitFrame(state.orbit,track.lane,movement);
       if (!orb) return add({key,attrs:{set:{visible:'false'}}});

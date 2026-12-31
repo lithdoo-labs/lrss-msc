@@ -187,6 +187,7 @@ jobs:
       - name: Product integrity, storage and release contracts
         run: |
           npm run check:components
+          npm run test:field-view
           npm run test:drops
           npm run test:world-map:package
           npm run test:world-map:travel

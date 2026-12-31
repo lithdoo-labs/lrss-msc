@@ -1,0 +1,17 @@
+id,name,book,equippedRoleBoth,inputMode,prepareAction,prepareTimeMs,prepareFrames,prepareClipMs,keydownFrames,keydownClipMs,keydown0Frames,keydown0ClipMs,endFrames,endClipMs,effectFrames,effectMs,ballFrames,ballClipMs,ballDelayMs,sounds,keydownFirstWidth,keydownFirstHeight,keydownFirstAlphaMax
+1121001,磁石,112.img,,charge,dash,0,0,0,0,0,0,0,0,0,18,1080,0,0,,Use,,,
+1221001,磁石,122.img,paladin,charge,dash,0,0,0,0,0,0,0,0,0,18,1080,0,0,,Use,,,
+1321001,磁石,132.img,,charge,dash,0,0,0,0,0,0,0,0,0,18,1080,0,0,,Use,,,
+2111002,末日烈焰,211.img,fire-poison,fixed,alert5,,13,915,0,0,0,0,0,0,12,980,0,0,,Use,,,
+2121001,创世之破,212.img,,charge,dash,0,0,0,18,1080,0,0,0,0,10,600,0,0,,Loop|Use,159,159,255
+2221001,创世之破,222.img,,charge,dash,0,0,0,18,1080,0,0,0,0,10,600,0,0,,Loop|Use,159,159,255
+2321001,创世之破,232.img,,charge,dash,0,0,0,18,1080,0,0,0,0,10,600,0,0,,Loop|Use,159,159,255
+3121004,暴风箭雨,312.img,archer,channel,shoot1,960,14,980,6,420,0,0,4,280,0,0,10,300,,Use|Hit,127,276,255
+3221001,穿透箭,322.img,marksman,charge,dash,1200,20,1200,8,480,0,0,0,0,5,500,5,500,300,Use|Loop|Hit,184,232,255
+4211001,转化术,421.img,,fixed,alert3,,15,1500,0,0,0,0,0,0,6,1500,0,0,,Use,,,
+5101004,贯骨击,510.img,,charge,dash,0,0,0,8,960,0,0,0,0,6,720,0,0,,Use|Hit|Loop,95,79,17
+5201002,投弹攻击,520.img,captain,charge,dash,0,0,0,1,120,0,0,0,0,0,0,8,240,,Use2|Hit,1,1,17
+5221004,金属风暴,522.img,,channel,rapidfire,540,9,540,8,480,2,120,9,540,0,0,0,0,,Use|Hit,121,54,255
+13111002,暴风箭雨,1311.img,,channel,shoot1,960,14,980,6,420,0,0,4,280,0,0,10,300,,Use|Hit,127,276,255
+14111006,毒炸弹,1411.img,,charge,dash,0,0,0,1,120,0,0,0,0,0,0,8,240,,Use,1,1,17
+15101003,贯骨击,1510.img,,charge,dash,0,0,0,16,1440,0,0,0,0,6,720,0,0,,Use|Hit|Loop,119,116,51

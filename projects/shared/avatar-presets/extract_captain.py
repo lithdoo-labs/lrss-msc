@@ -51,6 +51,7 @@ def extract(out):
     parts = load(PRESETS / "captain.json")
     hashes, images, skills = {}, {}, {}
     with ExitStack() as stack:
+        source.export_key_down_bar(stack, out, hashes, "KeyDownBar")
         books = fixed_source(stack, "Skill", hashes)
         labels = fixed_source(stack, "String", hashes)["Skill.img"].parse()
         sounds = fixed_source(stack, "Sound", hashes)["Skill.img"].parse()

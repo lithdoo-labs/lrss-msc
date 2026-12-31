@@ -114,7 +114,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
   if (shadowPartner !== undefined) {
     requireContract(record(shadowPartner) && shadowPartner.id === '4111002' && forms.normal.bindings.north === shadowPartner.id &&
       !definitions.has(shadowPartner.id) && shadowPartner.action === 'alert' && actionsByForm.normal.includes('alert') &&
-      shadowPartner.rank === 30 && shadowPartner.durationMs === 180000 && shadowPartner.level?.x === 80 &&
+      shadowPartner.rank === 30 && shadowPartner.level?.x === 80 &&
       shadowPartner.level.y === 50 && shadowPartner.body?.durationMs === 1500, 'INVALID_SHADOW_PARTNER');
   }
   const commands = new Map(), used = new Set();
@@ -191,7 +191,7 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
         } else if (darkSight && darkSight.id === skillId) {
           row.set(button, Object.freeze({kind:'darkSight', skillId, ...(reveal && {revealAttack:reveal.definition})}));
         } else if (shadowPartner && shadowPartner.id === skillId) {
-          row.set(button, Object.freeze({kind:'shadowPartner', skillId}));
+          row.set(button, Object.freeze({kind:'shadowPartner', skillId, repeatable:false}));
         } else if (entries.has(skillId)) {
           requireContract(name === 'normal', 'INVALID_SKILL_FORM');
           row.set(button, Object.freeze({kind: 'enter', skillId, target: entries.get(skillId)}));

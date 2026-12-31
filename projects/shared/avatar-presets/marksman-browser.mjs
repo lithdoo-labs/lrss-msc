@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {chargeBar} from './charge-browser.mjs';
 import {resolve} from 'node:path';
 
 // Read the actual CSS rectangle. Both products reuse one 75 x 81 bitmap
@@ -40,7 +41,8 @@ export async function checkMarksmanButtons(page,pad,pose,output) {
       e.dataset.renderState==='ready' && e._data?.clip?.frames[0].resource.key.startsWith('skill/'+prefix+'/')
     ).length===count,{prefix,count},{timeout:6000});
   const bird = page.locator('.marksman .bird');
-  const meter = page.locator('.marksman .capacity');
+  const meter = phase=>chargeBar(page,'KeyDownBar',phase);
+  assert.equal(await page.locator('.marksman .capacity').count(),0);
   const cast = async (button,action,clip)=>{
     await Promise.all([pose(action),effects(clip),pad(button)]);
     await pose('stand2');
@@ -54,16 +56,16 @@ export async function checkMarksmanButtons(page,pad,pose,output) {
   await bird.waitFor({state:'visible',timeout:4000});
   await page.keyboard.down('x');
   try {
-    await Promise.all([pose('dash'),effects('3221001/prepare')]);
+    await Promise.all([pose('alert'),effects('3221001/prepare'),meter()]);
     await effects('3221001/keydown');
-    await meter.filter({hasText:'穿透 6 / 6'}).waitFor({timeout:5000});
+    await meter('full');
     await effects('3221001/ball',0);
     await page.screenshot({path:resolve(output,'marksman-charge.png')});
   } finally {
     await page.keyboard.up('x');
   }
   await Promise.all([pose('shoot2'),effects('3221001/ball')]);
-  await meter.waitFor({state:'hidden',timeout:3000});
+  await meter('hidden');
   await pose('stand2');
   await effects('3221001/ball',0);
   await effects('3221001/keydown',0);
@@ -75,12 +77,12 @@ export async function checkMarksmanButtons(page,pad,pose,output) {
   // Loss of control while held cancels X. The later keyup must not shoot.
   await page.keyboard.down('x');
   try {
-    await pose('dash');
+    await pose('alert');
     await page.evaluate(()=>window.dispatchEvent(new Event('gamepaddisconnected')));
     await pose('stand2');
   } finally {
     await page.keyboard.up('x');
   }
-  await meter.waitFor({state:'hidden',timeout:3000});
+  await meter('hidden');
   await effects('3221001/ball',0);
 }

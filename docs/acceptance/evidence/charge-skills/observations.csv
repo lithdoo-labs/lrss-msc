@@ -1,0 +1,13 @@
+product,loadout,key,releaseMarkerMs,holdBodyFrames,holdClipFirstMs,directionAfterLeft,dxAfterLeftPx,releaseBodyFrames,newClipsAfterReleaseMs
+world-travel,marksman,X,2527,stand2.0|dash.0,3221001/prepare@15|3221001/keydown@1206,right,0.00,dash.0|shoot2.0|shoot2.1|shoot2.2|shoot2.3|shoot2.4|stand2.0,3221001/effect@7|3221001/ball@299
+world-travel,captain,V,2545,stand1.1|dash.0,5201002/keydown@12,left,-36.88,dash.0|stand1.0|stand1.1,5201002/ball@16|5201002/special@695
+world-travel,captain-ship,V,2531,stand.0|dash.0,5201002/keydown@13,left,-31.66,dash.0|stand.0|stand.1|stand.2|stand.3|stand.4,5201002/ball@21|5201002/special@698
+world-travel,paladin,X,2548,stand1.0|dash.0,,left,0.00,dash.0|stand1.0|stand1.1|stand1.2,
+world-travel,archer,X,2527,stand1.1|shoot1.0|shoot1.1|shoot1.2,3121004/prepare@10|3121004/keydown@23|3121004/ball@120,right,0.00,shoot1.2|stand1.0|stand1.1|stand1.2,3121004/keydownend@14
+world-travel,fire-poison,Q,2216,stand1.1|alert5.0|alert5.1|alert5.2|magic3.0|magic3.1|magic3.2|stand1.0,2111002/prepare@10|2111002/effect@903|2111002/special@1062,,,alert5.1|alert5.2|magic3.0|magic3.1|magic3.2,
+boss-battle,marksman,X,2551,stand2.0|dash.0,3221001/prepare@13|3221001/keydown@1194,right,0.00,dash.0|shoot2.0|shoot2.1|shoot2.2|shoot2.3|shoot2.4|stand2.0,3221001/effect@7|3221001/ball@280
+boss-battle,captain,V,2533,stand1.0|dash.0,5201002/keydown@14,left,-34.38,dash.0|stand1.0|stand1.1,5201002/ball@14|5201002/special@690
+boss-battle,captain-ship,V,2537,stand.0|dash.0,5201002/keydown@12,left,-34.35,dash.0|jump.0|stand.0|stand.1|stand.2|stand.3|stand.4,5201002/ball@14|5201002/special@696
+boss-battle,paladin,X,2538,stand1.1|dash.0,,left,0.00,dash.0|stand1.0|stand1.1|stand1.2,
+boss-battle,archer,X,2546,stand1.0|shoot1.0|shoot1.1|shoot1.2,3121004/keydown@13|3121004/prepare@13|3121004/ball@111,right,0.00,shoot1.2|stand1.0|stand1.1|stand1.2,3121004/keydownend@7
+boss-battle,fire-poison,Q,2214,stand1.1|alert5.0|alert5.1|alert5.2|magic3.0|magic3.1|magic3.2|stand1.0,2111002/prepare@22|2111002/effect@899|2111002/special@1060,,,alert5.1|alert5.2|magic3.0|magic3.1|magic3.2,

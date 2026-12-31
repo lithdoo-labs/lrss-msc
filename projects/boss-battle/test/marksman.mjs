@@ -110,12 +110,13 @@ export function registerMarksmanTests({content,records,field,viewport,signal}) {
     const visible = prefix=>host.state.root.children.filter(n=>n.tag==='ms-effect' && n.attrs.visible==='true' &&
       n.data.clip.frames[0].resource.key.startsWith('skill/'+prefix+'/')).length;
     const started = publish(key);
-    assert.equal(started.action,'dash');
+    assert.equal(started.action,'alert');
     assert.equal(visible(pierce+'/prepare'),1);
     for(let i=0;i<14;i++) publish(holding);
     assert.equal(host.state.skills.activeCast.chargeMs,2000);
     assert.equal(visible(pierce+'/prepare'),0);
     assert.equal(visible(pierce+'/keydown'),1);
+    assert.ok(publish({eastPending:true,ticks:2}).skills.activeCast);
     const loops = sounds.filter(s=>s.data.clip==='loop'+pierce);
     assert.equal(loops.length,4);
     const prior = host.state;

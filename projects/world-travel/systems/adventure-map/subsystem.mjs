@@ -6,6 +6,7 @@ import {projectDrops, dropVolume} from '../../../../src/presentation/projection/
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
 import {chargeFrames,phoenixTiles,PHOENIX,PIERCE} from '../../../../src/simulation/skills/crossbow.mjs';
 import {bowSupported} from '../../../../src/simulation/skills/bow.mjs';
+import {mobileCast} from '../../../../src/simulation/skills/held-skill.mjs';
 import {cancelCharge} from './avatar/avatar-body-action.mjs';
 import {summonTrack, projectileTrack, grenadeTracks} from './presentation/combat/attack-feedback-projection.mjs';
 import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
@@ -262,12 +263,12 @@ export default defineSubsystem(scope => {
     let initialized = false;
 
     function updateSkillStatus() {
-      const {combo,enchant,magnet,partner,pickpocketMs}=presentation;
-      if (skillPlan.hero) return menu?.status(skillPlan.hero,presentation.stanceMs,combo,null,null,presentation.finalAttack);
+      const {combo,enchant,partner,pickpocketMs}=presentation;
+      if (skillPlan.hero) return menu?.status(skillPlan.hero,presentation.stanceMs,combo,null,presentation.finalAttack);
       menu?.status(skillPlan.enchant ?? skillPlan.combo ?? skillPlan.shadowPartner ?? skillPlan.pickpocket,
-        partner?.remainingMs ?? pickpocketMs,
-        combo ?? {phoenix:presentation.summon?.id===PHOENIX,chargeMs:presentation.activeCast?.chargeMs},
-        enchant,magnet);
+        pickpocketMs,
+        combo ?? {partner:partner?.active,phoenix:presentation.summon?.id===PHOENIX},
+        enchant);
     }
 
     function cancelHeldMagnet() {
@@ -281,10 +282,14 @@ export default defineSubsystem(scope => {
       if (cancelCharge(presentation)) syncCharge();
     }
 
-    function resetInput() {
-      if (presentation) presentation.grenadeAt = undefined;
+    function interruptCharge() {
       cancelHeldMagnet();
       cancelPierce();
+    }
+
+    function resetInput() {
+      if (presentation) presentation.grenadeAt = undefined;
+      interruptCharge();
       heldButtons = [];
       repeatButton = repeatBody = null;
       movementIntent = movementIntentFromHeld([]);
@@ -309,7 +314,7 @@ export default defineSubsystem(scope => {
         menu = mountTravelSettings(scope, session.frame, lrss, {
           mapId: () => activePlan.mapId,
           loadoutFor: id => loadouts[id], install: role => installLoadout(role),
-          signal, requestMenu, cancelCharge:cancelPierce,
+          signal, requestMenu, cancelCharge:interruptCharge,
         });
         await menu.restore();
         if (signal.aborted) return cancelled();
@@ -654,10 +659,10 @@ export default defineSubsystem(scope => {
         repeatButton = repeatBody = null;
       }
 
-      const stepAvatarMovement=(state,intent,jumpPressed,activeMotionScale,sealed=!sceneGate.ready)=>lrss.stepMovement(
+      const stepAvatarMovement=(state,intent,jumpPressed,activeMotionScale,sealed=!sceneGate.ready,blockClimb=presentation.activeBody.morphId==='1932000')=>lrss.stepMovement(
         state,intent,footholdCollisionPlan,ropeCollisionPlan,movementConfig,activePlan.mapEnvironment,
         {jumpPressed:jumpPressed&&!intent.down,jumpHeld:intent.jump===true,dropPressed:jumpPressed&&intent.down===true,
-          flashJump:skillPlan?.flashJump,sealed,
+          flashJump:skillPlan?.flashJump,sealed,blockClimb,
           ...(activeMotionScale===undefined?{}:{activeMotionScale}),portalEntries:portalIndex?.entries,fieldLimit:activePlan.mapEnvironment?.fieldLimit??0});
 
       const locomotionBodyAction=()=>displayedBodyAction({kind:presentation.activeBody.kind,
@@ -800,7 +805,7 @@ export default defineSubsystem(scope => {
         let poseAction = avatarAction;
         for (let index = 0; index < count; index += 1) {
           if (!sceneGate.ready || !bowSupported(lrss.movement) || fieldState.portalTravel?.phase==='preparing') cancelCharge(presentation);
-          const sequenceActive = presentation.activeCast != null;
+          const sequenceActive = presentation.activeCast != null && !mobileCast(presentation);
           if (sequenceActive) jumpLatch = false;
           const jumpPressed = sequenceActive ? false : jumpLatch;
           if (jumpPressed) jumpLatch = false;
@@ -809,11 +814,12 @@ export default defineSubsystem(scope => {
           const previousMobs = contactMobPositions(lrss.maps?.active.runtime);
           const previousBodyKey = presentation.activeBody.key;
           lrss.movement=stepAvatarMovement(lrss.movement,intent,jumpPressed);
+          if (mobileCast(presentation)) presentation.activeCast.facing=lrss.movement.facing;
           collectMovementSound(cues,lrss.movement);
           fieldState = applyMovementToFieldState(fieldState, lrss.movement);
           lrss.maps?.tick();
           let locomotionName = locomotionBodyAction();
-          if (presentation.activeCast == null && locomotionName !== poseAction) {
+          if (!sequenceActive && locomotionName !== poseAction) {
             presentation.locomotionElapsedMs = 0;
             poseAction = locomotionName;
           }
@@ -844,7 +850,7 @@ export default defineSubsystem(scope => {
           showStance(presentation,lrss.movement,cues,contact.outcome);
           fieldState=applyMovementToFieldState(fieldState,lrss.movement);
           const afterContactAction=locomotionBodyAction();
-          if(presentation.activeCast==null && afterContactAction!==locomotionName) presentation.locomotionElapsedMs=0;
+          if(!sequenceActive && afterContactAction!==locomotionName) presentation.locomotionElapsedMs=0;
           locomotionName=afterContactAction;
           lrss.withAvatarWrites({...avatarExecutionWrites(presentation,skillPlan),
             bodyChanged:avatarSkillWrites(skillAdmissionHost).bodyChanged},writes=>{
@@ -852,7 +858,7 @@ export default defineSubsystem(scope => {
           writes.write('morph',fieldState);
           if (presentation.activeBody.key!==previousBodyKey) writes.write('bodyChanged');
           });
-          if (!presentation.activeCast?.body) poseAction = locomotionName;
+          if (!sequenceActive || !presentation.activeCast?.body) poseAction = locomotionName;
           drops = advanceDrops(drops,fieldState.player,pickupPressed,cues);
           pickupPressed = false;
           if (tryAutomaticPortalTravel()) {
@@ -1034,15 +1040,12 @@ export default defineSubsystem(scope => {
         return true;
       };
 
-      const onWallClock = (releasingMagnet=false) => {
+      const onWallClock = () => {
         if (!session.running || closed || fatalCode !== null) return;
         const now = performance.now();
         const elapsed = wallClockLast === null ? WALL_CLOCK_POLL_MS : Math.max(0, now - wallClockLast);
         wallClockLast = now;
         applySafely(() => {
-          // A focus reset drops the held state without emitting an Up. A normal release
-          // publishes the new held state first, then explicitly settles the hold here.
-          if (!heldButtons.includes('east') && !releasingMagnet) cancelHeldMagnet();
           if (transition.running) drainSimulation(elapsed);
           else { simAccumulatorMs = 0; jumpLatch = false; }
           lrss.maps?.cleanup(now);
@@ -1100,7 +1103,7 @@ export default defineSubsystem(scope => {
             throw error;
           }
         },
-        cancelCharge:cancelPierce,
+        cancelCharge:interruptCharge,
         skillAccepted(skillId, serial) {
           if (sound) emitSounds(domain, [sound.cue('skill', 'player', skillId, serial)]);
         },
@@ -1189,8 +1192,9 @@ export default defineSubsystem(scope => {
         wallClockHandle = globalThis.setInterval(onWallClock, WALL_CLOCK_POLL_MS);
         const acceptsInput = () => session.running && session.frame === frame;
         let switching = false;
-        const input = createSessionInput(resume, down => {
+        const input = createSessionInput(resume, (down,expired) => {
           grenade.snapshot(presentation,down,sceneEpoch);
+          if (expired?.has('east')) interruptCharge();
           // A single pad poll may publish both a toggle and a shoulder edge.
           switching = skillPlan?.summonBindings && down.includes('north') && !heldButtons.includes('north');
           heldButtons = down;

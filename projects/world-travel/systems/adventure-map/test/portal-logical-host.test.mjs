@@ -27,15 +27,30 @@ const original=runInNewContext(evaluation+'\n({evaluatePortalOnUpEdge,evaluatePo
   ...reference,mapEnvironmentIsSwim,
 });
 
+// The pinned renderer resized tiled backgrounds only. Supply the live viewport
+// to its untiled layers too, then let its own camera math project both views.
+function expectedArrivalProjection(projection,viewport) {
+  const {root}=projection;
+  const children=root.children.map(node=>{
+    const layout=node.data?.layout;
+    if(node.tag!=='ms-map-back'||!layout||layout.pinToViewportX||layout.pinToViewportY) return node;
+    return {...node,data:{...node.data,layout:{...layout,viewportWidth:viewport.width,viewportHeight:viewport.height}}};
+  });
+  const camera={cameraX:Number(root.attrs['camera-x']),cameraY:Number(root.attrs['camera-y'])};
+  const patches=reference.projectBackCameraUpdates(children,camera);
+  return {...projection,root:{...root,children:reference.applyProjectionPatches(children,patches)}};
+}
+
 // Keep the pinned renderer as the oracle for local depth and the complete scene.
-function expectedLocalArrival(commit) {
+function expectedLocalArrival(commit,viewport) {
   const movementState=commit.movementState.medium==='water'
     ? {...commit.movementState,layer:7,platform:0} : commit.movementState;
   const player={...commit.fieldState.player,controllerFlag:1,layer:movementState.layer,zM:movementState.platform};
   const fieldState={...commit.fieldState,player};
   const expected={...commit,movementState,fieldState};
   if(commit.crossMap){
-    const root=reference.applySceneEpochToRenderRoot(commit.projection.root,commit.sceneEpoch);
+    expected.projection=expectedArrivalProjection(commit.projection,viewport);
+    const root=reference.applySceneEpochToRenderRoot(expected.projection.root,commit.sceneEpoch);
     const initial=reference.projectInitialMovementRoot(root,fieldState,commit.camera);
     // The pinned client deferred these offsets until the camera moved.
     expected.renderRoot={...initial,children:reference.applyProjectionPatches(initial.children,[
@@ -58,7 +73,7 @@ test('logical Portal planning matches pinned behavior with corrected local depth
         movementState:{facing},sourcePortal:targetPortal,targetPortal,viewport,travelToken:7,nextSceneEpoch:9};
       const nextInput={...input,activePlan:current,sourcePlan:current,targetPlan:current};
       const same=expectedLocalArrival(reference.planSameMapPortalCommit(input));
-      const cross=expectedLocalArrival(reference.planCrossMapPortalCommit(input));
+      const cross=expectedLocalArrival(reference.planCrossMapPortalCommit(input),viewport);
       assert.deepEqual(plain(planSameMapPortalCommit(nextInput)),plain(same),raw.mapId+' same');
       assert.deepEqual(plain(planCrossMapPortalCommit(nextInput)),plain(cross),raw.mapId+' cross');
       const noRender={...current};Object.defineProperty(noRender,'root',{get(){throw Error('logical arrival read Render root');}});

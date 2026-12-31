@@ -9,6 +9,34 @@ const grenade = {id:GRENADE,action:'dash',body:{durationMs:300},area:{lt:[-50,-5
 const field = {skillSet:{definitions:{[GRENADE]:grenade},tracks:[{id:BATTLESHIP,endMs:990},{id:'special'+GRENADE,endMs:1020}]},
   footholdCollisionPlan:{segments:[{id:1,x1:-800,y1:100,x2:800,y2:100}]}};
 const player = {worldX:0,worldY:100,grounded:true,facing:'right',simulationTimeMs:0};
+test('East can wait through tick drains for its matching Up, but not another snapshot or pause',()=>{
+  const input = createMapInput();
+  const skills = {activeCast:{chargeMs:40}};
+  const start = () => {
+    input.state(['east'],true);
+    input.press({button:'east',action:'down'},true,'3221001');
+    input.consume(skills);
+    input.state([],true);
+    for (let i=0;i<4;i++) input.consume(skills);
+    assert.equal(input.eastPending,true);
+    assert.equal(input.eastReleased,false);
+  };
+  start();
+  input.press({button:'east',action:'up'},true,'3221001');
+  assert.equal(input.eastPending,false);
+  assert.equal(input.eastReleased,true);
+  input.consume({});
+  start();
+  input.state(['right'],true);
+  assert.equal(input.eastPending,false);
+  assert.equal(input.eastCancelled,true);
+  input.consume({});
+  assert.equal(input.eastCancelled,false);
+  start();
+  input.pause();
+  assert.equal(input.eastPending,false);
+});
+
 const arm = {kind:'enter',skillId:BATTLESHIP,target:'armed'};
 const disarm = {kind:'cancel',skillId:BATTLESHIP};
 const charge = {kind:'attack',skillId:GRENADE,definition:grenade};

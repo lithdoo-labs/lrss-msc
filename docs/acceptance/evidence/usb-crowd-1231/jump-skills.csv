@@ -1,0 +1,81 @@
+﻿职业,技能 ID,技能,基础证据样本,跳攻轮中有发动证据的样本,起手音效事件所在窗口,确认上升段有起手音效的窗口
+龙骑士,1311001,枪连击,cloud-dragon-knight,jump-dragon-knight,jump-dragon-knight 9384.3–12124.8 ms / jump-dragon-knight 19130.1–23240 ms,jump-dragon-knight 9384.3–12124.8 ms
+龙骑士,1311003,无双枪,cloud-dragon-knight,jump-dragon-knight,jump-dragon-knight 6506.8–9384.3 ms,
+龙骑士,1311006,龙咆哮,cloud-dragon-knight,jump-dragon-knight,jump-dragon-knight 2345–6506.8 ms / jump-dragon-knight 15110.9–19130.1 ms,
+龙骑士,1321003,突进,cloud-dragon-knight,jump-dragon-knight,jump-dragon-knight 12124.8–15110.9 ms,
+神射手,3111004,箭雨,cloud-archer,jump-archer / more-archer,jump-archer 2334.5–6825.5 ms / more-archer 2459.9–6142.4 ms / more-archer 18866.5–23122.8 ms,
+神射手,3111006,箭扫射,cloud-archer,jump-archer / more-archer,jump-archer 6825.5–9697.3 ms / jump-archer 19934.4–23432.4 ms / more-archer 18866.5–23122.8 ms,
+神射手,3121003,飞龙冲击波,cloud-archer,jump-archer,jump-archer 9697.3–12361.2 ms,
+神射手,3121004,暴风箭雨,cloud-archer,jump-archer / more-archer,jump-archer 16490–19934.4 ms / more-archer 6142.4–13158 ms / more-archer 13158–18866.5 ms / more-archer 23122.8–27976 ms,
+冰雷巫师,2121005,冰破魔兽,ice-check,jump-ice-lightning,jump-ice-lightning 2338.6–4859.4 ms,
+冰雷巫师,2201002,快速移动,ice-check,jump-ice-lightning,jump-ice-lightning 11761–14153.6 ms,
+冰雷巫师,2211002,冰咆哮,cloud-ice-lightning,jump-ice-lightning,jump-ice-lightning 4859.4–8180.1 ms / jump-ice-lightning 14153.6–17399.5 ms / jump-ice-lightning 17399.5–21454.9 ms,
+冰雷巫师,2211003,落雷枪,cloud-ice-lightning,jump-ice-lightning,jump-ice-lightning 8180.1–11761 ms,
+火毒巫师,2101002,快速移动,cloud-fire-poison,jump-fire-poison,jump-fire-poison 12244.4–14800.9 ms,
+火毒巫师,2111002,末日烈焰,cloud-fire-poison,jump-fire-poison,jump-fire-poison 5268.9–8904.9 ms / jump-fire-poison 14800.9–17834 ms,
+火毒巫师,2111003,致命毒雾,cloud-fire-poison,jump-fire-poison,jump-fire-poison 2334–5268.9 ms / jump-fire-poison 17834–21820.6 ms,
+火毒巫师,2111006,火毒合击,cloud-fire-poison,jump-fire-poison,jump-fire-poison 8904.9–12244.4 ms / jump-fire-poison 17834–21820.6 ms,
+炎术士,12101003,快速移动,cloud-blaze-wizard,jump-blaze-wizard,jump-blaze-wizard 11890.8–14385.6 ms,
+炎术士,12101006,火柱,cloud-blaze-wizard,jump-blaze-wizard,jump-blaze-wizard 8512.8–11890.8 ms / jump-blaze-wizard 17340.9–21239.1 ms,jump-blaze-wizard 8512.8–11890.8 ms
+炎术士,12111005,火牢术屏障,cloud-blaze-wizard,jump-blaze-wizard,jump-blaze-wizard 2337.2–5169.8 ms,
+炎术士,12111006,火风暴,cloud-blaze-wizard,jump-blaze-wizard,jump-blaze-wizard 5169.8–8512.8 ms / jump-blaze-wizard 14385.6–17340.9 ms / jump-blaze-wizard 17340.9–21239.1 ms,jump-blaze-wizard 5169.8–8512.8 ms / jump-blaze-wizard 14385.6–17340.9 ms
+箭神,3211003,寒冰箭,cloud-marksman,jump-marksman / more-marksman,jump-marksman 7125.2–10429.6 ms / jump-marksman 16280–20619.9 ms / more-marksman 19312.1–23656 ms,
+箭神,3211004,升龙弩,cloud-marksman,jump-marksman / more-marksman,jump-marksman 2390.8–7125.2 ms / jump-marksman 20619.9–24892.3 ms / more-marksman 2446.8–6915.7 ms / more-marksman 10713.7–15416 ms / more-marksman 19312.1–23656 ms,
+箭神,3221001,穿透箭,cloud-marksman,more-marksman,,
+箭神,3221005,冰凤凰,cloud-marksman,jump-marksman,jump-marksman 10429.6–12994.6 ms,
+主教,2301001,快速移动,cloud-bishop,jump-bishop,jump-bishop 18492.8–21284.6 ms,
+主教,2301002,群体治愈,cloud-bishop,jump-bishop,jump-bishop 5547.9–9245.1 ms,jump-bishop 5547.9–9245.1 ms
+主教,2301005,圣箭术,cloud-bishop,jump-bishop,jump-bishop 2330.4–5547.9 ms,
+主教,2311004,圣光,cloud-bishop,jump-bishop,jump-bishop 12041.6–15027.4 ms / jump-bishop 21284.6–24721.4 ms,
+主教,2321003,强化圣龙,cloud-bishop,jump-bishop,jump-bishop 9245.1–12041.6 ms,
+主教,2321007,光芒飞箭,cloud-bishop,jump-bishop,jump-bishop 15027.4–18492.8 ms,
+船长,5201002,投弹攻击,cloud-captain,jump-captain,jump-captain 8176.3–11467.3 ms / jump-captain 20337.3–23481.3 ms,
+船长,5201004,迷惑射击,cloud-captain,jump-captain,jump-captain 2332.8–5135.3 ms,jump-captain 2332.8–5135.3 ms
+船长,5210000,三连射杀,cloud-captain,jump-captain,jump-captain 5135.3–8176.3 ms,jump-captain 5135.3–8176.3 ms
+船长,5221006,武装,cloud-captain,jump-captain,jump-captain 11467.3–14075.3 ms,
+船长,5221007,急速射,cloud-captain,jump-captain,jump-captain 14075.3–17193.8 ms / jump-captain 23481.3–27140.8 ms,
+船长,5221008,重量炮击,cloud-captain,jump-captain,jump-captain 17193.8–20337.3 ms / jump-captain 23481.3–27140.8 ms,
+拳手,5001001,百裂拳,cloud-brawler,jump-brawler,jump-brawler 5184.1–8085.5 ms,jump-brawler 5184.1–8085.5 ms
+拳手,5001002,半月踢,cloud-brawler,jump-brawler,jump-brawler 2342.5–5184.1 ms,jump-brawler 2342.5–5184.1 ms
+拳手,5111005,超人变形,cloud-brawler,jump-brawler / more-brawler,jump-brawler 8085.5–9796.1 ms / more-brawler 13.4–1822.1 ms,jump-brawler 8085.5–9796.1 ms / more-brawler 13.4–1822.1 ms
+拳手,5111006,碎石乱击,cloud-brawler,jump-brawler / more-brawler,jump-brawler 13550.1–16930.9 ms / more-brawler 15042–18622.7 ms,
+拳手,5121003,超级变身,cloud-brawler,jump-brawler / more-brawler,jump-brawler 18561.4–20147.9 ms / more-brawler 20331.4–22082.1 ms,jump-brawler 18561.4–20147.9 ms / more-brawler 20331.4–22082.1 ms
+拳手,5121004,金手指,cloud-brawler,jump-brawler / more-brawler,jump-brawler 23811.9–28018.9 ms / more-brawler 26008.3–30336.5 ms,
+拳手,5121005,索命,cloud-brawler,jump-brawler / more-brawler,jump-brawler 20147.9–23811.9 ms / more-brawler 22082.1–26008.3 ms,
+拳手,5121007,光速拳,fists,more-brawler,more-brawler 7167.5–10844 ms,
+隐士,4001003,隐身术,cloud-night-lord,jump-night-lord,jump-night-lord 10616.6–12073 ms,jump-night-lord 10616.6–12073 ms
+隐士,4111002,影分身,cloud-night-lord,jump-night-lord,jump-night-lord 2317.2–3948.1 ms,jump-night-lord 2317.2–3948.1 ms
+隐士,4111005,多重飞镖,cloud-night-lord,jump-night-lord,jump-night-lord 3948.1–7204.4 ms / jump-night-lord 15411.8–18544.8 ms / jump-night-lord 18544.8–22318.9 ms,jump-night-lord 15411.8–18544.8 ms
+隐士,4111006,二段跳,cloud-night-lord,jump-night-lord,jump-night-lord 13319.1–15411.8 ms,jump-night-lord 13319.1–15411.8 ms
+隐士,4121007,三连环光击破,cloud-night-lord,jump-night-lord,jump-night-lord 7204.4–10616.6 ms / jump-night-lord 13319.1–15411.8 ms / jump-night-lord 18544.8–22318.9 ms,jump-night-lord 18544.8–22318.9 ms
+侠盗,4001003,隐身术,cloud-chief-bandit,jump-chief-bandit,jump-chief-bandit 12836.7–14489.5 ms,jump-chief-bandit 12836.7–14489.5 ms
+侠盗,4111006,二段跳,cloud-chief-bandit,jump-chief-bandit,jump-chief-bandit 16629.6–19178.4 ms,jump-chief-bandit 16629.6–19178.4 ms
+侠盗,4201005,回旋斩,cloud-chief-bandit,jump-chief-bandit,jump-chief-bandit 4045.9–7461.3 ms / jump-chief-bandit 16629.6–19178.4 ms / jump-chief-bandit 19178.4–23507.4 ms,
+侠盗,4211002,落叶斩,cloud-chief-bandit,jump-chief-bandit,jump-chief-bandit 7461.3–10871.8 ms,
+侠盗,4211003,敛财术,cloud-chief-bandit,jump-chief-bandit,jump-chief-bandit 2342–4045.9 ms,jump-chief-bandit 2342–4045.9 ms
+侠盗,4211006,金钱炸弹,bandit-check,jump-chief-bandit,jump-chief-bandit 10871.8–12836.7 ms,jump-chief-bandit 10871.8–12836.7 ms
+侠盗,4221001,暗杀,bandit-check,jump-chief-bandit,jump-chief-bandit 14489.5–16629.6 ms,
+魂骑士,1111008,虎咆哮,cloud-dawn-warrior,jump-dawn-warrior,jump-dawn-warrior 22213.1–25305.7 ms,jump-dawn-warrior 22213.1–25305.7 ms
+魂骑士,11001002,强力攻击,cloud-dawn-warrior,more-dawn-warrior,more-dawn-warrior 2335.1–5967.3 ms,more-dawn-warrior 2335.1–5967.3 ms
+魂骑士,11001003,群体攻击,cloud-dawn-warrior,jump-dawn-warrior,jump-dawn-warrior 2332.6–5562.6 ms,jump-dawn-warrior 2332.6–5562.6 ms
+魂骑士,11101004,灵魂之刃,cloud-dawn-warrior,jump-dawn-warrior / more-dawn-warrior,jump-dawn-warrior 7158.5–11277.8 ms / jump-dawn-warrior 16985.3–20461.1 ms / more-dawn-warrior 7553.2–15280.2 ms / more-dawn-warrior 19113.4–22883 ms,jump-dawn-warrior 7158.5–11277.8 ms
+魂骑士,11111001,斗气集中,cloud-dawn-warrior,jump-dawn-warrior / more-dawn-warrior,jump-dawn-warrior 5562.6–7158.5 ms / more-dawn-warrior 5967.3–7553.2 ms,jump-dawn-warrior 5562.6–7158.5 ms / more-dawn-warrior 5967.3–7553.2 ms
+魂骑士,11111002,恐慌,cloud-dawn-warrior,jump-dawn-warrior / more-dawn-warrior,jump-dawn-warrior 20461.1–22213.1 ms / more-dawn-warrior 22883–24671.7 ms,more-dawn-warrior 22883–24671.7 ms
+魂骑士,11111004,轻舞飞扬,cloud-dawn-warrior,jump-dawn-warrior / more-dawn-warrior,jump-dawn-warrior 11277.8–14010.3 ms / more-dawn-warrior 15280.2–19113.4 ms,jump-dawn-warrior 11277.8–14010.3 ms / more-dawn-warrior 15280.2–19113.4 ms
+魂骑士,11111006,灵魂突刺,cloud-dawn-warrior,jump-dawn-warrior / more-dawn-warrior,jump-dawn-warrior 14010.3–16985.3 ms / more-dawn-warrior 15280.2–19113.4 ms,
+英雄,1001004,强力攻击,cloud-hero,jump-hero,jump-hero 6979.1–9969.9 ms,jump-hero 6979.1–9969.9 ms
+英雄,1001005,群体攻击,cloud-hero,jump-hero,jump-hero 4195.9–6979.1 ms,
+英雄,1100003,终极斧,cloud-hero,jump-hero,jump-hero 2318.8–4195.9 ms,jump-hero 2318.8–4195.9 ms
+英雄,1111002,斗气集中,cloud-hero,jump-hero,jump-hero 9969.9–11665.4 ms,jump-hero 9969.9–11665.4 ms
+英雄,1111004,狂乱之斧,cloud-hero,jump-hero,jump-hero 14804.9–17923.5 ms / jump-hero 22617.6–25928.9 ms,jump-hero 14804.9–17923.5 ms
+英雄,1111006,气绝斧,cloud-hero,jump-hero,jump-hero 11665.4–14804.9 ms / jump-hero 17923.5–20914.5 ms / jump-hero 22617.6–25928.9 ms,jump-hero 11665.4–14804.9 ms / jump-hero 17923.5–20914.5 ms / jump-hero 22617.6–25928.9 ms
+英雄,1121002,稳如泰山,cloud-hero,jump-hero,jump-hero 20914.5–22617.6 ms,jump-hero 20914.5–22617.6 ms
+圣骑士,1001004,强力攻击,cloud-paladin,jump-paladin,jump-paladin 5003.7–7834.5 ms,jump-paladin 5003.7–7834.5 ms
+圣骑士,1001005,群体攻击,cloud-paladin,jump-paladin,jump-paladin 2352.4–5003.7 ms,jump-paladin 2352.4–5003.7 ms
+圣骑士,1211002,属性攻击,cloud-paladin,jump-paladin,jump-paladin 9460.8–12569.4 ms / jump-paladin 23749.5–27682.3 ms,jump-paladin 23749.5–27682.3 ms
+圣骑士,1211004,烈焰钝器,cloud-paladin,jump-paladin,jump-paladin 7834.5–9460.8 ms,
+圣骑士,1211006,寒冰钝器,cloud-paladin,jump-paladin,jump-paladin 18722.1–20420.7 ms,jump-paladin 18722.1–20420.7 ms
+圣骑士,1211008,雷电之击：钝器,cloud-paladin,jump-paladin,jump-paladin 20420.7–22084.6 ms,jump-paladin 20420.7–22084.6 ms
+圣骑士,1221001,磁石,cloud-paladin,jump-paladin,jump-paladin 15567.7–18722.1 ms,
+圣骑士,1221004,圣灵之锤,cloud-paladin,jump-paladin,jump-paladin 22084.6–23749.5 ms,jump-paladin 22084.6–23749.5 ms
+圣骑士,1221009,连环环破,cloud-paladin,jump-paladin,jump-paladin 12569.4–15567.7 ms,jump-paladin 12569.4–15567.7 ms

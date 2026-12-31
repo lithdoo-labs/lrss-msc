@@ -18,7 +18,8 @@ export async function checkNightLordButtons(page, pad, pose, openingPose = 'swin
   await pose('alert');
   const status = page.locator('wt-settings-launcher .buff,bb-settings-launcher .buff');
   await status.waitFor({state:'visible'});
-  assert.match(await status.getAttribute('aria-label'),/影分身/);
+  assert.equal(await status.getAttribute('aria-label'),'影分身');
+  assert.equal(await status.locator('span').textContent(),'影');
   const partner = (opacity, frame) => page.waitForFunction(({opacity,frame})=>{
     const body = document.querySelector('ms-avatar');
     const layers = [...document.querySelectorAll('ms-effect[visible=true]')].filter(e=>
@@ -61,4 +62,20 @@ export async function checkNightLordButtons(page, pad, pose, openingPose = 'swin
     null,{timeout:3000});
   await page.keyboard.up(direction);
   await pose('stand1');
+  const dismissed = async () => {
+    await status.waitFor({state:'hidden',timeout:3000});
+    await page.waitForFunction(() => ![...document.querySelectorAll('ms-effect[visible=true]')].some(e =>
+      e._data?.clip?.frames[0].resource.key.startsWith('skill/4111002/special/')),null,{timeout:3000});
+  };
+  await page.keyboard.press('v',{delay:65});
+  await dismissed();
+  await page.keyboard.down('v');
+  await pose('alert');
+  await pose('stand1');
+  await page.keyboard.down('v'); // Key repeat must not switch the partner off.
+  await page.keyboard.up('v');
+  await partner('255',null);
+  assert.equal(await status.isVisible(),true);
+  await pad(3);
+  await dismissed();
 }

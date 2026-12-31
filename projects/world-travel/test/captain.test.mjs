@@ -44,7 +44,7 @@ test('Travel consumes just one North up across either order of X and V, includin
     const {host,presentation,accepted,input}=controls();
     for (const key of order) assert.ok(input(key));
     assert.equal(presentation.activeBody.morphId,'1932000');
-    assert.equal(presentationPhase(presentation,{plan:skillPlan,locomotion:'swim'}).action,'dash');
+    assert.equal(presentationPhase(presentation,{plan:skillPlan,locomotion:'swim'}).action,'fly');
     assert.equal(input('north','down',true),false);
     assert.equal(presentation.grenadeAt,0);
     assert.deepEqual(accepted,[BATTLESHIP]);

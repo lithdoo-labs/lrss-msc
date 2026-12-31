@@ -9,14 +9,14 @@ export function createMapInput() {
   const presses = [], releases = [];
   let northReleased = false, northPending = false;
   let northCancelled = false, queuedGrenade = false;
-  let charging = false, eastReleased = false;
+  let charging = false, eastReleased = false, eastCancelled = false;
   let active = false;
   let session = createSessionInput(false, updateHeld);
-  function updateHeld(next) {
+  function updateHeld(next,expired) {
     if (active && movementIntentFromHeldForState(next).jump && !movementIntentFromHeldForState(held).jump) jump = true;
     // A state change and its edges use separate channels. Only the snapshot
     // that dropped North can supply its up edge, even across several drains.
-    const lostNorth = held.includes('north') && !next.includes('north');
+    const lostNorth = session.awaitingUp('north');
     if (northPending || (!active && lostNorth)) {
       // The previous snapshot had no matching up. Discard its queued down
       // as well, without consuming a different job's North skill.
@@ -27,6 +27,7 @@ export function createMapInput() {
       }
     }
     northPending = active && lostNorth;
+    if (expired?.has('east')) eastCancelled = true;
     held = next;
   }
   function clear() {
@@ -46,6 +47,8 @@ export function createMapInput() {
     get northCancelled() { return northCancelled; },
     get releases() { return releases; },
     get eastReleased() { return eastReleased; },
+    get eastPending() { return active && session.awaitingUp('east'); },
+    get eastCancelled() { return eastCancelled; },
     get jump() { return jump; },
     get start() { return start; },
     get launcher() { return launcher; },
@@ -56,12 +59,14 @@ export function createMapInput() {
     consume(skills) {
       clear();
       northCancelled = false;
+      eastCancelled = false;
       charging = skills?.activeCast?.chargeMs !== undefined;
     },
     pause() {
       clear();
       held = [];
       northPending = false;
+      eastCancelled = false;
       northCancelled = true;
       session = createSessionInput(true, updateHeld);
     },

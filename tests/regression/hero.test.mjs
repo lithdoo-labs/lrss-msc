@@ -142,10 +142,10 @@ test('HUD separates permanent state, spend preview and independent Stance countd
   assert.equal(events.at(-1).orbs,0);
   show(hero,19000,null);
   assert.deepEqual(events.at(-1),{stance:{icon:hero.stance.icon,seconds:19}});
-  show(hero,18000,null,null,null,true);
+  show(hero,18000,null,null,true);
   assert.equal(events.at(-1).name,'终极斧');
   assert.equal(events.at(-1).stance.seconds,18);
-  show(hero,0,null,null,null,true);
+  show(hero,0,null,null,true);
   assert.equal(events.at(-1).stance,undefined);
   show(null,0,null);
   assert.deepEqual(events.at(-1),{seconds:0,step:0});

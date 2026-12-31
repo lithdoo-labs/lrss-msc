@@ -8,6 +8,8 @@ import {advanceCharge,chargeFrames,chargeLimit,crossbowSpec,ERUPTION,ICE_ARROW,P
   from '../../src/simulation/skills/crossbow.mjs';
 import {enqueueThrow,planThrow,stepThrows} from '../../src/simulation/skills/throwing.mjs';
 import {pickpocketStatus} from '../../src/presentation/settings/pickpocket.mjs';
+import {chargeBarTiming,chargeBarTrack} from '../../src/presentation/projection/charge-bar.mjs';
+import {heldAction,mobileCast} from '../../src/simulation/skills/held-skill.mjs';
 import {visualAttrs} from '../../src/presentation/projection/visual-delta.mjs';
 import {frameZoom} from '../../src/presentation/components/ms-skill-visual/src/effect-zoom.mjs';
 import {effectOpacity} from '../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
@@ -283,14 +285,39 @@ test('World Travel projects distinct rising, ice and charge visuals through the 
   assert.notEqual(project(100),project(1300));
 });
 
-test('HUD publishes only capacity or toggle changes, and resets when switching roles',()=>{
+test('CMS079 KeyDownBar uses the original columns, never mirrors, and goes away on release',()=>{
+  const {clip}=chargeBarTrack({resource:{},width:72,height:816});
+  assert.equal(clip.frames.length,68);
+  assert.equal(clip.sourceFacing,'left');
+  for(const [i,frame] of clip.frames.entries()){
+    assert.deepEqual([frame.sourceX,frame.sourceY,frame.width,frame.height,frame.origin],[0,12*i,72,12,[36,100]]);
+  }
+  for (const age of [0,14,15,29,30,500,1000,1005,2000,2010,10000]) {
+    const pierce={activeCast:{chargeAgeMs:age,chargeMs:Math.min(2000,age)}};
+    const magnet={magnet:{ageMs:age,elapsedMs:Math.min(1000,age)}};
+    const now=age+42;
+    for (const [state,step] of [[pierce,30],[magnet,15],[{grenadeAt:42},15],[{chargeStartedAt:42},15]]) {
+      const index = String(Math.min(67,Math.floor(age/step)));
+      assert.deepEqual(chargeBarTiming(state,now),{'frame-index':index,'elapsed-ms':index});
+    }
+    assert.equal(heldAction(pierce,now,'stand','stand2',false),age===0?'dash':age<5000?'alert':'stand2');
+    assert.equal(heldAction(pierce,now,'walk','walk2',false),'walk2');
+    assert.equal(heldAction({grenadeAt:42},now,'stand','stand',true),'stand');
+    assert.ok(mobileCast(pierce) && mobileCast(magnet));
+  }
+  for(const state of [{},{activeCast:{channel:true}},{activeCast:{skillId:PIERCE}}]) {
+    assert.equal(chargeBarTiming(state,123),null);
+    assert.equal(mobileCast(state),false);
+  }
+});
+
+test('HUD publishes only the phoenix toggle, never a custom charge counter',()=>{
   const events=[];
   const update=pickpocketStatus({emit:msg=>events.push(msg)});
   for(const chargeMs of [0,20,380,400,420,2000,2000,undefined]) update(null,0,{phoenix:true,chargeMs});
   update(null,0);
-  assert.deepEqual(events.map(e=>[e.name,e.data.phoenix,e.data.capacity]),[
-    ['settings.marksman',true,1],['settings.marksman',true,2],['settings.marksman',true,6],
-    ['settings.marksman',true,0],['settings.marksman',false,0]]);
+  assert.deepEqual(events.map(e=>[e.name,e.data]),[
+    ['settings.marksman',{phoenix:true}],['settings.marksman',{phoenix:false}]]);
 });
 
 test('changing between a charged Marksman and an empty warrior combo clears only the old HUD',()=>{
@@ -302,10 +329,10 @@ test('changing between a charged Marksman and an empty warrior combo clears only
   update({icon:'combo'},0,{orbs:0});
   update(null,0,marksman);
   assert.deepEqual(events.map(({name,data})=>[name,data]),[
-    ['settings.marksman',{phoenix:true,capacity:2}],
-    ['settings.marksman',{phoenix:false,capacity:0}],
+    ['settings.marksman',{phoenix:true}],
+    ['settings.marksman',{phoenix:false}],
     ['settings.pickpocket',{orbs:0,icon:'combo'}],
-    ['settings.marksman',{phoenix:true,capacity:2}],
+    ['settings.marksman',{phoenix:true}],
     ['settings.pickpocket',{seconds:0,step:0}],
   ]);
 });

@@ -15,6 +15,13 @@ function reference(entry, bytes) {
   return {namespace: entry.namespace, key: entry.key, contentVersion: 'sha256:' + sha256(bytes)};
 }
 
+export async function keyDownBar(root, resources, name) {
+  const bytes = await readFile(resolve(root, name + '.png'));
+  const page = resourceEntry('resource.Skill', 'skill/ui/' + name, 'image/png', bytes);
+  resources.push(page);
+  return {resource:reference(page, bytes), width:bytes.readUInt32BE(16), height:bytes.readUInt32BE(20)};
+}
+
 // Source clips are independent. No assumption about cast timing, hit order or eligibility.
 export async function buildSkillContent(root, evidence, player = {nodeKey: 'player:preview'}) {
   const resources = [], clips = {}, sounds = {};

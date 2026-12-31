@@ -122,6 +122,7 @@ test('Hurricane releases before a due pulse, keeps old arrows and acquires a new
     return impacts;
   };
   for (let i=0;i<5;i++) tick([a]);
+  assert.ok(!q.shots.some(s=>s.phase==='keydown'));
   tick([a],0);
   assert.deepEqual([q.channel.pulse,q.shots[0].phase],[0,'keydownend']);
   q=enqueueThrow(q,plan(HURRICANE,[a]),2,450);
@@ -131,6 +132,12 @@ test('Hurricane releases before a due pulse, keeps old arrows and acquires a new
   const hits=[];
   while (q) hits.push(...tick([b],0).flatMap(i=>i.locks.map(l=>l.key)));
   assert.deepEqual(hits,['a','b']); // Delivery rechecks each lock against the live incarnation.
+  q=queue(HURRICANE,[a]);
+  for (let i=1;i<=49;i++) {
+    tick([a]);
+    assert.equal(q.shots.find(s=>s.phase==='keydown')?.elapsedMs,i<48 ? undefined : i*20-960);
+    assert.equal(q.channel.pulse,Math.floor(i/6));
+  }
 });
 
 test('Hurricane consumes a zero-flight contact once on the exact release step in both directions',()=>{

@@ -14,7 +14,7 @@ import { createMovementState } from "../../../../../src/simulation/movement/move
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-test("230030200 viewport relayout only touches bounded Back and flow Obj hosts", async () => {
+test("230030200 resizes tiled surfaces and repositions the ten untiled animations", async () => {
   const atLarge = await buildMapProjection({
     mapId: "230030200",
     gameRoot: repoRoot,
@@ -24,7 +24,7 @@ test("230030200 viewport relayout only touches bounded Back and flow Obj hosts",
   const relayout = projectViewportRelayoutUpdates(
     children,
     CANONICAL_VIEWPORT_SMALL,
-    { cameraX: 100, cameraY: 50 },
+    { cameraX: 90, cameraY: 40 },
   );
   assert.ok(relayout.length > 0);
   for (const node of relayout) {
@@ -39,10 +39,21 @@ test("230030200 viewport relayout only touches bounded Back and flow Obj hosts",
   }
   const backs = relayout.filter((node) => children.find((c) => c.key === node.key)?.tag === "ms-map-back");
   const flows = relayout.filter((node) => children.find((c) => c.key === node.key)?.data?.source?.flow === 1);
-  assert.equal(backs.length, 21);
+  const tiled = backs.filter((patch) => patch.data.set.layout.tileHorizontal);
+  const single = backs.filter((patch) => patch.data.set.layout.kind === "static-type0");
+  assert.equal(tiled.length, 21);
+  assert.equal(single.length, 10);
+  assert.equal(backs.length, tiled.length + single.length);
   assert.equal(flows.length, 0);
-  const sample = backs[0];
-  assert.equal(sample.data.set.layout.canvasWidth, 800);
+  assert.ok(tiled.every((patch) => patch.data.set.layout.canvasWidth === 800));
+  for (const patch of single) {
+    const { data } = children.find((child) => child.key === patch.key);
+    assert.equal(data.mode, "local-animation");
+    assert.deepEqual(patch.data.set.layout, { ...data.layout, viewportWidth: 800, viewportHeight: 600 });
+    // Camera centre (490, 340), rates (-15, -25), both truncated toward zero.
+    assert.equal(Number(patch.attrs.set["view-x"]), data.layout.worldLeft + 417);
+    assert.equal(Number(patch.attrs.set["view-y"]), data.layout.worldTop + 255);
+  }
 });
 
 test("800x600 water map projection stays within immutable totals and M7.6 additive ceilings", async () => {

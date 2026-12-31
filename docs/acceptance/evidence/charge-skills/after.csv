@@ -1,0 +1,11 @@
+app,role,holdActions,deltaX,finalFacing,bar,lastBarFrame,holdEffects,releaseWindowEffects
+wt,marksman,stand2|dash|alert|walk2,-36.9,left,ui/KeyDownBar,67,ui/KeyDownBar|3221001/prepare|3221001/keydown,ui/KeyDownBar|3221001/keydown|3221001/effect|3221001/ball
+wt,captain,stand1|dash|alert|walk1,-39.4,left,ui/KeyDownBar,67,5201002/keydown|ui/KeyDownBar,5201002/keydown|ui/KeyDownBar|5201002/ball|5201002/special
+wt,captain-ship,stand|walk|jump,-39,left,ui/KeyDownBar,67,5201002/keydown|ui/KeyDownBar,5201002/keydown|ui/KeyDownBar|5201002/ball|5201002/special
+wt,paladin,stand1|alert|walk1,-39.4,left,ui/KeyDownBar1,67,ui/KeyDownBar1,ui/KeyDownBar1|1221001/catchFail|paladin/atlas
+wt,archer,stand1|shoot1,0,right,,,3121004/prepare|3121004/ball|3121004/keydown,3121004/keydown|3121004/ball|3121004/keydownend
+bb,marksman,stand2|alert|walk2,-39.4,left,ui/KeyDownBar,67,3221001/prepare|ui/KeyDownBar|3221001/keydown,3221001/keydown|ui/KeyDownBar|3221001/effect|3221001/ball
+bb,captain,stand1|alert|walk1,-39.4,left,ui/KeyDownBar,67,5201002/keydown|ui/KeyDownBar,5201002/keydown|ui/KeyDownBar|5201002/ball|5201002/special
+bb,captain-ship,stand|walk|jump,-39,left,ui/KeyDownBar,67,5201002/keydown|ui/KeyDownBar,5201002/keydown|ui/KeyDownBar|5201002/ball|5201002/special
+bb,paladin,stand1|alert|walk1,-41.9,left,ui/KeyDownBar1,67,ui/KeyDownBar1,ui/KeyDownBar1|paladin/atlas|1221001/catchFail
+bb,archer,stand1|shoot1,0,right,,,3121004/prepare|3121004/ball|3121004/keydown,3121004/ball|3121004/keydown|3121004/keydownend

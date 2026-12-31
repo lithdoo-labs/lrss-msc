@@ -1,4 +1,5 @@
 import {checkDawnButtons} from '../../shared/avatar-presets/dawn-browser.mjs';
+import {chargeBar} from '../../shared/avatar-presets/charge-browser.mjs';
 import {checkArcherButtons} from '../../shared/avatar-presets/archer-browser.mjs';
 import {checkMarksmanButtons} from '../../shared/avatar-presets/marksman-browser.mjs';
 import {checkBishopButtons} from '../../shared/avatar-presets/bishop-browser.mjs';
@@ -281,10 +282,11 @@ test('installed Travel pauses for Start, equips fourteen roles only in the marke
         await pose('stand');
         await page.keyboard.down('v');
         try {
-          await pose('dash');
+          await pose('stand');
           await visible('5201002/keydown');
-          await page.waitForTimeout(400);
+          await chargeBar(page,'KeyDownBar','full');
         } finally { await page.keyboard.up('v'); }
+        await chargeBar(page,'KeyDownBar','hidden');
         await visible('5201002/ball');
         await visible('5201002/special');
         await pose('stand');

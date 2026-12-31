@@ -46,6 +46,7 @@ def extract(out):
     parts = load(PRESETS / "paladin.json")
     hashes, skills, images = {}, {}, {}
     with ExitStack() as stack:
+        source.export_key_down_bar(stack, out, hashes, "KeyDownBar1")
         books = fixed_source(stack, "Skill", hashes)
         names = fixed_source(stack, "String", hashes)["Skill.img"].parse()
         sounds = fixed_source(stack, "Sound", hashes)["Skill.img"].parse()
