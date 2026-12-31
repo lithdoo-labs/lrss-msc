@@ -1,4 +1,5 @@
 import {BATTLESHIP, GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
+import {strikerLimits, uppercutTimes} from '../../../../../../src/simulation/skills/brawler.mjs';
 import {HERO, heroLimits} from '../../../../../../src/simulation/skills/hero.mjs';
 import {paladinLimits, chargeIds} from '../../../../../../src/simulation/skills/paladin.mjs';
 import {dawnLimits,dawnLines} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
@@ -61,28 +62,45 @@ export async function loadFormPlan(content,signal,stamp,avatar,base) {
     forms[name] = {...form,actions,contact:buildPlayerContactPlan(rows,actions),
       stats:{speed:level.speed,jump:level.jump}};
   }
+  use.chargeBar = effect(chargeBarTrack(value.chargeBar).clip.frames);
   for (const [id,spec] of Object.entries(FORM_ATTACKS)) {
     const row = levels[id], clip = forms[spec.form].actions[spec.action];
     requireMob(row.action === spec.action && clip?.frames.reduce((sum,f)=>sum+f.durationMs,0) >= spec.nodes.at(-1)
-      && (row.attackCount ?? 1) === spec.nodes.length,'invalid attack action or timing '+id);
-    // Fist has no level bounds. Both CMS079 fist afterimages have this rectangle.
-    const range = id === '5121007' ? contactRectFromPoints([-85,-60],[0,10]) : contactRectFromPoints(row.lt,row.rb);
-    const maxTargets = id === '5121007' ? 1 : row.mobCount;
+      && Number(row.attackCount ?? 1) === (id === '5121001' ? 1 : spec.nodes.length),'invalid attack action or timing '+id);
+    // Both fist attacks supply a rectangle only in their knuckle afterimage.
+    const single = id === '5121007' || id === '5101003';
+    const range = id === '5101003' ? contactRectFromPoints([-70,-58],[-2,10])
+      : single ? contactRectFromPoints([-85,-60],[0,10]) : contactRectFromPoints(row.lt,row.rb);
+    const maxTargets = single ? 1 : row.mobCount;
     requireMob(Number.isInteger(maxTargets) && maxTargets >= 1 && maxTargets <= 6,'invalid target count');
     const body = spec.form === 'normal' ? 'avatar' : 'morph/'+forms[spec.form].morphId;
     attacks[id] = {level:config.levels[id],sourceFacing:'left',range,maxTargets,body};
-    if (spec.form !== 'super') {
+    if (id !== '5121005' && id !== '5121004') {
       use[id] = effect(effects[id].use);
       if (id === '5111006' && effects[id].effect0) {
         use[id].columns = [0,1,2,3].map(i=>effect(effects[id]['effect'+i]));
       }
       attacks[id].effects = {hit:effect(effects[id].hit)};
+      if (id === '5101003' || id === '5101004' || id === '5121001') {
+        const variants = id === '5101003' ? 2 : id === '5101004' ? 6 : 3;
+        for (let i=1; i<variants; i++) attacks[id].effects['hit'+i] = effect(effects[id]['hit'+i]);
+        if (spec.charge) {
+          requireMob(forms[spec.form].actions[spec.charge.action], 'missing brawler charge pose');
+          attacks[id].effects.keydown = effect(effects[id].keydown);
+        }
+        if (id === '5121001') {
+          use[id].relation = 'before';
+          // Four plumes span the attack, rooted at the release position.
+          use[id].tiles = [0,1,2,3].map(i=>({...effect(effects[id]['tile'+i]),
+            offsetX:50+100*i,anchor:'snapshot',relation:'before'}));
+        }
+      }
       if (id === '5121007') {
         for (const track of ['hit0','hit1']) attacks[id].effects[track] = effect(effects[id][track]);
       }
     }
   }
-  const result = freezeDeep({forms,attacks,baseStamp,stamp,effects:use,transformEffects:base.transformEffects,
+  const result = freezeDeep({forms,attacks,baseStamp,stamp,effects:use,transformEffects:base.transformEffects,hitCapacity:14,
     damageGlyphs:base.damageGlyphs,contact:forms.super.contact});
   bindTravelSkills(result);
   admitted.add(result);
@@ -125,7 +143,7 @@ function prepareVariant(preset, preview, base, attacks) {
   requireMob(JSON.stringify(preview[set.id].summonBindings) === JSON.stringify(set.summonBindings),
     'inconsistent summon bindings');
   const limits = {
-    hero:heroLimits,paladin:paladinLimits,'dawn-warrior':dawnLimits,
+    hero:heroLimits,paladin:paladinLimits,'dawn-warrior':dawnLimits,striker:strikerLimits,
     archer:{'3111004':6,'3111006':1,'3121003':6,'3121004':1},
     marksman:{[ERUPTION]:6,[ICE_ARROW]:6,[PIERCE]:6,[PHOENIX]:4},
     bishop:{'2301005':1,'2301002':5,'2321007':1,'2311004':6,'2321003':3},
@@ -183,6 +201,13 @@ function prepareVariant(preset, preview, base, attacks) {
       requireMob(set.blasts.length===9 && buff.prop===60 && buff.durationMs===180000, 'invalid pickpocket');
       for (const clip of set.blasts) validateEffectData({clip});
     }
+  } else if (set.energy) {
+    for (const id of [set.energy.id,'energyAura']) {
+      const track = set.tracks.find(t=>t.id===id);
+      effects[id] = effect(track.clip.frames);
+      requireMob(effects[id].durationMs === (id === 'energyAura' ? 1500 : 1350),'invalid energy effect');
+    }
+    requireMob(actions.dash && effects.chargeBar, 'missing striker charge');
   } else if (set.enchant) {
     const {charges, magnet} = set.enchant;
     for (const id of [...chargeIds, magnet.id, 'catchSuccess', 'catchFail']) {
@@ -232,7 +257,8 @@ function prepareVariant(preset, preview, base, attacks) {
   } else if (set.id !== 'archer' && set.id !== 'marksman') requireMob(set.tracks.length === preset.effects.length, 'unmatched dragon effects');
   for (const [id, maxTargets] of Object.entries(limits)) {
     const {action, nodes, rank, level, area, body, dawn, paladin, hero, stun, throwing, charge, projectile, freezeMs, zone, poison, summon, heal, form='normal'} = set.definitions[id];
-    const lines = id==='4211006' ? 5 : throwing?.count ?? level.attackCount ?? 1;
+    const upper = id === '5101003';
+    const lines = upper ? 1 : id==='4211006' ? 5 : throwing?.count ?? level.attackCount ?? 1;
     const {prepare} = body;
     const length = name => forms[form].actions[name]?.frames.reduce((ms,f) => ms + f.durationMs,0);
     if (prepare) requireMob(length(prepare.action) === prepare.durationMs, 'invalid preparation ' + id);
@@ -245,7 +271,9 @@ function prepareVariant(preset, preview, base, attacks) {
         nodes[1].atMs >= duration && nodes[1].atMs < duration + finisher.durationMs, 'invalid assassination follow-up');
     }
     const expected = {'3111006':4,'5210000':3,'5221007':4,'4121007':3,'1311001':3,'4201005':6,'4211006':5}[id] ?? (dawn ? dawnLines(id) : finisher ? 3 : 1);
-    requireMob(duration === body.durationMs && nodes.length === (finisher ? 2 : 1) && nodes[0].operation === (summon ? 'summon' : 'release') &&
+    if (upper) requireMob(duration === 1140 && uppercutTimes.every((ms,i)=>nodes[i]?.atMs===ms &&
+      nodes[i].operation==='release' && (nodes[i].lines ?? 1)===1),'invalid uppercut');
+    requireMob(duration === body.durationMs && nodes.length === (finisher || upper ? 2 : 1) && nodes[0].operation === (summon ? 'summon' : 'release') &&
       nodes[0].atMs < duration && level.mobCount === maxTargets && lines === expected,
       'invalid preset skill ' + id);
     const tracks = [], impacts = {};
@@ -284,6 +312,7 @@ function prepareVariant(preset, preview, base, attacks) {
     if (throwing?.periodMs) requireMob(impacts.keydown && impacts.keydownend,'missing channel effects');
     if (id === PIERCE) requireMob(length(charge?.action) > 0 && impacts.keydown && impacts.prepare?.durationMs === charge.prepareMs &&
       [1,2,3,4,5].every(i=>impacts['hit'+i]), 'incomplete charged crossbow poses');
+    if (id === '15101003') requireMob(charge?.action === 'dash' && impacts.keydown && impacts.hit5, 'missing screw effects');
     if (id === ICE_ARROW) requireMob([0,1,2].every(i=>impacts['special'+i]), 'missing ice splash');
     if (id === PHOENIX) requireMob(summon?.mobCount === maxTargets && impacts.hit1 &&
       [0,1,2].every(i=>impacts['tile'+id+'/'+i]), 'missing phoenix effects');
@@ -301,7 +330,7 @@ function prepareVariant(preset, preview, base, attacks) {
   }
   const plan = {...base, attacks, effects, hitCapacity:Math.max(8,hitCapacity), teleport:set.teleport, summonBindings:set.summonBindings, darkSight:set.darkSight, transformEffects:{},
     ...(set.revealAttackId && {revealAttackId:set.revealAttackId}), presetId:set.id,
-    hero:set.hero, enchant:set.enchant, combo:set.combo, shadowPartner:set.shadowPartner, pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
+    hero:set.hero, energy:set.energy, enchant:set.enchant, combo:set.combo, shadowPartner:set.shadowPartner, pickpocket:set.pickpocket, blasts:set.blasts, flashJump:set.flashJump,
     forms, specs, stamp:set.revision, actions, locomotionActions, avatar:preset.avatar};
   return {id:set.id, avatar:preset.avatar, plan, equipment, skills:{id:set.id, revision:set.revision}};
 }

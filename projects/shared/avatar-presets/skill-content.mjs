@@ -23,7 +23,7 @@ export async function keyDownBar(root, resources, name) {
 }
 
 // Source clips are independent. No assumption about cast timing, hit order or eligibility.
-export async function buildSkillContent(root, evidence, player = {nodeKey: 'player:preview'}) {
+export async function buildSkillAssets(root, evidence) {
   const resources = [], clips = {}, sounds = {};
   const pages = new Map();
   for (const [path, {size: [width, height], page, sheet, sourceX = 0, sourceY, pieces,
@@ -84,6 +84,11 @@ export async function buildSkillContent(root, evidence, player = {nodeKey: 'play
     resources.push(entry);
     sounds[(evidence.weaponSfx ?? 'claw') + name] = reference(entry, bytes);
   }
+  return {resources,clips,sounds};
+}
+
+export async function buildSkillContent(root, evidence, player = {nodeKey: 'player:preview'}) {
+  const {resources,clips,sounds} = await buildSkillAssets(root,evidence);
   const {keys, parts, hashes, transparent, nameTag} = JSON.parse(await readFile(resolve(root, 'avatar.json')));
   assert.equal(parts.weapon, evidence.weaponId);
   assert.equal(parts.body, evidence.body);

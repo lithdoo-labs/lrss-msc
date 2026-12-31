@@ -1,6 +1,7 @@
 import {SHADOW_PARTNER} from '../../simulation/skills/shadow-partner.mjs';
 import {HERO_MS_PER_ORB} from '../../simulation/skills/hero.mjs';
 import {PALADIN,nextCharge} from '../../simulation/skills/paladin.mjs';
+import {skillButtons} from './control-labels.mjs';
 
 const elements = {
   [PALADIN.fire]:['火','烈焰钝器'], [PALADIN.ice]:['冰','寒冰钝器'],
@@ -11,7 +12,7 @@ const elements = {
 export function pickpocketStatus(launcher) {
   let lastSeconds = 0, lastStep = 0, lastId, lastOrbs;
   let lastCharge, partnerActive = false;
-  let lastHero;
+  let lastHero, lastEnergy;
   let bird = false;
   return (skill,ms,status,enchant,finalAttack) => {
     const combo = status?.orbs !== undefined ? status : null;
@@ -21,6 +22,17 @@ export function pickpocketStatus(launcher) {
       launcher.emit({targetKey:'settings-launcher',name:'settings.marksman',data:{phoenix}});
       bird = phoenix;
     }
+    if (status?.energy !== undefined) {
+      if (lastEnergy === status.energy) return;
+      lastEnergy = status.energy;
+      lastHero = lastCharge = lastOrbs = undefined;
+      lastSeconds = -1;
+      partnerActive = false;
+      launcher.emit({targetKey:'settings-launcher',name:'settings.pickpocket',
+        data:status.energy && skill.icon ? {icon:skill.icon,name:'能量开启',symbol:'能'} : {}});
+      return;
+    }
+    lastEnergy = undefined;
     if (skill?.id === SHADOW_PARTNER && status?.partner) {
       if (partnerActive) return;
       partnerActive = true;
@@ -39,7 +51,7 @@ export function pickpocketStatus(launcher) {
       lastHero=stamp;
       const data=combo ? {orbs,icon:skill.combo.icon} :
         finalAttack ? {name:'终极斧',symbol:'终',icon:skill.final.icon} : {};
-      if (orbs) data.hint = 'X · '+(orbs*HERO_MS_PER_ORB/1000)+' 秒';
+      if (orbs) data.hint = skillButtons.east+' · '+(orbs*HERO_MS_PER_ORB/1000)+' 秒';
       if (seconds) data.stance = {seconds,icon:skill.stance.icon};
       launcher.emit({targetKey:'settings-launcher',name:'settings.pickpocket',data});
       return;

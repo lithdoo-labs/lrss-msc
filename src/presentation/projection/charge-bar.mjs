@@ -1,4 +1,4 @@
-import {heldAge} from '../../simulation/skills/held-skill.mjs';
+import {heldAge,chargeTiming} from '../../simulation/skills/held-skill.mjs';
 
 // CMS079 UI/Basic.img/KeyDownBar{,1}. GMS062 7B0D68, 7A3C0D, 7B0FD0.
 // Build once per equipped outfit. The baked frames each have 1..68 filled
@@ -18,7 +18,7 @@ export function chargeBarTrack(page) {
 export function chargeBarTiming(state, nowMs) {
   const age = heldAge(state,nowMs);
   if (age === null) return null;
-  const column = Math.floor(age / (state.activeCast?.chargeMs !== undefined ? 30 : 15));
+  const column = Math.floor(age / (state.activeCast?.chargeMs !== undefined ? chargeTiming(state.activeCast).columnMs : 15));
   const index = String(Math.min(67,Math.max(0,column)));
   return {'frame-index':index,'elapsed-ms':index};
 }

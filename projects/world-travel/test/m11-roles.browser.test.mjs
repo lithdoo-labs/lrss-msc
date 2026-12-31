@@ -11,7 +11,7 @@ import {stats} from '../scripts/m11/metrics.mjs';
 
 const staging=process.env.M11_ROLES_DIR;
 const roles=['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','bishop','archer',
-  'marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
+  'marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero','striker'];
 
 function recordWindow(){
   const frames=[],actions=new Set(),clips=new Set();

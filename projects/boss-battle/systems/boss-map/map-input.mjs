@@ -85,6 +85,9 @@ export function createMapInput() {
         return;
       }
       if (button === 'east' && event.action === 'up' && enabled) {
+        // An older controller can release its button while another source
+        // still holds East. Only the final combined release owns the cast.
+        if (held.includes('east')) return;
         // An inherited up edge must not fire the next down within this drain.
         // Only the last committed charge or an earlier tap owns the release.
         eastReleased ||= charging || presses.includes(button);

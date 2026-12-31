@@ -32,7 +32,7 @@ async function expectBody(id) {
  const node=page.locator(id ? 'ms-morph' : 'ms-avatar');
  await node.waitFor({state:'attached'});
  await page.waitForFunction(tag=>document.querySelector(tag)?.getAttribute('data-render-state')==='ready',id?'ms-morph':'ms-avatar');
- if(id) assert.equal(await node.evaluate(el=>el._data.actions.stand.frames[0].resource.key),'travel/'+id);
+ if(id) await page.waitForFunction(key=>document.querySelector('ms-morph')?._data?.actions.stand.frames[0].resource.key===key,'travel/'+id);
 }
 async function padPress(index) {
  await page.evaluate(async i=>{
@@ -107,21 +107,22 @@ try{
     await page.waitForTimeout(100);
     assert.equal((await snapshot()).action,'stand1','reserved input '+key);
    }
-   await attack(4,'somersault');
-   await attack(5,'straight');
+   await attack(1,'somersault');
+   await attack(4,'straight');
+   await attack(5,'doubleupper');
    if (audio?.skills['5001001']) {
     const before = await skillPlays('5001001');
-    await page.keyboard.down('KeyE');
+    await page.keyboard.down('KeyQ');
     try {
      await page.waitForFunction(count=>[...document.querySelectorAll('ms-audio[group=skill]')]
        .some(el=>el.clips.has('5001001') && Number(el.dataset.plays)>=count+2),before,{timeout:5000});
-    } finally {await page.keyboard.up('KeyE');}
+    } finally {await page.keyboard.up('KeyQ');}
     await page.waitForFunction(()=>document.querySelector('ms-avatar').getAttribute('action')!=='straight');
     await page.waitForTimeout(250);
     assert.equal(await skillPlays('5001001'),before+2);
    }
-   await padPress(1);await expectBody('1100');
    await padPress(3);await expectBody('1100');
+   await attack(1,'screw');
    await attack(4,'shockwave');
    // Free Market has no receivers. A failed Fist cannot consume an action or play Use.
    const plays = () => skillPlays('5001001');
@@ -130,7 +131,7 @@ try{
    await page.waitForTimeout(200);
    assert.notEqual((await snapshot()).action,'fist');
    if (audio) assert.equal(await plays(),before);
-   console.log('gamepad jump, normal attacks, transform, blocked switch, wave and empty Fist passed');
+   console.log('gamepad jump, normal attacks, transform, charged punch, wave and empty Fist passed');
   } finally {await page.evaluate(()=>{delete navigator.getGamepads;});}
  }
  for(const link of route.links)await step(link.label+' real keyboard round trip',async()=>{
@@ -145,9 +146,8 @@ try{
    await expectBody(link===route.links[0]?'1100':'1101');
    if(link===route.links[0]){
     await attack('KeyQ','shockwave');
-    await page.keyboard.press('KeyX',{delay:40});await expectBody(null);
     await page.keyboard.press('KeyV',{delay:40});await expectBody('1101');
-    await page.keyboard.press('KeyX',{delay:40});await expectBody('1101');
+    await attack('KeyX','dragonstrike');await expectBody('1101');
    }
    if(link===route.links.at(-1)){
     await page.keyboard.press('KeyV',{delay:40});await expectBody(null);
@@ -165,6 +165,7 @@ try{
  await step('held direction resumes after super transform and both bumper skills',async()=>{
   const samples=[];await page.keyboard.down('ArrowRight');
   try{
+   if(forms){await page.keyboard.press('KeyV',{delay:40});await expectBody('1100');}
    const keys=forms?['KeyV','KeyE','KeyQ']:['KeyC','KeyX','KeyV'];
    for(const [index,key] of keys.entries()){
     const skill=['5121003','5121004','5121005'][index];

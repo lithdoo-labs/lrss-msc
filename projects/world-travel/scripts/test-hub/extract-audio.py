@@ -81,6 +81,8 @@ def extract(selection, parser, root, out):
                 sound(skills.get(skill).get('Use'), 'Skill/' + skill + '/Use', plan['skills'], skill)
                 if skills.get(skill).get('Hit'):
                     sound(skills.get(skill).get('Hit'), 'Skill/' + skill + '/Hit', plan['skills'], 'hit' + skill)
+                if skill == '5101004':
+                    sound(skills.get(skill).get('Loop'), 'Skill/' + skill + '/Loop', plan['skills'], 'loop' + skill)
             mobs = sounds['Mob.img'].parse()
             for tid, names in selection['mobs'].items():
                 bank = mobs.get(tid)

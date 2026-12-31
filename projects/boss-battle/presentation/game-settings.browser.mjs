@@ -7,4 +7,4 @@ const bossIcon = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
   '<path d="m8 12 2 1m6-1-2 1m-4 5v-1h4v1"/></svg>';
 
 registerBasicMenu(basicMenu, bossIcon);
-registerGameSettings(settings, {launcherLabel: '配置菜单'});
+registerGameSettings(settings, {launcherLabel: '配置菜单', launcherTitle: '配置菜单'});

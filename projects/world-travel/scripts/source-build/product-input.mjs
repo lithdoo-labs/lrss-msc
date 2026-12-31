@@ -61,7 +61,7 @@ function sharedContent({content}, field, npc) {
   const skills = plans.get('struct.AdventurePlayerSkillPlan/travel.v1');
   assert.ok(skills, 'Missing shared skill plan');
   for (const [name, index] of Object.entries(audio ? audio.skills : {})) {
-    if (Object.hasOwn(skills.config.levels, name.replace(/^hit/, ''))) wanted.add(id(audio.resources[index]));
+    if (Object.hasOwn(skills.config.levels, name.replace(/^(hit|loop)/, ''))) wanted.add(id(audio.resources[index]));
   }
   const selected = content.filter(entry => wanted.delete(id(entry)) || frames.has(id(entry)));
   assert.equal(wanted.size, 0, 'Missing shared source entries: ' + [...wanted].join(', '));

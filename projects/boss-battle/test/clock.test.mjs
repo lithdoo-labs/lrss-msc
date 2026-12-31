@@ -72,7 +72,7 @@ test('installed reactor, soundtrack and orb advance in one reversible publicatio
 
 test('eight real FH6 openings hit the floating target at both foot heights',async()=>{
   for (const y of [-387,-400]) for (const [job,key,ms] of [
-    ['dragon-knight','leftBumper',480],['brawler','rightBumper',240],['marksman','leftBumper',1080],
+    ['dragon-knight','leftBumper',480],['brawler','leftBumper',240],['marksman','leftBumper',1080],
     ['ice-lightning','leftBumper',900],['fire-poison','leftBumper',1200],
     ['blaze-wizard','leftBumper',720],['bishop','rightBumper',20],['chief-bandit','rightBumper',320]]) {
     const {host}=await enterTower(job,42,{orbY:y});

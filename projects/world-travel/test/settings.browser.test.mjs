@@ -15,7 +15,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {settings} from '../systems/game-settings/settings.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 
-test('installed Travel pauses for Start, equips fourteen roles only in the market and restores offline', {timeout: 540000}, async t => {
+test('installed Travel pauses for Start, equips fifteen roles only in the market and restores offline', {timeout: 540000}, async t => {
   const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -76,7 +76,7 @@ test('installed Travel pauses for Start, equips fourteen roles only in the marke
   await basic.locator('dialog[open]').waitFor();
   await button(0);
   await panel.locator('ms-avatar[data-render-state=ready]').waitFor({state: 'attached'});
-  assert.equal(await panel.locator('.skill canvas').count(), 8);
+  assert.equal(await panel.locator('.skill canvas').count(), 11);
   assert.equal(await panel.locator('section').count(), 3);
   const frozen = await pos();
   await button(14);
@@ -212,7 +212,7 @@ test('installed Travel pauses for Start, equips fourteen roles only in the marke
   // Visit every pair of roles in both directions.
   const ids = settings.fields[0].options.map(o => o.value);
   assert.deepEqual(ids, ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord',
-    'chief-bandit','captain','dawn-warrior','paladin','hero']);
+    'chief-bandit','captain','dawn-warrior','paladin','hero','striker']);
   const visits = new Map();
   let last = 0;
   const poses = {'ice-lightning':'magic1','fire-poison':'magic3','blaze-wizard':'magic5'};
@@ -231,7 +231,7 @@ test('installed Travel pauses for Start, equips fourteen roles only in the marke
       last = index;
       assert.equal((await state()).values.loadout,id);
       assert.equal(await panel.locator('.skill canvas').count(),
-        ['brawler','dawn-warrior','paladin','hero'].includes(id) ? 8 : ['captain','bishop'].includes(id) ? 6 : 4);
+        id==='brawler' ? 11 : id==='striker' ? 7 : ['dawn-warrior','paladin','hero'].includes(id) ? 8 : ['captain','bishop'].includes(id) ? 6 : 4);
       if (id==='chief-bandit' || id==='night-lord') {
         const east = await panel.locator('.skill').last().getAttribute('title');
         assert.equal(east,id==='chief-bandit' ? 'E · 隐身术 Lv.20 → 暗杀 Lv.30' : 'E · 隐身术 Lv.20');

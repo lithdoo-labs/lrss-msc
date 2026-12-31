@@ -16,6 +16,8 @@ import {throwHit, throwAnchor} from '../../../../../../src/simulation/skills/thr
 import {SAVAGE_BLOW, THROW_LINE_PX} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombTargets,bombDamage,bombRows} from '../../../../../../src/simulation/skills/meso-skills.mjs';
 import {lockBlade,lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
+import {dragonNode} from '../../../../../../src/simulation/skills/brawler-combat.mjs';
+import {punchVariant} from '../../../../../../src/simulation/skills/brawler.mjs';
 import {rayDistance} from '../../../../../../src/simulation/skills/ray.mjs';
 import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
 import { waveReach } from '../../../../../../src/simulation/skills/wave-reach.mjs';
@@ -94,6 +96,9 @@ export function selectAttack(context,map,skillId,facing,player,targets,centers,m
     return freezeDeep({originX:worldX,originY:worldY,targets:locks.map(l=>l.key),locks});
   }
   const skill = context.content.skills[skillId];
+  // The orb picks its first receiver at launch. The shark sweeps live boxes.
+  if (skill.projectile?.mode === 'chain' || skillId === '15111007')
+    return freezeDeep({originX:worldX,originY:worldY,targets:[]});
   if (skill.projectile?.mode==='blade') {
     const live=[...targetViews(context,map,targets).values()].filter(v=>v.eligible).map(projectileReceiver);
     const locks=lockBlade(skill.projectile,player,facing,live);
@@ -128,6 +133,7 @@ export function selectAttack(context,map,skillId,facing,player,targets,centers,m
   const projectileLock = skill.projectile?.mode === 'locked' && selected.length &&
     lockProjectile(skill.projectile,player,facing,{key:ids[0]},[projectileReceiver(selected[0])]);
   return freezeDeep({originX:worldX,originY:worldY,...(wave && {waveSteps}),
+    ...(skillId==='5121001' && {dragonNodes:selected.map(v=>dragonNode(distance(v)))}),
     ...(projectileLock && {projectileLock}),targets:ids});
 }
 
@@ -160,10 +166,12 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
       const selected = [...views.values()].filter(view => eligible(view) && contactRectsIntersect(range,view.bounds)).sort((a, b) => Math.abs(a.worldX - origin.worldX) - Math.abs(b.worldX - origin.worldX)
         || a.placement.sourceOrder - b.placement.sourceOrder
         || (a.mob.placementId < b.mob.placementId ? -1 : a.mob.placementId > b.mob.placementId ? 1 : 0)).slice(0, skill.maxTargets);
-      nextCast.selection = freezeDeep({ originX: origin.worldX, originY: origin.worldY, targets: selected.map(v => v.mob.instanceId) });
+      nextCast.selection = freezeDeep({ originX: origin.worldX, originY: origin.worldY, targets: selected.map(v => v.mob.instanceId),
+        ...(cast.skillId==='5121001' && {dragonNodes:selected.map(v=>dragonNode(Math.abs(v.worldX-origin.worldX)))}) });
     }
     const deadline = context.content.policy.skills[cast.skillId].nodeTimesMs[cast.nextNodeIndex];
-    const selected = nextCast.selection.targets.filter((_,rank)=>!wave || waveDeadlines[rank] === deadline)
+    const selected = nextCast.selection.targets.filter((_,rank)=>nextCast.selection.dragonNodes
+      ? nextCast.selection.dragonNodes[rank] === cast.nextNodeIndex : !wave || waveDeadlines[rank] === deadline)
       .map(id => views.get(id)).filter(eligible);
     if (!forms) requireMob(input.numberSlots >= selected.length, "attack number capacity exceeded");
     const lines = skill.nodeLines?.[cast.nextNodeIndex] ?? cast.selection?.throwLines ?? skill.lines ?? 1;
@@ -179,6 +187,8 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
       return drawn.amount;
     };
     for (const view of selected) {
+      const variant = punchVariant(cast.skillId,cast.nextNodeIndex,
+        nextCast.selection.targets.indexOf(view.mob.instanceId),cast.castSerial);
       const impact = skill.throwing && cast.selection.locks.find(l=>l.key===view.mob.instanceId);
       const raw = bomb && bombDamage(nextCast.selection.locks.find(l=>l.key===view.mob.instanceId).mask,draw);
       const rows = bomb && bombRows(raw);
@@ -201,6 +211,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
           numberAnchor: { worldX: (view.bounds.left + view.bounds.right) / 2,
             worldY: view.bounds.top - 15 - lineStep * line - (!forms && context.content.policy.skills[cast.skillId].nodeTimesMs.length > 1 ? 15 * cast.nextNodeIndex : 0) },
           ...(bomb && line===0 && {raw}),
+          ...(variant!==undefined && {variant}),
           ...(skill.finisher && {perLineSound:true}),
           ...((cast.dawn || cast.paladin || cast.hero) && {line,
             delay:cast.hero ? heroDelay(lane) : cast.paladin ? paladinDelay(lane) : dawnDelay(cast.skillId,lane,line),
@@ -220,6 +231,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
           if (bomb && !first) continue;
           const control = {};
           if ((stun || blind) && first && view.mob.skillHitCount < 2 &&
+              (cast.skillId!=='5101002' || ['ground','free'].includes(view.placement.kind)) &&
               !context.templates.get(view.mob.templateId).diagnostics?.includes('boss-behavior-disabled')) {
             const roll = drawAttackChance(random,(blind ?? stun).chance);
             random = roll.source;

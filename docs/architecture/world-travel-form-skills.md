@@ -1,5 +1,7 @@
 # World Travel 三种形态与技能按键改造方案
 
+本文留存早期双键变身方案。当前两款产品均使用逻辑键 N 循环变身或开关能量，详见[双职业操作与取证](brawler-striker-research.md)和[现行按键表](../../projects/world-travel/README.md#操作与变形)。
+
 2026-12-15 · 已接入 World Travel 的 source-build 和运行时。以下保留设计依据和验收步骤。实际生效的绑定见 [skills.json](../../projects/world-travel/content/skills.json)。
 
 ### 实施结果

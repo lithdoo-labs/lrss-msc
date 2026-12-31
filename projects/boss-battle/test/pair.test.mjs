@@ -606,7 +606,7 @@ test('Q10 asymmetric healing skips dead and detonating eyes, includes survivors 
 
 test('two same-tick 127 releases remove the transformed body only once',async t=>{
   const {host,plan}=await run(t,'brawler');
-  tick(host,null,{held:['east'],presses:['east']});
+  tick(host,null,{held:['north'],presses:['north']});
   const b=advance(host,5);
   const {incoming,skills}=host.state;
   assert.notEqual(skills.form,'normal');
@@ -617,6 +617,43 @@ test('two same-tick 127 releases remove the transformed body only once',async t=
   assert.equal(after.skills.bodySerial,skills.bodySerial+1);
   assert.equal(after.boss.dispelAt,b.time+20);
   assert.deepEqual(after.boss.visuals.filter(v=>v.flash).map(v=>v.flash).sort(),['127/2','127/4']);
+});
+
+test('Pianus dispel interrupts both held punches and their exact sound, without a late East attack',async t=>{
+  for (const [role,id] of [['brawler','5101004'],['striker','15101003']]) {
+    const {host,plan}=await run(t,role);
+    if (role==='brawler') tick(host,null,{presses:['north']});
+    queueSpell(host.state.boss,plan,host.state.boss.mobs[0],{key:'127/2',after:200});
+    const cues=[];
+    const hold=(ticks,presses=[])=>host.publish({viewport,ticks,held:['east'],presses},noop,s=>cues.push(s));
+    const before=hold(8,['east']);
+    assert.equal(before.skills.activeCast.chargeMs,160);
+    const after=hold(2);
+    assert.equal(after.boss.dispelAt,after.boss.time);
+    assert.equal(after.skills.activeCast,null);
+    assert.equal(after.skills.form ?? 'normal','normal');
+    assert.equal(after.repeatButton,null);
+    const [loop]=cues.filter(c=>c.data.clip==='loop'+id);
+    assert.ok(loop);
+    assert.deepEqual(cues.filter(c=>c.name==='stop').map(c=>c.data.eventId),[loop.data.eventId]);
+    assert.deepEqual(tick(host,null,{eastReleased:true}).requests,[]);
+  }
+});
+
+test('Pianus dispel clears energy and held repeat without replacing the current strike',async t=>{
+  const {host,plan}=await run(t,'striker');
+  const active=tick(host,null,{presses:['north']});
+  assert.equal(active.skills.energy,true);
+  queueSpell(active.boss,plan,active.boss.mobs[0],{key:'127/2',after:100});
+  const hold=(ticks,presses=[])=>tick(host,null,{ticks,held:['leftBumper'],presses});
+  assert.equal(hold(4,['leftBumper']).repeatButton,'leftBumper');
+  const dispelled=hold(1);
+  assert.equal(dispelled.skills.energy,false);
+  assert.equal(dispelled.skills.activeCast.skill.id,'15101005');
+  assert.equal(dispelled.repeatButton,null);
+  for (let i=0;i<5;i++) hold(8);
+  assert.equal(host.state.skills.activeCast,null);
+  assert.equal(hold(1,['leftBumper']).skills.activeCast.skill.id,'5101002');
 });
 
 for(const cancel of [null,0,1]) {

@@ -98,7 +98,7 @@ export async function checkMovementRoutes(content, market, settings, viewport, s
     host.close();
     assert.equal(current.field.mapId, portal.targetMap);
     const {step, until} = controls(current.host, viewport);
-    assert.equal(current.field.locomotionActions.stand, settings.loadout === 'brawler' ? 'stand1' : 'stand2');
+    assert.equal(current.field.locomotionActions.stand, settings.loadout === 'dragon-knight' ? 'stand2' : 'stand1');
     step([], false, 8);
     const launch = step([], true);
     assert.equal(launch.velocityY, settings.jump === 123 ? -642.65 : -515, 'jump in ' + current.field.mapId);

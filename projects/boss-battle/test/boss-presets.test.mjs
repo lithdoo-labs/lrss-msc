@@ -124,9 +124,9 @@ for (const [pianusHpDivisor, left, right, regen, min, max] of [
 }
 
 for (const [pianusMode, ids] of Object.entries(sequences)) {
-  test('all 14 loadouts can enter ' + pianusMode + ' from the same installed cave', async () => {
+  test('all 15 loadouts can enter ' + pianusMode + ' from the same installed cave', async () => {
     const roles = settings.avatarFields[0].options;
-    assert.equal(roles.length, 14);
+    assert.equal(roles.length, 15);
     for (const {value} of roles) {
       const {host} = await enterBattle(cave, value, 42, {choices: {pianusMode}});
       try {

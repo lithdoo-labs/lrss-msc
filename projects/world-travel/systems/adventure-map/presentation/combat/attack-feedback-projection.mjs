@@ -28,7 +28,7 @@ export function withAttackResources(manifest, inputContent, skillResources=[], r
   requireMob(manifest.tag === "ms-skill-resources", "expected existing shared skill manifest");
   // Combat can resolve every preset, but the visual cache belongs to the equipped role.
   const ids = role?.forms && new Set(Object.values(role.forms).flatMap(form => Object.values(form.bindings)));
-  if (ids && (role.combo || role.enchant || role.hero)) for (const id of Object.keys(role.specs)) ids.add(id);
+  if (ids && (role.combo || role.enchant || role.hero || role.energy)) for (const id of Object.keys(role.specs)) ids.add(id);
   if (ids && role.hero) ids.add(role.hero.final.id);
   if (role?.summonBindings) {
     ids.add(role.summonBindings.leftBumper);

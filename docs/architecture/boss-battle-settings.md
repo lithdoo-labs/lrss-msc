@@ -21,7 +21,7 @@
 
 | 页面 | 配置项 | 可选值 | 展开时的内容 |
 |---|---|---|---|
-| 角色配置 | 职业 | [14 个职业](../../projects/shared/game-settings/avatar-settings.mjs)，默认龙骑士 | 左侧播放装备待机动画，右侧按形态列出技能图标和逻辑按键 |
+| 角色配置 | 职业 | [15 个职业](../../projects/shared/game-settings/avatar-settings.mjs)，默认龙骑士 | 左侧播放装备待机动画，右侧按形态列出技能图标和逻辑按键 |
 | 角色配置 | 移动速度 | 100%（默认）、110%、120%、130%、140% | 说明平地行走与跳跃水平移动，列出默认值、所选值和上限 |
 | 角色配置 | 跳跃力 | 100%（默认）、105%、110%、115%、120%、123% | 说明起跳速度与跳高，列出默认值、所选值和上限 |
 | BOSS 配置 | 扎昆血量 | 1/500（现有默认）、1/250、1/100、1/40、1/12、1/3、100% | 当前比例、八臂合计和本体三个阶段的最大 HP |
@@ -87,13 +87,14 @@ BOSS 配置                                     ×
 | 配置 | 数据来源 | 预览 |
 |---|---|---|
 | 龙骑士 | 共享预设的[装备](../../projects/shared/avatar-presets/dragon-knight/initial-avatar.json)与[技能](../../projects/shared/avatar-presets/dragon-knight/skills.json) | 一行显示 LB、RB、N、E 对应的四个技能 |
-| 拳手 | World Travel [装备](../../projects/world-travel/content/initial-avatar.json)与[技能](../../projects/world-travel/content/skills.json) | 普通形态四个技能，超人变形和超级变身各两个攻击技能。取消和空绑定不占图标 |
+| 拳手 | World Travel [装备](../../projects/world-travel/content/initial-avatar.json)与[技能](../../projects/world-travel/content/skills.json) | 每档三个攻击和一个形态操作，末档显示恢复普通 |
+| 奇袭者 | [共用装备与独立技能](../../projects/shared/avatar-presets/striker.mjs) | 普通、能量各三个攻击，N 直接开关能量 |
 
 **BB5.3 构建。** [两套角色配置](../../projects/shared/avatar-presets/loadouts.mjs)共用装备、待机动作、形态按键和技能表结构。龙骑士复用当前角色的 `stand2`。拳手使用 World Travel 构建产物里已应用装备的角色方案和 `stand1`，保留透明武器 1702190。构建时核对 World Travel 的装备及技能配置，给拳手图集加上 `brawler/` 前缀，避免同编号部件的不同图集互相覆盖。12 个技能图标和两套待机所需的图集随安装包分发。
 
 **面板生命周期。** 打开时单独读取 `struct.BossBattleLoadouts/preview`，读取失败时保留文字说明。展开角色行后，[预览组件](../../src/presentation/settings/loadout-preview.mjs)复用场景已加载的 `ms-avatar` 和 `ms-action`，单独创建实例，按待机动作帧时长推进。技能图标绘制完就释放资源引用，悬停可查看等级。切换、折叠或关闭时停止计时、卸载角色并释放未完成的图标请求。预览不推进地图模拟，也不需要加载拳手攻击特效或音效。
 
-**BB5.4 职业切换。** [构建器](../../projects/shared/avatar-presets/brawler.mjs)从 World Travel 已验证的安装包和技能定义生成独立的 `struct.BossBattleLoadouts/brawler`。这份记录含普通角色和受击表情、两种变身的动作和接触框、技能配置、特效及音效引用。[切图和市场换装](../../projects/boss-battle/systems/boss-map/travel.mjs)先准备角色与技能资源。过门时发布新场景，市场内换装则在当前场景更新玩家、特效和变身资源清单，沿用当前位置与朝向，准备失败时保留原场景和待生效选择。职业不变时跨图保留变身剩余时间，清除施法、旧目标与连发。换职业时从普通形态开始。
+**BB5.4 职业切换。** [构建器](../../projects/shared/avatar-presets/brawler.mjs)从 World Travel 已验证的安装包和技能定义生成独立的 `struct.BossBattleLoadouts/brawler`。这份记录含普通角色和受击表情、两种变身的动作和接触框、技能配置、特效及音效引用。[切图和市场换装](../../projects/boss-battle/systems/boss-map/travel.mjs)先准备角色与技能资源。过门时发布新场景，市场内换装则在当前场景更新玩家、特效和变身资源清单，沿用当前位置与朝向，准备失败时保留原场景和待生效选择。职业不变时跨图保留当前形态或能量状态，清除施法、旧目标与连发。换职业时从普通形态开始。
 
 **攻击结算。** [技能执行器](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)起手锁定目标，逐节点重验目标身份、存活、免疫和黑暗命中率。目标死亡后不补选。枪连击仍一次结算三段。光速拳和金手指逐段扣血、显示伤害并播放命中音效，同一目标的旧数字按字形高度向上避让。碎石乱击与 World Travel 共用[地面传播判定](../../src/simulation/skills/wave-reach.mjs)。运行时不导入另一个产品的代码。
 
@@ -102,6 +103,11 @@ BOSS 配置                                     ×
 | 形态 | 技能 | 判定时间（ms） |
 |---|---|---|
 | 普通 | 半月踢、百裂拳 | 分别为 360、240 |
+| 两职业普通 | 升龙连击 | 420、780，动作 1140，额外冷却 0 |
+| 超人变形、奇袭者普通 | 贯骨击 | 松开后的首个模拟步 |
+| 超级变身 | 潜龙出渊 | 840、960、1080，按距离分组 |
+| 奇袭者普通 | 回马 | 480 |
+| 奇袭者能量 | 能量爆破、超能量、鲨鱼波 | 分别为 180、810、540，后两者为发射时间 |
 | 超人变形 | 碎石乱击 | 按目标顺序为 1380、1450、1520、1590、1660、1660 |
 | 超人变形 | 光速拳 | 450、720、990、1260、1620、2070 |
 | 超级变身 | 索命 | 270 |

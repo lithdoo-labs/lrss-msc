@@ -78,9 +78,9 @@ function assertLegacyTrace(pinned, actual, fail) {
   const commands=trace=>trace.events.filter(([name])=>name!=='stage-install' && name!=='source-install');
   assert.deepEqual(commands(actual),commands(pinned));
 }
-test('a rejected same-map portal keeps Pierce charged, a successful portal cancels it once',()=>{
-  for (const legacy of [false,true]) {
-    const presentation={activeCast:{skillId:'3221001',chargeMs:600},locomotionElapsedMs:120,revision:4};
+test('a rejected same-map portal keeps Pierce and both Screw Punch variants charged, a successful portal cancels once',()=>{
+  for (const legacy of [false,true]) for (const skillId of ['3221001','5101004','15101003']) {
+    const presentation={activeCast:{skillId,chargeMs:600},locomotionElapsedMs:120,revision:4};
     assert.equal(run(false,{legacy,presentation,fail:'render'}).error,undefined);
     assert.equal(presentation.activeCast.chargeMs,600);
     assert.equal(presentation.revision,4);

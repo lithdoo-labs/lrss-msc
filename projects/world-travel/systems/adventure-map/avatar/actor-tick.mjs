@@ -6,11 +6,12 @@ import {bowSupported,HURRICANE} from '../../../../../src/simulation/skills/bow.m
 import {endPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 /** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
 import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
+import {punchMotion} from '../../../../../src/simulation/skills/brawler-combat.mjs';
 import {pickpocket} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
 import {advanceOnGround} from '../../../../../src/simulation/skills/ground-motion.mjs';
 import {movementIntentDuringSkillBody} from '../../../../../src/simulation/movement/movement-intent.mjs';
-import {mobileCast} from '../../../../../src/simulation/skills/held-skill.mjs';
+import {chargeSupported,isScrewHold,mobileCast} from '../../../../../src/simulation/skills/held-skill.mjs';
 import {applyMovementToFieldState} from './movement-field-projection.mjs';
 import {projectAvatarLocomotionAttrs} from './avatar-locomotion.mjs';
 import {avatarCombatQueries} from './avatar-combat-queries.mjs';
@@ -30,7 +31,7 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
         else if (intent.facing) body.activeCast.facing = intent.facing;
       }
       const sealed = Boolean(prior.seal) || !ready || travelPending(field);
-      if (stunned || sealed || !bowSupported(movement)) cancelCharge(body);
+      if (stunned || sealed || !chargeSupported(body.activeCast,movement)) cancelCharge(body);
       if (body.activeCast?.channel && (!holdingBow || stunned || sealed || !bowSupported(movement))) {
         body.activeCast=null;
         body.locomotionElapsedMs=0;
@@ -42,7 +43,7 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
       let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1,sealed,body.activeBody.morphId==='1932000');
       if (mobile) body.activeCast.facing=moved.facing;
       if (body.grenadeAt !== undefined && (stunned || sealed || moved.mode === 'climb')) body.grenadeAt = undefined;
-      if (!bowSupported(moved)) cancelCharge(body);
+      if (!chargeSupported(body.activeCast,moved)) cancelCharge(body);
       if (body.rush) {
         if (stunned || !moved.grounded) body.rush = null;
         else ({movement:moved, rush:body.rush} = stepRush(moved, body.rush, 20, segments));
@@ -78,6 +79,14 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
     currentMap = runtime;
     const before=projectAvatarLocomotionAttrs(field).action;
     const cast = body.activeCast;
+    if (cast && combatBusiness(result)?.outgoing?.outcomes.some(o=>o.castSerial===cast.serial && o.skillId===cast.skillId)) {
+      const motion = punchMotion(cast.skillId,cast.facing,cast.elapsedMs);
+      if (motion) {
+        body = forkBody(body);
+        body.rush = motion.rush;
+        for (const id of motion.skills) body.reuseDeadlineBySkill[id] = cast.startedAtMs + motion.deadline;
+      }
+    }
     if (cast?.skillId === '1321003' && combatBusiness(result)?.outgoing?.outcomes.some(o => o.amount > 0)) {
       body = forkBody(body);
       body.rush = startRush({range:250, facing:cast.facing});
@@ -94,7 +103,11 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
     }
     if (result.dispelReleased && skillPlan.hero) body={...body,stanceMs:0,finalAttack:false};
     if (result.dispelReleased && body.enchant) body={...body,enchant:null};
+    if (result.dispelReleased && body.energy) body={...body,energy:false,
+      ...(body.effects && {effects:body.effects.filter(e=>e.skillId!==skillPlan.energy.id)})};
     if (body.magnet && (result.stun || result.seal || result.banish || movement.mode === 'climb')) cancelMagnet(body);
+    if (isScrewHold(body.activeCast) && (result.dispelReleased || result.stun || result.seal || result.banish ||
+        !chargeSupported(body.activeCast,movement))) cancelCharge(body);
     if (result.dispelReleased && body.combo) {
       const pending=cast?.skillId===DAWN.panic;
       body={...body,combo:null,...(pending && {activeCast:null}),

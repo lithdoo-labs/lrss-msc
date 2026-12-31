@@ -1,0 +1,13 @@
+slot,id,check,absent
+head,12000,22,
+body,2000,22,
+hair,31490,22,
+face,21001,"default,hit",
+weapon,1702190,transparent 48,
+cap,1002774,22,
+cape,1102073,22,
+glove,1082162,22,swingO3/2 swingOF/1 swingOF/2 swingT2/0
+longcoat,1051137,22,
+shoes,1072189,22,
+faceAcc,1011002,"default,hit",
+eyeAcc,1022033,22,swingOF/1

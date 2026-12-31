@@ -59,7 +59,7 @@ test('Travel preset compilation has no imports from Boss Battle', async () => {
 test('Travel presets extend the verified payload without replacing its native outfit or skills', () => {
   assert.equal(pack.source, source.steps.product.payloadSha256);
   assert.deepEqual(Object.keys(presets).sort(), ['archer', 'bishop', 'blaze-wizard', 'brawler', 'captain', 'chief-bandit', 'dawn-warrior', 'dragon-knight', 'fire-poison',
-    'hero', 'ice-lightning', 'marksman', 'night-lord', 'paladin']);
+    'hero', 'ice-lightning', 'marksman', 'night-lord', 'paladin', 'striker']);
   const {actor, forms, skills} = preview.brawler;
   assert.deepEqual(installed.preview.brawler, {actor, forms, skills, equipment:equipmentReference('brawler', avatar, presets.brawler.locomotionActions)});
   assert.deepEqual(installed.preview['dragon-knight'], preview['dragon-knight']);
@@ -80,7 +80,7 @@ test('Travel presets extend the verified payload without replacing its native ou
     }
     for (const skill of Object.values(set.definitions)) assert.equal(menu.skills[skill.id].level, skill.rank);
     for (const [form, {bindings}] of Object.entries(menu.forms)) {
-      assert.deepEqual(bindings, set.forms?.[form].bindings ?? set.buttons);
+      assert.deepEqual(bindings, form==='energy' ? set.energy.bindings : set.forms?.[form].bindings ?? set.buttons);
     }
   }
   const first = payload.content.find(e => e.namespace === 'resource.Avatar' && e.key.startsWith('dragon-knight/'));
@@ -124,7 +124,7 @@ test('Travel installs the selected outfits and keeps non-drawing accessories out
   }
 });
 
-test('Travel panel and subsystem build independently and preview all fourteen outfits in Chromium', async t => {
+test('Travel panel and subsystem build independently and preview all fifteen outfits in Chromium', async t => {
   const bundle = await build({
     entryPoints: ['game-settings.browser', 'subsystem'].map(name => resolve(sourceRoot, 'systems/game-settings', name + '.mjs')),
     bundle: true, format: 'iife', platform: 'browser', write: false, outdir: 'out', metafile: true,
@@ -173,8 +173,20 @@ test('Travel panel and subsystem build independently and preview all fourteen ou
       return icons.length === count && [...icons].every(c =>
         c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v));
     }, count, {timeout: 5000});
+    const hints = await panel.locator('.preview').evaluate(el =>
+      [el.textContent,...Array.from(el.querySelectorAll('[title]'),node=>node.title)].join(' '));
+    assert.doesNotMatch(hints,/\b[QVXYZB]\b/);
+    if (count === 11 || count === 7) {
+      const buttons = ['LB','RB','N','E'];
+      assert.deepEqual(await panel.locator('.skill kbd').allTextContents(),Array(count===11?3:2).fill(buttons).flat());
+      assert.equal(await panel.locator('.jump-hint').count(),0);
+      assert.doesNotMatch(hints,/按住|松开|对应/);
+      assert.match(await panel.locator('.skill:has(.off)').getAttribute('title'),/^N · (恢复普通|关闭能量)$/);
+    }
   }
-  await checkPreview('stand1', 8);
+  await checkPreview('stand1', 11);
+  assert.deepEqual(await panel.locator('.skill span:last-child').allTextContents(),[
+    '百裂拳','升龙连击','超人变形','半月踢','碎石乱击','光速拳','超级变身','贯骨击','索命','金手指','恢复普通','潜龙出渊']);
   for (let i = 0; i < 3; i++) {
     await panel.locator('.next').first().click();
     await checkPreview('stand1', 4);
@@ -215,12 +227,16 @@ test('Travel panel and subsystem build independently and preview all fourteen ou
   await checkPreview('stand2', 8);
   assert.equal(await panel.locator('.skill[title*="气绝斧"]').count(),1);
   const charged = panel.locator('.group.charged .skill');
-  assert.equal(await charged.filter({hasText: '解除斗气'}).getAttribute('title'), 'V · 解除斗气，保留稳如泰山');
+  assert.equal(await charged.filter({hasText: '解除斗气'}).getAttribute('title'), 'N · 解除斗气，保留稳如泰山');
   assert.equal(await charged.filter({hasText: '稳如泰山'}).getAttribute('title'), 'E · 稳如泰山 Lv.30');
+  await panel.locator('.next').first().click();
+  await checkPreview('stand1', 7);
+  assert.deepEqual(await panel.locator('.skill span:last-child').allTextContents(),[
+    '回马','升龙连击','开启能量','贯骨击','能量爆破','超能量','关闭能量','鲨鱼波']);
   await panel.locator('.next').first().click();
   await checkPreview('stand2', 4);
   await panel.locator('.next').first().click();
-  await checkPreview('stand1', 8);
+  await checkPreview('stand1', 11);
   const result = await page.evaluate(key => {
     const panel = document.querySelector('wt-settings');
     for (const button of ['down', 'left', 'down', 'left', 'start']) {
@@ -247,6 +263,75 @@ async function installedRoles() {
   const base = await loadFormPlan(content, null, skillStamp, avatar, {});
   return loadTravelLoadouts(content, null, avatar, base);
 }
+
+test('Installed uppercuts retain a 120 ms tail and no additional wait on both normal bodies',async()=>{
+  const roles=await installedRoles();
+  for (const id of ['brawler','striker']) {
+    const {plan}=roles[id], state=createPresentationState(1);
+    const press=()=>admitSkill(state,{plan,button:'rightBumper',locomotion:'stand'});
+    for (const start of [0,1140,2280]) {
+      assert.equal(state.elapsedMs,start);
+      const cast=press();
+      assert.equal(cast.skillId,'5101003');
+      assert.equal(cast.accepted,true);
+      present(state,cast,plan);
+      assert.equal(state.reuseDeadlineBySkill[cast.skillId],start+1140);
+      assert.equal(state.effects.length,start ? 2 : 1);
+      advancePresentation(state,{plan,deltaMs:1120});
+      assert.equal(press().code,'busy');
+      advancePresentation(state,{plan,deltaMs:20});
+      assert.equal(state.effects[0].durationMs-state.effects[0].elapsedMs,120);
+    }
+  }
+});
+
+test('Striker changes all attacks immediately and keeps energy across maps without retaining a cast',async()=>{
+  const {plan}=(await installedRoles()).striker;
+  let state=createPresentationState(1);
+  const press=button=>admitSkill(state,{plan,button,locomotion:'stand',movement:{grounded:true},facing:'right'});
+  const slots=()=>['leftBumper','rightBumper','east'].map(key=>press(key).skillId);
+  const normal=['5101002','5101003','15101003'], energy=['15101005','5121002','15111007'];
+  assert.deepEqual(slots(),normal);
+  const key=state.activeBody.key;
+  present(state,press('north'),plan);
+  assert.equal(state.activeBody.key,key);
+  assert.deepEqual(slots(),energy);
+  advancePresentation(state,{plan,deltaMs:60000});
+  assert.equal(state.energy,true);
+  assert.deepEqual(slots(),energy);
+  assert.equal(presentationPhase(state,{plan,locomotion:'stand'}).effects.length,1);
+  present(state,press('east'),plan);
+  assert.equal(state.activeCast.body.action,'wave');
+  assert.equal(press('north').code,'busy');
+  state=prepareBodyArrival(state,createPresentationState(2));
+  assert.equal(state.activeCast,null);
+  assert.equal(press('east').code,'reuse');
+  advancePresentation(state,{plan,deltaMs:1050});
+  assert.deepEqual(slots(),energy);
+  present(state,press('north'),plan);
+  assert.deepEqual(slots(),normal);
+  assert.equal(presentationPhase(state,{plan,locomotion:'stand'}).effects.length,0);
+});
+
+test('The four Dragon Strike plumes stay at their cast coordinates and outlast the body',async()=>{
+  const {plan}=(await installedRoles()).brawler;
+  for (const facing of ['left','right']) {
+    const state=createPresentationState(4);
+    const player={worldX:500,worldY:260,facing};
+    const press=button=>present(state,admitSkill(state,{plan,button,locomotion:'stand',facing}),plan,{player});
+    press('north');
+    press('north');
+    assert.equal(state.activeBody.morphId,'1101');
+    press('east');
+    assert.equal(state.activeCast.body.action,'dragonstrike');
+    advancePresentation(state,{plan,deltaMs:1440,player:{...player,worldX:600}});
+    assert.equal(state.activeCast,null);
+    const tiles=presentationPhase(state,{plan,locomotion:'stand'}).effects.filter(e=>e.offsetX);
+    assert.deepEqual(tiles.map(e=>e.origin.worldX),facing==='left'?[450,350,250,150]:[550,650,750,850]);
+    advancePresentation(state,{plan,deltaMs:720});
+    assert.equal(state.effects.length,0);
+  }
+});
 
 test('Travel resolves the same gun and grenade rules against Orbis and Aqua Road geometry',async () => {
   const {plan} = (await installedRoles()).captain;
@@ -647,7 +732,7 @@ test('Travel applies the installed dragon bindings, field restrictions and self-
   assert.equal(press('east').code,'stunned');
   advanceBodyAction(body,{deltaMs:1});
   assert.equal(press('east').skillId,'1321003');
-  assert.equal(admitSkill(body,{plan:roles.brawler.plan, button:'east',locomotion:'stand'}).kind,'enter');
+  assert.equal(admitSkill(body,{plan:roles.brawler.plan, button:'north',locomotion:'stand'}).kind,'enter');
 });
 
 test('Travel switches all three sword buttons at zero, then spends one full Driver cast on a single Panic',async()=>{

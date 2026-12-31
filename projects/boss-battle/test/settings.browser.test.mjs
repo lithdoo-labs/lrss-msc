@@ -175,10 +175,22 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
         [...root.querySelectorAll('.skill canvas')].every(canvas =>
           canvas.getContext('2d').getImageData(0, 0, 32, 32).data.some(value => value));
     }, frame, {timeout: 4000});
-    assert.deepEqual(await panel.locator('.skill span').allTextContents(), names);
+    assert.deepEqual(await panel.locator('.skill span:last-child').allTextContents(), names);
     const standard = ['dawn-mobile.png','paladin-mobile.png','hero-mobile.png'].includes(file)
       ? ['LB','RB','N','E','LB','RB','N','E'] : names.length === 3 ? ['LB', 'RB', 'E'] : ['LB', 'RB', 'N', 'E', 'LB', 'RB', 'LB', 'RB'].slice(0, names.length);
     assert.deepEqual(await panel.locator('.skill kbd').allTextContents(), keys ?? standard);
+    if (file.startsWith('brawler') || file.startsWith('striker')) {
+      assert.equal(await panel.locator('.jump-hint').count(),0);
+      assert.equal(await panel.locator('.skill[title*="按住"]').count(),0);
+      const rows = await panel.locator('.skills .group').evaluateAll(groups => groups.map(group =>
+        [...group.querySelectorAll('.skill')].map(skill => skill.getBoundingClientRect().top)));
+      assert.equal(rows.length, keys.length / 4);
+      for (const row of rows) {
+        assert.equal(row.length, 4);
+        assert.equal(new Set(row).size, 1, 'each fighter stance must fit a single row');
+      }
+      assert.ok(await panel.locator('form').evaluate(el => el.scrollWidth === el.clientWidth));
+    }
     await page.screenshot({path: resolve(output, file)});
   };
   const brawlerRefs = () => panel.evaluate(el => {
@@ -196,13 +208,15 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.deepEqual(await page.evaluate(() => ['wt-basic-menu', 'wt-map-router']
       .filter(tag => customElements.get(tag))), []);
     const before = await snapshot();
+    assert.equal(await page.locator('bb-settings-launcher button').getAttribute('title'),'配置菜单');
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon.png');
     const arrow = panel.locator('.selected .next');
     const position = await arrow.boundingBox();
     await pad(15);
     await selected('拳手');
-    const brawler = ['半月踢', '百裂拳', '超级变身', '超人变形', '碎石乱击', '光速拳', '索命', '金手指'];
-    await preview('stand1', brawler, 'brawler.png');
+    const brawler = ['百裂拳','升龙连击','超人变形','半月踢','碎石乱击','光速拳','超级变身','贯骨击','索命','金手指','恢复普通','潜龙出渊'];
+    const fighterKeys = Array(3).fill(['LB','RB','N','E']).flat();
+    await preview('stand1', brawler, 'brawler.png',fighterKeys);
     assert.deepEqual(await arrow.boundingBox(), position);
     assert.ok(await brawlerRefs() > 0);
     const roles = fields.find(field => field.key === 'loadout').options;
@@ -211,7 +225,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }, roles.length);
     await selected('拳手');
     await page.setViewportSize({width: 360, height: 640});
-    await preview('stand1', brawler, 'brawler-mobile.png');
+    await preview('stand1', brawler, 'brawler-mobile.png',fighterKeys);
     assert.ok(await panel.locator('form').evaluate(el => el.scrollWidth === el.clientWidth));
     for (const [label, attack, secondary, file] of [['冰雷巫师','落雷枪','冰咆哮','ice'],['火毒巫师','末日烈焰','火毒合击','poison'],['炎术士','火柱','火风暴','blaze']]) {
       await arrow.click();
@@ -249,6 +263,9 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await arrow.click();
     await selected('英雄');
     await preview('stand2',['群体攻击','强力攻击','斗气集中','终极斧','气绝斧','狂乱之斧','解除斗气','稳如泰山'],'hero-mobile.png');
+    await arrow.click();
+    await selected('奇袭者');
+    await preview('stand1',['回马','升龙连击','开启能量','贯骨击','能量爆破','超能量','关闭能量','鲨鱼波'],'striker-mobile.png',fighterKeys.slice(0,8));
     await arrow.click();
     await preview('stand2', ['无双枪', '枪连击', '龙咆哮', '突进'], 'dragon-mobile.png');
     assert.equal(await brawlerRefs(), 0);
@@ -338,23 +355,22 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     ]);
     assert.equal(calls.at(-7)[0].frameId, calls.at(-1)[0].frameId);
     assert.notEqual(calls.at(-7)[1].frameId, calls.at(-1)[1].frameId);
-    await pad(4);
+    await pad(1);
     await pose('somersault');
     await pose('stand1');
     await page.keyboard.press('KeyE');
-    await pose('straight');
+    await pose('doubleupper');
     await pose('stand1');
-    await pad(1);
-    await pose('stand', 'ms-morph');
     await pad(3);
+    await pose('stand', 'ms-morph');
     await pad(4);
     await pose('shockwave', 'ms-morph');
     await page.waitForTimeout(1450);
     await page.screenshot({path: resolve(output, 'shockwave.png')});
     await pose('stand', 'ms-morph');
-    await pad(1);
-    await pose('stand1');
+    const firstMorph = await page.locator('ms-morph').elementHandle();
     await page.keyboard.press('KeyV');
+    await firstMorph.waitForElementState('hidden');
     await pose('stand', 'ms-morph');
     await pad(5);
     await pose('demolition', 'ms-morph');
@@ -427,7 +443,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pad(3);
     await pose('stand', 'ms-morph');
     await pad(4);
-    await pose('snatch', 'ms-morph');
+    await pose('shockwave', 'ms-morph');
     await mobs.first().waitFor({state: 'attached', timeout: 9000});
     assert.equal(await mobs.count(), 1);
     // After spawn the same rule applies, even across multiple saves.
@@ -448,13 +464,24 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
       {loadout: 'dragon-knight', speed: 140, jump: 123});
-    const jobs=['hero','paladin','dawn-warrior','captain','chief-bandit','night-lord','marksman','archer','bishop','blaze-wizard','fire-poison','ice-lightning'];
+    const jobs=['striker','hero','paladin','dawn-warrior','captain','chief-bandit','night-lord','marksman','archer','bishop','blaze-wizard','fire-poison','ice-lightning'];
     const route=[...jobs.map(id=>[14,id]), ...jobs.slice(0,-1).reverse().map(id=>[15,id]), [15,'dragon-knight']];
     for (const [direction, expected] of route) {
       await pad(direction);
       await pad(9);
       await waitClose();
       await pose(['dragon-knight','marksman','dawn-warrior','hero'].includes(expected) ? 'stand2' : 'stand1');
+      if (expected==='striker') {
+        await pad(3);
+        await pad(4);
+        await pose('eburster');
+        await pose('stand1');
+        await ready('910000000');
+        await pad(9);
+        await waitOpen();
+        assert.equal(await panel.evaluate(el=>el.data.active.loadout),expected);
+        continue;
+      }
       if (expected==='paladin' || expected==='hero') {
         await page.waitForFunction(role=>[...document.querySelectorAll('ms-effect[data-render-state=ready]')]
           .some(e=>e._data?.clip.frames[0].resource.key.startsWith('skill/'+role+'/atlas/')),expected);

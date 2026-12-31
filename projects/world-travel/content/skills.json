@@ -3,18 +3,18 @@
   "forms": {
     "normal": {
       "bindings": {
-        "east": "5111005",
-        "north": "5121003",
-        "leftBumper": "5001002",
-        "rightBumper": "5001001"
+        "east": "5001002",
+        "north": "5111005",
+        "leftBumper": "5001001",
+        "rightBumper": "5101003"
       }
     },
     "transform": {
       "enterSkill": "5111005",
       "morphId": "1100",
       "bindings": {
-        "east": "cancel",
-        "north": null,
+        "east": "5101004",
+        "north": "5121003",
         "leftBumper": "5111006",
         "rightBumper": "5121007"
       }
@@ -23,7 +23,7 @@
       "enterSkill": "5121003",
       "morphId": "1101",
       "bindings": {
-        "east": null,
+        "east": "5121001",
         "north": "cancel",
         "leftBumper": "5121005",
         "rightBumper": "5121004"
@@ -32,6 +32,7 @@
   },
   "levels": {
     "5001002": 20, "5001001": 20,
+    "5101003": 20, "5101004": 20, "5121001": 30,
     "5111005": 20, "5111006": 30, "5121007": 30,
     "5121003": 1, "5121005": 30, "5121004": 30
   }

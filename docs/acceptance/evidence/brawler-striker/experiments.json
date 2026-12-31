@@ -1,0 +1,610 @@
+{
+  "references": {
+    "maplestory-v62-decomp": "e7e4ca75337fbb9581127614f7de8b6bfa83e4be",
+    "openms": "07994de02756356e3e025e3aca9e79433898d2c8"
+  },
+  "body": {
+    "limit": 524288,
+    "normalBytes": 398560,
+    "hitBytes": 398557,
+    "actions": {
+      "straight": {
+        "durationMs": 600,
+        "signedLeadMs": 240
+      },
+      "somersault": {
+        "durationMs": 840,
+        "signedLeadMs": 0
+      },
+      "backspin": {
+        "durationMs": 960,
+        "signedLeadMs": 480
+      },
+      "doubleupper": {
+        "durationMs": 1140,
+        "signedLeadMs": 420
+      },
+      "dash": {
+        "durationMs": 1,
+        "signedLeadMs": 0
+      },
+      "screw": {
+        "durationMs": 840,
+        "signedLeadMs": 0
+      },
+      "eburster": {
+        "durationMs": 720,
+        "signedLeadMs": 0
+      },
+      "eorb": {
+        "durationMs": 1170,
+        "signedLeadMs": 810
+      },
+      "wave": {
+        "durationMs": 1050,
+        "signedLeadMs": 540
+      }
+    }
+  },
+  "uppercut": [
+    {
+      "extraReuseMs": 0,
+      "stepMs": 20,
+      "trialNodesMs": [
+        420,
+        780
+      ],
+      "bodyMs": 1140,
+      "effectEndMs": 1260,
+      "bothHostsStartMs": [
+        0,
+        1140,
+        2280
+      ],
+      "simultaneousEffectsAtStart": [
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "extraReuseMs": 1000,
+      "stepMs": 20,
+      "trialNodesMs": [
+        420,
+        780
+      ],
+      "bodyMs": 1140,
+      "effectEndMs": 1260,
+      "bothHostsStartMs": [
+        0,
+        2140,
+        4280
+      ],
+      "simultaneousEffectsAtStart": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "rectangles": [
+    {
+      "id": "5101002",
+      "facing": "left",
+      "bothHosts": [
+        -30,
+        -65,
+        -95
+      ]
+    },
+    {
+      "id": "5101002",
+      "facing": "right",
+      "bothHosts": [
+        -30,
+        -65,
+        -95
+      ]
+    },
+    {
+      "id": "5101003",
+      "facing": "left",
+      "bothHosts": [
+        30
+      ]
+    },
+    {
+      "id": "5101003",
+      "facing": "right",
+      "bothHosts": [
+        30
+      ]
+    },
+    {
+      "id": "5101004",
+      "facing": "left",
+      "bothHosts": [
+        30,
+        65,
+        95
+      ]
+    },
+    {
+      "id": "5101004",
+      "facing": "right",
+      "bothHosts": [
+        30,
+        65,
+        95
+      ]
+    },
+    {
+      "id": "5121001",
+      "facing": "left",
+      "bothHosts": [
+        30,
+        65,
+        95,
+        125,
+        170,
+        195
+      ]
+    },
+    {
+      "id": "5121001",
+      "facing": "right",
+      "bothHosts": [
+        30,
+        65,
+        95,
+        125,
+        170,
+        195
+      ]
+    },
+    {
+      "id": "15101003",
+      "facing": "left",
+      "bothHosts": [
+        30,
+        65,
+        95
+      ]
+    },
+    {
+      "id": "15101003",
+      "facing": "right",
+      "bothHosts": [
+        30,
+        65,
+        95
+      ]
+    },
+    {
+      "id": "15101005",
+      "facing": "left",
+      "bothHosts": [
+        30,
+        65,
+        95
+      ]
+    },
+    {
+      "id": "15101005",
+      "facing": "right",
+      "bothHosts": [
+        30,
+        65,
+        95
+      ]
+    }
+  ],
+  "ground": [
+    {
+      "id": "5101002",
+      "dir": -1,
+      "terrain": "flat",
+      "finalX": 129
+    },
+    {
+      "id": "5101002",
+      "dir": -1,
+      "terrain": "wall",
+      "finalX": 0
+    },
+    {
+      "id": "5101002",
+      "dir": -1,
+      "terrain": "edge",
+      "finalX": 0
+    },
+    {
+      "id": "5101002",
+      "dir": -1,
+      "terrain": "air",
+      "finalX": 0
+    },
+    {
+      "id": "5101002",
+      "dir": 1,
+      "terrain": "flat",
+      "finalX": -129
+    },
+    {
+      "id": "5101002",
+      "dir": 1,
+      "terrain": "wall",
+      "finalX": 0
+    },
+    {
+      "id": "5101002",
+      "dir": 1,
+      "terrain": "edge",
+      "finalX": 0
+    },
+    {
+      "id": "5101002",
+      "dir": 1,
+      "terrain": "air",
+      "finalX": 0
+    },
+    {
+      "id": "5101004",
+      "dir": -1,
+      "terrain": "flat",
+      "finalX": -130
+    },
+    {
+      "id": "5101004",
+      "dir": -1,
+      "terrain": "wall",
+      "finalX": 0
+    },
+    {
+      "id": "5101004",
+      "dir": -1,
+      "terrain": "edge",
+      "finalX": 0
+    },
+    {
+      "id": "5101004",
+      "dir": -1,
+      "terrain": "air",
+      "finalX": 0
+    },
+    {
+      "id": "5101004",
+      "dir": 1,
+      "terrain": "flat",
+      "finalX": 130
+    },
+    {
+      "id": "5101004",
+      "dir": 1,
+      "terrain": "wall",
+      "finalX": 0
+    },
+    {
+      "id": "5101004",
+      "dir": 1,
+      "terrain": "edge",
+      "finalX": 0
+    },
+    {
+      "id": "5101004",
+      "dir": 1,
+      "terrain": "air",
+      "finalX": 0
+    }
+  ],
+  "heldInput": {
+    "currentDefaultRepeat": [
+      true,
+      true
+    ],
+    "atMs": [
+      {
+        "ms": 0,
+        "pierceIndex": 0,
+        "magnetIndex": 0
+      },
+      {
+        "ms": 500,
+        "pierceIndex": 16,
+        "magnetIndex": 33
+      },
+      {
+        "ms": 1000,
+        "pierceIndex": 33,
+        "magnetIndex": 66
+      },
+      {
+        "ms": 1005,
+        "pierceIndex": 33,
+        "magnetIndex": 67
+      },
+      {
+        "ms": 2000,
+        "pierceIndex": 66,
+        "magnetIndex": 67
+      }
+    ]
+  },
+  "openms": {
+    "controls": [
+      {
+        "id": 5101002,
+        "boss": false,
+        "applied": true,
+        "stunMs": 1000
+      },
+      {
+        "id": 5101002,
+        "boss": true,
+        "applied": false,
+        "stunMs": 0
+      },
+      {
+        "id": 5101003,
+        "boss": false,
+        "applied": true,
+        "stunMs": 1000
+      },
+      {
+        "id": 5101003,
+        "boss": true,
+        "applied": false,
+        "stunMs": 0
+      }
+    ],
+    "releases": [
+      {
+        "id": 5101004,
+        "held": 0,
+        "targets": 1,
+        "facing": 1,
+        "edge": 500,
+        "chargeMs": 30,
+        "recastSetMs": 1450,
+        "finalX": 130,
+        "moved": [
+          [
+            30,
+            109
+          ],
+          [
+            150,
+            9
+          ],
+          [
+            270,
+            6
+          ],
+          [
+            390,
+            4
+          ],
+          [
+            510,
+            2
+          ]
+        ]
+      },
+      {
+        "id": 5101004,
+        "held": 500,
+        "targets": 1,
+        "facing": -1,
+        "edge": 500,
+        "chargeMs": 500,
+        "recastSetMs": 1450,
+        "finalX": -130,
+        "moved": [
+          [
+            30,
+            -109
+          ],
+          [
+            150,
+            -9
+          ],
+          [
+            270,
+            -6
+          ],
+          [
+            390,
+            -4
+          ],
+          [
+            510,
+            -2
+          ]
+        ]
+      },
+      {
+        "id": 5101004,
+        "held": 1500,
+        "targets": 1,
+        "facing": 1,
+        "edge": 500,
+        "chargeMs": 1000,
+        "recastSetMs": 1450,
+        "finalX": 130,
+        "moved": [
+          [
+            30,
+            109
+          ],
+          [
+            150,
+            9
+          ],
+          [
+            270,
+            6
+          ],
+          [
+            390,
+            4
+          ],
+          [
+            510,
+            2
+          ]
+        ]
+      },
+      {
+        "id": 5101004,
+        "held": 1000,
+        "targets": 0,
+        "facing": -1,
+        "edge": 500,
+        "chargeMs": 1000,
+        "recastSetMs": 0,
+        "finalX": 0,
+        "moved": []
+      },
+      {
+        "id": 5101004,
+        "held": 1000,
+        "targets": 1,
+        "facing": 1,
+        "edge": 115,
+        "chargeMs": 1000,
+        "recastSetMs": 1450,
+        "finalX": 109,
+        "moved": [
+          [
+            30,
+            109
+          ]
+        ]
+      },
+      {
+        "id": 15101003,
+        "held": 0,
+        "targets": 1,
+        "facing": 1,
+        "edge": 500,
+        "chargeMs": 30,
+        "recastSetMs": 1450,
+        "finalX": 130,
+        "moved": [
+          [
+            30,
+            109
+          ],
+          [
+            150,
+            9
+          ],
+          [
+            270,
+            6
+          ],
+          [
+            390,
+            4
+          ],
+          [
+            510,
+            2
+          ]
+        ]
+      },
+      {
+        "id": 15101003,
+        "held": 500,
+        "targets": 1,
+        "facing": -1,
+        "edge": 500,
+        "chargeMs": 500,
+        "recastSetMs": 1450,
+        "finalX": -130,
+        "moved": [
+          [
+            30,
+            -109
+          ],
+          [
+            150,
+            -9
+          ],
+          [
+            270,
+            -6
+          ],
+          [
+            390,
+            -4
+          ],
+          [
+            510,
+            -2
+          ]
+        ]
+      },
+      {
+        "id": 15101003,
+        "held": 1500,
+        "targets": 1,
+        "facing": 1,
+        "edge": 500,
+        "chargeMs": 1000,
+        "recastSetMs": 1450,
+        "finalX": 130,
+        "moved": [
+          [
+            30,
+            109
+          ],
+          [
+            150,
+            9
+          ],
+          [
+            270,
+            6
+          ],
+          [
+            390,
+            4
+          ],
+          [
+            510,
+            2
+          ]
+        ]
+      },
+      {
+        "id": 15101003,
+        "held": 1000,
+        "targets": 0,
+        "facing": -1,
+        "edge": 500,
+        "chargeMs": 1000,
+        "recastSetMs": 0,
+        "finalX": 0,
+        "moved": []
+      },
+      {
+        "id": 15101003,
+        "held": 1000,
+        "targets": 1,
+        "facing": 1,
+        "edge": 115,
+        "chargeMs": 1000,
+        "recastSetMs": 1450,
+        "finalX": 109,
+        "moved": [
+          [
+            30,
+            109
+          ]
+        ]
+      }
+    ]
+  }
+}

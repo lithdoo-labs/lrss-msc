@@ -21,7 +21,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
   assert.deepEqual(value.equipment, equipmentReference('brawler', value.avatar, value.locomotionActions));
   const keys = new Set();
   let active;
-  const ids = ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
+  const ids = ['dragon-knight','brawler','striker','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
   // Visit every ordered pair even when the role count is composite.
   const route = [ids[0]];
   for (let i=1; i<ids.length; i++) {
@@ -83,7 +83,7 @@ export async function checkAvatarLoadout(t, field, content, viewport) {
     const mage = next.field.skillSet.teleport;
     const button = mage ? 'leftBumper' : 'rightBumper';
     const command = combat.bindings.command('normal', button);
-    const secondary = {brawler:'5001001','chief-bandit':'4201005',archer:'3111006',marksman:'3211003',
+    const secondary = {brawler:'5101003',striker:'5101003','chief-bandit':'4201005',archer:'3111006',marksman:'3211003',
       'night-lord':'4111005',captain:'5210000','dawn-warrior':'11001002',paladin:'1001004',hero:'1001004','dragon-knight':'1311001'};
     assert.equal(command.skillId, mage ? next.field.skillSet.buttons.leftBumper : secondary[id]);
     assert.ok(combat.bodyFor(result.skills).geometry[command.definition.action][0].mainRect);
@@ -249,7 +249,8 @@ export async function checkSessionTravel(t, field, content, viewport) {
   const publish = (host, input = {}) => host.publish({viewport, ...input}, () => {});
   publish(start.host);
   settings.arrived(start.field.mapId);
-  const morph = publish(start.host, {ticks: 1, presses: ['north']});
+  assert.equal(publish(start.host, {ticks: 1, presses: ['north']}).skills.form,'transform');
+  assert.equal(publish(start.host, {ticks: 1, presses: ['north']}).skills.form,'super');
   const travel = (from, choices) => prepareTravel(content, from.field, from.field.portals[0], 'left', signal,
     from.host.state.incoming, choices, from.host.state.skills, player);
   const original = player.handler.loadout;
@@ -328,6 +329,29 @@ export async function checkDarkSightTravel(t,field,content,viewport) {
     {...saved,loadout:'brawler'},player);
   t.after(()=>changed.host.close());
   assert.ok(!publish(changed).skills.darkSightMs);
+}
+
+export async function checkStrikerTravel(t,field,content,viewport) {
+  const {publish,visit,market,saved,player,signal} = await setupSkillTravel(t,field,content,viewport,'striker');
+  assert.equal(publish(market,1,['north']).skills.energy,true);
+  assert.equal(publish(market,1,['east']).skills.activeCast.skill.id,'15111007');
+  for (let i=0;i<6;i++) publish(market,8);
+  const active = publish(market,4).skills;
+  assert.equal(active.projectile.id,'15111007');
+  const ship = await visit(market);
+  const entry = publish(ship);
+  assert.equal(entry.skills.energy,true);
+  assert.ok(!entry.skills.projectile);
+  assert.deepEqual(entry.requests,[]);
+  const back = await visit(ship);
+  const arrived = publish(back);
+  assert.equal(arrived.skills.energy,true);
+  const changed = await prepareMarketChange(content,back.field,arrived,signal,{...saved,loadout:'brawler'},player);
+  t.after(()=>changed.host.close());
+  const normal = publish(changed);
+  assert.ok(!normal.skills.energy);
+  assert.equal(normal.skills.form,'normal');
+  assert.equal(publish(changed,1,['east']).skills.activeCast.skill.id,'5001002');
 }
 
 export async function checkCaptainTravel(t,field,content,viewport) {

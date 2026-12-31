@@ -1,4 +1,4 @@
-import {PIERCE} from './crossbow.mjs';
+import {isChargedAttack} from './held-skill.mjs';
 
 // Evidence applies to manual starts, never charge release or an active toggle.
 // OpenMS skill-world-controller.js 215 is an explicit compatibility decision.
@@ -84,5 +84,5 @@ export function controlDenial(command, canCast, {summon, dismissWhenSealed = fal
 
 export function canRepeatCommand(command) {
   return skillOperation(command) === 'attack' && command.repeatable !== false && command.skillId !== '4211006' &&
-    command.skillId !== '5201002' && command.skillId !== '3121004' && command.skillId !== PIERCE;
+    command.skillId !== '5201002' && command.skillId !== '3121004' && !isChargedAttack(command.skillId);
 }

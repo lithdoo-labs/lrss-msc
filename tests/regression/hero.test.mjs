@@ -135,7 +135,7 @@ test('HUD separates permanent state, spend preview and independent Stance countd
   const {hero}=fixture();
   const events=[], show=pickpocketStatus({emit:e=>events.push(e.data)});
   show(hero,0,{orbs:4});
-  assert.equal(events.at(-1).hint,'X · 20 秒');
+  assert.equal(events.at(-1).hint,'E · 20 秒');
   show(hero,20000,{orbs:0});
   show(hero,19980,{orbs:0});
   assert.equal(events.length,2);

@@ -1,5 +1,5 @@
 /** Legacy presentation fields forward to the sole logical carrier; sidecar fields stay here. */
-const fields=['sceneEpoch','bodySerial','castSerial','activeBody','locomotionElapsedMs','morphRemainingMs',
+const fields=['sceneEpoch','bodySerial','castSerial','activeBody','locomotionElapsedMs','morphRemainingMs','energy','energySerial',
   'combo','orbit','finalAttack','stanceMs','enchant','magnet','darkSightMs','partner','pickpocketMs','grenadeAt','morphSpeedBonus','morphJumpBonus','elapsedMs','activeCast','reuseDeadlineBySkill','revision'];
 const carriers=new WeakMap();
 export function bodyCarrier(presentation){

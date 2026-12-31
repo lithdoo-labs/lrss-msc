@@ -5,6 +5,7 @@ import {buildArcher} from '../../../shared/avatar-presets/archer.mjs';
 import {buildMarksman} from '../../../shared/avatar-presets/marksman.mjs';
 import {buildChiefBandit, buildNightLord} from '../../../shared/avatar-presets/chief-bandit.mjs';
 import {buildCaptain} from '../../../shared/avatar-presets/captain.mjs';
+import {buildStriker} from '../../../shared/avatar-presets/striker.mjs';
 import {buildDropContent} from '../../../shared/field-drops/build.mjs';
 import {buildMages} from '../../../shared/avatar-presets/mages.mjs';
 import {buildDragonPreset} from '../../../shared/avatar-presets/loadouts.mjs';
@@ -23,7 +24,7 @@ export async function buildFormSkills({gameRoot,parser,wzRoot,out}) {
     await promisify(execFile)(process.env.PYTHON ?? 'python',['-B','-X','utf8',
       join(gameRoot,'scripts/test-hub/extract-form-skills.py'),parser,wzRoot,dir]);
     const data = JSON.parse(await readFile(join(dir,'skills.json')));
-    const pages = await Promise.all(['1100','1101','attacks'].map(async name => ({
+    const pages = await Promise.all(['1100','1101','attacks','dragon'].map(async name => ({
       databasePath:'adventure',kind:'resource',namespace:'resource.Skill',key:'travel/'+name,
       mime:'image/png',encoding:'base64',body:(await readFile(join(dir,name+'.png'))).toString('base64')
     })));
@@ -47,11 +48,13 @@ export async function buildFormSkills({gameRoot,parser,wzRoot,out}) {
     const marksman = await buildMarksman({root:dir, parserRoot:parser, wzRoot, packSheets:true, player:{nodeKey:'player:adventure'}});
     const hero = await buildHero({root:dir,parserRoot:parser,wzRoot,player:{nodeKey:'player:adventure'}});
     const paladin = await buildPaladin({root:dir,parserRoot:parser,wzRoot,player:{nodeKey:'player:adventure'}});
+    data.chargeBar = paladin.preset.set.chargeBar;
+    const assembleStriker = await buildStriker({root:dir,parserRoot:parser,wzRoot},data.chargeBar);
     const dawn = await buildDawnWarrior({root:dir,parserRoot:parser,wzRoot,player:{nodeKey:'player:adventure'}});
     const lord = await buildNightLord({root:dir, parserRoot:parser, wzRoot, player:{nodeKey:'player:adventure'}});
     const captain = await buildCaptain({root:dir, parserRoot:parser, wzRoot, player:{nodeKey:'player:adventure'}});
     const drops = await buildDropContent({root:dir, parserRoot:parser, wzRoot});
-    return Object.assign(install, {icons, dragon, mages, bandit, lord, archer, marksman, captain, dawn, paladin, hero, drops});
+    return Object.assign(install, {icons, dragon, mages, bandit, lord, archer, marksman, captain, dawn, paladin, hero, drops, assembleStriker});
   } finally {
     await rm(dir,{recursive:true,force:true});
   }

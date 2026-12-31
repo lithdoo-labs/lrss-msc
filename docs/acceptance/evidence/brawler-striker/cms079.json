@@ -1,0 +1,92 @@
+{
+  "parser": "79344c95774a911adf93a4d43c67e5fc51fa6e76",
+  "archives": {
+    "Skill.wz": "c23c1409ec801c89b5bbc13308014c202efbfb3002efb4da7f33359f0430323f",
+    "String.wz": "76aa28a540296c91633f097c9429caa2f16e0f7d0a8d9d0f449192ec51abc510",
+    "Sound.wz": "d1a9fd213173d531d9710d6f568eb5e4d1a7fa390ed50fa7fcbb35b98f981505",
+    "Character.wz": "d55303588b10a8a5b76f1bd065c238447c708af21c5f55cd319a3ae9db646074",
+    "Morph.wz": "e9461b90aae1a46e1f41b527a1232974408b8bbb802a5df36868df10f24efe90",
+    "Effect.wz": "46702f06c45a3198c36d810aabc4241ad267ee30346f541b76d802b64078ad82",
+    "UI.wz": "f5d804c30a707c968d1d7d1f522935cd7c3fd455e3d02891e996abc7c033848d"
+  },
+  "icons": {
+    "5001001": "ccbfec408cd1abfe7dbe88fb1ef2f05cbd3a41864198aecffb722d18d2649220",
+    "5001002": "0ec1b8afe95203cda8d7ebc4a2a87bb5d83733c82bc362f20afce6f5ede98184",
+    "5101002": "da59891a0f8fbb85c7d57626c82fc9d1fa3007d1450cccd4ca7f21b673151156",
+    "5101003": "49b4580019b6649a189a4d81901d9d274becbdfa0a00abfe1072ba56cc2bedfe",
+    "5101004": "c6cc5adc69f4c91bf56ea3ea8b13c2c6049372d47ba6af838295ffc63dda982b",
+    "5110001": "404fb6e08082baed0da1575a8d9493e2765fecf0a3e152434e5490fbffb17a6a",
+    "5111002": "443ed28a7faf7302e6359b2b79e0cc11cf07a528ca1485e4c51eab7de10aca68",
+    "5111005": "b3c239069eeacb11f286c3d900af5798bf91a09fd6405a4252210af0481a41c9",
+    "5111006": "fff75c17ba7518e41797c32b461278212ff8958ad2ef3e8418a3ac9256cf5567",
+    "5121001": "b5bf98df7e3578a0b8d489281c18e57f4645568692a81103c08e6f14970e1f5c",
+    "5121002": "926ad4c85dea3f5e76e849822c307328c8311493b72c13fe6c84ab31c38aeae7",
+    "5121003": "68ea738ef1ce4f3a040ceeb5d26f09619dfbedb627768ec3b909e15096e0a497",
+    "5121004": "63829ed965688155334ca023f1b1491628db5500f089d0b99d9ed0c7d1f7d3db",
+    "5121005": "abd06280853f941ad546693ae48785c53b08c7b9737ea0278f91895fd05f8586",
+    "5121007": "e4c702c36e64d57833d61c007f20cf7d428f94f079e6f1afa93280c67e15d093",
+    "15100004": "404fb6e08082baed0da1575a8d9493e2765fecf0a3e152434e5490fbffb17a6a",
+    "15101003": "4c4abaef8d1ca5dde0a439f9f7bcfafae153d04ec661e2cbf6aac7c92e15d2a5",
+    "15101005": "443ed28a7faf7302e6359b2b79e0cc11cf07a528ca1485e4c51eab7de10aca68",
+    "15111007": "67ddfe7219269433de1c3ed86e1d993258918cbc72374ddbfcd5aa146ae27ac8"
+  },
+  "comparisons": {
+    "5101004/15101003": {
+      "track": {
+        "effect": "different",
+        "hit/0": "different",
+        "hit/1": "different",
+        "hit/2": "different",
+        "hit/3": "different",
+        "hit/4": "different",
+        "hit/5": "different",
+        "keydown": "different"
+      },
+      "cue": {
+        "Hit": "same",
+        "Loop": "same",
+        "Use": "same"
+      }
+    },
+    "5110001/15100004": {
+      "track": {
+        "affected": "same",
+        "effect/0": "same",
+        "effect/1": "same",
+        "hit/0": "same",
+        "special": "same"
+      },
+      "cue": {
+        "Use": "only 5110001",
+        "Use2": "only 5110001"
+      }
+    },
+    "5111002/15101005": {
+      "track": {
+        "effect": "same",
+        "hit/0": "same"
+      },
+      "cue": {
+        "Hit": "same",
+        "Use": "same"
+      }
+    }
+  },
+  "keyDownBar1": {
+    "bar": {
+      "width": 72,
+      "height": 12,
+      "rgba": "800d9c208ac1ef8f50b36c0694dad5d9cd6ecc700b0c17f9c644b2df4b6d5a8f"
+    },
+    "gauge": {
+      "width": 1,
+      "height": 8,
+      "rgba": "c8a55ea8b9f00d0aed085fc171e4b54a696f0b7a4e18de74c6b2b4856a595b83"
+    },
+    "graduation": {
+      "width": 72,
+      "height": 12,
+      "rgba": "a56e1c0775cb48fe9be3a30320fbf5d18af3f72e861ad3818b06b06b601c498e"
+    }
+  }
+}

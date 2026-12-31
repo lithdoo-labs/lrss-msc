@@ -332,7 +332,6 @@ test("the root shims and the raw sources must never be published as PWA executab
         "../../../../src/simulation/movement/rope-collision-plan.mjs",
         "../../../../src/simulation/movement/simulation-scheduler.mjs",
         "../../../../src/simulation/skills/assassinate.mjs",
-        "../../../../src/simulation/skills/bow.mjs",
         "../../../../src/simulation/skills/cast-admission.mjs",
         "../../../../src/simulation/skills/crossbow.mjs",
         "../../../../src/simulation/skills/dawn-warrior.mjs",

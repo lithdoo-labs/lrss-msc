@@ -102,7 +102,7 @@ test('resume filters inherited movement, portal, skill and Start until a fresh e
   assert.equal(input.portal.button, 'up');
 });
 
-test('Marksman ignores inherited East releases after a pause, rejected cast or map transition', () => {
+test('East holds ignore inherited releases after a pause, rejected cast or map transition', () => {
   const input = createMapInput();
   const down = () => {
     input.state(['east'],true);
@@ -115,6 +115,9 @@ test('Marksman ignores inherited East releases after a pause, rejected cast or m
   const skills = {activeCast:{chargeMs:20}};
   down();
   input.consume(skills);
+  input.press({button:'east',action:'up'},true,true);
+  assert.equal(input.eastReleased,false);
+  assert.deepEqual(input.releases,[]);
   up();
   assert.ok(input.eastReleased);
   input.consume({activeCast:null});
@@ -199,6 +202,12 @@ test('legacy saves retain all choices and invalid movement values fall back inde
   assert.deepEqual(restored.saved, {...legacy, speed: 100, jump: 100, ...bossDefaults});
   assert.equal(validSettings(legacy), false);
   const max = {...legacy, speed: 140, jump: 123, ...bossDefaults};
+  assert.equal(fields[0].options.length,15);
+  for (const {value:loadout} of fields[0].options) {
+    const saved = {...max,loadout};
+    assert.ok(validSettings(saved));
+    assert.deepEqual(createSettings(defaults,saved).saved,saved);
+  }
   for (const [key, invalid] of [['speed', [90, 105, 123, 150, '140']], ['jump', [95, 121, 122, 125, '123']]]) {
     for (const value of invalid) {
       const input = {...max, [key]: value};

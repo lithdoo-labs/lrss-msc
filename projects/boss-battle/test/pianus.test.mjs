@@ -390,6 +390,7 @@ for (const side of sides) {
     const fixed={...plan,damage:{min:3000,max:3000}};
     const magic=['2301005','2321007','2311004','2321003','2211002','2211003','2121005','2111002','2111003','2111006','12101006','12111005','12111006'];
     const physical=['1311001','1311003','1311006','1321003','5001001','5001002','5111006','5121004',
+      '5101002','5101003','5101004','5121001','5121002','15101003','15101005','15111007',
       '5121005','5121007','4211002','4201005','4211006','4221001','5201002','5201004','5210000','5221007','5221008','3111004','3111006','3121003','3121004','3211003','3211004','3221001','3221005'];
     for (const shield of [140,141]) {
       m.immunity={id:shield,until:b.time+12000};
@@ -620,7 +621,7 @@ for (const side of sides) {
         const go=right?p.worldX<319:p.worldX> -265;
         press(host,[],go?[side]:[],{jumpPressed:right && p.grounded && p.worldY===168 && p.worldX>155 && p.worldX<245});
       }
-      press(host,['east']);
+      press(host,['north']);
       advance(host,5);
       const {boss:b,movement:p}=host.state;
       const revision=host.state.incoming.geometryRevision;

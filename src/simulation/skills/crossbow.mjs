@@ -1,8 +1,9 @@
 // CMS079 ranks and animation metadata, with the product choices documented in
 // docs/architecture/crossbow-research.md. No combat RNG or damage rolls here.
-export const ERUPTION = '3211004', ICE_ARROW = '3211003', PIERCE = '3221001', PHOENIX = '3221005';
+import {PIERCE} from './held-skill.mjs';
+export {advanceCharge,chargeFrames,MAX_CHARGE_MS,PIERCE} from './held-skill.mjs';
+export const ERUPTION = '3211004', ICE_ARROW = '3211003', PHOENIX = '3221005';
 export const isCrossbowAttack = id => id === ERUPTION || id === ICE_ARROW || id === PIERCE;
-export const MAX_CHARGE_MS = 2000;
 export const chargeLimit = ms => Math.min(6, 1 + Math.floor(Math.max(0, ms) / 400));
 
 export function crossbowSpec(id, level, reach, melee, special) {
@@ -17,24 +18,6 @@ export function crossbowSpec(id, level, reach, melee, special) {
   if (id === ICE_ARROW) return {...common,mode:'ice',top:-28,bottom:-28,spray,
     splash:{lt:level.lt,rb:level.rb}};
   throw new RangeError('Unknown crossbow attack '+id);
-}
-
-// The hold reserves a skill slot. Locomotion advances separately until release.
-// The loop keeps moving after the piercing capacity has reached its cap.
-export function advanceCharge(cast,delta) {
-  if (cast?.chargeMs === undefined) return false;
-  cast.chargeAgeMs = (cast.chargeAgeMs ?? cast.chargeMs) + delta;
-  cast.chargeMs = Math.min(MAX_CHARGE_MS,cast.chargeAgeMs);
-  cast.elapsedMs = Math.min(cast.chargeMs,cast.body.durationMs-1);
-  return true;
-}
-
-export function chargeFrames(cast,player) {
-  if (cast?.chargeMs === undefined) return [];
-  const age = cast.chargeAgeMs ?? cast.chargeMs;
-  const preparing = age < 1200;
-  return [{id:PIERCE,serial:cast.serial,index:0,facing:player.facing ?? cast.facing,phase:preparing?'prepare':'keydown',
-    elapsedMs:preparing ? age : (age-1200)%480,worldX:player.worldX,worldY:player.worldY}];
 }
 
 // Only cosmetic particles use this spread. E owns one patch at its primary

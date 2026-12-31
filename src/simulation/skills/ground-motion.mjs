@@ -20,12 +20,27 @@ export function assaultLanding(state, field, range, fieldLimit = field.mapEnviro
   return result.movement;
 }
 
-export function advanceOnGround(state, segments, dx, tolerance) {
+// A single punch step can span several short footholds. Require uninterrupted
+// support so a landing on the far side of a narrow gap cannot skip the edge.
+function continuousSupport(state, segments, x) {
+  let row = segments.find(s => s.x1<s.x2 && s.x1<=state.worldX && s.x2>=state.worldX &&
+    (state.contact ? state.contact.footholdId===s.id : Math.abs(footholdYAtX(s,state.worldX)-state.worldY)<1));
+  while (row && (x < row.x1 || x > row.x2)) {
+    const left = x < row.x1, link = left ? row.prev : row.next;
+    row = segments.find(s=>s.x1<s.x2 && s.layer===row.layer && (link ? s.id===link : s.platform===row.platform) &&
+      (left ? s.x2===row.x1 && s.y2===row.y1 : s.x1===row.x2 && s.y1===row.y2));
+  }
+  return row;
+}
+
+export function advanceOnGround(state, segments, dx, tolerance, continuous=false) {
   const x = state.worldX + dx;
   const bounds = physicalBoundsFromFootholds(segments);
   if (!state.grounded || !bounds || x < bounds.left || x > bounds.right || wallBlocks(state,segments,dx)) return null;
   let nearest = null;
-  for (const segment of segments) {
+  const support = continuous && continuousSupport(state,segments,x);
+  if (continuous && !support) return null;
+  for (const segment of support ? [support] : segments) {
     if (segment.x1 >= segment.x2) continue;
     const y = footholdYAtX(segment, x);
     if (y === null) continue;

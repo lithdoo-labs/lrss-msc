@@ -58,7 +58,10 @@ function damageLanes(field, loadout) {
   // Captain can have eight grenades plus two volleys. Additional damage
   // waits for a free slot if all 42 outgoing lanes are occupied.
   // Three overlapping crossbow casts and one bird strike. Bishop has two casts and a dragon.
-  const count = loadout === 'bishop' ? 2*Math.min(6,boss.slots.length)+Math.min(3,boss.slots.length)
+  // Two six-target attacks can overlap. A late energy chain and the next
+  // shark can both still be showing when the three-target blast arrives.
+  const count = loadout === 'brawler' ? Math.max(5,2*Math.min(6,boss.slots.length))
+    : loadout === 'striker' || loadout === 'bishop' ? 2*Math.min(6,boss.slots.length)+Math.min(3,boss.slots.length)
     : loadout === 'marksman' ? 3*Math.min(6,boss.slots.length)+Math.min(4,boss.slots.length)
     : loadout === 'captain' ? Math.min(42,8*Math.min(6,boss.slots.length)+8)
     : loadout === 'hero' ? HERO_NUMBERS : loadout === 'paladin' ? PALADIN_NUMBERS
@@ -134,5 +137,5 @@ export function configureEncounter(field, settings) {
     if (event.parallel && mode !== 'both') field = singleFish(field, mode);
     field = configureGoals(field, () => preset);
   }
-  return ['chief-bandit','night-lord','bishop','archer','marksman','captain','dawn-warrior','paladin','hero'].includes(settings?.loadout) ? damageLanes(field,settings.loadout) : field;
+  return ['brawler','striker','chief-bandit','night-lord','bishop','archer','marksman','captain','dawn-warrior','paladin','hero'].includes(settings?.loadout) ? damageLanes(field,settings.loadout) : field;
 }

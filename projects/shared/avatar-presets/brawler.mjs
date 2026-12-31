@@ -46,22 +46,28 @@ export async function compileBrawler(payload, resources, avatar, locomotion, rec
     const deadlines = targetsAt ? [...new Set(targetsAt)] : spec.nodes;
     assert.ok(durationMs >= deadlines.at(-1));
     const use = plan.effects[id];
-    addTrack(id, use.clip);
+    addTrack(id, use.clip, use.relation === 'before' ? {behind:true} : {});
     for (const [i, column] of (use.columns ?? []).entries()) addTrack(id, column.clip, {column: i + 1});
+    for (const tile of use.tiles ?? []) addTrack(id, tile.clip, {anchor:'snapshot',offsetX:tile.offsetX,behind:true});
     const effects = plan.attacks[id].effects ?? base.skills[id].effects;
     for (const [name, effect] of Object.entries(effects)) {
-      if (name.startsWith('hit')) addTrack('hit' + id, effect.clip, {slots: maxTargets});
+      if (name === 'keydown') addTrack('keydown'+id,effect.clip,{branch:'keydown',slots:1});
+      if (name.startsWith('hit')) addTrack('hit' + id, effect.clip, {slots: maxTargets,
+        ...(['5101003','5101004','5121001'].includes(id) && {branch:'hit',variant:Number(name.slice(3))})});
     }
     const effectEndMs = Math.max(...tracks.filter(t => t.id === id).map(t => t.endMs));
     definitions[id] = {version: 1, revision: 'travel-' + rank, id, rank, action, form, extraReuseMs, effectEndMs,
       ...(spec.offsets && {offsets: spec.offsets}),
+      ...(spec.charge && {charge:spec.charge}),
       area: {lt: [range.left, range.top], rb: [range.right, range.bottom]},
       level: {damage: recordPlan.levels[id].damage, mobCount: maxTargets},
-      nodes: deadlines.map(atMs => ({atMs, operation: 'release'})), targetsAt, body: {durationMs}};
+      nodes: deadlines.map(atMs => ({atMs, operation: 'release',lines:1})), targetsAt, body: {durationMs}};
   }
   const forms = {...plan.forms, normal: {bindings: plan.forms.normal.bindings}};
   for (const id of Object.keys(recordPlan.config.levels)) {
-    for (const name of definitions[id] ? [id, 'hit' + id] : [id]) {
+    const cues = definitions[id] ? [id, 'hit' + id] : [id];
+    if (definitions[id]?.charge) cues.push('loop'+id);
+    for (const name of cues) {
       const ref = audio.resources[audio.skills[name]];
       const entry = find(ref.namespace, ref.key);
       assert.equal(ref.contentVersion, version(entry));
@@ -69,7 +75,8 @@ export async function compileBrawler(payload, resources, avatar, locomotion, rec
       if (!resources.some(e => e.namespace === ref.namespace && e.key === ref.key)) resources.push(entry);
     }
   }
-  const set = versionSkillSet('brawler', {forms, sounds, definitions, tracks, buttons: forms.normal.bindings});
+  const set = versionSkillSet('brawler', {forms, sounds, definitions, tracks, buttons: forms.normal.bindings,
+    chargeBar:recordPlan.chargeBar});
   for (const {resource: r} of collectRenderResources(set)) resources.push(find(r.namespace, r.key));
   const locomotionActions = {...locomotion, sit: 'sit'};
   return {avatar, locomotionActions, set, equipment: equipmentReference(set.id, avatar, locomotionActions)};

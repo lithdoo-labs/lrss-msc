@@ -1,9 +1,11 @@
 import {RAY_START, projectileAim, rayContact} from './ray.mjs';
 import {directedTrace} from '../movement/directed-trace.mjs';
+import {advanceOrb, launchOrb} from './brawler-combat.mjs';
 
 // Include one pixel of truncation per axis in the single-slot check.
-export function projectileLifetimeBound({range, speed, mode}, tickMs) {
-  const distance = mode === 'locked' ? Math.hypot(range - RAY_START + 1, range / 4 + 1) : range;
+export function projectileLifetimeBound({range, speed, mode, top, bottom, hop, limit}, tickMs) {
+  const distance = mode === 'chain' ? Math.hypot(range,(bottom-top)/2)+(limit-1)*Math.hypot(hop,hop)
+    : mode === 'locked' ? Math.hypot(range - RAY_START + 1, range / 4 + 1) : range;
   return Math.ceil(distance * 1000 / speed / tickMs) * tickMs;
 }
 
@@ -54,6 +56,7 @@ export function launchProjectile(spec, id, serial, facing, origin, lock, receive
   const x = origin.worldX, y = origin.worldY + (spec.top + spec.bottom) / 2;
   const shot = {spec, id, serial, facing, originX:x, originY:origin.worldY,
     worldX:x, worldY:y, lock:null, elapsedMs:0, distance:0, hits:[]};
+  if (spec.mode === 'chain') return launchOrb(shot,receivers);
   if (spec.mode !== 'locked') return shot;
   const saved = lock?.aim ? lock : lockProjectile(spec,origin,facing,lock,receivers);
   const intended = saved?.aim.point ?? {x:x + direction*spec.range,y};
@@ -90,6 +93,7 @@ function advanceLocked(shot,elapsedMs,receivers) {
 // disjoint rectangles. Use its nearest actual edge and preserve order on ties.
 export function advanceProjectile(shot, deltaMs, receivers) {
   const {spec, originX, originY} = shot;
+  if (spec.mode === 'chain') return advanceOrb(shot,deltaMs,receivers);
   const direction = shot.facing === 'left' ? -1 : 1;
   const elapsedMs = shot.elapsedMs + deltaMs;
   if (spec.mode==='blade') {

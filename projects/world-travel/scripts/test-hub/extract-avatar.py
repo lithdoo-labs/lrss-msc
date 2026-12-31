@@ -17,7 +17,9 @@ FOLDERS = {
 }
 ACTIONS = {"info", "stand1", "walk1", "jump", "fly", "rope", "ladder", "prone", "sit", "alert",
            "dragonstrike", "swingP2", "swingOF", "swingT2", "swingTF",
-           "somersault", "straight", "swingPF", "stabT2", "stabO1"}
+           "somersault", "straight", "swingPF", "stabT2", "stabO1",
+           "backspin", "doubleupper", "dash", "screw", "eburster", "eorb", "wave",
+           "shoot2", "stabO2", "swingO2", "swingO3"}
 
 
 def extract(parser, wz, out):

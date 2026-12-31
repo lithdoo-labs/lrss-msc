@@ -3,9 +3,8 @@ import {HERO,heroTrack} from '../../../../../../src/simulation/skills/hero.mjs';
 import {paladinTrack, advanceMagnet} from '../../../../../../src/simulation/skills/paladin.mjs';
 import {dawnTrack,advanceOrbit,orbitFrame} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {advanceBowPose} from '../../../../../../src/simulation/skills/bow.mjs';
-import {advanceCharge} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {chargeBarTiming} from '../../../../../../src/presentation/projection/charge-bar.mjs';
-import {mobileCast,heldAction} from '../../../../../../src/simulation/skills/held-skill.mjs';
+import {advanceCharge,mobileCast,heldAction} from '../../../../../../src/simulation/skills/held-skill.mjs';
 import {stepPartner} from '../../../../../../src/simulation/skills/shadow-partner.mjs';
 import {castPose, castSnapshot, castPlacement, advanceEffect, visibleAge} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 /**
@@ -106,15 +105,15 @@ export function movementEffect(state, plan, {id, facing, origin}) {
 }
 function attackStarted(state,admission,plan,player) {
   if (admission.skillId === GRENADE) return; // The keydown clip belongs to the hold only.
-  const {columns=[],tracks:layers,...primary} = admission.hero?.id===HERO.final ? plan.effects.finalSwing : plan.effects[admission.skillId];
+  const {columns=[],tiles=[],tracks:layers,...primary} = admission.hero?.id===HERO.final ? plan.effects.finalSwing : plan.effects[admission.skillId];
   if (admission.empty) state.effects.push(movementEffect(state,plan,{id:'catchFail',facing:'left',
     origin:player && {worldX:player.worldX,worldY:player.worldY-80}}));
   const {wave} = admission;
-  const tracks = layers ?? (wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary]);
+  const tracks = layers ?? (wave ? [primary,...columns.slice(0,wave.waveSteps-1)] : [primary,...tiles]);
   for (const {particle, ...track} of tracks) {
     if (admission.hero ? !heroTrack(track,admission.hero) : admission.paladin ? !paladinTrack(track,admission.paladin) : !dawnTrack(track,admission.dawn)) continue;
     if (track.anchor === 'snapshot') {
-      track.prepare = plan.specs[admission.skillId].prepare;
+      track.prepare = plan.specs?.[admission.skillId]?.prepare;
       track.castOrigin = player;
     }
     if (particle) {
@@ -200,7 +199,7 @@ function bodyPose({body, elapsedMs}) {
 export function presentationPhase(state, { locomotion, ropeLadder = false, avatarClip, avatarAction, plan }) {
   const charging = state.grenadeAt !== undefined;
   const aboard = state.activeBody.morphId === '1932000';
-  const motion = aboard ? locomotionActionName(locomotion,ropeLadder) : avatarAction ?? plan?.locomotionActions?.[locomotion] ?? 'stand1';
+  const motion = state.activeBody.kind === 'morph' ? locomotionActionName(locomotion,ropeLadder) : avatarAction ?? plan?.locomotionActions?.[locomotion] ?? 'stand1';
   const hold = heldAction(state,state.elapsedMs,locomotion,motion,aboard);
   const skillBody = hold
     ? {action:hold,clip:activeForm(plan,state.activeBody).actions[hold],elapsedMs:state.locomotionElapsedMs}
@@ -224,6 +223,13 @@ export function presentationPhase(state, { locomotion, ropeLadder = false, avata
     effects.push({...track, key:'player:adventure:charge:e'+state.sceneEpoch+':'+state.grenadeAt,
       orderSerial:state.castSerial+1,componentIndex:4,
       timing:presentationTimingAttrs(track.clip,(state.elapsedMs-state.grenadeAt)%track.durationMs)});
+  }
+  if (state.energy && plan?.energy) {
+    const aura = plan.effects.energyAura;
+    effects.push({...aura, relation:'before', facing:'left',
+      key:'player:adventure:energy:e'+state.sceneEpoch+':'+state.energySerial,
+      orderSerial:state.energySerial,componentIndex:6,
+      timing:presentationTimingAttrs(aura.clip,state.elapsedMs % aura.durationMs)});
   }
   const gauge = plan?.effects?.chargeBar;
   const gaugeTiming = gauge && chargeBarTiming(state,state.elapsedMs);
@@ -429,7 +435,7 @@ export function skillResourcesRenderNode(plan) {
     ...(plan.blasts ?? []),
     ...Object.values(plan.transformEffects).map((effect) => effect.clip),
     actions.snatch, actions.demolition,
-    ...Object.values(plan.effects).flatMap(effect=>effect.tracks?.map(t=>t.clip) ?? [effect.clip,...(effect.columns??[]).map(c=>c.clip)]), ...Object.values(actions),
+    ...Object.values(plan.effects).flatMap(effect=>effect.tracks?.map(t=>t.clip) ?? [effect.clip,...(effect.columns??[]).map(c=>c.clip),...(effect.tiles??[]).map(t=>t.clip)]), ...Object.values(actions),
     ...Object.values(plan.forms?.transform?.actions ?? {})];
   for (const clip of clips) for (const frame of clip?.frames ?? []) {
     const {resource,width,height} = skillImage(frame);

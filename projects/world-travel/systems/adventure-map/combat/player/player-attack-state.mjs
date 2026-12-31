@@ -232,11 +232,16 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       if (spec) {
         const lock = cast.selection?.targets[0];
         const origin = cast.selection ? {worldX:cast.selection.originX,worldY:cast.selection.originY} : input.player;
-        const target = lock && targetViews(context,map,input.targets).get(lock);
+        const views = (lock || spec.mode==='chain') && targetViews(context,map,input.targets);
+        const target = lock && views.get(lock);
+        const receivers = spec.mode==='chain'
+          ? [...views.values()].filter(v=>v.eligible).map(projectileReceiver)
+          : target?.eligible ? [projectileReceiver(target)] : [];
         // Travel instance IDs include the map generation. A new incarnation gets a new key.
         const projectile = launchProjectile(spec, cast.skillId, cast.castSerial, cast.facing, origin,
-          cast.selection?.projectileLock, target?.eligible ? [projectileReceiver(target)] : []);
-        return result('stepped', ownState({...base, cast:null, projectile:freezeDeep(projectile)}, context), map, input.eventSequence);
+          cast.selection?.projectileLock,receivers);
+        const launched = result('stepped', ownState({...base, cast:null, projectile:freezeDeep(projectile)}, context), map, input.eventSequence);
+        return spec.mode==='chain' ? advanceFlight(launched,input,darkness,age-schedule[0]) : launched;
       }
       const resolved=resolveAttackNode(context,map,input,state,cast,nextCast,atMs,darkness);
       nextCast=resolved.nextCast;

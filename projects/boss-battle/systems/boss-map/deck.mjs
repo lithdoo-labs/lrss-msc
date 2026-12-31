@@ -1,6 +1,7 @@
 import {findDropTarget, findLandingSegment} from '../../../../src/simulation/movement/movement-sim.mjs';
 import {physicalBoundsFromFootholds} from '../../../../src/simulation/movement/movement-dynamics.mjs';
 import {buildArrivalMovementState} from '../../../../src/simulation/map/portal.mjs';
+import {isPunchMovement} from '../../../../src/simulation/skills/held-skill.mjs';
 
 export const sealedWell = (field, id) => field.mapId === '200090010' && id === 19;
 
@@ -43,6 +44,6 @@ export function deckDropLimit(field, movement) {
 export function skillLimit(field, id) {
   const limit = field.mapEnvironment.fieldLimit ?? 0;
   return field.mapId === '200090010' && (id === '1321003' || id === '5121005' || id === '4211002' || id === '4221001' || id === '4111006' || id === '5201004' ||
-    id === '3121003' || id === '3211003')
+    id === '3121003' || id === '3211003' || isPunchMovement(id))
     ? limit & ~2 : limit;
 }

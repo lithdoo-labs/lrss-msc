@@ -175,11 +175,12 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
     const base = { castSerial: outcome.castSerial, skillId: outcome.melee && !['bow','crossBow'].includes(skill.throwing?.weapon) ? '4111005' : outcome.skillId, targetInstanceId, facing, ageMs,
       ...(outcome.throwPoint && {throwPoint:outcome.throwPoint}), ...(savage && {variant:count % 3}),
       ...(outcome.variant!==undefined && {variant:outcome.variant}),
+      ...(outcome.skillId==='5121001' && {ageMs:skill.nodeTimesMs?.[outcome.nodeIndex] ?? state.contentPlan.policy.skills['5121001'].nodeTimesMs[outcome.nodeIndex]}),
       ...(outcome.delay!==undefined && {variant:outcome.variant,
         ageMs:dawnHitAge(outcome.skillId,outcome.delay)}) };
     // Single-flash skills coalesce all lines on a target. Only effects with
     // independent lifetimes need the event identity in both keys.
-    const perEvent = periodic || savage || outcome.throwPoint || outcome.skillId===DAWN.brandish;
+    const perEvent = outcome.skillId==='5101003' || periodic || savage || outcome.throwPoint || outcome.skillId===DAWN.brandish;
     const key = `attack:e${state.sceneEpoch}:c${outcome.castSerial}:${targetInstanceId}:hit` + (perEvent ? ':' + outcome.eventId : '');
     const openingOnly = state.contentPlan.basePolicy && ['5121004','5121007'].includes(outcome.skillId);
     if ((outcome.skillId!==DAWN.driver || outcome.line===0) && (!openingOnly || outcome.nodeIndex === 0) && !hits.some(e => e.key === key)) {

@@ -1,0 +1,192 @@
+{
+  "bundles": {
+    "wt": {
+      "file": "projects/world-travel/dist/adventure-island-installation-bundle.json",
+      "sha256": "205b92e8401775ed8769b465e016942fd3f38fd227bfa4bfd1fc71cd78b3c27e",
+      "jobs": [
+        "archer",
+        "bishop",
+        "blaze-wizard",
+        "brawler",
+        "captain",
+        "chief-bandit",
+        "dawn-warrior",
+        "dragon-knight",
+        "fire-poison",
+        "hero",
+        "ice-lightning",
+        "marksman",
+        "night-lord",
+        "paladin"
+      ],
+      "bodyActions": {
+        "1100": [
+          "fist",
+          "fly",
+          "jump",
+          "ladder",
+          "prone",
+          "rope",
+          "shockwave",
+          "sit",
+          "stand",
+          "walk"
+        ],
+        "1101": [
+          "demolition",
+          "fly",
+          "jump",
+          "ladder",
+          "prone",
+          "rope",
+          "sit",
+          "snatch",
+          "stand",
+          "walk"
+        ]
+      }
+    },
+    "bb": {
+      "file": "projects/boss-battle/dist/installation-bundle.json",
+      "sha256": "2cd470bc72005b7b426827e56844eb09cb7e32730869f695b275e5b9701de078",
+      "jobs": [
+        "archer",
+        "bishop",
+        "blaze-wizard",
+        "brawler",
+        "captain",
+        "chief-bandit",
+        "dawn-warrior",
+        "dragon-knight",
+        "fire-poison",
+        "hero",
+        "ice-lightning",
+        "marksman",
+        "night-lord",
+        "paladin"
+      ]
+    }
+  },
+  "config": {
+    "formatVersion": 1,
+    "forms": {
+      "normal": {
+        "bindings": {
+          "east": "5111005",
+          "north": "5121003",
+          "leftBumper": "5001002",
+          "rightBumper": "5001001"
+        }
+      },
+      "transform": {
+        "enterSkill": "5111005",
+        "morphId": "1100",
+        "bindings": {
+          "east": "cancel",
+          "north": null,
+          "leftBumper": "5111006",
+          "rightBumper": "5121007"
+        }
+      },
+      "super": {
+        "enterSkill": "5121003",
+        "morphId": "1101",
+        "bindings": {
+          "east": null,
+          "north": "cancel",
+          "leftBumper": "5121005",
+          "rightBumper": "5121004"
+        }
+      }
+    },
+    "levels": {
+      "5001002": 20,
+      "5001001": 20,
+      "5111005": 20,
+      "5111006": 30,
+      "5121007": 30,
+      "5121003": 1,
+      "5121005": 30,
+      "5121004": 30
+    }
+  },
+  "bossAttacks": {
+    "5001001": {
+      "action": "straight",
+      "durationMs": 600,
+      "extraReuseMs": 0,
+      "nodesMs": [
+        240
+      ],
+      "targetsAt": null
+    },
+    "5001002": {
+      "action": "somersault",
+      "durationMs": 840,
+      "extraReuseMs": 160,
+      "nodesMs": [
+        360
+      ],
+      "targetsAt": null
+    },
+    "5111006": {
+      "action": "shockwave",
+      "durationMs": 1980,
+      "extraReuseMs": 0,
+      "nodesMs": [
+        1380,
+        1450,
+        1520,
+        1590,
+        1660
+      ],
+      "targetsAt": [
+        1380,
+        1450,
+        1520,
+        1590,
+        1660,
+        1660
+      ]
+    },
+    "5121004": {
+      "action": "demolition",
+      "durationMs": 3120,
+      "extraReuseMs": 900,
+      "nodesMs": [
+        0,
+        300,
+        690,
+        1080,
+        1380,
+        1590,
+        1800,
+        2010
+      ],
+      "targetsAt": null
+    },
+    "5121005": {
+      "action": "snatch",
+      "durationMs": 990,
+      "extraReuseMs": 500,
+      "nodesMs": [
+        270
+      ],
+      "targetsAt": null
+    },
+    "5121007": {
+      "action": "fist",
+      "durationMs": 2430,
+      "extraReuseMs": 800,
+      "nodesMs": [
+        450,
+        720,
+        990,
+        1260,
+        1620,
+        2070
+      ],
+      "targetsAt": null
+    }
+  }
+}

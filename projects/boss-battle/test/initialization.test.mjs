@@ -56,8 +56,9 @@ import {registerBaseline} from './shared-baseline.mjs';
 import {registerHero} from './hero.mjs';
 import {registerPaladin} from './paladin.mjs';
 import {registerMarksmanTests} from './marksman.mjs';
+import {registerPunchControls} from './punch-controls.mjs';
 import {registerCaptain} from './captain.mjs';
-import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel, checkCaptainTravel} from './avatar-loadout.mjs';
+import {checkAvatarLoadout, checkSessionTravel, checkSummonTravel, checkDarkSightTravel, checkCaptainTravel, checkStrikerTravel} from './avatar-loadout.mjs';
 import {freeMarketFrames, freeMarketOrder} from '../../../tests/helpers/free-market-reference.mjs';
 import {createMovementStateForMap, stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
@@ -829,7 +830,7 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.equal(field.mapId, '910000000');
   assert.equal(field.npcOrderKeys.length, 6);
   assert.ok(!('mobPlan' in field) && !('portalLogicalIndex' in field));
-  const roles = ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','brawler','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
+  const roles = ['dragon-knight','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','brawler','striker','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero'];
   // The default Dragon Knight is embedded in the maps. The preview has its own record.
   assert.deepEqual(payload.content.filter(e => e.namespace === 'struct.BossBattleLoadouts').map(e => e.key).sort(),
     [...roles.slice(1),'preview'].sort());
@@ -891,12 +892,13 @@ test('original hub physics and four level 30 skills on five maps with configurab
     assert.deepEqual(shipSlots[role], role==='dawn-warrior' ? {1:42,2:42,4:42,8:42,12:42} : role === 'night-lord' ? {1:36,2:36,4:36,8:36,12:36}
       : role === 'marksman' ? {1:4,2:8,4:16,8:22,12:22}
       : role === 'archer' ? {1:24,2:24,4:24,8:24,12:24}
-      : role === 'bishop' ? {1:3,2:6,4:11,8:15,12:15}
+      : role === 'bishop' || role === 'striker' ? {1:3,2:6,4:11,8:15,12:15}
+      : role === 'brawler' ? {1:5,2:6,4:8,8:12,12:12}
       : role === 'chief-bandit' ? {1:17,2:22,4:32,8:42,12:42}
       : role === 'captain' ? {1:16,2:24,4:40,8:42,12:42}
-      : {1:role === 'brawler' ? 5 : 3, 2:6, 4:7, 8:7, 12:7});
+      : {1:3, 2:6, 4:7, 8:7, 12:7});
   }
-  assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 256});
+  assert.deepEqual(skillBudget([]), {maxBytes: 32 * 1024 ** 2, maxResources: 320});
   assert.ok(report.skillCache.maxBytes > SKILL_PRELOAD_LIMITS.maxBytes);
   const visual = payload.content.find(e => e.namespace === 'resource.Presentation' && e.key.startsWith('ms-skill-visual/'));
   assert.ok(Buffer.from(visual.body, 'base64').toString().includes(JSON.stringify({...report.skillCache, concurrency: 2})));
@@ -912,12 +914,17 @@ test('original hub physics and four level 30 skills on five maps with configurab
   const songs = payload.content.filter(r => r.namespace === 'resource.Sound');
   const brawler = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'brawler');
   const cues = Object.values(JSON.parse(Buffer.from(brawler.body, 'base64')).set.sounds);
-  assert.equal(cues.length, 14);
+  assert.equal(cues.length, 21);
   for (const id of ['ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','dawn-warrior']) {
     const entry = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === id);
     cues.push(...Object.values(JSON.parse(Buffer.from(entry.body,'base64')).set.sounds));
   }
-  assert.equal(cues.length, 82);
+  assert.equal(cues.length, 89);
+  const striker = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'striker');
+  const punchSounds = JSON.parse(Buffer.from(striker.body,'base64')).set.sounds;
+  assert.equal(Object.keys(punchSounds).length,14);
+  assert.ok(punchSounds.loop15101003 && punchSounds['15100004']);
+  cues.push(...Object.values(punchSounds));
   const captain = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'captain');
   const captainCues = JSON.parse(Buffer.from(captain.body,'base64')).set.sounds;
   assert.deepEqual(Object.keys(captainCues).sort(),['5201002','5201004','5210000','5221006','5221007','5221008',
@@ -1115,9 +1122,12 @@ registerBaseline({payload, field, records, content, viewport, signal, ordinaryAl
 registerCaptain({records, content, viewport});
 test('Captain retains the ship across a round trip, dropping the old hold, attack and projectiles',
   t=>checkCaptainTravel(t,field,content,viewport));
+test('Striker keeps energy across a round trip, drops Shark Wave on travel and clears energy on a Brawler switch',
+  t=>checkStrikerTravel(t,field,content,viewport));
 registerPaladin({content,records,field,viewport,signal});
 registerHero({content,records,field,viewport,signal});
 registerMarksmanTests({field,records,content,viewport,signal});
+registerPunchControls({field,content,viewport,signal});
 
 test('ship knockback follows the frozen sweep until bottom recovery returns the player to the deck', () => {
   const ship = records.get('map200090010');
@@ -1376,12 +1386,13 @@ test('editing movement leaves an existing jump and a skill in progress intact', 
 test('both brawler forms keep selected speed and jump on entry, live edits and cancellation', async t => {
   const original = createMapHost(field);
   t.after(() => original.close());
-  for (const button of ['east', 'north']) {
+  for (const form of ['transform', 'super']) {
     const settings = {...createSettings(field.settings).active, loadout: 'brawler', speed: 120};
     const {host} = await prepareMarketChange(content, field, original.state, signal, settings);
     t.after(() => host.close());
-    assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -515);
-    assert.equal(host.state.skills.form, button === 'east' ? 'transform' : 'super');
+    if (form === 'super') advancePlayer(host,{presses:['north']});
+    assert.equal(advancePlayer(host, {presses: ['north'], jumpPressed: true}).velocityY, -515);
+    assert.equal(host.state.skills.form, form);
     for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
     assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 150);
     const transformed = host.state;
@@ -1391,7 +1402,8 @@ test('both brawler forms keep selected speed and jump on entry, live edits and c
     assert.equal('remainingMs' in host.state.skills, false);
     assert.equal(advancePlayer(host, {jumpPressed: true}).velocityY, -542.75);
     for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
-    assert.equal(advancePlayer(host, {presses: [button], jumpPressed: true}).velocityY, -542.75);
+    if (form === 'transform') advancePlayer(host,{presses:['north']});
+    assert.equal(advancePlayer(host, {presses: ['north'], jumpPressed: true}).velocityY, -542.75);
     assert.equal(host.state.skills.form, 'normal');
     for (let i = 0; i < 5; i++) advancePlayer(host, {ticks: 8});
     assert.equal(advancePlayer(host, {held: ['right'], ticks: 8}).velocityX, 137.5);
@@ -1418,7 +1430,7 @@ test('the ship keeps its movement settings through a failed return and the marke
   assert.equal(advancePlayer(market.host, {jumpPressed: true}).velocityY, -542.75);
 });
 
-for (const loadout of ['dragon-knight', 'brawler']) {
+for (const loadout of ['dragon-knight', 'brawler', 'striker']) {
   for (const [speed, jump] of [[100, 100], [140, 123]]) {
     test(`five-map movement routes with ${loadout} at ${speed}/${jump}`, async t => {
       const settings = {...createSettings(field.settings).active, loadout, speed, jump};
@@ -1434,15 +1446,16 @@ for (const loadout of ['dragon-knight', 'brawler']) {
       const {host} = await prepareMarketChange(content, field, original.state, signal, settings);
       t.after(() => host.close());
       const brawler = loadout === 'brawler';
-      if (brawler) advancePlayer(host, {presses: ['east']});
+      const striker = loadout === 'striker';
+      if (brawler) advancePlayer(host, {presses: ['north']});
       const combat = {receivers: [dummy('target', 55)], evaluate: () => 1};
       const start = host.state.movement.worldX;
-      const cast = advancePlayer(host, {combat, presses: [brawler ? 'rightBumper' : 'east']});
-      assert.equal(host.state.skills.activeCast.skill.id, brawler ? '5121007' : '1321003');
+      const cast = advancePlayer(host, {combat, presses: [brawler ? 'rightBumper' : 'east'], eastReleased:striker});
+      assert.equal(host.state.skills.activeCast.skill.id, brawler ? '5121007' : striker ? '15101003' : '1321003');
       assert.equal(cast.worldX, start);
-      // Fist steps once at 750 ms. Rush consumes nine 30 ms steps after a hit.
+      // Fist steps once at 750 ms. Screw Punch and Rush take five and nine 30 ms steps.
       for (let i = 0; i < 6; i++) advancePlayer(host, {combat, ticks: 8});
-      assert.equal(host.state.movement.worldX - start, brawler ? 14 : 179);
+      assert.equal(host.state.movement.worldX - start, brawler ? 14 : striker ? 130 : 179);
     });
   }
 }
@@ -1481,7 +1494,7 @@ test('MSC4 Handler binds both packaged skill sets and rejects a missing attack c
   assert.equal(handler.skillsFor(change).command('super', 'leftBumper').definition.id, '5121005');
   assert.equal(handler.skills, old);
   change.commit();
-  assert.equal(handler.skills.command('normal', 'rightBumper').definition.id, '5001001');
+  assert.equal(handler.skills.command('normal', 'rightBumper').definition.id, '5101003');
   assert.deepEqual(handler.avatar.body, {skills: initialSkills(market.skillSet.forms), repeatButton: null});
 });
 
@@ -1507,7 +1520,7 @@ test('MSC4 swaps packaged skills during an active repeat and needs a fresh press
   assert.equal(market.host.state.repeatButton, null);
   assert.equal(market.host.state.skills.activeCast, null);
   advancePlayer(market.host, {held, presses: held});
-  assert.equal(market.host.state.skills.activeCast.skill.id, '5001001');
+  assert.equal(market.host.state.skills.activeCast.skill.id, '5101003');
   assert.equal(market.host.state.repeatButton, 'rightBumper');
   const back = await prepareMarketChange(content, market.field, market.host.state, signal, createSettings(field.settings).active);
   t.after(() => back.host.close());
@@ -1522,6 +1535,7 @@ test('MSC4 carries morph and cooldown only across the same skill set revision', 
   const settings = {...createSettings(field.settings).active, loadout: 'brawler'};
   const {field: market, host} = await prepareStartup(content, field, settings, signal);
   t.after(() => host.close());
+  advancePlayer(host, {presses: ['north']});
   advancePlayer(host, {presses: ['north']});
   advancePlayer(host, {presses: ['leftBumper'], held: ['leftBumper']});
   const {skills, repeatButton} = host.state;
@@ -1573,6 +1587,7 @@ test('brawler switches in place, keeps a live form across portals and resets it 
   const enter = publish => market.host.publish({viewport, ticks: 1, presses: ['north']}, publish);
   assert.throws(() => enter(() => { throw new Error('abort'); }), /abort/);
   assert.equal(market.host.state.skills.form, 'normal');
+  assert.equal(enter(() => {}).skills.form, 'transform');
   const morphed = enter(() => {});
   assert.equal(morphed.skills.form, 'super');
   for (const portal of market.field.portals) {
@@ -1628,7 +1643,7 @@ test('a failed restore or return keeps the previous loadout playable until the m
 
 test('brawler attacks use authored deadlines, one damage line per strike and no replacement targets', async () => {
   const {value: {set}} = await content.record('adventure', 'struct.BossBattleLoadouts', 'brawler');
-  const cases = {'5001001':[240], '5001002':[360], '5111006':[1380,1450,1520,1590,1660],
+  const cases = {'5001001':[240], '5001002':[360], '5101003':[420,780], '5111006':[1380,1450,1520,1590,1660],
     '5121007':[450,720,990,1260,1620,2070], '5121005':[270], '5121004':[0,300,690,1080,1380,1590,1800,2010]};
   for (const facing of ['right', 'left']) for (const [id, times] of Object.entries(cases)) {
     const skill = set.definitions[id], direction = facing === 'right' ? 1 : -1;
@@ -1883,6 +1898,7 @@ test('Demolition damages one Balrog eight times, stacks digits and respects phys
   const tick = (...presses) => host.publish({viewport, ticks:1, presses}, () => {}, sound => sounds.push(sound.data.clip));
   for (let i = 0; i < 10; i++) tick();
   tick('north');
+  tick('north');
   const before = host.state.boss.mobs[0].hp;
   for (let i = 0; i < 110; i++) {
     if (i === 12) host.state.boss.mobs[0].immunity = {id:140, until:host.state.boss.time + 200};
@@ -1910,13 +1926,13 @@ test('seal, stun and cleanse use the same combat policy for the brawler', async 
     const apply = () => applyAilment([], kind, host.state.boss.time, 4000, 60)
       .map(row => ({...row, binding: kind === 'stun' ? '123/3' : '120/3'}));
     host.state.boss.ailments = apply();
-    assert.equal(tick('east').skills.form, 'normal');
+    assert.equal(tick('north').skills.form, 'normal');
     assert.equal(tick('leftBumper').skills.activeCast, null);
-    assert.equal(tick('west','east').skills.form, 'transform');
-    assert.equal(tick('north').skills.form, 'transform');
+    assert.equal(tick('west','north').skills.form, 'transform');
+    assert.equal(tick('north').skills.form, 'super');
     host.state.boss.ailments = apply();
     assert.equal(tick('leftBumper').skills.activeCast, null);
-    assert.equal(tick('east').skills.form, 'normal');
+    assert.equal(tick('north').skills.form, 'normal');
   }
 });
 
@@ -2098,7 +2114,7 @@ test('thief previews and field poses keep their separate outfits, including shir
 test('menu loadouts match both products and reference isolated idle poses and offline skill icons', async () => {
   const record = payload.content.find(e => e.namespace === 'struct.BossBattleLoadouts' && e.key === 'preview');
   const previews = JSON.parse(Buffer.from(record.body, 'base64'));
-  const {'dragon-knight': dragon, brawler} = previews;
+  const {'dragon-knight': dragon, brawler, striker} = previews;
   for (const id of ['dawn-warrior','paladin','hero','archer','marksman','captain']) {
     const parts = JSON.parse(await readFile(resolve(projectRoot, '../shared/avatar-presets', id + '.json')));
     const {value: {avatar, equipment, nameTag}} = await content.record(null, record.namespace, id);
@@ -2118,9 +2134,10 @@ test('menu loadouts match both products and reference isolated idle poses and of
   const config = JSON.parse(await readFile(resolve(sourceRoot, 'content/skills.json')));
   const alternate = payload.content.find(e => e.namespace === record.namespace && e.key === 'brawler');
   const preset = JSON.parse(Buffer.from(alternate.body, 'base64'));
+  const {value: fighter} = await content.record(null,record.namespace,'striker');
   const avatar = field.root.children.find(n => n.key === field.player.nodeKey).children[0];
   for (const [menu, equipment, set, actor] of [[dragon, field.equipment, field.skillSet, avatar],
-    [brawler, preset.equipment, preset.set, preset.avatar]]) {
+    [brawler, preset.equipment, preset.set, preset.avatar],[striker,fighter.equipment,fighter.set,fighter.avatar]]) {
     assert.deepEqual(menu.equipment, equipment);
     assert.deepEqual(menu.skillSet, {id: set.id, revision: set.revision});
     assert.deepEqual(menu.actor.clip, actor.children.find(node => node.attrs.name === menu.actor.action).data.clip);
@@ -2128,16 +2145,18 @@ test('menu loadouts match both products and reference isolated idle poses and of
   }
   assert.deepEqual(dragon.forms.normal.bindings, field.skillSet.buttons);
   assert.deepEqual(brawler.forms, config.forms);
+  assert.deepEqual(striker.forms.normal.bindings,fighter.set.buttons);
+  assert.deepEqual(striker.forms.energy.bindings,fighter.set.energy.bindings);
   assert.deepEqual(Object.fromEntries(Object.entries(brawler.skills).map(([id, s]) => [id, s.level])), config.levels);
   for (const [loadout, root, action, count] of [[dragon, resolve(projectRoot, '../shared/avatar-presets/dragon-knight'), 'stand2', 4],
-    [brawler, resolve(sourceRoot, 'content'), 'stand1', 8]]) {
+    [brawler, resolve(sourceRoot, 'content'), 'stand1', 11],[striker,resolve(sourceRoot,'content'),'stand1',7]]) {
     assert.deepEqual(loadout.parts, JSON.parse(await readFile(resolve(root, 'initial-avatar.json'))));
     assert.equal(loadout.actor.action, action);
     assert.equal(loadout.actor.clip.playback.mode, 'loop');
     assert.ok(loadout.actor.clip.frames.length > 1);
     assert.equal(Object.keys(loadout.skills).length, count);
     for (const {resource} of Object.values(loadout.actor.data.sprites.pages)) {
-      assert.equal(resource.key.startsWith('brawler/'), loadout === brawler);
+      assert.equal(resource.key.startsWith('brawler/'), loadout === brawler || loadout === striker);
       assert.equal(resource.contentVersion, resources.get('resource.Avatar/' + resource.key).contentVersion);
     }
     for (const [id, {icon, name}] of Object.entries(loadout.skills)) {
@@ -3296,6 +3315,7 @@ test('100% final core sustained damage against natural regeneration for one simu
     const host = createMapHost(altar, buildArrivalMovementState({x: -220, y: -211}, altar.footholdCollisionPlan,
       {mapEnvironment: altar.mapEnvironment, facing: 'right'}));
     t.after(() => host.close());
+    if (loadout === 'brawler') host.publish({viewport,ticks:1,presses:['north']},()=>{});
     const {boss} = host.publish({viewport, ticks: 1, presses: loadout === 'brawler' ? ['north'] : []}, () => {});
     boss.seed = 55;
     const controller = encounterFor(plan.event);
@@ -4188,9 +4208,9 @@ test('legacy receiver treats the installed Thunder Spear as physical under 140 a
   }
 });
 
-test('fourteen loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
+test('fifteen loadouts on five installed maps validate the first published tree and a zero-tick resize', async t => {
   const rows = [];
-  for (const loadout of ['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero']) {
+  for (const loadout of ['dragon-knight','brawler','striker','ice-lightning','fire-poison','blaze-wizard','bishop','archer','marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero']) {
     const settings = {...createSettings(field.settings).active, loadout, balrogCount:12};
     for (const portal of [null, ...field.portals]) {
       for (const ticks of [0,8]) {
@@ -4222,7 +4242,7 @@ test('fourteen loadouts on five installed maps validate the first published tree
       }
     }
   }
-  assert.equal(rows.length, 14 * 5 * 2);
+  assert.equal(rows.length, 15 * 5 * 2);
   assert.equal(new Set(rows.map(([map,job,ticks]) => [map,job,ticks].join('/'))).size, rows.length);
   t.diagnostic(JSON.stringify({columns:['map','loadout','firstTicks','children'],rows}));
 });
@@ -4283,7 +4303,7 @@ test('T02 key edges, replies, post-commit notification and four independent drop
   const brawler = await load('brawler');
   const make = () => createMapHost(brawler);
   const combat = {receivers:[dummy('target',55)], evaluate:()=>1};
-  const first = {ticks:1,presses:['east']};
+  const first = {ticks:1,presses:['north']};
   const rows = [first,{ticks:3},{ticks:5,presses:['rightBumper']}];
   const early = replay(make,[first,{ticks:8,presses:['rightBumper']}],{combat});
   const ref = replay(make,rows,{limit:1,combat});
@@ -4705,7 +4725,7 @@ test('T08 Brawler turns on birth, refuses an empty frame and locks on the reopen
     const host = startArena(arena);
     t.after(()=>host.close());
     runTicks(host,48);
-    runTicks(host,1,['east']);
+    runTicks(host,1,['north']);
     const player = host.state.movement;
     assert.equal(player.grounded,true);
     Object.assign(arena.boss.slots[0],{x:player.worldX-55,y:player.worldY});
@@ -4849,7 +4869,7 @@ test('T14 dispel detaches the old pose, holds the attack for 2440 ms and rejects
     const host=startArena(arena);
     t.after(()=>host.close());
     runTicks(host,48);
-    runTicks(host,1,['east']);
+    runTicks(host,1,['north']);
     prepareDispel(host,at+20);
     runTicks(host,1);
     const start = host.state.movement.worldX;
@@ -4880,7 +4900,7 @@ test('T14 dispel detaches the old pose, holds the attack for 2440 ms and rejects
     assert.deepEqual(nodes,[0,1,2,3,4,5]);
     runTicks(host,1);
     runTicks(host,1,['rightBumper']);
-    assert.equal(host.state.skills.activeCast?.skill.id,'5001001');
+    assert.equal(host.state.skills.activeCast?.skill.id,'5101003');
   }
   const untouched={pickpocketMs:500,darkSightMs:800};
   assert.equal(dispelPlayer(untouched),untouched);
@@ -4891,7 +4911,8 @@ test('T14 super form keeps zero-time and later strikes once, including an immedi
   for (const timing of [20,740]) {
     const host = startArena(arena);
     t.after(()=>host.close());
-    runTicks(host,48);
+    runTicks(host,47);
+    runTicks(host,1,['north']);
     runTicks(host,1,['north']);
     prepareDispel(host,timing+20);
     runTicks(host,1);
@@ -5746,7 +5767,7 @@ test('T27 Brawler and Chief Bandit admit only the current frame and never replac
       const host=startArena(arena);
       t.after(()=>host.close());
       runTicks(host,48);
-      runTicks(host,1,role==='brawler'?['east']:[]);
+      runTicks(host,1,role==='brawler'?['north']:[]);
       const {worldX,worldY}=host.state.movement;
       Object.assign(arena.boss.slots[0],{x:worldX-55,y:worldY});
       runTicks(host,offset);
@@ -5788,7 +5809,7 @@ test('T27 post-dispel old skill ends across a batch, no held attack leaks throug
     const make=()=>{
       const host=startArena(arena);
       runTicks(host,48);
-      runTicks(host,1,['east']);
+      runTicks(host,1,['north']);
       prepareDispel(host,at+20);
       runTicks(host,1);
       return host;
@@ -5805,7 +5826,7 @@ test('T27 post-dispel old skill ends across a batch, no held attack leaks throug
     const host=startArena(arena);
     try {
       runTicks(host,48);
-      runTicks(host,1,['east']);
+      runTicks(host,1,['north']);
       prepareDispel(host,20,dx);
       host.state.boss.mobs[0].worldY+=dy;
       runTicks(host,1);
@@ -6077,7 +6098,7 @@ test('T27 dispelled Fist neither crosses a wall nor steps onto missing support',
     const host=startArena(arena);
     t.after(()=>host.close());
     runTicks(host,48);
-    runTicks(host,1,['east']);
+    runTicks(host,1,['north']);
     prepareDispel(host,at+20);
     runTicks(host,1);
     runTicks(host,37,['rightBumper']);
@@ -6114,7 +6135,7 @@ test('T27 seal or stun coexists with dispel, and cleansing does not restore form
     t.after(()=>host.close());
     runTicks(host,48);
     const ice=role==='ice-lightning';
-    runTicks(host,1,[ice?'north':'east']);
+    runTicks(host,1,['north']);
     runTicks(host,9);
     const prior=host.state;
     const deadline=prior.boss.time+20;

@@ -83,8 +83,9 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       slow:combat.slow,stun:combat.stun,seal:combat.seal,playerEffects:combat.playerEffects}));},
     admit(request,{ready=true,travelPending=field.portalTravel?.phase==='preparing'}={}) {
       open();
-      if (request.action === 'cancel' && request.button === 'east' && body.magnet) {
-        cancelMagnet(body);
+      if (request.action === 'cancel' && request.button === 'east') {
+        if (body.magnet) cancelMagnet(body);
+        else if (!cancelCharge(body)) return false;
         revision++;
         return true;
       }
@@ -93,7 +94,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         if (releasing && cancelCharge(body)) revision++;
         return false;
       };
-      const command = skillPlan.forms && resolveSkillCommand(skillPlan,body.activeBody,request.button,body.combo ?? body.enchant ?? body.summon);
+      const command = skillPlan.forms && resolveSkillCommand(skillPlan,body.activeBody,request.button,body.combo ?? body.enchant ?? body.energy ?? body.summon);
       if (request.action === 'up' && !releasing && command?.kind !== 'magnet') {
         if (command?.skillId !== GRENADE || body.grenadeAt === undefined) return false;
         request = {...request,chargeMs:takeGrenadeCharge(body)};
@@ -106,7 +107,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       if(!command&&(combat.stun||combat.seal)&&(attacking||body.activeBody.kind!=='morph'))return false;
       if(!command&&attacking&&(!ready||travelPending||combat.attack.state.error||combat.attack.dispelledCast))return false;
       const context = bodyContext(field);
-      if ((skillPlan.hero || skillPlan.combo || skillPlan.enchant || skillPlan.attacks?.[command?.skillId]?.throwing || skillPlan.forms?.armed) && request.intent?.facing) context.facing = request.intent.facing;
+      if ((skillPlan.hero || skillPlan.combo || skillPlan.enchant || skillPlan.energy || skillPlan.forms?.super || skillPlan.attacks?.[command?.skillId]?.throwing || skillPlan.forms?.armed) && request.intent?.facing) context.facing = request.intent.facing;
       const admission=admitSkill(body,{...request,movement:handler.movement,drops,...context,plan:skillPlan,
         selectReveal:attack=>canUseFormCommand(attack,{ready,travelPending,combat,attack:combat.attack})
           ? planMapAttack(runtime,combat.attack.state,attack,field.player) : null,
@@ -124,7 +125,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         return true;
       }
       const selection=command && attacking ? admission.revealSelection ?? planMapAttack(runtime,combat.attack.state,admission,field.player) : undefined;
-      if(selection===null)return false;
+      if(selection===null)return denied();
       const range = skillPlan.attacks?.[admission.skillId]?.assaultRange;
       const landing = range && assaultLanding(handler.movement,fieldPlan,range);
       if (range && !landing) return false;

@@ -17,13 +17,14 @@ test('Travel shares only avatar choices, with independent defaults, persistence 
     ['dragon-knight','龙骑士'], ['brawler','拳手'], ['ice-lightning','冰雷巫师'], ['fire-poison','火毒巫师'],
     ['blaze-wizard','炎术士'], ['bishop','主教'], ['archer','神射手'], ['marksman','箭神'],
     ['night-lord','隐士'], ['chief-bandit','侠盗'], ['captain','船长'],
-    ['dawn-warrior','魂骑士'], ['paladin','圣骑士'], ['hero','英雄'],
+    ['dawn-warrior','魂骑士'], ['paladin','圣骑士'], ['hero','英雄'], ['striker','奇袭者'],
   ]);
   assert.equal(createSettings({...choice,loadout:'captain'}).saved.loadout,'captain');
   assert.deepEqual(travel.fields[0].options,battle.fields[0].options);
   const dagger = travel.fields[0].options.find(item=>item.value==='chief-bandit');
   assert.match(dagger.description,/暗杀/);
-  for (const {value:loadout} of travel.fields[0].options) {
+  for (const {value:loadout,description} of travel.fields[0].options) {
+    assert.doesNotMatch(description,/\b[QVXYZB]\b/,loadout);
     const restored = {...choice, loadout};
     const defaults = {zakumHpDivisor:500, balrogCount:1, ...bossDefaults};
     const sessions = [createSettings(restored), battle.createSettings(defaults, restored)];

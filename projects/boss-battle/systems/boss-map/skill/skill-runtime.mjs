@@ -4,7 +4,8 @@ import {HERO, heroCast, heroControl, heroFollowUp, heroToggle, releaseHero} from
 import {DAWN,advanceOrbit,dawnCast,groupArea,openCombo,releaseCombo} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {PALADIN, paladinCast, paladinControl, startMagnet, advanceMagnet, MAGNET_REUSE_MS} from '../../../../../src/simulation/skills/paladin.mjs';
 import {advanceBowPose,bowSupported,isBowAttack,PULSE} from '../../../../../src/simulation/skills/bow.mjs';
-import {advanceCharge, chargeLimit, ICE_ARROW, isCrossbowAttack, PHOENIX, PIERCE} from '../../../../../src/simulation/skills/crossbow.mjs';
+import {chargeLimit, ICE_ARROW, isCrossbowAttack, PHOENIX, PIERCE} from '../../../../../src/simulation/skills/crossbow.mjs';
+import {advanceCharge,isChargedAttack,isPunchMovement,isScrewHold,punchSupported} from '../../../../../src/simulation/skills/held-skill.mjs';
 import {classifyRequest} from '../boss/damage-source.mjs';
 import {startPartner, stepPartner, endPartner, transferPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {controlDenial, magicStartDenied} from '../../../../../src/simulation/skills/cast-admission.mjs';
@@ -13,6 +14,7 @@ import {advanceEffect, areaPlacement, castSnapshot} from '../../../../../src/sim
 import {stepSummon} from '../../../../../src/simulation/skills/player-summon.mjs';
 import {stepAreas} from '../../../../../src/simulation/skills/area-status.mjs';
 import {lockBlade,launchBlade,lockProjectile,launchProjectile,advanceProjectile} from '../../../../../src/simulation/skills/projectile.mjs';
+import {dragonNode, punchMotion} from '../../../../../src/simulation/skills/brawler-combat.mjs';
 import {planThrow,enqueueThrow,stepThrows} from '../../../../../src/simulation/skills/throwing.mjs';
 import {lockTargets,resolveTargets} from './attack-targets.mjs';
 import {startRush} from './rush-motion.mjs';
@@ -34,7 +36,7 @@ export function bindBossSkills(set, bodyFor) {
     [form, Object.keys(bodyFor({form}).actions)]));
   const {version, id, revision} = set;
   return registry.bindSet({version, id, revision, attacks, forms, summonBindings:set.summonBindings, teleport:set.teleport, darkSight:set.darkSight,
-    hero:set.hero, combo:set.combo, enchant:set.enchant, revealAttackId:set.revealAttackId, shadowPartner:set.shadowPartner},
+    hero:set.hero, energy:set.energy, combo:set.combo, enchant:set.enchant, revealAttackId:set.revealAttackId, shadowPartner:set.shadowPartner},
     {buttons: ['east', 'north', 'leftBumper', 'rightBumper'], actionsByForm});
 }
 
@@ -42,6 +44,10 @@ export function initialSkills(forms, previous) {
   const state = {activeCast: null, effects: [], serial: 0, rush: null, rushReadyMs: 0, selfStunMs: 0};
   if (previous?.partner?.active) {
     state.partner = transferPartner(previous.partner);
+    state.serial = previous.serial;
+  }
+  if (previous?.energy) {
+    state.energy = true;
     state.serial = previous.serial;
   }
   if (previous?.pickpocketMs > 0) {
@@ -72,7 +78,7 @@ export function initialSkills(forms, previous) {
     state.summon = {...previous.summon};
     state.serial = previous.serial;
   }
-  if (!forms) return state;
+  if (!forms) return previous?.reuse ? {...state,reuse:previous.reuse} : state;
   return {...state, form: previous?.form ?? 'normal',
     bodySerial: 0, reuse: previous?.reuse ?? {}, fadeMs: 0};
 }
@@ -80,6 +86,8 @@ export function initialSkills(forms, previous) {
 // Dispel changes the presented body immediately. The accepted attack still owns
 // its serial, lock, terrain-constrained stride, node cursor and busy interval.
 export function dispelPlayer(state, definitions) {
+  if (isScrewHold(state?.activeCast)) state = {...state,activeCast:null};
+  if (state?.energy) state = {...state,energy:false,effects:state.effects.filter(e=>e.id!=='15100004')};
   if (state?.finalAttack || state?.stanceMs > 0) state = {...state,finalAttack:false,stanceMs:0};
   if (state?.enchant) state = {...state, enchant:null};
   if (state?.combo) {
@@ -122,6 +130,13 @@ export function admitCommand(state, command, movement, {field, receivers, canAtt
     return {...state,form:enter ? command.target : 'normal',bodySerial:state.bodySerial+1,effects};
   }
   if (state.chargeStartedAt !== undefined) return state;
+  if (command.kind === 'energy') {
+    const serial = state.serial + 1, energy = !state.energy;
+    const effects = state.effects.filter(e=>e.id!==command.skillId);
+    if (energy) effects.push({id:command.skillId,serial,facing:movement.facing,elapsedMs:0,
+      endMs:field.skillSet.tracks.find(t=>t.id===command.skillId).endMs});
+    return {...state,energy,serial,effects};
+  }
   if (command.skillId === GRENADE) {
     // A flight reserves its explosion lane until the last frame of special.
     const bursts = state.effects.filter(e=>e.id==='special'+GRENADE).length;
@@ -202,10 +217,21 @@ export function admitCommand(state, command, movement, {field, receivers, canAtt
   return {...next,landing};
 }
 
-// The charge owns one serial. Choose targets and the melee fallback only on release.
-export function releasePierce(state, movement, receivers) {
+// The charge owns one serial. Recheck support and cooldown, then take a
+// fresh facing, origin and target lock only when the button is released.
+export function releaseCharge(state,movement,receivers,field) {
   const cast = state.activeCast;
   if (cast?.chargeMs === undefined) return state;
+  if (cast.skill.id === PIERCE) return releasePierce(state,movement,receivers);
+  const idle = {...state,activeCast:null};
+  if (state.energy || cast.dispelled) return idle;
+  return admitSkill(idle,cast.skill,movement,skillLimit(field,cast.skill.id),receivers,
+    field.footholdCollisionPlan.segments,undefined,cast.serial);
+}
+
+export function releasePierce(state, movement, receivers) {
+  const cast = state.activeCast;
+  if (cast?.chargeMs === undefined || cast.skill.id !== PIERCE) return state;
   const skill = cast.skill;
   const limit = Math.min(skill.throwing.limit,chargeLimit(cast.chargeMs));
   return startThrow(state,skill,movement,movement.facing ?? cast.facing,receivers,state.serial,{...skill.throwing,limit});
@@ -230,9 +256,10 @@ function startThrow(state,skill,movement,facing,receivers,serial,spec) {
     [...state.effects,{id:skill.id,facing,elapsedMs:0,endMs:skill.effectEndMs,serial}]};
 }
 
-export function admitSkill(state, skill, movement, fieldLimit, receivers, segments, heroSpec) {
+export function admitSkill(state, skill, movement, fieldLimit, receivers, segments, heroSpec, chargeSerial) {
   if (state.darkSightMs > 0 && skill.id !== MESO_BOMB) return state;
   if (state.activeCast || state.selfStunMs > 0 || magicStartDenied(skill.id, movement)) return state;
+  if (isPunchMovement(skill.id) && ((fieldLimit & 2) || !punchSupported(movement) || state.reuse?.[skill.id] > 0)) return state;
   if (skill.form && (skill.form !== state.form || state.reuse[skill.id] > 0 ||
       (skill.form !== 'normal' && !movement.grounded) ||
       (skill.id === '5121005' && (fieldLimit & 2)))) return state;
@@ -244,7 +271,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
   if (skill.id === '1321003' && (!movement.grounded || (fieldLimit & 2) ||
       movement.simulationTimeMs < state.rushReadyMs)) return state;
   // HP and MP are unrestricted in Boss Battle, including the Roar threshold.
-  const serial = state.serial + 1;
+  const serial = chargeSerial ?? state.serial + 1;
   const facing = movement.facing;
   const dawn = skill.dawn && dawnCast(skill.dawn,state.combo,serial);
   const paladin = skill.paladin && paladinCast(skill.paladin,state.enchant,serial);
@@ -261,7 +288,7 @@ export function admitSkill(state, skill, movement, fieldLimit, receivers, segmen
     activeCast.hero = hero;
     if (hero.proc) activeCast.final = heroSpec.final;
   }
-  if (skill.id === PIERCE) return {...state,serial,activeCast:{...activeCast,serial,chargeMs:0}};
+  if (chargeSerial === undefined && isChargedAttack(skill.id)) return {...state,serial,activeCast:{...activeCast,serial,chargeMs:0}};
   if (skill.throwing) return startThrow(state,skill,movement,facing,receivers,serial,skill.throwing);
   if (skill.targetsAt) {
     const reach = waveReach(segments, movement.worldX, movement.worldY, facing === 'left' ? -1 : 1);
@@ -381,6 +408,25 @@ function beginFinal(state, cast, origin) {
     {id,serial,pose:action,facing,elapsedMs:0,endMs:durationMs}]};
 }
 
+// A live parent can move during temporary immunity. Locked shots recheck on
+// arrival. Sweeps and energy chains can only acquire damageable contacts.
+function stepProjectile(shot, delta, atMs, epoch, requests, combat) {
+  const candidates = ((shot.lock && combat?.live) || combat?.receivers || []).filter(t => t.active && t.alive && (shot.lock ||
+    (!t.invincible && !t.fault && (!t.allowedSkills?.length || t.allowedSkills.includes(shot.id)))));
+  const {next, impacts} = advanceProjectile(shot, delta, candidates);
+  if (impacts.length) {
+    const request = {id:shot.id, serial:shot.serial, epoch, nodeIndex:0, facing:shot.facing, lines:1,
+      originX:shot.originX, originY:shot.originY, range:shot.spec.range, atMs};
+    if (shot.dawn) request.dawn=shot.dawn;
+    classifyRequest(request,combat);
+    const targets = resolveTargets(request, candidates, combat.evaluate, impacts);
+    for (const target of targets) target.targetIndex = impacts[target.targetIndex].lane;
+    const result = {...request,targets};
+    requests.push(combat.submit ? combat.submit(result) : result);
+  }
+  return next;
+}
+
 // One release describes an attack request, never a fabricated hit or damage result.
 export function stepSkills(state, movement, epoch, delta, requests, combat, player = movement, field) {
   if (state.stanceMs > 0) state = {...state,stanceMs:Math.max(0,state.stanceMs-delta)};
@@ -391,10 +437,10 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
       effects:state.effects.map(e=>advanceEffect(e,delta,player)).filter(e=>e.elapsedMs<e.endMs)};
   }
   if (state.orbit || state.combo) state={...state,orbit:advanceOrbit(state.orbit,state.combo,delta)};
-  if (state.form) {
+  if (state.reuse) {
     const reuse = {};
     for (const [id, ms] of Object.entries(state.reuse)) if (ms > delta) reuse[id] = ms - delta;
-    state = {...state, reuse, fadeMs: Math.max(0, state.fadeMs - delta)};
+    state = {...state, reuse, ...(state.form && {fadeMs: Math.max(0, state.fadeMs - delta)})};
   }
   if (state.partner) state = {...state,partner:stepPartner(state.partner,delta,player,state.activeCast?.facing)};
   if (state.darkSightMs > 0) state = {...state,darkSightMs:Math.max(0,state.darkSightMs-delta)};
@@ -426,23 +472,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     }
   }
   if (state.projectile) {
-    const shot = state.projectile;
-    // A live parent can move during temporary immunity. resolveTargets checks
-    // damage eligibility on arrival. Piercing still skips immune contacts.
-    const candidates = ((shot.lock && combat?.live) || combat?.receivers || []).filter(t => t.active && t.alive && (shot.lock ||
-      (!t.invincible && !t.fault && (!t.allowedSkills?.length || t.allowedSkills.includes(shot.id)))));
-    const {next, impacts} = advanceProjectile(shot, delta, candidates);
-    if (impacts.length) {
-      const request = {id:shot.id, serial:shot.serial, epoch, nodeIndex:0, facing:shot.facing, lines:1,
-        originX:shot.originX, originY:shot.originY, range:shot.spec.range, atMs:movement.simulationTimeMs + delta};
-      if (shot.dawn) request.dawn=shot.dawn;
-      classifyRequest(request,combat);
-      const targets = resolveTargets(request, candidates, combat.evaluate, impacts);
-      for (const target of targets) target.targetIndex = impacts[target.targetIndex].lane;
-      const result = {...request,targets};
-      requests.push(combat.submit ? combat.submit(result) : result);
-    }
-    state = {...state, projectile:next};
+    state = {...state,projectile:stepProjectile(state.projectile,delta,movement.simulationTimeMs+delta,epoch,requests,combat)};
   }
   if (!state.activeCast && !state.effects.length) return state;
   const cast = state.activeCast && {...state.activeCast};
@@ -453,7 +483,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     const request = release(cast, cast.origin, state.serial, epoch, movement.simulationTimeMs);
     cast.locked = lockTargets(request, combat?.receivers ?? []);
   }
-  while (cast && cast.skill.id !== GRENADE && !cast.skill.throwing && cast.skill.nodes && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
+  while (cast && cast.chargeMs === undefined && cast.skill.id !== GRENADE && !cast.skill.throwing && cast.skill.nodes && !cast.skill.summon && cast.elapsedMs + delta >= cast.skill.nodes[cast.nodeIndex]?.atMs) {
     const request = release(cast, cast.origin ?? movement, state.serial, epoch, movement.simulationTimeMs);
     // The wave propagates in target order. Later strikes never replace a dead or respawned target.
     const {targetsAt, nodes} = cast.skill;
@@ -479,18 +509,23 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
       continue;
     }
     if (cast.skill.projectile) {
-      const projectile = launchProjectile(cast.skill.projectile, request.id, request.serial, cast.facing,
+      let projectile = launchProjectile(cast.skill.projectile, request.id, request.serial, cast.facing,
         cast.origin, cast.projectileLock, combat?.live ?? combat?.receivers);
+      const remaining = cast.elapsedMs+delta-nodes[cast.nodeIndex].atMs;
+      if (cast.skill.projectile.mode==='chain' || (request.id==='15111007' && remaining>0))
+        projectile = stepProjectile(projectile,remaining,movement.simulationTimeMs+delta,epoch,requests,combat);
       state = {...state, projectile};
       cast.nodeIndex++;
       continue;
     }
     if (cast.skill.stun && !cast.paladin && !cast.hero) request.stun = cast.skill.stun;
     if (cast.skill.freezeMs) request.freezeMs = cast.skill.freezeMs;
-    const locked = targetsAt ? cast.locked?.filter((_, i) => targetsAt[i] === nodes[cast.nodeIndex].atMs) : cast.locked;
+    const dragon = request.id === '5121001';
+    const locked = dragon ? cast.locked?.filter(lock=>dragonNode(lock.distance)===cast.nodeIndex)
+      : targetsAt ? cast.locked?.filter((_, i) => targetsAt[i] === nodes[cast.nodeIndex].atMs) : cast.locked;
     classifyRequest(request,combat);
     const targets = combat ? resolveTargets(request, combat.receivers, combat.evaluate, locked) : [];
-    if (targetsAt) for (const t of targets) t.targetIndex = cast.locked.findIndex(item => item.key === t.key);
+    if (targetsAt || dragon) for (const t of targets) t.targetIndex = cast.locked.findIndex(item => item.key === t.key);
     const result = {...request,targets};
     const committed = combat?.submit ? combat.submit(result) : result;
     if (cast.skill.finisher && cast.nodeIndex === 0) cast.openingSelected = committed.targets.length > 0;
@@ -512,6 +547,14 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
     requests.push(committed);
     if (request.id === '1321003' && committed.targets.some(t => t.hit)) {
       state = {...state, rush: startRush(request), rushReadyMs: request.atMs + 1770};
+    }
+    // The map advances rush after this release, so include only time from
+    // previous ticks here. Reuse, in contrast, has already advanced by delta.
+    const motion = committed.targets.length && punchMotion(request.id,request.facing,cast.elapsedMs);
+    if (motion) {
+      const reuse = {...state.reuse};
+      for (const id of motion.skills) reuse[id] = Math.max(0,motion.deadline-cast.elapsedMs-delta);
+      state = {...state,rush:motion.rush,reuse};
     }
     cast.nodeIndex++;
   }

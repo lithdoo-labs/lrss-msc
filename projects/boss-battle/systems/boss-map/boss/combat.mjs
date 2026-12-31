@@ -404,7 +404,8 @@ export function settle(state, request, field) {
       armArea(state,m,index,field,'damage');
       continue;
     }
-    const controlled = request.hero || request.paladin ? mobileSummon(m,template) : (m.capabilities?.control ?? (m.part === 'summon'));
+    const controlled = request.hero || request.paladin || request.id === '5101002'
+      ? mobileSummon(m,template) : (m.capabilities?.control ?? (m.part === 'summon'));
     if (m.hp && result.hit && request.freezeMs && controlled) {
       const crossbow = request.id === ICE_ARROW || request.id === PHOENIX;
       const duration = crossbow ? Math.max(m.freezeMs ?? 0,request.freezeMs) : request.freezeMs;

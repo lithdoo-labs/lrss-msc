@@ -44,7 +44,7 @@ test('transformed brawler travels to the altar and lands Fist on a live arm', {t
     await page.keyboard.press('Enter');
     await waitBody('ms-avatar[action=stand1]');
     await ready('910000000');
-    await page.keyboard.press('KeyX');
+    await page.keyboard.press('KeyV');
     await waitBody('ms-morph');
     await walk(661);
     await page.keyboard.press('ArrowUp');

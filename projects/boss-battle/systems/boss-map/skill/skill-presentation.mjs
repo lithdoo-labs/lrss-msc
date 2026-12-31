@@ -1,3 +1,4 @@
+import {punchVariant, dragonTimes} from '../../../../../src/simulation/skills/brawler.mjs';
 import {heroHit, heroDelay} from '../../../../../src/simulation/skills/hero.mjs';
 import {DAWN,dawnDelay,dawnHitAge,dawnHit,orbitFrame} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {paladinHit,paladinDelay} from '../../../../../src/simulation/skills/paladin.mjs';
@@ -20,7 +21,7 @@ import {seekClipPresentation} from '../../../../../src/presentation/components/m
 export function hitEffects(state, set, request, boss) {
   const claw = request.melee && !isCrossbowAttack(request.id) && set.definitions[request.id].throwing?.weapon !== 'bow';
   const id = 'hit' + (claw ? '4111005' : request.id);
-  if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && !request.throwing && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone && !set.definitions[request.id].summon)) return state;
+  if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && request.id!=='5101003' && request.id!=='5121001' && !request.throwing && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone && !set.definitions[request.id].summon)) return state;
   const endMs = Math.max(...set.tracks.filter(t => t.id === id).map(t => t.endMs));
   const effects = [...state.effects];
   for (const target of request.targets) {
@@ -31,6 +32,11 @@ export function hitEffects(state, set, request, boss) {
     const impact = {id, lane:target.targetIndex, facing:request.facing,
       elapsedMs:-bishopImpactDelay(request.id,target.targetIndex) || 0, endMs,
       target:mob.key, spawnedAt:mob.spawnedAt};
+    const punch = punchVariant(request.id,request.nodeIndex,target.targetIndex,request.serial);
+    if (punch !== undefined) {
+      impact.variant = punch;
+      if (request.id === '5121001') impact.elapsedMs = dragonTimes[punch];
+    }
     if (request.dawn || request.paladin || request.hero) {
       const variant = request.hero ? heroHit(request.hero,target.targetIndex)
         : request.paladin ? paladinHit(request.paladin,target.targetIndex)
@@ -127,7 +133,8 @@ export function projectTracks(tracks, hosts, state, movement, emit, boss, scene,
     const area = areas.length && track.lane !== undefined && byLane.get(track.id + ':' + track.lane);
     const status = track.branch==='mob' && stunned?.filter(m=>track.id==='mob'+(m.stunSource??'4211002'))[track.lane];
     const held = track.id === GRENADE && state.chargeStartedAt !== undefined;
-    const active = held ? {facing:movement.facing,elapsedMs:(movement.simulationTimeMs-state.chargeStartedAt)%track.endMs} :
+    const aura = track.id === 'energyAura' && state.energy;
+    const active = aura ? {facing:movement.facing,elapsedMs:movement.simulationTimeMs%track.endMs} : held ? {facing:movement.facing,elapsedMs:(movement.simulationTimeMs-state.chargeStartedAt)%track.endMs} :
       status ? {target:status.key,spawnedAt:status.spawnedAt,facing:status.facing,
       elapsedMs:(boss.time-status.assaultAt)%track.endMs} : companion?.track === track.id ? companion : area ? {...area, facing:'left', elapsedMs:area.ageMs % track.endMs} : effectInstance(track, state.effects);
     const mist = active && track.mist && mistClip(data.clip, track.mist, active, state.areas.zones);

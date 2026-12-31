@@ -4,9 +4,8 @@ import {createFeedbackSlots} from '../../../../src/presentation/projection/feedb
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops, dropVolume} from '../../../../src/presentation/projection/field-drops.mjs';
 import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission.mjs';
-import {chargeFrames,phoenixTiles,PHOENIX,PIERCE} from '../../../../src/simulation/skills/crossbow.mjs';
-import {bowSupported} from '../../../../src/simulation/skills/bow.mjs';
-import {mobileCast} from '../../../../src/simulation/skills/held-skill.mjs';
+import {phoenixTiles,PHOENIX} from '../../../../src/simulation/skills/crossbow.mjs';
+import {chargeFrames,chargeSupported,chargeTiming,mobileCast} from '../../../../src/simulation/skills/held-skill.mjs';
 import {cancelCharge} from './avatar/avatar-body-action.mjs';
 import {summonTrack, projectileTrack, grenadeTracks, projectPlayerProjectiles} from './presentation/combat/attack-feedback-projection.mjs';
 import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
@@ -264,6 +263,7 @@ export default defineSubsystem(scope => {
 
     function updateSkillStatus() {
       const {combo,enchant,partner,pickpocketMs}=presentation;
+      if (skillPlan.energy) return menu?.status(skillPlan.energy,0,{energy:!!presentation.energy});
       if (skillPlan.hero) return menu?.status(skillPlan.hero,presentation.stanceMs,combo,null,presentation.finalAttack);
       menu?.status(skillPlan.enchant ?? skillPlan.combo ?? skillPlan.shadowPartner ?? skillPlan.pickpocket,
         pickpocketMs,
@@ -278,13 +278,9 @@ export default defineSubsystem(scope => {
     }
 
     let syncCharge = () => {};
-    function cancelPierce() {
-      if (cancelCharge(presentation)) syncCharge();
-    }
-
     function interruptCharge() {
       cancelHeldMagnet();
-      cancelPierce();
+      if (cancelCharge(presentation)) syncCharge();
     }
 
     function resetInput() {
@@ -459,11 +455,12 @@ export default defineSubsystem(scope => {
       syncCharge = () => {
         const cast = presentation.activeCast;
         const active = cast?.chargeMs !== undefined;
-        const key = active ? [sceneEpoch,cast.serial,Math.floor((cast.chargeAgeMs ?? 0)/700)].join(':') : null;
+        const timing = active && chargeTiming(cast);
+        const key = active ? [sceneEpoch,cast.serial,Math.floor((cast.chargeAgeMs ?? 0)/timing.loopMs)].join(':') : null;
         if (key !== loopKey) {
           if (loop) emitSounds(domain,[{targetKey:loop.targetKey,name:'stop',data:{eventId:loop.data.eventId}}]);
           loopKey = key;
-          loop = active && sound?.cue('skill','player','loop'+PIERCE,key);
+          loop = active && sound?.cue('skill','player','loop'+timing.id,key);
           if (loop) emitSounds(domain,[loop]);
         }
         updateSkillStatus();
@@ -481,6 +478,7 @@ export default defineSubsystem(scope => {
           player: fieldState.player, cameraX, cameraY, movement: lrss.movement,
           contact: contactRuntime.state, context: lrss.combat?.context, eventSequence,
           ...(skillPlan?.hero && {combo:presentation.combo,finalAttack:!!presentation.finalAttack,stanceMs:presentation.stanceMs ?? 0}),
+          ...(skillPlan?.energy && {energy:!!presentation.energy}),
           ...(skillPlan?.enchant && {enchant:presentation.enchant,magnet:presentation.magnet}),
           numbers: feedback?.numbers, markers: feedback?.markers, hits: feedback?.hits,
           ordinary: lrss.combat?.ordinary,
@@ -768,7 +766,7 @@ export default defineSubsystem(scope => {
         staged.commit();
         drops = nextDrops;
         pickupPressed = pickup;
-        if (presentation.enchant !== nextPresentation.enchant ||
+        if (presentation.enchant !== nextPresentation.enchant || presentation.energy !== nextPresentation.energy ||
             skillPlan?.hero && !!presentation.combo !== !!nextPresentation.combo) repeatButton = null;
         fieldState=nextField;lrss.movement=nextMovement;presentation=installBodyCarrier(lrss,nextPresentation);jumpLatch=jump;
         attackOwner=lrss.combat.attack;eventSequence=lrss.combat.eventSequence;automaticPortalGate=gate;
@@ -817,7 +815,7 @@ export default defineSubsystem(scope => {
         const cues = [];
         let poseAction = avatarAction;
         for (let index = 0; index < count; index += 1) {
-          if (!sceneGate.ready || !bowSupported(lrss.movement) || fieldState.portalTravel?.phase==='preparing') cancelCharge(presentation);
+          if (!sceneGate.ready || !chargeSupported(presentation.activeCast,lrss.movement) || fieldState.portalTravel?.phase==='preparing') cancelCharge(presentation);
           const sequenceActive = presentation.activeCast != null && !mobileCast(presentation);
           if (sequenceActive) jumpLatch = false;
           const jumpPressed = sequenceActive ? false : jumpLatch;
@@ -827,6 +825,7 @@ export default defineSubsystem(scope => {
           const previousMobs = contactMobPositions(lrss.maps?.active.runtime);
           const previousBodyKey = presentation.activeBody.key;
           lrss.movement=stepAvatarMovement(lrss.movement,intent,jumpPressed);
+          if (!chargeSupported(presentation.activeCast,lrss.movement)) cancelCharge(presentation);
           if (mobileCast(presentation)) presentation.activeCast.facing=lrss.movement.facing;
           collectMovementSound(cues,lrss.movement);
           fieldState = applyMovementToFieldState(fieldState, lrss.movement);
@@ -919,7 +918,8 @@ export default defineSubsystem(scope => {
         const staged=stagePresentation(commit.fieldState,ticket.state,commit.camera,
           combat?ticket.attack.feedback:nextAttack?.feedback,combat?ticket.runtime:nextAttack?.ticket.runtime,
           combat?ticket.ordinary:undefined,{...(combat && {playerEffects:ticket.playerEffects}),
-            ...(presentation.grenadeAt !== undefined && {playerPresentation:{...presentation,grenadeAt:undefined}})});
+            ...(presentation.grenadeAt !== undefined && {playerPresentation:{...presentation,grenadeAt:undefined}}),
+            ...(presentation.activeCast?.chargeMs !== undefined && {playerPresentation:{...presentation,activeCast:null,locomotionElapsedMs:0}})});
         if(!combat)nextAttack?.ticket.assertCurrent();
         // Keep the installed scene, its transition gate and decoded resources on an intra-field move.
         try {
@@ -936,7 +936,7 @@ export default defineSubsystem(scope => {
         }
         presentation.grenadeAt = undefined;
         fieldState=commit.fieldState;lrss.movement=commit.movementState;
-        cancelPierce();
+        if (cancelCharge(presentation)) syncCharge();
         if(combat)ordinaryProjection.clear();
         automaticPortalGate.arrive(portalIndex,fieldState.player);
         cameraX=decimalAttr(commit.camera.cameraX);cameraY=decimalAttr(commit.camera.cameraY);
@@ -997,8 +997,10 @@ export default defineSubsystem(scope => {
           },
         }, commit, skillSeed, banish, preparedResources);
         handoff.commit();
+        // The old scene's audio player has been unmounted with its hold.
+        loop = loopKey = null;
         menu?.arrived();
-        if (skillPlan?.enchant || skillPlan?.hero) updateSkillStatus();
+        if (skillPlan?.enchant || skillPlan?.hero || skillPlan?.energy) updateSkillStatus();
       };
 
       const startCrossMapPortalPrepare = decision => {
@@ -1209,7 +1211,8 @@ export default defineSubsystem(scope => {
           grenade.snapshot(presentation,down,sceneEpoch);
           if (expired?.has('east')) interruptCharge();
           // A single pad poll may publish both a toggle and a shoulder edge.
-          switching = skillPlan?.summonBindings && down.includes('north') && !heldButtons.includes('north');
+          switching = (skillPlan?.summonBindings || skillPlan?.forms?.super || skillPlan?.energy) &&
+            down.includes('north') && !heldButtons.includes('north');
           heldButtons = down;
           if (!heldButtons.includes(repeatButton)) repeatButton = null;
           const nextIntent = movementIntentFromHeldForState(down);
@@ -1227,10 +1230,11 @@ export default defineSubsystem(scope => {
               return;
             }
             applySafely(() => {
-              if (skillPlan?.forms?.super && (event.button === 'east' || event.button === 'north')
-                && heldButtons.includes('east') && heldButtons.includes('north')) return;
               if (!transition.playable) return;
               if (switching && (event.button === 'leftBumper' || event.button === 'rightBumper')) return;
+              // A fresh North + East press selects the new row. A real East
+              // release still belongs to the charging punch, even in that poll.
+              if (switching && (skillPlan?.forms?.super || skillPlan?.energy) && event.button === 'east' && event.action === 'down') return;
               if (skillPlan?.pickpocket && event.button === 'north') {
                 if (event.action === 'down' && !event.repeat && sceneGate.ready && !presentation.activeCast &&
                     fieldState.portalTravel?.phase !== 'preparing' && !lrss.combat?.stun && !lrss.combat?.seal) {
@@ -1251,8 +1255,8 @@ export default defineSubsystem(scope => {
                 if (skillPlan?.forms && event.action === 'down' && !event.repeat && sceneGate.ready && transition.playable) {
                   repeatBody = presentation.activeBody.key;
                   repeatSummon = presentation.summon?.serial;
-                  repeatButton = repeatAttack(null,[event.button],heldButtons,
-                    key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key,presentation.combo ?? presentation.enchant ?? presentation.summon)));
+                  repeatButton = mobileCast(presentation) ? null : repeatAttack(null,[event.button],heldButtons,
+                    key => !(presentation.darkSightMs > 0) && canRepeatCommand(resolveSkillCommand(skillPlan,presentation.activeBody,key,presentation.combo ?? presentation.enchant ?? presentation.energy ?? presentation.summon)));
                 }
                 return;
               }

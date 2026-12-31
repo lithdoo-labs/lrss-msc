@@ -56,7 +56,7 @@ export async function checkPaladinButtons(page, tag) {
     await pose('stand1');
     await page.keyboard.up('v');
     assert.deepEqual(await digest(),{name,mark,shade:'0%'});
-    assert.equal(await launcher.locator('.next').textContent(),'V → '+next);
+    assert.equal(await launcher.locator('.next').textContent(),'N → '+next);
     await attack('q',melee);
     await attack('e','blast');
     assert.deepEqual(await digest(),{name,mark,shade:'0%'});
@@ -82,11 +82,12 @@ export async function checkPaladinButtons(page, tag) {
   const viewport = page.viewportSize();
   await page.setViewportSize({width:360,height:640});
   await launcher.locator('button').click();
+  if (tag==='bb') await page.locator('bb-basic-menu [data-key=avatar-setting]').click();
   const panel = page.locator(tag+'-settings');
   await panel.locator('dialog[open]').waitFor();
   const hint = panel.locator('.jump-hint');
   await hint.waitFor({state:'visible'});
-  assert.match(await hint.textContent(),/火.*冰.*雷.*圣.*解除.*X.*蓄力聚怪/);
+  assert.match(await hint.textContent(),/N.*火.*冰.*雷.*圣.*解除.*E.*蓄力聚怪/);
   assert.ok(await hint.evaluate(el=>el.scrollWidth <= el.clientWidth &&
     el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))));
   await panel.locator('ms-avatar[data-render-state=ready]').waitFor({state:'attached'});

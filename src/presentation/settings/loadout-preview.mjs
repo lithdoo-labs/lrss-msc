@@ -1,11 +1,12 @@
 import {getRenderResourceService} from '../resources/render-resource-service.mjs';
 import {seekClipPresentation, nextClipBoundaryMs} from '../components/ms-avatar/src/presentation-timing.mjs';
 
-const buttons = {leftBumper: 'LB', rightBumper: 'RB', north: 'N', east: 'E'};
+import {skillButtons as buttons} from './control-labels.mjs';
 const labels = {normal: '普通形态', transform: '超人变形', super: '超级变身', armed: '武装'};
 
 export const previewStyle = `
-  .preview{display:grid;grid-template-columns:1fr min(65%,260px);align-items:center;min-height:170px;margin:0 0 18px}
+  /* Reserve three form rows so changing jobs doesn't move the selector. */
+  .preview{display:grid;grid-template-columns:1fr min(65%,260px);align-items:center;min-height:229px;margin:0 0 18px}
   .preview+p{display:none}
   .stage{position:relative;height:120px;background:radial-gradient(ellipse,#74e6c91c,transparent 70%)}
   .stage:has([action=stand2]){--origin:max(50%,84px)}
@@ -17,6 +18,10 @@ export const previewStyle = `
   .group:first-child,.group.charged,.group.common{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
   .group.common{grid-template-columns:repeat(2,1fr)}
   .group:last-child:not(:first-child){border-left:1px solid #364256}
+  .group.transform,.group.super,.group.energy{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));border:0}
+  .skills:has(.transform),.skills:has(.energy){row-gap:5px;line-height:16px}
+  .skills:has(.transform) .group,.skills:has(.energy) .group{row-gap:4px}
+  .skill .off{display:grid;place-items:center;width:32px;height:32px;border-radius:5px;font-size:20px;background:#26384c;color:#9aecda}
   .group.armed:last-child{grid-column:1/-1;border:0;padding-inline:15%}
   .group strong{grid-column:1/-1;color:#acb9cb;font-weight:500}
   .jump-hint{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;color:#c6d4e4}
@@ -27,6 +32,7 @@ export const previewStyle = `
     color:#9aecda;background:#192932;border:1px solid #47625f}
   .skills:has(.charged) .jump-hint {line-height:1.35}
   @media(max-height:420px){
+    .preview{min-height:170px}
     .skills:has(.charged){row-gap:6px}
     .skills:has(.charged) .group,.skills:has(.charged) .skill{row-gap:3px}
     .skills:has(.charged) .jump-hint{font-size:11px}
@@ -36,6 +42,7 @@ export const previewStyle = `
     .stage ms-avatar{transform:scale(.85)}
   }
   @media(max-width:395px){
+    .preview{grid-template-columns:1fr 68%}
     .skills{font-size:11px}
   }
   @media(max-width:330px){
@@ -83,7 +90,7 @@ export function showLoadout(container, context, {actor, forms, skills, charged, 
   }
   const hero = charged && skills['1120003'];
   if (charged || enchanted) forms = {...forms, charged:{bindings:charged ?? enchanted}};
-  const titles = enchanted ? {normal:'无附魔',charged:'附魔中'} :
+  const titles = forms.energy ? {normal:'普通状态',energy:'能量状态'} : enchanted ? {normal:'无附魔',charged:'附魔中'} :
     charged ? {normal:'斗气关闭',charged:'斗气开启'} : labels;
   const groups = summonBindings ? [
     ['common', '强化圣龙 · 再按取消', {north:forms.normal.bindings.north, east:forms.normal.bindings.east}],
@@ -96,7 +103,17 @@ export function showLoadout(container, context, {actor, forms, skills, charged, 
     group.innerHTML = '<strong>' + label + '</strong>';
     for (const [button, key] of Object.entries(buttons)) {
       const id = bindings[button];
-      if (!id || id === 'cancel' || id === 'inherit') continue;
+      const fighter = forms.super || forms.energy;
+      if (!id || id === 'inherit' || (id === 'cancel' && !fighter)) continue;
+      if (id === 'cancel') {
+        const item = document.createElement('div');
+        item.className = 'skill';
+        item.innerHTML = '<span class="off" aria-hidden="true">↶</span><kbd>' + key + '</kbd><span></span>';
+        item.querySelector('span:last-child').textContent = forms.energy ? '关闭能量' : '恢复普通';
+        item.title = key + ' · ' + item.querySelector('span:last-child').textContent;
+        group.append(item);
+        continue;
+      }
       const toggle = id === '4211006' && skills['4211003'];
       const next = toggle ? skills[id] : id === '4001003' && skills['4221001'];
       const {name, level, icon} = toggle || skills[id];
@@ -107,9 +124,9 @@ export function showLoadout(container, context, {actor, forms, skills, charged, 
       item.innerHTML = '<canvas aria-hidden="true"></canvas><kbd>' + key + '</kbd><span></span>';
       const cycle = enchanted && form==='charged' && button==='north';
       const cancel = hero && form==='charged' && button==='north';
-      item.querySelector('span').textContent = cycle ? '切换附魔' : cancel ? '解除斗气' : name;
-      if (cancel) item.title = 'V · 解除斗气，保留稳如泰山';
-      if (cycle) item.title = 'V · 烈焰钝器 → 寒冰钝器 → 雷电之击 → 圣灵之锤 → 解除';
+      item.querySelector('span').textContent = cycle ? '切换附魔' : cancel ? '解除斗气' : id === '15100004' ? '开启能量' : name;
+      if (cancel) item.title = key + ' · 解除斗气，保留稳如泰山';
+      if (cycle) item.title = key + ' · 烈焰钝器 → 寒冰钝器 → 雷电之击 → 圣灵之锤 → 解除';
       group.append(item);
       drawIcon(item.querySelector('canvas'), icon);
     }
@@ -118,8 +135,8 @@ export function showLoadout(container, context, {actor, forms, skills, charged, 
   if (enchanted) {
     const hint = document.createElement('div');
     hint.className = 'jump-hint';
-    hint.textContent = 'V 火→冰→雷→圣→解除　X 蓄力聚怪';
-    hint.title = '附魔持续到解除或驱散。按住 X 一秒后松开，最多吸引 6 只怪物。';
+    hint.textContent = buttons.north + ' 火→冰→雷→圣→解除　' + buttons.east + ' 蓄力聚怪';
+    hint.title = '附魔持续到解除或驱散。按住 ' + buttons.east + ' 一秒后松开，最多吸引 6 只怪物。';
     view.querySelector('.skills').append(hint);
   } else if (charged) {
     const hint = document.createElement('div');
@@ -127,8 +144,8 @@ export function showLoadout(container, context, {actor, forms, skills, charged, 
     const icon = document.createElement('canvas');
     if (hero) {
       hint.append(icon,'进阶斗气 · 每球 5 秒');
-      hint.title = 'V 开启斗气并关闭终极。X 消耗全部斗气，最多抵抗击退 50 秒。解除斗气后继续计时。';
-    } else hint.append(icon,'进阶斗气 · 上限 10 球。V 零球解除，有球施放恐慌后关闭');
+      hint.title = buttons.north + ' 开启斗气并关闭终极。' + buttons.east + ' 消耗全部斗气，最多抵抗击退 50 秒。解除斗气后继续计时。';
+    } else hint.append(icon,'进阶斗气 · 上限 10 球。' + buttons.north + ' 零球解除，有球施放恐慌后关闭');
     drawIcon(icon,(hero || skills['11110005']).icon);
     view.querySelector('.skills').append(hint);
   }

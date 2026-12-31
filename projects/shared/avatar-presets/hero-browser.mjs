@@ -52,6 +52,7 @@ export async function checkHeroButtons(page, tag) {
   const viewport=page.viewportSize();
   await page.setViewportSize({width:360,height:640});
   await launcher.locator('button').click();
+  if (tag==='bb') await page.locator('bb-basic-menu [data-key=avatar-setting]').click();
   const panel=page.locator(tag+'-settings');
   await panel.locator('dialog[open]').waitFor();
   const hint=panel.locator('.jump-hint');

@@ -1,4 +1,4 @@
-"""Compile only the Travel form frames and the four additional attack clips."""
+"""Compile the Travel brawler's morph frames, charge and attack clips."""
 import json
 import sys
 from contextlib import ExitStack
@@ -86,9 +86,9 @@ with ExitStack() as stack:
     morphs = archive(stack, 'Morph.wz')
     strings = archive(stack, 'String.wz')['Skill.img'].parse()
     icons = {}
-    levels, bodies, effects, images = {}, {}, {}, {}
+    levels, bodies, effects, images, dragon = {}, {}, {}, {}, {}
     for skill, level in config['levels'].items():
-        node = skills[skill[:3]+'.img'].parse().get('skill/' + skill)
+        node = skills[skill[:-4]+'.img'].parse().get('skill/' + skill)
         icon = decode_canvas(resolve(node.get('icon')), region='EMS').convert('RGBA')
         if icon.size != (32, 32):
             raise ValueError('Invalid skill icon ' + skill)
@@ -106,15 +106,28 @@ with ExitStack() as stack:
             tracks.extend((f'effect{i}', f'effect{i}') for i in range(4))
         if skill == '5121007':
             tracks.extend([('hit0', 'hit0/0'), ('hit1', 'hit1/0')])
-        effects[skill] = {key: [r['visual'] for r in frames(node.get(path), images)]
+        if skill == '5101003':
+            tracks.append(('hit1', 'hit/1'))
+            props['attackCount'] = int(props['attackCount'])
+        if skill == '5101004':
+            tracks.append(('keydown', 'keydown'))
+            tracks.extend((f'hit{i}', f'hit/{i}') for i in range(1, 6))
+        if skill == '5121001':
+            tracks.extend((f'hit{i}', f'hit/{i}') for i in range(1, 3))
+            tracks.extend((f'tile{i}', f'tile/{i}') for i in range(4))
+        atlas = dragon if skill == '5121001' else images
+        effects[skill] = {key: [r['visual'] for r in frames(node.get(path), atlas)]
                           for key, path in tracks}
     pack('attacks', images)
+    pack('dragon', dragon)
     for form in config['forms'].values():
         if 'morphId' not in form:
             continue
         mid = form['morphId']
         morph = morphs[mid + '.img'].parse()
         actions = locomotion + [levels[i]['action'] for i in form['bindings'].values() if i in effects or i in ('5121004', '5121005')]
+        if mid == '1100':
+            actions.append('alert')
         images = {}
         bodies[mid] = {action: frames(morph.get(action), images) for action in sorted(actions)}
         pack(mid, images)

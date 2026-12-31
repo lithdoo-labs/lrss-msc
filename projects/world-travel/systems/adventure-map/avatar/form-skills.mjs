@@ -1,4 +1,5 @@
 import {controlDenial} from '../../../../../src/simulation/skills/cast-admission.mjs';
+import {validBrawlerRow, dragonTimes, uppercutTimes} from '../../../../../src/simulation/skills/brawler.mjs';
 import {impactOffset} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {PlayerSkillRegistry} from '../../../../../src/simulation/skills/skill-registry.mjs';
 
@@ -10,6 +11,9 @@ export const waveDeadlines = Array.from({length:6}, (_,i) =>
 export const FORM_ATTACKS = Object.freeze({
   '5001002': {form:'normal', action:'somersault', nodes:[360], extraReuseMs:160},
   '5001001': {form:'normal', action:'straight', nodes:[240], extraReuseMs:0},
+  '5101003': {form:'normal', action:'doubleupper', nodes:uppercutTimes, extraReuseMs:0},
+  '5101004': {form:'transform', action:'screw', nodes:[0], extraReuseMs:0, charge:{action:'alert'}},
+  '5121001': {form:'super', action:'dragonstrike', nodes:dragonTimes, extraReuseMs:0},
   '5111006': {form:'transform', action:'shockwave', nodes:[waveDeadlines[0]], extraReuseMs:0},
   // Product timings at authored strike poses, after the 270 ms wind-up.
   '5121007': {form:'transform', action:'fist', nodes:[450,720,990,1260,1620,2070], extraReuseMs:800, offsets:[17,6,6,6,6,27]},
@@ -27,22 +31,19 @@ export function validateFormConfig(config) {
   check(config.formatVersion === 1 && same(Object.keys(forms), ['normal','transform','super']));
   check(same(Object.keys(levels), [...Object.keys(FORM_ATTACKS),'5111005','5121003']));
   for (const [id,level] of Object.entries(levels)) {
-    const max = id.startsWith('500') || id === '5111005' || id === '5121003' ? 20 : 30;
+    const max = id.startsWith('500') || id.startsWith('510') || id === '5111005' || id === '5121003' ? 20 : 30;
     check(Number.isInteger(level) && level > 0 && level <= max);
   }
   check(levels['5111005'] === 20);
   for (const [name,form] of Object.entries(forms)) {
     check(same(Object.keys(form.bindings), FORM_BUTTONS));
-    const attacks = Object.keys(FORM_ATTACKS).filter(id => FORM_ATTACKS[id].form === name);
+    check(validBrawlerRow(name,form.bindings));
     if (name === 'normal') {
       check(same(Object.keys(form),['bindings']));
-      check(same(Object.values(form.bindings), [...attacks,'5111005','5121003']));
     } else {
       check(same(Object.keys(form),['bindings','enterSkill','morphId']));
       check(form.enterSkill === (name === 'transform' ? '5111005' : '5121003'));
       check(form.morphId === (name === 'transform' ? '1100' : '1101'));
-      check(same(Object.values(form.bindings), [...attacks,'cancel',null]));
-      check(FORM_BUTTONS.every(key => (forms.normal.bindings[key] === form.enterSkill) === (form.bindings[key] === 'cancel')));
     }
   }
   return config;
@@ -79,7 +80,7 @@ export function bindTravelSkills(plan) {
       ? Object.values(FORM_ATTACKS).filter(spec=>spec.form===name).map(spec=>spec.action)
       : Object.keys(form.actions ?? {})]));
   const bound = registry.bindSet({version:1,id:plan.presetId ?? FORM_KEY,revision,attacks,summonBindings:plan.summonBindings,hero:plan.hero,enchant:plan.enchant,combo:plan.combo,teleport:plan.teleport,
-    darkSight:plan.darkSight,revealAttackId:plan.revealAttackId,shadowPartner:plan.shadowPartner,forms:plan.forms},
+    energy:plan.energy,darkSight:plan.darkSight,revealAttackId:plan.revealAttackId,shadowPartner:plan.shadowPartner,forms:plan.forms},
     {buttons:FORM_BUTTONS,actionsByForm});
   if (Object.isFrozen(plan)) bindings.set(plan,bound);
   return bound;

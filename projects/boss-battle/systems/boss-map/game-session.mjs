@@ -109,6 +109,7 @@ export async function createBossWorld(scope, session) {
   let field;
   function projectStatus() {
     const {skills} = host.state, set = field.skillSet;
+    if (set.energy) return status(set.energy,0,{energy:!!skills.energy});
     if (set.hero) return status(set.hero,skills.stanceMs,skills.combo,null,skills.finalAttack);
     status(set.enchant ?? set.combo ?? set.shadowPartner ?? set.pickpocket,
       skills.pickpocketMs,

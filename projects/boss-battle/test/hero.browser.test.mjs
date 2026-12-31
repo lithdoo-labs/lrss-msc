@@ -33,7 +33,7 @@ test('Boss Battle Hero carries combo onto the ship and keeps Stance after cancel
   const recovered=()=>pose('stand2|alert|jump|walk2');
   await recovered();
   const orbs=parseInt(await buff.locator('span').textContent());
-  assert.equal(await page.locator('bb-settings-launcher .next').textContent(),'X · '+orbs*5+' 秒');
+  assert.equal(await page.locator('bb-settings-launcher .next').textContent(),'E · '+orbs*5+' 秒');
   await tap('x');
   await timer.waitFor({state:'visible',timeout:6000});
   await active('斗气集中 0 / 10');

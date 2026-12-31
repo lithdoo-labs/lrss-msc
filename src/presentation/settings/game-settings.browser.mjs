@@ -1,4 +1,5 @@
 import {previewStyle, showLoadout} from './loadout-preview.mjs';
+import {skillButtons} from './control-labels.mjs';
 import {getRenderResourceService} from '../resources/render-resource-service.mjs';
 
 import {base, modalStyle, closeIcon, sliders, controlsDialog} from './modal-style.mjs';
@@ -131,7 +132,7 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       }
     }
     showBuff({seconds,step,icon,orbs,symbol,name,next,stance,hint}) {
-      this.shadowRoot.querySelector('.next').textContent = next ? 'V → '+next : hint ?? '';
+      this.shadowRoot.querySelector('.next').textContent = next ? skillButtons.north+' → '+next : hint ?? '';
       const timer = this.shadowRoot.querySelector('.stance');
       timer.hidden = !stance;
       if (stance) {

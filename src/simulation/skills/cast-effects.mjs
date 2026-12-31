@@ -53,8 +53,10 @@ export function visibleAge(track, elapsedMs) {
 }
 
 export function castPlacement(track, row, player) {
-  const origin = track.anchor === 'snapshot' || track.particle ? row.castOrigin : row.origin;
+  let origin = track.anchor === 'snapshot' || track.particle ? row.castOrigin : row.origin;
   const facing = track.particle ? 'left' : track.anchor === 'prepare' ? player?.facing ?? row.facing : row.facing;
+  if (track.offsetX && origin)
+    origin = {...origin,worldX:origin.worldX + (facing === 'left' ? -track.offsetX : track.offsetX)};
   return {origin:origin ?? player, facing};
 }
 
@@ -88,7 +90,7 @@ export function effectCopies(durationMs, repeatMs) {
 export function effectSlots(track, definitions) {
   const hit = track.id.startsWith('hit');
   const skill = definitions[hit ? track.id.slice(3) : track.id];
-  const independent = skill && !skill.zone && !skill.summon && !skill.form && !skill.targetsAt;
+  const independent = skill && !skill.zone && !skill.summon && (!skill.form || skill.id === '5101003' || skill.id === '5121001') && !skill.targetsAt;
   const copies = independent ? effectCopies(track.endMs - track.startMs, skill.body.durationMs) : 1;
   // Static hosts must cover every possible simultaneous placement. One cast
   // occupies the body until its final tick and identical casts place at the same offset.

@@ -16,6 +16,7 @@ import {buildPaladin} from './paladin.mjs';
 import {buildHero} from './hero.mjs';
 import {compileBrawler} from './brawler.mjs';
 import {buildCaptain} from './captain.mjs';
+import {buildStriker} from './striker.mjs';
 
 function travelRecord(payload, namespace, key) {
   const entry = payload.content.find(e => e.kind === 'record' && e.namespace === namespace && e.key === key);
@@ -115,6 +116,9 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
   resources.push(...dawn.resources);
   const paladin = await buildPaladin(options);
   resources.push(...paladin.resources);
+  const assembleStriker = await buildStriker(options,paladin.preset.set.chargeBar);
+  const striker = assembleStriker(avatar,brawler.locomotionActions,parts,transparent);
+  addDistinct(resources,resources,striker.resources);
   const hero = await buildHero(options);
   addDistinct(resources, paladin.resources, hero.resources);
   const bandit = await buildChiefBandit(options);
@@ -124,13 +128,14 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
   resources.push(...mages.resources);
   const captain = await buildCaptain(options);
   addDistinct(resources, marksman.resources, captain.resources);
-  const presets = {'dragon-knight': dragon, brawler, ...mages.presets,
+  const presets = {'dragon-knight': dragon, brawler, striker:striker.preset, ...mages.presets,
     archer:archer.preset, marksman:marksman.preset,
     'night-lord':lord.preset, 'chief-bandit':bandit.preset, captain:captain.preset,
     'dawn-warrior':dawn.preset, paladin:paladin.preset, hero:hero.preset};
   const preview = {
     'dragon-knight': dragonPreview,
     brawler: {parts, transparent, actor: idleActor(brawler), forms: config.forms, skills: brawlerSkills},
+    striker:striker.preview,
     ...mages.preview, archer:archer.preview, marksman:marksman.preview,
     'night-lord':lord.preview, 'chief-bandit':bandit.preview, captain:captain.preview,
     'dawn-warrior':dawn.preview, paladin:paladin.preview, hero:hero.preview,
@@ -146,7 +151,7 @@ export async function buildAvatarPresets({root, parserRoot, payload, player, ran
       for (const button of ['leftBumper','rightBumper']) assert.ok(item.skills[set.summonBindings[button]]);
     }
     for (const [form, {bindings}] of Object.entries(item.forms)) {
-      assert.deepEqual(bindings, set.forms?.[form]?.bindings ?? set.buttons);
+      assert.deepEqual(bindings, form==='energy' ? set.energy.bindings : set.forms?.[form]?.bindings ?? set.buttons);
       for (const [button, binding] of Object.entries(bindings)) {
         const skillId = binding === 'inherit' ? set.buttons[button] : binding;
         if (skillId && skillId !== 'cancel') assert.ok(item.skills[skillId], 'Missing preview ' + skillId);

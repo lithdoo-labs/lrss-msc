@@ -15,7 +15,7 @@ export function avatarSkillWrites(host) {
   return {
     applyAdmission(admission) {
       const context = avatarBodyContext(host.fieldState);
-      if (admission.empty || host.skillPlan.effects?.[admission.skillId]?.tracks?.some(t => t.particle || t.anchor === 'snapshot')) {
+      if (admission.skillId === '5121001' || admission.empty || host.skillPlan.effects?.[admission.skillId]?.tracks?.some(t => t.particle || t.anchor === 'snapshot')) {
         const {worldX, worldY} = host.fieldState.player;
         context.player = {worldX, worldY};
       }
@@ -61,7 +61,7 @@ export function createAvatarSkillAdmission(host) {
     };
     if (host.closed || host.fatalCode !== null || host.transition?.playable === false) return denied();
     const {presentation,fieldState,skillPlan,activePlan}=host;
-    const command = skillPlan.forms && resolveSkillCommand(skillPlan,presentation.activeBody,event.button,presentation.combo ?? presentation.enchant ?? presentation.summon);
+    const command = skillPlan.forms && resolveSkillCommand(skillPlan,presentation.activeBody,event.button,presentation.combo ?? presentation.enchant ?? presentation.energy ?? presentation.summon);
     if (repeating && (command?.kind !== "attack" || command.repeatable===false)) return true;
     if (command && !canUseFormCommand(command,{ready:host.sceneGate.ready,
       travelPending:fieldState.portalTravel?.phase === 'preparing',combat:host.combat,attack:host.attackOwner})) return denied();
@@ -71,7 +71,7 @@ export function createAvatarSkillAdmission(host) {
     const context = avatarBodyContext(fieldState);
     if (command?.skillId===GRENADE && (host.attackOwner?.state.grenades?.length ?? 0) +
       (host.attackOwner?.feedback.bursts?.length ?? 0) >= GRENADE_LIMIT) return true;
-    if ((skillPlan.hero || skillPlan.combo || skillPlan.enchant || skillPlan.attacks?.[command?.skillId]?.throwing || skillPlan.forms?.armed) && host.intent?.facing) context.facing = host.intent.facing;
+    if ((skillPlan.hero || skillPlan.combo || skillPlan.enchant || skillPlan.energy || skillPlan.forms?.super || skillPlan.attacks?.[command?.skillId]?.throwing || skillPlan.forms?.armed) && host.intent?.facing) context.facing = host.intent.facing;
     const admission=admitSkill(presentation, {
       button:event.button,...((release || releasing) && {action:'up'}),repeat:false,...(grenadeRelease && {chargeMs}),movement:host.movement,drops:host.drops,...context,plan:skillPlan,
       selectReveal:attack=>host.attackOwner && canUseFormCommand(attack,{ready:host.sceneGate.ready,
@@ -104,7 +104,7 @@ export function createAvatarSkillAdmission(host) {
       if (previousBodyKey !== presentation.activeBody.key) writes.write('bodyChanged');
       writes.write('publish');
     }, landing, admission.bomb?.field);
-    if (admission.toggle?.skill || admission.kind==='enchant' || admission.kind==='combo' || admission.kind === 'darkSight' || admission.kind === 'pickpocket' || admission.kind === 'shadowPartner') host.skillAccepted?.(admission.skillId,host.presentation.castSerial);
+    if ((admission.kind === 'energy' && presentation.energy) || admission.toggle?.skill || admission.kind==='enchant' || admission.kind==='combo' || admission.kind === 'darkSight' || admission.kind === 'pickpocket' || admission.kind === 'shadowPartner') host.skillAccepted?.(admission.skillId,host.presentation.castSerial);
     if (admission.kind === 'summon' && admission.skillId === PHOENIX)
       host.skillAccepted?.('summon'+PHOENIX,host.presentation.activeCast.serial);
     else if ((attacking && !selection?.volley?.melee) || admission.kind === 'summon' || admission.kind === 'enter' ||

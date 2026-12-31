@@ -7,6 +7,18 @@ export function startRush(request) {
 }
 
 export function stepRush(movement, motion, deltaMs, segments) {
+  // Backspin Blow and Screw Punch use authored increments, not Rush's decay.
+  if (motion.steps) {
+    let carryMs = motion.carryMs + deltaMs, cursor = 0;
+    while (carryMs >= 30 && cursor < motion.steps.length) {
+      const dx = motion.steps[cursor++];
+      const next = advanceOnGround(movement,segments,dx,Math.max(5,Math.abs(dx)/2),true);
+      if (!next) return {movement,rush:null};
+      movement = next;
+      carryMs -= 30;
+    }
+    return {movement,rush:cursor === motion.steps.length ? null : {steps:motion.steps.slice(cursor),carryMs}};
+  }
   let {stride, ageMs, carryMs} = motion;
   carryMs += deltaMs;
   while (carryMs >= 30 && ageMs < 270) {

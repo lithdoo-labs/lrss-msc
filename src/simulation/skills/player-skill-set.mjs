@@ -1,4 +1,5 @@
 import {HERO, heroOff, heroOn, heroLimits} from './hero.mjs';
+import {brawlerRows, validBrawlerRow, strikerRows, strikerLimits} from './brawler.mjs';
 import {validateMageBindings} from './cast-admission.mjs';
 import {ASSASSINATE, FINISH_ACTION} from './assassinate.mjs';
 import {DAWN,dawnOff,dawnOn,dawnLimits} from './dawn-warrior.mjs';
@@ -8,6 +9,7 @@ import {CONTRACT_VERSION, identity, requireContract} from '../contracts/definiti
 const bound = new WeakSet();
 const blocked = Object.freeze({kind: 'blocked'});
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const matches = (row, bindings) => Object.entries(row).every(([key,id])=>bindings?.[key] === id);
 export const isBoundPlayerSkillSet = value => bound.has(value);
 
 // Each charge selects the same two attacks, but North always names the next
@@ -128,6 +130,36 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
     used.add(revealAttackId);
   }
   const combo = manifest.combo;
+  const cycle = forms.transform?.enterSkill === '5111005' && forms.normal.bindings.north === '5111005';
+  if (cycle) {
+    requireContract(Object.keys(forms).length === 3 && buttons.length === 4 &&
+      forms.super?.enterSkill === '5121003' && forms.super.morphId === '1101' && forms.transform.morphId === '1100' &&
+      Object.keys(brawlerRows).every(name=>validBrawlerRow(name,forms[name]?.bindings)), 'INVALID_SKILL_FORM');
+  }
+  if (manifest.energy) {
+    const energy = manifest.energy;
+    requireContract(id === 'striker' && energy.id === '15100004' && energy.rank === 20 &&
+      !combo && !manifest.hero && !manifest.enchant && !teleport && !darkSight && !shadowPartner &&
+      !summonBindings && Object.keys(forms).length === 1 && buttons.length === 4 &&
+      definitions.size === 6 && Object.keys(strikerLimits).every(key=>definitions.has(key)) &&
+      matches(strikerRows.normal, forms.normal.bindings) && matches(strikerRows.energy, energy.bindings),
+      'INVALID_ENERGY');
+    const rows = [strikerRows.normal,strikerRows.energy].map(row=>new Map(buttons.map(button=>{
+      const skillId = row[button];
+      return [button,button === 'north' ? Object.freeze({kind:'energy',skillId:energy.id,repeatable:false})
+        : Object.freeze({kind:'attack',skillId,definition:definitions.get(skillId).definition,
+          ...(button === 'east' && {repeatable:false})})];
+    })));
+    const result = Object.freeze({
+      version:CONTRACT_VERSION,id,revision,formForMorph:()=>undefined,
+      command(form,button,active) {
+        if (!allowed.has(button)) return null;
+        return form === 'normal' ? rows[active ? 1 : 0].get(button) : blocked;
+      },
+    });
+    bound.add(result);
+    return result;
+  }
   if (manifest.enchant || manifest.hero) {
     const hero = manifest.hero;
     requireContract(!hero || !manifest.enchant, 'INVALID_HERO');
@@ -166,7 +198,13 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
     const row = new Map();
     for (const button of buttons) {
       const skillId = form.bindings[button];
-      if (name !== 'normal' && forms.normal.bindings[button] === form.enterSkill) {
+      if (cycle && button === 'north') {
+        if (name === 'super') row.set(button,Object.freeze({kind:'cancel',skillId:form.enterSkill}));
+        else {
+          used.add(skillId);
+          row.set(button,Object.freeze({kind:'enter',skillId,target:entries.get(skillId)}));
+        }
+      } else if (name !== 'normal' && forms.normal.bindings[button] === form.enterSkill) {
         requireContract(skillId === 'cancel', 'INVALID_SKILL_CANCEL');
         row.set(button, Object.freeze({kind: 'cancel', skillId: form.enterSkill}));
       } else if (skillId === null) {
@@ -198,7 +236,8 @@ export function bindPlayerSkillSet(registry, manifest, {buttons, actionsByForm})
         } else {
           const attack = definitions.get(skillId);
           requireContract(attack?.form === name, 'INVALID_SKILL_BINDINGS');
-          row.set(button, Object.freeze({kind: attack.definition.summon ? 'summon' : 'attack', skillId, definition: attack.definition}));
+          row.set(button, Object.freeze({kind: attack.definition.summon ? 'summon' : 'attack', skillId, definition: attack.definition,
+            ...(cycle && button === 'east' && {repeatable:false})}));
         }
       }
     }

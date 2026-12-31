@@ -51,6 +51,7 @@ export async function verifyFormSkills(payload) {
   }
   const attacks = withFormAttacks(base,plan);
   const visuals = prepareContactVisuals(avatar,plan);
+  verifyPunches(plan,avatar,visuals,attacks,map,field);
   const combatContext = {playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0};
   const runtime = createMapRuntime(map,createMapInstanceAllocator(),{skillSeed:1,combatContext,
     attackRngState:createAttackRandomSequence(Array(64).fill(42))});
@@ -86,21 +87,29 @@ export async function verifyFormSkills(payload) {
   playerBodies(plan,avatar,stamp);
   for (const [name,form] of Object.entries(plan.forms)) {
     const attackButtons = Object.keys(form.bindings).filter(key=>Object.hasOwn(attacks.skills,form.bindings[key]));
-    assert.equal(attackButtons.length,2);
+    assert.equal(attackButtons.length,3);
     for (const button of attackButtons) for (const facing of ['left','right']) {
       const body = createBodyActionState(1);
-      function press(key) {
-        const admission = admitSkill(body,{plan,button:key,locomotion:'stand',facing});
+      function press(key,action='down') {
+        const admission = admitSkill(body,{plan,button:key,action,locomotion:'stand',facing});
         assert.ok(admission.accepted,JSON.stringify(admission));
         applyAdmission(body,admission,plan,{locomotion:'stand',facing});
       }
-      if (name !== 'normal') press(Object.keys(plan.forms.normal.bindings).find(k=>plan.forms.normal.bindings[k]===form.enterSkill));
+      if (name !== 'normal') press('north');
+      if (name === 'super') press('north');
       press(button);
       const skill = body.activeCast.skillId;
       assert.equal(skill,form.bindings[button]);
+      if (skill === '5101004') {
+        assert.equal(body.activeCast.chargeMs,0);
+        assert.equal(body.activeCast.body.action,'alert');
+        press(button,'up');
+        assert.equal(body.activeCast.body.action,'screw');
+      }
       let view = createAttackMapState({plan:map,instanceGeneration:1,attackRngState:createAttackRandomSequence(Array(64).fill(42))});
       const start = createPlayerAttackState({map:view,contentPlan:attacks,sceneEpoch:1});
-      const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,worldX:(facing==='left'?-1:1)*60,
+      const targets = view.mobs.map((mob,i)=>({instanceId:mob.instanceId,
+        worldX:(facing==='left'?-1:1)*(skill==='5121001' ? 60+140*Math.min(i,2) : 60),
         worldY:0,facing:'left',action:map.placements[i].kind==='free'?'fly':'stand',frameIndex:0}));
       const floor = map.footholdCollisionPlan.segments.find(s=>s.x1<s.x2);
       const player = {worldX:floor.x1,worldY:floor.y1};
@@ -128,6 +137,9 @@ export async function verifyFormSkills(payload) {
       }
       assert.equal(state.cast,null);
       const expected = {
+        '5101003':[420,780],
+        '5101004':[20,20,20],
+        '5121001':[840,960,1080,1080,1080,1080],
         '5111006':[1380,1460,1520,1600,1660,1660],
         '5121007':[460,720,1000,1260,1620,2080],
         '5121004':[20,300,700,1080,1380,1600,1800,2020],
@@ -494,6 +506,7 @@ function verifyPreset({plan, avatar}, base, map, field) {
   const attacks = withFormAttacks(base,plan);
   playerBodies(plan,avatar,plan.stamp);
   const visuals = prepareContactVisuals(avatar,plan);
+  if (plan.energy) return verifyPunches(plan,avatar,visuals,attacks,map,field);
   if (plan.hero) return verifyHero(plan,avatar,visuals,attacks,map,field);
   if (plan.enchant) return verifyPaladin(plan,avatar,visuals,attacks,map,field);
   if (plan.combo) return verifyDawn(plan,avatar,visuals,attacks,map,field);
@@ -924,14 +937,14 @@ function verifyDawn(plan,avatar,visuals,attacks,map,field) {
 
 function warriorHarness(plan,avatar,visuals,attacks,map,field) {
   const placement=map.placements[0];
-  return (gap=50,word=42)=> {
+  return (gap=50,word=42,incoming=200)=> {
     const runtime=createMapRuntime(map,createMapInstanceAllocator(),{skillSeed:1,
       combatContext:{playerId:'player:adventure',playerSessionToken:'skills',sceneEpoch:1,contextRevision:0},
       attackRngState:createAttackRandomSequence(Array(128).fill(word))});
     const movement=createMovementState({worldX:placement.worldX-gap,worldY:placement.worldY+1,
       facing:'right',segments:field.footholdCollisionPlan.segments});
     const host=createWorldTravelLogicalHost({runtime,fieldPlan:{...field,mobPlan:map},movement,skillPlan:plan,
-      avatar,visuals,contentPlan:attacks,resultRandom:createContactRandomSequence({id:'result',words:Array(1000).fill(200)}),
+      avatar,visuals,contentPlan:attacks,resultRandom:createContactRandomSequence({id:'result',words:Array(1000).fill(incoming)}),
       jitterRandom:createContactRandom({id:'jitter',seed:7})});
     const run=ticks=>{
       const outgoing=[];
@@ -946,6 +959,83 @@ function warriorHarness(plan,avatar,visuals,attacks,map,field) {
     };
     return {runtime,host,run};
   };
+}
+
+// Keep the real map, contact checks and player transactions. Incoming MISS
+// isolates the two measured strides from unrelated knockback on this platform.
+function verifyPunches(plan,avatar,visuals,attacks,map,field) {
+  const start=warriorHarness(plan,avatar,visuals,attacks,map,field);
+  const trials = plan.energy
+    ? [['5101002','leftBumper'],['5101003','rightBumper'],['15101003','east'],
+       ['15101005','leftBumper',1],['5121002','rightBumper',1],['15111007','east',1]]
+    : [['5101003','rightBumper'],['5101004','east',1],['5121001','east',2]];
+  for (const [id,button,toggles=0] of trials) {
+    const {host,run,runtime}=start(100,42,0);
+    const facing=id==='5101002' ? 'left' : 'right';
+    const press=(button,action='down')=>host.admit({button,action,intent:{facing}});
+    const advance=ticks=>run(ticks).flatMap(row=>row.outcomes);
+    try {
+      const before=host.inspect();
+      for (let i=0;i<toggles;i++) {
+        assert.ok(press('north'));
+        assert.equal(host.admit({button:'north',repeat:true}),false);
+      }
+      if (plan.energy && toggles) {
+        const {body}=host.inspect();
+        assert.equal(body.energy,true);
+        assert.deepEqual(body.activeBody,before.body.activeBody);
+        assert.equal(prepareBodyArrival(body,createBodyActionState(2)).energy,true);
+      }
+      assert.ok(press(button),id+' admission');
+      const cast=host.inspect().body.activeCast;
+      assert.equal(cast.skillId,id);
+      assert.equal(press('north'),false,id+' busy');
+      if (cast.chargeMs!==undefined) {
+        assert.equal(advance(55).length,0);
+        assert.equal(host.inspect().body.activeCast.chargeMs,1000);
+        assert.ok(press(button,'up'));
+        const released=host.inspect().body.activeCast;
+        assert.equal(released.serial,cast.serial);
+        assert.equal(released.body.action,'screw');
+        assert.equal(press(button,'up'),false);
+      }
+      const releasedAt=host.inspect().body.elapsedMs;
+      const ticks=id==='5101003' ? 39 : id==='5101002' ? 24 : id==='5121001' ? 54 : 8;
+      const hits=advance(ticks);
+      const {body,attack}=host.inspect();
+      if (id==='5101003') {
+        assert.deepEqual(hits.map(h=>h.committedAtMs),[420,780]);
+        assert.deepEqual(attack.feedback.hits.map(h=>h.variant),[0,1]);
+        assert.equal(hits[0].targetInstanceId,hits[1].targetInstanceId);
+        assert.equal(body.reuseDeadlineBySkill[id],1140);
+        advance(18);
+        assert.ok(press(button));
+      } else if (id==='5101002') {
+        assert.ok(runtime.mobs.some(m=>m.combat.stunMs===1000));
+        assert.ok(attack.feedback.markers.length);
+        assert.equal(body.reuseDeadlineBySkill['15101003'],1960);
+        advance(24);
+        assert.equal(host.inspect().movement.worldX-before.movement.worldX,129);
+        assert.equal(press('east'),false);
+        assert.ok(press('rightBumper'));
+      } else if (cast.chargeMs!==undefined) {
+        assert.equal(host.inspect().movement.worldX-before.movement.worldX,130);
+        assert.equal(body.reuseDeadlineBySkill[id],releasedAt+1450);
+        if (plan.energy) assert.equal(body.reuseDeadlineBySkill['5101002'],releasedAt+1450);
+      } else if (plan.energy) {
+        hits.push(...advance(80));
+        assert.ok(!host.inspect().attack.state.projectile);
+        assert.ok(press('north'));
+        assert.equal(host.inspect().body.energy,false);
+      }
+      assert.ok(hits.length,id+' real receivers');
+      const keys=new Set(hits.map(h=>h.targetInstanceId));
+      assert.equal(hits.length,id==='5101003' ? 2 : keys.size);
+      assert.ok(keys.size<=attacks.skills[id].maxTargets);
+      assert.equal(runtime.mobs.filter(m=>m.combat.skillHitCount===1).length,keys.size);
+      createAttackFeedbackProjection(attacks).project(host.inspect().attack.feedback,runtime);
+    } finally {host.close();}
+  }
 }
 
 function verifyHero(plan,avatar,visuals,attacks,map,field) {
