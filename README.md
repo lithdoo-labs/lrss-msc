@@ -6,7 +6,9 @@
 
 [World Travel 音乐与音效改造计划](docs/architecture/world-travel-audio-plan.md) 说明与 Boss Battle 共享 MSC 音频组件的方式、离线安装预算、换图与战斗音效的提交时机及验收步骤。
 
-[Start 菜单与地图暂停设计](docs/architecture/game-flow.md)和[分阶段实施计划](docs/architecture/game-flow-plan.md)说明两款产品如何调度地图和配置页面，以及 World Travel 的四个地图标签。World Travel 按 Start 后可选择游戏配置或地图导航，右上角按钮直达游戏配置。取消导航或关闭配置页后直接恢复原地图。Boss Battle 按 Start 仍直达游戏配置。
+按 **Start / Enter** 暂停后，World Travel 左侧为「角色配置」，右侧为「地图导航」。Boss Battle 左侧为「角色配置」，右侧为「BOSS 配置」。左右选择，South（Z）确认，East（X）取消，也可以直接点选。WT 右上角直达角色页，BB 右上角打开配置菜单。
+
+[角色配置](projects/shared/game-settings/avatar-page.mjs)包含职业、移动速度和跳跃力。[BOSS 配置](projects/boss-battle/systems/game-settings/boss-page.mjs)包含扎昆血量和蝙蝠魔数量。两页独立编辑，保留各自产品的原存档。详见[配置拆分与验收](docs/architecture/settings-split.md)和[地图暂停协议](docs/architecture/game-flow.md)。
 
 World Travel 的[离线地图导航](docs/architecture/world-map.md)支持十字键选点、LB / RB 切图、长按 South（键盘 Z）600 毫秒传送。选中当前场景时保留窗口，子地图入口只切换标签。详见[传送设计](docs/architecture/world-map-travel.md)、[实施计划](docs/architecture/world-map-travel-plan.md)和[验收记录](docs/acceptance/evidence/world-map-travel-mt7.md)。
 

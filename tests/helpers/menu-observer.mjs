@@ -51,7 +51,7 @@ export function interceptImage({key = 'WorldMap020/base', mode}) {
 export function observeMenus(form) {
   const {resources} = document.querySelector(form + '-launcher').context;
   const pool = window[Symbol.for('adventure-island.render-resources.v1')].clients.get(resources);
-  const menuTags = 'wt-basic-menu,wt-map-router,wt-settings,bb-settings';
+  const menuTags = 'wt-basic-menu,wt-map-router,wt-settings,bb-basic-menu,bb-settings';
   const view = () => document.querySelector('wt-map-router')?.shadowRoot.querySelector('wt-world-map');
   const actor = document.querySelector('ms-avatar');
   const scene = document.querySelector('ms-scene-view');

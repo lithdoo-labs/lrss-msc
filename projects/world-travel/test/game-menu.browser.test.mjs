@@ -277,7 +277,7 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await button(9);
     await basic.waitFor();
     await selected(0);
-    assert.deepEqual(await basic.locator('button').allTextContents(), ['游戏配置', '地图导航']);
+    assert.deepEqual(await basic.locator('button').allTextContents(), ['角色配置', '地图导航']);
     const [left, right] = await basic.locator('button').evaluateAll(buttons => buttons.map(el => el.getBoundingClientRect().toJSON()));
     assert.ok(left.width > 130 && left.height > 100 && left.right < right.left && left.top === right.top);
     assert.ok(Math.abs(left.left + right.right - page.viewportSize().width) < 2);
@@ -693,7 +693,7 @@ test('first navigation from the offline Free Market fits portrait and recovers f
   await resumed();
 
   await key('Enter');
-  await basic.locator('[data-key=game-setting]').click();
+  await basic.locator('[data-key=avatar-setting]').click();
   const form = page.locator('wt-settings dialog[open]');
   assert.deepEqual(await measureForm(form), size);
   t.diagnostic(JSON.stringify({offline: true, visits, size}));

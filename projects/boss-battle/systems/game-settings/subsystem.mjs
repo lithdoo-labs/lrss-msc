@@ -1,8 +1,14 @@
-import {gameSettingPage} from '../../../../src/presentation/settings/game-setting-page.mjs';
+import {basicPage} from '../../../shared/game-settings/basic/page.mjs';
+import {avatarPage} from '../../../shared/game-settings/avatar-page.mjs';
 import {createSettingsSubsystem} from '../../../../src/presentation/settings/subsystem.mjs';
-import {settings, panelFields} from './settings.mjs';
+import {basicMenu, settings} from './settings.mjs';
+import {bossPage} from './boss-page.mjs';
 
 export default createSettingsSubsystem({
   channel: settings.channel,
-  pages: {'game-setting': gameSettingPage(settings, ({zakum}) => panelFields(zakum))},
+  pages: {
+    basic: () => basicPage(basicMenu),
+    'avatar-setting': avatarPage(settings),
+    'boss-setting': bossPage,
+  },
 });

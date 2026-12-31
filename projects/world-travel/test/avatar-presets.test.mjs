@@ -8,6 +8,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {effectBounds} from '../../../src/presentation/components/ms-skill-visual/src/ms-skill-visual.mjs';
 import {collectRenderResources} from '../../../src/presentation/rendering/render-preparation.mjs';
 import {readProductInput} from '../../shared/avatar-presets/product-input.mjs';
+import {avatarPage} from '../../shared/game-settings/avatar-page.mjs';
 import {equipmentReference, sourceRoot} from '../../shared/avatar-presets/content.mjs';
 import {output, travelPresetEntries} from '../scripts/build-avatar-presets.mjs';
 import {decodeEntry} from '../scripts/test-hub/field-codec.mjs';
@@ -141,7 +142,9 @@ test('Travel panel and subsystem build independently and preview all fourteen ou
 
   const images = new Set(collectRenderResources(preview).map(({resource}) => keyOf(resource)));
   const entries = [...payload.content, ...resources].filter(e => images.has(keyOf(e)));
-  const data = {...createSettings().panel('910000000'), fields: settings.fields, loadouts: installed.preview};
+  const {data} = await avatarPage(settings)({
+    params: createSettings().panel('910000000'), content: {record: () => ({value: installed.preview})},
+  });
   await page.evaluate(({entries, data}) => {
     window.events = [];
     const context = {
@@ -160,7 +163,9 @@ test('Travel panel and subsystem build independently and preview all fourteen ou
     document.body.append(launcher, panel);
   }, {entries, data});
   const panel = page.locator('wt-settings');
-  assert.deepEqual(await panel.locator('.title span').allTextContents(), ['角色配置', '移动速度', '跳跃力']);
+  assert.equal(await panel.locator('h2').textContent(), '角色配置');
+  assert.equal(await page.locator('wt-settings-launcher button').getAttribute('aria-label'), '角色配置');
+  assert.deepEqual(await panel.locator('.title span').allTextContents(), ['职业', '移动速度', '跳跃力']);
   async function checkPreview(action, count) {
     await panel.locator('ms-avatar[action=' + action + '][data-render-state=ready]').waitFor({state: 'attached', timeout: 5000});
     await page.waitForFunction(count => {

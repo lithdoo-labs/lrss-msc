@@ -39,6 +39,7 @@ test('transformed brawler travels to the altar and lands Fist on a live arm', {t
     await page.goto('http://127.0.0.1:' + server.address().port + prefix);
     await ready('910000000');
     await page.keyboard.press('Enter');
+    await page.locator('bb-basic-menu [data-key=avatar-setting]').click();
     await page.locator('bb-settings .selected .next').click();
     await page.keyboard.press('Enter');
     await waitBody('ms-avatar[action=stand1]');

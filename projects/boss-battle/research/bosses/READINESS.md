@@ -38,7 +38,7 @@
 | A5 实例与初态 | [Population](../../../../src/simulation/contracts/population.mjs#L3-L12)只规定槽生命周期，无 HP、刷怪和死亡策略 | [addEncounter](../../scripts/boss-plan.mjs#L124-L164)生成稳定槽。[createMonster](../../systems/boss-map/boss/combat.mjs#L21-L40)默认普通满血，core 锁定，summon 隐藏 | 缺口，三个主槽只激活一个，后继无 HP、无框 | 扩展，两主槽独立激活，两者均非 arm/core | BB 维护实例列表，不平行创建第二份权威状态 |
 | A6 开场、切段、判胜 | [宿主接口](../../../../src/simulation/orchestration/host.mjs)允许产品绑定行为 | [控制器](../../systems/boss-map/boss/encounter.mjs)已有 enter/advance/afterDamage/afterStep。formation 仅激活 | Q5 扩展，归零失活，座钟清雷。die1 结束在原位换代，最终退场才胜 | Q8 可操作起表，2 秒后同时激活。单杀留怪，双鱼归零清怪，最后退场判胜 | BB 各写独立规则，复用调度与固定槽 |
 | A7 朝向与世界排序 | [世界排序键](../../../../src/content/map/world-order.mjs#L32-L74)有锚点、玩家、附着效果 | [构建分批](../../scripts/maps.mjs#L48-L57)只为祭台预留。[运行排序](../../systems/boss-map/runtime.mjs#L49-L70)按槽键，非祭台只为 fly 设置方向 | 扩展，地面移动的座钟、飞行、水雷深度分别确定 | 扩展，FH10/6 固定原向、上下层召唤单独选键 | BB 保证构建与实时排序相同，跨层后重算或预分层槽 |
-| A8 配置与持久化 | [设置组件](../../../../src/presentation/settings/avatar-settings.mjs)支持通用角色选项 | [设置模型](../../systems/game-settings/settings.mjs#L25-L38)和[场景配置](../../systems/game-settings/encounters.mjs#L49-L54)只知两场 | Q7 固定标准难度，按 1 / 100 / 40 分段缩放，无新增设置 | Q10 固定 1/250，左 96,000、右 120,000 HP，单眼怪不缩放，无新增设置 | BB 按模板从原值计算，不受扎昆设置影响，不重复缩放 |
+| A8 配置与持久化 | [设置组件](../../../../projects/shared/game-settings/avatar-settings.mjs)支持通用角色选项 | [设置模型](../../systems/game-settings/settings.mjs#L25-L38)和[场景配置](../../systems/game-settings/encounters.mjs#L49-L54)只知两场 | Q7 固定标准难度，按 1 / 100 / 40 分段缩放，无新增设置 | Q10 固定 1/250，左 96,000、右 120,000 HP，单眼怪不缩放，无新增设置 | BB 按模板从原值计算，不受扎昆设置影响，不重复缩放 |
 
 ### B. 运动、几何与战斗结算
 

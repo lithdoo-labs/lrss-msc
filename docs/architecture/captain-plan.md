@@ -22,7 +22,7 @@ X 每次新按下切换一次，松开和长按不重复切换。保持武装，
 
 ## 2. 先做 MSC 和共享预设
 
-**职业与资源。** 在[预设构建](../../projects/shared/avatar-presets/loadouts.mjs)和[职业设置](../../src/presentation/settings/avatar-settings.mjs)增加船长。保留旧 ID、默认值和存档结构。提供普通角色和船上角色两套可用动作，登记 5 个攻击 ID、1 个切换 ID。双弹射击只作为三连的前置与共用音效来源。提取枪、船体、技能轨道、锚点和音效时复用共享资源去重。雷明顿 `1492010` 只做已试编译的样例枪。
+**职业与资源。** 在[预设构建](../../projects/shared/avatar-presets/loadouts.mjs)和[职业设置](../../projects/shared/game-settings/avatar-settings.mjs)增加船长。保留旧 ID、默认值和存档结构。提供普通角色和船上角色两套可用动作，登记 5 个攻击 ID、1 个切换 ID。双弹射击只作为三连的前置与共用音效来源。提取枪、船体、技能轨道、锚点和音效时复用共享资源去重。雷明顿 `1492010` 只做已试编译的样例枪。
 
 **形态与绑定。** 仅使用一个当前形态决定身体和键位，避免布尔标记与画面分离。[绑定对照](../acceptance/evidence/captain/experiments.json#L211-L242)显示现有 [bindPlayerSkillSet](../../src/simulation/skills/player-skill-set.mjs) 会拒绝跨形态重复 ID。建议让武装形态显式继承普通形态的 North，解析时复用普通投弹定义和技能 ID，校验两种姿势都可用。普通攻击的重复 ID、跨键复用、缺动作、缺取消键仍须报错。保留拳手 `morphId` 路径，船长用独立的船体资源引用，按形态名解析。X 受理后同时切换身体、两肩键和接触数据，清除旧肩键连发。换形前已经发出的物体继续飞行。
 

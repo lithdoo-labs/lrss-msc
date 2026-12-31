@@ -72,16 +72,22 @@ function menuDriver(page, form) {
   };
   return async route => {
     await key('Enter');
-    if (form === 'wt-settings') {
-      await activePage('wt-basic-menu');
-      if (route === 'cancel') return;
-      if (route === 'map-router') await key('ArrowRight');
-      await key('KeyZ');
-    }
+    const menu = form === 'wt-settings' ? 'wt-basic-menu' : 'bb-basic-menu';
+    await activePage(menu);
+    assert.equal(await page.locator(menu + ' [aria-pressed=true]').getAttribute('data-key'), 'avatar-setting');
+    if (route === 'cancel') return;
+    if (route !== 'avatar-setting') await key('ArrowRight');
+    await key('KeyZ');
     if (route === 'map-router') return activePage('wt-map-router');
     await activePage(form);
-    await page.locator(form + ' dialog[open] ms-avatar[data-render-state=ready]')
-      .waitFor({state: 'attached', timeout: 8000});
+    const avatar = route === 'avatar-setting';
+    assert.equal(await page.locator(form + ' h2').textContent(), avatar ? '角色配置' : 'BOSS 配置');
+    if (avatar) {
+      await page.locator(form + ' dialog[open] ms-avatar[data-render-state=ready]')
+        .waitFor({state: 'attached', timeout: 8000});
+    } else {
+      assert.equal(await page.locator(form + ' ms-avatar').count(), 0);
+    }
     await page.locator(form + ' form').evaluate(el => Promise.all(el.getAnimations({subtree: true})
       .filter(a => a instanceof CSSTransition).map(a => a.finished)));
   };
@@ -105,7 +111,7 @@ function assertClosed(state, exited = false) {
 
 async function shutdown(page) {
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-  await page.waitForFunction(() => !document.querySelector('game-controls-input,ms-scene-view,wt-map-router,wt-settings,bb-settings') &&
+  await page.waitForFunction(() => !document.querySelector('game-controls-input,ms-scene-view,wt-basic-menu,wt-map-router,wt-settings,bb-basic-menu,bb-settings') &&
     window.menuAudit.idle() && !window.menuAudit.sample().refs, null, {timeout: 10000});
   const exit = await sample(page);
   assertClosed(exit, true);
@@ -145,7 +151,8 @@ for (const product of products) {
         }
       }
       const elapsed = await page.evaluate(() => window.menuAudit.elapsed());
-      await page.keyboard.press(route === 'game-setting' ? 'Enter' : 'KeyX', {delay: round === 1 ? 650 : 45});
+      const close = route === 'avatar-setting' || route === 'boss-setting' ? 'Enter' : 'KeyX';
+      await page.keyboard.press(close, {delay: round === 1 ? 650 : 45});
       await page.waitForFunction(({map, elapsed}) =>
         window.frameStacks.at(-1)?.at(-1)?.subsystemKey === map &&
         window.menuAudit.elapsed() !== elapsed && window.menuAudit.idle(),
@@ -163,11 +170,11 @@ for (const product of products) {
     }
 
     // End warm-up on the same route as both measured endpoints.
-    const routes = travel ? ['game-setting', 'map-router', 'cancel'] : ['game-setting'];
+    const routes = ['avatar-setting', travel ? 'map-router' : 'boss-setting', 'cancel'];
     const warmup = [];
     for (const route of [...routes.slice(1), routes[0]]) warmup.push(await roundTrip(route, 0));
     const baseline = warmup.at(-1);
-    const counts = {'game-setting': 0, 'map-router': 0, cancel: 0};
+    const counts = Object.fromEntries(routes.map(key => [key, 0]));
     const samples = [];
     for (let i = 0; i < 100; i++) {
       const route = routes[i % routes.length];
@@ -187,8 +194,10 @@ for (const product of products) {
       return {base: unique('base'), map: unique(map), pages: unique('game-settings'),
         depth: Math.max(...stacks.map(s => s.length))};
     }, map);
-    assert.deepEqual(frames, {base: 1, map: 101 + warmup.length, pages: travel ? 167 + 5 : 100 + 1, depth: 2});
-    await open('game-setting');
+    const visits = [...warmup, ...samples];
+    const pages = visits.length + visits.filter(s => s.route !== 'cancel').length;
+    assert.deepEqual(frames, {base: 1, map: 1 + visits.length, pages, depth: 2});
+    await open('avatar-setting');
     const exit = await shutdown(page);
     assert.deepEqual(errors, []);
     await record(t, {name, chromium, bundleId, counts, frames, cold, warmup, baseline, first, last, exit}, samples);

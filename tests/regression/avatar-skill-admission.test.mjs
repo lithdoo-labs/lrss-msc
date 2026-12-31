@@ -1,5 +1,4 @@
 import test from 'node:test';
-import {cancelCharge} from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -11,8 +10,9 @@ import { GRENADE, GRENADE_LIMIT } from '../../src/simulation/skills/captain.mjs'
 import { PALADIN } from '../../src/simulation/skills/paladin.mjs';
 import { root, baselineCommit } from '../helpers/baseline-map-runtime.mjs';
 
-import {createBodyActionState,prepareBodyArrival,advanceBodyAction}
+import {createBodyActionState,prepareBodyArrival,advanceBodyAction,cancelCharge,cancelMagnet}
   from '../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs';
+import {FORM_BUTTONS} from '../../projects/world-travel/systems/adventure-map/avatar/form-skills.mjs';
 import {drawAttackChance,createAttackRandomSequence}
   from '../../projects/world-travel/systems/adventure-map/combat/player/player-attack-random.mjs';
 
@@ -45,7 +45,9 @@ const original=execFileSync('git',['show',`${baselineCommit}:${sourcePath}`],{cw
 const current=await readFile(resolve(root,sourcePath),'utf8');
 const between=(text,a,b)=>{const start=text.indexOf(a),end=text.indexOf(b,start);assert.ok(start>=0&&end>start);return text.slice(start,end);};
 const baselineCode=between(original,'            if (event?.action === "down" && event.repeat !== true && SKILL_BY_BUTTON[event.button]) {','            if (presentation.activeCast) return;');
-const hostCode=between(current,'      const skillAdmissionHost=','      function attach(frame, resume)');
+// Include the live interruption helpers so the fixture cannot diverge from the host binding.
+const hostCode=between(current,'    function cancelHeldMagnet()', '    function resetInput()')+
+  between(current,'      const skillAdmissionHost=','      function attach(frame, resume)');
 const productSource=await readFile(resolve(root,'projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs'),'utf8');
 const executionSource=await readFile(resolve(root,'projects/world-travel/systems/adventure-map/avatar/avatar-execution-writes.mjs'),'utf8');
 const executionCode=executionSource.replace(/^import .*;\r?\n/gm,'').replaceAll('export function','function');
@@ -62,8 +64,8 @@ function world(reference,options={}) {
   const record=(name,...args)=>{events.push([name,...plain(args)]);if(options.fail===name)throw Error(name+' failed');};
   const deps={
     GRENADE, GRENADE_LIMIT,
-    PALADIN,
-    cancelPierce:()=>cancelCharge(state.presentation),
+    PALADIN,FORM_BUTTONS,cancelMagnet,cancelCharge,
+    updateSkillStatus(){record('status');},
     SKILL_BY_BUTTON:{c:'5121003',x:'5121004',v:'5121005'},
     projectAvatarLocomotionAttrs:field=>({facing:field.player.facing}),
     admitSkill(presentation,input){
@@ -90,7 +92,7 @@ function world(reference,options={}) {
   handler.combat=combat;
   if(!options.noMap){handler.maps={active:{map},prepare(){},close(){}};
     handler.prepareArrival(map,{worldX:0,worldY:0,velocityX:0,velocityY:0}).install();}
-  const sandbox={...deps,...ports,sound:null,drops:undefined,lrss:handler,transition:{playable:true}};
+  const sandbox={...deps,...ports,sound:null,drops:undefined,lrss:handler,heldButtons:[],transition:{playable:options.playable??true}};
   for(const key of Object.keys(state))Object.defineProperty(sandbox,key,{get:()=>state[key],set:value=>{state[key]=value;},enumerable:true});
   const run=reference
     ? runInNewContext('(event)=>{'+baselineCode.replaceAll('return;','return true;')+'return false;}',sandbox)
@@ -98,6 +100,22 @@ function world(reference,options={}) {
   return {state,events,handler,run(event){let consumed,error;try{consumed=run(event);}catch(e){error=e.message;}
     return plain({consumed,error,state,events,combatAttack:combat?.attack});}};
 }
+
+test('a blocked East release interrupts Pierce or Magnet without starting an attack', t => {
+  for (const magnet of [false,true]) {
+    const presentation = {revision:7,locomotionElapsedMs:120,
+      activeCast:magnet ? {serial:1} : {serial:1,chargeMs:600},
+      ...(magnet && {magnet:{serial:1,elapsedMs:600},enchant:'1211004'})};
+    const probe = world(false,{playable:false,state:{presentation,skillPlan:{forms:{},enchant:magnet}}});
+    t.after(() => probe.handler.close());
+    const result = probe.run({action:'up',button:'east'});
+    assert.equal(result.error,undefined);
+    assert.equal(result.consumed,true);
+    assert.deepEqual(result.state.presentation,{revision:8,locomotionElapsedMs:0,activeCast:null,
+      ...(magnet && {magnet:null,enchant:'1211004'})});
+    assert.deepEqual(result.events,magnet ? [['clock'],['status']] : [['clock']]);
+  }
+});
 
 test('pinned skill admission matches controlled writes for rejection, cancellation and partial commit failures',async()=>{
   const cases={

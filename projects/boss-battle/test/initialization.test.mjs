@@ -811,11 +811,14 @@ test('MG6 Fire Poison Combination requires a positive impact and never transfers
   assert.ok(!state.areas);
 });
 
-test('packaged Boss Battle registers only its own configuration page and three workers', () => {
+test('packaged Boss Battle registers its chooser and both forms with three workers', () => {
   assert.deepEqual(JSON.parse(payload.gameEntryText).subsystems.map(s => s.key), ['base','boss-map','game-settings']);
   const script = payload.content.find(e => e.key === 'game-settings/game-settings.browser.js');
   const browser = Buffer.from(script.body, 'base64').toString('utf8');
   assert.match(browser, /bb-settings/);
+  assert.match(browser, /bb-basic-menu/);
+  assert.match(browser, /avatar-setting/);
+  assert.match(browser, /boss-setting/);
   for (const source of [browser, ...payload.executables.map(e => e.source)]) {
     assert.doesNotMatch(source, /wt-basic-menu|wt-map-router|wt-settings/);
   }

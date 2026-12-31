@@ -21,11 +21,21 @@ const ready = page => page.waitForFunction(() => document.documentElement.datase
   && document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready'
   && document.querySelectorAll('ms-npc[data-render-state="ready"]').length === 6, null, {timeout: 180000});
 const id = page => page.evaluate(() => window.__loomrealmPwa.installationId);
-async function openSettings(page, tag) {
+async function openSettings(page, tag, key = 'avatar-setting') {
   await page.bringToFront();
   await page.waitForFunction(() => document.querySelector('ms-viewport-frame')?.diagnostics().transition.phase === 'idle');
   await page.locator(tag + '-launcher button').click();
+  if (tag === 'bb-settings') await page.locator('bb-basic-menu [data-key=' + key + ']').click();
   await page.locator(tag + ' dialog[open]').waitFor();
+}
+async function closeBattleSettings(page) {
+  const elapsed = await page.locator('ms-world-item > ms-avatar').getAttribute('elapsed-ms');
+  await page.keyboard.press('Enter');
+  await page.locator('bb-settings').waitFor({state: 'detached'});
+  await page.waitForFunction(before => {
+    const current = document.querySelector('ms-world-item > ms-avatar')?.getAttribute('elapsed-ms');
+    return current != null && current !== before;
+  }, elapsed);
 }
 const records = page => page.evaluate(async name => {
   const db = await new Promise((resolve, reject) => {
@@ -124,7 +134,7 @@ test('same-origin products retain active installations across refresh, update, i
     assert.notEqual(worldId, bossId);
     const travelChoices = {loadout: 'dragon-knight', speed: 110, jump: 110};
     await openSettings(a, 'wt-settings');
-    for (const label of ['角色配置上一项', '移动速度下一项', '跳跃力下一项', '跳跃力下一项']) {
+    for (const label of ['职业上一项', '移动速度下一项', '跳跃力下一项', '跳跃力下一项']) {
       await a.getByRole('button', {name: label}).click();
     }
     await a.keyboard.press('Enter');
@@ -133,10 +143,13 @@ test('same-origin products retain active installations across refresh, update, i
     assert.equal(await b.evaluate(key => localStorage.getItem(key), SETTINGS_KEY), null);
     await openSettings(b, 'bb-settings');
     const choices = {loadout: 'brawler', speed: 140, jump: 123, balrogCount: 4};
-    for (const label of ['角色配置下一项', '移动速度上一项', '跳跃力上一项', '蝙蝠魔数量下一项']) {
+    for (const label of ['职业下一项', '移动速度上一项', '跳跃力上一项']) {
       await b.getByRole('button', {name: label}).click();
     }
-    await b.keyboard.press('Enter');
+    await closeBattleSettings(b);
+    await openSettings(b, 'bb-settings', 'boss-setting');
+    await b.getByRole('button', {name: '蝙蝠魔数量下一项'}).click();
+    await closeBattleSettings(b);
     await b.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.balrogCount === 4, SETTINGS_KEY);
     evidence.push({step: 'concurrent cold installation and refresh during install', worldId, bossId, records: await activeRecords(a, worldId, bossId)});
     await b.locator('ms-world-item > ms-avatar[action=stand1]').waitFor({state: 'attached'});
@@ -171,9 +184,12 @@ test('same-origin products retain active installations across refresh, update, i
     await a.keyboard.press('Enter');
     await a.locator('wt-settings').waitFor({state: 'detached'});
     await openSettings(c, 'bb-settings');
-    assert.deepEqual(await c.locator('bb-settings').evaluate(el => el.data.active), persisted);
-    await c.keyboard.press('Enter');
-    await c.locator('bb-settings').waitFor({state: 'detached'});
+    const role = await c.locator('bb-settings').evaluate(el => el.data.active);
+    await closeBattleSettings(c);
+    await openSettings(c, 'bb-settings', 'boss-setting');
+    const boss = await c.locator('bb-settings').evaluate(el => el.data.active);
+    assert.deepEqual({...role, ...boss}, persisted);
+    await closeBattleSettings(c);
     assert.deepEqual(await c.evaluate(key => JSON.parse(localStorage.getItem(key)), travelSettings.storageKey), travelChoices);
     evidence.push({step: 'independent player settings after update and retry', travelChoices, battleChoices: persisted});
     assert.equal(await a.evaluate(() => localStorage.getItem('coexistence-sentinel')), 'retained');

@@ -8,7 +8,7 @@
 
 ## 1. 玩家操作
 
-World Travel（WT）沿用 Start → 基础菜单 → 地图导航。导航和游戏配置的外框保持相同大小，打开时游戏世界保持暂停。四个 Tab 按[产品清单](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs)平铺。Boss Battle（BB）仍然只提供游戏配置。
+World Travel（WT）沿用 Start → 基础菜单 → 地图导航。导航和角色配置的外框保持相同大小，打开时游戏世界保持暂停。四个 Tab 按[产品清单](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs)平铺。Boss Battle（BB）的右侧入口为「BOSS 配置」，不提供地图导航。
 
 | 输入 | 导航中的行为 |
 | --- | --- |

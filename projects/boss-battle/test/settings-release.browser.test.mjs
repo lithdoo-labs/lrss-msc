@@ -35,10 +35,18 @@ test('pending settings survive offline restart, invalid values and storage failu
     await page.waitForFunction(y => Number(document.querySelector('ms-world-item > ms-avatar')
       .parentElement.getAttribute('world-y')) === y, floor, {timeout: 3000});
   };
-  const open = async () => {
+  const open = async (key = 'avatar-setting') => {
     await press('Enter');
+    await page.locator('bb-basic-menu [data-key=' + key + ']').click({timeout: 5000});
     await panel.locator('dialog[open]').waitFor({timeout: 5000});
-    return panel.evaluate(el => el.data);
+    return panel.evaluate(el => ({active: el.data.active, values: el.data.values}));
+  };
+  // Read both slices from the actual dialogs, leaving the requested page open.
+  const both = async (last = 'avatar-setting') => {
+    const first = await open(last === 'avatar-setting' ? 'boss-setting' : 'avatar-setting');
+    await close();
+    const second = await open(last);
+    return {active: {...first.active, ...second.active}, values: {...first.values, ...second.values}};
   };
   const close = async () => {
     const frozen = await page.locator('ms-world-item > ms-avatar').getAttribute('elapsed-ms');
@@ -71,7 +79,7 @@ test('pending settings survive offline restart, invalid values and storage failu
   } finally { await page.keyboard.up('ArrowRight'); }
   await page.waitForTimeout(400);
   const market = await memory();
-  assert.deepEqual((await open()).active, defaults);
+  assert.deepEqual((await both()).active, defaults);
   const portal = await snapshot();
   await press('ArrowRight');
   await panel.locator('ms-avatar[data-render-state=ready][data-action=stand1]').waitFor({state: 'attached'});
@@ -109,18 +117,26 @@ test('pending settings survive offline restart, invalid values and storage failu
   const pausedAgain = await snapshot();
   assert.ok(casting.some(([, , action]) => /^(attack|skill)/.test(action)));
   await press('ArrowRight');
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     await press('ArrowDown');
     await press('ArrowRight');
   }
   await page.waitForTimeout(pauseMs);
   assert.deepEqual(await snapshot(), pausedAgain);
   await close();
+  assert.deepEqual(JSON.parse(await read()), {...defaults, loadout: 'brawler', speed: 110, jump: 105});
+  const boss = await open('boss-setting');
+  assert.deepEqual(boss.values, {zakumHpDivisor: 500, balrogCount: 2});
+  assert.equal(await panel.locator('.notice').textContent(), '返回自由市场后生效');
+  await press('ArrowRight');
+  await press('ArrowDown');
+  await press('ArrowRight');
+  await close();
   assert.ok(await sameEncounter());
   await encounter.dispose();
   await page.waitForFunction(key => !!localStorage.getItem(key), SETTINGS_KEY);
   assert.deepEqual(JSON.parse(await read()), saved);
-  const pending = await open();
+  const pending = await both();
   assert.deepEqual(pending.active, defaults);
   assert.deepEqual(pending.values, saved);
   await close();
@@ -129,13 +145,13 @@ test('pending settings survive offline restart, invalid values and storage failu
   await ready();
   assert.equal(await page.locator('ms-avatar').getAttribute('action'), 'stand1');
   t.diagnostic(JSON.stringify({offlineBrawler: await memory()}));
-  assert.deepEqual((await open()).active, saved);
+  assert.deepEqual((await both()).active, saved);
   await close();
   await checkJump(80); // Restored 105% clears the 77 px default.
   await seed(JSON.stringify(legacy));
   await page.reload();
   await ready();
-  assert.deepEqual((await open()).active, {...defaults, ...legacy});
+  assert.deepEqual((await both()).active, {...defaults, ...legacy});
   await close();
   assert.equal(await read(), JSON.stringify(legacy));
   await open();
@@ -143,7 +159,7 @@ test('pending settings survive offline restart, invalid values and storage failu
   await press('ArrowLeft');
   await close();
   const upgraded = {...legacy, speed: 140, jump: 100};
-  assert.deepEqual((await open()).active, upgraded);
+  assert.deepEqual((await both()).active, upgraded);
   assert.deepEqual(JSON.parse(await read()), upgraded);
   await close();
   const actor = await page.locator('ms-world-item > ms-avatar').elementHandle();
@@ -158,13 +174,13 @@ test('pending settings survive offline restart, invalid values and storage failu
   await seed(mixed);
   await page.reload();
   await ready();
-  assert.deepEqual((await open()).active, {...defaults, jump: 105, zakumHpDivisor: 250});
+  assert.deepEqual((await both()).active, {...defaults, jump: 105, zakumHpDivisor: 250});
   await close();
   assert.equal(await read(), mixed);
   await seed('{');
   await page.reload();
   await ready();
-  assert.deepEqual((await open()).active, defaults);
+  assert.deepEqual((await both('boss-setting')).active, defaults);
   await page.evaluate(key => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (name, value) {
@@ -176,7 +192,7 @@ test('pending settings survive offline restart, invalid values and storage failu
   await press('ArrowRight');
   await close();
   await page.locator('bb-settings-launcher output').filter({hasText: '仅在本次游戏中保留'}).waitFor();
-  assert.equal((await open()).active.balrogCount, 4);
+  assert.equal((await open('boss-setting')).active.balrogCount, 4);
   assert.equal(await read(), '{');
   assert.deepEqual(errors, []);
 });

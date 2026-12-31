@@ -4,9 +4,37 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
 import { collectSharedSources } from '../../projects/world-travel/scripts/source-build/shared-sources.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+
+test('settings bundles share the model and form while keeping each product isolated', async () => {
+  for (const [product, browser] of [['world-travel', 'systems/game-settings'], ['boss-battle', 'presentation']]) {
+    const {metafile: {inputs}} = await build({
+      absWorkingDir: root, bundle: true, platform: 'browser', write: false, outdir: 'out', metafile: true,
+      entryPoints: [`projects/${product}/systems/game-settings/subsystem.mjs`, `projects/${product}/${browser}/game-settings.browser.mjs`],
+    });
+    const shared = 'projects/shared/game-settings/';
+    for (const file of ['avatar-settings.mjs', 'form-page.mjs', 'avatar-page.mjs']) {
+      assert.ok(inputs[shared + file], product + ' missing ' + file);
+    }
+    assert.equal(Object.hasOwn(inputs, 'projects/boss-battle/systems/game-settings/boss-page.mjs'), product === 'boss-battle');
+    for (const file of ['basic/page.mjs', 'basic/basic-menu.browser.mjs', 'menu-dialog.browser.mjs']) {
+      assert.ok(inputs[shared + file], product + ' missing ' + file);
+    }
+    for (const [file, {imports}] of Object.entries(inputs)) {
+      if (file.startsWith('projects/')) {
+        assert.ok(file.startsWith('projects/shared/') || file.startsWith(`projects/${product}/`), file);
+      }
+      for (const {path} of imports) {
+        if (!path.startsWith('projects/')) continue;
+        assert.ok(!file.startsWith('src/presentation/settings/'), file + ' imports ' + path);
+        if (file.startsWith(shared)) assert.ok(path.startsWith('projects/shared/'), file + ' imports ' + path);
+      }
+    }
+  }
+});
 
 async function temporaryRoot(t) {
   const dir = await mkdtemp(join(tmpdir(), 'lrss-msc-view-'));

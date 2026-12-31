@@ -64,7 +64,7 @@ test('Travel forwards only fresh navigation events and accepts saves from its ow
       return {emit: event => sent.push(event), close: () => { closed = true; }};
     },
   };
-  const params = {key: 'game-setting', ...createSettings().panel('910000000')};
+  const params = {key: 'avatar-setting', ...createSettings().panel('910000000')};
   const result = travelSubsystem(scope).frame({params, signal: new AbortController().signal});
   await nextTurn();
   assert.equal(root.tag, 'wt-settings');
@@ -172,7 +172,7 @@ test('WT form distinguishes user cancel from framework abort and ignores late sa
     },
   };
   const form = travelSubsystem(scope);
-  const params = {key: 'game-setting', ...createSettings().panel('910000000')};
+  const params = {key: 'avatar-setting', ...createSettings().panel('910000000')};
   const call = signal => form.frame({params, signal});
   const cancel = call(new AbortController().signal);
   await nextTurn();

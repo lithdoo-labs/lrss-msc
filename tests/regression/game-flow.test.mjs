@@ -16,7 +16,7 @@ const completed = value => ({type: 'completed', value});
 const failed = code => ({type: 'failed', error: {code}});
 const cancelled = {type: 'cancelled'};
 const cancel = completed({key: 'cancel'});
-const configure = completed({key: 'game-setting'});
+const configure = completed({key: 'avatar-setting'});
 const navigate = completed({key: 'map-router'});
 const start = context => completed({key: 'start', context});
 const save = values => completed({key: 'save', values});
@@ -83,7 +83,7 @@ test('WT: Start → basic → user cancel → clean resume, preserving initial o
 test('WT: save goes to the next resume only, navigation uses the next map snapshot', async () => {
   assert.notDeepEqual(town.settings.values, town.settings.active);
   await check(wt, [
-    initial, basic, ['game-settings', {key: 'game-setting', ...town.settings}],
+    initial, basic, ['game-settings', {key: 'avatar-setting', ...town.settings}],
     ['adventure-map', {key: 'resume', settings: {values: changed}}],
     basic, ['game-settings', {key: 'map-router', mapId: market.mapId}], resume,
   ], [start(town), configure, save(changed), start(market), navigate, cancel, cancelled]);
@@ -91,21 +91,44 @@ test('WT: save goes to the next resume only, navigation uses the next map snapsh
 
 test('WT: launcher goes straight to settings, cancelling does not change the next Start route', async () => {
   await check(wt, [
-    initial, ['game-settings', {key: 'game-setting', ...market.settings}], resume, basic, resume,
+    initial, ['game-settings', {key: 'avatar-setting', ...market.settings}], resume, basic, resume,
   ], [start({...market, entry: 'launcher'}), cancel, start(town), cancel, cancelled]);
 });
 
-test('BB: null boot, Start and launcher both go directly to the product panel', async () => {
+test('BB: Start and launcher open the same menu, only the BOSS page gets Zakum data', async () => {
   const values = {...arena.settings.values, balrogCount: 8};
-  const panel = ['game-settings', {key: 'game-setting', ...arena.settings}];
+  const {zakum, ...settings} = arena.settings;
+  const pending = {...arena, settings: {...arena.settings, values}};
+  const moved = {...values, speed: 140};
   await check(bb, [
-    ['boss-map', {key: 'initial'}], panel, ['boss-map', {key: 'resume', settings: {values}}],
-    panel, ['boss-map', {key: 'resume'}],
-  ], [start(arena), save(values), start({...arena, entry: 'launcher'}), cancel, cancelled]);
+    ['boss-map', {key: 'initial'}], basic, ['game-settings', {key: 'boss-setting', ...settings, zakum}],
+    ['boss-map', {key: 'resume', settings: {values}}],
+    basic, ['game-settings', {key: 'avatar-setting', ...settings, values}],
+    ['boss-map', {key: 'resume', settings: {values: moved}}],
+    basic, ['boss-map', {key: 'resume'}],
+  ], [start(arena), completed({key: 'boss-setting'}), save(values),
+    start({...pending, entry: 'launcher'}), configure, save(moved), start(pending), cancel, cancelled]);
+});
+
+test('Base rejects recursive, retired and foreign choices and edits outside the selected form', () => {
+  for (const [routes, context, foreign] of [[wt, town, 'boss-setting'], [bb, arena, 'map-router']]) {
+    const menu = pageCall(routes, 'basic', context);
+    for (const key of ['basic', 'game-setting', foreign, '__proto__']) {
+      assert.throws(() => nextCall(routes, menu, {key}), TypeError);
+    }
+  }
+  for (const [key, changed] of [['avatar-setting', {balrogCount: 8}], ['boss-setting', {speed: 140}]]) {
+    const call = pageCall(bb, key, structuredClone(arena));
+    const values = {...call.params.values, ...changed};
+    assert.equal(bb.validSettings(values), true);
+    Object.assign(call.params.values, changed);
+    assert.throws(() => nextCall(bb, call, {key: 'save', values}), TypeError);
+    assert.throws(() => nextCall(bb, call, {key: 'save', values: changed}), TypeError);
+  }
 });
 
 test('Unsupported product pages and fabricated child sources are rejected', () => {
-  for (const page of ['basic', 'map-router']) assert.throws(() => pageCall(bb, page, arena), TypeError);
+  for (const page of ['game-setting', 'map-router']) assert.throws(() => pageCall(bb, page, arena), TypeError);
   assert.throws(() => pageCall(wt, 'inventory', town), TypeError);
   assert.throws(() => nextCall(wt, {subsystem: 'boss-map', params: {key: 'initial'}}, cancel.value), TypeError);
   assert.throws(() => nextCall(bb, {subsystem: 'game-settings', params: {key: 'basic'}}, configure.value), TypeError);
@@ -153,11 +176,12 @@ test('100 pauses per product use one producer and at most one outstanding call',
     const replies = [];
     for (let i = 0; i < 100; i++) {
       replies.push(start(context));
-      if (routes === wt) {
-        calls.push(basic);
-        replies.push(configure);
-      }
-      calls.push(['game-settings', {key: 'game-setting', ...context.settings}]);
+      const boss = routes === bb && i % 4 >= 2;
+      const {market, values, active} = context.settings;
+      calls.push(basic);
+      replies.push(boss ? completed({key: 'boss-setting'}) : configure);
+      calls.push(['game-settings', boss ? {key: 'boss-setting', ...context.settings} :
+        {key: 'avatar-setting', market, values, active}]);
       replies.push(i % 2 ? cancel : save(context.settings.values));
       calls.push([map, i % 2 ? {key: 'resume'} : {key: 'resume', settings: {values: context.settings.values}}]);
     }
@@ -175,12 +199,12 @@ test('Reported page failure logs the cause and attempts exactly one clean resume
 });
 
 test('A failure in a later settings page cannot reuse an earlier save', async () => {
-  const panel = ['game-settings', {key: 'game-setting', ...town.settings}];
+  const panel = ['game-settings', {key: 'avatar-setting', ...town.settings}];
   const shortcut = start({...town, entry: 'launcher'});
   const trace = await check(wt, [
     initial, panel, ['adventure-map', {key: 'resume', settings: {values: changed}}], panel, resume,
   ], [shortcut, save(changed), shortcut, failed('PREVIEW_FAILED'), cancelled]);
-  assert.deepEqual(trace.warnings, [['game-setting', {code: 'PREVIEW_FAILED'}]]);
+  assert.deepEqual(trace.warnings, [['avatar-setting', {code: 'PREVIEW_FAILED'}]]);
 });
 
 test('Infrastructure failure, framework cancellation and map failure stop the loop', async () => {
@@ -234,7 +258,7 @@ test('only WT navigation can resume with an exact, single-use point request', as
     [start(market), navigate, completed(result), start(town), cancel, cancelled]);
   for (const product of [wt, bb]) {
     assert.throws(() => initialCall(product, {travel: point}), TypeError);
-    for (const key of ['basic', 'game-setting', ...(product === bb ? ['map-router'] : [])]) {
+    for (const key of ['basic', 'avatar-setting', 'boss-setting', ...(product === bb ? ['map-router'] : [])]) {
       assert.throws(() => nextCall(product, {subsystem: 'game-settings', params: {key}}, result), TypeError);
     }
   }

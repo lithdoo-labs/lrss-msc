@@ -63,7 +63,7 @@
     "test:drops": "node --test tests/regression/field-drops.test.mjs tests/regression/meso-skills.test.mjs tests/regression/drop-hosts.test.mjs",
     "test:drops:browser": "node --test tests/regression/drop-scenes.browser.test.mjs",
     "test:source": "node --max-old-space-size=4096 tools/testing/test-source.mjs",
-    "test:menu:browser": "node --test --test-concurrency=1 projects/world-travel/test/game-menu.browser.test.mjs projects/boss-battle/test/settings-release.browser.test.mjs tests/integration/menu-lifecycle.browser.test.mjs",
+    "test:menu:browser": "node --test --test-concurrency=1 projects/world-travel/test/game-menu.browser.test.mjs projects/boss-battle/test/settings-release.browser.test.mjs tests/integration/menu-lifecycle.browser.test.mjs tests/integration/settings-forms.browser.test.mjs",
     "test:products": "node --test projects/world-travel/test/map-session-resume.test.mjs projects/boss-battle/test/map-session-resume.test.mjs projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs projects/boss-battle/test/browser.test.mjs tests/delivery/pages-coexistence.test.mjs && node --test projects/boss-battle/test/settings.browser.test.mjs",
     "pages:assemble": "node tools/pages/assemble.mjs",
     "test:entrypoints": "node --test tests/architecture/entrypoints.test.mjs",

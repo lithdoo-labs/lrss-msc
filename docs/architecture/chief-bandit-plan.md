@@ -1,6 +1,6 @@
 # 侠盗的技能与操作
 
-World Travel（WT）和 Boss Battle（BB）已共用侠盗预设。在自由市场按 Start 或 Enter 打开「游戏配置」，在「角色配置」中选择侠盗并关闭面板。其他地图保存的职业在返回市场后生效。WT 默认拳手，BB 默认龙骑士。 名称由独行客改为侠盗，存档和内部标识仍用 `chief-bandit`。
+World Travel（WT）和 Boss Battle（BB）已共用侠盗预设。在自由市场按 Start 或 Enter 后进入左侧「角色配置」，在「职业」一行选择侠盗并关闭面板。其他地图保存的职业在返回市场后生效。WT 默认拳手，BB 默认龙骑士。 名称由独行客改为侠盗，存档和内部标识仍用 `chief-bandit`。
 
 | 手柄 / 键盘 | 绑定 | CMS079 技能 | 当前行为 |
 |---|---|---|---|
@@ -131,7 +131,7 @@ World Travel（WT）和 Boss Battle（BB）已共用侠盗预设。在自由市�
 
 ## 初版实现顺序与验收（历史方案）
 
-1. **共享预设和按键。** 在[预设构建入口](../../projects/shared/avatar-presets/loadouts.mjs)增加独行客，复用[法师的分技能等级及轨道装配](../../projects/shared/avatar-presets/mages.mjs)和龙骑士的武器计时。更新[配置面板](../../src/presentation/settings/avatar-settings.mjs)和[五职业断言](../../tests/regression/avatar-settings.test.mjs)。[面板预览](../../src/presentation/settings/loadout-preview.mjs)已跳过空值。[技能绑定](../../src/simulation/skills/player-skill-set.mjs)要求四个字段齐全，支持 `north: null`。给隐身新增独立状态命令，同时更新[公开类型](../../src/simulation/index.d.ts)、[施放准入](../../src/simulation/skills/cast-admission.mjs)和两个产品的绑定入口，避免隐身进入攻击队列。建议在技能集增加独立的 `darkSight` 描述，检查技能 ID、等级、身体动作和时长。绑定时计入已用技能，命令返回 `kind: 'darkSight'`，不占攻击节点。
+1. **共享预设和按键。** 在[预设构建入口](../../projects/shared/avatar-presets/loadouts.mjs)增加独行客，复用[法师的分技能等级及轨道装配](../../projects/shared/avatar-presets/mages.mjs)和龙骑士的武器计时。更新[配置面板](../../projects/shared/game-settings/avatar-settings.mjs)和[五职业断言](../../tests/regression/avatar-settings.test.mjs)。[面板预览](../../src/presentation/settings/loadout-preview.mjs)已跳过空值。[技能绑定](../../src/simulation/skills/player-skill-set.mjs)要求四个字段齐全，支持 `north: null`。给隐身新增独立状态命令，同时更新[公开类型](../../src/simulation/index.d.ts)、[施放准入](../../src/simulation/skills/cast-admission.mjs)和两个产品的绑定入口，避免隐身进入攻击队列。建议在技能集增加独立的 `darkSight` 描述，检查技能 ID、等级、身体动作和时长。绑定时计入已用技能，命令返回 `kind: 'darkSight'`，不占攻击节点。
 2. **先接回旋斩。** WT [prepareVariant](../../projects/world-travel/systems/adventure-map/presentation/combat/form-plan.mjs)目前把未知职业按龙骑士验证，且多行只接受枪连击。为独行客显式声明两项攻击的目标和段数，分开处理状态与攻击轨道。BB [甲板裁剪](../../projects/boss-battle/systems/game-settings/encounters.mjs)和[预算检查](../../projects/boss-battle/scripts/skill-budget.mjs)按预设保证至少六个出字槽，保留[七个出伤、一个受伤的上限](../../projects/boss-battle/scripts/boss-plan.mjs#L217-L222)。覆盖单怪、两怪、连续施放、全 MISS、第三次击杀。
 3. **再接落叶斩。** WT [起手](../../projects/world-travel/systems/adventure-map/avatar/avatar-skill-admission.mjs)和 BB [技能执行](../../projects/boss-battle/systems/boss-map/skill/skill-runtime.mjs)调用同一个落点函数，先检查目标与落点，成功后原子提交。WT [怪物状态](../../projects/world-travel/systems/adventure-map/combat/mob/mob-combat-state.mjs)写入及校验都要支持 4000 ms，保留拳手原有 1000 ms。BB [结算](../../projects/boss-battle/systems/boss-map/boss/combat.mjs)沿用召唤物控制资格。验证左右镜像、无目标、平台边缘、墙、±80 边界、锁定目标退场、眩晕命中与未触发、Boss 免控及提交失败回滚。
 4. **最后接隐身与跨图。** WT [身体动作状态](../../projects/world-travel/systems/adventure-map/avatar/avatar-body-action.mjs)和 BB [地图循环](../../projects/boss-battle/systems/boss-map/runtime.mjs)保存剩余时间。[共享受击选择](../../src/simulation/contact/incoming-hit-state.mjs)之前只清空身体接触候选，保留其他来源和模拟步。WT 在[传入受击判定](../../projects/world-travel/systems/adventure-map/combat/mob/mob-ordinary-attack-runtime.mjs)时区分两组候选，BB 在 [receive](../../projects/boss-battle/systems/boss-map/boss/incoming.mjs) 做同样处理。验证长按 X 只切换一次，接触与飞弹同拍仍受飞弹伤害，解除后恢复接触，换装和传送失败不修改旧状态。

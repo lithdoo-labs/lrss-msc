@@ -46,7 +46,7 @@ template.innerHTML = `
   </style>
   <dialog aria-labelledby="heading" aria-modal="true">
     <header>
-      <h2 id="heading">${sliders}游戏配置</h2>
+      <h2 id="heading">${sliders}<span></span></h2>
       <span class="notice" role="status"></span>
       <button type="button" tabindex="-1" aria-label="关闭并保存">${closeIcon}</button>
     </header>
@@ -58,7 +58,7 @@ template.innerHTML = `
   </dialog>`;
 
 export function registerGameSettings({tag, channel, storageKey, knownSettings, validSettings},
-  {launcherTitle = '游戏配置 · Start / Enter'} = {}) {
+  {launcherLabel = '游戏配置', launcherTitle = launcherLabel + ' · Start / Enter'} = {}) {
   const routing = {broadcast: 'top-frame', channel};
   class SettingsLauncher extends HTMLElement {
     constructor() {
@@ -89,7 +89,7 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
           output:not(:empty){position:absolute;right:0;top:44px;width:max-content;max-width:80vw;
             background:#181e29;border-radius:10px;padding:10px 14px;box-shadow:0 4px 12px #0005}
         </style>
-        <button type="button" tabindex="-1" aria-label="游戏配置">${sliders}</button>
+        <button type="button" tabindex="-1">${sliders}</button>
         <div class="charge"><span class="next"></span></div>
         <div class="buff" hidden><canvas width="32" height="32"></canvas><span></span></div>
         <div class="stance" hidden><canvas width="32" height="32"></canvas><span></span></div>
@@ -99,6 +99,7 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
         <output role="status"></output>`;
       this.cancelCharge = () => this.context?.emitCustomEvent('settings.cancelCharge',{},routing);
       const button = this.shadowRoot.querySelector('button');
+      button.setAttribute('aria-label', launcherLabel);
       button.title = launcherTitle;
       button.onmousedown = event => event.preventDefault();
       button.onclick = () => {
@@ -237,6 +238,7 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
       }
       document.addEventListener('beforetoggle', this.preventOverlay, true);
       this.values = {...this.data.values};
+      this.dialog.querySelector('#heading span').textContent = this.data.title ?? '游戏配置';
       this.dialog.querySelector('.action').textContent = this.data.market ? '关闭并应用' : '保存并关闭';
       this.rows = this.data.fields.map((field, index) => {
         const row = document.createElement('section');

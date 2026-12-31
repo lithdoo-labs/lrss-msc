@@ -123,7 +123,7 @@
 1. 参照 [archer.mjs](../../projects/shared/avatar-presets/archer.mjs)、[extract_archer.py](../../projects/shared/avatar-presets/extract_archer.py)和 [mages.mjs](../../projects/shared/avatar-presets/mages.mjs)增加独立弩预设、提取器和装备清单。锁职业 322、武器 46、四个 ID、满级、弩的站走与动作。预设按图标、声音、身体资源、技能轨道和版本一起校验。保持原九个预设与默认选择兼容。
 2. [record](../../projects/shared/avatar-presets/extract_presets.py#L47-L60) 当前拒绝未审查的 UOL。按[帧表](../acceptance/evidence/crossbow/frames.csv)对白名单引用做有界解析，保留原路径、指向、相对延时、原点、透明帧、z、散列。校验 20 个画布链接和 2 个声音链接。禁止全局放开未知链接。为没有延时的升龙单图和普通弩矢指定静态展示方式。
 3. [skill-content.mjs](../../projects/shared/avatar-presets/skill-content.mjs)现有技能音装载 Use、Hit，补可选 Loop、Summon 和停止句柄。区分 `crossBow` 残影、`cBow` 音效。渲染支持逐体特殊区域、弹药回退、六个命中变体、召唤实体和铺地轨道。效果随机数由施放序号、目标序号、波次决定，与伤害随机流隔离。
-4. [共享设置](../../src/presentation/settings/avatar-settings.mjs)加入箭神描述、四个技能、装备、预览、键位和帮助，补齐角色枚举与保存校验。沿用 [player-skill-set](../../src/simulation/skills/player-skill-set.mjs) 的 normal 四键，V 定义为 summon。探针已验证有鸟和无鸟返回同一组命令。无需主教的 `summonBindings` 或变身。开关高亮、蓄力进度以已提交状态驱动，换角或场景重建时清旧 UI。
+4. [共享设置](../../projects/shared/game-settings/avatar-settings.mjs)加入箭神描述、四个技能、装备、预览、键位和帮助，补齐角色枚举与保存校验。沿用 [player-skill-set](../../src/simulation/skills/player-skill-set.mjs) 的 normal 四键，V 定义为 summon。探针已验证有鸟和无鸟返回同一组命令。无需主教的 `summonBindings` 或变身。开关高亮、蓄力进度以已提交状态驱动，换角或场景重建时清旧 UI。
 
 ### 二、MSC 统一判定和输入
 

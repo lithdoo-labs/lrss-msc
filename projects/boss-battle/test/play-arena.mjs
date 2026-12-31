@@ -11,6 +11,7 @@ export const xOfAvatar=()=>Number(document.querySelector('ms-avatar,ms-morph').p
 
 async function selectRole(page,role) {
   await page.locator('bb-settings-launcher button').click();
+  await page.locator('bb-basic-menu [data-key=avatar-setting]').click();
   const panel=page.locator('bb-settings');
   await panel.locator('dialog[open]').waitFor();
   for (let i=0;i<settings.fields[0].options.length-1 && await panel.evaluate(n=>n.values.loadout)!==role;i++) {

@@ -524,6 +524,7 @@ test("the root shims and the raw sources must never be published as PWA executab
         "../../../../src/simulation/skills/cast-admission.mjs",
         "../../../../src/simulation/skills/crossbow.mjs",
         "../../../../src/simulation/skills/dawn-warrior.mjs",
+        "../../../../src/simulation/skills/held-skill.mjs",
         "../../../../src/simulation/skills/shadow-partner.mjs",
         "../../../../src/simulation/skills/skill-timing.mjs",
         "../../../../src/presentation/components/ms-avatar/src/body-presentation.mjs",

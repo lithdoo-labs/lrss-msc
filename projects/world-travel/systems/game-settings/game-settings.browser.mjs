@@ -1,6 +1,7 @@
-import './basic/basic-menu.browser.mjs';
-import './map-router/map-router.browser.mjs';
 import {registerGameSettings} from '../../../../src/presentation/settings/game-settings.browser.mjs';
-import {settings} from './settings.mjs';
+import {registerBasicMenu} from '../../../shared/game-settings/basic/basic-menu.browser.mjs';
+import {mapIcon} from './map-router/map-router.browser.mjs';
+import {basicMenu, settings} from './settings.mjs';
 
-registerGameSettings(settings, {launcherTitle: '游戏配置'});
+registerBasicMenu(basicMenu, mapIcon);
+registerGameSettings(settings, {launcherLabel: '角色配置', launcherTitle: '角色配置'});

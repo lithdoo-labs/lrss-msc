@@ -80,6 +80,7 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
   const menu = config.id==='world-travel' ? 'wt-settings' : 'bb-settings';
   const panel = page.locator(menu);
   await page.locator(menu+'-launcher button').click();
+  if (menu === 'bb-settings') await page.locator('bb-basic-menu [data-key=avatar-setting]').click();
   await panel.locator('dialog[open]').waitFor();
   const selected = await panel.evaluate(el=>{
     for (let i=0;i<el.data.fields[0].options.length && el.values.loadout!=='chief-bandit';i++)
@@ -117,7 +118,7 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
   assert.ok(await buff.locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,32,32).data.some(v=>v)));
   // A new map Frame must resume the same drops and timer without replaying menu input.
   const travel = config.id === 'world-travel';
-  const pause = page.locator(travel ? 'wt-basic-menu' : menu);
+  const pause = page.locator(travel ? 'wt-basic-menu' : 'bb-basic-menu');
   await page.keyboard.press('Enter',{delay:45});
   await pause.locator('dialog[open]').waitFor();
   const remaining = await buff.locator('span').textContent();
@@ -126,7 +127,7 @@ for (const config of scenes) test(config.id + ' • market drop scene, keyboard 
   try {
     await page.waitForTimeout(1100);
     assert.equal(await buff.locator('span').textContent(),remaining);
-    await page.keyboard.press(travel ? 'KeyX' : 'Enter',{delay:45});
+    await page.keyboard.press('KeyX',{delay:45});
     await pause.waitFor({state:'detached'});
     await buff.getByText(remaining,{exact:true}).waitFor({state:'detached',timeout:5000});
     assert.ok(await buff.isVisible());

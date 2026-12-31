@@ -1,14 +1,11 @@
-import {controlsDialog} from '../../../../src/presentation/settings/modal-style.mjs';
-import {settings} from './settings.mjs';
-
-const routing = {broadcast: 'top-frame', channel: settings.channel};
-export const mapIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17M16 5v17"/></svg>';
+import {controlsDialog} from '../../../src/presentation/settings/modal-style.mjs';
 
 // Each page has its own element and native dialog. The Settings Frame owns
 // removal for every exit, including controller input and runtime cancellation.
 export class MenuDialog extends HTMLElement {
-  constructor(markup) {
+  constructor(markup, channel) {
     super();
+    this.routing = {broadcast: 'top-frame', channel};
     this.attachShadow({mode: 'open'}).innerHTML = markup;
     this.dialog = this.shadowRoot.querySelector('dialog');
     this.focusTarget = this.dialog.querySelector('[autofocus]');
@@ -47,7 +44,7 @@ export class MenuDialog extends HTMLElement {
     if (this.done || !this.isConnected) return;
     this.done = finish;
     if (this.dialog.open) this.focusTarget.focus({preventScroll: true});
-    this.context.emitCustomEvent(name, data, routing);
+    this.context.emitCustomEvent(name, data, this.routing);
   }
   cancel() { this.send('settings.cancel', {}, true); }
 }

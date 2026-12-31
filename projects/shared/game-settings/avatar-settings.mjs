@@ -17,7 +17,7 @@ function movementField(key, label, values, description) {
 }
 
 const playerFields = (loadouts) => [
-  {key: 'loadout', label: '角色配置', options: [
+  {key: 'loadout', label: '职业', options: [
     {value: 'dragon-knight', label: '龙骑士', description: '使用长枪作战，可施放枪连击、龙咆哮和突进等技能。'},
     {value: 'brawler', label: '拳手', description: '擅长近身连击，可在普通、超人变形和超级变身三种形态下使用不同技能。'},
     {value: 'ice-lightning', label: '冰雷巫师', description: '落雷枪、瞬间移动'},
@@ -37,8 +37,15 @@ const playerFields = (loadouts) => [
   movementField('jump', '跳跃力', JUMP_OPTIONS, '跳跃力越高，跳得越高。拳手变身后沿用所选跳跃力。'),
 ];
 
+export function validFieldValues(fields, values) {
+  return values !== null && typeof values === 'object' && !Array.isArray(values) &&
+    Object.keys(values).length === fields.length && fields.every(({key, options}) =>
+      Object.hasOwn(values, key) && options.some(option => option.value === values[key]));
+}
+
 export function defineAvatarSettings({tag, channel, namespace, storageKey, loadout, loadouts, extraFields = []}) {
-  const fields = [...playerFields(loadouts), ...extraFields];
+  const avatarFields = playerFields(loadouts);
+  const fields = [...avatarFields, ...extraFields];
   // Persist only known primitive values. Older builds may have saved a different set of presets.
   function knownSettings(values) {
     const choices = {};
@@ -50,7 +57,7 @@ export function defineAvatarSettings({tag, channel, namespace, storageKey, loado
   }
 
   function validSettings(values) {
-    return Object.keys(knownSettings(values)).length === fields.length && Object.keys(values).length === fields.length;
+    return validFieldValues(fields, values);
   }
 
   // The map session outlives each arena and dialog. Only committed arrivals change the active set.
@@ -76,5 +83,5 @@ export function defineAvatarSettings({tag, channel, namespace, storageKey, loado
       },
     };
   }
-  return Object.freeze({tag, channel, namespace, storageKey, fields, knownSettings, validSettings, createSettings});
+  return Object.freeze({tag, channel, namespace, storageKey, avatarFields, fields, knownSettings, validSettings, createSettings});
 }

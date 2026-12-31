@@ -1,6 +1,9 @@
 import {base, modalStyle, closeIcon} from '../../../../../src/presentation/settings/modal-style.mjs';
-import {mapIcon, MenuDialog} from '../menu-dialog.browser.mjs';
+import {MenuDialog} from '../../../../shared/game-settings/menu-dialog.browser.mjs';
+import {settings} from '../settings.mjs';
 import './world-map.browser.mjs';
+
+export const mapIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 6-3 8 3 6-3v17l-6 3-8-3-6 3zM8 2v17M16 5v17"/></svg>';
 
 const markup = `
   <style>${base}${modalStyle}
@@ -45,7 +48,7 @@ const markup = `
 
 class MapRouter extends MenuDialog {
   constructor() {
-    super(markup);
+    super(markup, settings.channel);
     this.dialog.querySelector('header button').onclick = () => this.cancel();
     this.panel = this.dialog.querySelector('[role=tabpanel]');
     this.map = this.panel.querySelector('wt-world-map');

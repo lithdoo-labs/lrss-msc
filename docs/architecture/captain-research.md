@@ -123,7 +123,7 @@
 
 ### MSC 和共享内容
 
-- 在[共享预设](../../projects/shared/avatar-presets/loadouts.mjs#L86-L123)增加独立 `captain`，在[共同设置](../../src/presentation/settings/avatar-settings.mjs#L19-L33)增加“船长”和四键说明。复用现有选择、预览、资源引用与持久化，保留所有旧 ID、默认值和旧存档。临时编译借用了侠盗衣装和枪 `1492010` 雷明顿，样例子弹 `2330000` 仅用于取证，正式造型未定。
+- 在[共享预设](../../projects/shared/avatar-presets/loadouts.mjs#L86-L123)增加独立 `captain`，在[共同设置](../../projects/shared/game-settings/avatar-settings.mjs#L19-L33)增加“船长”和四键说明。复用现有选择、预览、资源引用与持久化，保留所有旧 ID、默认值和旧存档。临时编译借用了侠盗衣装和枪 `1492010` 雷明顿，样例子弹 `2330000` 仅用于取证，正式造型未定。
 - 扩充资源审核以读取船体、前后层、坐姿锚点、投弹轨道与音效。按像素去重时仍保留每帧独有的 origin、navel、z 和 delay。船移动与防御字段先留档，建议首版保持产品现有移动、跳跃和减伤规则，不新增弹药、MP 或坐骑养成系统。
 - 共享模拟负责矩形镜像、枪炮单体搜索、同一轮发射队列、蓄力和地形接触。复用[弹道锁](../../src/simulation/skills/projectile.mjs)与[射线工具](../../src/simulation/skills/ray.mjs)，将有效发数归一化为 3 / 4，把无 `mobCount` 的两招显式归一到 1 体。不能同时按发数重复生成多弹和多行。保留[隐士专用投掷](../../src/simulation/skills/throwing.mjs#L48-L86)的刺击、影分身、飞镖间隔和两套近攻策略。
 - 共用[20 ms 业务步长](../../src/simulation/movement/movement-sim.mjs#L18)。如参考 OpenMS 30 ms 弹道，保留余量逐步推进，跨节点按原先后顺序处理。一次施法 ID 下区分每弹、每个目标和当前场景，避免动作结束或切形态时丢掉在途弹。所有预选保持只读，提交成功后再发布扣血、命中声与数字。

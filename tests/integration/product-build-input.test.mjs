@@ -124,15 +124,18 @@ test('a declared relative directory cannot redirect the payload outside the prod
   await assert.rejects(read(), /outside World Travel/);
 });
 
-test('WT isolated source stamp includes each shared game-flow module', async t => {
+test('WT isolated source stamp covers shared flow and settings, including nested menu files', async t => {
   const root = await mkdtemp(join(tmpdir(), 'flow-input-'));
   t.after(() => rm(root, {recursive: true, force: true}));
   const game = join(root, 'projects/world-travel');
-  const shared = 'projects/shared/game-flow';
-  for (const name of ['msc', 'src/simulation', 'src/presentation', 'src/content', shared]) {
+  const shared = 'projects/shared';
+  for (const name of ['msc', 'src/simulation', 'src/presentation', 'src/content', 'projects/shared/game-flow',
+    'projects/shared/game-settings/basic']) {
     await mkdir(join(root, name), {recursive: true});
   }
-  const modules = ['base.mjs', 'protocol.mjs', 'session-input.mjs'];
+  const modules = ['game-flow/base.mjs', 'game-flow/protocol.mjs', 'game-flow/session-input.mjs',
+    'game-settings/avatar-page.mjs', 'game-settings/avatar-settings.mjs', 'game-settings/basic/page.mjs',
+    'game-settings/form-page.mjs'];
   for (const name of modules) await writeFile(join(root, shared, name), 'export const revision = 1;\r\n');
   async function stamp() {
     const files = new Map();

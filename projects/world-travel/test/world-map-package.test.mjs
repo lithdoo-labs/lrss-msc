@@ -38,9 +38,16 @@ async function installed(name, appId, map) {
   const browser = (await bytes(script)).toString('utf8');
   const worker = (await bytes(index.executables.find(e => e.logicalModule === 'subsystems/game-settings.mjs'))).toString('utf8');
   const travel = name === 'world-travel';
+  for (const code of [browser, worker]) {
+    assert.ok(code.includes(travel ? 'wt-basic-menu' : 'bb-basic-menu'));
+    assert.ok(code.includes('avatar-setting'));
+    assert.equal(code.includes('boss-setting'), !travel);
+    assert.doesNotMatch(code, /["']game-setting["']/);
+  }
   assert.equal(browser.includes('wt-map-router'), travel);
   assert.equal(worker.includes('wt-map-router'), travel);
   if (!travel) assert.doesNotMatch(browser + worker, /wt-world-map|wt-basic-menu|map-router|AdventureWorldMapPlan|resource\.WorldMap/);
+  else assert.doesNotMatch(browser + worker, /bb-basic-menu|bb-settings|BossBattleLoadouts/);
 
   const fields = [];
   const navigation = [];

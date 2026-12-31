@@ -1,6 +1,6 @@
 # Start 菜单与地图会话 · M1–M7 实施计划
 
-**状态**　M1–M7 已通过本地验收。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
+**历史计划**　本文记录 M1–M7 验收时的路由。后续[配置拆分](settings-split.md)已将两产品的 Start 入口统一为左右菜单，并将 `game-setting` 拆为 `avatar-setting` 和 `boss-setting`。M1–M7 已通过本地验收。基线 `4eede47a2`。本页的 M1–M7 只用于这次菜单改造。页面、按键、参数和生命周期以[三子系统设计](game-flow.md)为准。以下路径相对仓库根目录，WT 指 `projects/world-travel/`，BB 指 `projects/boss-battle/`。
 
 | 阶段 | 交付结果 | 通过后可以验证 |
 | --- | --- | --- |
@@ -104,9 +104,9 @@
 
 **代码范围**
 
-- 改造 [共享子系统工厂](../../src/presentation/settings/subsystem.mjs)，新增 `src/presentation/settings/game-setting-page.mjs`。把原有配置校验、按键处理、预览读取和表单域创建移到配置页。工厂按产品页面表分发，统一管理结束、取消和清理。
+- 改造 [共享子系统工厂](../../src/presentation/settings/subsystem.mjs)，新增[配置页](../../projects/shared/game-settings/form-page.mjs)。把原有配置校验、按键处理、预览读取和表单域创建移到配置页。工厂按产品页面表分发，统一管理结束、取消和清理。
 - 调整 [WT 注册入口](../../projects/world-travel/systems/game-settings/subsystem.mjs) 与 [BB 注册入口](../../projects/boss-battle/systems/game-settings/subsystem.mjs)。先注册 `game-setting`，BB 继续传入 `panelFields(zakum)`。WT 移除 M3 的旧返回适配。BB 迁移前在 BB 边界保留旧调用适配，M6 撤掉。
-- 复用 [配置窗口](../../src/presentation/settings/game-settings.browser.mjs) 和 [配置模型](../../src/presentation/settings/avatar-settings.mjs)。如需共享外框样式，提取 `src/presentation/settings/modal-style.mjs`。不改变字段、存档键、预览和保存语义。
+- 复用 [配置窗口](../../src/presentation/settings/game-settings.browser.mjs) 和 [配置模型](../../projects/shared/game-settings/avatar-settings.mjs)。如需共享外框样式，提取 `src/presentation/settings/modal-style.mjs`。不改变字段、存档键、预览和保存语义。
 - 更新 `tests/regression/avatar-settings.test.mjs`，新增 `tests/regression/settings-pages.test.mjs`，覆盖来源校验、非法 key、取消、预览失败和重复完成。
 
 **验收**
@@ -115,7 +115,7 @@
 - [x] 每次调用只创建一个页面。错误来源不能提交配置，重复事件只提交一次。用户取消、框架中止、挂载失败后没有残留窗口、消费者、监听和预览。
 - [x] 只有配置页请求角色预览。BB 拒绝 `basic` 和 `map-router`。运行 `node --test tests/regression/avatar-settings.test.mjs tests/regression/settings-pages.test.mjs`，以及 `npm run test:avatar-presets --workspace adventure-island`。
 
-**M4 实测记录**　[共享工厂](../../src/presentation/settings/subsystem.mjs)按注册表选择一个页面。两款产品只注册 [game-setting](../../src/presentation/settings/game-setting-page.mjs)。WT 直接使用带 key 的返回协议。BB 入口仍支持原地图的无 key 调用，传给事件监听器的 Frame 保持原对象。
+**M4 实测记录**　[共享工厂](../../src/presentation/settings/subsystem.mjs)按注册表选择一个页面。两款产品只注册 [game-setting](../../projects/shared/game-settings/form-page.mjs)。WT 直接使用带 key 的返回协议。BB 入口仍支持原地图的无 key 调用，传给事件监听器的 Frame 保持原对象。
 
 | 验收项 | 实测结果 |
 | --- | --- |
@@ -133,7 +133,7 @@
 
 | 位置，均相对 WT | 改动 |
 | --- | --- |
-| `systems/game-settings/basic/` 下的 `page.mjs`、`basic-menu.browser.mjs` | 新增基础菜单逻辑和 `wt-basic-menu`。只返回选择结果，由 Base 决定下一次调用 |
+| [基础菜单](../../projects/shared/game-settings/basic/)下的 `page.mjs`、`basic-menu.browser.mjs` | 新增基础菜单逻辑和 `wt-basic-menu`。只返回选择结果，由 Base 决定下一次调用 |
 | `systems/game-settings/map-router/` 下的 `page.mjs`、`map-tabs.mjs`、`map-router.browser.mjs` | 新增四项静态目录、Tab 选择逻辑和 `wt-map-router`。切换只更新当前页，无需新建 Frame 或 RenderDomain |
 | `systems/game-settings/` 下的 `subsystem.mjs`、`game-settings.browser.mjs` | 注册 WT 的三个页面及两个新组件。沿用现有浏览器脚本入口和模态窗口互斥规则 |
 | `systems/base/routes.mjs` | 普通 Start 改为 `basic`，右上角快捷入口直达 `game-setting`。仅接受本页允许的结果 |
@@ -150,7 +150,7 @@
 - [x] 宽屏及窄屏横向均核对配置和导航窗口的外框尺寸、遮罩、关闭入口及标签可见性。Tab 不换行、不裁掉当前标签，切换不改变窗口高度。点击后仍可用键盘和手柄。与全屏控制面板互斥。
 - [x] 在自由市场和外图各完成一次配置保存、基础菜单取消和地图关闭。后两条路径没有配置提交、存档写入、角色重建或换图。核对 `npm run test:settings:browser --workspace adventure-island` 与新增的 `node --test projects/world-travel/test/game-menu.browser.test.mjs`。
 
-**M5 实测记录**　[WT 路由](../../projects/world-travel/systems/base/routes.mjs)已切到基础菜单。三个页面使用同一个 Settings 子系统和浏览器脚本。[基础菜单](../../projects/world-travel/systems/game-settings/basic/page.mjs)只返回选择结果。[地图导航](../../projects/world-travel/systems/game-settings/map-router/page.mjs)按[固定目录](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs)切换。两页沿用[共享模态样式](../../src/presentation/settings/modal-style.mjs)。
+**M5 实测记录**　[WT 路由](../../projects/world-travel/systems/base/routes.mjs)已切到基础菜单。三个页面使用同一个 Settings 子系统和浏览器脚本。[基础菜单](../../projects/shared/game-settings/basic/page.mjs)只返回选择结果。[地图导航](../../projects/world-travel/systems/game-settings/map-router/page.mjs)按[固定目录](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs)切换。两页沿用[共享模态样式](../../src/presentation/settings/modal-style.mjs)。
 
 | 验收项 | 实测结果 |
 | --- | --- |

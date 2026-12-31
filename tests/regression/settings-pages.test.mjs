@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {getEventListeners} from 'node:events';
 import test from 'node:test';
 import {setImmediate as nextTurn} from 'node:timers/promises';
+import {basicPage} from '../../projects/shared/game-settings/basic/page.mjs';
+import {avatarPage} from '../../projects/shared/game-settings/avatar-page.mjs';
+import {bossPage} from '../../projects/boss-battle/systems/game-settings/boss-page.mjs';
 import travel from '../../projects/world-travel/systems/game-settings/subsystem.mjs';
 import battle from '../../projects/boss-battle/systems/game-settings/subsystem.mjs';
 import {createSettings as travelSettings, settings as wt} from '../../projects/world-travel/systems/game-settings/settings.mjs';
@@ -18,7 +21,8 @@ const zakum = [
 const travelPanel = travelSettings({speed: 130}).panel(market);
 const battlePanel = battleSettings({zakum, zakumHpDivisor: 500, balrogCount: 2},
   {loadout: 'brawler', zakumHpDivisor: 40, balrogCount: 12}).panel(market);
-const keyed = panel => ({key: 'game-setting', ...panel});
+const keyed = ({market, values, active}) => ({key: 'avatar-setting', market, values, active});
+const avatarValues = ({loadout, speed, jump}) => ({loadout, speed, jump});
 const complete = value => ({type: 'completed', value});
 
 function harness(factory, {preview, worldMap, failAt} = {}) {
@@ -79,8 +83,8 @@ function harness(factory, {preview, worldMap, failAt} = {}) {
   return {app, session, reads, domains, events, listeners, call, handler, send, clean};
 }
 
-for (const [factory, model, panel, count] of [[travel, wt, travelPanel, 3], [battle, bb, battlePanel, 5]]) {
-  test(model.tag + ' owns one form, reads its own preview and accepts exactly one matching save', async () => {
+for (const [factory, model, panel] of [[travel, wt, travelPanel], [battle, bb, battlePanel]]) {
+  test(model.tag + ' reads its own avatar preview and accepts exactly one matching save', async () => {
     const h = harness(factory);
     const run = h.call(keyed(panel));
     await nextTurn();
@@ -89,25 +93,21 @@ for (const [factory, model, panel, count] of [[travel, wt, travelPanel, 3], [bat
     assert.ok(h.listeners.every(l => l.frame === run.frame));
     const {root} = h.domains[0];
     assert.equal(root.tag, model.tag);
-    assert.equal(root.data.fields.length, count);
+    assert.equal(root.data.title, '角色配置');
+    assert.equal(root.data.fields[0].label, '职业');
+    assert.equal(root.data.fields.length, 3);
     assert.equal(h.reads.length, 1);
     assert.equal(h.reads[0].database, 'adventure');
     assert.equal(h.reads[0].key, 'preview');
     assert.equal(h.reads[0].namespace, model.namespace);
     assert.deepEqual(root.data.loadouts, {namespace: model.namespace});
-    if (model === bb) {
-      assert.deepEqual(root.data.fields[3].options[0].stats.map(s => s.value), [16, 2, 3, 4]);
-      assert.deepEqual(root.data.fields[4].options.map(o => o.value), [1, 2, 4, 8, 12]);
-      assert.deepEqual(root.data.values, {loadout: 'brawler', speed: 100, jump: 100, zakumHpDivisor: 40, balrogCount: 12});
-    } else {
-      assert.deepEqual(root.data.values, {loadout: 'brawler', speed: 130, jump: 100});
-    }
+    assert.deepEqual(root.data.values, avatarValues(panel.values));
     const values = {...panel.values, jump: 123};
-    h.send(model.channel, 'settings.save', {values: panel.values}, {subsystemKey: 'base'});
+    h.send(model.channel, 'settings.save', {values: root.data.values}, {subsystemKey: 'base'});
     h.send(model.channel, 'settings.cancel', {}, {targetKey: 'other'});
-    h.send(model.channel, 'settings.save', {values: {...values, speed: 999}});
-    h.send(model.channel, 'settings.save', {values: model === bb ? travelPanel.values : battlePanel.values});
-    h.send(model.channel, 'settings.save', {values});
+    h.send(model.channel, 'settings.save', {values: {...root.data.values, speed: 999}});
+    h.send(model.channel, 'settings.save', {values: battlePanel.values});
+    h.send(model.channel, 'settings.save', {values: avatarValues(values)});
     h.send(model.channel, 'settings.cancel');
     h.send('controls.event', 'input.event', {button: 'right', action: 'down', repeat: false});
     assert.deepEqual(await run.result, complete({key: 'save', values}));
@@ -117,8 +117,8 @@ for (const [factory, model, panel, count] of [[travel, wt, travelPanel, 3], [bat
 
   test(model.tag + ' rejects unknown, unregistered and malformed calls before reading a preview', async () => {
     const h = harness(factory);
-    const unsupported = model === bb ? ['basic', 'map-router'] : [];
-    for (const key of [...unsupported, 'toString', '__proto__', 1, null, 'game-settings']) {
+    const unsupported = model === bb ? 'map-router' : 'boss-setting';
+    for (const key of [unsupported, 'game-setting', 'toString', '__proto__', 1, null, 'game-settings']) {
       const result = await h.call({...panel, key}).result;
       assert.equal(result.type, 'failed');
       assert.equal(result.error.code, 'UNKNOWN_SETTINGS_PAGE');
@@ -129,6 +129,97 @@ for (const [factory, model, panel, count] of [[travel, wt, travelPanel, 3], [bat
   });
 }
 
+const save = (page, values) => page.onEvent({name: 'settings.save', data: {values}});
+const preview = {async record() { return {value: {}}; }};
+
+for (const [model, panel] of [[wt, travelPanel], [bb, battlePanel]]) {
+  test(model.tag + ' avatar page exposes three choices and reads only its own preview', async () => {
+    const {market, values, active} = panel;
+    const signal = new AbortController().signal;
+    const reads = [];
+    const page = await avatarPage(model)({
+      params: {market, values, active}, signal,
+      content: {async record(...args) { reads.push(args); return {value: {brawler: {}}}; }},
+    });
+    assert.deepEqual(reads, [['adventure', model.namespace, 'preview', {signal}]]);
+    assert.equal(page.tag, model.tag);
+    assert.equal(page.data.title, '角色配置');
+    assert.deepEqual(page.data.loadouts, {brawler: {}});
+    assert.deepEqual(page.data.fields.map(f => [f.key, f.label]),
+      [['loadout', '职业'], ['speed', '移动速度'], ['jump', '跳跃力']]);
+    assert.deepEqual(page.data.fields.map(f => f.options), model.avatarFields.map(f => f.options));
+    assert.equal(model.fields[0].label, '职业');
+    assert.deepEqual(page.data.values, avatarValues(values));
+    assert.deepEqual(page.data.active, avatarValues(active));
+    assert.deepEqual(save(page, {...page.data.values, jump: 123}), {key: 'save', values: {...values, jump: 123}});
+  });
+}
+
+test('BOSS page uses the pause snapshot for HP, with no avatar record or fields', async () => {
+  let reads = 0;
+  const page = await bossPage({params: battlePanel, content: {record() { reads++; }}});
+  assert.equal(reads, 0);
+  assert.equal(page.tag, bb.tag);
+  assert.equal(page.data.title, 'BOSS 配置');
+  assert.equal(Object.hasOwn(page.data, 'loadouts'), false);
+  assert.deepEqual(page.data.values, {zakumHpDivisor: 40, balrogCount: 12});
+  assert.deepEqual(page.data.active, {zakumHpDivisor: 500, balrogCount: 2});
+  assert.deepEqual(page.data.fields.map(f => f.key), ['zakumHpDivisor', 'balrogCount']);
+  const [hp, count] = page.data.fields;
+  assert.deepEqual(hp.options[0].stats.map(s => s.value), [16, 2, 3, 4]);
+  assert.deepEqual(hp.options.at(-1).stats.map(s => s.value), [4008, 1000, 1500, 2000]);
+  assert.deepEqual(count.options.map(o => o.value), [1, 2, 4, 8, 12]);
+  assert.deepEqual(page.onEvent({name: 'settings.cancel'}), {key: 'cancel'});
+});
+
+test('split forms reject malformed snapshots and missing, unknown, invalid or cross-page edits', async () => {
+  for (const [prepare, bad] of [[avatarPage(bb), {speed: 105}], [bossPage, {balrogCount: '8'}]]) {
+    for (const params of [{...battlePanel, market: 1}, {...battlePanel, values: travelPanel.values},
+      {...battlePanel, active: {...battlePanel.active, zakumHpDivisor: 0}}]) {
+      await assert.rejects(prepare({params, content: preview}), /Invalid settings snapshot/);
+    }
+    const page = await prepare({params: battlePanel, content: preview});
+    const values = page.data.values;
+    const missing = {...values};
+    delete missing[Object.keys(missing)[0]];
+    for (const invalid of [null, [], missing, {...values, ...bad}, {...values, other: 1}, battlePanel.values]) {
+      assert.equal(save(page, invalid), undefined);
+    }
+    assert.deepEqual(save(page, values), {key: 'save', values: battlePanel.values});
+  }
+});
+
+for (const first of ['avatar', 'boss']) {
+  test('BB saves ' + first + ' first and preserves both pending edits until market arrival', async () => {
+    const ship = '200090010';
+    const legacy = {loadout: 'brawler', zakumHpDivisor: 40, balrogCount: 4};
+    const state = battleSettings({zakum, zakumHpDivisor: 500, balrogCount: 2}, legacy);
+    const initial = {...legacy, speed: 100, jump: 100};
+    assert.deepEqual(state.saved, initial);
+    state.arrived(market);
+    const edits = {
+      avatar: [avatarPage(bb), {loadout: 'hero', speed: 140, jump: 123}],
+      boss: [bossPage, {zakumHpDivisor: 250, balrogCount: 12}],
+    };
+    let expected = initial;
+    for (const key of first === 'avatar' ? ['avatar', 'boss'] : ['boss', 'avatar']) {
+      const [prepare, change] = edits[key];
+      const params = state.panel(ship);
+      const page = await prepare({params, content: preview});
+      assert.equal(page.data.market, false);
+      const result = save(page, change);
+      assert.deepEqual(params.values, expected);
+      expected = {...expected, ...change};
+      assert.deepEqual(result, {key: 'save', values: expected});
+      state.save(ship, result.values);
+      assert.deepEqual(state.saved, expected);
+      assert.deepEqual(state.active, initial);
+    }
+    state.arrived(market);
+    assert.deepEqual(state.active, expected);
+  });
+}
+
 test('neither product accepts legacy calls without a page key', async () => {
   for (const [factory, panel] of [[battle, battlePanel], [travel, travelPanel]]) {
     const h = harness(factory);
@@ -136,6 +227,26 @@ test('neither product accepts legacy calls without a page key', async () => {
     assert.equal(result.error.code, 'UNKNOWN_SETTINGS_PAGE');
     assert.equal(h.reads.length, 0);
   }
+});
+
+test('shared menu uses the supplied two choices and keeps selection local to one page', () => {
+  const menu = {tag: 'test-menu', choices: [{key: 'first'}, {key: 'second'}]};
+  const page = basicPage(menu);
+  const events = [];
+  const press = (button, repeat = false) => page.onInput({button, action: 'down', repeat},
+    (name, data) => events.push([name, data]));
+  assert.equal(page.tag, menu.tag);
+  assert.equal(page.data.selected, 'first');
+  press('right', true);
+  assert.deepEqual(press('south'), {key: 'first'});
+  press('right');
+  press('right');
+  assert.deepEqual(events, [['basic.selected', {selected: 'second'}]]);
+  assert.equal(basicPage(menu).data.selected, 'first');
+  assert.deepEqual(press('south'), {key: 'second'});
+  assert.equal(page.onEvent({name: 'basic.choose', data: {key: 'map-router'}}), undefined);
+  assert.deepEqual(page.onEvent({name: 'basic.choose', data: {key: 'first'}}), {key: 'first'});
+  assert.deepEqual(press('east'), {key: 'cancel'});
 });
 
 test('each WT page reads only its own record and tab switches reuse the current plan', async () => {
@@ -353,17 +464,19 @@ for (const [factory, model, panel] of [[battle, bb, battlePanel], [travel, wt, t
       h.clean(run.frame);
     }
     for (let i = 0; i < 100; i++) {
-      const key = model === bb ? 'game-setting' : ['game-setting', 'map-router', 'cancel'][i % 3];
-      if (model === wt) {
-        await page({key: 'basic'}, key === 'cancel' ? 'settings.cancel' : 'basic.choose', {key}, {key});
-      }
-      if (key === 'game-setting') {
-        await page(keyed(panel), 'settings.save', {values: panel.values}, {key: 'save', values: panel.values});
+      const key = ['avatar-setting', model === bb ? 'boss-setting' : 'map-router', 'cancel'][i % 3];
+      await page({key: 'basic'}, key === 'cancel' ? 'settings.cancel' : 'basic.choose', {key}, {key});
+      if (key === 'avatar-setting') {
+        await page(keyed(panel), 'settings.save', {values: avatarValues(panel.values)}, {key: 'save', values: panel.values});
+      } else if (key === 'boss-setting') {
+        const values = {zakumHpDivisor: 250, balrogCount: 8};
+        await page({key, ...panel}, 'settings.save', {values}, {key: 'save', values: {...panel.values, ...values}});
       } else if (key === 'map-router') {
         await page({key, mapId: market}, 'settings.cancel', {}, {key: 'cancel'});
       }
     }
-    assert.equal(h.reads.filter(r => r.key === 'preview').length, model === wt ? 34 : 100);
+    assert.equal(h.domains.length, 167);
+    assert.equal(h.reads.filter(r => r.key === 'preview').length, 34);
     assert.equal(h.reads.filter(r => r.namespace === mapNamespace).length, model === wt ? 33 : 0);
     t.diagnostic(JSON.stringify({pages: h.domains.length, listenersClosed: h.listeners.length, reads: h.reads.length}));
     const pending = h.call(keyed(panel));

@@ -61,17 +61,17 @@ function pauseContext(routes, result) {
 
 export function pageCall(routes, key, context) {
   if (!routes.pages.includes(key)) throw new TypeError('Unsupported settings page');
-  switch (key) {
-    case 'basic':
-      // Only the chooser needs to keep the snapshot for another page.
-      return {subsystem: SETTINGS, params: {key}, context};
-    case 'game-setting':
-      return {subsystem: SETTINGS, params: {...context.settings, key}};
-    case 'map-router':
-      return {subsystem: SETTINGS, params: {key, mapId: context.mapId}};
-    default:
-      throw new TypeError('Unknown settings page');
+  if (key === 'basic') return {subsystem: SETTINGS, params: {key}, context};
+  if (key === 'map-router') {
+    return {subsystem: SETTINGS, params: {key, mapId: context.mapId}};
   }
+  const form = routes.forms[key];
+  if (!form) throw new TypeError('Unknown settings page');
+  const {market, values, active} = context.settings;
+  // Keep an independent copy of the other page's pending choices in Base.
+  const preserved = Object.entries(values).filter(([name]) => !form.fields.some(field => field.key === name));
+  const params = {key, market, values, active, ...form.details?.(context.settings)};
+  return {subsystem: SETTINGS, params, preserved};
 }
 
 // Dispatch on the call we made. Child values never supply a subsystem name.
@@ -92,12 +92,12 @@ export function nextCall(routes, current, result) {
     const travel = {regionId: result.regionId, spotId: result.spotId};
     if (routes.validTravel?.(travel)) return {subsystem: routes.map, params: {key: 'resume', travel}};
   }
-  if (page === 'basic' && exact(result, 'key') &&
-      (result.key === 'game-setting' || result.key === 'map-router')) {
+  if (page === 'basic' && exact(result, 'key') && result.key !== 'basic' && routes.pages.includes(result.key)) {
     return pageCall(routes, result.key, current.context);
   }
-  if (page === 'game-setting' && exact(result, 'key', 'values') && result.key === 'save' &&
-      record(result.values) && routes.validSettings(result.values)) {
+  if (routes.forms[page] && exact(result, 'key', 'values') && result.key === 'save' &&
+      record(result.values) && routes.validSettings(result.values) &&
+      current.preserved.every(([name, value]) => result.values[name] === value)) {
     return resumeCall(routes, result.values);
   }
   throw new TypeError('Unexpected result from ' + page);

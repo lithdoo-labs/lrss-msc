@@ -97,7 +97,7 @@ function harness(t, {failOnAttr, failDomain = false, waitForRestore = false, rea
     const result = await run.outcome;
     assert.equal(result.type, 'completed');
     const next = nextCall(routes, {subsystem: routes.map, params: run.frame.params}, result.value);
-    assert.equal(next.params.key, shortcut ? 'game-setting' : 'basic');
+    assert.equal(next.params.key, shortcut ? 'avatar-setting' : 'basic');
     assert.equal(result.value.context.mapId, before.mapId);
     if (render.domains.some(d => d.initialState.roots[0].key === launcher.targetKey)) {
       assert.equal(result.value.context.settings.values.speed, 120);

@@ -44,7 +44,7 @@ base
 | [共享 Settings 宿主](../../src/presentation/settings/subsystem.mjs) | 维持单页生命周期、输入与事件来源校验、完成和中止清理 |
 | [map-tabs.mjs](../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs) | 固定 ID、中文名称和顺序。构建与页面共用这份清单 |
 | [page.mjs](../../projects/world-travel/systems/game-settings/map-router/page.mjs) | 准备导航描述和 `mapId`。保留同步输入处理、`map.select` 和 `map.selected` 事件及 `{key: "cancel"}` 返回值 |
-| [wt-map-router](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) | 管理模态、焦点、Tab 与单个地图子组件。沿用 [MenuDialog](../../projects/world-travel/systems/game-settings/menu-dialog.browser.mjs) |
+| [wt-map-router](../../projects/world-travel/systems/game-settings/map-router/map-router.browser.mjs) | 管理模态、焦点、Tab 与单个地图子组件。沿用 [MenuDialog](../../projects/shared/game-settings/menu-dialog.browser.mjs) |
 | [world-map.browser.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map.browser.mjs) | 定义 `wt-world-map`，管理绘制、按需加载、标记动画和清理 |
 | [world-map-layout.mjs](../../projects/world-travel/systems/game-settings/map-router/world-map-layout.mjs) | 纯函数计算点位、图标原点、当前位置和等比适配。无 DOM、输入或资源读取 |
 

@@ -1,4 +1,4 @@
-import {MARKET} from '../../../../src/presentation/settings/avatar-settings.mjs';
+import {MARKET} from '../../../shared/game-settings/avatar-settings.mjs';
 import {createSettings, settings} from './settings.mjs';
 
 import {pickpocketStatus} from '../../../../src/presentation/settings/pickpocket.mjs';

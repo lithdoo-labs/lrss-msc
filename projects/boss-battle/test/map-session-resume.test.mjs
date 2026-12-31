@@ -146,7 +146,7 @@ function harness(t, x = 520, adapt = value=>value) {
     if (params.key === 'initial') ready();
     return run;
   }
-  async function pause(run, mapId, shortcut = false) {
+  async function pause(run, mapId, {shortcut = false, key = 'avatar-setting'} = {}) {
     if (shortcut) send(CHANNEL, 'settings.open', {});
     else press('start');
     advance(4);
@@ -155,14 +155,17 @@ function harness(t, x = 520, adapt = value=>value) {
     assert.equal(result.value.context.mapId, mapId);
     assert.equal(result.value.context.entry, shortcut ? 'launcher' : undefined);
     const call = nextCall(routes, {subsystem: routes.map, params: run.frame.params}, result.value);
-    assert.equal(call.params.key, 'game-setting');
+    assert.deepEqual(call.params, {key: 'basic'});
+    const page = nextCall(routes, call, {key});
+    assert.equal(page.params.key, key);
+    assert.equal(Object.hasOwn(page.params, 'zakum'), key === 'boss-setting');
     assert.equal(listeners.size, 0);
     assert.equal(timers.size, 0);
     assert.equal(getEventListeners(run.frame.signal, 'abort').length, 0);
     run.abort();
     assert.ok(reads.every(read => !read.signal.aborted));
     advance(60000);
-    return call.params;
+    return page.params;
   }
   async function travel(expected = 1) {
     press('up');
@@ -237,7 +240,7 @@ for (const [x, mapId] of [[520, '200090010'], [673, '280030000'], [827, '2200800
       assert.ok(scene.some(r => r.tag === 'bb-core-preload'));
     }
     const hp = boss.mobs.map(m => m.hp);
-    const panel = await h.pause(second, mapId, true);
+    const panel = await h.pause(second, mapId, {shortcut: true, key: 'boss-setting'});
     const third = await h.enter({...resume, settings: {values: panel.values}});
     assert.equal(h.state.movement, movement);
     assert.equal(h.state.boss, boss);
@@ -390,7 +393,9 @@ test('100 Battle resumes keep one map input and a fixed set of subscriptions and
   for (let i = 0; i < 100; i++) {
     h.advance(20);
     const before = h.state;
-    const {values} = await h.pause(run, MARKET);
+    const {values} = await h.pause(run, MARKET, {
+      shortcut: i % 2 === 1, key: i % 4 < 2 ? 'avatar-setting' : 'boss-setting',
+    });
     run = await h.enter({...resume, settings: {values}});
     assert.equal(h.state, before);
     assert.deepEqual(h.counts(), first);

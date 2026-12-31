@@ -293,7 +293,7 @@
 | [召唤逻辑](../../src/simulation/skills/player-summon.mjs)、[召唤投影](../../src/presentation/projection/player-summon.mjs) | 复用入场、严格大于 3000 的攻击间隔、三体选边、锁定复核、序号与退场。增加飞行跟随分支，初值为身后 60、180 px/s，使用 `fly`。冰魔兽保留地面 `move`。跨层时为龙提供有效 `layer/platform` 排序依据，空中沿用上次有效层，重定位时同步更新。攻击延时 990，动作 1620，优先来源 0 |
 | [现有怪物提取](../../projects/shared/avatar-presets/extract_mage_mobs.py)、[冰属性索引范例](../../src/simulation/skills/ice-affinity.mjs) | 同源生成按本模板 ID 查询的亡灵标记，依据 `info.undead===1`，保留来源哈希和只读校验。不要通过图像 link 继承。两端共同调用同一资格函数，不扩写所有地图的受击模板。未知模板禁止治愈伤害。圣属性 H 值留作对照，当前无需倍率表 |
 | 治愈的友方与敌方处理 | 共用施法原点与人数快照。单人先记自己一名，敌方上限 `max(0,6−人数)`，采用 062 推断的 ±180 / ±120 范围，友方 ±300 / ±200。按技能过滤后再限数，释放时复查。无合格敌人也正常施法。没有实际 HP 变化时不造恢复数字，不给普通怪 MISS，不复活或解除异常 |
-| [职业选项](../../src/presentation/settings/avatar-settings.mjs)、[预览](../../src/presentation/settings/loadout-preview.mjs#L53-L99) | 增加主教，预览列出“无圣龙”“圣龙生效”两行肩键，V 和 X 各显示一次，说明“再按取消”。设置面板并列展示两组图标，战斗中可通过圣龙的出现与退场辨别状态，没有倒计时。职业与移动档按原市场规则生效。装备未指定，首版使用已审核的法师部件。可逐帧核对 `shoot1/magic2/alert2` 手位、镜像和遮挡 |
+| [职业选项](../../projects/shared/game-settings/avatar-settings.mjs)、[预览](../../src/presentation/settings/loadout-preview.mjs#L53-L99) | 增加主教，预览列出“无圣龙”“圣龙生效”两行肩键，V 和 X 各显示一次，说明“再按取消”。设置面板并列展示两组图标，战斗中可通过圣龙的出现与退场辨别状态，没有倒计时。职业与移动档按原市场规则生效。装备未指定，首版使用已审核的法师部件。可逐帧核对 `shoot1/magic2/alert2` 手位、镜像和遮挡 |
 
 ### 6.3 世界旅行
 

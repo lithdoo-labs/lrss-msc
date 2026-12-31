@@ -1,4 +1,4 @@
-import {settings} from '../game-settings/settings.mjs';
+import {basicMenu, settings} from '../game-settings/settings.mjs';
 import {mapTabs} from '../game-settings/map-router/map-tabs.mjs';
 
 export function validTravel(value) {
@@ -11,8 +11,9 @@ export function validTravel(value) {
 export const routes = Object.freeze({
   map: 'adventure-map',
   start: 'basic',
-  launcher: 'game-setting',
-  pages: Object.freeze(['basic', 'game-setting', 'map-router']),
+  launcher: 'avatar-setting',
+  pages: Object.freeze(['basic', ...basicMenu.choices.map(({key}) => key)]),
+  forms: {'avatar-setting': {fields: settings.avatarFields}},
   validTravel,
   validSettings: settings.validSettings,
   validDetails: details => Object.keys(details).length === 0,

@@ -34,17 +34,31 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
     }
   });
   const panel = page.locator('bb-settings');
-  const open = async installation => {
+  const open = async (installation, key = 'avatar-setting') => {
     await page.waitForFunction(status => document.documentElement.dataset.loomrealmOffline === status &&
       document.querySelector('ms-viewport-frame')?.diagnostics().transition.phase === 'idle' &&
       document.querySelector('ms-avatar')?.dataset.renderState === 'ready', installation, {timeout:installation === 'confirmed' ? 60000 : 30000});
     await page.locator('bb-settings-launcher button').tap();
+    const menu = page.locator('bb-basic-menu');
+    await menu.locator('dialog[open]').waitFor();
+    assert.deepEqual(await menu.locator('button').allTextContents(), ['角色配置', 'BOSS 配置']);
+    assert.equal(await menu.locator('[aria-pressed=true]').getAttribute('data-key'), 'avatar-setting');
+    await menu.locator('[data-key=' + key + ']').tap();
     await panel.locator('dialog[open]').waitFor();
+  };
+  const close = async () => {
+    const before = await page.locator('ms-world-item > ms-avatar').getAttribute('elapsed-ms');
+    await panel.locator('header button').tap();
+    await panel.waitFor({state: 'detached'});
+    await page.waitForFunction(before => {
+      const elapsed = document.querySelector('ms-world-item > ms-avatar')?.getAttribute('elapsed-ms');
+      return elapsed != null && elapsed !== before;
+    }, before);
   };
   await page.goto('http://127.0.0.1:' + server.address().port + prefix);
   await open('confirmed');
   assert.deepEqual(await panel.evaluate(el => el.data.active),
-    {loadout: 'dragon-knight', speed: 100, jump: 100, zakumHpDivisor: 250, balrogCount: 4});
+    {loadout: 'dragon-knight', speed: 100, jump: 100});
   await panel.getByRole('button', {name: '移动速度上一项'}).tap();
   assert.equal(await panel.locator('.selected .value').textContent(), '140%');
   await page.setViewportSize({width: 335, height: 548});
@@ -56,12 +70,18 @@ test('touch edits survive rotation, closing and an offline reload at handheld di
     return row.top >= box.top - 1 && row.bottom <= box.bottom + 1 && form.scrollWidth === form.clientWidth;
   });
   assert.equal(await panel.locator('.selected .value').textContent(), '123%');
-  await panel.locator('header button').tap();
-  await panel.waitFor({state: 'detached'});
+  await close();
+  await open('confirmed', 'boss-setting');
+  assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 4});
+  await panel.getByRole('button', {name: '蝙蝠魔数量下一项'}).tap();
+  await close();
   await page.context().setOffline(true);
   await page.reload();
   await open('local');
   assert.deepEqual(await panel.evaluate(el => [el.data.active.speed, el.data.active.jump]), [140, 123]);
+  await close();
+  await open('local', 'boss-setting');
+  assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 8});
   assert.equal(await page.evaluate(() => localStorage.getItem('adventure-island:world-travel:settings:v1')), 'untouched');
 });
 
@@ -92,8 +112,21 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     }
   }, i);
   const panel = page.locator('bb-settings'), dialog = panel.locator('dialog[open]');
-  const waitOpen = () => dialog.waitFor({timeout: 5000});
-  const waitClose = () => panel.waitFor({state: 'detached', timeout: 5000});
+  const menu = page.locator('bb-basic-menu');
+  const waitOpen = async (key = 'avatar-setting') => {
+    await menu.locator('dialog[open]').waitFor({timeout: 5000});
+    assert.equal(await menu.locator('[aria-pressed=true]').getAttribute('data-key'), 'avatar-setting');
+    if (key === 'boss-setting') await pad(15);
+    await menu.locator('[data-key=' + key + '][aria-pressed=true]').waitFor({timeout: 3000});
+    await pad(0);
+    await dialog.waitFor({timeout: 5000});
+    assert.equal(await panel.locator('h2').textContent(), key === 'boss-setting' ? 'BOSS 配置' : '角色配置');
+  };
+  const waitClose = async () => {
+    await panel.waitFor({state: 'detached', timeout: 5000});
+    await page.waitForFunction(() => window.frameStacks.at(-1)?.at(-1)?.subsystemKey === 'boss-map',
+      null, {timeout: 5000});
+  };
   const pose = (action, tag = 'ms-avatar') => page.locator('ms-world-item > ' + tag +
     '[data-render-state=ready][action=' + action + ']').waitFor({state: 'attached', timeout: 8000});
   const ready = id => page.waitForFunction(id => {
@@ -247,10 +280,22 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pad(14);
     await selected('123%');
     assert.deepEqual(await stats(), ['100%', '123%', '123%']);
+    for (const label of ['拳手', '140%', '123%']) {
+      await pad(13);
+      await visibleSelection(label);
+    }
     await page.setViewportSize({width: 960, height: 640});
     await page.waitForTimeout(250);
     await page.screenshot({path: resolve(output, 'jump.png')});
-    await pad(13);
+    assert.deepEqual(await snapshot(), before);
+    await pad(9);
+    await waitClose();
+    await pose('stand1');
+    await ready('910000000');
+    await pad(9);
+    await waitOpen('boss-setting');
+    const beforeBoss = await snapshot();
+    assert.equal(await panel.locator('ms-avatar,.skill').count(), 0);
     await selected('1/500');
     assert.deepEqual(await stats(), ['436,200', '132,000', '176,000', '220,000']);
     await panel.locator('.selected .next').click();
@@ -262,14 +307,14 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.waitForTimeout(1000);
     await page.keyboard.up('Tab');
     assert.equal(await page.locator('dialog[data-game-controls-fullscreen-overlay][open]').count(), 0);
-    assert.deepEqual(await snapshot(), before);
+    assert.deepEqual(await snapshot(), beforeBoss);
     await page.keyboard.press('ArrowDown');
     await selected('2 只');
     await page.setViewportSize({width: 360, height: 240});
     await page.keyboard.press('ArrowLeft');
     await visibleSelection('1 只');
     await page.screenshot({path: resolve(output, 'short.png')});
-    for (const label of ['拳手', '140%', '123%', '1/250', '1 只']) {
+    for (const label of ['1/250', '1 只']) {
       await pad(13);
       await visibleSelection(label);
     }
@@ -277,7 +322,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await visibleSelection('1/250');
     await pad(13);
     await visibleSelection('1 只');
-    assert.deepEqual(await snapshot(), before);
+    assert.deepEqual(await snapshot(), beforeBoss);
     await page.keyboard.press('Enter');
     await waitClose();
     await page.setViewportSize({width: 960, height: 640});
@@ -286,11 +331,12 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.deepEqual((await snapshot()).slice(0,2), before.slice(0,2));
     const stacks = await page.evaluate(() => window.frameStacks);
     const calls = stacks.filter((stack, i) => stack.length && stack.at(-1).frameId !== stacks[i-1]?.at(-1)?.frameId);
-    assert.deepEqual(calls.slice(-5).map(stack => stack.map(f => f.subsystemKey)), [
-      ['base', 'boss-map'], ['base'], ['base', 'game-settings'], ['base'], ['base', 'boss-map'],
+    assert.deepEqual(calls.slice(-7).map(stack => stack.map(f => f.subsystemKey)), [
+      ['base', 'boss-map'], ['base'], ['base', 'game-settings'], ['base'],
+      ['base', 'game-settings'], ['base'], ['base', 'boss-map'],
     ]);
-    assert.equal(calls.at(-5)[0].frameId, calls.at(-1)[0].frameId);
-    assert.notEqual(calls.at(-5)[1].frameId, calls.at(-1)[1].frameId);
+    assert.equal(calls.at(-7)[0].frameId, calls.at(-1)[0].frameId);
+    assert.notEqual(calls.at(-7)[1].frameId, calls.at(-1)[1].frameId);
     await pad(4);
     await pose('somersault');
     await pose('stand1');
@@ -317,11 +363,12 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.keyboard.press('KeyV');
     await pose('stand1');
     assert.equal(await page.locator('[data-resource-state=error],[data-render-state=invalid]').count(), 0);
-    await page.locator('bb-settings-launcher button').click();
-    await waitOpen();
+    await page.locator('bb-settings-launcher').getByRole('button', {name: '配置菜单'}).click();
+    await menu.locator('[data-key=avatar-setting]').click();
+    await dialog.waitFor();
     await selected('拳手');
     assert.deepEqual(await panel.evaluate(el => el.data.active),
-      {loadout: 'brawler', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 1});
+      {loadout: 'brawler', speed: 140, jump: 123});
     const pausedAt = (await snapshot())[4];
     await panel.locator('header button').click();
     await waitClose();
@@ -340,9 +387,10 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await presentation('loading');
     await pad(9);
     await page.waitForTimeout(100);
-    assert.equal(await panel.count(), 0);
+    assert.equal(await page.locator('bb-basic-menu,bb-settings').count(), 0);
     await presentation('ready');
-    await waitOpen();
+    await waitOpen('boss-setting');
+    assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 1});
     assert.equal(await panel.locator('header h2 + .notice').textContent(), '返回自由市场后生效');
     await panel.locator('.title').last().click();
     // Spend more than the invasion delay in the menu. No simulation time should elapse.
@@ -359,15 +407,20 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     assert.equal(await mobs.count(), 0);
     await page.keyboard.up('ArrowRight');
     await pad(9);
-    await waitOpen();
+    await waitOpen('boss-setting');
     assert.deepEqual(await panel.evaluate(el => [el.data.active.balrogCount, el.data.values.balrogCount]), [1, 2]);
-    await pad(14);
-    await selected('龙骑士');
     await pad(12);
     await pad(14);
     await pad(14);
     await selected('12 只');
     await page.keyboard.press('Escape');
+    await waitClose();
+    await pad(9);
+    await waitOpen();
+    assert.equal(await panel.locator('.notice').textContent(), '返回自由市场后生效');
+    await pad(14);
+    await selected('龙骑士');
+    await pad(9);
     await waitClose();
     await pose('stand1');
     await pad(3);
@@ -379,7 +432,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     // After spawn the same rule applies, even across multiple saves.
     for (const [direction, label] of [[14, '8 只'], [15, '12 只']]) {
       await pad(9);
-      await waitOpen();
+      await waitOpen('boss-setting');
       await pad(12);
       await pad(direction);
       await selected(label);
@@ -393,7 +446,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await pad(9);
     await waitOpen();
     assert.deepEqual(await panel.evaluate(el => el.data.active),
-      {loadout: 'dragon-knight', speed: 140, jump: 123, zakumHpDivisor: 250, balrogCount: 12});
+      {loadout: 'dragon-knight', speed: 140, jump: 123});
     const jobs=['hero','paladin','dawn-warrior','captain','chief-bandit','night-lord','marksman','archer','bishop','blaze-wizard','fire-poison','ice-lightning'];
     const route=[...jobs.map(id=>[14,id]), ...jobs.slice(0,-1).reverse().map(id=>[15,id]), [15,'dragon-knight']];
     for (const [direction, expected] of route) {
@@ -611,7 +664,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.keyboard.up('Tab');
     await pad(9);
     await page.waitForTimeout(500);
-    assert.equal(await panel.count(), 0);
+    assert.equal(await page.locator('bb-basic-menu,bb-settings').count(), 0);
     assert.equal(await controls.count(), 1);
     await page.keyboard.press('Escape');
     await controls.waitFor({state: 'detached'});
@@ -620,6 +673,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
     await selected('龙骑士');
+    await pad(9);
+    await waitClose();
+    await pad(9);
+    await waitOpen('boss-setting');
+    assert.deepEqual(await panel.evaluate(el => el.data.active), {zakumHpDivisor: 250, balrogCount: 12});
     await pad(12);
     await selected('12 只');
     await pad(9);
