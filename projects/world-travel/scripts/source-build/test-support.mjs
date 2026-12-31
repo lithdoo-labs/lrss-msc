@@ -25,7 +25,9 @@ export function sourceFixturePaths() {
 /** Extra read permissions and flags the compiler CLI needs on the source route (it bundles the worker). */
 export function sourceCliPermissions() {
   return sourceRoute() ? ["--allow-child-process", "--allow-worker", ...["scripts", "systems", "../../msc", "../shared/game-flow", "../shared/game-settings",
-    "../../src/simulation", "../../src/content", "../../src/presentation", "subsystems", "libs", "node_modules", "../../node_modules", "../../frameworks/loom-realm",
+    "../../src/simulation", "../../src/content", "../../src/presentation",
+    "../../tools/pwa/payload-records.mjs", "../../tools/pwa/product-budget.mjs",
+    "subsystems", "libs", "node_modules", "../../node_modules", "../../frameworks/loom-realm",
     "package.json", "game.json", "launch.pwa.json", "presentation.json"].map((path) => "--allow-fs-read=" + resolve(path))] : [];
 }
 

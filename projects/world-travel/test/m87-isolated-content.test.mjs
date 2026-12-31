@@ -20,12 +20,13 @@ const run=(name,fn)=>test(name,{skip:!path&&'set M87_DR02_CANDIDATE to the isola
 
 run('122 Field/NPC/depth records form one stamped capability, including 76 empty maps and exact 175/1 placement scope',async()=>{
   assert.equal(derived.plans.length,122);assert.equal(derived.entries.length,894);
-  // Historical M86 had 5311 entries -> 6083 (+772 NPC). Source-route M86 adds ms-npc.browser.js (+1) and the 12 Aqua Road flow=2 fish PNGs (+12) -> 6096.
-  const expectedBase=sourceRoute()?5324:5311;
+  // The source route adds the NPC and controls settings scripts plus 12 fish PNGs.
+  const expectedBase=sourceRoute()?5325:5311;
   assert.equal(derived.baseline.content.length,expectedBase);
   assert.equal(content.length,expectedBase+772);
   if(sourceRoute()){
     assert.ok(index.has('resource.Presentation/ms-npc/ms-npc.browser.js'));
+    assert.ok(index.has('resource.Presentation/controls/controls-settings.browser.js'));
     const fish=derived.baseline.content.filter(e=>e.namespace==='resource.Map'&&/^obj\/acc5\/aquaRoad\/fish\/[03]\/[0-5]$/u.test(e.key));
     assert.equal(fish.length,12);
   }
@@ -51,7 +52,7 @@ run('122 Field/NPC/depth records form one stamped capability, including 76 empty
   }
 });
 
-run('all 5189 non-Field M86 entries and all v5 Mob plans/physics/player/skill bytes are inherited unchanged',()=>{
+run('all non-Field M86 entries and all v5 Mob plans/physics/player/skill bytes are inherited unchanged',()=>{
   let unchanged=0;
   const newFields=new Map(derived.entries.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>{const f=decode(e);return [f.mapId,f];}));
   for(const e of derived.baseline.content) {
@@ -66,7 +67,7 @@ run('all 5189 non-Field M86 entries and all v5 Mob plans/physics/player/skill by
       assert.deepEqual(next.worldDepthPlan.playerOrderKeys,old.worldDepthPlan.playerOrderKeys);
     }
   }
-  assert.equal(unchanged,sourceRoute()?5202:5189);
+  assert.equal(unchanged,derived.baseline.content.length-122);
   assert.equal(decode(index.get('struct.AdventureMobSkillPlan/m86.mob-skill.v2')).formatVersion,2);
   assert.equal(decode(index.get('struct.AdventurePlayerAttackPlan/m86.player-attack')).formatVersion,3);
 });

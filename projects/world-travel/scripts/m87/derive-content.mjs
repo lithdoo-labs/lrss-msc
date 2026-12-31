@@ -11,6 +11,14 @@ export const PINS=Object.freeze({baseline:'2eb372957727aea5b4cc03cc61c2d14cafb5d
   stage:'9db0946506a43b91d0ce41fe84381a8a652295989b9e5720fb3059e980aeb055',
   adoption:'fe913472ca96e5df4939d57fe44b579b50893bb32274432fcae4c3fb850beade'});
 export const KIND='M87-DR02-ISOLATED-CONTENT';
+const FROZEN_M86_COUNT=5311;
+// The source build adds two browser scripts and the 12 Aqua Road flow sprites
+// to the reviewed M8.6 package. Keep the historical package pin unchanged.
+const SOURCE_M86_ADDITIONS=[
+  'resource.Presentation/ms-npc/ms-npc.browser.js',
+  'resource.Presentation/controls/controls-settings.browser.js',
+  ...[0,3].flatMap(group=>Array.from({length:6},(_,i)=>`resource.Map/obj/acc5/aquaRoad/fish/${group}/${i}`)),
+];
 export const need=(ok,why)=>{if(!ok)throw new TypeError('NPC_CONTENT_UNREVIEWED: '+why);};
 export const same=(a,b,why)=>need(canonicalJson(a)===canonicalJson(b),why);
 export const identity=e=>`${e.namespace}/${e.key}`;
@@ -143,9 +151,9 @@ export async function deriveNpcContent(inputs,{sourceBaseline}={}) {
   }
   const baseline=JSON.parse(inputs.baselineText),registry=JSON.parse(inputs.adoptionText),files=rawFiles(inputs);
   const original=new Map(baseline.content.map(e=>[identity(e),e]));
-  if(sourceBaseline===undefined)need(original.size===5311,'M86 content closure');
-  else need(original.size===baseline.content.length&&original.size===5324&&original.has('resource.Presentation/ms-npc/ms-npc.browser.js')
-    &&[...original.keys()].filter(k=>/^resource\.Map\/obj\/acc5\/aquaRoad\/fish\/[03]\/[0-5]$/u.test(k)).length===12,'M86 content closure');
+  const additions=sourceBaseline===undefined?[]:SOURCE_M86_ADDITIONS;
+  need(original.size===baseline.content.length&&original.size===FROZEN_M86_COUNT+additions.length
+    &&additions.every(key=>original.has(key)),'M86 content closure');
   const manifest=json(files,'npc-import-manifest.json');
   need(manifest.publishable===false&&manifest.runtimeIntegrated===false,'source staging only');
   const decisions=new Map(registry.frameDecisions.map(d=>[d.sourcePath,d]));

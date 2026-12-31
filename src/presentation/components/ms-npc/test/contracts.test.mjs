@@ -2,6 +2,7 @@ import { paintNpcPrepared } from "../src/paint.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NPC_RENDER_CATALOG as catalog } from '../src/render-catalog.mjs';
+import { NPC_RENDER_CATALOG as victoria } from '../src/victoria-permissions.mjs';
 import { validateNpcData,validateNpcAttrs,collectNpcResources,npcClipFrame,npcMapTask } from '../src/validate.mjs';
 import { reserveNpcTasks,releaseNpcTasks,declareNpcTarget,npcAdmissionDiagnostics } from '../src/admission.mjs';
 import { createNpcFontContext } from '../src/fonts.mjs';
@@ -22,11 +23,17 @@ function host(data=dataFor()) {return {key:'npc:e1:v1:host',tag:'ms-world-item',
 
 test('all reviewed World Travel and Boss Battle NPCs validate with restricted render permissions',()=>{
   for(const tid of Object.keys(catalog.templates)){const d=dataFor(tid);validateNpcData(d);validateNpcAttrs(attrs(d),d);assert.ok(collectNpcResources(d).length<=256);}
-  // M8.7 and market, tower corridors, four M10 batches, Boss Battle.
-  assert.equal(Object.keys(catalog.templates).length,137+40+28+7+6+6+2);
+  // The shared catalog covers default World Travel, Boss Battle and optional M11.
+  // Victoria reuses 32 existing templates and contributes 230 new ones.
+  const plans=Object.values(catalog.plans);
+  assert.equal(Object.keys(victoria.plans).length,234);
+  assert.equal(Object.keys(victoria.templates).length,230);
+  assert.equal(plans.length,271+2+234);
+  assert.equal(new Set(plans.map(p=>p.mapId)).size,plans.length);
+  assert.equal(Object.keys(catalog.templates).length,224+2+230);
   for(const id of ['9310070','9310071','9310072','9310073','9310074']) assert.equal(catalog.templates[id],undefined);
-  assert.equal(Object.keys(catalog.plans).length,271+2);
   for(const [tid,mapId] of Object.entries({
+    1010100:'100000000',1092014:'120000000',
     2040029:'220050000',2040051:'220050300',2041021:'220050300',
     2041023:'220050300',2041024:'220080000',2041026:'220070000',
   })) assert.equal(npcMapTask(dataFor(tid)).mapId,mapId);
@@ -80,7 +87,7 @@ test('NPC single/handoff count and byte admission are atomic and leave global/sk
   cancel();releaseNpcTasks(client,source);
   const huge=task(a.mapId,1,[{...ref(0),width:4096,height:4096}]);assert.throws(()=>reserveNpcTasks(client,source,[huge],a.mapId),/single/);
   assert.equal(RENDER_RESOURCE_DEFAULTS.maxDecodedBytes,256*1024*1024);assert.equal(RENDER_RESOURCE_DEFAULTS.maxRawBytes,64*1024*1024);
-  assert.equal(SKILL_PRELOAD_LIMITS.maxResources,256);assert.equal(SKILL_PRELOAD_LIMITS.maxBytes,32*1024*1024);
+  assert.equal(SKILL_PRELOAD_LIMITS.maxResources,320);assert.equal(SKILL_PRELOAD_LIMITS.maxBytes,32*1024*1024);
 });
 
 function fakeFonts({failAll=false,missingGlyph=false,wide=false,hold=null,onlyFace=null}={}) {

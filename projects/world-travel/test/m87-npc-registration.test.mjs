@@ -5,7 +5,9 @@ import { NPC_SCRIPT_KEY,NPC_SCRIPT_PATH,CONTENT_SCRIPT_SOURCE_BINDINGS } from '.
 import { NPC_RENDER_CATALOG } from '../../../src/presentation/components/ms-npc/src/permissions.mjs';
 test('canonical presentation declares one NPC classic artifact with exact builder binding before Field',async()=>{
   const presentation=JSON.parse(await readFile('presentation.json','utf8')),keys=presentation.scripts.map(r=>r.key);
-  assert.equal(keys.length,8);assert.equal(keys.filter(k=>k===NPC_SCRIPT_KEY).length,1);
+  const bindings=keys.map(key=>`resource\0resource.Presentation\0${key}`);
+  assert.deepEqual(bindings.sort(),Object.keys(CONTENT_SCRIPT_SOURCE_BINDINGS).sort());
+  assert.equal(keys.filter(k=>k===NPC_SCRIPT_KEY).length,1);
   assert.ok(keys.indexOf(NPC_SCRIPT_KEY)<keys.indexOf('ms-field/ms-field.browser.js'));
   assert.equal(CONTENT_SCRIPT_SOURCE_BINDINGS[`resource\0resource.Presentation\0${NPC_SCRIPT_KEY}`],NPC_SCRIPT_PATH);
   assert.equal((await lstat(NPC_SCRIPT_PATH)).isFile(),true);
