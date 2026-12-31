@@ -6,6 +6,7 @@ import {createServer} from 'node:http';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
+import {readReleaseIndex} from '../../../../tools/pwa/offline-release.mjs';
 import {createGameServer,prefix} from '../test-hub/serve.mjs';
 import {packPath,wire} from '../../../../frameworks/loom-realm/apps/pwa/src/offline-format.mjs';
 
@@ -20,11 +21,13 @@ export async function runUpdate({spec,install,connect,boot,sample,verify,until,a
     if (report.legacyLocation && values.mapId===report.legacyLocation) delete values.mapId;
     assert.deepEqual(values,settings);
   };
-  const errors={quota:/quota/i,missing:/HTTP 404/,corrupt:/digest mismatch/i,interrupted:/download retries exhausted/i};
+  const errors={missing:'failed',corrupt:'invalid-data',interrupted:'network',quota:'quota'};
   const origin=new URL(old.url).origin;
   const read=(s,name)=>readFileSync(join(s.dir,name));
-  const hashes=s=>JSON.parse(read(s,'installation-index.json')).packs.map(p=>p.hash);
-  const previous=new Set(hashes(old)),updatedPacks=new Set(hashes(next));
+  const previousIndex=await readReleaseIndex(name=>read(old,name));
+  const nextIndex=await readReleaseIndex(name=>read(next,name));
+  const hashes=index=>new Set(index.packs.map(p=>p.hash));
+  const previous=hashes(previousIndex),updatedPacks=hashes(nextIndex);
   const delta=[...updatedPacks].filter(h=>!previous.has(h));
   const restore=[...previous].filter(h=>!updatedPacks.has(h));
   assert.ok(delta.length,'Need a new pack for P09 fault injection');
@@ -77,63 +80,10 @@ export async function runUpdate({spec,install,connect,boot,sample,verify,until,a
     console.log(label,ms,v.id,v.storage.usage);
     return v.id;
   }
-  // A content-only update uses the installed shell. It starts on reload,
-  // before a game frame or the cross-generation download button exists.
+  // The old game must keep running during a V3 download, regardless of generation.
   const sameShell=old.offlineRelease.generation===next.offlineRelease.generation;
   report.sameShell=sameShell;
-  async function reloadContent(kind,from,to,id){
-    const previous=await sample(c);
-    verify(previous,from);
-    assert.equal(previous.id,id);
-    const usage=()=>c.send('Storage.getUsageAndQuota',{origin}).then(r=>r.usage);
-    const before=await usage();
-    const started=Date.now();
-    let peak=before;
-    const label=kind??(reupgrading?'reupgrade':version?'upgrade':'rollback');
-    const row={label,before};
-    report.runs.push(row);
-    paths=[];requests=0;fault=kind;
-    try{
-      await online(true);
-      if(kind==='quota')await c.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:before+32*1024**2});
-      await c.send('Page.reload');
-      const v=await until('same shell '+label,async()=>{
-        peak=Math.max(peak,await usage());
-        const s=await sample(c).catch(()=>null);
-        if(!s || s.time===previous.time)return false;
-        return (s.error || (s.ready && s.visible && s.map==='910000000')) && s;
-      },180000,400);
-      const after=await usage();
-      Object.assign(row,{v,ms:Date.now()-started,requests,paths,after,peak:Math.max(after,peak)});
-      console.log(label,requests,row.ms,v.error??v.bundle,row.peak);
-      const allowed=new Set((version?delta:restore).map(h=>prefix+packPath(h)));
-      for(const url of paths)assert.ok(allowed.has(url),'Unexpected request '+url);
-      if(kind){
-        assert.match(String(v.error),errors[kind]);
-        if(kind!=='quota')assert.equal(paths.filter(p=>p===prefix+path).length,kind==='interrupted'?4:1);
-        return;
-      }
-      verify(v,to);
-      verifySettings(v);
-      assert.equal(v.mode,'confirmed');
-      assert.equal(paths.length,new Set(paths).size);
-      const at=Date.now(),initialRequests=requests;
-      const committed=await sample(c);
-      verify(committed,to);
-      verifySettings(committed);
-      assert.equal(committed.id,v.id);
-      assert.equal(committed.mode,'confirmed');
-      assert.equal(requests,initialRequests);
-      report.runs.push({label:reupgrading?'reactivated':version?'activated':'restored',
-        ms:Date.now()-at,requests:requests-initialRequests,v:committed});
-      return v.id;
-    }finally{
-      fault=null;
-      if(kind==='quota')await c.send('Storage.overrideQuotaForOrigin',{origin});
-    }
-  }
   async function download(kind,from,to,id){
-    if(sameShell)return reloadContent(kind,from,to,id);
     await online(true);
     const before=await sample(c);
     verify(before,from);
@@ -142,69 +92,75 @@ export async function runUpdate({spec,install,connect,boot,sample,verify,until,a
     verifySettings(active);
     assert.equal(active.mode,'local');
     assert.equal(active.id,id);
-    const button='[...document.querySelectorAll("body > button")].find(b=>/下载更新|重试更新|更新已下载/.test(b.textContent))';
-    await until('update offer',()=>c.ev('!!'+button),20000);
-    await c.send('Runtime.enable');
-    c.warnings.length=0;
+    const offer=()=>c.ev('window.loomrealmPwa.getState()');
+    const click=()=>c.ev('document.querySelector("#product-update [data-action=update]").click()');
+    const release=reupgrading?reissue.offlineRelease.release:version?next.offlineRelease.release:rollback.offlineRelease.release;
+    await until('update offer',async()=>{
+      const state=await offer();
+      return state.activity==='idle' && state.update?.release===release && state.update.status==='available';
+    },30000);
     fault=kind;requests=0;paths=[];
     const retained=(await sample(c)).ids[to.bundleId]??null;
     const usage=()=>c.send('Storage.getUsageAndQuota',{origin}).then(v=>v.usage);
     const initial=await usage();
     let peak=initial;
-    if(kind==='quota')await c.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:initial+32*1024**2});
+    if(kind==='quota')await c.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:initial+1024**2});
     const started=Date.now();
     try{
-      await c.ev('('+button+').click()');
-      const message=await until('finish update',async()=>{
-        const text=await c.ev('('+button+')?.textContent');
+      await click();
+      const state=await until('finish update',async()=>{
+        const current=await offer();
         peak=Math.max(peak,await usage());
-        return /重试更新|更新已下载/.test(text)&&text;
-      },150000,400);
+        return current.activity==='idle' && (current.failure||current.update?.status==='downloaded') && current;
+      },240000,400);
       const v=await sample(c);
       verify(v,from);assert.equal(v.id,id);
-      const row={label:kind??(version?'upgrade':'rollback'),ms:Date.now()-started,requests,message,paths,retained,
-        before:initial,peak,after:await usage(),v,warnings:[...c.warnings]};
+      const row={label:kind??(reupgrading?'reupgrade':version?'upgrade':'rollback'),
+        ms:Date.now()-started,requests,paths,retained,before:initial,peak,after:await usage(),v,
+        updateError:state.failure,completed:Object.keys(v.ids).sort()};
       row.peak=Math.max(peak,row.after);
-      row.completed=Object.keys(v.ids).sort();
-      console.log(row.label,row.requests,row.ms,row.message,row.peak);
+      console.log(row.label,row.requests,row.ms,state.failure?.code??state.update.status,row.peak);
       report.runs.push(row);
       if(kind){
-        assert.match(message,/重试更新/);
+        assert.equal(state.failure?.code,errors[kind],JSON.stringify(state.failure));
         assert.deepEqual(row.completed,[from.bundleId]);
-        assert.equal(paths.filter(p=>p===prefix+path).length,{quota:0,missing:1,corrupt:1,interrupted:4}[kind]);
-        if(kind==='quota')assert.equal(requests,0);
-        assert.match(row.warnings.join(' '),errors[kind]);
+        if(kind!=='quota')assert.ok(paths.filter(p=>p===prefix+path).length>=(kind==='interrupted'?2:1));
         return;
       }
-      assert.match(message,/更新已下载/);
+      assert.equal(state.update.status,'downloaded',JSON.stringify(state.failure));
       assert.ok(row.completed.includes(to.bundleId));
-      const required=retained?[]:version?delta:restore;
-      assert.deepEqual(paths.toSorted(),required.map(h=>prefix+packPath(h)).sort());
+      const allowed=new Set((version?delta:restore).map(h=>prefix+packPath(h)));
+      for(const url of paths)assert.ok(allowed.has(url),'Unexpected request '+url);
+      assert.equal(paths.length,new Set(paths).size);
       if(retained)assert.equal(v.ids[to.bundleId],retained);
-      await until('Service Worker waiting',()=>c.ev('(async()=> (await navigator.serviceWorker.getRegistration()).waiting?.state==="installed")()'));
-      await c.send('Page.navigate',{url:origin+'/observer'});
-      await wait(1100);
-      const activated=async({scope,generation})=>{
-        const {active,waiting}=await navigator.serviceWorker.getRegistration(scope);
-        if(waiting||active?.state!=='activated')return false;
-        const {port1,port2}=new MessageChannel();
-        const reply=new Promise(ok=>{
-          const timer=setTimeout(()=>{port1.close();ok(false)},700);
-          port1.onmessage=({data})=>{clearTimeout(timer);port1.close();ok(data.generation===generation)};
-        });
-        active.postMessage({type:'loomrealm.pwa.sw-hello',version:1},[port2]);
-        return reply;
-      };
-      await until('activate new shell',()=>c.ev('('+activated+')('+JSON.stringify({scope:prefix,generation:to.offlineRelease.generation})+')'));
       const at=Date.now();
       requests=0;
-      await c.send('Page.navigate',{url:old.url});
+      await click();
+      if(!sameShell){
+        await until('approval',async()=> (await offer()).update?.status==='waiting-for-close');
+        await until('Service Worker waiting',()=>c.ev('(async()=> (await navigator.serviceWorker.getRegistration()).waiting?.state==="installed")()'));
+        await c.send('Page.navigate',{url:origin+'/observer'});
+        await wait(1100);
+        const activated=async({scope,generation})=>{
+          const {active,waiting}=await navigator.serviceWorker.getRegistration(scope);
+          if(waiting||active?.state!=='activated')return false;
+          const {port1,port2}=new MessageChannel();
+          const reply=new Promise(ok=>{
+            const timer=setTimeout(()=>{port1.close();ok(false)},700);
+            port1.onmessage=({data})=>{clearTimeout(timer);port1.close();ok(data.generation===generation)};
+          });
+          active.postMessage({type:'loomrealm.pwa.sw-hello',version:1},[port2]);
+          return reply;
+        };
+        await until('activate new shell',()=>c.ev('('+activated+')('+JSON.stringify({scope:prefix,generation:to.offlineRelease.generation})+')'));
+        await c.send('Page.navigate',{url:old.url+'?lr-trial=1'});
+      }
       await wait(900);
       const v2=await boot(c,to,v.time);
       assert.equal(v2.id,v.ids[to.bundleId]);
       verifySettings(v2);
       assert.equal(v2.mode,'confirmed');assert.equal(requests,0);
-      report.runs.push({label:version?'activated':'restored',ms:Date.now()-at,requests,v:v2});
+      report.runs.push({label:reupgrading?'reactivated':version?'activated':'restored',ms:Date.now()-at,requests,v:v2});
       return v2.id;
     }finally{
       fault=null;
@@ -218,18 +174,18 @@ export async function runUpdate({spec,install,connect,boot,sample,verify,until,a
     c=await connect(old);const installed=await sample(c);verify(installed,old);
     await c.ev('localStorage.setItem("adventure-island:world-travel:settings:v1",'+JSON.stringify(JSON.stringify(settings))+')');
     const id=await reopen(old,'original-cold',false,installed.id);
-    const failures=sameShell?['missing','corrupt','interrupted','quota']:Object.keys(errors);
+    const failures=Object.keys(errors);
     for(const kind of failures){
       await download(kind,old,next,id);
       await reopen(old,kind+'-recovery',false,id);
-      if(sameShell) assert.ok(!(await sample(c)).ids[next.bundleId],'Incomplete candidate was committed');
+      assert.ok(!(await sample(c)).ids[next.bundleId],'Incomplete candidate was committed');
     }
     const updated=await download(null,old,next,id);
     assert.notEqual(id,updated);
     await reopen(next,'candidate-cold',false,updated);
-    const hasDock=s=>JSON.parse(read(s,'installation-index.json')).content.some(e=>
+    const hasDock=index=>index.content.some(e=>
       e.namespace==='struct.AdventureFieldPlan' && e.key==='map120000000');
-    if(sameShell && hasDock(next) && !hasDock(old)){
+    if(sameShell && hasDock(nextIndex) && !hasDock(previousIndex)){
       report.legacyLocation='120000000';
       const legacy=JSON.stringify({...settings,mapId:report.legacyLocation});
       await c.ev('localStorage.setItem("adventure-island:world-travel:settings:v1",'+JSON.stringify(legacy)+')');

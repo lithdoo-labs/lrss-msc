@@ -1,7 +1,7 @@
 /** Check the installed fourth batch including encounters on the two branches. */
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import {readProduct} from './read-product.mjs';
 import batches from './maps.json' with { type:'json' };
 import { decodeEntry } from '../test-hub/field-codec.mjs';
 import { prepareSkillField } from '../../systems/adventure-map/combat/mob/mob-skill-content.mjs';
@@ -89,4 +89,4 @@ export async function verifyInstalledDeep(payload) {
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)
-  await verifyInstalledDeep(JSON.parse(await readFile(process.argv[2])));
+  await verifyInstalledDeep(await readProduct(process.argv[2]));

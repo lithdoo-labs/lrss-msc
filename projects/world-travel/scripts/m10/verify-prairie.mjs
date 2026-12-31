@@ -1,7 +1,6 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {readProduct} from './read-product.mjs';
 /** Exercise the admitted v5 plans, with real simulation ticks and snapshot restoration. */
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import batches from './maps.json' with {type:'json'};
 import {decodeEntry} from '../test-hub/field-codec.mjs';
 import {prepareSkillMap} from '../../systems/adventure-map/combat/mob/mob-skill-content.mjs';
@@ -183,7 +182,7 @@ export async function verifyPrairie(maps) {
 }
 
 if(process.argv[1] && process.argv[1].endsWith('verify-prairie.mjs')){
-  const payload=JSON.parse(process.argv[2] ? await readFile(process.argv[2]) : await readInstallation('dist/staging/adventure-island'));
+  const payload=await readProduct(process.argv[2]);
   const maps=new Map(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan'&&batches[2].includes(e.key.slice(3)))
     .map(e=>[e.key.slice(3),decodeEntry(e).mobPlan]));
   await verifyPrairie(maps);

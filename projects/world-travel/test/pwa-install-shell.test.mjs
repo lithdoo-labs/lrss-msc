@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 
 import {
+  INSTALL_BASE_PATH,
   INSTALL_DISPLAY,
   INSTALL_NAME,
   assertInstallShell,
@@ -33,9 +34,10 @@ test("install shell is a fullscreen app with 192 and 512 icons", async () => {
     assert.equal(manifest.short_name, "Adventure");
     assert.equal(manifest.display, INSTALL_DISPLAY);
     assert.deepEqual(manifest.display_override, ["fullscreen", "standalone"]);
-    assert.equal(manifest.start_url, "/pwa/v2/world-travel/");
-    assert.equal(manifest.scope, "/pwa/v2/world-travel/");
-    assert.equal(manifest.id, "/pwa/v2/world-travel/");
+    assert.equal(INSTALL_BASE_PATH, "/pwa/v3/world-travel/");
+    assert.equal(manifest.start_url, INSTALL_BASE_PATH);
+    assert.equal(manifest.scope, INSTALL_BASE_PATH);
+    assert.equal(manifest.id, INSTALL_BASE_PATH);
     assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512"]);
     assert.ok(manifest.icons.every((icon) => icon.purpose === "any" && icon.type === "image/png"));
     assert.match(html, /name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/);

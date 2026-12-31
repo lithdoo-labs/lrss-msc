@@ -1,5 +1,6 @@
 import {collectRenderResources} from '../../src/presentation/rendering/render-preparation.mjs';
-import {readInstalledBundle} from '../pwa/offline-release.mjs';
+import {readInstalledBundle,sealProduct} from '../pwa/offline-release.mjs';
+import {productShell} from '../pwa/product-update.mjs';
 /** Same accepted Content, frozen original code versus current LRSS/MSC code. */
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir,lstat} from 'node:fs/promises';
@@ -15,8 +16,8 @@ import {installedStage} from '../../projects/world-travel/scripts/m10/scope.mjs'
 import {verifyTravelSettings} from '../../projects/world-travel/scripts/test-hub/settings-content.mjs';
 import {isWorldMapEntry} from '../../projects/world-travel/scripts/test-hub/world-map-content.mjs';
 import {verifyAudio} from '../../projects/world-travel/scripts/test-hub/audio-content.mjs';
-import {writeInstallShell} from '../../projects/world-travel/scripts/pwa/install-shell.mjs';
-import {sealProduct} from '../pwa/offline-release.mjs';
+import {INSTALL_BASE_PATH,writeInstallShell} from '../../projects/world-travel/scripts/pwa/install-shell.mjs';
+import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),game=resolve(root,'projects/world-travel');
 const out=resolve(root,'.work/original-new-comparison');await mkdir(out,{recursive:true});
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -91,14 +92,15 @@ const legacyKeys=new Set(['bootstrap','map910000000',...villages.trim().split(/\
 assert.equal(legacyKeys.size,124);
 const legacyContent=reference.content.filter(e=>e.namespace!=='struct.AdventureFieldPlan'||legacyKeys.has(e.key));
 assert.equal(legacyContent.filter(e=>e.namespace==='struct.AdventureFieldPlan').length,legacyKeys.size);
-await writeFile(resolve(out,'original-payload.json'),JSON.stringify({...reference,content:legacyContent}));
+const payload={...reference,content:legacyContent};
 const staging=resolve(out,'original-staging');assert.equal(relative(out,staging),'original-staging');
 for(const dir of [root,resolve(root,'.work'),out])assert.ok(!(await lstat(dir)).isSymbolicLink());
 try{assert.ok(!(await lstat(staging)).isSymbolicLink());}catch(e){if(e.code!=='ENOENT')throw e;}
-const build=spawnSync(process.execPath,[resolve(root,'frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs'),'--bundle',resolve(out,'original-payload.json'),'--app-id','adventure-island','--base-path','/pwa/v2/world-travel/','--output-dir',staging],{cwd:game,encoding:'utf8',maxBuffer:4*1024*1024});
-assert.equal(build.status,0,build.stderr);await writeInstallShell(staging);
+const product=await buildPwaBundle({payload,outputDir:staging,appId:'adventure-island',
+  basePath:INSTALL_BASE_PATH,shell:productShell});
+await writeInstallShell(staging,payload);
 // The frozen comparison runs on its own loopback origin, before the current build.
-await sealProduct(JSON.parse(build.stdout.trimEnd().split('\n').at(-1)), 1);
+await sealProduct(product, 1);
 const reports={};
 for(const [name,dir] of [['original',staging],['current',currentDir]]){
   console.log(`Checking ${name} game in Chromium`);

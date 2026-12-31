@@ -13,7 +13,9 @@ const release = await releaseResponse.json();
 if (process.env.EXPECTED_SOURCE_SHA) assert.equal(release.sourceSha, process.env.EXPECTED_SOURCE_SHA);
 const linksResponse = await fetch(origin + '/.well-known/assetlinks.json'); assert.equal(linksResponse.status, 200);
 const links = await linksResponse.json();
+assert.deepEqual(release.products.map(p => p.id), ['world-travel', 'boss-battle']);
 for (const product of release.products) {
+  assert.equal(product.basePath, `/pwa/v3/${product.id}/`);
   assert.ok(links.some(link => link.target.package_name === product.apk.packageId
     && link.target.sha256_cert_fingerprints.includes(product.apk.certificateSha256)), 'assetlinks missing ' + product.apk.packageId);
 }
@@ -63,7 +65,7 @@ async function dismissImmersiveCling(ui) {
   await pause(1000);
   return dumpUi();
 }
-async function inspect(product, phase) {
+async function inspect(product, phase, mode) {
   console.log('Inspecting',product.id,phase);
   adb('logcat', '-c');
   adb('shell', 'am', 'force-stop', 'com.android.chrome');
@@ -98,11 +100,11 @@ async function inspect(product, phase) {
       state = JSON.parse(result.result.value);
       if (attempt === 0 || attempt % 15 === 0) console.log(product.id,phase,JSON.stringify(state));
       if (state.product === 'failed' || state.scene === 'error') throw new Error(JSON.stringify(state));
-      if (state.product === 'ready' && state.offline === 'confirmed' && state.scene === 'ready' && state.readyNpcs === 6 && state.avatarReady) break;
+      if (state.product === 'ready' && state.offline === mode && state.scene === 'ready' && state.readyNpcs === 6 && state.avatarReady) break;
       await pause(1000);
     }
     assert.equal(state.product, 'ready'); assert.equal(state.scene, 'ready');
-    assert.equal(state.offline, 'confirmed'); assert.ok(state.installationId);
+    assert.equal(state.offline, mode); assert.ok(state.installationId);
     assert.equal(state.map, '910000000'); assert.equal(state.npcs, 6); assert.equal(state.readyNpcs, 6);
     assert.equal(state.avatar, true); assert.equal(state.avatarReady, true);
     assert.ok(['Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'NotoSansCJKsc-Regular'].includes(state.fontFace), 'unexpected font face: ' + state.fontFace);
@@ -134,14 +136,22 @@ try {
     const before = adb('shell', 'dumpsys', 'package', product.apk.packageId);
     const oldVersion = Number(before.match(/versionCode=(\d+)/)?.[1]);
     assert.ok(oldVersion < product.apk.versionCode, 'Upgrade must increase versionCode');
-    const initial = await inspect(product, 'before-upgrade');
+    // The first V3 deployment replaces the V2 endpoint with a migration notice.
+    // Verify APK continuity across the cutover and installation reuse within V3.
+    const previousScope = before.includes(product.basePath) ? product.basePath : `/pwa/v2/${product.id}/`;
+    assert.ok(before.includes(previousScope), 'Unknown previous APK pathPrefix');
+    const initial = previousScope === product.basePath ? await inspect(product, 'before-upgrade', 'confirmed') : null;
+    const installedAt = before.match(/firstInstallTime=([^\n]+)/)?.[1];
+    assert.ok(installedAt, 'Missing APK install timestamp');
     assert.match(adb('install', '-r', 'evidence/' + product.id + '.apk'), /Success/);
     const after = adb('shell', 'dumpsys', 'package', product.apk.packageId);
     assert.equal(Number(after.match(/versionCode=(\d+)/)?.[1]), product.apk.versionCode);
-    assert.equal(after.match(/firstInstallTime=([^\n]+)/)?.[1], before.match(/firstInstallTime=([^\n]+)/)?.[1]);
-    const upgraded = await inspect(product, 'after-upgrade');
-    assert.equal(upgraded.installationId, initial.installationId);
-    evidence.products.push({id: product.id, oldVersion, versionCode:product.apk.versionCode, initial, upgraded});
+    assert.ok(after.includes(product.basePath), 'Missing V3 APK pathPrefix');
+    assert.equal(after.match(/firstInstallTime=([^\n]+)/)?.[1], installedAt);
+    const upgraded = await inspect(product, 'after-upgrade', initial ? 'local' : 'confirmed');
+    const reopened = initial ? null : await inspect(product, 'reopen', 'local');
+    assert.equal(upgraded.installationId, (initial ?? reopened).installationId);
+    evidence.products.push({id: product.id, oldVersion, versionCode:product.apk.versionCode, previousScope, initial, upgraded, reopened});
   }
   for (const product of release.products) assert.ok(adb('shell', 'pm', 'path', product.apk.packageId));
   evidence.status = 'passed';

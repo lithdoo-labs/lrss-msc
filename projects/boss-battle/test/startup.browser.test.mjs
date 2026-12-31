@@ -10,7 +10,7 @@ test('Boss Battle shows actual install progress and keeps the retry path before 
   t.after(() => browser.close());
   const page = await browser.newPage({locale: 'zh-CN', viewport: {width: 320, height: 480}});
   page.setDefaultTimeout(10000);
-  const url = 'http://127.0.0.1/pwa/v2/boss-battle/';
+  const url = 'http://127.0.0.1/pwa/v3/boss-battle/';
   const content = ['rock', 'lava'].map(name => ({body: Buffer.from(name).toString('base64')}));
   await page.route(url, route => route.fulfill({contentType: 'text/html', body: indexHtml({content})}));
   await page.route(url + 'bootstrap.js', route => route.fulfill({
@@ -26,8 +26,9 @@ test('Boss Battle shows actual install progress and keeps the retry path before 
     assert.ok(await panel.evaluate(el => el.scrollWidth <= innerWidth && el.scrollHeight <= innerHeight));
   }
   await page.evaluate(() => {
-    performance.mark('pwa-pack-ready', {detail: {completed:1, total:2, downloaded:0, resumed:1048576, copied:0}});
-    performance.clearMarks('pwa-pack-ready');
+    const state = {activity:'installing', progress:{completed:1, total:2, downloadedBytes:0, reusableBytes:1048576}};
+    window.loomrealmPwa = {getState:()=>state, retry:()=>location.reload(), subscribe(fn) { fn(state); return () => {}; }};
+    window.dispatchEvent(new Event('loomrealm-pwa-ready'));
   });
   await panel.locator('progress[value="50"]').waitFor();
   assert.equal(await panel.locator('[aria-current=step]').innerText(), '安装资源');

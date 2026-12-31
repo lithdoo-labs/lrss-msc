@@ -1,11 +1,11 @@
 /** Isolated starting point for a real worker, keyboard, and renderer trip. */
-import { readFile, writeFile } from 'node:fs/promises';
+import { readPayload } from '../../../../tools/pwa/payload-records.mjs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import {decodeEntry, compressFields} from '../test-hub/field-codec.mjs';
 import assert from 'node:assert/strict';
 import { buildAdventureIslandPwaStaging } from '../pwa/build-staging.mjs';
-import { createGameServer } from '../test-hub/serve.mjs';
+import { createGameServer, prefix } from '../test-hub/serve.mjs';
 const { chromium } = createRequire(
   new URL('../../../../frameworks/loom-realm/package.json', import.meta.url),
 )('playwright');
@@ -64,12 +64,11 @@ const deepTrip=returnX!==undefined;
 const name = mode==='peak' ? 'm10-peak-test' : deepTrip || ['terrace','clouds','sky','factory','machines','knight','sealed'].includes(mode)
   ? 'm10-factory-test' : 'm9-' + mode + '-test';
 const stagingDir = resolve('dist/staging', name);
-const payloadOutputFile = resolve('dist', name + '.json');
 await buildAdventureIslandPwaStaging({
   stagingDir,
-  payloadOutputFile,
-  runPayloadBuilder: async ({ outputFile }) => {
-    const payload = JSON.parse(await readFile(process.env.GAME_PAYLOAD ?? 'dist/adventure-island-installation-bundle.json'));
+  fromPayload: true,
+  runPayloadBuilder: async () => {
+    const payload = await readPayload(process.env.GAME_PAYLOAD ?? 'dist/adventure-island-installation-bundle.json');
     const fields = payload.content.filter((e) => e.namespace === 'struct.AdventureFieldPlan');
     const start = decodeEntry(fields.find((e) => e.key === 'map' + startId));
     Object.assign(start.fieldState.player, { worldX, worldY, layer, zM });
@@ -77,8 +76,7 @@ await buildAdventureIslandPwaStaging({
     const {audio, format, skillStamp} = JSON.parse(Buffer.from(boot.body, 'base64'));
     boot.body = Buffer.from(JSON.stringify(start)).toString('base64');
     if (format) compressFields([boot], audio, skillStamp);
-    await writeFile(outputFile, JSON.stringify(payload));
-    return { outputFile };
+    return { payload };
   },
 });
 const server = createGameServer(stagingDir);
@@ -127,7 +125,7 @@ try {
     }
     requestAnimationFrame(observe);
   });
-  await page.goto('http://127.0.0.1:' + server.address().port + '/pwa/v2/world-travel/');
+  await page.goto('http://127.0.0.1:' + server.address().port + prefix);
   let booting = true;
   const wait = async (map) => {
     try {

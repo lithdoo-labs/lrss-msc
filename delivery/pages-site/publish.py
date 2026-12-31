@@ -21,8 +21,167 @@ def api(path):
     return request("https://api.github.com/repos/" + REPOSITORY + "/" + path)
 
 
+PRODUCTS = {
+    "world-travel": ("adventure-island", "ltd.lithd.adventureisland", 768 * 1024**2),
+    "boss-battle": ("boss-battle", "ltd.lithd.bossbattle", 512 * 1024**2),
+}
+CERTIFICATE = "B9:3E:88:03:D4:36:05:1D:45:5C:22:55:57:7D:07:69:14:F0:FF:C2:22:6F:62:E4:6C:FF:B9:BB:4B:1A:CF:C7"
+SITE_LIMIT = 1_000_000_000
+OBJECT_LIMIT = 64 * 1024**2
+RUNTIME = {"window.js", "session-worker.js", "worker-runner.js", "service-worker.js"}
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def wire(value):
+    return (json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode()
+
+
+def validate_product(files, allowed, entry):
+    """Admit only paths reachable from this sealed V3 launch and its input pages."""
+    product = entry["id"]
+    app_id, package_id, budget = PRODUCTS[product]
+    base = "/pwa/v3/" + product + "/"
+    prefix = base[1:]
+
+    def read(path):
+        allowed.add(prefix + path)
+        return files[prefix + path]
+
+    def checked(ref, path, mime):
+        data = read(path)
+        assert list(ref) == ["path", "mime", "bytes", "sha256"] and type(ref["bytes"]) is int
+        assert ref == {"path": path, "mime": mime, "bytes": len(data), "sha256": sha256(data)}, path
+        return data
+
+    def rows(pages):
+        assert isinstance(pages, list)
+        for page in pages:
+            digest = page["sha256"]
+            assert re.fullmatch("[0-9a-f]{64}", digest)
+            data = checked(page, "indexes/" + digest + ".json", "application/json")
+            items = json.loads(data)
+            assert isinstance(items, list) and items
+            yield from items
+
+    raw = read("installation-launch.json")
+    launch = json.loads(raw)
+    meta = launch.get("offlineRelease", {})
+    release = meta.get("release")
+    if meta.get("version") != 3 or type(release) is not int or not 0 < release <= 1_100_000_000:
+        raise ValueError("Expected a sealed V3 release with a valid APK version")
+    assert list(launch) == ["bundleId", "index", "packBytes", "offlineRelease"] and wire(launch) == raw
+    assert list(meta) == ["version", "appId", "basePath", "generation", "release", "launchCoreHash", "shell"]
+    assert meta["appId"] == app_id and meta["basePath"] == entry["basePath"] == base
+    assert entry["offline"] == {"release": release, "launchSha256": sha256(raw)}
+    assert sha256(wire({k: launch[k] for k in ("bundleId", "index", "packBytes")})) == meta["launchCoreHash"]
+    generation = meta["generation"]
+    assert re.fullmatch("pwa-v1-[0-9a-f]{32}", generation)
+    assert json.loads(read("generation.json")) == {
+        "version": 1, "generation": generation, "basePath": base, "appId": app_id,
+        "runtime": {name: sha256(read(name)) for name in RUNTIME},
+    }
+    manifest = json.loads(read("manifest.json"))
+    assert all(manifest[key] == base for key in ("id", "scope", "start_url"))
+    assert sorted(icon["sizes"] for icon in manifest["icons"]) == ["192x192", "512x512"]
+    shell = {name: "text/javascript" for name in RUNTIME - {"service-worker.js"}}
+    shell.update({"index.html": "text/html", "bootstrap.js": "text/javascript", "manifest.json": "application/json"})
+    for icon in manifest["icons"]:
+        name = "icons/icon-" + icon["sizes"].split("x")[0] + ".png"
+        assert icon["src"].split("?")[0] == name
+        shell[icon["src"]] = "image/png"
+    assets = list(rows(meta["shell"]))
+    assert [asset["path"] for asset in assets] == sorted(shell)
+    for asset in assets:
+        path = asset["path"]
+        assert list(asset) == ["path", "mime", "bytes", "sha256"] and type(asset["bytes"]) is int
+        body = read(path.split("?")[0])
+        assert asset == {"path": path, "mime": shell[path], "bytes": len(body), "sha256": sha256(body)}
+
+    index = checked(launch["index"], "installation-index.json", "application/json")
+    root = json.loads(index)
+    assert list(root) == ["version", "gameEntryText", "launchManifestText", "scripts", "styles", "packs", "content", "executables"]
+    assert root["version"] == 3
+    digest = sha256(index)
+    assert entry["bundleId"] == launch["bundleId"] == "loomrealm-pwa-v3-" + sha256((generation + "\0" + digest).encode())
+    logical = 0
+    for field in ("gameEntryText", "launchManifestText"):
+        # Adjacent pages can split a UTF-16 surrogate pair.
+        text = "".join(rows(root[field])).encode("utf-16-le", "surrogatepass").decode("utf-16-le")
+        size = len(text.encode())
+        assert 0 < size <= OBJECT_LIMIT and isinstance(json.loads(text), dict)
+        logical += size
+    wanted = {}
+    for field, mime in (("scripts", "text/javascript"), ("styles", "text/css")):
+        for ref in rows(root[field]):
+            key = (ref["databasePath"], "resource." + ref["namespace"], ref["key"])
+            assert key not in wanted
+            wanted[key] = mime
+    packs = {}
+    ranges = {}
+    for pack in rows(root["packs"]):
+        assert set(pack) == {"hash", "size"}
+        h, size = pack["hash"], pack["size"]
+        assert re.fullmatch("[0-9a-f]{64}", h) and h not in packs
+        assert type(size) is int and 0 <= size <= OBJECT_LIMIT
+        body = read("packs/" + h + ".bin")
+        assert len(body) == size and sha256(body) == h
+        packs[h] = memoryview(body)
+        ranges[h] = []
+    physical = sum(map(len, packs.values()))
+    assert type(launch["packBytes"]) is int and launch["packBytes"] == physical <= budget
+    assert entry["distribution"] == {"indexBytes": len(index), "indexSha256": digest,
+                                     "packBytes": physical, "packCount": len(packs)}
+    for field in ("content", "executables"):
+        descriptor = {"pack", "offset", "size", "contentVersion", "mime"}
+        descriptor.update({"kind", "databasePath", "namespace", "key"} if field == "content" else {"logicalModule"})
+        seen = set()
+        for ref in rows(root[field]):
+            assert set(ref) == descriptor
+            h, offset, length = ref["pack"], ref["offset"], ref["size"]
+            assert type(offset) is int and type(length) is int and offset >= 0 and 0 <= length <= OBJECT_LIMIT
+            assert h in packs and offset + length <= len(packs[h])
+            assert len(packs[h]) <= 4 * 1024**2 or (offset == 0 and length == len(packs[h]))
+            logical += length
+            assert logical <= budget, "Product logical budget exceeded"
+            assert ref["contentVersion"] == "sha256:" + sha256(packs[h][offset:offset + length])
+            ranges[h].append((offset, offset + length))
+            if field == "content":
+                assert ref["kind"] in ("resource", "record", "group")
+                identity = (ref["databasePath"], ref["kind"], ref["namespace"], ref["key"])
+                key = (ref["databasePath"], ref["namespace"], ref["key"])
+                if ref["kind"] == "resource" and key in wanted:
+                    assert ref["mime"].split(";")[0].strip().lower() == wanted.pop(key)
+            else:
+                identity = ref["logicalModule"]
+                assert length and ref["mime"] in ("text/javascript", "application/javascript")
+            assert identity not in seen
+            seen.add(identity)
+        assert seen
+        if field == "executables":
+            assert len(seen) <= 1024
+        elif len(seen) > 32768:
+            print(f"Warning: {product} has {len(seen)} content entries")
+    assert not wanted
+    for h, spans in ranges.items():
+        end = 0
+        for left, right in sorted(spans):
+            assert left <= end, "Gap in pack"
+            end = max(end, right)
+        assert spans and end == len(packs[h])
+    apk = "twa/" + product + ".apk"
+    allowed.add(apk)
+    assert entry["apk"] == {"packageId": package_id, "path": "/" + apk, "sha256": sha256(files[apk]),
+                            "certificateSha256": CERTIFICATE, "versionCode": 1_000_000_000 + release}
+    return release
+
+
 def validate_archive(archive, sha):
-    files = {}
+    if not __debug__:
+        raise RuntimeError("Archive verification requires Python assertions")
+    files, size = {}, 0
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         for member in tar:
             name = member.name.removeprefix("./")
@@ -30,80 +189,32 @@ def validate_archive(archive, sha):
                 continue
             assert member.isfile() and not member.issym() and not member.islnk()
             path = pathlib.PurePosixPath(name)
-            assert not path.is_absolute() and ".." not in path.parts and "\\" not in name and name not in files
-            assert member.size < 1000000000
+            assert str(path) == name and not path.is_absolute() and ".." not in path.parts and "\\" not in name and name not in files
+            size += member.size
+            assert size < SITE_LIMIT
             files[name] = tar.extractfile(member).read()
-    assert sum(map(len, files.values())) < 1000000000
     manifest = json.loads(files["release.json"])
     assert manifest["sourceSha"] == sha and manifest["sourceRepository"] in (REPOSITORY, LEGACY_REPOSITORY) and manifest["origin"] == ORIGIN
+    assert manifest["formatVersion"] == 1 and manifest["totalBytes"] == size - len(files["release.json"])
     assert set(files) == set(manifest["files"]) | {"release.json"}
-    allowed_root = {"index.html", ".nojekyll", ".well-known/assetlinks.json", "pwa/adventure-island/index.html"}
-    allowed_product = {"index.html", "window.js", "session-worker.js", "worker-runner.js", "service-worker.js", "generation.json", "installation-launch.json", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"}
-    allowed = set(allowed_root)
-    products = {"world-travel": "adventure-island", "boss-battle": "boss-battle"}
-    for product in products:
-        prefix = "pwa/v2/" + product + "/"
-        allowed |= {prefix + n for n in allowed_product | {"bootstrap.js"}}
-        index = "installation-index.json"
-        allowed.add(prefix + index)
-        launch = json.loads(files[prefix + "installation-launch.json"])
-        if launch.get("offlineRelease", {}).get("version") != 2:
-            raise ValueError("Unsealed archive. V2 release required")
-        data = files[prefix + index]
-        digest = hashlib.sha256(data).hexdigest()
-        assert len(data) <= 16 * 1024 * 1024
-        assert launch["index"] == {"path": index, "bytes": len(data), "sha256": digest, "mime": "application/json"}
-        generation = launch["offlineRelease"]["generation"]
-        assert launch["bundleId"] == "loomrealm-pwa-v2-" + hashlib.sha256((generation + "\0" + digest).encode()).hexdigest()
-        catalog = json.loads(data)
-        assert catalog["version"] == 2
-        sizes = {}
-        for pack in catalog["packs"]:
-            h, size = pack["hash"], pack["size"]
-            assert re.fullmatch("[0-9a-f]{64}", h) and h not in sizes
-            assert type(size) is int and 0 <= size <= 64 * 1024 * 1024
-            name = prefix + "packs/" + h + ".bin"
-            allowed.add(name)
-            assert len(files[name]) == size and hashlib.sha256(files[name]).hexdigest() == h
-            sizes[h] = size
-        assert sum(sizes.values()) == launch["packBytes"] <= 512 * 1024 * 1024
-        refs = catalog["content"] + catalog["executables"]
-        assert {r["pack"] for r in refs} == set(sizes)
-        for ref in refs:
-            offset, length = ref["offset"], ref["size"]
-            assert type(offset) is int and type(length) is int and offset >= 0 and length >= 0
-            assert offset + length <= sizes[ref["pack"]]
-            body = memoryview(files[prefix + "packs/" + ref["pack"] + ".bin"])[offset:offset + length]
-            assert ref["contentVersion"] == "sha256:" + hashlib.sha256(body).hexdigest()
-        allowed.add("twa/" + product + ".apk")
-    assert set(manifest["files"]) == allowed, "Unexpected or missing publishable files"
     for name, identity in manifest["files"].items():
-        assert len(files[name]) == identity["bytes"] and hashlib.sha256(files[name]).hexdigest() == identity["sha256"], name
-
-    # Archives are immutable. Recovery publishes the desired content from a newer
-    # main build, keeping both launch digests and the signed APK version coherent.
+        assert identity == {"bytes": len(files[name]), "sha256": sha256(files[name])}, name
+    allowed = {"index.html", ".nojekyll", ".well-known/assetlinks.json", "pwa/adventure-island/index.html"}
     entries = manifest.get("products", [])
-    if len(entries) != len(products) or {p["id"] for p in entries} != set(products):
+    if len(entries) != len(PRODUCTS) or {p["id"] for p in entries} != set(PRODUCTS):
         raise ValueError("Expected both qualified products")
     sequences = set()
     for entry in entries:
-        prefix = "/pwa/v2/" + entry["id"] + "/"
-        path = prefix[1:] + "installation-launch.json"
-        launch = json.loads(files[path])
-        meta = launch.get("offlineRelease", {})
-        number = meta.get("release")
-        if type(number) is not int or not 0 < number < 2**53:
-            raise ValueError("Unsealed archive. Rebuild the desired content on main with offline support.")
-        if (entry.get("offline") != {"release": number, "launchSha256": manifest["files"][path]["sha256"]}
-                or meta.get("appId") != products[entry["id"]] or meta.get("basePath") != prefix
-                or entry["basePath"] != prefix or launch["bundleId"] != entry["bundleId"]
-                or entry.get("apk", {}).get("versionCode") != 1000000000 + number):
-            raise ValueError("Inconsistent offline launch identity")
-        sequences.add(number)
+        allowed.add("pwa/v2/" + entry["id"] + "/index.html")
+        sequences.add(validate_product(files, allowed, entry))
+    assert set(manifest["files"]) == allowed, "Unexpected or missing publishable files"
+    assert json.loads(files[".well-known/assetlinks.json"]) == [
+        {"relation": ["delegate_permission/common.handle_all_urls"],
+         "target": {"namespace": "android_app", "package_name": PRODUCTS[p["id"]][1],
+                    "sha256_cert_fingerprints": [CERTIFICATE]}} for p in entries]
     if len(sequences) != 1:
         raise ValueError("Mixed product release sequences")
-    sequence = sequences.pop()
-    return files, sequence
+    return files, sequences.pop()
 
 
 def publish():
@@ -153,14 +264,16 @@ def publish():
     if sequence < previous or (sequence == previous and
             (live.get("sourceSha") != sha or live.get("archiveSha256") != archive_hash)):
         raise ValueError("Stale or conflicting archive. Restore content in a new main build with a higher sequence.")
+    marker = json.dumps({"sourceSha": sha, "latestSeenRelease": release["tag_name"],
+                         "offlineRelease": sequence, "archiveSha256": archive_hash}) + "\n"
+    assert sum(map(len, files.values())) + len(marker.encode()) < SITE_LIMIT
     output = ROOT / "site"
     assert not output.exists(), "Publisher requires a fresh output directory"
     for name, body in files.items():
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(body)
-    (output / ".deployment.json").write_text(json.dumps({"sourceSha": sha, "latestSeenRelease": release["tag_name"],
-        "offlineRelease": sequence, "archiveSha256": archive_hash}) + "\n", encoding="utf-8")
+    (output / ".deployment.json").write_bytes(marker.encode())
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
         out.write("source_sha=" + sha + "\nchanged=true\n")
     print(json.dumps({"sourceSha": sha, "files": len(files), "bytes": sum(map(len, files.values()))}))

@@ -1,21 +1,16 @@
 import { readServedInstallation } from "../scripts/test-hub/installation-transfer.mjs";
 import assert from "node:assert/strict";
 import {prefix as travelScope} from "../scripts/test-hub/serve.mjs";
-import { spawnSync } from "node:child_process";
+import { servePwaFixture } from "./pwa-content-fixture.mjs";
 import { createRequire } from "node:module";
-import { access, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
-import { createReadStream } from "node:fs";
-import http from "node:http";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 
 import {
   ACTOR_SCRIPT_KEY,
   AVATAR_SCRIPT_KEY,
   CONTENT_SCRIPT_SOURCE_BINDINGS,
   CONTROLS_SCRIPT_KEY,
+  CONTROLS_SETTINGS_SCRIPT_KEY,
   FIELD_SCRIPT_KEY,
   MOB_SCRIPT_KEY,
   NPC_SCRIPT_KEY,
@@ -35,11 +30,9 @@ import {
 } from "../systems/adventure-map/validation/portal-budgets.mjs";
 import { DEFAULT_VIEWPORT_RANGE, resolveViewportFrame } from "../../../src/presentation/components/ms-viewport/src/layout.mjs";
 
-const repoRoot = new URL("../", import.meta.url);
-const repoRootPath = fileURLToPath(repoRoot);
 const canonicalAdventure = await buildCanonicalAdventurePwaContent();
 const CANONICAL_CONTENT_COUNT = canonicalAdventure.entries.length + Object.keys(CONTENT_SCRIPT_SOURCE_BINDINGS).length;
-const FIXTURE_CONTENT_COUNT = buildCanonicalSyntheticAvatarContent().entries.length + 1;
+const FIXTURE_CONTENT_COUNT = buildCanonicalSyntheticAvatarContent().entries.length + 2; // Actor and status scripts.
 
 // Resolve Playwright from the exact pinned framework workspace installed by CI.
 const requireFromFramework = createRequire(new URL("../../../frameworks/loom-realm/apps/pwa/package.json", import.meta.url));
@@ -56,7 +49,7 @@ const { chromium } = requireFromFramework("playwright");
 // ---------------------------------------------------------------------------
 test("Adventure Island Base → Adventure Map PWA runs active under its isolated Service Worker scope", { timeout: 300_000 }, async (t) => {
   const url = process.env.LOOMREALM_PWA_URL;
-  assert.ok(url?.endsWith("/pwa/v2/world-travel/"), "real upstream loopback E2E URL must use Adventure Island scope");
+  assert.ok(url?.endsWith(travelScope), "real upstream loopback E2E URL must use Adventure Island scope");
   const browser = await chromium.launch({ headless: true });
   try {
     const context = await browser.newContext({
@@ -117,7 +110,7 @@ test("Adventure Island Base → Adventure Map PWA runs active under its isolated
         statuses: window.__loomrealmPwa?.statuses ?? [],
       };
     });
-    assert.equal(evidence.pathname, "/pwa/v2/world-travel/");
+    assert.equal(evidence.pathname, travelScope);
     assert.equal(evidence.productState, "ready", `the canonical slice must stay ACTIVE, not settle: ${JSON.stringify({ diagnostics, evidence })}`);
     assert.equal(evidence.presentationState, "ready", `the canonical presentation bootstrap must succeed: ${JSON.stringify({ diagnostics, evidence })}`);
     assert.equal(evidence.presentationError, null, JSON.stringify({ diagnostics, evidence }));
@@ -130,12 +123,13 @@ test("Adventure Island Base → Adventure Map PWA runs active under its isolated
     assert.equal(evidence.controlled, true, JSON.stringify({ diagnostics, evidence }));
     assert.equal(evidence.controllerScript, new URL(travelScope + "service-worker.js", page.url()).href);
     assert.equal(evidence.generation.appId, "adventure-island");
-    assert.equal(evidence.generation.basePath, "/pwa/v2/world-travel/");
+    assert.equal(evidence.generation.basePath, travelScope);
     const bundle = await readServedInstallation(url);
     assert.deepEqual(bundle.executables.map(({ logicalModule }) => logicalModule), ["subsystems/base.mjs", "subsystems/adventure-map.mjs"]);
     assert.equal(bundle.content.length, CANONICAL_CONTENT_COUNT);
     assert.deepEqual(bundle.presentation.scripts, [
       { databasePath: "adventure", namespace: "Presentation", key: CONTROLS_SCRIPT_KEY },
+      { databasePath: "adventure", namespace: "Presentation", key: CONTROLS_SETTINGS_SCRIPT_KEY },
       { databasePath: "adventure", namespace: "Presentation", key: VIEWPORT_SCRIPT_KEY },
       { databasePath: "adventure", namespace: "Presentation", key: AVATAR_SCRIPT_KEY },
       { databasePath: "adventure", namespace: "Presentation", key: SKILL_VISUAL_SCRIPT_KEY },
@@ -1315,60 +1309,6 @@ test("Adventure Island Base → Adventure Map PWA runs active under its isolated
 // cache release. Never a bare customElements.get check.
 // ---------------------------------------------------------------------------
 
-const GENERIC_BUILDER = fileURLToPath(new URL("../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs", repoRoot));
-
-/** Explicit, honest skip reasons when the environment lacks a prerequisite. */
-async function actorE2eSkipReason() {
-  const required = [
-    GENERIC_BUILDER,
-    fileURLToPath(new URL("../../frameworks/loom-realm/apps/pwa/scripts/build-identity.mjs", repoRoot)),
-    fileURLToPath(new URL("../../frameworks/loom-realm/apps/pwa/scripts/pwa-bundle-id.mjs", repoRoot)),
-    fileURLToPath(new URL("../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/device-input.browser.js", repoRoot)),
-  ];
-  for (const file of required) {
-    try { await access(file); } catch { return `pinned LoomRealm generic PWA builder artifacts are missing (${path.relative(repoRootPath, file)}); run the framework build inside frameworks/loom-realm/ first`; }
-  }
-  try {
-    requireFromFramework.resolve("esbuild");
-  } catch {
-    try {
-      createRequire(new URL("../../../frameworks/loom-realm/package.json", import.meta.url)).resolve("esbuild");
-    } catch {
-      return "esbuild is not installed inside the pinned loom-realm checkout (the generic builder bundles its runtime scripts with it)";
-    }
-  }
-  return null;
-}
-
-/** Staging loopback server with the same semantics as run-e2e.mjs. */
-async function serveStaging(dist, basePath) {
-  const mime = new Map([[".html", "text/html; charset=utf-8"], [".js", "text/javascript; charset=utf-8"], [".json", "application/json; charset=utf-8"]]);
-  const server = http.createServer(async (request, response) => {
-    const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    if (!url.pathname.startsWith(basePath)) { response.writeHead(404).end(); return; }
-    const relative = url.pathname.slice(basePath.length);
-    const requested = relative === "" ? "index.html" : relative;
-    const file = path.normalize(path.join(dist, requested));
-    if (!file.startsWith(path.normalize(dist)) || relative.includes("..")) { response.writeHead(403).end(); return; }
-    try {
-      const info = await stat(file);
-      if (!info.isFile()) throw new Error("not a file");
-      response.writeHead(200, {
-        "Content-Type": mime.get(path.extname(file)) ?? "application/octet-stream",
-        "Content-Length": info.size,
-        "Cache-Control": requested.endsWith("service-worker.js") ? "no-store" : "no-cache",
-        "Service-Worker-Allowed": "/",
-      });
-      if (request.method === "HEAD") response.end(); else createReadStream(file).pipe(response);
-    } catch { response.writeHead(404, { "Content-Type": "text/plain" }).end("Not Found"); }
-  });
-  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-  return {
-    url: `http://127.0.0.1:${server.address().port}${basePath}`,
-    close: () => new Promise((resolve) => server.close(resolve)),
-  };
-}
-
 async function waitForEvaluate(page, expression, label, { timeout = 40_000, arg } = {}) {
   const deadline = Date.now() + timeout;
   let last;
@@ -1396,50 +1336,11 @@ const POINTS = {
 };
 
 test("the canonical synthetic Content projects a paper-doll actor in the real PWA Service Worker", { timeout: 300_000 }, async (t) => {
-  const skipReason = await actorE2eSkipReason();
-  if (skipReason !== null) {
-    t.skip(skipReason);
-    return;
-  }
-
-  const work = await mkdtemp(path.join(tmpdir(), "adventure-avatar-e2e-"));
-  const fixtureBundlePath = path.join(work, "avatar-fixture-bundle.json");
-  const stagingDir = path.join(work, "staging", "adventure-island");
-  let browser = null;
-  let server = null;
-  t.after(async () => {
-    await browser?.close().catch(() => {});
-    await server?.close().catch(() => {});
-    await rm(work, { recursive: true, force: true }).catch(() => {});
-  });
-
-  // 1. The isolated fixture payload: the deterministic synthetic Content and
-  //    presentation, plus a test-only subsystem that projects the plan the
-  //    generator proved consistent.
-  const { payload: fixturePayload } = await composeAvatarFixturePayload();
-  await writeFile(fixtureBundlePath, `${JSON.stringify(fixturePayload)}\n`, "utf8");
-
-  // 2. The REAL pinned generic PWA builder with the pinned product identity.
-  const build = spawnSync(process.execPath, [
-    GENERIC_BUILDER,
-    "--bundle", fixtureBundlePath,
-    "--app-id", "adventure-island",
-    "--base-path", "/pwa/v2/world-travel/",
-    "--output-dir", stagingDir,
-  ], { cwd: path.dirname(GENERIC_BUILDER), encoding: "utf8" });
-  assert.equal(build.status, 0, `the generic PWA builder must succeed: ${build.stderr}\n${build.stdout}`);
-  for (const artifact of ["index.html", "window.js", "session-worker.js", "worker-runner.js", "service-worker.js", "installation-bundle.json", "generation.json"]) {
-    await access(path.join(stagingDir, artifact));
-  }
-
-  // 3. Serve exactly like the CI staging loopback and drive real Chromium.
-  server = await serveStaging(stagingDir, "/pwa/v2/world-travel/");
-  try {
-    browser = await chromium.launch({ headless: true });
-  } catch (cause) {
-    t.skip(`Chromium could not be launched in this environment: ${cause.message.split("\n")[0]}`);
-    return;
-  }
+  // The synthetic projection runs through the same sealed V3 fixture server as Mob.
+  const { payload } = await composeAvatarFixturePayload();
+  const server = await servePwaFixture(t, payload);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
   const context = await browser.newContext({ serviceWorkers: "allow" });
   const page = await context.newPage();
   const diagnostics = [];
@@ -1464,11 +1365,8 @@ test("the canonical synthetic Content projects a paper-doll actor in the real PW
   }));
   const evidence = await page.evaluate(async () => {
     const generation = await (await fetch("./generation.json", { cache: "no-store" })).json();
-    const bundle = await (await fetch("./installation-bundle.json", { cache: "no-store" })).json();
     return {
       generation,
-      executableModules: bundle.executables.map(({ logicalModule }) => logicalModule),
-      contentCount: bundle.content.length,
       controlled: navigator.serviceWorker.controller !== null,
       controllerScript: navigator.serviceWorker.controller?.scriptURL ?? null,
       cmsActorRegistered: typeof customElements.get("cms-actor"),
@@ -1477,9 +1375,11 @@ test("the canonical synthetic Content projects a paper-doll actor in the real PW
   assert.equal(productState.state, "ready", `the avatar fixture must start, not fail: ${JSON.stringify({ productState, diagnostics })}`);
   assert.equal(productState.presentation, "ready", `the presentation bootstrap must succeed: ${JSON.stringify({ productState, diagnostics })}`);
   assert.equal(evidence.generation.appId, "adventure-island");
-  assert.equal(evidence.generation.basePath, "/pwa/v2/world-travel/");
-  assert.deepEqual(evidence.executableModules, [FIXTURE_LOGICAL_MODULE]);
-  assert.equal(evidence.contentCount, FIXTURE_CONTENT_COUNT);
+  assert.equal(evidence.generation.basePath, travelScope);
+  const bundle = await readServedInstallation(server.url);
+  assert.equal(bundle.bundleId, server.bundleId);
+  assert.deepEqual(bundle.executables.map(entry => entry.logicalModule), [FIXTURE_LOGICAL_MODULE]);
+  assert.equal(bundle.content.length, FIXTURE_CONTENT_COUNT);
   assert.equal(evidence.controlled, true, "the Service Worker must control the fixture page");
   assert.equal(evidence.controllerScript, new URL(travelScope + "service-worker.js", page.url()).href);
   assert.equal(evidence.cmsActorRegistered, "function", "the canonical cms-actor IIFE must be bootstrapped from the Service Worker Content route");

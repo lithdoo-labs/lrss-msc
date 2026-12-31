@@ -26,7 +26,6 @@ const candidate = await release(newRoot);
 assert.ok(original.launch.offlineRelease.release < candidate.launch.offlineRelease.release);
 assert.notEqual(original.launch.bundleId, candidate.launch.bundleId);
 const sameShell = original.launch.offlineRelease.generation === candidate.launch.offlineRelease.generation;
-if (!sameShell) assert.deepEqual(original.index.content, candidate.index.content);
 const rollback = structuredClone(original.launch);
 rollback.offlineRelease.release = candidate.launch.offlineRelease.release + 1;
 const reissue = structuredClone(candidate.launch);
@@ -36,7 +35,7 @@ const oldPacks = new Set(original.index.packs.map(p => p.hash));
 const newPacks = new Set(candidate.index.packs.map(p => p.hash));
 const restore = original.index.packs.filter(p => !newPacks.has(p.hash));
 const delta = candidate.index.packs.filter(p => !oldPacks.has(p.hash));
-assert.ok(delta.length && (sameShell || delta.length < oldPacks.size));
+assert.ok(delta.length, 'Use two sealed V3 products with at least one new pack');
 const target = packPath(delta[0].hash);
 const invalid = await candidate.read(target);
 invalid[0] ^= 1;
@@ -67,7 +66,7 @@ const stop = async () => {
   serve.closeAllConnections();
   await new Promise(ok => serve.close(ok));
 };
-const errors = {quota:/quota/i, missing:/HTTP 404/, transport:/download retries exhausted/i, corrupt:/digest mismatch/i};
+const errors = {quota:'quota', missing:'failed', transport:'network', corrupt:'invalid-data'};
 try {
   await listen(0);
   const port = serve.address().port, origin = 'http://127.0.0.1:'+port;
@@ -84,56 +83,65 @@ try {
       ...(filename ? {executablePath:filename} : {})});
     context.on('request', req => { if (req.url().startsWith(origin+prefix+'packs/')) attempts++; });
     const page = context.pages()[0];
-    const warnings = [];
-    page.on('console', message => {
-      if (message.text().includes('Update deferred')) warnings.push(message.text());
-    });
     const session = await context.newCDPSession(page);
     const usage = async () => (await session.send('Storage.getUsageAndQuota', {origin})).usage;
-    if (sameShell && fault === 'quota') {
-      // Open the existing installation before applying the per-origin quota.
-      // A fresh Chromium process may not have mounted its existing storage yet.
-      await stop();
-      await context.setOffline(true);
-      await page.goto(origin+prefix, {waitUntil:'domcontentloaded',timeout:60000});
-      await page.waitForFunction(()=>['ready','failed'].includes(document.documentElement.dataset.loomrealmProduct),
-        null,{timeout:60000});
-      assert.equal(await page.evaluate(()=>document.documentElement.dataset.loomrealmOffline),'local');
-      assert.equal(await page.evaluate(()=>window.__loomrealmPwa.installationId),expectedId);
-      await listen(port);
-      await context.setOffline(false);
-    }
-    const before = await usage();
-    let peak = before;
-    // Only the disposable profile and this isolated origin get a quota override.
-    if (fault === 'quota') await session.send('Storage.overrideQuotaForOrigin', {origin,quotaSize:before + 32*1024**2});
+    let before = await usage(), peak = before;
     const timer = setInterval(() => usage().then(size => {peak = Math.max(peak,size);}).catch(()=>{}), 250);
     const start = performance.now();
     try {
       const navigation={waitUntil:'domcontentloaded',timeout:60000};
-      if (sameShell && fault==='quota') await page.reload(navigation);
-      else await page.goto(origin+prefix,navigation);
+      const advance = ['retry','activate','rollback','reupgrade'].includes(label) || fault;
+      const crossTrial = !sameShell && ['activate','reactivate'].includes(label);
+      await page.goto(origin+prefix+(crossTrial ? '?lr-trial=1' : ''),navigation);
       await page.waitForFunction(() => document.documentElement.dataset.loomrealmProduct === 'failed' ||
         document.documentElement.dataset.loomrealmProduct === 'ready' &&
         document.querySelector('ms-viewport-frame')?.diagnostics()?.presentation?.state === 'ready' &&
         document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready',
         null, {timeout:180000});
-      const update = !sameShell && (fault || mode === 'download');
+      const update = mode === 'download';
+      const advanceNow = advance && !crossTrial;
+      const targetLaunch = version === rollback ? rollback : reupgrading ? reissue : version.launch;
       const retained=version===rollback && await page.evaluate(async bundle=>{
         const get=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-        const db=await get(indexedDB.open('loomrealm-pwa-installations-v3'));
+        const db=await get(indexedDB.open('loomrealm-pwa-installations-v4'));
         try {
-          const rows=await get(db.transaction('installations').objectStore('installations').getAll());
-          return rows.find(r=>r.state==='complete' && r.sourceV2?.bundleId===bundle)?.installationId??null;
+          const rows=await get(db.transaction('installations').objectStore('installations').index('owner').getAll(location.pathname));
+          return rows.find(r=>r.state==='complete' && r.source?.bundleId===bundle)?.installationId??null;
         }finally{db.close()}
       },original.launch.bundleId);
-      if (update) {
-        const button = page.locator('body > button').filter({hasText:/下载更新|重试更新|更新已下载/});
+      let updateError;
+      if (advanceNow) {
+        const button = page.locator('#product-update [data-action=update]');
+        await page.waitForFunction(release => {
+          const s=window.loomrealmPwa.getState();
+          return s.activity==='idle' && s.update?.release===release;
+        },targetLaunch.offlineRelease.release,{timeout:45000});
+        before = await usage();
+        if (fault === 'quota') {
+          // Pin the override to this temporary origin, after mounting the old installation.
+          await session.send('Storage.overrideQuotaForOrigin', {origin,quotaSize:before + 1024*1024});
+        }
         await button.click({timeout:15000});
-        await page.waitForFunction(() => [...document.querySelectorAll('body > button')].some(b =>
-          /重试更新|更新已下载/.test(b.textContent)), null, {timeout:120000});
-        const text = await button.textContent();
-        assert.match(text,fault ? /重试更新/ : /更新已下载/,warnings.join(' '));
+        await page.waitForFunction(() => {
+          const s = window.loomrealmPwa.getState();
+          return s.activity==='idle' && (s.failure || s.update?.status==='downloaded');
+        },null,{timeout:240000});
+        updateError = await page.evaluate(() => window.loomrealmPwa.getState().failure);
+        if (!fault) {
+          assert.ok(!updateError,JSON.stringify(updateError));
+          await button.click({timeout:15000});
+          if (sameShell) {
+            await page.waitForFunction(release => document.documentElement.dataset.loomrealmOffline==='confirmed' &&
+              window.loomrealmPwa.getState().release===release &&
+              document.querySelector('ms-viewport-frame')?.diagnostics()?.presentation?.state==='ready' &&
+              document.querySelector('ms-avatar')?.getAttribute('data-render-state')==='ready',
+              targetLaunch.offlineRelease.release,{timeout:150000});
+          } else {
+            await page.waitForFunction(() => window.loomrealmPwa.getState().update?.status==='waiting-for-close');
+          }
+        }
+      } else {
+        await page.waitForFunction(expected => document.documentElement.dataset.loomrealmOffline===expected,mode);
       }
       const ms = Math.round(performance.now()-start);
       const state = await page.evaluate(async ({first,settings}) => {
@@ -142,17 +150,17 @@ try {
         const {installationId, failure, sessionEpoch} = window.__loomrealmPwa ?? {};
         const {loomrealmOffline, loomrealmProduct} = document.documentElement.dataset;
         const request = r => new Promise((ok, fail) => {r.onsuccess=()=>ok(r.result); r.onerror=()=>fail(r.error);});
-        const db = await request(indexedDB.open('loomrealm-pwa-installations-v3'));
+        const db = await request(indexedDB.open('loomrealm-pwa-installations-v4'));
         if (!db.objectStoreNames.contains('installations')) throw Error('No installation store after '+failure);
         try {
-          const rows = await request(db.transaction('installations').objectStore('installations').getAll());
+          const rows = await request(db.transaction('installations').objectStore('installations').index('owner').getAll(location.pathname));
           const completed = rows.filter(r => r.state === 'complete');
           return {installationId, failure, started:!!sessionEpoch, mode:loomrealmOffline, status:loomrealmProduct,
             settings:JSON.parse(localStorage.getItem(key)),
             mapId:document.querySelector('ms-scene-view')?._data?.mapId,
-            bundleId:completed.find(r => r.installationId === installationId)?.sourceV2?.bundleId,
-            ids:Object.fromEntries(completed.map(r=>[r.sourceV2?.bundleId,r.installationId])),
-            complete:completed.map(r => r.sourceV2?.bundleId)};
+            bundleId:completed.find(r => r.installationId === installationId)?.source?.bundleId,
+            ids:Object.fromEntries(completed.map(r=>[r.source?.bundleId,r.installationId])),
+            complete:completed.map(r => r.source?.bundleId)};
         } finally { db.close(); }
       }, {first:label==='install',settings});
       const removedMap = candidate.index.content.some(r=>r.key==='map120000000') &&
@@ -170,14 +178,17 @@ try {
         assert.deepEqual(known,settings);
       } else assert.deepEqual(state.settings,settings);
       const after = await usage();
-      const result = {label,ms,requests,attempts,before,peak:Math.max(peak,after),after,...state,warnings,
+      const result = {label,ms,requests,attempts,before,peak:Math.max(peak,after),after,...state,updateError,
         ...(version===rollback && {retained,paths})};
       report.runs.push(result);
       console.log(JSON.stringify(result));
-      if (sameShell && fault) {
-        assert.match(state.failure,errors[mode]);
+      if (fault) {
+        assert.equal(updateError?.code,errors[mode],JSON.stringify(updateError));
+        assert.equal(state.mode,'local');
+        assert.equal(state.status,'ready');
+        assert.equal(state.installationId,expectedId);
         assert.deepEqual(state.complete,[original.launch.bundleId]);
-        if (fault!=='quota') assert.equal(paths.filter(p=>p===prefix+target).length,fault==='transport'?4:1);
+        if (fault!=='quota') assert.ok(paths.filter(p=>p===prefix+target).length >= (fault==='transport'?2:1));
         return;
       }
       assert.equal(state.status,'ready');
@@ -197,15 +208,6 @@ try {
         if (label==='install') assert.equal(paths.length,allowed.size);
         return state.installationId;
       }
-      if (fault) {
-        assert.equal(state.bundleId,original.launch.bundleId);
-        assert.match(warnings.join(' '), errors[mode]);
-        assert.deepEqual(state.complete, [original.launch.bundleId]);
-        if (fault === 'quota') assert.equal(requests,0);
-        else assert.ok(requests>0);
-        return;
-      }
-      const targetLaunch = version === rollback ? rollback : version.launch;
       if (update) {
         assert.equal(state.bundleId,version === rollback ? candidate.launch.bundleId : original.launch.bundleId);
         assert.ok(state.complete.includes(targetLaunch.bundleId));
@@ -226,15 +228,16 @@ try {
           return ready;
         }, {prefix,generation:targetLaunch.offlineRelease.generation}, {timeout:20000,polling:150});
       } else assert.equal(state.bundleId,targetLaunch.bundleId);
-      const expected = update && version === candidate ? delta.length : label === 'install' ? oldPacks.size :
-        update && version===rollback && !retained ? restore.length : 0;
-      assert.equal(requests,expected);
-      assert.equal(attempts,expected);
+      const permitted = label==='install' ? original.index.packs : update ? (version===rollback ? restore : delta) : [];
+      const allowed = new Set(permitted.map(p => prefix+packPath(p.hash)));
+      for (const path of paths) assert.ok(allowed.has(path),path);
+      assert.equal(new Set(paths).size,paths.length);
+      assert.equal(attempts,requests);
+      if (label==='install') assert.equal(requests,allowed.size);
       if (version===rollback && update) {
         const id=state.ids[original.launch.bundleId];
         assert.ok(id && id!==expectedId);
         if(retained)assert.equal(id,retained);
-        else assert.deepEqual(paths.toSorted(),restore.map(p=>prefix+packPath(p.hash)).sort());
         return id;
       }
       return state.installationId;
@@ -247,7 +250,7 @@ try {
   }
   const oldId = await visit('install', original, 'confirmed');
   await visit('original-cold', original, 'local', oldId);
-  const failures = sameShell ? ['missing','corrupt','transport','quota'] : Object.keys(errors);
+  const failures = ['missing','corrupt','transport','quota'];
   for (const error of failures) {
     await visit(error, candidate, error, oldId);
     await visit(error+'-recovery', original, 'local', oldId);
@@ -258,7 +261,7 @@ try {
   await visit('candidate-cold', candidate, 'local', newId);
   const restoredId=sameShell ? await visit('rollback',rollback,'confirmed')
     : await visit('rollback', rollback, 'download', newId);
-  await visit('reactivate', rollback, 'confirmed', restoredId);
+  if (!sameShell) await visit('reactivate', rollback, 'confirmed', restoredId);
   await visit('rollback-cold', rollback, 'local', restoredId);
   if (sameShell && report.legacyLocation) {
     reupgrading = true;

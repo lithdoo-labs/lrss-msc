@@ -1,4 +1,4 @@
-import {createGameServer} from '../scripts/test-hub/serve.mjs';
+import {createGameServer, prefix as travelScope} from '../scripts/test-hub/serve.mjs';
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 import {resolve} from 'node:path';
 import assert from "node:assert/strict";
@@ -13,9 +13,9 @@ test("canonical PWA: prepared resources survive V/E/Q, retain facing, paint smal
     const server = createGameServer(resolve(sourceRoot, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island'));
     await new Promise(done => server.listen(0, '127.0.0.1', done));
     t.after(() => { server.closeAllConnections(); server.close(); });
-    url = 'http://127.0.0.1:' + server.address().port + '/pwa/v2/world-travel/';
+    url = 'http://127.0.0.1:' + server.address().port + travelScope;
   }
-  assert.ok(url.endsWith("/pwa/v2/world-travel/"));
+  assert.ok(url.endsWith(travelScope));
   const browser = await chromium.launch({ headless: true });
   try {
     const context = await browser.newContext({ serviceWorkers: "allow", viewport: { width: 900, height: 650 } });

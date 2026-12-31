@@ -7,8 +7,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { assertInstallShell } from "./install-shell.mjs";
-import { readInstalledBundle, verifyOfflineRelease } from "../../../../tools/pwa/offline-release.mjs";
+import { assertInstallShell, INSTALL_BASE_PATH } from "./install-shell.mjs";
+import { loadRelease } from "../../../../tools/pwa/offline-release.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -33,16 +33,13 @@ export async function verifyStaging({
 } = {}) {
   const game = resolve(gameRoot);
   const dir = stagingDir ?? join(game, "dist", "staging", "adventure-island");
-  const [bundle, generation, serviceWorker] = await Promise.all([
-    readInstalledBundle(dir),
-    readFile(join(dir, "generation.json"), "utf8").then(JSON.parse),
-    readFile(join(dir, "service-worker.js"), "utf8"),
-  ]);
-  assert.equal(generation.version, 1);
-  assert.equal(generation.appId, "adventure-island");
-  assert.equal(generation.basePath, "/pwa/v2/world-travel/");
+  const {bundle, offline} = await loadRelease({
+    read: name => readFile(join(dir, name)), basePath: INSTALL_BASE_PATH,
+    appId: "adventure-island", materialize: true,
+  });
+  const serviceWorker = await readFile(join(dir, "service-worker.js"), "utf8");
   assert.equal(bundle.formatVersion, 1);
-  assert.match(bundle.bundleId ?? "", /^loomrealm-pwa-v2-[0-9a-f]{64}$/);
+  assert.match(bundle.bundleId ?? "", /^loomrealm-pwa-v3-[0-9a-f]{64}$/);
   // The generic builder fixture predates the settings subsystem. Release checks
   // always require the full product, even if all three manifests omit settings.
   const keys = ["adventure-map", "base"];
@@ -66,8 +63,6 @@ export async function verifyStaging({
     assert.ok((await readFile(join(dir, name))).length > 0, name);
   }
   await assertInstallShell(dir, bundle);
-  const offline = await verifyOfflineRelease({read: name => readFile(join(dir, name)),
-    basePath: generation.basePath, appId: generation.appId, bundle});
 
   const gameSha = git(game, ["rev-parse", "HEAD"]);
   const frameworkSha = git(game, ["rev-parse", expectedSha ? "HEAD:frameworks/loom-realm" : ":frameworks/loom-realm"]);

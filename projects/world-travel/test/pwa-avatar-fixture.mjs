@@ -85,7 +85,7 @@ const MISSING_FACE_KEY = "Look/" + LOOK_IDS.face + "/default/0/ghost";
 function statusRoot(phase, cycle) {
   return {
     key: STATUS_KEY,
-    tag: "lr-demo-panel",
+    tag: "avatar-fixture-status",
     attrs: {
       id: STATUS_KEY,
       "data-phase": phase,
@@ -261,10 +261,8 @@ export default function defineAvatarFixtureSubsystem(scope) {
 /**
  * Compose the test-only fixture payload from the deterministic synthetic
  * generator. Only the Game Entry / launch manifest / executable set differ
- * from a minimal product payload; the presentation config declares exactly
- * the cms-actor classic script and the Content set is the generated synthetic
- * paper-doll closure plus that script — an isolated historical fixture that
- * no longer shares bytes with the canonical (FSDB-based) bundle.
+ * from a minimal product payload. The presentation includes the cms-actor
+ * script and the fixture-only status element used by the browser assertions.
  */
 export async function composeAvatarFixturePayload() {
   const synthetic = buildCanonicalSyntheticAvatarContent();
@@ -288,6 +286,11 @@ export async function composeAvatarFixturePayload() {
     body: scriptBytes.toString("base64"),
   });
 
+  // The production renderer intentionally ships without demonstration elements.
+  const statusKey = "fixture/avatar-status.js";
+  content.push({databasePath:"adventure", kind:"resource", namespace:PRESENTATION_SCRIPT_NAMESPACE,
+    key:statusKey, mime:"text/javascript; charset=utf-8", encoding:"base64",
+    body:Buffer.from('customElements.define("avatar-fixture-status",class extends HTMLElement {});').toString("base64")});
   const parts = contentEntriesToParts(content);
   const plan = deriveCanonicalAvatarPlan(parts);
   const source = avatarFixtureSubsystemSource({ plan, zmap: parts.zmap, looks: parts.looks });
@@ -308,7 +311,7 @@ export async function composeAvatarFixturePayload() {
       presentation: {
         formatVersion: 1,
         styles: [],
-        scripts: [{ databasePath: "adventure", namespace: "Presentation", key: PRESENTATION_SCRIPT_KEY }],
+        scripts: [PRESENTATION_SCRIPT_KEY, statusKey].map(key => ({ databasePath: "adventure", namespace: "Presentation", key })),
       },
       executables: Object.freeze([Object.freeze({
         logicalModule: FIXTURE_LOGICAL_MODULE,

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {loadRelease} from '../../../../tools/pwa/offline-release.mjs';
+import {productScope} from '../../../../tools/pwa/product-scope.mjs';
 import {decodeEntry} from '../test-hub/field-codec.mjs';
 import {victoriaMaps} from './scope.mjs';
 import {createMovementState,stepMovement} from '../../../../src/simulation/movement/movement-sim.mjs';
@@ -13,7 +14,7 @@ import {movementIntentFromHeld} from '../../../../src/simulation/movement/moveme
 const [dir,output]=process.argv.slice(2);
 assert.ok(dir && output,'Expected M11.6 STAGING OUTPUT.json');
 const {bundle,launch}=await loadRelease({read:path=>readFile(join(dir,path)),
-  basePath:'/pwa/v2/world-travel/',appId:'adventure-island',materialize:true});
+  basePath:productScope('world-travel'),appId:'adventure-island',materialize:true});
 const plans=new Map(bundle.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>[e.key,e]));
 const up=movementIntentFromHeld(['up']),down=movementIntentFromHeld(['down']);
 const fields=[],misses=[];

@@ -34,7 +34,7 @@
  * Content (issue #62): the canonical application registers exactly two
  * classic presentation scripts, in order — the pinned common-controls IIFE
  * (resource.Presentation/controls/device-input.browser.js, built inside the
- * fixed gitlink by `npm run build:game-common-controls-input --prefix
+ * fixed gitlink by `npm run build:packages --prefix
  * loom-realm`) and the cms-actor IIFE — plus the read-only single-character
  * Avatar closure from the existing content/[FSDB]adventure library and the
  * DERIVED record struct.AdventureAvatarPlan/bootstrap (the official
@@ -118,6 +118,8 @@ const INPUT_PATHS = Object.freeze({
 
 /** Logical Content key of the pinned common-controls classic IIFE. */
 export const CONTROLS_SCRIPT_KEY = "controls/device-input.browser.js";
+export const CONTROLS_SETTINGS_SCRIPT_KEY = "controls/controls-settings.browser.js";
+export const CONTROLS_SETTINGS_SCRIPT_PATH = "../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/controls-settings.browser.js";
 /** Physical artifact (built inside the fixed gitlink), relative to the game root. */
 export const CONTROLS_SCRIPT_PATH = "../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/device-input.browser.js";
 /** Logical Content key of the fullscreen viewport frame. */
@@ -150,8 +152,8 @@ export const ACTOR_SCRIPT_PATH = "../../src/presentation/components/cms-actor/br
  * The frozen Content-script whitelist: Content identity (kind\0namespace\0key)
  * → physical classic-script artifact. The canonical presentation registers
  * exactly the pinned IIFEs — Controls first (it defines the
- * `game-controls-input` element Base projects), ms-viewport second (it owns
- * the fullscreen screen adapter), ms-avatar third (it owns
+ * `game-controls-input` element Base projects), its optional settings panel, then ms-viewport (it owns
+ * the fullscreen screen adapter), then ms-avatar (it owns
  * the M4 tags), ms-field fourth, cms-actor fifth — never the ESM
  * sources (the builder rejects module syntax below) and never anything from
  * research/**, .raw/**, .work/**, glm-work/** or task/**. The Controls IIFE
@@ -161,6 +163,7 @@ export const ACTOR_SCRIPT_PATH = "../../src/presentation/components/cms-actor/br
 export const CONTENT_SCRIPT_SOURCE_BINDINGS = Object.freeze(
   Object.freeze({
     [`resource\0resource.Presentation\0${CONTROLS_SCRIPT_KEY}`]: CONTROLS_SCRIPT_PATH,
+    [`resource\0resource.Presentation\0${CONTROLS_SETTINGS_SCRIPT_KEY}`]: CONTROLS_SETTINGS_SCRIPT_PATH,
     [`resource\0resource.Presentation\0${VIEWPORT_SCRIPT_KEY}`]: VIEWPORT_SCRIPT_PATH,
     [`resource\0resource.Presentation\0${FIELD_SCRIPT_KEY}`]: FIELD_SCRIPT_PATH,
     [`resource\0resource.Presentation\0${AVATAR_SCRIPT_KEY}`]: AVATAR_SCRIPT_PATH,

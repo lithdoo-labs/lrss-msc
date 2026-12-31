@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {loadRelease} from '../../../../tools/pwa/offline-release.mjs';
+import {productScope} from '../../../../tools/pwa/product-scope.mjs';
 import {decodeEntry} from '../test-hub/field-codec.mjs';
 import {installedBatch,victoriaMaps} from './scope.mjs';
 import {prepareAdventureField} from '../../systems/adventure-map/map/prepare-field-content.mjs';
@@ -15,7 +16,7 @@ import {decideMobCombat} from '../../systems/adventure-map/combat/mob/mob-combat
 const [dir,out]=process.argv.slice(2);
 assert.ok(dir && out,'Expected STAGING OUTPUT.json');
 const {bundle,launch}=await loadRelease({read:name=>readFile(join(resolve(dir),name)),
-  basePath:'/pwa/v2/world-travel/',appId:'adventure-island',materialize:true});
+  basePath:productScope('world-travel'),appId:'adventure-island',materialize:true});
 const rows=new Map(bundle.content.map(e=>[e.namespace+'/'+e.key,e]));
 const read=(namespace,key)=>decodeEntry(rows.get(namespace+'/'+key));
 const content={record:async(_,ns,key)=>({value:read(ns,key)})};

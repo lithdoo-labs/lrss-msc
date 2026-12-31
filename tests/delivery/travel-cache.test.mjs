@@ -30,6 +30,7 @@ test('Travel input identity distinguishes Battle, MSC, framework and WZ changes'
     return cacheKeys(root);
   }
   const original = await change('projects/world-travel/content/map.json', 'one');
+  assert.match(original.payload, /^v3-/);
   assert.deepEqual(await change('projects/boss-battle/game.json', 'two'), original);
   assert.deepEqual(await change('tests/delivery/probe.mjs', 'three'), original);
   const msc = await change('src/presentation/map.mjs', 'four');
@@ -93,7 +94,7 @@ test('Travel reuse rejects stale pins, incomplete reports and tampered inputs', 
   await mkdir(join(dir, 'dist'));
   const sha = value => createHash('sha256').update(value).digest('hex');
   const product = {
-    deterministic: true, costs: {maps: 271},
+    deterministic: true, bundleId: 'loomrealm-pwa-v3-' + '1'.repeat(64), costs: {maps: 271},
     payloadPath: 'dist/adventure-island-installation-bundle.json', payloadSha256: sha('payload'),
     freeMarket: {path: 'dist/free-market-input.json', sha256: sha('hub')},
   };
@@ -104,6 +105,9 @@ test('Travel reuse rejects stale pins, incomplete reports and tampered inputs', 
   await writeFile(join(dir, product.freeMarket.path), 'hub');
   const check = () => checkTravelInput(dir, report, 'pin');
   await check();
+  product.bundleId = product.bundleId.replace('-v3-', '-v2-');
+  await assert.rejects(check(), /Expected a V3 source report/);
+  product.bundleId = product.bundleId.replace('-v2-', '-v3-');
   await assert.rejects(checkTravelInput(dir, report, 'different'));
   product.costs.maps = 270;
   await assert.rejects(check());
@@ -128,7 +132,8 @@ test('M11 cache checks the selected batch, shared inputs and payload blocks befo
     await writeFile(join(dir, path), name);
     return {path, sha256: createHash('sha256').update(name).digest('hex')};
   }
-  const product = {deterministic: true, costs: {maps: 505}, payloadPath, payloadSha256,
+  const product = {deterministic: true, bundleId: 'loomrealm-pwa-v3-' + '2'.repeat(64),
+    costs: {maps: 505}, payloadPath, payloadSha256,
     freeMarket: await declare('free-market-input'), bossSource: await declare('boss-source-input')};
   const report = {route: 'wz-source', m11: {batch: 6}, admission: {differences: [], outsideScope: []},
     steps: {product, repository: {frameworkSha: 'pin'}, 'source-view-from-wz': {identical: true}}};

@@ -1,21 +1,18 @@
-import {readInstallation} from '../../../tools/pwa/offline-release.mjs';
+import { readInstalledBundle } from "../../../tools/pwa/offline-release.mjs";
+import { servePwaFixture } from "./pwa-content-fixture.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile, mkdir } from "node:fs/promises";
-import http from "node:http";
 import { fileURLToPath } from "node:url";
-import { pwaBundleId } from "../../../frameworks/loom-realm/apps/pwa/scripts/pwa-bundle-id.mjs";
 import { validateFieldPlan, FIELD_PLAN_NAMESPACE } from "../systems/adventure-map/map/field-plan-model.mjs";
 import { fieldPlanContentKey } from "../systems/adventure-map/map/field-plan-keys.mjs";
 
 const { chromium } = createRequire(new URL("../../../frameworks/loom-realm/apps/pwa/package.json", import.meta.url))("playwright");
 // Explicit alternate staging for versioned acceptance runs; default remains unchanged.
 const staging = new URL(process.env.M84_PWA_STAGING ?? "../dist/staging/adventure-island/", import.meta.url);
-export const canonical = JSON.parse(process.env.M84_PWA_STAGING
-  ? await readFile(new URL("installation-bundle.json", staging))
-  : await readInstallation(fileURLToPath(staging)));
-const generation = JSON.parse(await readFile(new URL("generation.json", staging)));
-const basePath = "/pwa/v2/world-travel/";
+export const canonical = process.env.M84_PWA_STAGING
+  ? JSON.parse(await readFile(new URL("installation-bundle.json", staging)))
+  : await readInstalledBundle(fileURLToPath(staging));
 export const evidenceDir = new URL("../dist/m82-evidence/", import.meta.url);
 await mkdir(evidenceDir, { recursive: true });
 
@@ -60,24 +57,7 @@ export async function setup(t, { ids = ["222010000", "230040410"], cache = { max
   if (transformPayload) await transformPayload(payload);
   if (originalRoute && transformPayload) plans[0] = JSON.parse(Buffer.from(payload.content.find(
     e => e.namespace === FIELD_PLAN_NAMESPACE && e.key === "bootstrap").body, "base64"));
-  const bundleId = pwaBundleId(generation.generation, payload);
-  const overrides = new Map([
-    ["installation-bundle.json", JSON.stringify({ bundleId, ...payload }) + "\n"],
-    ["installation-launch.json", JSON.stringify({ bundleId, presentation: payload.presentation }) + "\n"],
-  ]);
-  const files = new Set(["index.html", "bootstrap.js", "generation.json", "window.js", "session-worker.js", "worker-runner.js", "service-worker.js",
-    "installation-bundle.json", "installation-launch.json", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"]);
-  const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, "http://127.0.0.1"), name = url.pathname.slice(basePath.length) || "index.html";
-    if (!url.pathname.startsWith(basePath) || !files.has(name)) { res.writeHead(404).end(); return; }
-    try {
-      const bytes = overrides.get(name) ?? await readFile(new URL(name, staging));
-      const mime = name.endsWith(".js") ? "text/javascript" : name.endsWith(".html") ? "text/html" : name.endsWith(".png") ? "image/png" : "application/json";
-      res.writeHead(200, { "Content-Type": mime, "Cache-Control": name === "installation-launch.json" ? "no-cache" : "no-store", "Service-Worker-Allowed": "/" }); res.end(bytes);
-    } catch { res.writeHead(404).end(); }
-  });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  t.after(() => new Promise((r) => { server.close(r); server.closeAllConnections(); }));
+  const { bundleId, url } = await servePwaFixture(t, payload);
   const browser = await chromium.launch({ headless }); t.after(() => browser.close());
   const page = await browser.newPage({ viewport, serviceWorkers: "allow" });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -108,7 +88,7 @@ export async function setup(t, { ids = ["222010000", "230040410"], cache = { max
   // Register navigation-persistent observers before first-install SW navigation.
   if (beforeNavigate) await beforeNavigate(page);
   const started = performance.now();
-  await page.goto(`http://127.0.0.1:${server.address().port}${basePath}`);
+  await page.goto(url);
   if (beforeReady) await beforeReady(page);
   try {
     await page.waitForFunction(() => window.mobDiag()?.preparation.state === "ready", null, { timeout: 60000 });

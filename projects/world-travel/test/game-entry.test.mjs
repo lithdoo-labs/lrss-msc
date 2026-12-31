@@ -254,7 +254,15 @@ test("the root Base binding forwards the factory and runs its producer/call/fina
   assert.equal(domains.length, 1, "exactly one Controls Producer RenderDomain");
   assert.deepEqual(domains[0].state, {
     zIndex: 0,
-    roots: [{ key: "game-controls-input", tag: "game-controls-input", attrs: { "initial-gamepad-press": "emit" }, data: {}, children: [] }],
+    roots: [{
+      key: "game-controls-input", tag: "game-controls-input",
+      attrs: {
+        "initial-gamepad-press": "emit",
+        "settings-select-hold-ms": "800",
+        "preferences-key": "loomrealm:game-controls:button-swaps:v1",
+      },
+      data: {}, children: [],
+    }],
   });
   assert.equal(domains[0].closed, true, "the producer closes with the child Frame");
   assert.deepEqual(used, [], "Base touches no scope capability besides createRenderDomain/frame.call");

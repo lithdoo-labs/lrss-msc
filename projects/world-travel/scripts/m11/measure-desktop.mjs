@@ -44,11 +44,12 @@ try {
         r.onerror = () => reject(r.error);
         r.onupgradeneeded = () => r.transaction.abort();
       });
-      const db = await request(indexedDB.open('loomrealm-pwa-installations-v3'));
+      const db = await request(indexedDB.open('loomrealm-pwa-installations-v4'));
       try {
         const id = window.__loomrealmPwa.installationId;
         const row = await request(db.transaction('installations').objectStore('installations').get(id));
-        return {id, bundleId: row.sourceV2.bundleId, state: row.state};
+        if (row.owner !== location.pathname) throw Error('Incorrect installation scope');
+        return {id, bundleId: row.source.bundleId, state: row.state};
       } finally { db.close(); }
     });
     if (mode === 'confirmed') result.installationId = installed.id;

@@ -1,29 +1,8 @@
+import {productShell} from "../../../tools/pwa/product-update.mjs";
 import {readInstalledBundle} from '../../../tools/pwa/offline-release.mjs';
-// Headless validation for the Stage 4B staging orchestration
-// (scripts/pwa/build-staging.mjs).
-//
-// Coverage:
-//   - the current pinned LoomRealm generic builder is used after the framework
-//     workspace and required browser artifacts are installed/built; missing
-//     prerequisites fail closed before any staging write or deletion;
-//   - against isolated git fixtures (real gitlink via --cacheinfo 160000) and
-//     a faithful stub of the upstream generic builder (including its
-//     recursive rm of the output directory): pinned CLI arguments
-//     (--app-id adventure-island --base-path /pwa/v2/world-travel/), fixed
-//     staging target, post-build verification of generation.json /
-//     V2 installation index, packs, runtime scripts and payload consistency;
-//   - negative paths: missing builder, missing built artifacts, Gitlink
-//     mismatch, submodule not checked out, symlinked staging directory
-//     (target itself or an ancestor) with the sentinel intact and the stub
-//     never invoked (no deletion possible), Git-tracked staging content,
-//     wrong appId / missing bundleId / missing runtime script in the
-//     builder output;
-//   - a REAL integration test that runs only when the pinned LoomRealm
-//     actually provides the generic builder — until the maintainer updates
-//     the Gitlink it reports an explicit skip, never a pass.
-//
-// The stub is a test double for deterministic unit tests only; nothing here
-// claims a real staging build or any Chromium/Service-Worker E2E.
+// Verify staging against temporary git fixtures. The fixture proxies the
+// pinned V3 builder, records its options and can damage individual artifacts
+// before product validation. A separate integration exercises the real pin.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -31,7 +10,7 @@ import { access, copyFile, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { probePwaLinks, snapshotTree } from "./pwa-content-fixture.mjs";
+import { copyPwaControls, probePwaLinks, snapshotTree } from "./pwa-content-fixture.mjs";
 import { verifyStaging } from "../scripts/pwa/verify-staging.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -135,15 +114,8 @@ async function makeStagingFixture() {
     fileURLToPath(new URL("../../src/presentation/components/cms-actor/browser/cms-actor.browser.js", repoRoot)),
     path.join(game, "components", "cms-actor", "browser", "cms-actor.browser.js"),
   );
-  const controlsSegments = "frameworks/loom-realm/game-libs/game-common-controls/dist/browser/device-input.browser.js".split("/");
-  await mkdir(path.dirname(path.join(game, ...controlsSegments)), { recursive: true });
-  await copyFile(
-    path.join(repoRootPath, "../..", ...controlsSegments),
-    path.join(game, ...controlsSegments),
-  );
-
-
   const framework = path.join(game, "frameworks/loom-realm");
+  await copyPwaControls(repoRootPath, game);
   await mkdir(path.join(framework, "apps", "pwa"), { recursive: true });
   await writeFile(path.join(framework, "apps", "pwa", "README.md"), "fixture framework\n", "utf8");
   runGit(framework, "init", "-q");
@@ -170,64 +142,43 @@ function fixturePayloadBuilder({ gameRoot, frameworkRoot, outputFile }) {
   });
 }
 
-// A faithful stub of the upstream generic builder: records its arguments,
-// recursively deletes the output directory (like the real builder), then
-// writes the documented artifact set. `stub-mode` selects verification
-// negatives. Test double only — never counts as a real staging build.
+// The fixture exercises the public builder so index paging and receipt
+// validation are identical to production even in the corruption cases.
 const STUB_BUILDER_SOURCE = `
-import { buildPacks } from "${new URL('../../../frameworks/loom-realm/apps/pwa/scripts/build-packs.mjs',import.meta.url).href}";
-import { pwaBundleId } from "${new URL('../../../frameworks/loom-realm/apps/pwa/scripts/pwa-bundle-id.mjs',import.meta.url).href}";
-import { buildReceipt } from "${new URL('../../../frameworks/loom-realm/apps/pwa/scripts/finalize-offline-release.mjs',import.meta.url).href}";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import {buildPwaBundle as build} from "${new URL('../../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs',import.meta.url).href}";
+import {readFile, rm, writeFile} from "node:fs/promises";
+import {dirname, join} from "node:path";
+import {fileURLToPath} from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const args = process.argv.slice(2);
-const parsed = {};
-for (let i = 0; i + 1 < args.length; i += 2) parsed[args[i]] = args[i + 1];
-await writeFile(join(here, "stub-args.json"), JSON.stringify(parsed, null, 2) + "\\n");
-
-const mode = await readFile(join(here, "stub-mode"), "utf8").catch(() => "ok");
-const payload = JSON.parse(await readFile(parsed["--bundle"], "utf8"));
-const out = parsed["--output-dir"];
-await rm(out, { recursive: true, force: true });
-await mkdir(out, { recursive: true });
-
-const generation = {
-  version: 1,
-  generation: "pwa-v1-" + "b".repeat(32),
-  appId: parsed["--app-id"],
-  basePath: parsed["--base-path"],
-};
-if (mode === "wrong-appid") generation.appId = "other-app";
-const {index, packBytes} = await buildPacks(out, payload);
-const bundle = {bundleId: pwaBundleId(generation.generation, index.sha256),index,packBytes,presentation:payload.presentation};
-if (mode === "no-bundleid") delete bundle.bundleId;
-await writeFile(join(out, "installation-launch.json"), JSON.stringify(bundle) + "\\n");
-await writeFile(join(out, "index.html"), "<!doctype html>\\n");
-await writeFile(join(out, "generation.json"), JSON.stringify(generation) + "\\n");
-for (const artifact of ["window.js", "session-worker.js", "worker-runner.js", "service-worker.js"]) {
-  if (mode === "missing-script" && artifact === "window.js") continue;
-  await writeFile(join(out, artifact), "// stub artifact\\n");
+export async function buildPwaBundle(options) {
+  const {payload, ...args} = options;
+  await writeFile(join(here, "stub-args.json"), JSON.stringify(args));
+  const mode = await readFile(join(here, "stub-mode"), "utf8").catch(() => "ok");
+  const result = await build(options);
+  const change = async (name, modify) => {
+    const file = join(options.outputDir, name);
+    const value = JSON.parse(await readFile(file));
+    modify(value);
+    await writeFile(file, JSON.stringify(value) + "\\n");
+  };
+  if (mode === "wrong-appid") await change("generation.json", value => value.appId = "other-app");
+  if (mode === "no-bundleid") await change("installation-launch.json", value => delete value.bundleId);
+  if (mode === "missing-script") await rm(join(options.outputDir, "window.js"));
+  return result;
 }
-const product = {appId:generation.appId, basePath:generation.basePath, generation:generation.generation, bundleId:bundle.bundleId, outputDir:out};
-if (mode === 'ok') product.receipt = await buildReceipt(product);
-console.log(JSON.stringify(product));
 `.trimStart();
 
 async function installStubBuilder(framework) {
   const scripts = path.join(framework, "apps", "pwa", "scripts");
   await mkdir(scripts, { recursive: true });
-  await writeFile(path.join(scripts, "build-identity.mjs"), "export const GENERATION_PLACEHOLDER = 1;\n", "utf8");
-  await writeFile(path.join(scripts, "pwa-bundle-id.mjs"), "export function pwaBundleId() { return \"x\"; }\n", "utf8");
+  for (const file of ["build-bundle-core.mjs", "build-identity.mjs", "pwa-bundle-id.mjs"]) {
+    await writeFile(path.join(scripts, file), "// Fixture helper");
+  }
   await writeFile(path.join(scripts, "build-bundle.mjs"), STUB_BUILDER_SOURCE, "utf8");
-  const controls = path.join(framework, "game-libs", "game-common-controls", "dist", "browser");
-  await mkdir(controls, { recursive: true });
-  await writeFile(path.join(controls, "device-input.browser.js"), "// built browser artifact\n", "utf8");
   const esbuild = path.join(framework, "apps", "pwa", "node_modules", "esbuild");
   await mkdir(esbuild, { recursive: true });
-  await writeFile(path.join(esbuild, "package.json"), "{\"name\":\"esbuild\"}\n", "utf8");
+  await writeFile(path.join(esbuild, "package.json"), JSON.stringify({name: "esbuild"}));
 }
 
 const symlinkSupport = await probePwaLinks();
@@ -250,7 +201,7 @@ test("staging preflight matches the checked-out framework capability", async () 
   // On the historical Gitlink without the generic builder, fail closed.
   await assert.rejects(
     () => buildAdventureIslandPwaStaging(),
-    /does not contain the generic PWA builder.*93648192323bf5f57996b7b54cbae641d8a53fdb/s,
+    /does not contain the generic PWA builder/,
   );
   const run = runCli([]);
   assert.notEqual(run.status, 0, "the staging CLI must exit non-zero without the generic builder");
@@ -270,18 +221,17 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
     await installStubBuilder(fixture.framework);
     const summary = await buildAdventureIslandPwaStaging({ gameRoot: fixture.game, frameworkRoot: fixture.framework, runPayloadBuilder: fixturePayloadBuilder });
 
-    // The stub received exactly the pinned CLI arguments.
+    // The builder receives the pinned shell and an isolated output directory.
     const stubArgs = JSON.parse(await readText(path.join(fixture.framework, "apps", "pwa", "scripts", "stub-args.json")));
     const payloadPath = path.join(fixture.game, "dist", "adventure-island-installation-bundle.json");
     const stagingDir = path.join(fixture.game, "dist", "staging", STAGING_APP_ID);
+    assert.equal(path.dirname(stubArgs.outputDir), path.dirname(stagingDir));
+    assert.match(path.basename(stubArgs.outputDir), /^\.travel-build-/);
     assert.deepEqual(stubArgs, {
-      "--bundle": payloadPath,
-      "--app-id": STAGING_APP_ID,
-      "--base-path": STAGING_BASE_PATH,
-      "--output-dir": stagingDir,
+      appId: STAGING_APP_ID, basePath: STAGING_BASE_PATH, shell: productShell, outputDir: stubArgs.outputDir,
     });
     assert.equal(STAGING_APP_ID, "adventure-island");
-    assert.equal(STAGING_BASE_PATH, "/pwa/v2/world-travel/");
+    assert.equal(STAGING_BASE_PATH, "/pwa/v3/world-travel/");
 
     // The payload is the deterministic product input.
     const payload = JSON.parse(await readText(payloadPath));
@@ -291,7 +241,7 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
       payload.executables.map((entry) => entry.logicalModule),
       ["subsystems/base.mjs", "subsystems/adventure-map.mjs"],
     );
-    // The canonical Content whitelist travels through staging intact: the two
+    // The canonical Content whitelist travels through staging intact: the
     // classic presentation scripts, the read-only FSDB closure, and the
     // derived bootstrap AvatarPlan record — nothing else may be staged.
     const canonicalAdventure = await getCanonicalAdventure();
@@ -326,6 +276,8 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
         && entry.key === "cms-actor/cms-actor.browser.js"),
       "the staged bundle must retain the cms-actor classic IIFE for Avatar compatibility",
     );
+    assert.ok(payload.content.some(entry => entry.namespace === "resource.Presentation" &&
+      entry.key === "controls/controls-settings.browser.js"));
     const identity = entry => [entry.kind, entry.namespace, entry.key].join("\0");
     const expectedIdentities = [
       ...canonicalAdventure.entries.map(identity),
@@ -338,7 +290,7 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
     assert.equal(generation.appId, STAGING_APP_ID);
     assert.equal(generation.basePath, STAGING_BASE_PATH);
     const bundle = await readInstalledBundle(stagingDir);
-    assert.match(bundle.bundleId, /^loomrealm-pwa-v2-[0-9a-f]{64}$/u);
+    assert.match(bundle.bundleId, /^loomrealm-pwa-v3-[0-9a-f]{64}$/u);
     const { bundleId, ...payloadEcho } = bundle;
     assert.deepEqual(payloadEcho, payload);
     for (const artifact of ["index.html", "window.js", "session-worker.js", "worker-runner.js", "service-worker.js"]) {
@@ -352,7 +304,7 @@ test("staging orchestrates payload and generic builder with pinned arguments", a
     assert.equal(summary.frameworkSha, fixture.frameworkSha);
     assert.equal(summary.bundleId, bundle.bundleId);
 
-    // A second run succeeds over the stub-deleted staging directory.
+    // A second run switches atomically after successful verification.
     const second = await buildAdventureIslandPwaStaging({ gameRoot: fixture.game, frameworkRoot: fixture.framework, runPayloadBuilder: fixturePayloadBuilder });
     assert.equal(second.bundleId, bundle.bundleId);
   } finally {
@@ -401,7 +353,7 @@ test("staging refuses missing builder and missing framework build artifacts befo
   const noArtifact = await makeStagingFixture();
   try {
     await installStubBuilder(noArtifact.framework);
-    await rm(path.join(noArtifact.framework, "game-libs", "game-common-controls", "dist", "browser", "device-input.browser.js"));
+    await rm(path.join(noArtifact.framework, "game-libs", "game-common-controls", "dist", "browser", "controls-settings.browser.js"));
     await assert.rejects(
       () => buildAdventureIslandPwaStaging({ gameRoot: noArtifact.game, frameworkRoot: noArtifact.framework, runPayloadBuilder: fixturePayloadBuilder }),
       /required LoomRealm build artifact/,
@@ -503,7 +455,7 @@ test("staging verifies the builder's real output and fails on divergence", async
     await assert.rejects(build, /Unexpected offline fields|Invalid PWA launch/);
 
     await writeFile(path.join(scripts(), "stub-mode"), "missing-script", "utf8");
-    await assert.rejects(build, /missing window\.js/);
+    await assert.rejects(build, /window\.js/);
 
     // Recovery: with a faithful builder output the same fixture succeeds.
     await rm(path.join(scripts(), "stub-mode"), { force: true });

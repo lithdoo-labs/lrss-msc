@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { watchProductUpdates } from './product-update.mjs';
 
 export function observeStartupStatus({ id, name }) {
   const byId = (suffix) => document.getElementById(id + suffix);
@@ -23,7 +24,7 @@ export function observeStartupStatus({ id, name }) {
   let finished = false,
     lastChange = start,
     stage = -1,
-    resources,
+    unsubscribe,
     sceneTimer;
   function show(index, heading, message, value = null) {
     if (finished || index < stage) return;
@@ -50,7 +51,7 @@ export function observeStartupStatus({ id, name }) {
     finished = true;
     clearInterval(clock);
     clearTimeout(sceneTimer);
-    resources?.disconnect();
+    unsubscribe?.();
     observer.disconnect();
     window.removeEventListener('error', moduleError, true);
   };
@@ -65,17 +66,19 @@ export function observeStartupStatus({ id, name }) {
       '请检查网络和可用存储空间，然后重试。',
     );
     retry.hidden = false;
-    const failure = window.__loomrealmPwa?.failure;
-    // Framework recovery links are appended beneath this fullscreen panel.
-    const local = document.querySelector('body > a[href$="?lr-local=1"]');
-    if (local && local.href === new URL('./?lr-local=1', location.href).href) {
-      local.textContent = text('Use the verified version', '使用已验证版本');
-      local.style.cssText = 'display:block;margin-top:12px;color:var(--active)';
-      retry.after(local);
+    const api = window.loomrealmPwa;
+    const problem = api?.getState()?.failure;
+    const failure = problem?.message ?? window.__loomrealmPwa?.failure;
+    if (problem?.code === 'quota') {
+      detail.textContent = text('Free up space and retry.', '设备空间不足，请释放空间后重试。');
     }
-    if (failure?.includes('Close all windows') || failure?.includes('Reopen this product')) {
-      detail.textContent = text('Close all game windows and reopen online to finish updating.',
-        '请关闭此游戏的所有窗口，联网重开以完成更新。');
+    if (api && !runtime && !panel.querySelector('[data-use-local]')) {
+      const local = document.createElement('button');
+      local.type = 'button';
+      local.dataset.useLocal = '';
+      local.textContent = text('Use the verified version', '使用已验证版本');
+      local.addEventListener('click', () => api.useLocal());
+      retry.after(local);
     }
     const details = panel.querySelector('details');
     if (runtime) {
@@ -118,7 +121,7 @@ export function observeStartupStatus({ id, name }) {
     // Since beta.4, "starting" also spans the SW handshake, download and OPFS
     // installation. The presentation is created only after installation selection.
     if (product !== 'ready' && !(product === 'starting' && presentation === 'ready')) return;
-    resources?.disconnect();
+    unsubscribe?.();
     panel.dataset.state = 'starting';
     show(
       2,
@@ -159,7 +162,7 @@ export function observeStartupStatus({ id, name }) {
     attributeFilter: ['data-loomrealm-product', 'data-loomrealm-presentation', 'data-loomrealm-renderer'],
   });
   window.addEventListener('error', moduleError, true);
-  retry.addEventListener('click', () => window.location.reload());
+  retry.addEventListener('click', () => window.loomrealmPwa ? window.loomrealmPwa.retry() : window.location.reload());
   byId('-slow').textContent = text(
     'This step is taking longer than usual. Keep this page open.',
     '当前步骤耗时较长，请保持页面打开。',
@@ -173,26 +176,22 @@ export function observeStartupStatus({ id, name }) {
     ),
   );
   tick();
-  if (typeof PerformanceObserver === 'function') {
-    // Marks are cleared by the installer immediately. Subscribe before bootstrap.
-    resources = new PerformanceObserver(list => {
-      for (const entry of list.getEntries()) {
-        if (entry.name !== 'pwa-pack-ready') continue;
-        const {completed, total, downloaded, resumed, copied} = entry.detail ?? {};
-        if (!(total > 0 && completed > 0 && completed <= total)) continue;
-        const mib = bytes => (bytes / 1048576).toFixed(1);
-        show(1, completed === total ? text('Verifying installation', '正在确认安装') :
-          text('Installing resources', '正在安装资源'),
-          text('Verified ', '已校验 ') + completed + ' / ' + total +
-          text(' packs · Downloaded ', ' 个资源包 · 下载 ') + mib(downloaded) +
-          text(' MiB · Resumed ', ' MiB · 恢复 ') + mib(resumed) +
-          text(' MiB · Copied ', ' MiB · 复用 ') + mib(copied) + ' MiB',
-          Math.floor(100 * completed / total));
-      }
+  const subscribe = () => {
+    if (finished) return;
+    const mib = bytes => (bytes / 1048576).toFixed(1);
+    unsubscribe = window.loomrealmPwa.subscribe(({activity, progress}) => {
+      if (finished || activity !== 'installing' || !progress?.total) return;
+      const {completed, total, downloadedBytes, reusableBytes} = progress;
+      show(1, completed === total ? text('Verifying installation', '正在确认安装') :
+        text('Installing resources', '正在安装资源'),
+        text('Verified ', '已校验 ') + completed + ' / ' + total +
+        text(' packs · Downloaded ', ' 个资源包 · 下载 ') + mib(downloadedBytes) +
+        text(' MiB · Reused ', ' MiB · 复用 ') + mib(reusableBytes) + ' MiB',
+        Math.floor(100 * completed / total));
     });
-    try { resources.observe({type: 'mark'}); }
-    catch { resources.disconnect(); }
-  }
+  };
+  if (window.loomrealmPwa) subscribe();
+  else window.addEventListener('loomrealm-pwa-ready', subscribe, {once: true});
   update();
 }
 
@@ -249,5 +248,6 @@ export function startupStatusHtml(bundle, product = 'world-travel') {
 <details id="failure" hidden><summary>Error details</summary><p id="failure-detail"></p></details>
 <noscript>JavaScript is required to start ${name}.</noscript>
 </div></div></aside>
-<script>(${observeStartupStatus.toString()})(${JSON.stringify(plan)});</script>`;
+<script>(${observeStartupStatus.toString()})(${JSON.stringify(plan)});
+window.addEventListener('loomrealm-pwa-ready', ${watchProductUpdates.toString()}, {once:true});</script>`;
 }

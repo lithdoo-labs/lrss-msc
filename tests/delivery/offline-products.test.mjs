@@ -7,8 +7,8 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import test from 'node:test';
 import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
-import {readInstalledBundle, sealProduct} from '../../tools/pwa/offline-release.mjs';
-import {bundleJsonChunks} from '../../tools/pwa/payload-records.mjs';
+import {readInstalledBundle, readReleaseIndex, sealProduct} from '../../tools/pwa/offline-release.mjs';
+import {productShell} from '../../tools/pwa/product-update.mjs';
 import {createGameServer as worldServer} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 import {createGameServer as bossServer} from '../../projects/boss-battle/scripts/serve.mjs';
 import {writeInstallShell} from '../../projects/world-travel/scripts/pwa/install-shell.mjs';
@@ -16,16 +16,6 @@ import {writeShell} from '../../projects/boss-battle/scripts/shell.mjs';
 
 const {chromium} = createRequire(new URL('../../frameworks/loom-realm/package.json', import.meta.url))('playwright');
 const {products} = JSON.parse(await readFile('delivery/products.json'));
-
-// Observe verified V2 packs, including resumed and locally copied packs.
-function observeInstallationWrites() {
-  window.__deliveryWrites = 0;
-  new PerformanceObserver(list => {
-    for (const mark of list.getEntriesByName('pwa-pack-ready')) {
-      window.__deliveryWrites = mark.detail.completed;
-    }
-  }).observe({type:'mark'});
-}
 
 async function waitForGame(page, mode, label, start) {
   let writes = 0;
@@ -38,7 +28,8 @@ async function waitForGame(page, mode, label, start) {
           ds.loomrealmProduct === 'ready' && document.querySelector('ms-viewport-frame')?.diagnostics?.().presentation?.state === 'ready' &&
           document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready' &&
           document.querySelectorAll('ms-npc[data-render-state=ready]').length === 6) return 'settled';
-      return window.__deliveryWrites >= checkpoint && window.__deliveryWrites;
+      const completed = window.loomrealmPwa?.getState().progress?.completed;
+      return completed >= checkpoint && completed;
     }, {mode, checkpoint: writes + 16}, {timeout: 300000, polling: 250});
     const result = await handle.jsonValue();
     await handle.dispose();
@@ -57,13 +48,11 @@ async function variants(product, root) {
   const {offlineRelease: {release, appId, generation}, bundleId} = await read(initial, 'installation-launch.json');
   const serve = dir => (world ? worldServer : bossServer)(dir).listeners('request')[0];
   const {bundleId: original, ...payload} = await readInstalledBundle(initial);
-  const hashes = async dir => new Set((await read(dir, 'installation-index.json')).packs.map(pack => pack.hash));
+  const hashes = async dir => new Set((await readReleaseIndex(name => readFile(join(dir,name)))).packs.map(pack => pack.hash));
   assert.equal(original, bundleId);
-  const bundlePath = join(root, id + '.json');
-  await writeFile(bundlePath, bundleJsonChunks(payload));
   // Match production: every release is built into a fresh directory. Never reseal an already published sequence.
   async function publish(name, offset, updatedShell = false) {
-    const build = await buildPwaBundle({appId, basePath, bundlePath, outputDir: join(root, id + '-' + name)});
+    const build = await buildPwaBundle({appId, basePath, payload, shell:productShell, outputDir: join(root, id + '-' + name)});
     assert.equal(build.generation, generation);
     if (name === 'next') assert.notEqual(build.bundleId, original);
     else assert.equal(build.bundleId, original);
@@ -81,7 +70,6 @@ async function variants(product, root) {
   const entry = payload.executables[0];
   entry.source += '\n// Upgrade qualification\n';
   entry.contentVersion = 'sha256:' + createHash('sha256').update(entry.source).digest('hex');
-  await writeFile(bundlePath, bundleJsonChunks(payload));
   const next = await publish('next', 2);
   const originalPacks = await hashes(initial);
   const changed = [...await hashes(next)].filter(h => !originalPacks.has(h));
@@ -135,37 +123,55 @@ test('both installed games survive outages, interrupted upgrades and forward-num
     const page = await context.newPage();
     const url = origin + game.basePath;
     const label = {id: game.id, version, mode};
-    if (expectedDownloads && mode === 'confirmed') await page.addInitScript(observeInstallationWrites);
     attempts = downloads = 0;
     const start = Date.now();
     try {
-      const response = await page.goto(url, {waitUntil:'domcontentloaded', timeout:45000});
+      await page.goto(url, {waitUntil:'domcontentloaded', timeout:45000});
       try {
-        await waitForGame(page, mode, label, start);
+        const update = mode !== 'local' && (offset > 0 || mode === 'failed');
+        if (update) {
+          await waitForGame(page, 'local', label, start);
+          const current = await page.evaluate(() => window.__loomrealmPwa.installationId);
+          if (mode === 'failed' && !interrupt) {
+            // A rejected probe must not replace the confirmed version.
+            await page.waitForFunction(() => window.loomrealmPwa.getState().failure?.operation === 'checking');
+          } else {
+            const button = page.locator('#product-update [data-action=update]');
+            await page.waitForFunction(release => {
+              const state = window.loomrealmPwa.getState();
+              return state.activity === 'idle' && state.update?.release === release;
+            }, game.release + offset);
+            await button.click();
+            await page.waitForFunction(() => {
+              const state = window.loomrealmPwa.getState();
+              return state.activity === 'idle' && (state.failure || state.update?.status === 'downloaded');
+            }, null, {timeout:300000});
+            const failure = await page.evaluate(() => window.loomrealmPwa.getState().failure);
+            if (interrupt) assert.equal(failure?.code,'network');
+            else assert.ok(!failure, JSON.stringify(failure));
+            assert.equal(await page.evaluate(() => window.__loomrealmPwa.installationId), current);
+            if (!interrupt) await button.click();
+          }
+        }
+        await waitForGame(page, mode === 'failed' ? 'local' : mode, label, start);
       } catch (error) {
         const state = await page.evaluate(() => ({writes: window.__deliveryWrites, ...document.documentElement.dataset}))
           .catch(() => null);
         throw new Error('Offline product wait failed ' + JSON.stringify({...label, downloads, attempts, state}), {cause: error});
       }
-      const expected = interrupt ? 4 : expectedDownloads ? game.counts[version] : 0;
-      assert.equal(downloads, expected);
-      assert.equal(attempts, expected);
+      if (interrupt) assert.ok(downloads > 1, 'Expected a failed transfer and retry');
+      else assert.equal(downloads, expectedDownloads ? game.counts[version] : 0);
+      assert.equal(attempts, downloads);
       const state = await page.evaluate(() => ({id: window.__loomrealmPwa?.installationId,
         epoch: window.__loomrealmPwa?.sessionEpoch, status: document.documentElement.dataset.loomrealmProduct,
         mode: document.documentElement.dataset.loomrealmOffline, failure: window.__loomrealmPwa?.failure,
         map: document.querySelector('ms-scene-view')?._data?.mapId}));
       console.log(JSON.stringify({id:game.id, version, mode, downloads, ms:Date.now()-start, state}));
       if (mode === 'failed') {
-        assert.equal(state.status, 'failed');
-        assert.ok(!state.epoch);
-        if (interrupt) {
-          assert.match(state.failure, /PWA download retries exhausted/);
-          assert.ok(await page.locator('[data-map-startup] a[href$="?lr-local=1"]').isVisible());
-        } else {
-          assert.equal(response.status(), 503);
-          assert.equal(response.fromServiceWorker(), true);
-          assert.ok(await page.locator('a[href="?lr-local=1"]').isVisible());
-        }
+        assert.equal(state.status,'ready');
+        assert.equal(state.mode,'local');
+        assert.equal(state.id, interrupt ? game.original : game.updated);
+        assert.equal(state.map,'910000000');
         return;
       }
       assert.equal(state.status, 'ready', JSON.stringify(state));
@@ -190,7 +196,7 @@ test('both installed games survive outages, interrupted upgrades and forward-num
   await restart(false);
   for (const game of games) {
     game.original = await open(game, 'confirmed', 0, 1);
-    assert.equal(await open(game, 'confirmed', 0, 0), game.original);
+    assert.equal(await open(game, 'local', 0, 0), game.original);
   }
   assert.notEqual(games[0].original, games[1].original);
   await restart(true);

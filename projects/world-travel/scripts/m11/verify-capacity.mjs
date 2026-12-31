@@ -1,7 +1,7 @@
 /** Inspect one M11 build input, without publishing or generating oversized probes. */
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
-import {MAX_CONTENT_ENTRIES, MAX_INSTALLATION_BYTES, MAX_OBJECT_BYTES} from '../../../../frameworks/loom-realm/apps/pwa/src/installation-limits.mjs';
+import {CONTENT_WARNING, installationLimit, MAX_OBJECT_BYTES} from '../../../../tools/pwa/product-budget.mjs';
 import {validatePwaBundlePayload} from '../../../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
 import {readPayload} from '../../../../tools/pwa/payload-records.mjs';
 import {installedBundleDigest} from '../../../../tools/pwa/offline-release.mjs';
@@ -23,6 +23,6 @@ const largestObjectBytes = Math.max(
   ...payload.executables.map(e=>Buffer.byteLength(e.source)),
   ...payload.content.map(e=>Buffer.byteLength(e.body,'base64')));
 console.log(JSON.stringify({...scope, ...budget, logicalCount:logical.content.length,
-  remainingEntries:MAX_CONTENT_ENTRIES-budget.contentCount,
-  remainingBytes:MAX_INSTALLATION_BYTES-budget.conservativeInstallationBytes,
+  contentWarningThreshold:CONTENT_WARNING, overWarning:budget.contentCount>CONTENT_WARNING,
+  remainingBytes:installationLimit('adventure-island')-budget.conservativeInstallationBytes,
   largestObjectBytes, objectLimit:MAX_OBJECT_BYTES, canonical:installedBundleDigest(payload)}));

@@ -103,7 +103,7 @@ try{
   }
   // The historical game suite already includes all system tests and a subset of MSC tests.
   run('handoff-input',['tools/verification/prepare-delivery-handoff.mjs']);
-  const handoffPath=resolve(root,'.work/delivery-handoff/staging/installation-bundle.json');
+  const handoffPath=resolve(root,'.work/delivery-handoff/payload.json');
   const gameEnvironment={...process.env,M86_HANDOFF_BUNDLE:handoffPath};
   if(historical){
     run('game-handoff-recovery',['tools/verification/verify-original-runtime.mjs','--test-name-pattern=DR-07 isolated packaged','test/adventure-runtime.test.mjs'],{env:gameEnvironment});

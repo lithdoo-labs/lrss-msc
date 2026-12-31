@@ -3,10 +3,10 @@ import {resolve} from 'node:path';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {mkdir, writeFile} from 'node:fs/promises';
-import {createGameServer} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
+import {createGameServer, prefix} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 const server = createGameServer();
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const url = `http://127.0.0.1:${server.address().port}/pwa/v2/world-travel/`;
+const url = `http://127.0.0.1:${server.address().port}${prefix}`;
 // Both suites use the installed Playwright Chromium, including on hosts with Edge.
 const {chromium} = createRequire(new URL('../../frameworks/loom-realm/package.json', import.meta.url))('playwright');
 try {

@@ -364,7 +364,7 @@ npm run test:browser --workspace boss-battle
 npm run dev --workspace boss-battle
 ```
 
-打开 [Boss Battle](http://127.0.0.1:4175/pwa/v2/boss-battle/)。构建报告位于 `dist/build-report.json`，若工作盘空间紧张，可通过 `BB_BUILD_TEMP` 指定构建临时目录。浏览器截图与往返记录默认位于 `.work/browser/`，也可通过 `BB_BROWSER_OUTPUT` 指定其他输出目录。这些输出不入库。
+安装、离线更新与旧入口迁移见 [beta.10 交付说明](../../docs/architecture/loomrealm-beta10.md)。打开 [Boss Battle](http://127.0.0.1:4175/pwa/v3/boss-battle/)。构建报告位于 `dist/build-report.json`，若工作盘空间紧张，可通过 `BB_BUILD_TEMP` 指定构建临时目录。浏览器截图与往返记录默认位于 `.work/browser/`，也可通过 `BB_BROWSER_OUTPUT` 指定其他输出目录。这些输出不入库。
 
 - 单元测试核对初始角色、地形、NPC 时序、四组路线、重复访问的场景身份、落脚平台、按键条件和资源失败后的重试。
 - `npm run test:replays --workspace boss-battle` 从正式包复跑默认档[闹钟 30 场](research/bosses/papulatus/PRESET-RUNS.csv)和[双鱼 300 场](research/bosses/pianus/PRESET-PAIR.csv)，按职业、种子与攻击顺序核对，排除加载和机器耗时。用 `npm run test:replays --workspace boss-battle -- singles` 复核[单鱼 60 场](research/bosses/pianus/PRESET-SINGLES.csv)。单鱼默认读取 `build:pianus` 生成的独立包，设置 `$env:BB_PIANUS_PUBLIC='1'` 可直接验证正式包中的单鱼。原 STAGE3～5 记录保留作[历史对照](research/bosses/PREMERGE.md)。

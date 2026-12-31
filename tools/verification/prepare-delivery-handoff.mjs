@@ -1,4 +1,6 @@
-import {readInstalledBundle} from '../pwa/offline-release.mjs';
+import {inspectStage,readInstalledBundle} from '../pwa/offline-release.mjs';
+import {productShell} from '../pwa/product-update.mjs';
+import {productScope} from '../pwa/product-scope.mjs';
 /** Rebuild the historical DR-07 input from its recorded original Content and current worker. */
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -10,6 +12,9 @@ const original=JSON.parse(originalBytes),current=await readInstalledBundle('proj
 const {bundleId,...payload}=original;payload.executables=current.executables;
 for(const path of ['.work','.work/delivery-handoff','.work/delivery-handoff/staging'])if(fs.existsSync(path)&&fs.lstatSync(path).isSymbolicLink())throw Error('unsafe handoff artifact path');
 fs.mkdirSync('.work/delivery-handoff',{recursive:true});fs.writeFileSync('.work/delivery-handoff/payload.json',JSON.stringify(payload));
-await buildPwaBundle({bundlePath:'.work/delivery-handoff/payload.json',outputDir:'.work/delivery-handoff/staging',appId:'adventure-island',basePath:'/pwa/v2/world-travel/'});
+const outputDir='.work/delivery-handoff/staging';
+await buildPwaBundle({payload,outputDir,appId:'adventure-island',basePath:productScope('world-travel'),shell:productShell});
+// DR-07 reads the historical input file. Verify that the V3 packs contain those exact records.
+await inspectStage(outputDir,{payload});
 fs.writeFileSync('.work/delivery-handoff/input.json',JSON.stringify({originalSha256:sha(originalBytes),currentExecutables:current.executables.map(e=>({module:e.logicalModule,sha256:sha(e.source)})),scope:'Exact recorded M8.6 content and current executable bytes; no content rewriting or gameplay changes.'},null,2));
 console.log('Original M8.6 content packaged with current executables');

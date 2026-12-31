@@ -13,7 +13,7 @@
 //   - manifest/subsystem keys round-trip; the executable set is exactly the
 //     two SELF-CONTAINED esbuild bundles (base + adventure-map), unique,
 //     dependency-free, and content-hashed correctly;
-//   - the Content whitelist includes the eight classic presentation scripts,
+//   - the Content whitelist includes the nine classic presentation scripts,
 //     the read-only FSDB closure and derived plans. For all published entries,
 //     every identity, MIME and canonical base64 body is pinned, and the
 //     published FSDB bytes equal the repository library files;
@@ -38,13 +38,16 @@ import path from "node:path";
 import test, { after } from "node:test";
 import { build } from "esbuild";
 import { assertPublishableBundleContent } from "../scripts/pwa/build-staging.mjs";
-import { copyPwaContentInputs, probePwaLinks, snapshotTree } from "./pwa-content-fixture.mjs";
+import { copyPwaContentInputs, copyPwaControls, probePwaLinks, snapshotTree } from "./pwa-content-fixture.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
   ACTOR_SCRIPT_KEY,
   AVATAR_SCRIPT_KEY,
   CONTROLS_SCRIPT_KEY,
+  CONTROLS_SCRIPT_PATH,
+  CONTROLS_SETTINGS_SCRIPT_KEY,
+  CONTROLS_SETTINGS_SCRIPT_PATH,
   CONTENT_SCRIPT_SOURCE_BINDINGS,
   EXECUTABLE_SOURCE_BINDINGS,
   FIELD_SCRIPT_KEY,
@@ -99,6 +102,7 @@ const EXPECTED_PRESENTATION = Object.freeze({
   styles: Object.freeze([]),
   scripts: Object.freeze([
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: CONTROLS_SCRIPT_KEY }),
+    Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: CONTROLS_SETTINGS_SCRIPT_KEY }),
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: VIEWPORT_SCRIPT_KEY }),
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: AVATAR_SCRIPT_KEY }),
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: SKILL_VISUAL_SCRIPT_KEY }),
@@ -119,6 +123,7 @@ function getCanonicalAdventure() {
 const expectedContentIdentities = (canonicalAdventure) => [
   ...canonicalAdventure.entries.map(({ kind, namespace, key }) => `${kind}\0${namespace}\0${key}`),
   `resource\0resource.Presentation\0${CONTROLS_SCRIPT_KEY}`,
+  `resource\0resource.Presentation\0${CONTROLS_SETTINGS_SCRIPT_KEY}`,
   `resource\0resource.Presentation\0${VIEWPORT_SCRIPT_KEY}`,
   `resource\0resource.Presentation\0${FIELD_SCRIPT_KEY}`,
   `resource\0resource.Presentation\0${AVATAR_SCRIPT_KEY}`,
@@ -146,11 +151,6 @@ const EXECUTABLE_ABSOLUTE_SOURCES = Object.freeze({
   "subsystems/base.mjs": fileURLToPath(new URL("../systems/base/subsystem.mjs", import.meta.url)),
   "subsystems/adventure-map.mjs": fileURLToPath(new URL("../systems/adventure-map/subsystem.mjs", import.meta.url)),
 });
-
-/** Fixtures keep shared inputs inside the temporary root. */
-const FIXTURE_CONTROLS_SEGMENTS = Object.freeze(
-  CONTENT_SCRIPT_SOURCE_BINDINGS[`resource\0resource.Presentation\0${CONTROLS_SCRIPT_KEY}`].replace(/^\.\.\/\.\.\//u, "").split("/"),
-);
 
 // A fully isolated "project root" that mimics a fresh checkout of this
 // repository: the three canonical documents, the two subsystem sources, the
@@ -200,14 +200,7 @@ async function makeIsolatedGameRoot({ copyContent = false } = {}) {
     path.join(repoRootPath, "../../src/presentation/components", "cms-actor", "browser", "cms-actor.browser.js"),
     path.join(isolatedRoot, "components", "cms-actor", "browser", "cms-actor.browser.js"),
   );
-  const controlsSource = path.join(
-    repoRootPath, "../../frameworks/loom-realm", "game-libs", "game-common-controls", "dist", "browser", "device-input.browser.js",
-  );
-  await mkdir(path.dirname(path.join(isolatedRoot, ...FIXTURE_CONTROLS_SEGMENTS)), { recursive: true });
-  await copyFile(
-    controlsSource,
-    path.join(isolatedRoot, ...FIXTURE_CONTROLS_SEGMENTS),
-  );
+  await copyPwaControls(repoRootPath, isolatedRoot);
   // Only FSDB mutation cases need a private copy. Output tests use the same
   // canonical bytes with a fresh manifest, script set and output tree.
   if (copyContent) await copyPwaContentInputs(repoRootPath, isolatedRoot, (await getCanonicalAdventure()).sources);
@@ -450,19 +443,20 @@ test("the payload schema and provenance are exact", withPublishedText(async (tex
     );
 }));
 
-test("the Content whitelist is exact: the eight classic scripts plus the read-only FSDB closure and derived plans", withPublishedText(async (text) => {
+test("the Content whitelist is exact: the nine classic scripts plus the read-only FSDB closure and derived plans", withPublishedText(async (text) => {
     const canonicalAdventure = await getCanonicalAdventure();
     const payload = JSON.parse(text);
-    const fieldScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-field/browser/ms-field.browser.js", repoRoot)));
-    const viewportScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-viewport/browser/ms-viewport.browser.js", repoRoot)));
-    const avatarScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-avatar/browser/ms-avatar.browser.js", repoRoot)));
-    const mobScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-mob/browser/ms-mob.browser.js", repoRoot)));
-    const npcScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-npc/browser/ms-npc.browser.js", repoRoot)));
-    const skillScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/ms-skill-visual/browser/ms-skill-visual.browser.js", repoRoot)));
-    const actorScriptBytes = await readFile(fileURLToPath(new URL("../../src/presentation/components/cms-actor/browser/cms-actor.browser.js", repoRoot)));
-    const controlsScriptBytes = await readFile(fileURLToPath(
-      new URL("../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/device-input.browser.js", repoRoot),
-    ));
+    const scriptBytes = new Map([
+      [CONTROLS_SCRIPT_KEY, await readFile(new URL(CONTROLS_SCRIPT_PATH, repoRoot))],
+      [CONTROLS_SETTINGS_SCRIPT_KEY, await readFile(new URL(CONTROLS_SETTINGS_SCRIPT_PATH, repoRoot))],
+      [FIELD_SCRIPT_KEY, await readFile(new URL("../../src/presentation/components/ms-field/browser/ms-field.browser.js", repoRoot))],
+      [VIEWPORT_SCRIPT_KEY, await readFile(new URL("../../src/presentation/components/ms-viewport/browser/ms-viewport.browser.js", repoRoot))],
+      [AVATAR_SCRIPT_KEY, await readFile(new URL("../../src/presentation/components/ms-avatar/browser/ms-avatar.browser.js", repoRoot))],
+      [MOB_SCRIPT_KEY, await readFile(new URL("../../src/presentation/components/ms-mob/browser/ms-mob.browser.js", repoRoot))],
+      [NPC_SCRIPT_KEY, await readFile(new URL("../../src/presentation/components/ms-npc/browser/ms-npc.browser.js", repoRoot))],
+      [SKILL_VISUAL_SCRIPT_KEY, await readFile(new URL("../../src/presentation/components/ms-skill-visual/browser/ms-skill-visual.browser.js", repoRoot))],
+      [ACTOR_SCRIPT_KEY, await readFile(new URL("../../src/presentation/components/cms-actor/browser/cms-actor.browser.js", repoRoot))],
+    ]);
 
     for (const entry of payload.content) {
       assert.deepEqual(Object.keys(entry), ["databasePath", "kind", "namespace", "key", "mime", "encoding", "body"], "content entries must have exactly the payload schema keys");
@@ -471,23 +465,9 @@ test("the Content whitelist is exact: the eight classic scripts plus the read-on
       const bytes = Buffer.from(entry.body, "base64");
       assert.equal(bytes.toString("base64"), entry.body, "content bodies must be canonical base64");
       if (entry.kind === "resource" && entry.namespace === "resource.Presentation") {
-        assert.ok([CONTROLS_SCRIPT_KEY, VIEWPORT_SCRIPT_KEY, FIELD_SCRIPT_KEY, AVATAR_SCRIPT_KEY, SKILL_VISUAL_SCRIPT_KEY, MOB_SCRIPT_KEY, NPC_SCRIPT_KEY, ACTOR_SCRIPT_KEY].includes(entry.key));
         assert.equal(entry.mime, "text/javascript; charset=utf-8");
-        const expected = entry.key === CONTROLS_SCRIPT_KEY
-          ? controlsScriptBytes
-          : entry.key === VIEWPORT_SCRIPT_KEY
-            ? viewportScriptBytes
-          : entry.key === FIELD_SCRIPT_KEY
-            ? fieldScriptBytes
-            : entry.key === AVATAR_SCRIPT_KEY
-              ? avatarScriptBytes
-              : entry.key === MOB_SCRIPT_KEY
-                ? mobScriptBytes
-              : entry.key === NPC_SCRIPT_KEY
-                ? npcScriptBytes
-              : entry.key === SKILL_VISUAL_SCRIPT_KEY
-                ? skillScriptBytes
-                : actorScriptBytes;
+        assert.ok(scriptBytes.has(entry.key), entry.key);
+        const expected = scriptBytes.get(entry.key);
         assert.ok(bytes.equals(expected), `the published script ${entry.key} must be the pinned artifact, byte for byte`);
         assert.doesNotMatch(bytes.toString("utf8"), /(^|\n)\s*(import|export)\s*[({"'\s]/u, "ES module sources must never be published as classic scripts");
       } else if (entry.kind === "resource") {
@@ -1140,12 +1120,7 @@ test("illegal CLI usage and failing inputs are rejected without writing output",
         path.join(repoRootPath, "../../src/presentation/components", "cms-actor", "browser", "cms-actor.browser.js"),
         path.join(fixture, "components", "cms-actor", "browser", "cms-actor.browser.js"),
       );
-      await mkdir(path.dirname(path.join(fixture, ...FIXTURE_CONTROLS_SEGMENTS)), { recursive: true });
-      await copyFile(
-        path.join(repoRootPath, "../..", ...FIXTURE_CONTROLS_SEGMENTS),
-        path.join(fixture, ...FIXTURE_CONTROLS_SEGMENTS),
-      );
-
+      await copyPwaControls(repoRootPath, fixture);
 
       await rejectFixture(
         { "game.json": JSON.stringify({ formatVersion: 1, initial: { subsystem: "base", input: null }, subsystems: [{ key: "base" }, { key: "adventure-map" }, { key: "ghost" }] }) },

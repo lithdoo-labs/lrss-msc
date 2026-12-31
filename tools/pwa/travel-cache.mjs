@@ -35,7 +35,7 @@ export function cacheKeys(cwd = root, m11 = 0) {
   }
   return {
     resources: scope + key(shared),
-    payload: scope + 'v2-' + key([...shared, 'projects/shared', 'projects/world-travel', 'frameworks/loom-realm', 'msc', 'src',
+    payload: scope + 'v3-' + key([...shared, 'projects/shared', 'projects/world-travel', 'frameworks/loom-realm', 'msc', 'src',
       'tools', 'package.json', 'package-lock.json', '.github/actions']),
   };
 }
@@ -54,6 +54,7 @@ export async function checkTravelInput(dir, report, pin, m11 = 0) {
   assert.deepEqual(report.admission.differences, []);
   assert.deepEqual(report.admission.outsideScope, []);
   assert.equal(product.deterministic, true);
+  assert.match(product.bundleId, /^loomrealm-pwa-v3-[a-f0-9]{64}$/, 'Expected a V3 source report');
   assert.equal(report.m11?.batch ?? 0, m11, 'Cached World Travel batch mismatch');
   assert.equal(product.costs.maps, fieldIds(m11).length);
   const output = m11 ? sourceOutput : 'dist';

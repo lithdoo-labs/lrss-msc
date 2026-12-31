@@ -30,7 +30,7 @@
     "test:release-soak": "node scripts/release/run-release-soak.mjs",
     "release:soak": "node scripts/release/run-release-soak.mjs",
     "test:entry": "node --test test/game-entry.test.mjs test/presentation.test.mjs test/twa-shell.test.mjs",
-    "build:framework": "npm run build:shared-state-stack --prefix ../../frameworks/loom-realm && npm run build --prefix ../../frameworks/loom-realm -w @loomrealm-game/common-controls",
+    "build:framework": "npm run build:packages --prefix ../../frameworks/loom-realm",
     "test:client:browser": "node scripts/test-hub/validate-pwa.mjs",
     "pwa:staging:classic": "node --max-old-space-size=4096 scripts/test-hub/build.mjs",
     "build": "npm run pwa:staging",
@@ -38,7 +38,7 @@
     "test:combat": "node ../../tools/verification/verify-original-runtime.mjs systems/adventure-map/test/map-combat-runtime.test.mjs"
   },
   "dependencies": {
-    "@loomrealm-game/common-controls": "0.1.0-beta.9",
+    "@loomrealm-game/common-controls": "0.1.0-beta.10",
     "@loomrealm/subsystem": "file:../../frameworks/loom-realm/packages/subsystem"
   },
   "devDependencies": {

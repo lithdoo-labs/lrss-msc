@@ -135,16 +135,16 @@ async function state(){
     ready:v?.presentation?.state==='ready'&&v.transition?.phase==='idle',
     phase:doc.loomrealmProduct,map:document.querySelector('ms-scene-view')?._data?.mapId,
     view:[innerWidth,innerHeight,devicePixelRatio],error:window.__loomrealmPwa?.failure,
-    progress:document.querySelector('#startup')?.innerText?.slice(-100),time:performance.timeOrigin,
+    progress:document.querySelector('[data-map-startup]')?.innerText?.slice(-100),time:performance.timeOrigin,
     settings:localStorage.getItem('adventure-island:world-travel:settings:v1')};
   if(!id||!status.ready)return status;
   const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onupgradeneeded=()=>r.transaction.abort()});
-  const db=await req(indexedDB.open('loomrealm-pwa-installations-v3'));
+  const db=await req(indexedDB.open('loomrealm-pwa-installations-v4'));
   try{
-    const rows=await req(db.transaction('installations').objectStore('installations').getAll());
+    const rows=await req(db.transaction('installations').objectStore('installations').index('owner').getAll(location.pathname));
     const record=rows.find(r=>r.installationId===id);
-    const ids=Object.fromEntries(rows.filter(r=>r.state==='complete').map(r=>[r.sourceV2?.bundleId,r.installationId]));
-    return {...status,bundle:record.sourceV2.bundleId,sha:record.sourceV2.indexDigest,installed:record.state,
+    const ids=Object.fromEntries(rows.filter(r=>r.state==='complete').map(r=>[r.source?.bundleId,r.installationId]));
+    return {...status,bundle:record.source.bundleId,sha:record.source.indexDigest,installed:record.state,
       ids,sw:navigator.serviceWorker.controller?.scriptURL,storage:await navigator.storage.estimate(),browser:navigator.userAgent};
   }finally{db.close()}
 }
@@ -162,7 +162,7 @@ async function boot(c,s,previous){
     const v=await sample(c).catch(()=>null);
     if(v?.error)throw Error(v.error);
     if(Date.now()-last>15000){last=Date.now();console.log(s.name,v?.progress,v?.mode,v?.phase,v?.visible)}
-    return v && v.time!==previous && v.ready && v.visible && v.map==='910000000' && v;
+    return v && v.time!==previous && ['confirmed','local'].includes(v.mode) && v.ready && v.visible && v.map==='910000000' && v;
   },300000,300);
   verify(v,s);return v;
 }

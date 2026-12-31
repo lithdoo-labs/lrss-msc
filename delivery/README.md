@@ -2,16 +2,18 @@
 
 发布配置以 `products.json` 为准。源码仓库是 `lithdoo-labs/lrss-msc`，站点仓库是 `lithdoo-labs/lithdoo-labs.github.io`，使用 GitHub 默认 HTTPS 域名。
 
-- World Travel：`https://lithdoo-labs.github.io/pwa/v2/world-travel/`
-- Boss Battle：`https://lithdoo-labs.github.io/pwa/v2/boss-battle/`
+- World Travel：`https://lithdoo-labs.github.io/pwa/v3/world-travel/`
+- Boss Battle：`https://lithdoo-labs.github.io/pwa/v3/boss-battle/`
 - Android：`https://lithdoo-labs.github.io/twa/world-travel.apk` 与 `/twa/boss-battle.apk`
 - TWA 关联：`https://lithdoo-labs.github.io/.well-known/assetlinks.json`
 
 ## 源构建与准入
 
-从 Loom Realm beta.8 起，两款产品使用独立的 V2 作用域。构建输入仍采用格式版本 1 的 JSON。封版后的启动描述绑定 `installation-index.json`，索引引用 `packs/<sha256>.bin`。发布前核验索引、每个 Pack 及其全部引用的边界、长度和内容摘要。构建输入、旧版分片和签名材料均不得进入站点。
+Loom Realm beta.10 的两款产品使用独立的 V3 作用域。构建输入仍采用格式版本 1 的 JSON。暂存检查可以读取未封版产物，Pages 仅接受封版的 V3 启动描述。`installation-index.json` 是根目录，内容、可执行模块、呈现配置和 Pack 列表分页保存在 `indexes/<sha256>.json`。离线外壳清单另由 `offlineRelease.shell` 引用同一目录下的分页文件。发布前逐页校验文件名、长度和摘要，并核验 `packs/<sha256>.bin` 及其引用范围和摘要。构建输入、旧分片、未引用的分页和签名材料不得进入站点。
 
-上线前先同步 `delivery/pages-site/publish.py` 到站点仓库，再同时切换两个产品和 APK。旧用户需联网从新入口首次安装。旧版 Service Worker 可能拦截旧入口，旧安装和断点不能用于 V2。保留两个产品的旧数据，空间不足时先释放设备上的其他空间。V2 断点恢复按已经通过校验的 Pack 计算，下载完后还要等待进图确认。
+World Travel 的逻辑安装量和物理 Pack 总量各限 768 MiB，Boss Battle 各限 512 MiB。两个产品分别限制单对象 64 MiB、可执行模块 1,024 个，内容条目超过 32,768 条仅告警。整站独立计量，含两款 APK、分页、迁移页、`release.json` 和部署标记，必须小于 1,000,000,000 字节。
+
+上线前先将 `delivery/pages-site/` 的发布器、测试及验收脚本同步到站点仓库，再同时切换两个产品和 APK。V2 安装和下载断点不能用于 V3。首次打开新版需要联网安装并等待进图确认。已确认的 V3 安装再次打开时走本地启动，联网检查更新后由用户决定是否下载和试运行。
 
 每个发布序号都从未封版的输入生成独立目录，包括回滚到旧内容的版本。创建 GitHub Release 前，CI 对最终压缩包执行 `python3 delivery/pages-site/publish.py --check-archive dist/pages-site.tgz "$GITHUB_SHA" "$PWA_RELEASE_SEQUENCE"`。此命令只检查归档内容、提交和序号，不联网也不写入站点。站点发布时还会独立核对源 CI 的成功状态和线上部署历史。
 
@@ -29,7 +31,7 @@
 
 日常检查保留组件一致性、交付契约、Battle 初始化、271 张地图及路线校验、Pages 组装和 APK 身份验证。三组浏览器任务并行读取同一份构建产物，分别验证九条路线与 Travel 连续运行、双产品共存与安装重试、断网冷启动与升级回滚。三组和 Android 构建都必须成功才能打包发布。PR 使用 debug 壳，跳过签名和发布。
 
-离线测试使用真实持久化浏览器配置。首次安装和完整升级每新增至少 1,024 次成功的文件写入就记录一次进度，并重新开始 300 秒等待。无新进度、仅更新外壳或渲染停滞仍会超时。整套离线测试上限为 25 分钟。
+离线测试使用真实持久化浏览器配置。首次安装和完整升级按公开状态的 `progress.completed` 记录进度，每增加至少 16 个单位重新开始 300 秒等待。无新进度、仅更新外壳或渲染停滞仍会超时。整套离线测试上限为 25 分钟。
 
 完整回归另含源码与历史夹具、逻辑宿主、呈现与运行时、技能、音频、原实现对照及重复预算审核。修改资源生成器或共享运行时后，可手动运行默认完整检查。
 
@@ -69,7 +71,7 @@ node --max-old-space-size=4096 --test tests/delivery/offline-products.test.mjs
 
 PR 执行无签名密钥的源码/浏览器回归与两个 Android debug 壳构建。受信集成分支和 main 额外使用现有签名身份构建两个 release APK。World Travel 保持原包名，Boss Battle 使用独立包名。versionCode 为 `1000000000 + github.run_number`。
 
-`tools/pages/assemble.mjs` 在 Android SDK 36 工具下检查实际 APK 签名、包名、版本及启动 URL，再按白名单装配完整站点。`release.json` 记录 source SHA、WZ 清单摘要、框架 SHA、两产品 bundleId、离线序号、启动文件摘要、APK 身份及每个发布文件的大小和 SHA-256。站点不得超过原定 1 GB 限制。
+`tools/pages/assemble.mjs` 在 Android SDK 36 工具下检查实际 APK 签名、包名、版本、启动 URL 和应用链接 `pathPrefix`，再按白名单装配完整站点。`release.json` 记录 source SHA、WZ 清单摘要、框架 SHA、两产品 bundleId、离线序号、启动文件摘要、APK 身份及每个发布文件的大小和 SHA-256。本地验证需将同轮正式签名包放入 `dist/twa/{world-travel,boss-battle}.apk`。常规构建执行 `node tools/pages/assemble.mjs`。若使用 M11 全量第 6 批构建及对应的准入报告，执行 `node tools/pages/assemble.mjs --m11 6`。组装会重建本地 `dist/pages/`。
 
 main 成功后生成 `pages-<完整 main SHA>` prerelease，包含 `pages-site.tgz` 与校验文件。站点仓库的发布器只接受 main 历史中具有成功发布 CI 的对应 SHA，验证整个产物后原子部署两应用。它使用本站点的 GitHub token，不持有源仓库写令牌或 APK 签名密钥。站点工作流每 15 分钟检查一次；手动立即发布：
 
@@ -81,7 +83,7 @@ main 成功后生成 `pages-<完整 main SHA>` prerelease，包含 `pages-site.t
 gh workflow run pages.yml --repo lithdoo-labs/lithdoo-labs.github.io
 ```
 
-部署后，`android.yml` 可对实际 HTTPS 站点执行 Google Play Android 模拟器验收。它从指定的受信源 CI 下载较早版本的签名 APK，验证两个包安装共存、真实 Chrome 启动以及保留安装身份的版本升级。不会禁用 Digital Asset Links 验证。
+部署后，`android.yml` 可对实际 HTTPS 站点执行 Google Play Android 模拟器验收。它从指定的受信源 CI 下载较早版本的签名 APK，验证两个包安装共存、真实 Chrome 启动及 Android 覆盖升级。V2 升级到 V3 时检查首次安装时间不变、新版首次确认后重开复用安装。V3 内升级还要求升级前后的网页安装 ID 相同。不会禁用 Digital Asset Links 验证。
 
 ```sh
 gh workflow run android.yml --repo lithdoo-labs/lithdoo-labs.github.io -f previous_run=<含较早 signed-apks 的成功 Android 构建 run ID>
@@ -93,7 +95,7 @@ gh workflow run android.yml --repo lithdoo-labs/lithdoo-labs.github.io -f previo
 
 ## 迁移与回滚
 
-新站点保留 `/pwa/adventure-island/` 跳转到 World Travel。相同源内，启动引导选择产品自己的 Service Worker，不注销其他注册或清空存储。两产品的安装与 GC 通过原点级 Web Lock 协调，首次安装前的清理等待正在进行的安装结束，已安装产品可以同时重开。
+`/pwa/adventure-island/` 跳转到 V3 World Travel。两条 `/pwa/v2/` 产品路径仅保留迁移说明、新版入口与 APK 下载链接。旧 Service Worker 仍可能直接返回已安装的旧版，遇到这种情况应从站点首页打开 V3 链接或升级 APK。引导程序只选择当前作用域的 Service Worker，保留其他注册与安装数据。
 
 旧 Docker/Caddy 服务没有随新 Pages 发布下线。迁移到不同域名后，浏览器安装数据不会自动跨域迁移。原 Android 包升级保留原签名和包名，但新 HTTPS 源需要首次下载资源。
 

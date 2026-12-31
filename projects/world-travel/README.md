@@ -2,7 +2,7 @@
 
 正式 source-build 与 Pages 发布采用 M10.4，包含 271 张地图（180 张基础地图和 91 张扩展地图）。本地复核历史版本时，构建和验证都可显式传入 `--m10 0` 选择 180 张基础地图。历史 classic 路线保留 123 图。路线与音频分别见 [M9 计划](design/roadmap/M9-HELIOS-ELEVATOR-PLAN.md)和[音频改造记录](../../docs/architecture/world-travel-audio-plan.md)。
 
-**M11 金银岛扩展**　使用仓库固定的原版 LoomRealm 和 271 图基线，分六批新增 234 图。505 图本地候选已生成，默认构建和 Pages 发布保持原版本。见[实施记录](design/roadmap/M11-DELIVERY-STATUS.md)、[分阶段计划](design/roadmap/M11-DESIGN-AND-DELIVERY.md#stages)和[性能标准](design/roadmap/M11-PERFORMANCE-PLAN.md)。
+**M11 金银岛扩展**　使用仓库固定的 LoomRealm beta.10 和 271 图基线，分六批新增 234 图。505 图本地候选已生成，默认构建和 Pages 仍为 271 图。两种候选均使用 [V3 安装与更新流程](../../docs/architecture/loomrealm-beta10.md)。见[实施记录](design/roadmap/M11-DELIVERY-STATUS.md)、[分阶段计划](design/roadmap/M11-DESIGN-AND-DELIVERY.md#stages)和[性能标准](design/roadmap/M11-PERFORMANCE-PLAN.md)。
 
 使用下文的 source-build 环境，在构建和独立验证命令后同时追加 `--m11 6` 可选择完整候选。批次 1 至 6 分别对应 282、319、412、443、485 和 505 图。只复查旧版时使用原命令。M11 候选生成到 `dist/m11/native-N/adventure-island/`，不覆盖默认 staging。构建中间件为 `<out>/m11-payload.json` 及同级 `m11-payload.objects/`，必须一同保留。在本目录运行 `node scripts/m11/verify-capacity.mjs <out>/m11-payload.json` 可只读复核容量。
 

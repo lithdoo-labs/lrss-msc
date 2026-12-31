@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile} from 'node:fs/promises';
+import {productScope} from '../pwa/product-scope.mjs';
+import {readPayload} from '../pwa/payload-records.mjs';
 import {createGameServer as battleServer} from '../../projects/boss-battle/scripts/serve.mjs';
 import {createGameServer as travelServer} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 import {buildAdventureIslandPwaStaging} from '../../projects/world-travel/scripts/pwa/build-staging.mjs';
@@ -26,9 +28,9 @@ assert.ok(['all','travel','battle'].includes(mode));
 async function combatServer() {
   const gameRoot=resolve(root,'projects/world-travel');
   const stagingDir=resolve(gameRoot,'dist/staging/skill-feel');
-  await buildAdventureIslandPwaStaging({gameRoot,stagingDir,payloadOutputFile:resolve(gameRoot,'dist/skill-feel.json'),
-    async runPayloadBuilder({outputFile}) {
-      const payload=JSON.parse(await readFile(resolve(gameRoot,'dist/adventure-island-installation-bundle.json')));
+  await buildAdventureIslandPwaStaging({gameRoot,stagingDir,fromPayload:true,
+    async runPayloadBuilder() {
+      const payload=await readPayload(resolve(gameRoot,'dist/adventure-island-installation-bundle.json'));
       const fields=payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan');
       const start=decodeEntry(fields.find(e=>e.key==='map200030000'));
       Object.assign(start.fieldState.player,{worldX:-750,worldY:-265,layer:3,zM:15});
@@ -36,8 +38,7 @@ async function combatServer() {
       const {audio,skillStamp}=JSON.parse(Buffer.from(boot.body,'base64'));
       boot.body=Buffer.from(JSON.stringify(start)).toString('base64');
       compressFields([boot],audio,skillStamp);
-      await writeFile(outputFile,JSON.stringify(payload));
-      return {outputFile};
+      return {payload};
     }});
   return travelServer(stagingDir);
 }
@@ -129,7 +130,7 @@ async function run(label,server,path,work) {
   };
   async function load() {
     if (page.url()!=='about:blank') traces.push(await page.evaluate(()=>window.trace));
-    await page.goto('http://127.0.0.1:'+server.address().port+'/pwa/v2/'+path+'/');
+    await page.goto('http://127.0.0.1:'+server.address().port+productScope(path));
     await ready(label==='travel'?'200030000':'910000000');
     await press('KeyC');
     await page.evaluate(observe);

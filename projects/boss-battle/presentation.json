@@ -10,6 +10,11 @@
     {
       "databasePath": "adventure",
       "namespace": "Presentation",
+      "key": "controls/controls-settings.browser.js"
+    },
+    {
+      "databasePath": "adventure",
+      "namespace": "Presentation",
       "key": "ms-viewport/ms-viewport.browser.js"
     },
     {

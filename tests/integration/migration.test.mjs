@@ -9,7 +9,7 @@ import {Handler,stepMovementForMap,createMovementStateForMap} from '../../src/si
 import * as original from '../fixtures/original-movement.mjs';
 import {movementIntentFromHeld} from '../../src/simulation/movement/movement-intent.mjs';
 import {readReviewedBaseline} from '../../projects/world-travel/scripts/test-hub/reviewed-baseline.mjs';
-import {createGameServer} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
+import {createGameServer,prefix} from '../../projects/world-travel/scripts/test-hub/serve.mjs';
 import {gunzipSync} from 'node:zlib';
 import {ensureSourceView} from '../../projects/world-travel/scripts/source-build/source-view.mjs';
 import {repositoryBytes} from '../../projects/world-travel/scripts/source-build/reviewed.mjs';
@@ -166,9 +166,9 @@ test('the default server opens the original PWA and retires the unsupported prot
   const server=createGameServer(resolve(root,'projects/world-travel'));
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
   try{
-    const start=await fetch(origin,{redirect:'manual'});assert.equal(start.status,302);assert.equal(start.headers.get('location'),'/pwa/v2/world-travel/');
-    const game=await fetch(origin+'/pwa/v2/world-travel/game.json');assert.equal(game.status,200);assert.equal((await game.json()).initial.subsystem,'base');
+    const start=await fetch(origin,{redirect:'manual'});assert.equal(start.status,302);assert.equal(start.headers.get('location'),prefix);
+    const game=await fetch(origin+prefix+'game.json');assert.equal(game.status,200);assert.equal((await game.json()).initial.subsystem,'base');
     for(const path of ['/play','/lrss','/lrss/client.js'])assert.equal((await fetch(origin+path)).status,410);
-    assert.equal((await fetch(origin+'/pwa/v2/world-travel/%2e%2e%2fpackage.json')).status,404);
+    assert.equal((await fetch(origin+prefix+'%2e%2e%2fpackage.json')).status,404);
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

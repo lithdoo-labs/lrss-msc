@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
+import {readInstalledBundle} from '../../../tools/pwa/offline-release.mjs';
 import {auditPublishedSceneResources} from '../scripts/pwa/scene-resource-budget.mjs';
 import {buildAdventureIslandInstallationBundle} from '../scripts/pwa/build-installation-bundle.mjs';
 import {accountSceneCanvases} from '../scripts/pwa/scene-canvas-accounting.mjs';
@@ -9,7 +10,7 @@ import {batchCanvasTiles,chooseBackCanvas} from '../../../src/presentation/compo
 import {RenderResourceService} from '../../../src/presentation/components/ms-field/src/render-resource-service.mjs';
 import {validateEffectData} from '../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
 
-const canonical=JSON.parse(await readFile(new URL('../dist/staging/adventure-island/installation-bundle.json',import.meta.url)));
+const canonical=await readInstalledBundle(fileURLToPath(new URL('../dist/staging/adventure-island/',import.meta.url)));
 const audit=await auditPublishedSceneResources(canonical.content);
 const directory=new URL('../dist/m83-evidence/',import.meta.url);
 await mkdir(directory,{recursive:true});

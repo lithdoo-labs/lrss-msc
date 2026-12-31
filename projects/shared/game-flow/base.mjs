@@ -19,7 +19,10 @@ async function callChild(frame, {subsystem, params}) {
 
 export function mountControls(scope) {
   return scope.createRenderDomain({zIndex: 0, roots: [
-    {key: 'game-controls-input', tag: 'game-controls-input', attrs: {'initial-gamepad-press': 'emit'},
+    {key: 'game-controls-input', tag: 'game-controls-input', attrs: {
+      'initial-gamepad-press': 'emit', 'settings-select-hold-ms': '800',
+      'preferences-key': 'loomrealm:game-controls:button-swaps:v1',
+    },
       data: {}, children: []},
   ]});
 }

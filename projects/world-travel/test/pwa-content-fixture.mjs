@@ -1,6 +1,48 @@
 import { copyFile, cp, mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildFromPayload } from "../scripts/pwa/build-from-payload.mjs";
+import { writeInstallShell } from "../scripts/pwa/install-shell.mjs";
+import { createGameServer, prefix } from "../scripts/test-hub/serve.mjs";
+import { sealProduct } from "../../../tools/pwa/offline-release.mjs";
+
+// Build a complete isolated release so the browser sees the same sealed
+// shell, paged index and packs as it would for a regular staging directory.
+export async function servePwaFixture(t, payload) {
+  const work = await mkdtemp(join(tmpdir(), "adventure-pwa-fixture-"));
+  const outputDir = join(work, "staging");
+  let server;
+  t.after(async () => {
+    if (server?.listening) {
+      await new Promise(resolve => {
+        server.close(resolve);
+        server.closeAllConnections();
+      });
+    }
+    await rm(work, { recursive: true, force: true });
+  });
+  const product = await buildFromPayload({
+    frameworkRoot: fileURLToPath(new URL("../../../frameworks/loom-realm", import.meta.url)),
+    appId: "adventure-island", basePath: prefix, outputDir, payload,
+  });
+  await writeInstallShell(outputDir, payload);
+  await sealProduct(product);
+  server = createGameServer(outputDir);
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  return { bundleId: product.bundleId, url: "http://127.0.0.1:" + server.address().port + prefix };
+}
+
+export async function copyPwaControls(sourceRoot, fixtureRoot) {
+  const controls = "frameworks/loom-realm/game-libs/game-common-controls/dist/browser";
+  await mkdir(join(fixtureRoot, controls), { recursive: true });
+  for (const name of ["device-input.browser.js", "controls-settings.browser.js"]) {
+    await copyFile(join(sourceRoot, "../..", controls, name), join(fixtureRoot, controls, name));
+  }
+}
 
 /** The map inventory and map FSDB tables are build inputs alongside the published closure. */
 export async function copyPwaContentInputs(sourceRoot, fixtureRoot, contentSources) {

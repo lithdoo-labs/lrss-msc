@@ -15,7 +15,7 @@ test('startup shell covers pending bootstrap, readiness, failure and same-origin
       .end(installIndexHtml());
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = `http://127.0.0.1:${server.address().port}/pwa/v2/world-travel/`;
+  const url = `http://127.0.0.1:${server.address().port}/pwa/v3/world-travel/`;
   const browser = await chromium.launch();
   try {
     await t.test(
@@ -79,15 +79,22 @@ test('startup shell covers pending bootstrap, readiness, failure and same-origin
       assert.equal(await panel.count(), 0);
       await page.close();
     });
-    await t.test('Chinese progress follows V2 marks and waits for runtime readiness', async () => {
+    await t.test('Chinese progress follows V3 shell updates and waits for runtime readiness', async () => {
       const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 320, height: 520 } });
       await page.route('**/bootstrap.js', (route) =>
         route.fulfill({ contentType: 'text/javascript', body: '' }),
       );
       await page.goto(url + '?progress');
       const mark = completed => page.evaluate(n => {
-        performance.mark('pwa-pack-ready', {detail:{completed:n,total:4,downloaded:1048576,resumed:0,copied:2097152}});
-        performance.clearMarks('pwa-pack-ready');
+        if (!window.loomrealmPwa) {
+          const listeners = new Set();
+          window.loomrealmPwa = {
+            subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+            notify(state) { for (const listener of listeners) listener(state); },
+          };
+          window.dispatchEvent(new Event('loomrealm-pwa-ready'));
+        }
+        window.loomrealmPwa.notify({activity:'installing',progress:{completed:n,total:4,downloadedBytes:1048576,reusableBytes:2097152}});
       }, completed);
       // beta.4 starts preparing the installation after publishing "starting".
       await page.evaluate(() => {
@@ -127,6 +134,55 @@ test('startup shell covers pending bootstrap, readiness, failure and same-origin
         });
       });
       await page.locator('#adventure-startup').waitFor({ state: 'detached', timeout: 3000 });
+      await page.close();
+    });
+    await t.test('local version checks once and lets the user download, retry and activate', async () => {
+      const page = await browser.newPage({locale:'zh-CN',viewport:{width:360,height:640}});
+      page.setDefaultTimeout(5000);
+      await page.route('**/bootstrap.js', route => route.fulfill({contentType:'text/javascript', body:''}));
+      await page.goto(url);
+      await page.evaluate(() => {
+        const listeners = new Set();
+        const state = {mode:'local',phase:'starting',activity:'idle'};
+        const publish = patch => {
+          Object.assign(state, patch);
+          for (const fn of listeners) fn({...state});
+        };
+        window.calls = [];
+        window.loomrealmPwa = {
+          getState: () => state,
+          subscribe(fn) { listeners.add(fn); fn({...state}); return () => listeners.delete(fn); },
+          async checkForUpdate() {
+            window.calls.push('check');
+            publish({update:{release:2,status:'available'}});
+          },
+          async downloadUpdate() {
+            window.calls.push('download');
+            if (window.calls.length === 2) {
+              publish({failure:{code:'quota',operation:'downloading'}});
+              throw Error('quota');
+            }
+            publish({failure:undefined,update:{release:2,status:'downloaded'}});
+          },
+          async activateUpdate() {
+            window.calls.push('activate');
+            publish({update:{release:2,status:'waiting-for-close'}});
+          },
+        };
+        window.dispatchEvent(new Event('loomrealm-pwa-ready'));
+        document.querySelector('[data-map-startup]').remove();
+        publish({phase:'ready'});
+      });
+      const bar = page.locator('#product-update');
+      assert.deepEqual(await page.evaluate(()=>window.calls),['check']);
+      await bar.getByText('下载更新').click();
+      assert.match(await bar.innerText(), /释放空间/);
+      await bar.getByText('重试更新').click();
+      await bar.getByText('应用更新').click();
+      assert.match(await bar.innerText(), /关闭此游戏/);
+      assert.deepEqual(await page.evaluate(()=>window.calls),['check','download','download','activate']);
+      await bar.getByText('稍后').click();
+      assert.ok(await bar.isHidden());
       await page.close();
     });
     for (const failure of ['module-fetch', 'module-execution', 'product', 'presentation', 'renderer']) {

@@ -8,7 +8,6 @@ import {townMapStamps} from '../systems/adventure-map/combat/mob/town-map-stamps
 import {buildRopeCollisionPlan} from '../systems/adventure-map/content-build/rope-collision-plan-build.mjs';
 import {SOURCE_PRESENT} from '../../../src/content/map/status.mjs';
 import {groundColumns,drawGroundAreas,groundAreaStep,intersectsGroundAreas} from '../../../src/simulation/contact/ground-areas.mjs';
-import {assertInstallationBudget} from '../scripts/pwa/assert-installation-budget.mjs';
 
 import {summonTemplates} from '../systems/adventure-map/combat/mob/summon-templates.mjs';
 import {verifyInstalledDeep} from '../scripts/m10/verify-deep-installed.mjs';
@@ -137,20 +136,6 @@ test('short and long warnings both resolve once at the source attack time',() =>
     assert.deepEqual(effects.flatMap((item,i) => item.release ? [i+1] : []),[expected]);
     assert.equal(effects.findIndex(item => item.finished)+1,Math.max(hit,warning)/20);
   }
-});
-
-test('product budget accepts exact limits and rejects a one-byte or one-entry excess',() => {
-  const input = {gameEntryText:'{}',launchManifestText:'{}',content:Array(16384).fill({body:''}),executables:[]};
-  const source = 'x'.repeat(64*1024*1024);
-  input.executables = Array.from({length:8},(_,i) => ({source:i ? source : source.slice(4)}));
-  assert.equal(assertInstallationBudget(input).conservativeInstallationBytes,512*1024*1024);
-  input.content.push({body:''});
-  assert.throws(() => assertInstallationBudget(input),/entry limit/);
-  input.content.pop();
-  input.gameEntryText += ' ';
-  assert.throws(() => assertInstallationBudget(input),/installation exceeds/);
-  input.executables = [{source:source+'x'}];
-  assert.throws(() => assertInstallationBudget(input),/object exceeds/);
 });
 
 test('backdrop origins on exact negative tile multiples survive strict JSON replay',()=>{

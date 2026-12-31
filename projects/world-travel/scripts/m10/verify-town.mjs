@@ -1,4 +1,4 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
+import {readProduct} from './read-product.mjs';
 /** Probe all installed M10 doors from their individual trigger positions in the actual installed plans.
  * This does not simulate traversing the platforms between successive doors. */
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import {createAutomaticPortalGate} from '../../systems/adventure-map/portal/logi
 import {buildArrivalMovementState, playerInPortalTriggerBox} from '../../../../src/simulation/map/portal.mjs';
 import {stepMovementForMap, createMovementStateForMap} from '../../../../src/simulation/movement/movement-step.mjs';
 
-const payload = JSON.parse(process.argv[2] ? await readFile(process.argv[2]) : await readInstallation('dist/staging/adventure-island'));
+const payload = await readProduct(process.argv[2]);
 const records = payload.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
 const stage = installedStage(records.map(e=>e.key));
 assert.ok(stage>=1);

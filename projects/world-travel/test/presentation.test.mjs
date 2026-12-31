@@ -1,21 +1,5 @@
-// Headless validation for the canonical root presentation manifest
-// (PWA migration 3A; issue #62 registers TWO classic scripts: the pinned
-// common-controls IIFE first — it defines the `game-controls-input` element
-// Base projects — ms-field second, cms-actor third for M4 Avatar compatibility).
-//
-// Deterministic base layer: presentation.json is a valid Web Presentation
-// Config V1 as allowed by the pinned loom-realm submodule
-// (93648192323bf5f57996b7b54cbae641d8a53fdb,
-// packages/renderer/src/internal/web-presentation-config.ts,
-// validateWebPresentationConfigV1): an exact
-// { formatVersion, scripts, styles } object whose entries are exact
-// { databasePath, namespace, key } Content resource references. The application declares
-// exactly three scripts, in order:
-//   resource.Presentation/controls/device-input.browser.js
-//   resource.Presentation/ms-field/ms-field.browser.js
-//   resource.Presentation/cms-actor/cms-actor.browser.js
-// (apps/pwa/src/renderer-host.ts prefixes `resource.` onto the declared
-// namespace when fetching bootstrap scripts from the installation Content).
+// Base mounts game-controls-input and can open the controls settings page.
+// Load both framework scripts before the game presentation components.
 //
 // Optional deep layer (auto-enabled when the checked-out loom-realm submodule
 // has been built): the real pinned validator accepts the document.
@@ -32,6 +16,7 @@ const EXPECTED_PRESENTATION = Object.freeze({
   styles: Object.freeze([]),
   scripts: Object.freeze([
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: "controls/device-input.browser.js" }),
+    Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: "controls/controls-settings.browser.js" }),
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: "ms-viewport/ms-viewport.browser.js" }),
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: "ms-avatar/ms-avatar.browser.js" }),
     Object.freeze({ databasePath: "adventure", namespace: "Presentation", key: "ms-skill-visual/ms-skill-visual.browser.js" }),
@@ -120,6 +105,7 @@ test("the root presentation manifest registers Controls, ms-avatar, ms-field, an
     presentation.scripts,
     [
       { databasePath: "adventure", namespace: "Presentation", key: "controls/device-input.browser.js" },
+      { databasePath: "adventure", namespace: "Presentation", key: "controls/controls-settings.browser.js" },
       { databasePath: "adventure", namespace: "Presentation", key: "ms-viewport/ms-viewport.browser.js" },
       { databasePath: "adventure", namespace: "Presentation", key: "ms-avatar/ms-avatar.browser.js" },
       { databasePath: "adventure", namespace: "Presentation", key: "ms-skill-visual/ms-skill-visual.browser.js" },
@@ -131,20 +117,20 @@ test("the root presentation manifest registers Controls, ms-avatar, ms-field, an
     "Controls must load first; the formal ms-avatar artifact must own its tags before the field aggregate fallback",
   );
 
-  // Both declared scripts must resolve, through the pinned PWA hosting
-  // convention (`resource.<namespace>`, renderer-host.ts), to real classic
-  // artifacts — regular files that are NOT ES modules.
-  const controlsArtifact = await readFile(
-    new URL("../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/device-input.browser.js", repoRoot),
-    "utf8",
-  ).catch(() => null);
-  if (controlsArtifact !== null) {
-    assert.ok(controlsArtifact.length > 0, "the pinned common-controls browser artifact must be non-empty");
-    assert.doesNotMatch(controlsArtifact, /(^|\n)\s*(import|export)\s*[({"'\s]/u, "the Controls artifact must be a classic script, not an ES module");
+  // A source-only checkout may lack framework builds. Staging requires both.
+  for (const name of ["device-input.browser.js", "controls-settings.browser.js"]) {
+    const controlsArtifact = await readFile(
+      new URL("../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/" + name, repoRoot),
+      "utf8",
+    ).catch((error) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (controlsArtifact !== null) {
+      assert.ok(controlsArtifact.length > 0, name);
+      assert.doesNotMatch(controlsArtifact, /(^|\n)\s*(import|export)\s*[({"'\s]/u, name);
+    }
   }
-  // When the framework build has not run yet, the artifact is allowed to be
-  // absent locally — CI builds it before pwa:bundle and the bundle builder
-  // fails closed when it is missing.
 
   const viewportArtifact = await readText(new URL("../../src/presentation/components/ms-viewport/browser/ms-viewport.browser.js", repoRoot));
   assert.ok(viewportArtifact.length > 0, "../../src/presentation/components/ms-viewport/browser/ms-viewport.browser.js must exist");

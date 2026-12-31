@@ -9,30 +9,14 @@
  * Ordinary bounded dev check (default 6 resize cycles, no duration gate):
  *   node scripts/release/run-release-soak.mjs
  */
-import { spawnSync } from "node:child_process";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { spawn, spawnSync } from "node:child_process";
+import { createGameServer, prefix } from "../test-hub/serve.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const soakTest = path.join(repoRoot, "test", "pwa-release-soak.e2e.test.mjs");
-const runE2e = path.join(repoRoot, "../../frameworks/loom-realm", "apps", "pwa", "scripts", "run-e2e.mjs");
-const productStaging = path.join(repoRoot, "dist", "staging", "adventure-island");
-const frameworkStaging = path.join(
-  repoRoot,
-  "../../frameworks/loom-realm",
-  "apps",
-  "pwa",
-  "dist",
-  "staging",
-  "pwa",
-  "world-travel",
-);
-
-const env = { ...process.env };
-if (!env.LOOMREALM_PWA_BASE_PATH) {
-  env.LOOMREALM_PWA_BASE_PATH = "/pwa/v2/world-travel/";
-}
+const env = { ...process.env, LOOMREALM_PWA_BASE_PATH: prefix };
 if (!env.ADVENTURE_RELEASE_SOAK_MS && !env.ADVENTURE_RELEASE_SOAK_CYCLES) {
   env.ADVENTURE_RELEASE_SOAK_CYCLES = String(6);
 }
@@ -49,25 +33,25 @@ const staging = process.platform === "win32"
 if (staging.error) throw staging.error;
 if (staging.status !== 0) process.exit(staging.status ?? 1);
 
-await rm(frameworkStaging, { recursive: true, force: true });
-await mkdir(path.dirname(frameworkStaging), { recursive: true });
-await cp(productStaging, frameworkStaging, { recursive: true });
-
-function runPwaTest(testFile) {
-  return spawnSync(
-    process.execPath,
-    [runE2e, "staging", testFile],
-    { cwd: repoRoot, env, stdio: "inherit" },
-  );
+// Serve the product in place. The framework checkout is shared with other builds.
+const server = createGameServer();
+await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+try {
+  env.LOOMREALM_PWA_URL = "http://127.0.0.1:" + server.address().port + prefix;
+  const tests = qualification ? [path.join(repoRoot, "test", "pwa-browser.e2e.test.mjs"), soakTest] : [soakTest];
+  for (const file of tests) {
+    const child = spawn(process.execPath, ["--test", file], { cwd: repoRoot, env, stdio: "inherit" });
+    const status = await new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", code => resolve(code ?? 1));
+    });
+    if (status !== 0) {
+      process.exitCode = status;
+      break;
+    }
+  }
+} finally {
+  const closed = new Promise(resolve => server.close(resolve));
+  server.closeAllConnections();
+  await closed;
 }
-
-if (qualification) {
-  const canonicalTest = path.join(repoRoot, "test", "pwa-browser.e2e.test.mjs");
-  const canonical = runPwaTest(canonicalTest);
-  if (canonical.error) throw canonical.error;
-  if (canonical.status !== 0) process.exit(canonical.status ?? 1);
-}
-
-const child = runPwaTest(soakTest);
-if (child.error) throw child.error;
-process.exit(child.status ?? 1);

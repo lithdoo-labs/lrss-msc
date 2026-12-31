@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import {loadRelease} from '../../../../tools/pwa/offline-release.mjs';
+import {loadRelease, readReleaseIndex} from '../../../../tools/pwa/offline-release.mjs';
 
 // Inspect the served package without issuing an extra download in the game.
 export async function readServedInstallation(url) {
@@ -31,9 +31,11 @@ export function trackInstallationTransfer(page, base) {
     },
     async verify() {
       if (!aborted.size) return;
-      const response = await fetch(new URL('installation-index.json', base));
-      assert.ok(response.ok);
-      const {packs} = await response.json();
+      const {packs} = await readReleaseIndex(async name => {
+        const response = await fetch(new URL(name, base));
+        assert.equal(response.status, 200, name);
+        return Buffer.from(await response.arrayBuffer());
+      });
       for (const url of aborted) {
         const pack = packs.find(p => url === prefix + p.hash + '.bin');
         assert.ok(pack);

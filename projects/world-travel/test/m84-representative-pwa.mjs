@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {setup, travel, ready} from './mob-pwa-shared.mjs';
+import {canonical,setup, travel, ready} from './mob-pwa-shared.mjs';
 const dir = process.env.DR07_EVIDENCE_DIR;
 assert.ok(dir && /^dist\/m84-dr07-[a-z0-9-]+$/.test(dir), 'use a new attempt-specific evidence directory');
 const startedAt = process.env.DR07_STARTED_AT;
@@ -37,7 +37,7 @@ async function observe(p) {
 try {
  await step('DR06 payload and staged publication identity',async()=>{
   const bytes=await fs.readFile('dist/m84-dr06/installation-bundle.json');assert.equal(createHash('sha256').update(bytes).digest('hex'),report.payloadSha256);
-  const staged=JSON.parse(await fs.readFile('dist/staging/adventure-island/installation-bundle.json'));const {bundleId,...payload}=staged;assert.equal(bundleId,report.staging.bundleId);assert.deepEqual(payload,JSON.parse(bytes));return {bundleId,payloadSha256:report.payloadSha256};
+  const {bundleId,...payload}=canonical;assert.equal(bundleId,report.staging.bundleId);assert.deepEqual(payload,JSON.parse(bytes));return {bundleId,payloadSha256:report.payloadSha256};
  });
  await step('X setup: official staging, Service Worker and admission',async()=>{
   const s=await setup({after:f=>cleanups.push(f)},{ids:['200030000','200000000'],entryPosition:{x:-740,y:-265},viewport:{width:1280,height:720},beforeNavigate:observe});

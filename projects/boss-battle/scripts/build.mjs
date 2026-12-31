@@ -3,7 +3,7 @@ import {auditSkills} from './skill-budget.mjs';
 export {skillBudget} from './skill-budget.mjs';
 import {NPC_RENDER_CATALOG} from '../../../src/presentation/components/ms-npc/src/render-catalog.mjs';
 import assert from 'node:assert/strict';
-import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import {readFile, writeFile, mkdir, mkdtemp, rename, rm} from 'node:fs/promises';
 import {resolve, relative, isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
@@ -11,7 +11,8 @@ import {build} from 'esbuild';
 import {projectRoot, sourceRoot, adoptField, sha256} from './content.mjs';
 import {buildPwaBundle} from '../../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
 import {assertRepositoryFrameworkPin} from '../../world-travel/scripts/pwa/build-installation-bundle.mjs';
-import {assertInstallationBudget} from '../../world-travel/scripts/pwa/assert-installation-budget.mjs';
+import {assertInstallationBudget, assertProductStatistics} from '../../../tools/pwa/product-budget.mjs';
+import {productShell} from '../../../tools/pwa/product-update.mjs';
 import {installationSize} from './installation-size.mjs';
 import {BATTLE_SCOPE, writeShell} from './shell.mjs';
 import {inspectStage, sealProduct} from '../../../tools/pwa/offline-release.mjs';
@@ -71,7 +72,9 @@ async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives
   for (const ref of presentation.scripts) {
     const component = ref.key.split('/')[0];
     let script;
-    if (ref.key.startsWith('controls/')) script = await readFile(resolve(framework, 'game-libs/game-common-controls/dist/browser/device-input.browser.js'));
+    if (ref.key === 'controls/device-input.browser.js' || ref.key === 'controls/controls-settings.browser.js') {
+      script = await readFile(resolve(framework, 'game-libs/game-common-controls/dist/browser', ref.key.split('/')[1]));
+    }
     else if (ref.key.startsWith('ms-skill-visual/')) script = Buffer.from(skillBrowser(skillCache));
     else if (ref.key === 'boss-hud/boss-hud.browser.js') script = await readFile(resolve(projectRoot, 'presentation/boss-hud.browser.js'));
     else if (scopedComponents.has(component) || ['core-preload','game-settings'].includes(component)) {
@@ -108,7 +111,7 @@ async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives
   const payload = {formatVersion: 1, gameEntryText,
     launchManifestText: await readFile(resolve(projectRoot, 'launch.pwa.json'), 'utf8'), presentation, executables,
     content: content.sort((a, b) => (a.namespace + '/' + a.key).localeCompare(b.namespace + '/' + b.key, 'en'))};
-  const budget = assertInstallationBudget(payload);
+  const budget = assertInstallationBudget(payload, 'boss-battle');
   const {temporaryBudget} = JSON.parse(await readFile(resolve(projectRoot, 'content/project.json')));
   const size = installationSize(content, budget.conservativeInstallationBytes, maps, temporaryBudget);
   if (size.overWarning) console.warn('Boss Battle non-audio content ' +
@@ -119,19 +122,55 @@ async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives
   const inside = relative(dist, outputDir);
   assert.ok(inside && !inside.startsWith('..') && !isAbsolute(inside), 'builder cleanup must stay inside the selected build directory');
   await mkdir(dist, {recursive: true});
-  const bundlePath = resolve(dist, 'installation-bundle.json');
-  await writeFile(bundlePath, JSON.stringify(payload));
-  const product = await buildPwaBundle({bundlePath, outputDir, appId: 'boss-battle', basePath: BATTLE_SCOPE});
-  await writeShell(outputDir, payload);
-  const release = await sealProduct(product);
-  const {distribution} = await inspectStage(outputDir, {payload});
-  const report = {mapIds, maps, skillCache, skillAudit, initialAvatar, skillLevels, playerSkills: Object.keys(skillLevels).length, mapMonsters: maps.reduce((n, m) => n + m.bosses.length, 0),
-    npcCount: maps.reduce((n, map) => n + map.npcs, 0),
-    sourceSha256: field.sourceSha256, source: {archives, route: source.route, payloadSha256: source.steps.product.payloadSha256,
-      freeMarket: source.steps.product.freeMarket, bossSource: source.steps.product.bossSource,
-      viewStamp: source.steps['source-view'].stamp},
-    runtimeInputs: [...inputs].sort(), ...budget, installationSize: size, product, release, distribution};
-  await writeFile(resolve(dist, 'build-report.json'), JSON.stringify(report, null, 2));
-  return {mapIds: report.mapIds, npcCount: report.npcCount, ...budget, installationSize: size, outputDir};
+  const work = await mkdtemp(resolve(dist, '.battle-build-'));
+  const staging = resolve(work, 'boss-battle');
+  let npcCount;
+  try {
+    const product = await buildPwaBundle({payload, outputDir: staging, appId: 'boss-battle', basePath: BATTLE_SCOPE, shell: productShell});
+    assertProductStatistics(product.statistics, product.appId);
+    await writeShell(staging, payload);
+    const release = await sealProduct(product);
+    const {distribution} = await inspectStage(staging, {payload});
+    const report = {mapIds, maps, skillCache, skillAudit, initialAvatar, skillLevels, playerSkills: Object.keys(skillLevels).length, mapMonsters: maps.reduce((n, m) => n + m.bosses.length, 0),
+      npcCount: maps.reduce((n, map) => n + map.npcs, 0),
+      sourceSha256: field.sourceSha256, source: {archives, route: source.route, payloadSha256: source.steps.product.payloadSha256,
+        freeMarket: source.steps.product.freeMarket, bossSource: source.steps.product.bossSource,
+        viewStamp: source.steps['source-view'].stamp},
+      runtimeInputs: [...inputs].sort(), ...budget, installationSize: size, product: {...product, outputDir}, release, distribution};
+    await writeFile(resolve(work, 'installation-bundle.json'), JSON.stringify(payload));
+    await writeFile(resolve(work, 'build-report.json'), JSON.stringify(report, null, 2));
+    npcCount = report.npcCount;
+  } catch (error) {
+    await rm(work, {recursive:true, force:true});
+    throw error;
+  }
+  await publishBattle(work, dist, outputDir);
+  return {mapIds, npcCount, ...budget, installationSize: size, outputDir};
+}
+
+// Replace the staged game only after sealing and checking the entire candidate.
+// Keep the previous files together until all three renames have succeeded.
+async function publishBattle(work, dist, outputDir) {
+  await mkdir(resolve(dist, 'staging'), {recursive: true});
+  const undo = [];
+  try {
+    for (const name of ['installation-bundle.json', 'build-report.json', 'boss-battle']) {
+      const target = name === 'boss-battle' ? outputDir : resolve(dist, name);
+      const backup = resolve(work, 'previous-' + name);
+      try {
+        await rename(target, backup);
+        undo.push(() => rename(backup, target));
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      const candidate = resolve(work, name);
+      await rename(candidate, target);
+      undo.push(() => rename(target, candidate));
+    }
+  } catch (error) {
+    for (const restore of undo.reverse()) await restore();
+    throw error;
+  }
+  await rm(work, {recursive: true, force: true});
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) console.log(JSON.stringify(await buildProject({validatePianus:process.argv.includes('--pianus')})));

@@ -4,7 +4,8 @@ import {createServer} from 'node:http';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createRequire} from 'node:module';
-import {createGameServer} from './serve.mjs';
+import {readReleaseIndex} from '../../../../tools/pwa/offline-release.mjs';
+import {createGameServer, prefix} from './serve.mjs';
 
 const root=resolve(import.meta.dirname,'../../../..');
 const current=resolve(root,'projects/world-travel/dist/staging/adventure-island');
@@ -18,15 +19,18 @@ const after=JSON.parse(await readFile(resolve(current,'installation-launch.json'
 assert.notEqual(before.bundleId,after.bundleId,'Use the already-built frozen original and current products');
 const handlers=[previous,current].map(dir=>createGameServer(dir).listeners('request')[0]);
 let version=0, hold=false;
-const prior = new Set(JSON.parse(await readFile(resolve(previous, 'installation-index.json'))).packs.map(p=>p.hash));
-const changed = JSON.parse(await readFile(resolve(current, 'installation-index.json'))).packs.filter(p=>!prior.has(p.hash));
-assert.ok(changed.length, 'Use two V2 releases with different packs');
+const index = dir => readReleaseIndex(name => readFile(resolve(dir, name)));
+const prior = new Set((await index(previous)).packs.map(p=>p.hash));
+const changed = (await index(current)).packs.filter(p=>!prior.has(p.hash));
+assert.ok(changed.length, 'Use two V3 releases with different packs');
+assert.ok(before.offlineRelease.release < after.offlineRelease.release, 'Use a newer candidate');
+assert.equal(before.offlineRelease.generation, after.offlineRelease.generation, 'Use same-generation products');
 const server=createServer((req,res)=>{
   if(hold && req.url.includes('/packs/')) return;
   handlers[version](req,res);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const url=`http://127.0.0.1:${server.address().port}/pwa/v2/world-travel/`;
+const url=`http://127.0.0.1:${server.address().port}${prefix}`;
 const {chromium}=createRequire(new URL('../../../../frameworks/loom-realm/apps/pwa/package.json',import.meta.url))('playwright');
 const browser=await chromium.launch();
 const page=await browser.newPage({viewport:{width:1000,height:700}});
@@ -50,21 +54,26 @@ let originalInstallation,currentInstallation;
 try{
   await step('original product installed on the origin',async()=>{
     await page.goto(url);const state=await ready();originalInstallation=state.installationId;
+    await page.waitForFunction(()=>document.documentElement.dataset.loomrealmOffline==='confirmed');
     assert.equal(state.map,'910000000');return state;
   });
   version=1;hold=true;
   await step('upgrade shows feedback; interrupt only an uncommitted staging install',async()=>{
     const pending = page.waitForRequest(req=>req.url().includes('/packs/'), {timeout:60000});
     await page.reload({waitUntil:'domcontentloaded'});
-    assert.equal(await page.locator('#adventure-startup').isVisible(),true);
-    await page.screenshot({path:resolve(out,'upgrade-loading.png')});
+    await page.locator('#product-update [data-method=downloadUpdate]').click();
     await pending;
+    await page.screenshot({path:resolve(out,'upgrade-loading.png')});
     assert.notEqual(await page.evaluate(()=>document.documentElement.dataset.loomrealmOffline),'confirmed');
     hold=false;
     return {published:false};
   });
   await step('same-origin refresh completes interrupted upgrade',async()=>{
     await page.reload({waitUntil:'domcontentloaded'});
+    assert.equal((await ready()).installationId,originalInstallation);
+    await page.locator('#product-update [data-method=downloadUpdate]').click();
+    await page.locator('#product-update [data-method=activateUpdate]').click({timeout:180000});
+    await page.waitForFunction(()=>document.documentElement.dataset.loomrealmOffline==='confirmed');
     const state=await ready();currentInstallation=state.installationId;
     await page.locator('#adventure-startup').waitFor({state:'detached'});
     assert.equal(state.map,'910000000');assert.equal(state.npcs.length,6);assert.ok(state.npcs.every(n=>n==='ready'));

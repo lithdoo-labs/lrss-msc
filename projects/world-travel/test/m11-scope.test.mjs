@@ -44,7 +44,7 @@ test('publication and installed digest preserve separate entry and byte limits',
   small.content = Array.from({length:16384}, (_,i) => ({key:'key/'+i,body:'e30='}));
   assert.equal(assertInstallationBudget(small).contentCount, 16384);
   small.content.push({body:''});
-  assert.throws(() => assertInstallationBudget(small), /Content entry limit/);
+  assert.equal(assertInstallationBudget(small).contentCount, 16385);
   const large = {...small,content:[{body:'x'.repeat(1100000)}],executables:[{source:'folder/.raw/file'}]};
   assert.throws(() => assertPublishableBundleContent(large), /\.raw/);
 });

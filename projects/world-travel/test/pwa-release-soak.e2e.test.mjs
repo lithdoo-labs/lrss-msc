@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { prefix as travelScope } from "../scripts/test-hub/serve.mjs";
 import test from "node:test";
 import { waitForPwaInstallation } from "./pwa-installation.mjs";
 import {
@@ -20,7 +21,7 @@ const testTimeout = soakConfig.qualification
 
 test("M7.8 bounded release soak on canonical PWA", { timeout: testTimeout }, async (t) => {
   const url = process.env.LOOMREALM_PWA_URL;
-  assert.ok(url?.endsWith("/pwa/v2/world-travel/"), "LOOMREALM_PWA_URL staging scope is required");
+  assert.ok(url?.endsWith(travelScope), "LOOMREALM_PWA_URL staging scope is required");
   const browser = await launchChromium();
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });

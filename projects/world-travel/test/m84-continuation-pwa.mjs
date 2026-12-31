@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {setup,ready} from './mob-pwa-shared.mjs';
+import {canonical,setup,ready} from './mob-pwa-shared.mjs';
 import {playerInPortalTriggerBox} from '../systems/adventure-map/portal/logic/portal-trigger.mjs';
 const dir=process.env.DR07_EVIDENCE_DIR??'dist/m84-dr07-attempt03',startedAt=process.env.DR07_STARTED_AT??'2026-12-05T16:02:17Z';
 await fs.mkdir(dir);
@@ -48,7 +48,7 @@ async function observe(p) {
  });
 }
 try{
- const valid=await step('DR06 identity and reused X evidence',async()=>{const bytes=await fs.readFile('dist/m84-dr06/installation-bundle.json');assert.equal(createHash('sha256').update(bytes).digest('hex'),report.payloadSha256);const staged=JSON.parse(await fs.readFile('dist/staging/adventure-island/installation-bundle.json'));const {bundleId,...payload}=staged;assert.equal(bundleId,report.staging.bundleId);assert.deepEqual(payload,JSON.parse(bytes));const x=JSON.parse(await fs.readFile(report.reusedXEvidence));assert.equal(x.steps[2].status,'passed');return {bundleId,xPassed:x.steps[2].name};});
+ const valid=await step('DR06 identity and reused X evidence',async()=>{const bytes=await fs.readFile('dist/m84-dr06/installation-bundle.json');assert.equal(createHash('sha256').update(bytes).digest('hex'),report.payloadSha256);const {bundleId,...payload}=canonical;assert.equal(bundleId,report.staging.bundleId);assert.deepEqual(payload,JSON.parse(bytes));const x=JSON.parse(await fs.readFile(report.reusedXEvidence));assert.equal(x.steps[2].status,'passed');return {bundleId,xPassed:x.steps[2].name};});
  let initialized=false,hurt=false,returned=false,dead=false;
  if(valid)initialized=await step('Safe entry and persistent observer',async()=>{const s=await setup({after:f=>cleanups.push(f)},{ids:['200030000','200000000'],entryPosition:{x:-800,y:-265},viewport:{width:1280,height:720},beforeNavigate:observe});plans=s.plans;await admission();report.fixtureBundleIds=[s.bundleId];report.initialCount=await page.locator('ms-mob').count();const p=await page.evaluate(()=>dr07Player());assert.ok(playerInPortalTriggerBox(p,plans[0].portalLogicalIndex.entries[0]));return {bundleId:s.bundleId,player:p,observer:await page.evaluate(()=>dr07.installs)};});
  if(initialized){

@@ -9,11 +9,18 @@ await mkdir(output, {recursive:true});
 const get = async path => {const r = await fetch(origin + path); console.log('HTTP',path,r.status); assert.equal(r.status, 200, path); return r;};
 const release = await (await get('/release.json')).json();
 assert.equal(release.sourceSha, process.env.EXPECTED_SOURCE_SHA);
+assert.deepEqual(release.products.map(p => p.id), ['world-travel', 'boss-battle']);
 const links = await (await get('/.well-known/assetlinks.json')).json();
 for (const product of release.products) {
+  assert.equal(product.basePath, `/pwa/v3/${product.id}/`);
   const launch = Buffer.from(await (await get(product.basePath + 'installation-launch.json')).arrayBuffer());
   assert.equal(createHash('sha256').update(launch).digest('hex'), product.offline.launchSha256);
-  assert.equal(JSON.parse(launch).offlineRelease.release, product.offline.release);
+  const {bundleId, offlineRelease} = JSON.parse(launch);
+  assert.equal(bundleId, product.bundleId);
+  assert.equal(offlineRelease.version, 3);
+  assert.equal(offlineRelease.release, product.offline.release);
+  assert.equal(offlineRelease.basePath, product.basePath);
+  assert.equal(offlineRelease.appId, product.id === 'world-travel' ? 'adventure-island' : product.id);
   const manifest = await (await get(product.basePath + 'manifest.json')).json();
   for (const key of ['id','scope','start_url']) assert.equal(manifest[key], product.basePath);
   assert.ok(links.some(link => link.target.package_name === product.apk.packageId && link.target.sha256_cert_fingerprints.includes(product.apk.certificateSha256)));
@@ -54,6 +61,7 @@ try {
     page.on('response', response => {if(response.status()>=400)console.log(product.id,'HTTP',response.status(),response.url());});
     await page.goto(origin + product.basePath,{waitUntil:'domcontentloaded'}); await ready(page);
     const cold = await snapshot(page, product.id + ' cold'); snapshots.push(cold);
+    assert.ok(cold.installationId);
     assert.equal(cold.controller,origin + product.basePath + 'service-worker.js');
     assert.equal(cold.map,'910000000'); assert.equal(cold.npcs,6);
     if (product.id === 'boss-battle') {assert.equal(cold.mobs,0); assert.equal(cold.skills,0);}
@@ -67,14 +75,17 @@ try {
     await page.keyboard.press('KeyZ');
     await page.waitForFunction(() => document.querySelector('ms-avatar')?.getAttribute('action') === 'jump');
     await page.evaluate(() => localStorage.setItem('pages-live-sentinel','retained'));
-    await page.reload({waitUntil:'domcontentloaded'}); await ready(page);
+    await page.reload({waitUntil:'domcontentloaded'}); await ready(page,'local');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const warm = await snapshot(page,product.id + ' warm'); snapshots.push(warm);
     assert.equal(warm.installationId,initial.installationId); assert.equal(warm.sentinel,'retained');
     assert.equal(warm.scene,'ready'); assert.ok(warm.fontFace);
     await page.screenshot({path:new URL(product.id + '.png',output).pathname.replace(/^\/([A-Za-z]:)/,'$1')});
-    await page.goto(origin + product.basePath + '?lr-local=1', {waitUntil:'domcontentloaded'});
-    await ready(page, 'local');
+    await context.setOffline(true);
+    try {
+      await page.goto(origin + product.basePath + '?lr-local=1', {waitUntil:'domcontentloaded'});
+      await ready(page, 'local');
+    } finally {await context.setOffline(false);}
     const local = await snapshot(page, product.id + ' verified local'); snapshots.push(local);
     assert.equal(local.installationId, initial.installationId);
     assert.equal(local.map, '910000000');

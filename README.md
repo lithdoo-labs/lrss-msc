@@ -6,6 +6,8 @@
 
 [World Travel 音乐与音效改造计划](docs/architecture/world-travel-audio-plan.md) 说明与 Boss Battle 共享 MSC 音频组件的方式、离线安装预算、换图与战斗音效的提交时机及验收步骤。
 
+[LoomRealm beta.10 接入与回退](docs/architecture/loomrealm-beta10.md) 说明 V3 离线安装、双产品预算、V2 用户迁移和发布顺序。旧用户首次从新版入口打开时需要联网。
+
 按 **Start / Enter** 暂停后，World Travel 左侧为「角色配置」，右侧为「地图导航」。Boss Battle 左侧为「角色配置」，右侧为「BOSS 配置」。左右选择，South（Z）确认，East（X）取消，也可以直接点选。WT 右上角直达角色页，BB 右上角打开配置菜单。
 
 [角色配置](projects/shared/game-settings/avatar-page.mjs)包含职业、移动速度和跳跃力。[BOSS 配置](projects/boss-battle/systems/game-settings/boss-page.mjs)可调整扎昆血量、蝙蝠魔数量、闹钟血量、鱼王血量和鱼王出场方式。闹钟与鱼王各有五档，回血随档位调整，默认均为最低档，鱼王默认双鱼。两页独立编辑，保留各自产品的原存档。详见[配置拆分与验收](docs/architecture/settings-split.md)和[地图暂停协议](docs/architecture/game-flow.md)。
@@ -45,7 +47,7 @@ npm run build
 npm run dev -- --port 4174
 ```
 
-打开 `http://127.0.0.1:4174/` 后进入 `/pwa/v2/world-travel/`，从自由市场开始。刷新与启动反馈见 [启动修复记录](lrss-msc/PWA-STARTUP-20261212.md)。`/play`、`/lrss` 返回 410，防止误用旧试验。World Travel 从 WZ 重新生成并核验内容，Boss Battle 读取已准入的自由市场输入，并从同一套 WZ 独立提取四张地图。
+打开 `http://127.0.0.1:4174/` 后进入 `/pwa/v3/world-travel/`，从自由市场开始。刷新与启动反馈见 [启动修复记录](lrss-msc/PWA-STARTUP-20261212.md)。`/play`、`/lrss` 返回 410，防止误用旧试验。World Travel 从 WZ 重新生成并核验内容，Boss Battle 读取已准入的自由市场输入，并从同一套 WZ 独立提取四张地图。
 
 ## 验证
 

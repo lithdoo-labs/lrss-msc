@@ -1,11 +1,11 @@
 /** Reuse staging bytes to test final-bundle rejection, without rebuilding maps. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile } from 'node:fs/promises';
+import { readInstalledBundle } from '../../../tools/pwa/offline-release.mjs';
 import { fileURLToPath } from 'node:url';
 import { buildAdventureIslandInstallationBundle } from '../scripts/pwa/build-installation-bundle.mjs';
 
-const payload = JSON.parse(await readFile(new URL('../dist/staging/adventure-island/installation-bundle.json', import.meta.url)));
+const payload = await readInstalledBundle(fileURLToPath(new URL('../dist/staging/adventure-island/', import.meta.url)));
 const source = payload.content.filter(e => e.namespace !== 'resource.Presentation').map(e => ({
   kind:e.kind, namespace:e.namespace, key:e.key, mime:e.mime, bytes:Buffer.from(e.body,'base64'),
 }));

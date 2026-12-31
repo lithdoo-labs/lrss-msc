@@ -36,3 +36,4 @@ runs:
         (cd ../../frameworks/loom-realm/apps/pwa && npx tsc -p tsconfig.json)
         npm run build --prefix ../../frameworks/loom-realm --workspace @loomrealm/game-launcher-hostra
         test -s ../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/device-input.browser.js
+        test -s ../../frameworks/loom-realm/game-libs/game-common-controls/dist/browser/controls-settings.browser.js

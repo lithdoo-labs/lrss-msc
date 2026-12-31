@@ -4,6 +4,6 @@ const {products} = JSON.parse(readFileSync(new URL('../../delivery/products.json
 
 export function productScope(id) {
   const product = products.find(item => item.id === id);
-  if (!product || !/^\/pwa\/v2\/[a-z-]+\/$/.test(product.basePath)) throw Error('Missing V2 product scope: ' + id);
+  if (!product || product.basePath !== '/pwa/v3/' + id + '/') throw Error('Missing V3 product scope: ' + id);
   return product.basePath;
 }

@@ -1,7 +1,8 @@
 // Test-only scene authoring. Start from each product's compiled, empty drop plan.
 // The release payloads, saved games, and official preview servers are left untouched.
 import assert from 'node:assert/strict';
-import {readFile, mkdir, writeFile} from 'node:fs/promises';
+import {readPayload} from '../pwa/payload-records.mjs';
+import {productShell} from '../pwa/product-update.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {buildPwaBundle} from '../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
@@ -34,7 +35,7 @@ export function marketBatch(mapId, player, segments, {stress = false} = {}) {
 }
 
 export async function prepareDropScene({id,file,appId,basePath,shell,stress}, payloadPath = resolve(root,'projects',id,'dist',file)) {
-  const payload = JSON.parse(await readFile(payloadPath,'utf8'));
+  const payload = await readPayload(payloadPath);
   const travel = id === 'world-travel';
   const find = (namespace,key) => {
     const record = payload.content.find(e=>e.namespace===namespace && e.key===key);
@@ -52,10 +53,8 @@ export async function prepareDropScene({id,file,appId,basePath,shell,stress}, pa
   drops.batches = [marketBatch(field.mapId,field.player ?? field.fieldState.player,field.footholdCollisionPlan.segments,{stress})];
   record.body = Buffer.from(JSON.stringify(data)).toString('base64');
   const work = resolve(root,'.work/drop-scenes',stress ? 'stress' : '.',id);
-  const outputDir = resolve(work,'staging'), bundlePath = resolve(work,'scene.json');
-  await mkdir(work,{recursive:true});
-  await writeFile(bundlePath,JSON.stringify(payload));
-  const product = await buildPwaBundle({bundlePath,outputDir,appId,basePath});
+  const outputDir = resolve(work,'staging');
+  const product = await buildPwaBundle({payload,outputDir,appId,basePath,shell:productShell});
   await shell(outputDir,payload);
   await sealProduct(product);
   return outputDir;

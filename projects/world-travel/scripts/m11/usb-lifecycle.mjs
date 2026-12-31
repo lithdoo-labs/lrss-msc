@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {readReleaseIndex} from '../../../../tools/pwa/offline-release.mjs';
 import {packPath} from '../../../../frameworks/loom-realm/apps/pwa/src/offline-format.mjs';
 import {percentile,compareLoadTimes} from './metrics.mjs';
 
@@ -10,7 +11,9 @@ assert.ok(dir && ['evict','update','install'].includes(mode) && version==='candi
   'Usage: node usb-lifecycle.mjs DIR install|evict|update candidate [NEW_FILE.csv]');
 const files=readdirSync(dir);
 const read=file=>JSON.parse(readFileSync(join(dir,file),'utf8'));
-const launch=name=>read('../'+name+'/installation-launch.json');
+// The audit must use the same sealed locations selected by usb.mjs.
+const stage=name=>(name==='candidate' ? process.env.M11_CANDIDATE_DIR : process.env.M11_ORIGINAL_DIR) || join(dir,'..',name);
+const launch=name=>JSON.parse(readFileSync(join(stage(name),'installation-launch.json'),'utf8'));
 const settings={loadout:'marksman',speed:140,jump:123};
 const check=(state,name)=>{
   const expected=launch(name);
@@ -44,12 +47,16 @@ if(mode==='update'){
   rows.push(['阶段','启动模式','安装ID','包ID','地图','耗时ms','服务端分片请求','写入前B','采样峰值B','写入后或启动后B','完成安装数','证据']);
   const [file,report]=one(/^update-[0-9]+[.]json$/,r=>r.passed && r.candidate===launch(version).bundleId);
   assert.equal(report.original,launch('original').bundleId);
-  const fault={quota:0,missing:1,corrupt:1,interrupted:4};
+  const fault={missing:'failed',corrupt:'invalid-data',interrupted:'network',quota:'quota'};
   const labels=['original-cold',...Object.keys(fault).flatMap(k=>[k,k+'-recovery']),
     'upgrade','activated','candidate-cold','rollback','restored','rollback-cold'];
+  if(report.legacyLocation)labels.push('reupgrade','reactivated','reupgrade-cold');
   assert.deepEqual(report.runs.map(r=>r.label),labels);
-  const hashes=name=>new Set(read('../'+name+'/installation-index.json').packs.map(p=>p.hash));
-  const oldPacks=hashes('original'),newPacks=hashes(version);
+  const hashes=async name=>{
+    const index=await readReleaseIndex(file=>readFileSync(join(stage(name),file)));
+    return new Set(index.packs.map(p=>p.hash));
+  };
+  const oldPacks=await hashes('original'),newPacks=await hashes(version);
   const delta=[...newPacks].filter(h=>!oldPacks.has(h));
   const restore=[...oldPacks].filter(h=>!newPacks.has(h));
   assert.deepEqual(report.delta,delta);
@@ -62,24 +69,26 @@ if(mode==='update'){
   assert.notEqual(old,current);
   for(const r of report.runs){
     const {v,label}=r;
-    const upgraded=['activated','candidate-cold','rollback'].includes(label);
+    const repeat=['reactivated','reupgrade-cold'].includes(label);
+    const upgraded=repeat || ['activated','candidate-cold','rollback'].includes(label);
     check(v,upgraded?version:'original');
-    assert.equal(v.id,upgraded?current:['restored','rollback-cold'].includes(label)?restored:old);
-    assert.deepEqual(JSON.parse(v.settings),settings);
-    assert.equal(v.mode,['activated','restored'].includes(label)?'confirmed':'local');
-    if(!Object.hasOwn(fault,label)){
-      const expected=label==='upgrade'?delta.length:label==='rollback'&&!rollback.retained?restore.length:0;
-      assert.equal(r.requests,expected);
-    }
+    const reinstalled=report.runs.find(row=>row.label==='reupgrade')?.v.ids[report.candidate];
+    assert.equal(v.id,repeat?reinstalled:upgraded?current:['restored','rollback-cold','reupgrade'].includes(label)?restored:old);
+    const values=JSON.parse(v.settings);
+    if (report.legacyLocation && values.mapId===report.legacyLocation) delete values.mapId;
+    assert.deepEqual(values,settings);
+    assert.equal(v.mode,['activated','restored','reactivated'].includes(label)?'confirmed':'local');
     if(Object.hasOwn(fault,label)){
       assert.equal(r.paths.length,r.requests);
-      const affected=r.paths.filter(path=>path.endsWith(packPath(delta[0])));
-      assert.equal(affected.length,fault[label]);
-      if(label==='quota')assert.equal(r.requests,0);
-      assert.match(r.message,/重试更新/);
-      assert.ok(r.warnings.length);
+      assert.equal(r.updateError.code,fault[label]);
+      if(label!=='quota')assert.ok(r.paths.some(path=>path.endsWith(packPath(delta[0]))));
       assert.deepEqual(r.completed,[report.original]);
-    }
+    } else if (['upgrade','rollback','reupgrade'].includes(label)) {
+      assert.equal(r.requests,r.paths.length);
+      const allowed=label==='rollback'?restore:delta;
+      for(const path of r.paths)assert.ok(allowed.some(hash=>path.endsWith(packPath(hash))));
+      assert.equal(new Set(r.paths).size,r.requests);
+    } else assert.equal(r.requests,0);
     if(r.before!=null)assert.ok(r.peak>=r.before && r.peak>=r.after);
     rows.push([label,v.mode,v.id,v.bundle,v.map,r.ms,r.requests,r.before,r.peak,r.after??v.storage.usage,r.completed?.length,file]);
     console.log(label,r.ms,r.requests,r.peak??v.storage.usage);

@@ -479,7 +479,7 @@ async function main() {
     await writeJson(join(out, "flow-fields.json"), verified.flow);
     input ??= await exportProductInput({...productInput, payloadSha256:first});
     await step("product", async () => ({ stagingDir: staging.stagingDir, ...input, deterministic: true, bundleId: staging.bundleId,
-      content: staging.contentCount, installation: verified.report,
+      content: staging.contentCount, statistics: staging.statistics, installation: verified.report,
       flow: { regeneratedMaps: verified.flow.maps.length, legacyFlow1: verified.flow.legacyFlow1 },
       costs: { loadouts: costs.loadouts, maps: costs.maps.length, pairs: costs.pairs.length, peakSceneRgba: costs.peakScene.scene.rgba, peakNpcRgba: costs.peakNpc.npc.rgba } }));
   }

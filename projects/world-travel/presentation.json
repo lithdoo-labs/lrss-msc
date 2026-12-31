@@ -3,6 +3,7 @@
   "styles": [],
   "scripts": [
     { "databasePath": "adventure", "namespace": "Presentation", "key": "controls/device-input.browser.js" },
+    { "databasePath": "adventure", "namespace": "Presentation", "key": "controls/controls-settings.browser.js" },
     { "databasePath": "adventure", "namespace": "Presentation", "key": "ms-viewport/ms-viewport.browser.js" },
     { "databasePath": "adventure", "namespace": "Presentation", "key": "ms-avatar/ms-avatar.browser.js" },
     { "databasePath": "adventure", "namespace": "Presentation", "key": "ms-skill-visual/ms-skill-visual.browser.js" },

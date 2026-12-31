@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { prefix as travelScope } from "../scripts/test-hub/serve.mjs";
 import { createRequire } from "node:module";
 import test from "node:test";
 
@@ -7,7 +8,7 @@ const { chromium } = requireFromFramework("playwright");
 
 test("PWA transformation smoke follows movement, plays all seven frames and leaves the body fade independent", { timeout: 90_000 }, async () => {
   const url = process.env.LOOMREALM_PWA_URL;
-  assert.ok(url?.endsWith("/pwa/v2/world-travel/"));
+  assert.ok(url?.endsWith(travelScope));
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 900, height: 650 } });

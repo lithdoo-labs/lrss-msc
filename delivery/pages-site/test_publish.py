@@ -23,42 +23,94 @@ RELEASE = {"draft": False, "tag_name": TAG, "assets": [
     for name in ["pages-site.tgz", "pages-site.tgz.sha256"]]}
 
 
+CERT = "B9:3E:88:03:D4:36:05:1D:45:5C:22:55:57:7D:07:69:14:F0:FF:C2:22:6F:62:E4:6C:FF:B9:BB:4B:1A:CF:C7"
+
+
+def sha256(body):
+    return hashlib.sha256(body).hexdigest()
+
+
+def wire(value):
+    return (json.dumps(value, separators=(",", ":")) + "\n").encode()
+
+
 def archive(tamper=False, repository=REPOSITORY, numbers=(42, 42), parts=False):
-    files = {name: b"fixture" for name in ["index.html", ".nojekyll", ".well-known/assetlinks.json", "pwa/adventure-island/index.html"]}
-    entries = []
+    files = {name: b"fixture" for name in ["index.html", ".nojekyll", "pwa/adventure-island/index.html"]}
+    entries, links = [], []
     for product, number in zip(["world-travel", "boss-battle"], numbers):
-        files["twa/" + product + ".apk"] = b"fixture"
-        for name in ["index.html", "window.js", "session-worker.js", "worker-runner.js", "service-worker.js", "generation.json", "installation-bundle.json", "installation-launch.json", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "bootstrap.js"]:
-            files["pwa/v2/" + product + "/" + name] = b"fixture"
-        base = "/pwa/v2/" + product + "/"
-        launch = {"bundleId": product}
+        app_id = "adventure-island" if product == "world-travel" else product
+        package_id = "ltd.lithd." + app_id.replace("-", "")
+        links.append({"relation": ["delegate_permission/common.handle_all_urls"],
+                      "target": {"namespace": "android_app", "package_name": package_id,
+                                 "sha256_cert_fingerprints": [CERT]}})
+        base = "/pwa/v3/" + product + "/"
+        prefix = base[1:]
+        files["pwa/v2/" + product + "/index.html"] = b"upgrade"
+        apk = "twa/" + product + ".apk"
+        files[apk] = b"fixture"
+        runtime = ["window.js", "session-worker.js", "worker-runner.js", "service-worker.js"]
+        for name in runtime + ["index.html", "bootstrap.js", "icons/icon-192.png", "icons/icon-512.png"]:
+            files[prefix + name] = b"fixture"
+        icons = [{"src": f"icons/icon-{n}.png?v=1", "sizes": f"{n}x{n}"} for n in (192, 512)]
+        files[prefix + "manifest.json"] = wire({"id": base, "scope": base, "start_url": base, "icons": icons})
+        generation = "pwa-v1-" + "c" * 32
+        files[prefix + "generation.json"] = wire({"version": 1, "generation": generation, "appId": app_id,
+            "basePath": base, "runtime": {name: sha256(files[prefix + name]) for name in runtime}})
+
+        def descriptor(path, mime="application/json"):
+            body = files[prefix + path.split("?")[0]]
+            return {"path": path, "mime": mime, "bytes": len(body), "sha256": sha256(body)}
+
+        def pages(items):
+            data = wire(items)
+            path = "indexes/" + sha256(data) + ".json"
+            files[prefix + path] = data
+            return [descriptor(path)]
+
+        shell = {name: "text/javascript" for name in runtime[:-1] + ["bootstrap.js"]}
+        shell.update({"manifest.json": "application/json", "index.html": "text/html"})
+        shell.update({icon["src"]: "image/png" for icon in icons})
+        shell_pages = pages([descriptor(path, shell[path]) for path in sorted(shell)])
+        raw = b"fixture"
+        digest = sha256(raw)
+        files[prefix + "packs/" + digest + ".bin"] = raw if parts != "corrupt" else b"changed"
+        ref = {"pack": digest, "size": len(raw), "offset": 0, "mime": "text/javascript",
+               "contentVersion": "sha256:" + digest}
+        index = {"version": 3, "gameEntryText": pages(["{}"]), "launchManifestText": pages(["{}"]),
+                 "scripts": pages([{"databasePath": "game", "namespace": "UI", "key": "main"}]), "styles": [],
+                 "packs": pages([{"hash": digest, "size": len(raw)}]),
+                 "content": pages([{**ref, "databasePath": "game", "namespace": "resource.UI", "kind": "resource", "key": "main"}]),
+                 "executables": pages([{**ref, "logicalModule": f"main{i}.mjs"}
+                                       for i in range(1025 if parts == "module-limit" else 1)])}
+        files[prefix + "installation-index.json"] = wire(index)
+        root = descriptor("installation-index.json")
+        if parts in ("page", "shell"):
+            page = (index["content"] if parts == "page" else shell_pages)[0]
+            files[prefix + page["path"]] = b"[]\n"
+        if parts == "orphan":
+            files[prefix + "indexes/" + sha256(b"[]") + ".json"] = b"[]"
+        if parts == "runtime":
+            files[prefix + "service-worker.js"] = b"changed"
+        launch = {"bundleId": "loomrealm-pwa-v3-" + sha256((generation + "\0" + root["sha256"]).encode()),
+                  "index": root, "packBytes": len(raw)}
         if number is not None:
-            launch["offlineRelease"] = {"appId": "adventure-island" if product == "world-travel" else product,
-                                        "basePath": base, "release": number}
-        raw = files.pop(base[1:] + "installation-bundle.json")
-        digest = hashlib.sha256(raw).hexdigest()
-        files[base[1:] + "packs/" + digest + ".bin"] = raw if parts != "corrupt" else b"changed"
-        ref = {"pack": digest, "size": len(raw), "offset": 0, "contentVersion": "sha256:" + digest}
-        data = json.dumps({"version": 2, "packs": [{"hash": digest, "size": len(raw)}],
-                           "content": [ref], "executables": []}).encode()
-        files[base[1:] + "installation-index.json"] = data
-        index_hash = hashlib.sha256(data).hexdigest()
-        launch["index"] = {"path": "installation-index.json", "mime": "application/json",
-                           "bytes": len(data), "sha256": index_hash}
-        launch["packBytes"] = len(raw)
-        launch["bundleId"] = "loomrealm-pwa-v2-" + hashlib.sha256(("generation\0" + index_hash).encode()).hexdigest()
-        if number is not None:
-            launch["offlineRelease"].update(version=2, generation="generation")
-        data = json.dumps(launch).encode()
-        files[base[1:] + "installation-launch.json"] = data
+            launch["offlineRelease"] = {"version": 2 if parts == "v2" else 3, "appId": app_id, "basePath": base,
+                                        "generation": generation, "release": number,
+                                        "launchCoreHash": sha256(wire(launch)), "shell": shell_pages}
+        files[prefix + "installation-launch.json"] = wire(launch)
         entries.append({"id": product, "basePath": base, "bundleId": launch["bundleId"],
-                        "apk": {"versionCode": 1000000000 + (number or 0)},
-                        "offline": {"release": number, "launchSha256": hashlib.sha256(data).hexdigest()}})
-    manifest = {"products": entries, "sourceSha": SHA, "sourceRepository": repository, "origin": ORIGIN,
-                "files": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in files.items()}}
+                        "distribution": {"indexBytes": root["bytes"], "indexSha256": root["sha256"],
+                                         "packBytes": len(raw), "packCount": 1},
+                        "apk": {"versionCode": 1_000_000_000 + (number or 0), "packageId": package_id, "path": "/" + apk,
+                                "certificateSha256": CERT, "sha256": sha256(files[apk])},
+                        "offline": {"release": number, "launchSha256": sha256(wire(launch))}})
+    files[".well-known/assetlinks.json"] = wire(links)
+    manifest = {"formatVersion": 1, "products": entries, "sourceSha": SHA, "sourceRepository": repository, "origin": ORIGIN,
+                "totalBytes": sum(map(len, files.values())),
+                "files": {name: {"bytes": len(data), "sha256": sha256(data)} for name, data in files.items()}}
     files["release.json"] = json.dumps(manifest).encode()
     if tamper:
-        files["pwa/v2/world-travel/window.js"] = b"modified"
+        files["pwa/v3/world-travel/window.js"] = b"modified"
     output = io.BytesIO()
     with tarfile.open(fileobj=output, mode="w:gz") as tar:
         for name, data in files.items():
@@ -136,10 +188,13 @@ class PublisherTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             self.execute(root, wanted=SHA, parts=True)
-            self.assertEqual(len(list((root / "site/pwa/v2").glob("*/packs/*.bin"))), 2)
-        with tempfile.TemporaryDirectory() as temp:
-            with self.assertRaises(AssertionError):
-                self.execute(pathlib.Path(temp), wanted=SHA, parts="corrupt")
+            self.assertEqual(len(list((root / "site/pwa/v3").glob("*/packs/*.bin"))), 2)
+        for damage in ["corrupt", "page", "shell", "orphan", "runtime", "v2", "module-limit"]:
+            with self.subTest(damage=damage), tempfile.TemporaryDirectory() as temp:
+                root = pathlib.Path(temp)
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.execute(root, wanted=SHA, parts=damage)
+                self.assertFalse((root / "site").exists())
 
     def test_scheduled_check_preserves_active_release(self):
         with tempfile.TemporaryDirectory() as temp:

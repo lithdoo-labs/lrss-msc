@@ -1,6 +1,6 @@
-import {readInstallation} from '../../../../tools/pwa/offline-release.mjs';
-import {Readable} from 'node:stream';
-/** Exercise the real installer with two content releases on one origin and shell. */
+/** Replay the archived M10 monolithic installer. V3 upgrades use m11/verify-upgrade.mjs. */
+import {createHash} from 'node:crypto';
+import {bundleJsonChunks} from '../../../../tools/pwa/payload-records.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {readFile} from 'node:fs/promises';
@@ -9,27 +9,28 @@ import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import {pipeline} from 'node:stream/promises';
-import {createGameServer} from '../test-hub/serve.mjs';
-import {pwaBundleId} from '../../../../frameworks/loom-realm/apps/pwa/scripts/pwa-bundle-id.mjs';
+import {previewServer} from '../../../../tools/pwa/preview.mjs';
 
 const {chromium}=createRequire(new URL('../../../../frameworks/loom-realm/package.json',import.meta.url))('playwright');
 const [, ,previous,root='dist/staging/adventure-island']=process.argv;
 assert.ok(previous,'Usage: node scripts/m10/verify-versions.mjs previous247.json [staging]');
-const {generation}=JSON.parse(await readFile(join(root,'generation.json'),'utf8'));
+const {generation,basePath:prefix}=JSON.parse(await readFile(join(root,'generation.json'),'utf8'));
+const {offlineRelease,...core}=JSON.parse(await readFile(join(root,'installation-launch.json'),'utf8'));
+assert.ok(!core.index && core.presentation && prefix?.startsWith('/') && prefix.endsWith('/'),
+  'M10 requires the archived 271-map single-JSON staging directory. For V3 use scripts/m11/verify-upgrade.mjs.');
 async function release(path,maps) {
-  const {bundleId,...payload}=JSON.parse(Buffer.isBuffer(path) ? path : await readFile(path,'utf8'));
-  assert.equal(pwaBundleId(generation,payload),bundleId);
+  const {bundleId,...payload}=JSON.parse(await readFile(path,'utf8'));
+  // The historical identity covered the JSON payload, not a V3 index digest.
+  const digest=createHash('sha256').update(generation).update('\0');
+  for (const chunk of bundleJsonChunks(payload)) digest.update(chunk);
+  assert.equal('loomrealm-pwa-sha256-'+digest.digest('hex'),bundleId);
   assert.equal(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key!=='bootstrap').length,maps);
   return {path,maps,launch:{bundleId,presentation:payload.presentation}};
 }
 const old=await release(previous,247);
-const current=await release(await readInstallation(root),271);
-// This fixture exercises the original unsealed 247/271-map installation protocol.
-// Sealed releases and forward recovery are covered by tests/delivery/offline-products.test.mjs.
-const {offlineRelease,...core}=JSON.parse(await readFile(join(root,'installation-launch.json'),'utf8'));
+const current=await release(join(root,'installation-bundle.json'),271);
 assert.deepEqual(current.launch,core);
-const shell=createGameServer(root);
-const prefix='/pwa/v2/world-travel/';
+const shell=previewServer(root,prefix);
 let active,interrupt,downloads;
 const server=createServer((req,res)=>{
   const route=new URL(req.url,'http://localhost').pathname;
@@ -40,7 +41,7 @@ const server=createServer((req,res)=>{
     downloads++;
     res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
     // Simulate a response truncated before the browser receives a complete JSON document.
-    const stream=Buffer.isBuffer(active.path) ? Readable.from(interrupt ? active.path.subarray(0,65536) : active.path) : createReadStream(active.path,interrupt?{end:65535}:undefined);
+    const stream=createReadStream(active.path,interrupt?{end:65535}:undefined);
     pipeline(stream,res).catch(error=>res.destroy(error));
   } else shell.emit('request',req,res);
 });

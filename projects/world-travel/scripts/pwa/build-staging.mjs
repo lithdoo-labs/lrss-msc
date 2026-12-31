@@ -1,36 +1,10 @@
 #!/usr/bin/env node
 /**
- * Adventure Island PWA staging orchestration — Stage 4B-0 (product side).
- *
- * Fail-closed orchestration around the pinned LoomRealm builder and offline finalizer.
- *
- *   1. Preconditions are verified BEFORE anything is written: the checked-out
- *      LoomRealm HEAD must equal the repository Gitlink (the only trusted
- *      pin; never auto-updated or downloaded here), the generic builder
- *      script plus its helpers must actually exist in the submodule, and the
- *      builder's required build artifacts (game-common-controls browser
- *      bundle, esbuild toolchain) must be present. Any missing precondition
- *      exits non-zero with upgrade/build guidance.
- *   2. The default path builds the small v1 payload file. An explicit M11
- *      source build can hand over the v1 object directly.
- *   3. The default path invokes the REAL generic builder CLI with pinned arguments
- *      (--app-id adventure-island --base-path /pwa/v2/world-travel/) and a
- *      single fixed, untracked staging directory
- *      <repo>/dist/staging/adventure-island/ — no CLI override exists. The
- *      generic builder recursively deletes that directory, so the existing
- *      path chain is verified symlink-free, untracked, and outside every
- *      protected tree BEFORE the builder is spawned. Object builds use the
- *      same upstream validation, generation and packing functions in a new
- *      directory. Only a verified and sealed build may replace its target.
- *   4. The builder's real outputs are verified: generation.json
- *      (appId/basePath), installation-index.json and verified packs (matching the
- *      product payload), index.html and the four runtime scripts.
- *   5. The builder receipt binds these outputs to the final product shell.
- *      Chromium installation and offline restarts run separately in CI.
- *
- * No production ports, Docker, reverse proxy, or deployment is touched.
+ * Stage only below the product dist directory, with a checked framework pin.
+ * Both source inputs and file fixtures use the same public LoomRealm builder.
+ * Verify the payload, install the product shell and seal the candidate in a
+ * separate directory before replacing a previously qualified release.
  */
-import { spawnSync } from "node:child_process";
 import { execFileSync } from "node:child_process";
 import { lstat, mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -39,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { assertRepositoryFrameworkPin, buildAdventureIslandInstallationBundle } from "./build-installation-bundle.mjs";
 import { INSTALL_BASE_PATH, assertInstallShell, writeInstallShell } from "./install-shell.mjs";
+import { assertProductStatistics } from '../../../../tools/pwa/product-budget.mjs';
 import { assertInstallationBudget } from './assert-installation-budget.mjs';
 import { inspectStage, releaseNumber, sealProduct } from '../../../../tools/pwa/offline-release.mjs';
 import { bundleJsonChunks } from '../../../../tools/pwa/payload-records.mjs';
@@ -52,11 +27,13 @@ export const STAGING_BASE_PATH = INSTALL_BASE_PATH;
 
 const GENERIC_BUILDER = join("apps", "pwa", "scripts", "build-bundle.mjs");
 const GENERIC_BUILDER_HELPERS = Object.freeze([
+  join("apps", "pwa", "scripts", "build-bundle-core.mjs"),
   join("apps", "pwa", "scripts", "build-identity.mjs"),
   join("apps", "pwa", "scripts", "pwa-bundle-id.mjs"),
 ]);
 const REQUIRED_BUILT_ARTIFACTS = Object.freeze([
   join("game-libs", "game-common-controls", "dist", "browser", "device-input.browser.js"),
+  join("game-libs", "game-common-controls", "dist", "browser", "controls-settings.browser.js"),
 ]);
 const RUNTIME_ARTIFACTS = Object.freeze([
   "index.html",
@@ -65,8 +42,6 @@ const RUNTIME_ARTIFACTS = Object.freeze([
   "worker-runner.js",
   "service-worker.js",
 ]);
-/** Verified upstream revision that provides the generic builder. */
-const UPSTREAM_GENERIC_BUILDER_REVISION = "93648192323bf5f57996b7b54cbae641d8a53fdb";
 
 const SENSITIVE_MARKERS = Object.freeze(["research", "glm-work", "task/"]);
 
@@ -116,8 +91,7 @@ async function assertGenericBuilderPresent(framework, builderScript) {
   if (facts === null || !facts.isFile()) {
     throw new Error(
       `the pinned LoomRealm checkout does not contain the generic PWA builder at ${relative(framework, builderScript)}; `
-        + `Stage 4B requires a maintainer PR updating the loom-realm Gitlink to a revision with apps/pwa/scripts/build-bundle.mjs `
-        + `(verified upstream: ${UPSTREAM_GENERIC_BUILDER_REVISION}); this tool never upgrades or downloads the submodule itself`,
+        + 'this tool never upgrades or downloads the submodule itself',
     );
   }
   for (const helper of GENERIC_BUILDER_HELPERS) {
@@ -150,14 +124,8 @@ async function assertFrameworkBuildArtifacts(framework) {
   }
 }
 
-/**
- * The generic builder recursively deletes the staging directory, so every
- * EXISTING segment of <repo>/dist/staging/adventure-island must be a real
- * directory (no symlinks anywhere in the chain — a symlink would be deleted
- * through), must contain no Git-tracked files, and must stay out of every
- * protected tree. Missing segments are fine (the builder creates them under
- * the validated chain). The same checks protect isolated M11 staging.
- */
+/** Require an untracked path below dist. Validate before construction and
+ * again before swapping directories so neither path can cross a symlink. */
 async function assertSafeStagingDirectory(game, stagingDir) {
   const distRoot = join(game, "dist");
   if (!insideDirectory(distRoot, stagingDir)) {
@@ -180,7 +148,7 @@ async function assertSafeStagingDirectory(game, stagingDir) {
     const facts = await pathFacts(directory);
     if (facts === null) break; // deeper missing segments are created by the builder under the validated chain
     if (facts.isSymbolicLink()) {
-      throw new Error(`refusing to hand a symlinked staging path to the generic builder (it would rm -rf through it): ${directory}`);
+      throw new Error(`refusing to hand a symlinked staging path to the generic builder: ${directory}`);
     }
     if (!facts.isDirectory()) {
       throw new Error(`the staging path exists but is not a directory: ${directory}`);
@@ -189,7 +157,7 @@ async function assertSafeStagingDirectory(game, stagingDir) {
   const tracked = execFileSync("git", ["-C", game, "ls-files", "--", stagingDir],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   if (tracked !== "") {
-    throw new Error(`refusing to stage into a directory containing Git-tracked files (the generic builder would delete them): ${stagingDir}`);
+    throw new Error(`refusing to stage into a directory containing Git-tracked files: ${stagingDir}`);
   }
 }
 
@@ -202,27 +170,10 @@ async function defaultRunPayloadBuilder({ gameRoot, frameworkRoot, outputFile })
   return buildAdventureIslandInstallationBundle({ gameRoot, frameworkRoot, outputFile });
 }
 
-/** Default generic-builder step: the real upstream CLI with pinned arguments. */
-function defaultRunGenericBuilder({ builderScript, payloadPath, stagingDir }) {
-  const result = spawnSync(
-    process.execPath,
-    [
-      builderScript,
-      "--bundle", payloadPath,
-      "--app-id", STAGING_APP_ID,
-      "--base-path", STAGING_BASE_PATH,
-      "--output-dir", stagingDir,
-    ],
-    { cwd: dirname(builderScript), encoding: "utf8" },
-  );
-  if (result.error !== undefined) {
-    throw new Error(`failed to execute the generic PWA builder: ${result.error.message}`);
-  }
-  if (result.status !== 0) {
-    const details = `${result.stderr}\n${result.stdout}`.trim();
-    throw new Error(`the generic PWA builder failed (exit ${result.status}): ${details.slice(-2000)}`);
-  }
-  return JSON.parse(result.stdout.trimEnd().split("\n").at(-1));
+function defaultRunGenericBuilder({ builderScript, payload, stagingDir }) {
+  return buildFromPayload({
+    builderScript, payload, outputDir: stagingDir, appId: STAGING_APP_ID, basePath: STAGING_BASE_PATH,
+  });
 }
 
 /** Verifies the generic builder's REAL outputs against the product inputs. */
@@ -232,9 +183,8 @@ async function verifyStagingOutput(stagingDir, payload) {
     || typeof generation.generation !== "string" || generation.generation.length === 0) {
     throw new Error(`generation.json does not describe the pinned Adventure Island staging product: ${JSON.stringify(generation)}`);
   }
-  const {launch, distribution} = await inspectStage(stagingDir, {payload});
+  const {launch, distribution, statistics} = await inspectStage(stagingDir, {payload});
   const bundle = {...payload, bundleId: launch.bundleId};
-  assertPublishableBundleContent(bundle);
   for (const artifact of RUNTIME_ARTIFACTS) {
     const facts = await pathFacts(join(stagingDir, artifact));
     if (facts === null || !facts.isFile()) {
@@ -242,7 +192,7 @@ async function verifyStagingOutput(stagingDir, payload) {
     }
   }
   await assertInstallShell(stagingDir, bundle);
-  return { generation, bundle, distribution };
+  return { generation, bundle, distribution, statistics };
 }
 
 // A failed build leaves the previous release in place. Preserve its directory
@@ -262,7 +212,7 @@ async function publishCandidate(game, candidate, target) {
 }
 
 /**
- * Builder overrides are for CLI-path tests. Only the programmatic source build
+ * Builder overrides are for file-path tests. Only the programmatic source build
  * can select fromPayload and supply a payload object and isolated stagingDir.
  */
 export async function buildAdventureIslandPwaStaging({
@@ -293,7 +243,7 @@ export async function buildAdventureIslandPwaStaging({
   await assertSafeStagingDirectory(game, stagingDir);
   if (fromPayload && (runPayloadBuilder === defaultRunPayloadBuilder || builderScript !== undefined ||
       runGenericBuilder !== defaultRunGenericBuilder || payloadOutputFile !== undefined)) {
-    throw new TypeError("fromPayload requires an object builder without CLI or file overrides");
+    throw new TypeError("fromPayload requires an object builder without builder or file overrides");
   }
 
   const payloadSummary = await runPayloadBuilder({ gameRoot: game, frameworkRoot: framework,
@@ -301,29 +251,28 @@ export async function buildAdventureIslandPwaStaging({
   const payloadFile = fromPayload ? undefined : payloadSummary.outputFile ?? payloadPath;
   const payload = fromPayload ? payloadSummary.payload : JSON.parse(await readFile(payloadFile, "utf8"));
   if (!payload) throw new TypeError("Expected a World Travel payload object");
-  assertInstallationBudget(payload); // Protect injected/prebuilt paths before staging deletion.
+  assertInstallationBudget(payload);
+  assertPublishableBundleContent(payload);
 
-  let outputDir = stagingDir;
-  if (fromPayload) {
-    await assertSafeStagingDirectory(game, stagingDir);
-    await mkdir(dirname(stagingDir), { recursive: true });
-    outputDir = await mkdtemp(join(dirname(stagingDir), ".travel-build-"));
-  }
+  await assertSafeStagingDirectory(game, stagingDir);
+  await mkdir(dirname(stagingDir), { recursive: true });
+  const outputDir = await mkdtemp(join(dirname(stagingDir), ".travel-build-"));
   try {
-    const product = fromPayload
-      ? await buildFromPayload({ frameworkRoot: framework, payload, outputDir,
-          appId: STAGING_APP_ID, basePath: STAGING_BASE_PATH })
-      : await runGenericBuilder({ builderScript: builder, payloadPath: payloadFile, stagingDir });
+    const product = await runGenericBuilder({
+      builderScript: builder, payloadPath: payloadFile, payload, stagingDir: outputDir,
+    });
+    if (product?.statistics) assertProductStatistics(product.statistics, STAGING_APP_ID);
     await writeInstallShell(outputDir, payload);
     const verified = await verifyStagingOutput(outputDir, payload);
     if (product?.outputDir !== outputDir || product.bundleId !== verified.bundle.bundleId ||
         product.generation !== verified.generation.generation || product.appId !== STAGING_APP_ID ||
         product.basePath !== STAGING_BASE_PATH) throw new Error("Unexpected LoomRealm build receipt");
     await sealProduct(product, release);
-    const previousStagingDir = fromPayload ? await publishCandidate(game, outputDir, stagingDir) : undefined;
+    const previousStagingDir = await publishCandidate(game, outputDir, stagingDir);
     return Object.freeze({
       release,
       distribution: verified.distribution,
+      statistics: verified.statistics,
       appId: STAGING_APP_ID,
       basePath: STAGING_BASE_PATH,
       stagingDir,
@@ -337,7 +286,7 @@ export async function buildAdventureIslandPwaStaging({
     });
   } catch (error) {
     // Only our newly created scratch directory can be discarded on failure.
-    if (fromPayload) await rm(outputDir, { recursive: true, force: true });
+    await rm(outputDir, { recursive: true, force: true });
     throw error;
   }
 }
@@ -359,7 +308,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.log(JSON.stringify(result));
     } catch (cause) {
       console.error(`build-staging: ${cause.message}`);
-      console.error("Stage 4B-0 fail closed: nothing was written or deleted. A local staging build is not a Chromium/Service-Worker E2E.");
+      console.error("World Travel staging failed. No release was published.");
       process.exitCode = 1;
     }
   }
