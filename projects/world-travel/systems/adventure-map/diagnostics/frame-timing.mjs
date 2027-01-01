@@ -2,7 +2,8 @@ import {createProjectionProbe} from '../../../../../src/presentation/projection/
 
 // A bounded per-scene trace, read by CDP only after the measurement. Do not
 // retain gameplay objects or introduce messages on the renderer's data port.
-export function createWorkerFrameTiming(clock = performance, capacity = 512) {
+// Keep the full 17 s Cloud Park battle, including the opening volleys.
+export function createWorkerFrameTiming(clock = performance, capacity = 2048) {
   let projection, sceneEpoch, log, count, revision, step, publications;
   let current, started, stepStart, encoder;
   // Separate opt-in pass only. JSON size at the MSC domain boundary excludes

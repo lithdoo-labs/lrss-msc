@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {directionTable} from '../../systems/game-settings/map-router/world-map-navigation.mjs';
-import {stats} from './metrics.mjs';
+import {stats,summarizeWorker} from './metrics.mjs';
 import {focusMs,focusScenario,surfaceSample,surfaceTimeline} from './victoria-frames.mjs';
 import {createVictoriaProbe} from './victoria-probe.mjs';
 import {walkPortals} from './walk-portals.mjs';
@@ -89,6 +89,11 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       await ev('document.querySelector("wt-map-router").shadowRoot.getElementById("'+region+'").click()');
     }
     if (region) await until('visible '+region,()=>ev('(()=>{const m=document.querySelector("wt-map-router");return m?.selected==="'+region+'" && m.ready && m.map.shown})()'),10000);
+    else if (data.mode==='trial' && !data.trips.length) {
+      // The initial spot can already be selected while the router is opening.
+      await until('initial map visible',()=>ev('(()=>{const m=document.querySelector("wt-map-router");return m?.ready && m.map.shown})()'),10000);
+      await wait(300);
+    }
     const [spots,from]=await until('destination '+id,async()=>{
       const state=await view();
       return state[0]?.some(p=>p.action?.targetMapId===id) && state[0].some(p=>p.id===state[1]) && state;
@@ -124,7 +129,8 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     await wait(1250);
   }
   async function measure(label,work,focused=false){
-    const diagnostic=focused&&process.env.M11_FRAME_TIMING==='1';
+    const battle=label==='battle';
+    const diagnostic=(focused||battle)&&process.env.M11_FRAME_TIMING==='1';
     const trace=focused && label==='training-Q' && process.env.M11_RENDER_TRACE==='1';
     // Bracket Chrome's monotonic clock outside the input window. This is a
     // consistency check, not a guarantee of synchronization with SurfaceFlinger.
@@ -150,7 +156,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     await capture();
     const markers=diagnostic?[await marker()]:null;
     if(trace)await c.startTrace();
-    await ev('('+record+')('+(focused?createVictoriaProbe:'null')+','+diagnostic+')');
+    await ev('('+record+')('+(focused||battle?createVictoriaProbe:'null')+','+(focused&&diagnostic)+')');
     // A synchronous adb subprocess can delay key-up by hundreds of milliseconds
     // on a busy build host. Drain all outstanding samples before reordering.
     const pending=[];
@@ -170,6 +176,13 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       markers.push(await marker());
       result.markers=markers;
       result.worker=await c.workerTiming();
+      if(battle){
+        const {origin,log}=result.worker;
+        const steps=result.steps=summarizeWorker(result.worker,page.start,page.end);
+        assert.ok(steps.valid && origin+log[0].t<=page.start && origin+log.at(-1).t+log.at(-1).duration>=page.end,
+          'Incomplete battle timing window');
+        console.log('Battle Worker',steps);
+      }
     }
     const trip=data.trips.at(-1);
     if(!page.snapshots.every(s=>s[9]===(trip.arrival??trip.id))){

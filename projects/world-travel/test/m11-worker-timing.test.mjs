@@ -59,6 +59,21 @@ test('Worker timing records committed ticks, stage costs and nonempty publicatio
   assert.deepEqual([summary.ticks,summary.p99,summary.publications,summary.discarded],[2,2,1,1]);
 });
 
+test('Worker timing keeps the opening volleys through a full Cloud Park battle',()=>{
+  const {timer,prepare,commit} = fixture();
+  // Include the time between entering the map and pressing the first key.
+  for (let revision=1;revision<=1000;revision++) {
+    timer.drain(plan,()=>{
+      prepare();
+      commit(revision,[]);
+    });
+  }
+  const snapshot=timer.snapshot();
+  assert.equal(snapshot.overwritten,0);
+  assert.equal(snapshot.log[0].ticks[0][0],1);
+  assert.equal(snapshot.log.at(-1).ticks[0][0],1000);
+});
+
 test('rank reasons and optional UTF-8 payload sizes distinguish updates from structural patches',()=>{
   const {timer,probe} = fixture(3);
   const nodes = [{key:'受击',attrs:{set:{'stack-rank':'3'}}}];

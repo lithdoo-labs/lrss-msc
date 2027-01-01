@@ -55,17 +55,26 @@ export function uniqueBy(values, key) {
   }
   return result;
 }
-// Only remember graphs we have walked to completion. A caller may have
-// shallow-frozen a record that still contains mutable children.
-const deeplyFrozen = new WeakSet();
+// Return the existing record so the derived class installs its native private
+// field directly on it, even when the record was already shallow-frozen.
+// This avoids registering every tick's feedback in the same WeakSet as map
+// plans. Neither a spread nor a structured clone carries the proof across.
+class ExistingRecord {
+  constructor(record) { return record; }
+}
+class DeepFreezeProof extends ExistingRecord {
+  #complete;
+  static has(record) { return #complete in record; }
+}
 export function isDeeplyFrozen(value) {
-  return deeplyFrozen.has(value);
+  return value !== null && typeof value === "object" && DeepFreezeProof.has(value);
 }
 export function freezeDeep(value) {
-  if (value && typeof value === "object" && !deeplyFrozen.has(value)) {
+  if (value && typeof value === "object" && !DeepFreezeProof.has(value)) {
     for (const child of Object.values(value)) freezeDeep(child);
     Object.freeze(value);
-    deeplyFrozen.add(value);
+    // A getter can complete a nested traversal of this record first.
+    if (!DeepFreezeProof.has(value)) new DeepFreezeProof(value);
   }
   return value;
 }
