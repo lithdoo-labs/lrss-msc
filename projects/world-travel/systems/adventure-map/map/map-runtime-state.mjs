@@ -172,10 +172,28 @@ function checkOtherPlacements(plan, snapshot) {
   return {mobs, placements: [...plan.placements, ...summons.map(m=>m.summon.placement)]};
 }
 
+// The set of required fields depends only on the format and combat mode.
+// Keep active-only fields out of persisted snapshots, including summons.
+function populationFields(skills) {
+  const header = ['formatVersion', 'mapId', 'compatibilityStamp', 'instanceGeneration', 'simulationTimeMs', 'attackRngState', 'mobs'];
+  const mob = ['instanceId', 'placementId', 'templateId', 'motion', 'action', 'actionElapsedMs', 'combat'];
+  if (skills) { header.push('skillRandom'); mob.push('skill'); }
+  const fields = (snapshot, row) => ({snapshot, row, summon: [...row, 'summon']});
+  return {
+    passive: fields(header, mob),
+    saved: fields(header, [...mob, 'ai']),
+    active: fields([...header, 'combatContext'], [...mob, 'ai', 'ordinaryAttack', 'projectile']),
+  };
+}
+const basicFields = populationFields(false), skillFields = populationFields(true);
+const stationaryFields = ['kind', 'offsetX'];
+const freeFields = ['kind', 'worldX', 'worldY', 'velocityX', 'velocityY', 'goalX', 'goalY', 'goalRemainingMs', 'rngState', 'facing'];
+
 function checkSnapshot(plan, snapshot, { active = false } = {}) {
   const combat = hasOrdinaryCombat(plan);
-  record(snapshot, ["formatVersion", "mapId", "compatibilityStamp", "instanceGeneration", "simulationTimeMs", "attackRngState", "mobs",
-    ...(plan.formatVersion === 5 ? ['skillRandom'] : []), ...(combat && active ? ['combatContext'] : [])]);
+  const schema = plan.formatVersion === 5 ? skillFields : basicFields;
+  const fields = !combat ? schema.passive : active ? schema.active : schema.saved;
+  record(snapshot, fields.snapshot);
   assertSnapshotPlanCompatibility(plan, snapshot);
   if (plan.formatVersion === 5) validateSkillRandom(snapshot.skillRandom);
   if (combat) {
@@ -192,13 +210,11 @@ function checkSnapshot(plan, snapshot, { active = false } = {}) {
   const other = ordered ? null : checkOtherPlacements(plan, snapshot);
   const placements = other?.placements ?? plan.placements;
   const {templates, routes} = mapLookups(plan);
-  const fields = ["instanceId", "placementId", "templateId", "motion", "action", "actionElapsedMs", "combat",
-    ...(plan.formatVersion===5 ? ['skill'] : []), ...(combat ? ['ai', ...(active ? ['ordinaryAttack', 'projectile'] : [])] : [])];
   const options = active ? {snapshot:false, context:snapshot.combatContext} : {snapshot:true};
   for (let i = 0; i < placements.length; i++) {
     const p = placements[i], mob = ordered ? snapshot.mobs[i] : other.mobs.get(p.placementId);
     requireMob(mob, "missing snapshot placement");
-    record(mob, mob.summon ? [...fields, 'summon'] : fields);
+    record(mob, mob.summon ? fields.summon : fields.row);
     id(mob.instanceId);
     if (!ordered) requireMob(mob.instanceId === instanceId(plan.mapId, snapshot.instanceGeneration, p.placementId), "instance identity mismatch");
     requireMob(mob.templateId === p.templateId && mob.motion?.kind === p.kind, "snapshot motion/template mismatch");
@@ -208,7 +224,7 @@ function checkSnapshot(plan, snapshot, { active = false } = {}) {
       if (!active && mob.ai.targetSessionToken !== null) requireMob(mob.ai.aggroRemainingMs > 0 && mob.ai.blockedMs < 2000, 'expired target in snapshot');
     } else checkCombat(mob, t, p);
     if (p.kind === "stationary") {
-      record(m, ["kind", "offsetX"]); number(m.offsetX, -2_000_000, 2_000_000);
+      record(m, stationaryFields); number(m.offsetX, -2_000_000, 2_000_000);
       number(p.worldX + m.offsetX, Math.min(plan.worldBounds.left, p.worldX), Math.max(plan.worldBounds.right, p.worldX));
     }
     else if (p.kind === "ground") {
@@ -218,7 +234,7 @@ function checkSnapshot(plan, snapshot, { active = false } = {}) {
       requireMob((m.distancePx !== 0 || m.direction === 1)
         && (m.distancePx !== route.lengthPx || m.direction === -1), "endpoint direction must face inward");
     } else {
-      record(m, ["kind", "worldX", "worldY", "velocityX", "velocityY", "goalX", "goalY", "goalRemainingMs", "rngState", "facing"]);
+      record(m, freeFields);
       requireMob(contains(p.roamingBounds, m.worldX, m.worldY)
         && contains(p.roamingBounds, m.goalX, m.goalY), "free state outside roaming bounds");
       number(m.velocityX, -1000, 1000); number(m.velocityY, -1000, 1000);

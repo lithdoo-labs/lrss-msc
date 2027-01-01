@@ -3,14 +3,20 @@ export class MobContractError extends TypeError {}
 export function requireMob(condition, message) {
   if (!condition) throw new MobContractError(message);
 }
-export function record(value, keys, optional = []) {
-  requireMob(value !== null && typeof value === "object"
-    && [Object.prototype, null].includes(Object.getPrototypeOf(value)), "expected plain record");
+const noOptionalFields = Object.freeze([]);
+export function record(value, keys, optional = noOptionalFields) {
+  requireMob(value !== null && typeof value === "object", "expected plain record");
+  const prototype = Object.getPrototypeOf(value);
+  requireMob(prototype === Object.prototype || prototype === null, "expected plain record");
   for (const key of keys) {
     if (!Object.hasOwn(value, key)) throw new MobContractError(`missing field: ${keys.join(",")}`);
   }
-  for (const key of Object.keys(value)) {
-    if (!keys.includes(key) && !optional.includes(key)) throw new MobContractError("unknown field");
+  // Check enumerable own strings without allocating a key array per record.
+  // Only unfamiliar names need a second ownership check for inherited fields.
+  for (const key in value) {
+    if (!keys.includes(key) && !optional.includes(key) && Object.hasOwn(value, key)) {
+      throw new MobContractError("unknown field");
+    }
   }
   return value;
 }

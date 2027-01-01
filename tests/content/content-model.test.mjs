@@ -2,6 +2,25 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as content from '../../src/content/index.mjs';
 
+test('foothold camera bounds preserve both endpoints, signed fractions and invalid-input handling', () => {
+  const rows = [
+    {x1:30.5, x2:-20.25, y1:12.75, y2:-4},
+    {x1:0, x2:4, y1:-35.5, y2:20.25},
+  ];
+  const rect = content.cameraRectFromFootholds(rows);
+  assert.deepEqual(rect, {left:-10.25, right:20.5, top:-395.5, bottom:130.25});
+  assert.ok(Object.isFrozen(rect));
+  for (const key of ['x1', 'x2', 'y1', 'y2']) {
+    for (const bad of [NaN, Infinity, '1', undefined]) {
+      assert.equal(content.cameraRectFromFootholds([rows[0], {...rows[1], [key]:bad}]), null);
+    }
+  }
+  assert.equal(content.cameraRectFromFootholds([null]), null);
+  assert.equal(content.cameraRectFromFootholds([rows[1]]), null);
+  rows[0].x1 = 40;
+  assert.equal(content.cameraRectFromFootholds(rows).right, 30);
+});
+
 test('the internal content entry and historical map modules share all pure bindings', async () => {
   const expected = new Set(['resolveMapSceneWithLayout', 'hiddenPortalClipSources', 'portalImageVariant']);
   for (const name of ['status', 'bounds', 'canonical-json', 'validate', 'depth', 'order', 'world-order']) {

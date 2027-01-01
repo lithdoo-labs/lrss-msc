@@ -21,13 +21,13 @@ export function cameraRectFromFootholds(footholds) {
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const row of footholds) {
-    const xs = [row?.x1, row?.x2];
-    const ys = [row?.y1, row?.y2];
-    if (![...xs, ...ys].every(finiteNumber)) return null;
-    minX = Math.min(minX, xs[0], xs[1]);
-    maxX = Math.max(maxX, xs[0], xs[1]);
-    minY = Math.min(minY, ys[0], ys[1]);
-    maxY = Math.max(maxY, ys[0], ys[1]);
+    const x1 = row?.x1, x2 = row?.x2;
+    const y1 = row?.y1, y2 = row?.y2;
+    if (!finiteNumber(x1) || !finiteNumber(x2) || !finiteNumber(y1) || !finiteNumber(y2)) return null;
+    minX = Math.min(minX, x1, x2);
+    maxX = Math.max(maxX, x1, x2);
+    minY = Math.min(minY, y1, y2);
+    maxY = Math.max(maxY, y1, y2);
   }
   const rect = {
     left: minX + 10,

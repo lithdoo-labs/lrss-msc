@@ -543,6 +543,29 @@ function originalRecords() {
   return baselineRecords ??= readBaselineRecords();
 }
 
+test('v5 population validation keeps live and saved fields separate and rechecks mutable drafts',async()=>{
+  const {prepareSkillMap}=await import('../combat/mob/mob-skill-content.mjs');
+  const {createMapRuntime,createMapInstanceAllocator,restoreSnapshot}=await import('../map/map-runtime-state.mjs');
+  const {fieldPlan}=await originalRecords();
+  const plan=await prepareSkillMap(fieldPlan('222010200').mobPlan);
+  const runtime=createMapRuntime(plan,createMapInstanceAllocator(),{combatContext:ctx(),skillSeed:1});
+  const snapshot=captureSnapshot(runtime);
+  const restore=s=>restoreSnapshot(plan,s,{combatContext:ctx()});
+  assert.deepEqual(captureSnapshot(restore(snapshot).runtime),snapshot);
+  const unbound=runtime.mobs.find(m=>m.templateId==='5100003');
+  unbound.skill.extraCooldowns=[];
+  assert.throws(()=>validateMapRuntime(runtime),/unknown field/);
+  delete unbound.skill.extraCooldowns;
+  validateMapRuntime(runtime);
+  for(const corrupt of [s=>{delete s.skillRandom;},s=>{s.mobs[0].ordinaryAttack=null;},
+    s=>{s.mobs[0].ai.target=null;},s=>{delete s.mobs[0].skill;}]){
+    const copy=structuredClone(snapshot);
+    corrupt(copy);
+    assert.equal(restore(copy).kind,'invalid-snapshot');
+  }
+  assert.equal(restore(snapshot).kind,'restored');
+});
+
 test('fixed baseline v5 controls: committed slow/stun/seal state, rejected batches, teleport and close',async()=>{
   const {writeFile}=await import('node:fs/promises');
   const {createHash}=await import('node:crypto');

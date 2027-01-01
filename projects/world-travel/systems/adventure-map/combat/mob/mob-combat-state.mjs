@@ -176,9 +176,23 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   }
 }
 
+// Private schemas are read only by record/oneOf. Never cache a validation
+// result: mutable drafts must still be checked on every pass.
+const aiTimers = ['aggroRemainingMs', 'blockedMs', 'cooldownRemainingMs', 'attackCursor', 'nextAttackSerial'];
+const activeAiFields = ['target', ...aiTimers];
+const snapshotAiFields = ['targetSessionToken', ...aiTimers];
+const combatFields = ['life', 'skillHitCount', 'pose', 'reactionFacing', 'recoil', 'reactionRemainingMs'];
+const combatOptionalFields = ['stunMs', 'stunSource', 'freezeMs', 'blindMs'];
+const unboundSkillFields = ['cooldownMs', 'nextSerial', 'ordinaryFirst', 'cast'];
+const lifeStates = ['alive', 'dying', 'retired'];
+const snapshotPoses = ['patrol', 'hit'];
+const activePoses = [...snapshotPoses, 'attack'];
+const skillPoses = [...activePoses, 'skill'];
+const freeActions = ['fly'], groundActions = ['stand', 'move'], stationaryActions = ['stand'];
+
 export function validateMobAiState(ai, template, { snapshot = false } = {}) {
   const targetKey = snapshot ? 'targetSessionToken' : 'target';
-  record(ai, [targetKey, 'aggroRemainingMs', 'blockedMs', 'cooldownRemainingMs', 'attackCursor', 'nextAttackSerial']);
+  record(ai, snapshot ? snapshotAiFields : activeAiFields);
   tickValue(ai.aggroRemainingMs, policy.aggroLeaseMs); tickValue(ai.blockedMs, policy.blockedTimeoutMs);
   tickValue(ai.cooldownRemainingMs, policy.recoveryAfterBodyMs);
   number(ai.attackCursor, 0, Math.max(0, template.ordinaryAttacks.length - 1), true);
@@ -189,9 +203,9 @@ export function validateMobAiState(ai, template, { snapshot = false } = {}) {
 
 export function validateMobCombatState(plan, mob, template, placement, { snapshot = false, context } = {}) {
   const c = mob.combat;
-  record(c, ['life', 'skillHitCount', 'pose', 'reactionFacing', 'recoil', 'reactionRemainingMs'], ['stunMs','stunSource','freezeMs','blindMs']);
+  record(c, combatFields, combatOptionalFields);
   validateMobAiState(mob.ai, template, { snapshot });
-  oneOf(c.life, ['alive', 'dying', 'retired']); number(c.skillHitCount, 0, 3, true);
+  oneOf(c.life, lifeStates); number(c.skillHitCount, 0, 3, true);
   requireMob(c.life === 'alive' ? c.skillHitCount < 3 : c.skillHitCount === 3, 'inconsistent life/count');
   number(c.reactionRemainingMs, 0, duration(template.actions.hit1), true);
   if (c.blindMs !== undefined) {
@@ -225,7 +239,7 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
   }
   if (plan.formatVersion === 5 && template.skillBindings.length === 0) {
     // No binding can own a clock, rotation, preference or occupied body.
-    record(mob.skill, ['cooldownMs','nextSerial','ordinaryFirst','cast']);
+    record(mob.skill, unboundSkillFields);
     tickValue(mob.skill.cooldownMs,0);
     number(mob.skill.nextSerial,1,1,true);
     requireMob(mob.skill.ordinaryFirst === false, 'unbound source retains skill preference');
@@ -301,14 +315,14 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     if (c.life === 'retired') requireMob(mob.action === null && mob.actionElapsedMs === 0 && c.recoil === null && c.reactionFacing === null, 'retired source retains state');
     else { requireMob(mob.action === 'die1', 'dying action mismatch'); oneOf(c.reactionFacing, ['left', 'right']); }
   } else {
-    oneOf(c.pose, snapshot ? ['patrol', 'hit'] : ['patrol', 'hit', 'attack', ...(template.skillBindings?.length ? ['skill'] : [])]);
+    oneOf(c.pose, snapshot ? snapshotPoses : template.skillBindings?.length ? skillPoses : activePoses);
     if (c.reactionRemainingMs > 0) oneOf(c.reactionFacing, ['left', 'right']);
     else requireMob(c.reactionFacing === null, 'expired reaction facing');
     if (c.pose === 'hit') requireMob(c.reactionRemainingMs > 0 && mob.action === 'hit1'
       && mob.actionElapsedMs === duration(template.actions.hit1) - c.reactionRemainingMs, 'hit phase/reaction mismatch');
     if (c.pose === 'patrol') {
       requireMob(c.reactionRemainingMs === 0, 'patrol retains hit timer');
-      oneOf(mob.action, placement.kind === 'free' ? ['fly'] : placement.kind === 'ground' ? ['stand', 'move'] : ['stand']);
+      oneOf(mob.action, placement.kind === 'free' ? freeActions : placement.kind === 'ground' ? groundActions : stationaryActions);
     }
   }
   if (!snapshot) {

@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {freezeDeep, isDeeplyFrozen} from '../combat/mob/mob-contract.mjs';
+import {freezeDeep, isDeeplyFrozen, MobContractError, record} from '../combat/mob/mob-contract.mjs';
+
+test('record accepts own required fields and only checks enumerable string names for extras', () => {
+  const row = Object.create(null);
+  Object.defineProperties(row, {
+    optional: {enumerable:true, get() { throw new Error('unexpected property read'); }},
+    second: {enumerable:true, value:2},
+    first: {value:1},
+    hidden: {value:3},
+    [Symbol('private')]: {enumerable:true, value:4},
+  });
+  assert.equal(record(row, ['first', 'second'], ['optional']), row);
+  row.extra = true;
+  assert.throws(() => record(row, ['first', 'second'], ['optional']), /unknown field/);
+});
+
+test('record rejects foreign prototypes and reports missing own fields before unknown fields', () => {
+  for (const value of [null, 0, [], Object.create({required:true})]) {
+    assert.throws(() => record(value, []), error =>
+      error instanceof MobContractError && error.message === 'expected plain record');
+  }
+  const row = {extra:true};
+  assert.throws(() => record(row, ['toString', 'required']), /missing field: toString,required/);
+  assert.throws(() => record(row, []), /unknown field/);
+  assert.equal(record(row, ['extra']), row);
+});
 
 test('freezeDeep walks shallow frozen records and visits shared children only once', () => {
   let reads = 0;
