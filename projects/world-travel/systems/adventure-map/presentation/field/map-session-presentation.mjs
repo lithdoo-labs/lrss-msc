@@ -15,12 +15,27 @@ import { createNpcVisualAllocator } from '../../npc/npc-visual-identity.mjs';
 import { advanceNpcRuntime, captureNpcSnapshot } from '../../npc/npc-runtime-state.mjs';
 import { prepareNpcSession, npcSessionKeys, npcSessionNodes, stageNpcTicks } from '../../npc/npc-map-session.mjs';
 
+// Moving on the same depth plane does not change a mob's order. Keep just
+// the last immutable key per placement, never a binding or a committed rank.
+const mobOrderKeys = new WeakMap();
+function placementOrder(placement, anchor = placement.depthAnchor) {
+  const {layer, platform} = anchor;
+  const prior = mobOrderKeys.get(placement);
+  if (prior && prior.layer === layer && prior.platform === platform &&
+      Object.is(prior.key.sourceOrder, placement.sourceOrder) && prior.key.stableOwnerId === placement.placementId) {
+    return prior.key;
+  }
+  const key = mobWorldOrderKey(placement, anchor);
+  if (Number.isSafeInteger(layer) && Number.isSafeInteger(platform)) mobOrderKeys.set(placement, {layer, platform, key});
+  return key;
+}
+
 export function mapSessionDynamicKeys(active, player, effects, numbers = []) {
   const plan = active.runtime.plan, owner = playerDynamicOrderKey(player, active.depth);
   return [{ key: "player:adventure", orderKey: owner }, ...activeMobs(active.runtime).map((mob) => {
     const placement = mobPlacement(plan,mob);
     const anchor = mob.motion.kind === "ground" ? active.supports.get(mobPosition(plan, mob).supportId) : placement.depthAnchor;
-    return { key: active.bindings[mob.instanceId].hostKey, orderKey: mobWorldOrderKey(placement, anchor) };
+    return { key: active.bindings[mob.instanceId].hostKey, orderKey: placementOrder(placement, anchor) };
   }), ...npcSessionKeys(active.npc), ...effects.map((e) => ({ key: e.key, orderKey: projectedEffectOrderKey(effectOwnerOrderKey(active.runtime, e.owner, owner), e) })), ...numbers];
 }
 // A plan is owned by the committed session. Cache immutable ordering inputs
@@ -31,7 +46,7 @@ export function ranksFor(active, player, effects = [], numbers = []) {
   const previous = rankInputs.get(active.ranks);
   if (previous?.staticUnits === active.staticUnits && previous.dynamics.length === dynamics.length &&
       dynamics.every(({key, orderKey}, i) => key === previous.dynamics[i].key &&
-        compareWorldOrder(orderKey, previous.dynamics[i].orderKey) === 0)) return active.ranks;
+        (orderKey === previous.dynamics[i].orderKey || compareWorldOrder(orderKey, previous.dynamics[i].orderKey) === 0))) return active.ranks;
   const plan = planWorldRanks({ staticUnits: active.staticUnits, dynamics, sparse:true, previous: active.ranks });
   rankInputs.set(plan, {staticUnits: active.staticUnits, dynamics});
   return plan;

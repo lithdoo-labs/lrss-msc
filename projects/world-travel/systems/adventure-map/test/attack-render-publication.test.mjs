@@ -42,6 +42,30 @@ test('Eruption fits the training field opening wave and separates ages with iden
   assert.equal(packEffectInstances([...origins,...origins],frame),null);
 });
 
+test('Eruption packs the 18-arrow landing volley without stranding distant tail sprites', () => {
+  const owner = playerWorldOrderKey({layer:0,zM:0,controllerFlag:0});
+  const frame = {width:20,height:101,durationMs:1,
+    resource:{namespace:'resource.Skill',key:'skill/3211004/special/0/0'}};
+  const clip = {frames:[frame],playback:{mode:'loop'}};
+  const content = {skills:{[ERUPTION]:{effects:{ball:{clip,durationMs:1}}}}};
+  // Observed at (1285.26, -25) in the second volley. The last two
+  // sprites cannot be packed together within the padded area limit.
+  const positions = [[348,49],[299,49],[106,49],[0,0],[313,59],[68,40],
+    [417,49],[367,49],[175,49],[69,0],[382,59],[137,40],
+    [485,49],[385,49],[193,49],[87,0],[400,59],[155,40]];
+  const tracks = positions.map(([worldX,worldY],i)=>projectileTrack({
+    id:ERUPTION,serial:2,phase:'ball',index:i%6*6+Math.floor(i/6),
+    emission:Math.floor(i/6),elapsedMs:0,facing:'right',worldX,worldY,
+  },content,1));
+  assert.equal(packEffectInstances(tracks.slice(16).map(t=>t.origin),frame),null);
+  const {nodes,dynamics} = projectPlayerProjectiles(tracks,owner,1);
+  assert.equal(nodes.length,2);
+  assert.deepEqual(nodes.map(n=>n.key),[tracks[0].key,tracks[2].key]);
+  assert.deepEqual(dynamics.map(d=>d.key),nodes.map(n=>n.key));
+  assert.deepEqual(nodes.flatMap(({attrs})=>JSON.parse(attrs.instances).map(([x,y])=>
+    [Number(attrs['world-x'])+x,Number(attrs['world-y'])+y])),positions);
+});
+
 test('six-lock spray packs only adjacent, opaque sprites and retains every world coordinate in draw order', () => {
   const owner = playerWorldOrderKey({layer:0,zM:0,controllerFlag:0});
   const clip = {frames:[{width:20,height:101,durationMs:1}],playback:{mode:'loop'}};

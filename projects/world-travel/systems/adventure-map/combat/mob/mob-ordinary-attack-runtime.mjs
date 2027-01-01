@@ -11,6 +11,7 @@ import { validateMapRuntime, sealCombatFrame, spawnSkillMobs } from '../../map/m
 import { incomingHitContext, incomingMobSources, stepIncomingHitTick, synchronizeIncomingHitSequence, setIncomingHitAdmission } from '../contact/incoming-hit-state.mjs';
 import { applyContactOutcomeToMovement } from '../contact/contact-impulse.mjs';
 import { selectMobContactFrame } from '../contact/contact-frame-selection.mjs';
+import { mapContactCandidates } from '../contact/map-contact-candidates.mjs';
 
 import { drawAreaIndex, drawTileWord, rollSkillProbability } from './mob-skill-random.mjs';
 
@@ -231,23 +232,32 @@ export function prepareMobIncomingTick(runtime,state,input) {
 
 // The formal tick owns an isolated map draft already. No nested transaction,
 // fingerprint or copy-back is needed. A failure discards the outer draft.
-export function advanceMobIncomingDraft(draft,state,input) {
+export function advanceMobIncomingDraft(draft,state,input,previousMobs) {
   record(input,['context','tick','geometryRevision','player','candidates','ready','ordinaryPrepared','travelPending','movement','eventSequence'],['stanceMs']);
   list(input.candidates,128);
   requireMob(sameMobTargetContext(incomingHitContext(state),input.context),'stale incoming owner context');
   const baseState=setIncomingHitAdmission(synchronizeIncomingHitSequence(state,input.eventSequence),input.ready?'ready':'loading');
+  // Summons appended during ordinary attacks enter contact on the next tick.
+  const rosterSize=draft.mobs.length;
   const ai=decideMobCombat(draft,{context:input.context,player:{...input.player.motion.current,facing:input.player.frame.facing,
     mainRect:input.player.frame.mainRect},protectionActive:baseState.protectionRemainingMs>0});
   const ordinary=advanceOrdinaryAttacks(draft,{context:input.context,tick:input.tick,geometryRevision:input.geometryRevision,
     player:input.player,ready:input.ready,ordinaryPrepared:input.ordinaryPrepared,travelPending:input.travelPending});
-  const byInstance = new Map();
-  for (const mob of draft.mobs) byInstance.set(mob.instanceId, mob);
-  const contacts=input.candidates.map(c=>{
-    const mob=byInstance.get(c.instanceId);if(!mob)return c;
-    const current=xy(combatMobPosition(draft.plan,mob));
-    return {...c,active:c.active&&mob.combat.life==='alive',frame:selectMobContactFrame(draft.plan,mob),
-      motion:{...c.motion,current,previous:c.motion.discontinuous?current:c.motion.previous}};
-  });
+  let contacts=input.candidates;
+  if (previousMobs) {
+    contacts=mapContactCandidates(draft,rosterSize,previousMobs,input.player,baseState.sceneEpoch);
+  } else if (contacts.length) {
+    // Standalone callers supply their own candidates. Preserve all validation,
+    // including missing instances, stale identities and malformed geometry.
+    const byInstance = new Map();
+    for (const mob of draft.mobs) byInstance.set(mob.instanceId, mob);
+    contacts=contacts.map(c=>{
+      const mob=byInstance.get(c.instanceId);if(!mob)return c;
+      const current=xy(combatMobPosition(draft.plan,mob));
+      return {...c,active:c.active&&mob.combat.life==='alive',frame:selectMobContactFrame(draft.plan,mob),
+        motion:{...c.motion,current,previous:c.motion.discontinuous?current:c.motion.previous}};
+    });
+  }
   const rect=ordinaryPlayerWorldRect(input.player);
   let entry;
   for (const mob of draft.mobs) {

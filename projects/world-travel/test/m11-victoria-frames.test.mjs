@@ -43,6 +43,7 @@ test('Victoria focus is opt-in and limits each visit to one map and input',()=>{
   assert.equal(focusScenario('towns'),null);
   assert.equal(focusScenario('training-combat'),null);
   assert.deepEqual(focusScenario('training-Q'),{id,region:'010',phase:'Q',code:'KeyQ',approach:true});
+  assert.deepEqual(focusScenario('training-E'),{id,region:'010',phase:'E',code:'KeyE',approach:true});
   assert.deepEqual(focusScenario('focus-101000000-right'),{id:'101000000',phase:'right',region:'010',code:'ArrowRight'});
   assert.equal(focusScenario('focus-105090900-idle').code,null);
   assert.equal(focusScenario('focus-105040305-left').region,'012');

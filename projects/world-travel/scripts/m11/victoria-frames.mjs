@@ -8,7 +8,10 @@ const regions=new Map([['101000000','010'],['104040002','010'],['105040305','012
 const codes={idle:null,right:'ArrowRight',left:'ArrowLeft',Q:'KeyQ',E:'KeyE',X:'KeyX'};
 export const focusMs=5000;
 export function focusScenario(name){
-  if(name==='training-Q')return {id:'104040002',region:'010',phase:'Q',code:'KeyQ',approach:true};
+  if(name==='training-Q' || name==='training-E'){
+    const phase=name.slice(-1);
+    return {id:'104040002',region:'010',phase,code:codes[phase],approach:true};
+  }
   if(!name.startsWith('focus-'))return null;
   const [,id,phase,...extra]=name.split('-');
   assert.ok(!extra.length && regions.has(id) && Object.hasOwn(codes,phase),'Unknown focus map or input');

@@ -239,6 +239,15 @@ class SkillSprite extends HTMLElementBase {
             this._hasPaint = false;
             const image = this._canvas?._spriteImage;
             if (image) image.style.display = "none";
+            else if (this._canvas?.width && this._canvas.height &&
+                previous.clip?.frames[0].resource.key === "skill/3211004/special/0/0" &&
+                clip.frames[0].resource.key === "skill/3211004/special/0/0") {
+              // Successive volleys recycle the same slots. Keep the bounded
+              // backing store but never expose the old pixels during a rebind.
+              const context = this._canvas.getContext("2d");
+              context.setTransform(1,0,0,1,0,0);
+              context.clearRect(0,0,this._canvas.width,this._canvas.height);
+            }
             else if (this._canvas) this._canvas.width = this._canvas.height = 0;
           }
         }

@@ -125,6 +125,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
   }
   async function measure(label,work,focused=false){
     const diagnostic=focused&&process.env.M11_FRAME_TIMING==='1';
+    const trace=focused && label==='training-Q' && process.env.M11_RENDER_TRACE==='1';
     // Bracket Chrome's monotonic clock outside the input window. This is a
     // consistency check, not a guarantee of synchronization with SurfaceFlinger.
     async function marker(){
@@ -148,6 +149,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     };
     await capture();
     const markers=diagnostic?[await marker()]:null;
+    if(trace)await c.startTrace();
     await ev('('+record+')('+(focused?createVictoriaProbe:'null')+','+diagnostic+')');
     // A synchronous adb subprocess can delay key-up by hundreds of milliseconds
     // on a busy build host. Drain all outstanding samples before reordering.
@@ -163,6 +165,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     const {offset,presented}=surfaceTimeline(samples,page);
     const result={label,page,channel,samples,offset,presented,raf:stats(page.frames),surface:stats(presented)};
     data.windows.push(result);
+    if(trace)result.trace=await c.finishTrace();
     if(diagnostic){
       markers.push(await marker());
       result.markers=markers;

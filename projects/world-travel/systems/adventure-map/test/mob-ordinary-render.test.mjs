@@ -175,6 +175,29 @@ test('source local frame alpha and hold/loop selection use business age, never a
   assert.equal(ordinaryClipTiming({...clip,playback:{mode:'loop'}},250).opacity,'127');
 });
 
+test('mob order reuse tracks mutable placement and depth independently of host rebinding',()=>{
+  const placement={placementId:'mob',sourceOrder:2,depthAnchor:{layer:1,platform:3}};
+  const mob={instanceId:'a',combat:{life:'alive'},motion:{kind:'free'},summon:{placement}};
+  const active={runtime:{mobs:[mob]},bindings:{a:{hostKey:'first'}},depth:{playerOrderKeys:[owner]}};
+  const read=()=>mapSessionDynamicKeys(active,{layer:0,zM:0,controllerFlag:false},[])[1];
+  const initial=read().orderKey;
+  active.bindings.a.hostKey='second';
+  placement.depthAnchor={...placement.depthAnchor};
+  assert.equal(read().key,'second');
+  assert.equal(read().orderKey,initial);
+  placement.depthAnchor.platform++;
+  const moved=read().orderKey;
+  assert.equal(moved.primary,initial.primary-10);
+  placement.depthAnchor={layer:2,platform:4};
+  assert.notEqual(read().orderKey.primary,moved.primary);
+  placement.sourceOrder++;
+  assert.equal(read().orderKey.sourceOrder,3);
+  placement.placementId='other';
+  assert.equal(read().orderKey.stableOwnerId,'other');
+  placement.sourceOrder=-1;
+  assert.throws(read,/invalid world order/);
+});
+
 test('minimal map-session owner descriptors preserve source attachments, player hit and foreground numbers in one rank plan',()=>{
   const w=world({family:2}),r=w.runtime,a=r.plan.templates[0].ordinaryAttacks[0],p=player(-100,50+a.geometry.sp[1]+10);
   tick(w,p,{firstTick:true});tick(w,p);const output=w.projection.project(w.feedback,r,owner);

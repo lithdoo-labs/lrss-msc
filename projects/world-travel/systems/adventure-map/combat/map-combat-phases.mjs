@@ -13,7 +13,7 @@ import { createPhaseDriver } from '../../../../../src/simulation/map/phase-drive
 import { requireMob } from './mob/mob-contract.mjs';
 import { rollSkillProbability } from './mob/mob-skill-random.mjs';
 import { resetIncomingHitContext } from './contact/incoming-hit-state.mjs';
-import { buildMapContactTickInput, contactMobPositions } from './contact/contact-runtime.mjs';
+import { contactMobPositions } from './contact/contact-runtime.mjs';
 import { stepMapAttackTick } from './map-attack-runtime.mjs';
 import { advanceCombatMotion } from './mob/mob-simulation.mjs';
 import { sameMobTargetContext } from './mob/mob-combat-state.mjs';
@@ -81,7 +81,7 @@ const driveCombatTick = createPhaseDriver({
       draft.mobs = forkCombatPopulation(draft.mobs);
       draft.combatContext = {...draft.combatContext};
     }
-    const previousMobs=contactMobPositions(draft);
+    const previousMobs=args.hidden || baseIncoming.protectionRemainingMs>0 ? null : contactMobPositions(draft);
     return {draft,prior,args,avatar,execution,baseIncoming,previousMobs};
   },
   phases: [
@@ -95,10 +95,10 @@ const driveCombatTick = createPhaseDriver({
     },
     function incoming(frame) {
       const {draft,args,avatar,baseIncoming,previousMobs,outgoing}=frame;
-      const legacy=frame.legacy=buildMapContactTickInput({state:baseIncoming,runtime:draft,previousMobs,player:avatar.read('contact',baseIncoming)});
-      frame.source=advanceMobIncomingDraft(draft,baseIncoming,{context:draft.combatContext,tick:legacy.tick,geometryRevision:legacy.geometryRevision,
-        stanceMs:args.stanceMs,player:legacy.player,candidates:args.hidden ? [] : legacy.candidates,ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,
-        travelPending:args.travelPending??false,movement:avatar.read('movement'),eventSequence:outgoing.eventSequence});
+      const player=frame.contactPlayer=avatar.read('contact',baseIncoming);
+      frame.source=advanceMobIncomingDraft(draft,baseIncoming,{context:draft.combatContext,tick:baseIncoming.nextTick,geometryRevision:baseIncoming.geometryRevision,
+        stanceMs:args.stanceMs,player,candidates:[],ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,
+        travelPending:args.travelPending??false,movement:avatar.read('movement'),eventSequence:outgoing.eventSequence},previousMobs);
     },
     function controls(frame) {
       const {draft,prior,source}=frame;
@@ -110,8 +110,8 @@ const driveCombatTick = createPhaseDriver({
       }
     },
     function feedback(frame) {
-      const {prior,source,legacy}=frame;
-      frame.nextOrdinary=stepMobOrdinaryFeedback(prior.ordinary,source.runtime,{ordinary:source.ordinary,outcome:source.outcome,player:legacy.player,tick:legacy.tick});
+      const {prior,source,contactPlayer,baseIncoming}=frame;
+      frame.nextOrdinary=stepMobOrdinaryFeedback(prior.ordinary,source.runtime,{ordinary:source.ordinary,outcome:source.outcome,player:contactPlayer,tick:baseIncoming.nextTick});
     },
   ],
   finish({draft,avatar,execution,source,control,outgoing,nextOrdinary}) {

@@ -213,13 +213,25 @@ test('Eruption uses the projected canvas budget and preserves the last mirrored 
       return [c.width,c.height,c.getContext('2d').getImageData(x,y,1,1).data[3]];
     };
     const first = [[168,33],[78,0],[0,0],[237,33],[147,0],[69,0],[306,33],[215,0],[87,0]];
-    // A fresh HTML canvas starts at 300x150. A rebound slot starts at 0x0.
+    // A fresh HTML canvas starts at 300x150. Rebinding the same arrow
+    // clears the mirrored pixels without growing a new backing store.
+    const bind = (effectKey,key=frame.resource.key) => effect.receiveRenderData({
+      clip:{frames:[{...frame,durationMs:1,resource:{...frame.resource,key,contentVersion:'sha256:'+'1'.repeat(64)}}],
+        sourceFacing:'left',playback:{mode:'loop'}},
+      presentation:{effectKey,sceneEpoch:1,notifyReady:false},
+    });
+    bind('first');
     const fresh = draw(first,325,133);
-    effect._canvas.width = effect._canvas.height = 0;
-    return [fresh, draw(first,325,133),
+    bind('second');
+    const c = effect._canvas;
+    const cleared = [c.width,c.height,c.getContext('2d').getImageData(325,133,1,1).data[3]];
+    const reused = draw(first,325,133);
+    bind('other','skill/3211003/special/0/sheet0');
+    const reset = [c.width,c.height];
+    return [fresh,cleared,reused,reset,draw(first,325,133),
       draw([[90,60],[0,0],[159,60],[68,0],[227,60],[86,0]],246,160)];
   });
-  assert.deepEqual(result,[[336,150,255],[336,144,255],[256,176,255]]);
+  assert.deepEqual(result,[[336,150,255],[336,150,0],[336,150,255],[0,0],[336,144,255],[256,176,255]]);
 });
 
 test('a drop crop resets on a whole image and falls back to the same pixels on ImageBitmap', async t => {

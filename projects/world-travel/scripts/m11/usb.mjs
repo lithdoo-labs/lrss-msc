@@ -68,8 +68,21 @@ async function connect(s){
   const pending=new Map();
   const warnings=[];
   const dedicated=new Map();
+  let trace;
   ws.onmessage=e=>{
     const {id,result,error,method,params,sessionId}=JSON.parse(e.data);
+    if(trace && method==='Tracing.dataCollected'){
+      for(const event of params.value){
+        const {name,pid,tid,ts,dur,ph}=event;
+        if(name===trace.mark){trace.pid=pid;trace.tid=tid;trace.ts=ts}
+        // Keep only native event names and timings. No arguments, URLs,
+        // script text, screenshots or unrelated renderer data in the report.
+        if(ph==='X' && dur>=100 && /^(?:UpdateLayoutTree|Layout|PrePaint|Paint|Commit|CompositeLayers|Layerize|RasterTask|FunctionCall|RunTask|EventDispatch|FireAnimationFrame|RunMicrotasks|TimerFire|HitTest|MinorGC|MajorGC|Decode Image|ImageDecodeTask|PaintImage|DrawFrame|UpdateLayer|ActivateLayerTree|BeginMainThreadFrame|[\w:]+::(?:Draw|DrawLayers|Commit|Paint|Composite|BeginMainFrame|Raster|UpdateLayers))$/.test(name)){
+          trace.events.push([pid,tid,ts,dur,name]);
+        }
+      }
+    }
+    if(trace && method==='Tracing.tracingComplete')trace.complete=true;
     if(method==='Target.attachedToTarget' && params.targetInfo.type==='worker'){
       const url=params.targetInfo.url.split('?')[0];
       if(url===s.url+'session-worker.js'||url===s.url+'worker-runner.js'){
@@ -141,7 +154,21 @@ async function connect(s){
     assert.ok(response.ok,'Failed to close the isolated test page');
     ws.close();
   };
-  return {ev,send,closeTestPage,warnings,workerHeaps,workerTiming,close:()=>ws.close()};
+  const startTrace=async()=>{
+    trace={mark:'wt-training-'+Date.now(),events:[]};
+    await send('Tracing.start',{categories:'-*,blink.user_timing,devtools.timeline,disabled-by-default-devtools.timeline.frame,cc',transferMode:'ReportEvents'});
+    trace.clock=await ev('performance.timeOrigin+performance.mark('+JSON.stringify(trace.mark)+').startTime');
+  };
+  const finishTrace=async()=>{
+    await send('Tracing.end');
+    await until('target renderer trace',()=>trace.complete,30000,100);
+    assert.ok(trace.pid && trace.tid && trace.ts,'No target renderer marker');
+    const {pid,tid,ts,clock,events}=trace;
+    trace=null;
+    return {clock,events:events.filter(row=>row[0]===pid).map(([,thread,time,duration,name])=>
+      [thread===tid?'main':thread,(time-ts)/1000,duration/1000,name])};
+  };
+  return {ev,send,closeTestPage,warnings,workerHeaps,workerTiming,startTrace,finishTrace,close:()=>ws.close()};
 }
 async function state(){
   const doc=document.documentElement.dataset,v=document.querySelector('ms-viewport-frame')?.diagnostics();

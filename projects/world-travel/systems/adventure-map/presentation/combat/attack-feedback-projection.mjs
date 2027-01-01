@@ -10,6 +10,7 @@ import { validatePlayerAttackContentPlan } from "../../combat/player/player-atta
 import { effectRenderNode } from "./skill-presentation.mjs";
 import { presentationTimingAttrs } from "../../../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs";
 import { packEffectInstances } from "../../../../../../src/presentation/projection/effect-batch.mjs";
+import { instanceSurface } from "../../../../../../src/presentation/rendering/instance-surface.mjs";
 import { compareWorldOrder, mobWorldOrderKey, attachedEffectOrderKey, projectedEffectOrderKey } from "../../../../../../src/content/map/world-order.mjs";
 import { effectOwnerOrderKey } from "../../combat/mob/mob-ordinary-feedback.mjs";
 import { mobPosition } from "../../map/map-runtime-state.mjs";
@@ -168,6 +169,29 @@ export function createFeedbackRenderPublisher(projection) {
   };
 }
 
+// A six-target Eruption wave has 18 arrows. Taking the first 16 can
+// strand two distant singletons. Try contiguous cuts without reordering
+// overlapping sprites. The padded area limit is not monotone in count.
+function eruptionRuns(entries, start, end, frame) {
+  const n = end - start, cost = new Uint8Array(n+1), next = new Uint8Array(n);
+  for (let i = n-1; i >= 0; i--) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    cost[i] = 1 + cost[i+1];
+    next[i] = i+1;
+    for (let j = i; j < n && j-i < 16; j++) {
+      const {worldX:x,worldY:y} = entries[start+j].track.origin;
+      left = Math.min(left,x); right = Math.max(right,x);
+      top = Math.min(top,y); bottom = Math.max(bottom,y);
+      const w = right-left+frame.width, h = bottom-top+frame.height;
+      if (w > 512 || h > 384) break;
+      if (1 + cost[j+1] >= cost[i] || !instanceSurface(frame,w,h,j-i+1)) continue;
+      cost[i] = 1 + cost[j+1];
+      next[i] = j+1;
+    }
+  }
+  return next;
+}
+
 // All these effects attach to the same player, after the body. Order by
 // the actual rank keys before batching: generation order is lock-major.
 export function projectPlayerProjectiles(tracks, owner, sceneEpoch) {
@@ -179,24 +203,35 @@ export function projectPlayerProjectiles(tracks, owner, sceneEpoch) {
     !t.presentation && !t.alpha && t.scale === undefined && t.opacity === undefined &&
     t.visible !== false && Number.isSafeInteger(t.origin.worldX) && Number.isSafeInteger(t.origin.worldY);
   for (let i = 0; i < entries.length;) {
-    const {track,orderKey} = entries[i];
-    const {key,origin,clip,facing,timing} = track;
+    const {track} = entries[i];
+    const {clip,facing,timing} = track;
     let end = i+1, packed;
+    let runs;
     if (packable(track)) {
-      while (end < entries.length && end-i < 16) {
+      const eruption = track.flightAgeMs !== undefined;
+      while (end < entries.length && end-i < (eruption ? 18 : 16)) {
         const other = entries[end].track;
         if (other.clip !== clip || other.facing !== facing || other.orderSerial !== track.orderSerial ||
           other.flightAgeMs !== track.flightAgeMs ||
           other.timing['elapsed-ms'] !== timing['elapsed-ms'] || !packable(other)) break;
         end++;
       }
-      if (end > i+1) packed = packEffectInstances(entries.slice(i,end).map(e => e.track.origin),clip.frames[0]);
+      if (end > i+1 && end-i <= 16) packed = packEffectInstances(entries.slice(i,end).map(e => e.track.origin),clip.frames[0]);
+      if (eruption && !packed && end > i+1) runs = eruptionRuns(entries,i,end,clip.frames[0]);
     }
-    nodes.push(effectRenderNode({...track,rank:1,worldX:packed?.worldX ?? origin.worldX,
-      worldY:packed?.worldY ?? origin.worldY, instances:packed?.instances,
-      presentation:{sceneEpoch,effectKey:key,notifyReady:false}}));
-    dynamics.push({key,orderKey});
-    i = packed ? end : i+1;
+    if (!runs && !packed) end = i+1;
+    const start = i;
+    while (i < end) {
+      let stop = runs ? start + runs[i-start] : end;
+      if (runs) packed = stop === i+1 ? null : packEffectInstances(entries.slice(i,stop).map(e=>e.track.origin),clip.frames[0]);
+      if (!packed) stop = i+1;
+      const {track:shot,orderKey:rank} = entries[i];
+      nodes.push(effectRenderNode({...shot,rank:1,worldX:packed?.worldX ?? shot.origin.worldX,
+        worldY:packed?.worldY ?? shot.origin.worldY, instances:packed?.instances,
+        presentation:{sceneEpoch,effectKey:shot.key,notifyReady:false}}));
+      dynamics.push({key:shot.key,orderKey:rank});
+      i = stop;
+    }
   }
   return {nodes,dynamics};
 }

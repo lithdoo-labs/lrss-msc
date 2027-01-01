@@ -3564,6 +3564,15 @@ class SkillSprite extends HTMLElementBase {
             this._hasPaint = false;
             const image = this._canvas?._spriteImage;
             if (image) image.style.display = "none";
+            else if (this._canvas?.width && this._canvas.height &&
+                previous.clip?.frames[0].resource.key === "skill/3211004/special/0/0" &&
+                clip.frames[0].resource.key === "skill/3211004/special/0/0") {
+              // Successive volleys recycle the same slots. Keep the bounded
+              // backing store but never expose the old pixels during a rebind.
+              const context = this._canvas.getContext("2d");
+              context.setTransform(1,0,0,1,0,0);
+              context.clearRect(0,0,this._canvas.width,this._canvas.height);
+            }
             else if (this._canvas) this._canvas.width = this._canvas.height = 0;
           }
         }
@@ -3930,6 +3939,8 @@ class MsDamageNumber extends DamageNumberHTMLElement {
   constructor() {
     super(); this._generation = 0; this._connected = false; this._data = null; this._lease = null;
     this._painted = null; this._pending = null; this._retiredIdentity = null;
+    this._motion = null;
+    this._flushUpdate = () => { if (this._updateQueued) this._update(); };
     if (this.attachShadow) {
       const shadow = this.attachShadow({mode:'open'});
       this._style = document.createElement('style');
@@ -3956,10 +3967,13 @@ class MsDamageNumber extends DamageNumberHTMLElement {
     } catch (error) { this._data = null; this._fail(error); }
   }
   attributeChangedCallback(name, previous, next) {
-    if (!this._connected || previous === next || this._updateQueued) return;
+    if (!this._connected || previous === next) return;
+    // A clock write may precede a new anchor, visibility or rank in the same patch.
+    if (name !== 'elapsed-ms') this._motion = null;
+    if (this._updateQueued) return;
     // The renderer writes one patch synchronously. Validate its final values once.
     this._updateQueued = true;
-    queueMicrotask(() => { if (this._updateQueued) this._update(); });
+    queueMicrotask(this._flushUpdate);
   }
   getRenderPreparation() {
     if (this._updateQueued) this._update();
@@ -3967,6 +3981,7 @@ class MsDamageNumber extends DamageNumberHTMLElement {
   }
   cancelRenderPreparation({suspend = false, token} = {}) {
     if (suspend) this._renderSuspension = token;
+    this._motion = null;
     this._updateQueued = false;
     this._generation++; this._lease?.close(); this._lease = null; this._pending = null; this._painted = null;
     if (this._canvas) this._canvas.hidden = true;
@@ -3977,8 +3992,23 @@ class MsDamageNumber extends DamageNumberHTMLElement {
     this.setAttribute('data-render-state','error'); this.setAttribute('data-render-error',error.message);
   }
   _update() {
+    const prior = this._updateQueued && this._motion;
     this._updateQueued = false;
     if (!this._connected || !this._context || !this._data || renderPreparationSuspended(this)) return;
+    if (prior && this._painted === this._data) {
+      // Only canonical, live ages can reuse a validated placement. Removal,
+      // malformed ages and retirement must still take the full contract path.
+      const text = this.getAttribute('elapsed-ms');
+      if (/^(?:0|[1-9][0-9]{0,2})$/.test(text)) {
+        const motion = damageNumberMotion(Number(text));
+        const top = prior.y + motion.offsetY;
+        if (top !== prior.top) prior.style.top = `${top}px`;
+        if (motion.alpha !== prior.alpha) this._canvas.style.opacity = String(motion.alpha);
+        prior.top = top;
+        prior.alpha = motion.alpha;
+        return;
+      }
+    }
     // Framework sets attrs one by one before data/connection; wait for a complete set.
     const values = {};
     for (const name of DAMAGE_NUMBER_ATTRS) {
@@ -3996,6 +4026,8 @@ class MsDamageNumber extends DamageNumberHTMLElement {
       if (style.zIndex !== attrs['stack-rank']) style.zIndex = attrs['stack-rank'];
       const opacity = String(motion.alpha);
       if (this._canvas.style.opacity !== opacity) this._canvas.style.opacity = opacity;
+      const y = Number(attrs['world-y']);
+      this._motion = {style,y,top:y + motion.offsetY,alpha:motion.alpha};
       const identity = this._identity;
       if (motion.expired || identity === this._retiredIdentity) {
         this._retiredIdentity = identity;
