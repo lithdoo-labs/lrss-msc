@@ -34,7 +34,7 @@ function clock(value, {fixedStepMs}) {
 const instanceIdFor = (plan, generation, placementId) => `mob:${plan.mapId}:${generation}:${placementId}`;
 
 /** Minimal life/count read view; map-attack-runtime owns the motion/reaction commit. */
-export function createAttackMapState({ plan: inputPlan, instanceGeneration, attackRngState, mobs = null }) {
+export function createAttackMapState({ plan: inputPlan, instanceGeneration, attackRngState, mobs = null, simulationTimeMs }) {
   const plan = validateMapSimulationPlan(inputPlan);
   number(instanceGeneration, 1, Number.MAX_SAFE_INTEGER, true);
   const supplied = mobs ?? plan.placements.map(p => ({ instanceId: instanceIdFor(plan, instanceGeneration, p.placementId),
@@ -43,10 +43,17 @@ export function createAttackMapState({ plan: inputPlan, instanceGeneration, atta
   requireMob(list(supplied,128).length === placements.length, "attack map requires complete population");
   const byPlacement = new Map();
   for (const mob of supplied) {
-    record(mob, ["instanceId", "placementId", "templateId", "life", "skillHitCount"],plan.formatVersion===5 ? ["summonPlacement"] : []);
+    record(mob, ["instanceId", "placementId", "templateId", "life", "skillHitCount"],plan.formatVersion===5 ? ["summonPlacement","retirementReason"] : []);
     requireMob(!byPlacement.has(mob.placementId), "duplicate attack placement"); byPlacement.set(mob.placementId, mob);
     oneOf(mob.life, ["alive", "dying", "retired"]); number(mob.skillHitCount, 0, 3, true);
-    requireMob(mob.life === "alive" ? mob.skillHitCount < 3 : mob.skillHitCount === 3, "inconsistent attack life/count");
+    if (Object.hasOwn(mob,'retirementReason')) {
+      const source = plan.templates.find(t=>t.templateId===mob.templateId);
+      number(simulationTimeMs,0,Number.MAX_SAFE_INTEGER,true);
+      requireMob(mob.retirementReason==='timeout' && !mob.summonPlacement && source?.removeAfterMs<=simulationTimeMs &&
+        mob.life==='retired' && mob.skillHitCount<3,'invalid timed attack retirement');
+    } else {
+      requireMob(mob.life === "alive" ? mob.skillHitCount < 3 : mob.skillHitCount === 3, "inconsistent attack life/count");
+    }
   }
   const copied = placements.map(p => {
     const mob = byPlacement.get(p.placementId);
@@ -80,7 +87,8 @@ export function reuseAttackMapState(state, runtime) {
     const row = map.mobs[i], m = runtime.mobs[i];
     if (m.summon || row.summonPlacement || m.instanceId !== row.instanceId ||
         m.placementId !== row.placementId || m.templateId !== row.templateId ||
-        m.combat.life !== row.life || m.combat.skillHitCount !== row.skillHitCount) return null;
+        m.combat.life !== row.life || m.combat.skillHitCount !== row.skillHitCount ||
+        m.combat.retirementReason !== row.retirementReason) return null;
   }
   // The adapter always starts a fresh transaction at revision zero.
   return map.revision === 0 ? map : ownMap({...map, revision:0});
@@ -99,7 +107,8 @@ export function synchronizePlayerAttackMap(state, map) {
     const old = previous.mobs[i]?.instanceId===mob.instanceId ? previous.mobs[i] : previous.mobs.find(m=>m.instanceId===mob.instanceId);
     if (!old) return mob.summonPlacement && mob.life==="alive" && mob.skillHitCount===0;
     return mob.instanceId === old.instanceId && mob.skillHitCount === old.skillHitCount
-      && (mob.life === old.life || old.life === "dying" && mob.life === "retired");
+      && (mob.life === old.life || mob.life === "retired" &&
+        (old.life === "dying" || old.life === "alive" && mob.retirementReason === 'timeout'));
   }), "attack population changed outside transaction");
   return ownState({ ...state, mapRevision: map.revision }, { ...context, map });
 }

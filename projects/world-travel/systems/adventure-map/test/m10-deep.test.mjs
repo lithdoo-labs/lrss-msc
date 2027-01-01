@@ -72,3 +72,28 @@ test('deep curse stays centered on the player while darkness follows the current
   assert.deepEqual(project('darkness', 0, {pos: 1}), [148, 174]);
   assert.deepEqual(project('darkness', 1, {pos: 1}), [148, 185]);
 });
+
+test('curse levels share one live slot, preserving the accepted clip, duration and probability stream', () => {
+  const runtime = {plan:{mapId:'222010201'}, instanceGeneration:1, skillRandom:createSkillRandom(1)};
+  const release = (level, durationMs, probabilityPercent) => ({
+    instanceId:'caster:' + level, templateId:level === 4 ? '5100004' : '8170000', serial:1,
+    binding:{family:'curse', skillId:124, level, durationMs, probabilityPercent, clips:{affected:{repeat:1, frames:[]}}},
+  });
+  // Use distinct clip objects even when the installed PNGs are identical.
+  const fox = release(4, 15000, 30), deep = release(1, 60000, 50);
+  const first = advanceControls({playerEffects:[], applicationSequence:0}, [deep, fox], runtime);
+  assert.equal(first.playerEffects.length, 1);
+  assert.equal(first.playerEffects[0].affected, deep.binding.clips.affected);
+  assert.equal(runtime.skillRandom.cursor, 1);
+  const expiring = {...first, playerEffects:[{...first.playerEffects[0], elapsedMs:59980, remainingMs:20}]};
+  const replaced = advanceControls(expiring, [fox, deep], runtime);
+  assert.equal(runtime.skillRandom.cursor, 2);
+  assert.equal(replaced.applicationSequence, 2);
+  assert.equal(replaced.playerEffects.length, 1);
+  assert.equal(replaced.playerEffects[0].affected, fox.binding.clips.affected);
+  assert.equal(replaced.playerEffects[0].remainingMs, 15000);
+  const duplicate = advanceControls(replaced, [fox], runtime);
+  assert.equal(runtime.skillRandom.cursor, 2);
+  assert.equal(duplicate.playerEffects[0].remainingMs, 14980);
+  assert.equal(duplicate.playerEffects[0].applicationSequence, 2);
+});

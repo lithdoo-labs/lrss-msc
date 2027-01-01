@@ -116,13 +116,29 @@ export function validateMorphData(data) {
 // A particle effect references disjoint subclips in one retained frame table.
 // Bound its composite surface before the renderer allocates a canvas.
 export function particleBounds({particles, frames}) {
-  const {sprites, serial, mist} = particles;
+  const {sprites, serial, mist, motion} = particles;
   if (mist !== undefined && (mist !== true || frames.some(f => !f.durationMs))) fail('invalid mist timing');
+  if (motion !== undefined) {
+    if (mist || !motion || Object.keys(motion).sort().join() !== 'durationMs,dx,dy' ||
+        frames.some(f => !f.durationMs)) fail('invalid particle motion');
+    integer(motion.durationMs, 'particle travel time', 1, SKILL_VISUAL_LIMITS.maxDurationMs);
+    for (const delta of [motion.dx, motion.dy])
+      integer(delta, 'particle displacement', -SKILL_VISUAL_LIMITS.maxCoordinate, SKILL_VISUAL_LIMITS.maxCoordinate);
+  }
   integer(serial, "particle serial", 0, Number.MAX_SAFE_INTEGER);
   if (!Array.isArray(sprites) || !sprites.length || sprites.length > 256) fail("invalid particle count");
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   let previous = 0;
-  for (const {at, first, end, x, y, phaseMs} of sprites) {
+  let minDy = motion?.dy ?? 0, maxDy = minDy;
+  for (const {at, first, end, x, y, phaseMs, driftY, travelMs} of sprites) {
+    if (driftY !== undefined || travelMs !== undefined) {
+      if (!motion || Math.abs(motion.dx)!==105 || motion.dy!==130 || motion.durationMs!==400)
+        fail('unsupported particle travel');
+      integer(driftY,'particle vertical travel',114,146);
+      integer(travelMs,'particle travel time',250,549);
+      minDy=Math.min(minDy,driftY);
+      maxDy=Math.max(maxDy,driftY);
+    }
     if (mist) {
       integer(phaseMs, 'mist phase', 0, SKILL_VISUAL_LIMITS.maxDurationMs);
       if (at !== 0 || end !== first+1) fail('invalid mist variant');
@@ -139,6 +155,12 @@ export function particleBounds({particles, frames}) {
       right = Math.max(right, x - origin[0] + width);
       bottom = Math.max(bottom, y - origin[1] + height);
     }
+  }
+  if (motion) {
+    left += Math.min(0, motion.dx);
+    right += Math.max(0, motion.dx);
+    top += Math.min(0, minDy);
+    bottom += Math.max(0, maxDy);
   }
   const width = right - left, height = bottom - top;
   if (width > SKILL_VISUAL_LIMITS.maxDimension || height > SKILL_VISUAL_LIMITS.maxDimension ||
@@ -172,10 +194,15 @@ export function validateEffectData(data) {
           w*h > SKILL_VISUAL_LIMITS.maxPixels) fail('effect zoom exceeds visual budget');
     }
   }
+  const phase=data.clip.rotateStartTurns;
+  if (phase !== undefined && (!Number.isFinite(phase) || Math.abs(phase)>.5 || data.clip.rotatePeriod===undefined))
+    fail("rotation phase requires a period and an angle in [-0.5,0.5] turns");
   if (data.clip.rotatePeriod !== undefined) {
     integer(data.clip.rotatePeriod, "clip.rotatePeriod", 1, SKILL_VISUAL_LIMITS.maxDurationMs);
     const [f] = data.clip.frames;
-    if (data.clip.frames.length !== 1 || f.width !== f.origin[0]*2 || f.height !== f.origin[1]*2)
+    // An odd-width source uses the integer center (31 px, origin 15).
+    if (data.clip.frames.length !== 1 || data.clip.particles ||
+        Math.floor(f.width/2) !== f.origin[0] || Math.floor(f.height/2) !== f.origin[1])
       fail("rotation requires one centered frame");
   }
   if (data.clip.particles !== undefined) {
@@ -212,11 +239,7 @@ export function validateEffectAttrs(attrs, data) {
   const allowed = ["elapsed-ms", "facing", "frame-index", "stack-rank", "visible", "world-x", "world-y"];
   if (attrs?.opacity !== undefined) allowed.push('opacity');
   if (attrs?.instances !== undefined) allowed.push('instances');
-  if (attrs?.['scale-percent'] !== undefined) {
-    allowed.push('scale-percent');
-    const percent=attrs['scale-percent'];
-    if (typeof percent !== 'string' || !/^(?:[1-9][0-9]?|[12][0-9]{2}|300)$/u.test(percent)) fail('invalid effect scale');
-  }
+  if (attrs?.['scale-percent'] !== undefined) allowed.push('scale-percent');
   if (!attrs || Object.keys(attrs).sort().join() !== allowed.sort().join()) fail("ms-effect attrs are not the closed set");
   if (attrs.visible !== "true" && attrs.visible !== "false") fail("ms-effect visible is invalid");
   if (attrs.facing !== "left" && attrs.facing !== "right") fail("ms-effect facing is invalid");
@@ -228,6 +251,13 @@ export function validateEffectAttrs(attrs, data) {
   const elapsed = Number(attrs["elapsed-ms"]);
   if (!Number.isSafeInteger(frameIndex) || frameIndex < 0 || frameIndex >= data.clip.frames.length) {
     fail("ms-effect frame-index is invalid");
+  }
+  if (attrs['scale-percent'] !== undefined) {
+    const percent = attrs['scale-percent'], source = data.clip.frames[frameIndex].resource;
+    const auxiliary = source?.namespace === 'resource.Effect' &&
+      /^mob\/[0-9]+\/attack[1-9][0-9]*\/effect0\/[0-9]+$/u.test(source.key);
+    if (typeof percent !== 'string' || !/^[1-9][0-9]{0,2}$/u.test(percent) ||
+        Number(percent) > (auxiliary ? 400 : 300)) fail('invalid effect scale');
   }
   if (!Number.isSafeInteger(elapsed) || elapsed < 0) fail("ms-effect elapsed-ms is invalid");
   const opacity = attrs.opacity === undefined ? 255 : Number(attrs.opacity);

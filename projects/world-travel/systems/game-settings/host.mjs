@@ -45,7 +45,7 @@ export function mountTravelSettings(scope, initialFrame, handler, {mapId, loadou
     launcher?.close();
   }
 
-  let launcher;
+  let launcher, cleanseVisible = false;
   try {
     bind(initialFrame);
     launcher = scope.createRenderDomain({zIndex: 5, roots: [
@@ -97,6 +97,11 @@ export function mountTravelSettings(scope, initialFrame, handler, {mapId, loadou
 
   return {
     status:pickpocketStatus(launcher),
+    cleanse(visible) {
+      if (closed || visible === cleanseVisible) return;
+      launcher.update({nodes: [{key: targetKey, data: {set: {cleanse: visible}}}]});
+      cleanseVisible = visible;
+    },
     async restore() {
       const values = await restored.promise;
       stopRestore();

@@ -215,6 +215,13 @@ def export_hangar(wz_root, dest, maps):
 def build(out, fields, wz_root=WZ, game=GAME, west=False, m10=0):
     dest = out / "content/[FSDB]adventure"
     shutil.copytree(game / "content/[FSDB]adventure", dest)
+    if west:
+        from import_mob_successors import export_successors
+        from import_mob_area_buff import export_area_buff
+        from import_mob_visual_slots import export_visual_slots
+        export_successors(wz_root, out)
+        export_area_buff(wz_root, out)
+        export_visual_slots(wz_root, out)
     export(wz_root, dest)
     wz = cms.open_package(wz_root, "Map.wz")
     try:

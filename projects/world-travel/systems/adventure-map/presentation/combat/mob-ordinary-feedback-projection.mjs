@@ -1,6 +1,7 @@
 /** DR-05 ordinary-only Render projection; full metadata never crosses the component ABI. */
 import { assertMobOrdinaryFeedback, effectOwnerOrderKey } from '../../combat/mob/mob-ordinary-feedback.mjs';
 import { ordinaryBodyAppearance } from '../../combat/mob/mob-ordinary-attack-plan.mjs';
+import { mobScatterClip } from '../../../../../../src/presentation/projection/mob-scatter.mjs';
 import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
 import { seekClipPresentation } from '../../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import { validateEffectData, validateEffectAttrs } from '../../../../../../src/presentation/components/ms-skill-visual/src/validate.mjs';
@@ -15,6 +16,20 @@ export function ordinaryClipTiming(clip, ageMs) {
   return { 'frame-index': String(timing.frameIndex), 'elapsed-ms': String(ageMs), opacity: String(opacity) };
 }
 
+function visualClip(effect) {
+  const clip = ordinaryBodyAppearance(effect.clip);
+  // 005c7ccc sets the trajectory angle. 005c7ed0 creates an unflipped layer,
+  // so do not mirror the source a second time on a rightward shot.
+  if (effect.track?.rotatePeriod) return {...clip, sourceFacing:effect.facing,
+    rotateStartTurns:effect.rotateStartTurns, rotatePeriod:effect.track.rotatePeriod};
+  if (!effect.track?.scatter) return clip;
+  // The key includes scene, generation, caster and serial. Never consume a
+  // movement, attack or skill draw for a visual or its publication retry.
+  let seed = 2166136261;
+  for (const c of effect.key) seed = Math.imul(seed ^ c.charCodeAt(0),16777619);
+  return mobScatterClip(clip,effect.track.scatter,seed >>> 0);
+}
+
 export function createMobOrdinaryFeedbackProjection() {
   let dataByKey = new Map();
   function prepare(state, runtime, playerOrderKey) {
@@ -22,11 +37,13 @@ export function createMobOrdinaryFeedbackProjection() {
     const nodes = [], effects = [], dynamics = [], next = new Map();
     for (const [kind, records] of [['effect', state.effects], ['ball', state.balls], ['hit', state.hit ? [state.hit] : []]]) {
       for (const e of records) {
+        if (e.track?.scatter && e.ageMs < e.track.startMs) continue;
         const old = dataByKey.get(e.key);
-        const data = old ?? freezeDeep({ presentation: { sceneEpoch: state.context.sceneEpoch, effectKey: e.key, notifyReady: false }, clip: ordinaryBodyAppearance(e.clip) });
+        const data = old ?? freezeDeep({ presentation: { sceneEpoch: state.context.sceneEpoch, effectKey: e.key, notifyReady: false }, clip: visualClip(e) });
         next.set(e.key, data);
+        const timing = data.clip.particles ? {'frame-index':'0','elapsed-ms':String(e.ageMs),opacity:'255'} : ordinaryClipTiming(e.clip,e.ageMs);
         const attrs = { 'world-x': mobDecimalAttr(e.anchor.worldX), 'world-y': mobDecimalAttr(e.anchor.worldY),
-          'stack-rank': '1', visible: 'true', facing: e.facing, ...ordinaryClipTiming(e.clip, e.ageMs) };
+          'stack-rank': '1', visible: 'true', facing: e.facing, ...timing };
         validateEffectData(data); validateEffectAttrs(attrs, data);
         nodes.push(freezeDeep({ key: e.key, tag: 'ms-effect', attrs, data, children: [] }));
         const descriptor = { key: e.key, relation: 'after', effectClass:'ordinary', orderSerial: e.castSerial, componentIndex: { effect: 0, ball: 1, hit: 2 }[kind],

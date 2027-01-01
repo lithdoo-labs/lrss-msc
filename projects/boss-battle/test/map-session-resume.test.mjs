@@ -16,7 +16,7 @@ import bossMap from '../systems/boss-map/subsystem.mjs';
 import {CHANNEL, MARKET} from '../systems/game-settings/settings.mjs';
 
 const records = new Map(), resources = new Map();
-const bundle = new URL('../dist/installation-bundle.json', import.meta.url);
+import {installationPath as bundle} from './installation-path.mjs';
 for (const entry of JSON.parse(await readFile(bundle)).content) {
   const key = entry.namespace + '/' + entry.key;
   const body = Buffer.from(entry.body, 'base64');

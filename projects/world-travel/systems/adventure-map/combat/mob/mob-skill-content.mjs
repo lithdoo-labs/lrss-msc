@@ -8,6 +8,16 @@ import { factoryMapStamps, factoryCatalogStamp } from './factory-map-stamps.mjs'
 import { prairieMapStamps, prairieCatalogStamp } from './prairie-map-stamps.mjs';
 import { westMapStamps, westCatalogStamp } from './west-map-stamps.mjs';
 import { FREE_MARKET_MOB_STAMP } from '../../test-hub-admission.mjs';
+import { withMobMotion } from './mob-motion-content.mjs';
+import { withOrdinaryPoison } from './ordinary-poison.mjs';
+import { withAreaBuff } from './mob-area-buff.mjs';
+import { withVisualSlots } from './mob-visual-slots.mjs';
+import { withMobSuccessors } from './mob-successors.mjs';
+import { withGroundAttacks } from './ground-attack.mjs';
+import { withMobDisplay, withMobDepth } from './mob-display.mjs';
+import { withAttackVisuals } from './mob-attack-visuals.mjs';
+import { withMobPursuit } from './mob-flight.mjs';
+import { withMobRemoval } from './mob-removal.mjs';
 
 // Exact map digests from the reviewed complete v5 candidate.
 const mapStamps = new Map([
@@ -151,6 +161,7 @@ const mapStamps = new Map([
 ]);
 const playerStamp = 'sha256:013859b59e5c53b7e25a2f83b40f290f5bc446f41f86c121e91eee6547ef72ec';
 const maps = new WeakSet();
+const sourcePlans = new WeakMap();
 export const admittedSkillBinding = (template, index = 0) => template.skillBindings?.[index];
 export const isImmunity = binding => binding?.family === 'physical' || binding?.family === 'magic';
 const players = new WeakSet();
@@ -158,13 +169,16 @@ export const isReviewedSkillMap = plan => maps.has(plan);
 export const hasOrdinaryCombat = plan => plan?.formatVersion === 4 || maps.has(plan);
 export const isReviewedSkillPlayer = plan => players.has(plan);
 
-async function verifiedRecord(value, stamp) {
+async function contentStamp(payload) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalJson(payload)));
+  return 'sha256:' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function verifiedRecord(value, stamp) {
   requireMob(value?.compatibilityStamp === stamp, 'unreviewed M8.6 content stamp');
   const copy = structuredClone(value);
   const { compatibilityStamp, ...payload } = copy;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalJson(payload)));
-  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  requireMob('sha256:' + hex === compatibilityStamp, 'M8.6 record payload differs from reviewed content');
+  requireMob(await contentStamp(payload) === compatibilityStamp, 'M8.6 record payload differs from reviewed content');
   return freezeDeep(copy);
 }
 
@@ -186,7 +200,8 @@ const regionalCatalogs = [
 
 export async function prepareSkillField(field, content, signal) {
   if (field?.mobPlan?.formatVersion !== 5) return field;
-  const mobPlan = await prepareSkillMap(field.mobPlan);
+  const original = sourcePlans.get(field.mobPlan);
+  const mobPlan = original ?? await prepareSkillMap(field.mobPlan);
   requireMob(field.movementConfig?.source?.contentVersion === mobPlan.motionConfig.physicsVersion, 'v5 physics source mismatch');
   const region = regionalCatalogs.find(row => Object.hasOwn(row.maps, mobPlan.mapId));
   const key = region?.key ?? 'm86.mob-skill.v2';
@@ -206,7 +221,33 @@ export async function prepareSkillField(field, content, signal) {
         'regional attack differs from catalog');
     }
   }
-  return { ...field, mobPlan };
+  // Verify the original map and regional catalog first. Only the admitted
+  // additions below participate in the derived map / snapshot identity.
+  let prepared = await withMobMotion(mobPlan, field, contentStamp);
+  prepared = await withAreaBuff(prepared, field, contentStamp);
+  prepared = await withVisualSlots(prepared, field, skill, contentStamp);
+  prepared = await withOrdinaryPoison(prepared, field, content, signal, verifiedRecord);
+  prepared = await withMobSuccessors(prepared, field, contentStamp);
+  prepared = withGroundAttacks(prepared,field);
+  prepared = withAttackVisuals(prepared,field);
+  prepared = withMobPursuit(prepared,field);
+  prepared = withMobRemoval(prepared,field);
+  prepared = withMobDisplay(prepared,field);
+  if (prepared === mobPlan) {
+    requireMob(!original, 'missing previously admitted Mob additions');
+    return { ...field, mobPlan };
+  }
+  requireMob(field.worldDepthPlan?.mobCompatibilityStamp === field.mobPlan.compatibilityStamp, 'foreign source mob depth stamp');
+  const {compatibilityStamp: base, ...payload} = prepared;
+  const compatibilityStamp = await contentStamp(payload);
+  if (original) {
+    requireMob(compatibilityStamp === field.mobPlan.compatibilityStamp, 'changed previously admitted Mob additions');
+    return field;
+  }
+  prepared = freezeDeep({...payload, compatibilityStamp});
+  maps.add(prepared);
+  sourcePlans.set(prepared, mobPlan);
+  return {...field, mobPlan: prepared, worldDepthPlan: withMobDepth(prepared,field.worldDepthPlan)};
 }
 
 export async function loadSkillPlayer(content, signal, map) {

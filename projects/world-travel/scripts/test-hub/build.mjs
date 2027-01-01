@@ -1,5 +1,6 @@
 import {installTravelSettings} from './settings-content.mjs';
 import {withSimulationConfig} from '../../../shared/game-flow/simulation-config.node.mjs';
+import {prepareMobAdditions} from './mob-additions.mjs';
 import {bundleJsonChunks} from '../../../../tools/pwa/payload-records.mjs';
 import {packMobFrames} from '../m11/mob-frames.mjs';
 import {buildWorldMapContent} from './world-map-content.mjs';
@@ -103,9 +104,15 @@ export async function buildTestHubPayload({m10=0,m11=0,victoriaRoot,outputFile='
   }
   if (avatar) installAvatar(content, avatar);
   const skillStamp = formSkills?.(content,record);
+  const additions = await prepareMobAdditions({gameRoot:root, heliosRoot, victoriaRoot, fields, content});
+  for (const resource of additions.resources) {
+    const previous = content.get(resource.namespace + '/' + resource.key);
+    if (previous) assert.equal(previous.body, resource.body, 'conflicting Mob image ' + resource.key);
+    else put(resource);
+  }
   for (const [i, field] of fields.entries()) {
    const linked = connectHubField(field,route,ids);
-   const connected = avatar ? avatar.dress(linked) : linked;
+   const connected = additions.apply(avatar ? avatar.dress(linked) : linked);
    fields[i] = connected;
    put(record('struct.AdventureFieldPlan','map'+field.mapId,connected));
    if(field.mapId===route.initialMapId)put(record('struct.AdventureFieldPlan','bootstrap',connected));}

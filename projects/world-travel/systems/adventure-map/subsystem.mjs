@@ -25,6 +25,7 @@ import {activeForm,resolveSkillCommand} from './avatar/form-skills.mjs';
 import {prepareAudio, readAudioPlan, sceneRoots, emitSounds} from './presentation/audio/scene-audio.mjs';
 import {collectSounds} from './presentation/audio/combat-audio.mjs';
 import {combatBusiness} from './combat/map-combat-phases.mjs';
+import {canCleanse} from './combat/player-cleanse.mjs';
 import {attackBusiness} from './combat/player/player-attack-runtime.mjs';
 import {unpackField} from './map/field-record.mjs';
 import {ASSASSINATE_FINISH} from '../../../../src/simulation/skills/assassinate.mjs';
@@ -239,7 +240,7 @@ export default defineSubsystem(scope => {
     let cameraY = null;
     let movementIntent = movementIntentFromHeld([]);
     let jumpLatch = false;
-    let drops, dropPlan, pickupPressed = false, northPressed = false;
+    let drops, dropPlan, westPressed = false, northPressed = false;
       let avatarAction = null;
       let presentation = installBodyCarrier(lrss,createPresentationState(0));
       let skillPlan = null, loadouts;
@@ -252,7 +253,7 @@ export default defineSubsystem(scope => {
       wallClockLast = performance.now();
       simAccumulatorMs = 0;
       jumpLatch = false;
-      pickupPressed = northPressed = false;
+      westPressed = northPressed = false;
       movementIntent = movementIntentFromHeldForState(heldButtons);
     });
     let currentRankCapacity = 4;
@@ -293,7 +294,7 @@ export default defineSubsystem(scope => {
       repeatButton = repeatBody = null;
       movementIntent = movementIntentFromHeld([]);
       jumpLatch = false;
-      pickupPressed = northPressed = false;
+      westPressed = northPressed = false;
       simAccumulatorMs = 0;
       wallClockLast = performance.now();
     }
@@ -365,7 +366,7 @@ export default defineSubsystem(scope => {
       let renderRoot = projectInitialMovementRoot(projection.root, fieldState, cam0);
       let initialMapCandidate = null;
       if (activePlan.mobPlan) {
-        lrss.maps = createMapSession(params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG, { reuseCombatFrames: true, timing });
+        lrss.maps = createMapSession(params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG, { reuseCombatFrames: true, timing, mobSpeech:params?.mobSpeech });
         const skillSeed = activePlan.mobPlan.formatVersion === 5 ? await lrss.maps.prepareSkillSeed(activePlan.mobPlan) : undefined;
         initialMapCandidate = lrss.maps.prepare(activePlan, renderRoot, fieldState.player, sceneEpoch, performance.now(), undefined,
           hasOrdinaryCombat(activePlan.mobPlan) ? {playerId:PLAYER_WORLD_ITEM_KEY,playerSessionToken,sceneEpoch,contextRevision:0}:undefined, skillSeed);
@@ -717,19 +718,19 @@ export default defineSubsystem(scope => {
       let retryingCombatPublication = false;
       const runCombatTicks = (count) => {
         const cues = [];
-        let nextDrops = drops, pickup = pickupPressed;
+        let nextDrops = drops;
         let portalDecision=null;
         const gate=automaticPortalGate.fork();
         let clock=transportMs;
         if (import.meta.wtFrameTiming) frameTiming.startPrepare();
         let {ticket,field:nextField,movement:nextMovement,body:nextPresentation,jump}=prepareActorTicks({
-          holdingBow:heldButtons.includes('east'),
+          holdingBow:heldButtons.includes('east'),westPressed,
           handler:lrss,combat:lrss.combat,count,segments:footholdCollisionPlan.segments,mapPlan:activePlan,runtime:lrss.maps.active.runtime,
           body:presentation,field:fieldState,movement:lrss.movement,jump:jumpLatch,intent:movementIntent,
           forkBody:forkPresentation,stepMovement:stepAvatarMovement,writes:body=>avatarExecutionWrites(body,skillPlan,timing),ready:sceneGate.ready,
           ordinaryPrepared:sceneGate.ready&&ordinaryPlan!==null,travelPending:field=>field.portalTravel?.phase==='preparing',
           avatar:avatarTemplate,skillPlan,visuals:contactVisuals,
-          afterTick(result,{body,field,movement,stunned,runtime}){
+          afterTick(result,{body,field,movement,stunned,runtime,pickup}){
             showStance(body,movement,cues,result.outcome);
             collectMovementSound(cues,movement);
             const cast = body.activeCast;
@@ -737,7 +738,6 @@ export default defineSubsystem(scope => {
               cues.push(sound.cue('skill','player',ASSASSINATE_FINISH,cast.serial));
             nextDrops = advanceDrops(nextDrops,field.player,pickup,cues);
             nextDrops = earnDrops(nextDrops,footholdCollisionPlan.segments,body,skillPlan,combatBusiness(result)?.outgoing);
-            pickup = false;
             if (sound) collectSounds(cues, sound, runtime, field.player, {
               outgoing: combatBusiness(result)?.outgoing, numbers: result.attack.feedback.numbers, volleys: result.attack.feedback.volleys,
               companion:result.attack.feedback.companion, bursts: result.attack.feedback.bursts,
@@ -786,7 +786,7 @@ export default defineSubsystem(scope => {
         staged.commit();
         if (import.meta.wtFrameTiming) frameTiming.committed();
         drops = nextDrops;
-        pickupPressed = pickup;
+        westPressed = false;
         if (presentation.enchant !== nextPresentation.enchant || presentation.energy !== nextPresentation.energy ||
             skillPlan?.hero && !!presentation.combo !== !!nextPresentation.combo) repeatButton = null;
         fieldState=nextField;lrss.movement=nextMovement;presentation=installBodyCarrier(lrss,nextPresentation);jumpLatch=jump;
@@ -795,6 +795,7 @@ export default defineSubsystem(scope => {
         if(relayout){projectedViewportWidth=logicalViewport.width;projectedViewportHeight=logicalViewport.height;}
         emitSounds(domain, cues);
         syncCharge();
+        menu?.cleanse(canCleanse(lrss.combat));
         if(portalDecision){
           if(portalDecision.type==='same-map'){
             simAccumulatorMs+=(count-ticket.executed)*fixedStepMs;
@@ -892,8 +893,8 @@ export default defineSubsystem(scope => {
           if (presentation.activeBody.key!==previousBodyKey) writes.write('bodyChanged');
           });
           if (!sequenceActive || !presentation.activeCast?.body) poseAction = locomotionName;
-          drops = advanceDrops(drops,fieldState.player,pickupPressed,cues);
-          pickupPressed = false;
+          drops = advanceDrops(drops,fieldState.player,westPressed,cues);
+          westPressed = false;
           if (tryAutomaticPortalTravel()) {
             if (transition.playable) simAccumulatorMs += (count - index - 1) * fixedStepMs;
             break;
@@ -962,6 +963,7 @@ export default defineSubsystem(scope => {
         fieldState=commit.fieldState;lrss.movement=commit.movementState;
         if (cancelCharge(presentation)) syncCharge();
         if(combat)ordinaryProjection.clear();
+        menu?.cleanse(canCleanse(combat));
         automaticPortalGate.arrive(portalIndex,fieldState.player);
         cameraX=decimalAttr(commit.camera.cameraX);cameraY=decimalAttr(commit.camera.cameraY);
       });
@@ -989,7 +991,7 @@ export default defineSubsystem(scope => {
             projection = next.projection;
             footholdCollisionPlan = next.footholdCollisionPlan;
             drops = enterDropField(dropPlan,activePlan.mapId,footholdCollisionPlan.segments);
-            pickupPressed = northPressed = false;
+            westPressed = northPressed = false;
             ropeCollisionPlan = next.ropeCollisionPlan;
             movementConfig = next.movementConfig;
             portalIndex = next.portalIndex;
@@ -1024,6 +1026,7 @@ export default defineSubsystem(scope => {
         // The old scene's audio player has been unmounted with its hold.
         loop = loopKey = null;
         menu?.arrived();
+        menu?.cleanse(canCleanse(lrss.combat));
         if (skillPlan?.enchant || skillPlan?.hero || skillPlan?.energy) updateSkillStatus();
       };
 
@@ -1267,10 +1270,11 @@ export default defineSubsystem(scope => {
                 }
                 return;
               }
-              // Only the full Travel configuration reserves West. Older form fixtures own this key.
-              if (dropPlan && event.button === 'west') {
+              // A removable ailment owns West even on a map without drops.
+              // Otherwise leave the legacy form binding intact when no drop plan is installed.
+              if (event.button === 'west' && (dropPlan || canCleanse(lrss.combat,fixedStepMs))) {
                 if (event.action === 'down' && !event.repeat && sceneGate.ready && fieldState.portalTravel?.phase !== 'preparing')
-                  pickupPressed = true;
+                  westPressed = true;
                 return;
               }
               grenade.event(presentation,event,sceneEpoch);

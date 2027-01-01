@@ -11,6 +11,7 @@ import {decodeEntry as decode} from './field-codec.mjs';
 import assert from 'node:assert/strict';
 import {deepMapStamps} from '../../systems/adventure-map/combat/mob/deep-map-stamps.mjs';
 import {renderActions} from '../../systems/adventure-map/presentation/mob-images.mjs';
+import {prepareSkillField} from '../../systems/adventure-map/combat/mob/mob-skill-content.mjs';
 import {factoryMapStamps} from '../../systems/adventure-map/combat/mob/factory-map-stamps.mjs';
 import {prairieMapStamps} from '../../systems/adventure-map/combat/mob/prairie-map-stamps.mjs';
 import {westMapStamps} from '../../systems/adventure-map/combat/mob/west-map-stamps.mjs';
@@ -126,8 +127,19 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
     return result;
   }
   const maximum = costs => Object.fromEntries(Object.entries(costs).map(([metric,cost])=>[metric,cost[metric]]));
+  const catalogs = new Map(payload.content.filter(e => e.namespace === 'struct.AdventureMobSkillPlan')
+    .map(e => [e.key, decode(e)]));
+  const reader = {record:async (_, namespace, key) => {
+    assert.equal(namespace,'struct.AdventureMobSkillPlan');
+    return {value:catalogs.get(key)};
+  }};
   const maps=[];
-  for(const f of fields.values()){
+  for(const raw of fields.values()){
+    // Keep the historic comparisons above on the sealed inputs. Charge each
+    // new preload against the same derived plan that gameplay actually uses.
+    const f = raw.mobMotion || raw.mobFirstAttack || raw.mobPoison || raw.mobAreaBuff || raw.mobVisualSlots || raw.mobSuccessors || raw.mobGroundAttacks ||
+      raw.mobPursuit || raw.mobDisplay || raw.mobAttackVisuals || raw.mobRemoval
+      ? await prepareSkillField(raw,reader) : raw;
     const children = f.root.children.filter(n => n.key !== 'player:adventure');
     const whole = render({...f, root:{...f.root, children}});
     for (const key of dropImages) whole.add(key);
@@ -136,7 +148,11 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
     for (const key of whole) assert.ok(!owned.has(key), 'shared player/scene dependency ' + key);
     const skill = new Set(skills(f.mobPlan).map(checked));
     const active = union(skill,dropImages), hits = new Map([['none',new Set()]]);
-    for (const {kinds} of ordinaryMapEnvelope(f).sources) {
+    const plan = f.mobPlan;
+    const successors = Object.values(plan.successors ?? {}).flat().map(templateId => ({templateId}));
+    const possibleSources = successors.length
+      ? {...plan, placements:[...plan.placements, ...successors]} : plan;
+    for (const {kinds} of ordinaryMapEnvelope({mobPlan:possibleSources}).sources) {
       for (const clip of [...kinds.effect,...kinds.ball]) for (const key of frames(clip.frames)) active.add(key);
       for (const clip of kinds.hit) {
         const keys = frames(clip.frames);

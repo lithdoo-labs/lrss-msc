@@ -104,7 +104,9 @@ function singleFish(field, mode) {
   const indices = boss.slots.map(s => slots.indexOf(s));
   for (const [tag, key] of Object.entries(boss.tracks)) {
     const [owner, kind, caster] = tag.split(':');
-    if (owner === 'area') {
+    if (owner === 'birth') {
+      if (Object.values(spells).some(s=>String(s.summonEffect)===kind)) tracks[tag]=key;
+    } else if (owner === 'area') {
       tracks['area:' + indices[kind]] = key;
     } else if (kind === 'line') {
       if (owner === id) tracks[tag.slice(id.length + 1)] = key;

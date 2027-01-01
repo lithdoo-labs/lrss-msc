@@ -47,6 +47,9 @@ export function staticWorldOrderKey(drawable) {
   return make(drawable.sortKey, 0, drawable.sourceOrder, 0, drawable.stableId);
 }
 export function mobWorldOrderKey(placement, anchor = placement.depthAnchor) {
+  // GMS062 005c6499 and OpenMS controller 3 share this aerial depth.
+  if (placement.kind === "free" && placement.aerialPlane === true)
+    return make(DEPTH_BASE + 270100, 0, placement.sourceOrder, 1, placement.placementId);
   return make(DEPTH_BASE + 29991 + 10 * (anchor.layer * 3000 - anchor.platform), 0, placement.sourceOrder, 1, placement.placementId);
 }
 export function dropWorldOrderKey({layer,platform}, serial, key, blast = false) {

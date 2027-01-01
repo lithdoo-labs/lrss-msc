@@ -17,7 +17,15 @@ export class MsMob extends MobHTMLElement {
     if (this.attachShadow) {
       const shadow = this.attachShadow({ mode: "open" });
       const style = document.createElement("style");
-      style.textContent = ":host{display:block;position:absolute;width:0;height:0;overflow:visible;pointer-events:none}canvas{position:absolute;image-rendering:pixelated}";
+      style.textContent = ":host{display:block;position:absolute;width:0;height:0;overflow:visible;pointer-events:none}canvas{position:absolute;image-rendering:pixelated}" +
+        ':host([data-render-state="ready"][mob-speech]:not([mob-speech=""]))::before{content:attr(mob-speech);position:absolute;left:0;' +
+        'bottom:calc(var(--mob-top,0px) + 12px);transform:translateX(-50%);width:max-content;max-width:156px;' +
+        'font:12px/14px sans-serif;color:#000;background:white;border:1px solid #333;border-radius:6px;padding:5px 6px;text-align:center}' +
+        ':host([data-render-state="ready"][mob-speech]:not([mob-speech=""]):not([mob-name]))::after{content:"";position:absolute;left:-5px;' +
+        'bottom:calc(var(--mob-top,0px) + 8px);width:9px;height:9px;transform:rotate(45deg);background:white;border:solid #333;border-width:0 1px 1px 0}' +
+        ':host([data-render-state="ready"][mob-name]:not([mob-name=""]))::after{content:attr(mob-name);position:absolute;left:0;top:4px;' +
+        'transform:translateX(-50%);white-space:nowrap;font:12px/16px sans-serif;color:#ffffa0;' +
+        'text-shadow:1px 1px #15202b,-1px -1px #15202b,-1px 1px #15202b,1px -1px #15202b,0 0 3px #15202b}';
       this._canvas = document.createElement("canvas"); this._canvas.setAttribute("aria-hidden", "true");
       shadow.append(style, this._canvas);
     }
@@ -165,6 +173,7 @@ export class MsMob extends MobHTMLElement {
           if (mirror) { ctx.translate(frame.width, 0); ctx.scale(-1, 1); }
           ctx.drawImage(bitmap, 0, 0); this._paints++;
         }
+        if (this.hasAttribute("mob-speech")) this.style.setProperty("--mob-top", -top + "px");
         this._painted = { frame, mirror, left, top };
         if (this.getAttribute("data-render-state") !== "ready") this.setAttribute("data-render-state", "ready");
       }).catch((error) => {

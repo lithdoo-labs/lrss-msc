@@ -65,7 +65,8 @@ import {createMovementStateForMap, stepMovementForMap} from '../../../src/simula
 import {movementIntentFromHeldForState} from '../../../src/simulation/movement/movement-intent.mjs';
 import {decodePng, paintIcon} from '../../../tools/pwa/product-icon.mjs';
 
-const payload = JSON.parse(await readFile(resolve(projectRoot, 'dist/installation-bundle.json')));
+import {installationPath} from './installation-path.mjs';
+const payload = JSON.parse(await readFile(installationPath));
 const bootstrap = payload.content.find(e => e.namespace === 'struct.BossBattleField' && e.key === 'bootstrap');
 const field = JSON.parse(Buffer.from(bootstrap.body, 'base64'));
 const original = JSON.parse(await readFile(resolve(sourceRoot, 'content/test-hub/free-market-field.json')));
@@ -2919,6 +2920,35 @@ test('arm 4 and all three cores sample twelve columns before filtering and keep 
       assert.ok(!m.zone && !m.impact);
     }
     assert.deepEqual(counts,new Set([5,6]));
+  }
+});
+
+test('altar delayed columns cancel on death before and on release, but not after arbitration', {skip: !areaEnabled}, () => {
+  const altar = ordinaryAltar(), plan = altar.boss;
+  for (const index of [3,8,9,10]) for (const offset of [-20,0,20]) {
+    const slot = plan.slots[index], t = plan.templates[slot.templateId];
+    const actions = altar.root.children.find(n => n.key === slot.key).children[0].data.actions;
+    const name = index === 3 ? 'attack1' : 'attack3';
+    const m = createMonster(slot,t,0,plan.event);
+    Object.assign(m,{hidden:false,locked:false,hp:t.info.maxHP,mp:t.info.maxMP,planned:name});
+    const state = {time:2420,seed:1,phase:index===3?'arms':'core',stage:Math.max(index-7,0),
+      mobs:[m],numbers:[],visuals:[],ailments:[]};
+    stepMonster(state,m,altar,actions,{},altarTarget(0,-230),true,name);
+    const {worldX,worldY} = m.zone.areas[0];
+    const release = Math.ceil(t.attacks[name].attackAfter/20)*20;
+    const submitted = [];
+    for (let age=20;age<=release+40;age+=20) {
+      state.time += 20;
+      stepMonster(state,m,altar,actions,{},altarTarget(worldX,worldY),false);
+      // Runtime settles player requests after pose update and before incoming arbitration.
+      if (age===release+offset) {
+        if (!offset) assert.equal(m.impact.action,name);
+        settle(state,{id:'1311001',serial:1,targets:[{key:m.key,hit:true,damage:[m.hp]}]},altar);
+        assert.ok(!m.zone && !m.impact);
+      }
+      if (m.impact) { submitted.push(age); m.impact=null; }
+    }
+    assert.deepEqual(submitted,offset>0?[release]:[]);
   }
 });
 

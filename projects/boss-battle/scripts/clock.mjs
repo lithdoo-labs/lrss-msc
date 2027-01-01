@@ -7,6 +7,7 @@ import {mobWorldOrderKey} from '../../../src/content/map/world-order.mjs';
 import {createReactor} from '../../../src/simulation/map/reactor.mjs';
 import {footholdYAtX} from '../../../src/simulation/movement/foothold-collision-plan.mjs';
 import {catalogOf,effectColumns} from './encounter-art.mjs';
+import {addMonsterEffects} from './monster-effects.mjs';
 import {addEncounter} from './boss-plan.mjs';
 import {projectRoot,sha256} from './content.mjs';
 import {resourceEntry} from './skill-content.mjs';
@@ -103,6 +104,7 @@ export async function addClock({arena,map,placement,slots,parserRoot,gameRoot,da
   const event = {kind,title,sequence,reactorAt,reactor,idleFrames:hit.sequence[0].frame,spawnMs,
     attackIntervalMs,cleanseDelayMs,clearOnStage,music};
   await addEncounter(arena,event,inputs,slots,damage,resources,{catalog,levels,first:sequence[0],reactor:{first:'8500000'}});
+  addMonsterEffects(arena,data.births);
   const points = arena.boss.spells['200/39'].points;
   assert.equal(points.length,upper.length);
   assert.deepEqual(points.map(p=>[p.layer,p.platform]),[19,19,20,20,15,15].map(platform=>[3,platform]));

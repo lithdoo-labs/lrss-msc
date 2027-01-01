@@ -1,5 +1,7 @@
 # 验收证据索引
 
+[MSC 怪物行为考证](mob-fidelity/README.md)对应[分阶段实施计划](../../architecture/mob-fidelity-plan.md)。含 [079 原档复查](mob-fidelity/probe.py)、[起跳](mob-fidelity/takeoff.md)、[索敌](mob-fidelity/aggro.md)、[跳攻](mob-fidelity/jump-attack.md)、[黑水雷](mob-fidelity/mine.md)、[中毒](mob-fidelity/ailments.md)、[技能与状态](mob-fidelity/status.md)、[八槽三源考证](mob-fidelity/skill-sources.md)、[死亡后继](mob-fidelity/succession.md)、[显示与音效](mob-fidelity/presentation.md)、[旧包兼容检查](mob-fidelity/check-fields.mjs)、[r4](mob-fidelity/candidates.md) 和 [r5 技能候选](mob-fidelity/slots-v3.md)。
+
 [箭神四技能考证与实现](../../architecture/crossbow-research.md)附 [079 原档](crossbow/cms079.json)、[等级](crossbow/levels.csv)、[帧表](crossbow/frames.csv)、[062 指令分析](crossbow/gms062.md)、[寒冰箭缩放与翻转](crossbow/gr2d.md)、[OpenMS 模块对照](crossbow/openms.md)、[接入前基线](crossbow/project.json)、[接入后结果](crossbow/implemented.json)和[候选时序](crossbow/timeline.svg)。[复核脚本](crossbow/verify.py)默认只读。
 
 [神射手四技能考证与双端接入方案](../../architecture/archer-research.md)附 [079 原档](archer/cms079.json)、[全等级](archer/levels.csv)、[画布帧](archer/frames.csv)、[战场模板](archer/mobs.csv)、[062 定位](archer/gms062.csv)、[选敌边界](archer/boundaries.csv)、[模块对照](archer/experiments.json)和[时间图](archer/timeline.svg)。[复核脚本](archer/verify.py)默认只读。[神射手专项回归](../../../tests/regression/archer-skills.test.mjs)用取出的等级参数和弓近攻框检验运行逻辑。

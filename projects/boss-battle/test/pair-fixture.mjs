@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {installationPath} from './installation-path.mjs';
 import {installation,enterBattle} from './battle-fixture.mjs';
 export {viewport} from './battle-fixture.mjs';
 export const ids=['8510000','8520000'];
 let pending;
 export async function pair(role='dragon-knight',seed=42,options) {
-  pending??=installation(new URL('../dist/installation-bundle.json',import.meta.url),'in04');
+  pending??=installation(installationPath,'in04');
   const game=await enterBattle(await pending,role,seed,options);
   assert.deepEqual(game.field.boss.event.sequence,ids);
   assert.equal(game.field.boss.event.parallel,true);

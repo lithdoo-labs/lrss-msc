@@ -4,17 +4,20 @@ import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simu
 import {mobileSummon} from '../skill/magnet.mjs';
 import {footholdYAtX} from '../../../../../src/simulation/movement/foothold-collision-plan.mjs';
 import {isMagicSource} from './damage-source.mjs';
+import {evadesArmStrike} from './altar-quake.mjs';
 import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/freeze.mjs';
 import {ICE_ARROW,PHOENIX} from '../../../../../src/simulation/skills/crossbow.mjs';
 import {isBossSummon} from '../skill/attack-targets.mjs';
-import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
+import {drawGroundAreas, groundAreaCooldownMs, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {ASSASSINATE,assassinateLineDelay} from '../../../../../src/simulation/skills/assassinate.mjs';
 import {bishopImpactDelay,impactOffset,SAVAGE_BLOW,THROW_LINE_PX,lineIntervalMs,
   quantizeImpactDelay,warriorImpactDelay} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombRows} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
+import {scheduleAttackEffect} from './monster-effects.mjs';
 import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/actor/ailments.mjs';
 import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentIntersection} from '../../../../../src/simulation/contact/contact-geometry.mjs';
+import {mobAttackReaches,mobAttackOrigin,lockMobProjectile} from '../../../../../src/simulation/contact/mob-aim.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
 import {cancelPlan,planAction} from './core-action.mjs';
@@ -34,11 +37,17 @@ function impact(m, action, attack, intersection, castSerial = m.castSerial) {
 }
 
 function setAction(mob, action) {
+  delete mob.launch;
   if (action === 'die1') { delete mob.zone; delete mob.pendingSpell; delete mob.planned; cancelPlan(mob,'death'); }
   mob.action = action;
   mob.elapsedMs = 0;
   mob.frameIndex = 0;
   mob.vx = mob.vy = 0;
+}
+
+function showHit(m, skillId) {
+  if (m.part && /^(attack|skill)/.test(m.action)) return;
+  if (m.action !== 'hit1' || skillId === '5121007') setAction(m,'hit1');
 }
 
 // Draw once per cast. Keep this stream independent from damage and digit jitter.
@@ -58,31 +67,26 @@ function readyFor(attack, m, player) {
     return overlaps({left: m.worldX + start * width, right: m.worldX + (start + areaCount) * width,
       top: m.worldY + lt[1], bottom: m.worldY + rb[1]}, player);
   }
-  if (attack.type === 1) {
-    const {sp, r} = attack.range;
-    const face = m.facing === 'left' ? 1 : -1;
-    const cx = m.worldX + face * sp[0], cy = m.worldY + sp[1];
+  if (attack.type === 0) return overlaps(box(m, attack.range), player);
+  const {sp,r} = attack.range;
+  // The ship rotates its two attacks while hovering near the player's feet.
+  // Its spawn point is 113 px above them, so the strip alone starves attack1.
+  if (attack.type === 2 && !m.part && !m.capabilities) {
+    const dx = Math.max(player.left-m.worldX,0,m.worldX-player.right);
+    const dy = Math.max(player.top-m.worldY,0,m.worldY-player.bottom);
+    return Math.hypot(dx,dy) <= r;
+  }
+  if (attack.radiusMode === 'absolute') {
+    const {worldX:cx,worldY:cy} = mobAttackOrigin(m,m.facing,sp);
     const dx = Math.max(player.left - cx, 0, cx - player.right);
     const dy = Math.max(player.top - cy, 0, cy - player.bottom);
-    if (attack.radiusMode === 'absolute') return Math.hypot(dx, dy) < Math.abs(r);
-    // GMS062 005cbe9b: signed 20px horizontal strips widen by distance / 4.
-    const direction = -face * Math.sign(r);
-    for (let d = 0; d < Math.abs(r); d += 20) {
-      const a = cx + direction * d, b = cx + direction * Math.min(d + 20, Math.abs(r));
-      const h = Math.trunc(d / 4);
-      if (overlaps({left: Math.min(a,b), right: Math.max(a,b), top: cy - h, bottom: cy + h + 1}, player))
-        return Math.hypot(dx, dy) <= Math.abs(r) + 10;
-    }
-    return false;
+    return Math.hypot(dx, dy) < Math.abs(r);
   }
-  if (attack.type === 0) return overlaps(box(m, attack.range), player);
-  const x = Math.max(player.left, Math.min(m.worldX, player.right));
-  const y = Math.max(player.top, Math.min(m.worldY, player.bottom));
-  return Math.hypot(x - m.worldX, y - m.worldY) <= attack.range.r;
+  return mobAttackReaches(attack.type,m,m.facing,sp,r,player);
 }
 
 function release(m, attack, player) {
-  if (!player) return;
+  if (!player && attack.type !== 2) return;
   if (attack.type === 3) {
     // Even when the player straddles two columns, the cast produces only one candidate.
     if (intersectsGroundAreas(m.zone.areas, attack.range, m.facing, player)) {
@@ -96,23 +100,22 @@ function release(m, attack, player) {
     }
     return;
   }
-  const [sx, sy] = attack.range.sp;
-  const x = m.worldX + (m.facing === 'left' ? sx : -sx), y = m.worldY + sy;
-  const dx = (player.left + player.right) / 2 - x, dy = (player.top + player.bottom) / 2 - y;
-  const distance = Math.hypot(dx, dy) || 1;
-  const point = {worldX: x, worldY: y};
+  const {origin:point,direction} = m.launch;
+  delete m.launch;
   if (ordinaryPointInside(point, player)) {
     impact(m, m.action, attack, {kind: 'ordinary-projectile-birth', enter: 0, exit: 0, point});
     return;
   }
-  if (!distance) return;
-  m.ball = {x, y, action: m.action, castSerial: m.castSerial, dx: dx / distance, dy: dy / distance, facing: m.facing, age: 0};
+  m.ball = {x:point.worldX,y:point.worldY,action:m.action,castSerial:m.castSerial,
+    dx:direction.x,dy:direction.y,facing:m.castFacing,age:0};
 }
 
 function stepBall(m, attack, player, {fixedStepMs, fixedStepSeconds}) {
   if (!m.ball) return;
   const ball = {...m.ball, age: m.ball.age + fixedStepMs};
-  const step = (attack.bulletSpeed ?? 240) * fixedStepSeconds;
+  const speed = attack.bulletSpeed ?? 240;
+  const remaining = Math.max(0,attack.range.r - speed*m.ball.age/1000);
+  const step = Math.min(remaining,speed*fixedStepSeconds);
   ball.x += ball.dx * step;
   ball.y += ball.dy * step;
   const intersection = ordinaryRelativeSegmentIntersection({worldX: m.ball.x, worldY: m.ball.y},
@@ -120,7 +123,7 @@ function stepBall(m, attack, player, {fixedStepMs, fixedStepSeconds}) {
   if (intersection) {
     impact(m, ball.action, attack, intersection, ball.castSerial);
     m.ball = null;
-  } else m.ball = step * ball.age / fixedStepMs >= attack.range.r ? null : ball;
+  } else m.ball = step >= remaining ? null : ball;
 }
 
 export function stepMonster(state, m, field, actions, movement, target, canCast = true, preparedName, starts, sessionTiming) {
@@ -170,12 +173,12 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
   }
   const attack = attacks[m.action];
   if (attack && attack.type !== 3 && (before < attack.attackAfter || before === 0) &&
-      m.elapsedMs >= attack.attackAfter) release(m, attack, player);
+      m.elapsedMs >= attack.attackAfter && !evadesArmStrike(state,m,attack,movement,target)) release(m, attack, player);
   if (m.action !== idle && m.elapsedMs >= duration(clip()) &&
       (!attack || attack.type === 3 || m.elapsedMs >= attack.attackAfter)) setAction(m, idle);
   if (m.hitTimes?.[0] <= state.time) {
     m.hitTimes = m.hitTimes.slice(1);
-    if (!m.part || !/^(attack|skill)/.test(m.action)) setAction(m,'hit1');
+    showHit(m);
   }
   const frozen = advanceFreeze(m,fixedStepMs);
   const pushing = m.push && (m.capabilities?.control ?? m.part === 'summon');
@@ -225,7 +228,7 @@ function chooseAction(state, m, field, player, movement, preparedName) {
   const unavailable = m.preparing ? {} : null;
   const eligible = names.filter(name => {
     const a = attacks[name];
-    const reason = a.type === 3 && (m.zone || state.time < (m.lastZone ?? -Infinity) + 2500) ? 'cooldown'
+    const reason = a.type === 3 && (m.zone || state.time < (m.lastZone ?? -Infinity) + groundAreaCooldownMs) ? 'cooldown'
       : m.mp < (a.conMP ?? 0) ? 'mp' : !readyFor(a,m,player) ? 'range' : null;
     if (reason && unavailable) unavailable[name] = reason;
     return !reason;
@@ -258,7 +261,7 @@ function chooseAction(state, m, field, player, movement, preparedName) {
 }
 
 // Additional effects sample terrain at cast time. They have no collision or damage identity.
-export function effectPoints({lt,rb,step,jitter,capacity},caster,segments,draw) {
+export function effectPoints({lt,rb,step,jitter,capacity,bySegment},caster,segments,draw,variants) {
   const points = [];
   const x0 = Math.round(caster.worldX), y0 = Math.round(caster.worldY);
   for (let dx=lt[0];dx<rb[0];dx+=step) {
@@ -266,6 +269,18 @@ export function effectPoints({lt,rb,step,jitter,capacity},caster,segments,draw) 
     const levels = new Set();
     for (const s of segments) {
       if (s.x1>=s.x2) continue;
+      // 00861498 appends a height for EACH segment, inclusive endpoints,
+      // with signed integer division on the height delta before adding y1.
+      if (bySegment) {
+        if (x<s.x1 || x>s.x2) continue;
+        const y=s.y1+Math.trunc((s.y2-s.y1)*(x-s.x1)/(s.x2-s.x1));
+        if (y>=y0+lt[1] && y<=y0+rb[1]) {
+          // 0042e105..0042e174 chooses the variant before drawing the Y offset.
+          const variant=draw(variants);
+          points.push({x,y:y+draw(5)-2,variant});
+        }
+        continue;
+      }
       const y = footholdYAtX(s,x);
       if (y!==null && y>=y0+lt[1] && y<=y0+rb[1]) levels.add(y);
     }
@@ -279,6 +294,7 @@ function startAction(state,m,field,player,movement,preparedName) {
   const plan = field.boss;
   const {attacks} = plan.templates[m.templateId];
   const names = Object.keys(attacks);
+  const priorFacing = m.facing;
   const choice = chooseAction(state,m,field,player,movement,preparedName);
   if (!choice) return;
   const {name} = choice;
@@ -296,6 +312,9 @@ function startAction(state,m,field,player,movement,preparedName) {
   m.castFacing = m.facing;
   m.castSerial++;
   setAction(m, name);
+  if (candidate?.type === 2) m.launch = lockMobProjectile(m,m.facing,candidate.range.sp,player,priorFacing);
+  const ornament=plan.templates[m.templateId].ornaments?.[name];
+  if (ornament) scheduleAttackEffect(state,m,ornament,field.footholdCollisionPlan.segments,effectPoints);
   const extra = plan.templates[m.templateId].additional?.[name];
   if (extra) {
     const at = state.time+extra.after;
@@ -390,7 +409,8 @@ export function settle(state, request, field, sessionTiming) {
     const lineSound = assassination || request.hero || request.paladin || (request.throwing && request.lines>1) || request.id===DAWN.brandish || request.id===DAWN.blade;
     const weaponHit = assassination || (lineSound && request.id !== HERO.final && (request.paladin || request.hero || request.melee || request.id === '4111005' || request.id === '3111006'));
     const rows = bomb ? bombRows(result.damage) : result.damage;
-    m.hp = Math.max(0,m.hp-result.damage.reduce((sum,n)=>sum+n,0));
+    const damage = result.damage.reduce((sum,n)=>sum+n,0);
+    m.hp = Math.max(0,m.hp-damage);
     rows.forEach((amount, line) => {
       const jitter = amount ? Array.from(String(amount), () => roll(state, 2,'jitter')) : [];
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
@@ -411,6 +431,15 @@ export function settle(state, request, field, sessionTiming) {
     if (m.hp > 0 && result.hit && m.hp <= m.capabilities?.explosion?.threshold) {
       armArea(state,m,index,field,'damage');
       continue;
+    }
+    // Altar 6300004 only. Resolve the complete request before checking the
+    // threshold. Action 1 uses die1, without a second attack or pending area.
+    const trigger = template.info.selfDestruction;
+    if (plan.event.kind === 'altar' && m.part === 'summon' && trigger?.action === 1 &&
+        result.hit && damage > 0 && m.hp > 0 && m.hp <= trigger.hp) {
+      Object.assign(m,{hp:0,retirementReason:'self-destruction',body:null});
+      delete m.push;
+      delete m.hitTimes;
     }
     const controlled = request.hero || request.paladin || request.id === '5101002'
       ? mobileSummon(m,template) : (m.capabilities?.control ?? (m.part === 'summon'));
@@ -455,7 +484,7 @@ export function settle(state, request, field, sessionTiming) {
       const reacts = n => n > 0 && n >= template.info.pushed;
       const impacts = bomb ? (result.damage.some(reacts) ? [stack[0]] : [])
         : stack.filter((_,line) => reacts(result.damage[line]));
-      if (impacts[0]?.at === state.time && (!m.part || !/^(attack|skill)/.test(m.action))) setAction(m,'hit1');
+      if (impacts[0]?.at === state.time) showHit(m,request.id);
       if (savage || assassination || crusher || request.throwing || staggered) m.hitTimes = impacts.map(row=>row.at).filter(at=>at>state.time);
     }
   }

@@ -32,11 +32,12 @@ export function validateMobAppearance(data, { ordinary = false, skillTemplate } 
   mobObject(data.actions);
   const names = Object.keys(data.actions);
   mobCheck(names.length > 0 && names.every((name) => ["stand", "move", "fly", "hit1", "die1"].includes(name)
-    || (ordinary && /^attack[1-9][0-9]*$/u.test(name))
+    || (ordinary && (/^attack[1-9][0-9]*$/u.test(name) || name === "regen"
+      || (["chase", "jump"].includes(name) && Object.hasOwn(data.actions, "move"))))
     || (typeof skillTemplate === 'string' && permittedSkillBody(skillTemplate, name, data.actions[name]?.frames))), "unsupported Mob action");
   const resources = new Map();
   for (const [name, action] of Object.entries(data.actions)) {
-    const reaction = ["hit1", "die1", "skill1", "skill2", "skill3", "skill4"].includes(name) || (ordinary && /^attack[1-9][0-9]*$/u.test(name));
+    const reaction = ["hit1", "die1", "regen", "skill1", "skill2", "skill3", "skill4"].includes(name) || (ordinary && /^attack[1-9][0-9]*$/u.test(name));
     mobExact(action, ["sourceFacing", "playback", "frames"]); mobFacing(action.sourceFacing);
     mobExact(action.playback, ["mode"]);
     mobCheck(["loop", "freeze-first", "once"].includes(action.playback.mode), "invalid Mob playback");
@@ -125,8 +126,10 @@ export function mobDecimalAttr(value, integerOnly = false, max = Number.MAX_SAFE
 
 /** Business supplies the frame and age; once actions must agree and cannot wrap. */
 export function validateMobAttrs(attrs, data) {
-  mobExact(attrs, ["action", "facing", "frame-index", "elapsed-ms"], ["opacity"]);
+  mobExact(attrs, ["action", "facing", "frame-index", "elapsed-ms"], ["opacity","mob-name","mob-speech"]);
   mobCheck(Object.values(attrs).every((v) => typeof v === "string"), "Mob attrs must all be strings");
+  if (attrs["mob-speech"] !== undefined) mobCheck(/^[^\u0000-\u001f\u007f]{0,128}$/u.test(attrs["mob-speech"]), "invalid Mob speech");
+  if (attrs["mob-name"] !== undefined) mobCheck(/^[^\u0000-\u001f\u007f]{0,64}$/u.test(attrs["mob-name"]), "invalid Mob name");
   mobCheck(data?.actions && Object.hasOwn(data.actions, attrs.action), "missing Mob action"); mobFacing(attrs.facing);
   const frameIndex = mobDecimalAttr(attrs["frame-index"], true), elapsedMs = mobDecimalAttr(attrs["elapsed-ms"]);
   const opacity = attrs.opacity === undefined ? 255 : mobDecimalAttr(attrs.opacity, true, 255);

@@ -2,7 +2,7 @@
 import json
 from contextlib import ExitStack
 
-from extract_altar import checked_clip
+from extract_altar import birth_effects, checked_clip
 from extract_skills import cms, digest, fixed_source, load, require
 
 
@@ -62,6 +62,7 @@ def extract_creatures(parser, out, study, folder_name, template_ids, *, music=No
                     rows[0]["delay"] = 100  # A static icon, removed by the status clock.
                 rule["visuals"][kind] = rows
             levels[binding] = rule
+        births = birth_effects(stack, archives, levels, fx)
         extras = {}
         for tid, sample in samples.items():
             raw, mob = images[tid + ".img"].parse(), sample["mob"]
@@ -126,4 +127,4 @@ def extract_creatures(parser, out, study, folder_name, template_ids, *, music=No
                 (folder / (name + ".mp3")).write_bytes(data)
                 clips[name] = dict(sha256=ref["sha256"])
             templates.append(dict(templateId=tid, info=info, actions=actions, attacks=attacks, audio=clips))
-    return dict(archives=archives, templates=templates, levels=levels, extras=extras)
+    return dict(archives=archives, templates=templates, levels=levels, extras=extras, births=births)

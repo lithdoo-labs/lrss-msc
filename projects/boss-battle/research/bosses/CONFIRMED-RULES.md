@@ -105,7 +105,7 @@
 | Q6-1 | 机关待机、触发、终态，三段身体，座钟四普攻、四个技能姿势和六个绑定，水雷、命中、控制、治疗、召唤及已有音效 | 时间球固定且有接触，无 `hit1` 和主动攻击。座钟地面移动。`skill1` 共用驱散与眩晕姿势，`skill2` 减速，`skill3` 召两类雷，`skill4` 治疗。各绑定分别冷却。缺失的声音不虚构，首尾两段不排 `attack1` |
 | Q6-2 | `attack3/effect0` 保留五条候选子轨，单独播放 | 一次普攻只结算一次，原 `attackAfter=0` 在现有时钟首个检查拍 20 ms 处理。独立视觉随机流，特效不追加伤害、击退或改变后续选技。父级 `delay=1100` 先试作视觉起播偏移，按地形多点各抽一轨，重复选轨不追加伤害 |
 | Q6-3 | 200/39 每批四只小黑水雷 8500003 | 在上方召唤区选合法平台点，生成后固定，不追人。保留接触、普通攻击和 Q4 |
-| Q6-4 | 200/40 每批四只大黑水雷 8500004 | 在下层地面追人，保留普通攻击、接触、100/2 和 Q4。079 `jump/0` 是缺 delay 的单帧。[当前组件](../../../../src/presentation/components/ms-mob/src/validate.mjs#L29-L55)拒绝 `jump`。保留源记录，首版不提交跳跃动作。[怪物跳跃 #96](https://github.com/lithdoo-labs/lrss-msc/issues/96) 独立跟踪，不阻塞闹钟 |
+| Q6-4 | 200/40 每批四只大黑水雷 8500004 | 在下层地面追人，保留普通攻击、接触、100/2 和 Q4。079 `jump/0` 是缺 delay 的单帧。[实图隔离验证](../../../../docs/acceptance/evidence/mob-fidelity/mine.md)已核对动作准入、下层起落和身体接触，起跳及跨层条件仍待证。首版不提交跳跃动作。[怪物跳跃 #96](https://github.com/lithdoo-labs/lrss-msc/issues/96) 独立跟踪，不阻塞闹钟 |
 | Q6-5 | 飞行本体在座钟退场处开始快速追击 | 复用[甲板飞行](../../systems/boss-map/boss/motion.mjs#L12-L30)，保留 `speed=60`，缺少的 `flySpeed` 修正按 0 试编译，飞行速度不能因此归零。验证边界与近战可达。仅接触伤害，无主动攻击、技能、召唤与回血 |
 
 [效果与伤害范围](papulatus/COMBAT.md#L24-L35)分别读取。`effect0` 的 `randomPos=1`、`effectDistance=300`、(−800,−350)..(800,250) 供视觉取样。伤害用 (−800,−600)..(800,250)。[资源预算](papulatus/RESOURCE-BUDGET.md)要求拆分身体与视觉、按招准备。[062 的 120 ms 和多点视觉线索](PRE-INTEGRATION-VERIFICATION.md#L44-L99)仅增加试验对照。缺帧时长、视觉变量和速度修正的试值可调整，保留范围已定。 [首测](FIRST-RELEASE-RECOMMENDATIONS.md#L103-L115)用同模板的 70 / 90 ms，保留 120 ms 对照。

@@ -1190,6 +1190,95 @@ test('delivery public host: original input acquires targets and executes adopted
   await writeFile(new URL('natural-public-host.json',directory),JSON.stringify(rows,null,2)+'\n');
 });
 
+async function createAilmentFixture({withLowerFloor=false}={}) {
+  const {findDropTarget}=await import('../../../../../src/simulation/movement/movement-sim.mjs');
+  const {createWorldTravelLogicalHost}=await import('../hosts/logical-host.mjs');
+  const {createMapRuntime,createMapInstanceAllocator}=await import('../map/map-runtime-state.mjs');
+  const {createDropField,spawnDrops}=await import('../../../../../src/simulation/drops/field-drops.mjs');
+  const fieldPlan=plans[0],segments=fieldPlan.footholdCollisionPlan.segments;
+  const floor=segments.find(s=>s.x2-s.x1>=50 && s.y1===s.y2 && (!withLowerFloor ||
+    (!s.forbidFallDown && findDropTarget(Math.trunc((s.x1+s.x2)/2),s.y1,segments,s.id))));
+  assert.ok(floor);
+  const ground={x:Math.trunc((floor.x1+floor.x2)/2),y:floor.y1,layer:0,platform:0,footholdId:floor.id};
+  const initialDrops=spawnDrops(createDropField(),segments,{source:ground,
+    items:Array(2).fill({art:'09000000',mode:2,ground})});
+  return function create(controls,airborne=false) {
+    const runtime=createMapRuntime(fieldPlan.mobPlan,createMapInstanceAllocator(),{combatContext:ctx()});
+    const movement=createMovementState({worldX:ground.x,worldY:ground.y-(airborne?35:0),facing:'right',segments});
+    return createWorldTravelLogicalHost({runtime,fieldPlan,movement,controls,initialDrops,
+      skillPlan:{...skillPlan,pickpocket:{}},avatar,visuals,contentPlan:content,
+      resultRandom:createContactRandomSequence({id:'result',words:Array(20).fill(200)}),jitterRandom:createContactRandom({id:'jitter',seed:7})});
+  };
+}
+
+test('WT weakness gates jump, drop and held input without stopping flight or extending expiry',async()=>{
+  const create=await createAilmentFixture({withLowerFloor:true});
+  const weakened=(remainingMs=29020)=>({applicationSequence:1,arrivalEffects:[
+    {family:'weaken',remainingMs,elapsedMs:30000-remainingMs,applicationSequence:1}]});
+  const jump={intent:{jump:true},jumpPressed:true};
+  const host=create(weakened()),control=create();
+  const drop={...jump,intent:{jump:true,down:true}};
+  control.prepareTicks(1,drop).commit();
+  assert.ok(!control.inspect().movement.grounded && control.inspect().movement.ignoredFootholdId!=null);
+  for (const input of [drop,jump,{intent:{jump:true}}]) {
+    host.prepareTicks(1,input).commit();
+    assert.ok(host.inspect().movement.grounded);
+  }
+  host.prepareTicks(1,{...jump,westPressed:true}).commit();
+  assert.equal(host.inspect().movement.grounded,false);
+  assert.deepEqual(host.inspect().playerEffects,[]);
+  const expires=create(weakened(20));
+  expires.prepareTicks(1,jump).commit();
+  assert.equal(expires.inspect().movement.grounded,false);
+  const airborne=create(weakened(),true),normal=create(undefined,true);
+  assert.equal(airborne.inspect().movement.grounded,false);
+  for (const world of [airborne,normal]) world.prepareTicks(3,{intent:{right:true}}).commit();
+  assert.deepEqual(airborne.inspect().movement,normal.inspect().movement);
+  for (const world of [host,expires,airborne,normal,control]) world.close(200);
+});
+
+test('West cleanse on the exact tick precedes movement and pickup, retries atomically and spares fresh slots',async()=>{
+  const create=await createAilmentFixture();
+  const {canCleanse}=await import('../combat/player-cleanse.mjs');
+  let sequence=0;
+  const slot=(family,elapsedMs=980,remainingMs=2000)=>({family,elapsedMs,remainingMs,applicationSequence:++sequence});
+  const host=create({slow:{...slot('slow'),activeMotionScale:0.5},stun:slot('stun'),seal:slot('seal'),
+    arrivalEffects:[slot('poison'),slot('darkness'),slot('weaken'),slot('curse',960),
+      slot('mist'),slot('banish'),slot('dispel')],applicationSequence:sequence});
+  const before=host.inspect(),input={westPressed:true,intent:{right:true}};
+  assert.equal(canCleanse(before),false);
+  assert.throws(()=>host.prepareTicks(2,input).publish(()=>{throw Error('rejected');}),/rejected/);
+  assert.deepEqual(host.inspect(),before);
+  host.prepareTicks(2,input).commit();
+  const after=host.inspect();
+  assert.deepEqual([after.stun,after.seal,after.slow],[null,null,null]);
+  assert.deepEqual(after.playerEffects.map(row=>row.family),['curse','mist','banish','dispel']);
+  assert.equal(after.playerEffects[0].elapsedMs,1000);
+  assert.ok(canCleanse(after));
+  assert.ok(after.drops.items.every(item=>item.picked===null));
+  const baseline=create();
+  baseline.prepareTicks(2,{intent:input.intent}).commit();
+  assert.deepEqual(after.movement,baseline.inspect().movement);
+  assert.ok(after.movement.worldX>before.movement.worldX);
+  host.prepareTicks(1,{heldButtons:['west']}).commit();
+  assert.ok(canCleanse(host.inspect()));
+  host.prepareTicks(1,{westPressed:true}).commit();
+  assert.deepEqual(host.inspect().playerEffects.map(row=>row.family),['mist','banish','dispel']);
+  assert.equal(canCleanse(host.inspect()),false);
+  host.prepareTicks(2,{westPressed:true}).commit();
+  assert.equal(host.inspect().drops.items.filter(item=>item.picked!==null).length,1);
+  host.close(200);baseline.close(200);
+
+  for (const [elapsedMs,remainingMs] of [[960,2000],[1200,20]]) {
+    const early=create({stun:slot('stun',elapsedMs,remainingMs),applicationSequence:sequence});
+    early.prepareTicks(2,{westPressed:true,heldButtons:['west']}).commit();
+    const snapshot=early.inspect();
+    assert.equal(canCleanse(snapshot),remainingMs>20);
+    assert.equal(snapshot.drops.items.filter(item=>item.picked!==null).length,1);
+    early.close(100);
+  }
+});
+
 test('visual poison leaves player movement, incoming outcomes and random streams unchanged across a body change',()=>{
   const poison={family:'poison',remainingMs:60000,elapsedMs:0,applicationSequence:1};
   const w=setup({controls:{arrivalEffects:[poison],applicationSequence:1}}),baseline=setup();
@@ -1210,9 +1299,9 @@ test('visual poison leaves player movement, incoming outcomes and random streams
   assert.deepEqual(w.owner.playerEffects,[]);
 });
 
-test('visual statuses survive teleport and failed travel, then clear on scene commit',()=>{
-  const slots=['poison','curse','darkness'].map((family,i)=>({family,elapsedMs:500,remainingMs:29500,applicationSequence:i+1}));
-  const w=setup({controls:{arrivalEffects:slots,applicationSequence:3}});
+test('visual statuses and weakness survive teleport and failed travel, then clear on scene commit',()=>{
+  const slots=['poison','curse','darkness','weaken'].map((family,i)=>({family,elapsedMs:500,remainingMs:29500,applicationSequence:i+1}));
+  const w=setup({controls:{arrivalEffects:slots,applicationSequence:slots.length}});
   const same=w.owner.prepareTransition({kind:'teleport'});
   w.owner.publishTransition(same,()=>{});
   assert.deepEqual(w.owner.playerEffects,slots);

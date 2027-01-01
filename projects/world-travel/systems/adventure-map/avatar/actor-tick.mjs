@@ -9,6 +9,7 @@ import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-mot
 import {punchMotion} from '../../../../../src/simulation/skills/brawler-combat.mjs';
 import {pickpocket} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
+import {canCleanse} from '../combat/player-cleanse.mjs';
 import {advanceOnGround} from '../../../../../src/simulation/skills/ground-motion.mjs';
 import {movementIntentDuringSkillBody} from '../../../../../src/simulation/movement/movement-intent.mjs';
 import {chargeSupported,isScrewHold,mobileCast} from '../../../../../src/simulation/skills/held-skill.mjs';
@@ -17,10 +18,13 @@ import {projectAvatarLocomotionAttrs} from './avatar-locomotion.mjs';
 import {avatarCombatQueries} from './avatar-combat-queries.mjs';
 import {frameTiming} from '../diagnostics/frame-timing.mjs';
 
-export function prepareActorTicks({holdingBow=false,handler,combat,count,body,field,segments,mapPlan,runtime:currentMap,movement,jump,intent,stepMovement,writes,
+export function prepareActorTicks({holdingBow=false,westPressed=false,handler,combat,count,body,field,segments,mapPlan,runtime:currentMap,movement,jump,intent,stepMovement,writes,
   forkBody=structuredClone,contactView=value=>value,ready,ordinaryPrepared,travelPending,avatar,skillPlan,visuals,afterTick}) {
   const {fixedStepMs}=handler.timing;
   let stunned=false;
+  const west=westPressed && ready && !travelPending(field);
+  const cleanse=west && canCleanse(combat,fixedStepMs);
+  let pickup=west && !cleanse;
   const use=(state,work)=>handler.withAvatarWrites(writes(state),work);
   const ticket=combat.prepareTicks(count,prior=>{
     if (import.meta.wtFrameTiming) frameTiming.startStep();
@@ -41,8 +45,12 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
         if (body.effects) body.effects=body.effects.filter(e=>e.skillId!==HURRICANE);
       }
       const mobile=mobileCast(body);
-      const locked=(body.activeCast!=null&&!mobile)||stunned,pressed=!locked&&jump;
-      const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):intent;
+      // 122 suppresses both the edge (including drop-through) and held jump.
+      // A West press has already removed eligible slots from this private frame.
+      const weakened=prior.playerEffects.some(slot=>slot.family==='weaken' && slot.remainingMs>fixedStepMs);
+      const locked=(body.activeCast!=null&&!mobile)||stunned,pressed=!locked&&!weakened&&jump;
+      const input=locked?movementIntentDuringSkillBody(intent,body.activeCast?.facing??movement.facing):
+        weakened && intent.jump ? {...intent,jump:false} : intent;
       let moved=stepMovement(movement,input,pressed,prior.slow?.activeMotionScale??1,sealed,body.activeBody.morphId==='1932000');
       if (mobile) body.activeCast.facing=moved.facing;
       if (body.grenadeAt !== undefined && (stunned || sealed || moved.mode === 'climb')) body.grenadeAt = undefined;
@@ -122,10 +130,11 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
     if(result.dispelMorph){body=forkBody(body);use(body,write=>write.write('dispel',field));}
     if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body={...body,locomotionElapsedMs:0};
     if (result.outcome?.resisted) body=forkBody(body);
-    const proceed = afterTick?.(result,{body,field,movement,stunned,runtime});
+    const proceed = afterTick?.(result,{body,field,movement,stunned,runtime,pickup});
+    pickup=false;
     if (import.meta.wtFrameTiming) frameTiming.endStep(combatBusiness(result)?.outgoing?.outcomes);
     return proceed;
-  });
+  },{cleanse});
   return {ticket,body,field,movement,jump};
 }
 

@@ -20,6 +20,7 @@ import { advanceCombatMotion } from './mob/mob-simulation.mjs';
 import { sameMobTargetContext } from './mob/mob-combat-state.mjs';
 import { advanceMobIncomingDraft } from './mob/mob-ordinary-attack-runtime.mjs';
 import { stepMobOrdinaryFeedback } from './mob/mob-ordinary-feedback.mjs';
+import { ordinaryPoisonRelease } from './mob/ordinary-poison.mjs';
 
 // Releases are already ordered by placement. A live slot ignores every same-family application.
 function tickSlot(slot, stepMs) {
@@ -27,7 +28,7 @@ function tickSlot(slot, stepMs) {
   return Object.freeze({ ...slot, remainingMs: slot.remainingMs - stepMs, elapsedMs: slot.elapsedMs + stepMs });
 }
 
-export function advanceControls(prior, releases, runtime, timing) {
+export function advanceControls(prior, releases, runtime, outcome, timing) {
   const {fixedStepMs}=resolveSimulationTiming(timing);
   const next = { seal: tickSlot(prior.seal,fixedStepMs), slow: tickSlot(prior.slow,fixedStepMs),
     stun: tickSlot(prior.stun,fixedStepMs), applicationSequence: prior.applicationSequence };
@@ -38,12 +39,16 @@ export function advanceControls(prior, releases, runtime, timing) {
     if (active) next.playerEffects.push(active);
   }
   next.dispelReleased = false;
-  for (const { binding, templateId, instanceId, serial } of releases ?? []) {
+  // Preserve existing cast order. The one accepted ordinary hit follows the
+  // active releases and uses the same no-refresh slot and probability stream.
+  const attached = ordinaryPoisonRelease(runtime, outcome);
+  const applications = attached ? [...(releases ?? []), attached] : releases ?? [];
+  for (const { binding, templateId, instanceId, serial } of applications) {
     const { family, skillId, level, durationMs, activeMotionScale, probabilityPercent } = binding;
     const record=status=>facts.push({id:`control:${runtime.plan.mapId}:${runtime.instanceGeneration}:${instanceId}:${serial}:${family}`,
       status,family,skill:{id:skillId,level},source:{mapId:runtime.plan.mapId,generation:runtime.instanceGeneration,templateId,instanceId,serial}});
     if (family === 'poison' || family === 'curse' || family === 'darkness' || family === 'weaken') {
-      // Presentation slots, scoped to this scene. No periodic hit, HP or EXP event.
+      // Scene ailments. The actor reads weaken before movement, with no HP or EXP event.
       if (next.playerEffects.some(slot => slot.family === family)) { record('noop'); continue; }
       if (!rollSkillProbability(runtime, probabilityPercent)) { record('miss'); continue; }
       requireMob(Number.isSafeInteger(next.applicationSequence + 1), 'status sequence exhausted');
@@ -109,7 +114,7 @@ const driveCombatTick = createPhaseDriver({
     },
     function controls(frame) {
       const {draft,prior,source}=frame;
-      const control=frame.control=advanceControls(prior,source.ordinary.skillReleases,draft,frame.timing);
+      const control=frame.control=advanceControls(prior,source.ordinary.skillReleases,draft,source.outcome,frame.timing);
       if (source.mistHit) {
         const affected=source.mistHit.clips.affected;
         control.playerEffects.push({family:'mist',affected,applicationSequence:++control.applicationSequence,elapsedMs:0,

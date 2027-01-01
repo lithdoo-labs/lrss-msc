@@ -7,6 +7,7 @@ import {groundColumns} from '../../../src/simulation/contact/ground-areas.mjs';
 import {planEncounters} from './encounters.mjs';
 import {addEncounter} from './boss-plan.mjs';
 import {catalogOf, effectColumns} from './encounter-art.mjs';
+import {addMonsterEffects} from './monster-effects.mjs';
 import {projectRoot,sha256} from './content.mjs';
 import {BOSS_DEFAULTS, CAVE_MAP, FISH, pianusEvent, pianusPreset} from '../systems/game-settings/boss-presets.mjs';
 
@@ -74,6 +75,11 @@ async function compile({arena,map,placement:{side},slots,parserRoot,gameRoot,dam
     assert.deepEqual([origin.x,origin.cy,origin.fh,origin.f],[x,y,fh,0]);
     assert.equal(footholdYAtX(segments.find(s=>s.id===fh),x),y);
     const fish=templates[i], extra=extras[id].attack1;
+    if (id===sides.left.id) {
+      // Q8 requires a kill for every selected fish, even after this WZ lifetime.
+      assert.equal(fish.info.removeAfter,'129600');
+      fish.info.removeAfter=Number(fish.info.removeAfter);
+    }
     assert.deepEqual([fish.info.noFlip,fish.info.skills.length],[1,7]);
     assert.deepEqual([extra.effectDistance,extra.effectType,extra.randomPos,extra.tracks.length],[200,1,1,5]);
     const {attack1,attack2}=fish.attacks;
@@ -103,6 +109,7 @@ async function compile({arena,map,placement:{side},slots,parserRoot,gameRoot,dam
     spawnMs:2000,attackIntervalMs:2400,cleanseDelayMs:1000,clearOnStage:true,damagePolicy:'pianus'};
   assert.deepEqual(event.sequence,sequence);
   await addEncounter(arena,event,inputs,slots,damage,resources,{catalog,levels,first:sequence[0],lines});
+  addMonsterEffects(arena,data.births);
   for (const rule of Object.values(arena.boss.spells)) if (rule.pool) {
     assert.equal(rule.points.length,10);
     assert.deepEqual(rule.points.slice(0,2).map(p=>p.platform),[11,12]);

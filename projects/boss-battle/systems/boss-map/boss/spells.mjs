@@ -1,9 +1,11 @@
 import {affectedAnchor} from '../../../../../src/presentation/projection/effect-anchor.mjs';
+import {mobMistTiles} from '../../../../../src/presentation/projection/mist-layout.mjs';
 import {applyAilment} from '../../../../../src/simulation/actor/ailments.mjs';
 import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {roll} from './motion.mjs';
 import {living,activateSlot} from './roster.mjs';
+import {scheduleBirth} from './monster-effects.mjs';
 import {recoveryAmount} from '../../game-settings/boss-presets.mjs';
 
 export function healAmount(rule,recipient,plan,draw) {
@@ -127,12 +129,13 @@ export function commitStarts(state,plan,starts,player) {
   state.lastContest={at:state.time,winner:winner.mob.templateId,waiting:loser.mob.templateId,reason:shortage};
 }
 
-function spawnReserved(state,plan,parent,batch) {
+function spawnReserved(state,plan,parent,batch,birth) {
   if (parent.key !== batch.owner || batch.serial !== parent.castSerial ||
       batch.rows.some(({index})=>!vacant(state.mobs[index]))) throw new Error('Lost summon reservation');
   for (const {index,point} of batch.rows) {
     const m = activateSlot(state,plan,index,point);
     Object.assign(m,{layer:point.layer,platform:point.platform,homePoint:point.key,parent:parent.key});
+    scheduleBirth(state,parent,m,index,birth);
   }
 }
 
@@ -209,12 +212,14 @@ export function finishSpells(state, field, player, timing) {
     delete m.pendingSpell;
     const rule = plan.spells[key];
     const until = now + (rule.activeMs ?? (rule.time ?? 0) * 1000);
-    const show = (kind, lifetime, x = m.worldX, y = m.worldY) => {
+    const show = (kind, lifetime, x = m.worldX, y = m.worldY, instance, facing) => {
       const track = rule.tracks[kind];
       if (!track) return;
       const tag = track.perCaster ? track.tag+':'+m.templateId : track.tag;
       state.visuals.push({tag, x, y, at: now, until: now + (lifetime ?? track.duration),
-        ...(m.capabilities && {source:m.key,serial:m.castSerial}),
+        ...((m.capabilities || kind === 'effect' || kind === 'mob0' || instance != null) &&
+          {source:m.key,serial:m.castSerial,...(m.part==='summon' && {born:m.spawnedAt}),
+            ...(instance != null && {instance}),...(facing && {facing})}),
         ...(kind === 'mob' ? {owner: m.key} : {})});
     };
     show('effect');
@@ -231,18 +236,23 @@ export function finishSpells(state, field, player, timing) {
     } else if (rule.id === 100) {
       m.buffs = {...m.buffs, [rule.id]:{binding:key,value:rule.x,until}};
     } else if (rule.id === 200) {
-      if (batch) spawnReserved(state,plan,m,batch);
-      else spawnBatch(state, field, summonIds(rule), m);
+      if (batch) spawnReserved(state,plan,m,batch,rule.birth);
+      else spawnBatch(state, field, summonIds(rule), m,rule.birth);
     } else if (rule.id === 140 || rule.id === 141) {
       m.immunity = {id: rule.id, until};
       if (rule.restMs) m.immuneReadyAt = until + rule.restMs;
       show('mob', until - now);
     } else if (rule.id === 131) {
       if (roll(state, 100) >= rule.prop) continue;
-      const tiles = Object.keys(rule.tracks).filter(k => k.startsWith('tile'));
-      for (let i = 0; i < tiles.length; i++) {
-        const x = m.worldX + rule.lt[0] + (i + .5) * (rule.rb[0] - rule.lt[0]) / tiles.length;
-        show(tiles[i], until - now, x, m.worldY);
+      const nodes = new Map(field.root.children.map(node=>[node.key,node]));
+      const frames = Array.from({length:11},(_,i)=>
+        nodes.get(plan.tracks[rule.tracks['tile'+i].tag]).data.clip.frames[0]);
+      const box = {left:m.worldX+rule.lt[0],right:m.worldX+rule.rb[0],
+        top:m.worldY+rule.lt[1],bottom:m.worldY+rule.rb[1]};
+      // Avoid consuming the damage / spell probability stream on the altar.
+      const seed = state.seed ^ now ^ m.castSerial ^ state.mobs.indexOf(m);
+      for (const [i,tile] of mobMistTiles(frames,box,seed).entries()) {
+        show('tile'+tile.variant, until-now, tile.x, tile.y, 'mist'+i, tile.facing);
       }
       state.mist = {owner: m.key, key, at: now, until};
     } else if (rule.id === 114 || partyBuffs.has(rule.id)) {
@@ -270,7 +280,7 @@ export function finishSpells(state, field, player, timing) {
   }
 }
 
-export function spawnBatch(state, field, ids, parent) {
+export function spawnBatch(state, field, ids, parent, birth) {
   const {slots, templates, event} = field.boss;
   const {left, right, top, bottom} = field.root.data.bounds.sourceBounds;
   for (const id of ids) {
@@ -288,6 +298,7 @@ export function spawnBatch(state, field, ids, parent) {
       spawnedAt: state.time, readyAt: state.time + event.attackIntervalMs, elapsedMs: 0, frameIndex: 0,
       facing: 'left', worldX: x, worldY: y, vx: 0, vy: 0, action: idle, castSerial: old.castSerial, nextAttack: 0,
       body: {left: x + lt[0], right: x + rb[0], top: y + lt[1], bottom: y + rb[1]}};
+    scheduleBirth(state,parent,state.mobs[index],index,birth);
   }
 }
 
@@ -311,7 +322,7 @@ export function walkSummon(m, field, player) {
 
 export function projectSpells(state, plan, nodes, add, movement, visual, bodyAttrs) {
   if (!plan.tracks) return;
-  const active = new Map(state.visuals?.filter(v=>v.at<=state.time).map(v => [v.tag, v]));
+  const active = new Map(state.visuals?.filter(v=>v.at<=state.time && !v.instance?.startsWith('mist')).map(v => [v.tag, v]));
   function showBuffs(m, slot, buffs) {
     const template = plan.templates[m.templateId];
     const frame = template.geometry[m.action][m.frameIndex];

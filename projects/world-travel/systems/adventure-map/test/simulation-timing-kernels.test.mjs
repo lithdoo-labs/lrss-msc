@@ -7,6 +7,7 @@ import {stepMovementForMap} from '../../../../../src/simulation/movement/movemen
 import {movementIntentFromHeld as intent} from '../../../../../src/simulation/movement/movement-intent.mjs';
 import {applyExternalImpulse} from '../../../../../src/simulation/movement/movement-sim.mjs';
 import {createWaterMovementState, stepWaterMovement} from '../../../../../src/simulation/movement/movement-water.mjs';
+import {traceMobJump} from '../../../../../src/simulation/movement/mob-jump.mjs';
 import {resetContactContext, setContactAdmission, stepContactTick, synchronizeContactSequence}
   from '../../../../../src/simulation/contact/contact-state.mjs';
 import {stateWith, inputFor} from './contact-state-fixture.mjs';
@@ -77,5 +78,6 @@ test('handler and direct movement and contact calls cannot override the 20 ms cl
   }
   assert.throws(() => stepWaterMovement(start, intent([]), physics, {}, timing), /fixedStepMs/);
   assert.throws(() => applyExternalImpulse(start, 0, -270, physics, timing), /fixedStepMs/);
+  assert.throws(() => traceMobJump({stepMs:16}), /fixedStepMs/);
   assert.throws(() => stateWith([1], {timing}), /fixedStepMs/);
 });

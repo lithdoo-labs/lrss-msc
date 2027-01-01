@@ -2,6 +2,7 @@
 import {deferMobPose} from '../../../../../src/presentation/projection/mob-visibility.mjs';
 import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import {mapLookups} from './map-simulation-plan.mjs';
+import {mobLabelAttrs} from '../combat/mob/mob-display.mjs';
 import { createMapLifecycle } from './map-lifecycle-policy.mjs';
 import { createMapPresentationSession, ranksFor } from '../presentation/field/map-session-presentation.mjs';
 export { mapSessionDynamicKeys } from '../presentation/field/map-session-presentation.mjs';
@@ -15,11 +16,11 @@ import { stepMobSimulation } from '../combat/mob/mob-simulation.mjs';
 import { npcSessionAttributes } from '../npc/npc-map-session.mjs';
 
 export const MAP_SESSION_DEFAULT_CONFIG = Object.freeze({ maxInactiveMaps: 3, inactiveTtlMs: 300000 });
-export function createMapSession(config, { reuseCombatFrames = false, timing } = {}) {
+export function createMapSession(config, { reuseCombatFrames = false, timing, mobSpeech } = {}) {
   let lastEpoch = -1;
   const clock = resolveSimulationTiming(timing);
   const motionOptions = Object.freeze({timing: clock});
-  const instances = createMapInstanceAllocator(), presentation = createMapPresentationSession(clock);
+  const instances = createMapInstanceAllocator(), presentation = createMapPresentationSession(clock, mobSpeech);
   const lifecycle = createMapLifecycle(config, instances, presentation, clock);
   let sessionSkillSeed;
   function prepareRender(player, effects = [], numbers = [], runtime = lifecycle.presentation.runtime, view, retired = lifecycle.presentation.retiredBindings, bindings=lifecycle.presentation.bindings,npcState=lifecycle.presentation.npc?.state) {
@@ -53,7 +54,7 @@ export function createMapSession(config, { reuseCombatFrames = false, timing } =
         for (let i = 0; i < timing.frameIndex; i++) elapsed += action.frames[i].durationMs;
       }
       changed(binding.bodyKey, {action: mob.action, facing, 'frame-index': frame,
-        'elapsed-ms': mobDecimalAttr(elapsed), opacity});
+        'elapsed-ms': mobDecimalAttr(elapsed), opacity,...mobLabelAttrs(template,mob,plan,runtime.simulationTimeMs,owner.scene.sceneEpoch,mobSpeech)});
     }
     const npcSequence=owner.npc?owner.npc.sequence+1:null;
     if(owner.npc)for(const patch of npcSessionAttributes(owner.npc,npcState,npcSequence))changed(patch.key,patch.attrs);
@@ -61,7 +62,7 @@ export function createMapSession(config, { reuseCombatFrames = false, timing } =
     let births=[];
     if (Object.keys(bindings).some(id=>!owner.bindings[id])) {
       const byId=Object.fromEntries(Object.entries(bindings).map(([id,b])=>[id,Number(ranks.ranks[b.hostKey])]));
-      const tree=buildMobProjection({plan,runtime,sceneEpoch:owner.scene.sceneEpoch,bindings,ranks:byId});
+      const tree=buildMobProjection({plan,runtime,sceneEpoch:owner.scene.sceneEpoch,bindings,ranks:byId,mobSpeech});
       births=tree.nodes.filter(n=>!baseAttrs.has(n.key));
     }
     if (ranks !== owner.ranks) nodes.push(...worldRankPatches(owner.ranks.ranks, ranks));

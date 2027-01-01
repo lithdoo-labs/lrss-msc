@@ -4,12 +4,18 @@ import {applyFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
 import {resolveSimulationTiming} from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { contactWorldRect } from '../contact/contact-geometry.mjs';
+import {mobAttackReaches,lockMobProjectile} from '../../../../../../src/simulation/contact/mob-aim.mjs';
+import {groundAreaCooldownMs} from '../../../../../../src/simulation/contact/ground-areas.mjs';
 import { mobPlacement } from "./mob-placement.mjs";
 /** Combat state, body occupancy and pursuit decisions for active monsters. */
 import { admittedSkillBinding, isImmunity, hasOrdinaryCombat } from './mob-skill-content.mjs';
 import { number, oneOf, record, requireMob, id, freezeDeep, isDeeplyFrozen } from './mob-contract.mjs';
-import { MOB_ORDINARY_POLICY as policy } from './mob-ordinary-attack-policy.mjs';
-import { groundPosition, mapLookups, mobSpeed } from '../../map/map-simulation-plan.mjs';
+import { MOB_ORDINARY_POLICY as policy, inProactiveRange } from './mob-ordinary-attack-policy.mjs';
+import { mapLookups, mobSpeed } from '../../map/map-simulation-plan.mjs';
+import { nameDurationMs } from './mob-display.mjs';
+import {groundMobPosition, pursuitJump,chaseControl} from './mob-jump.mjs';
+import {advanceControl,CONTROL_MS,createGoalWords,validateControlPhase,validateGoalWords,renewPursuit,
+  resetFlight,selectFlightGoal,drawControl,resetControl} from './mob-flight.mjs';
 import { validateContactRect } from '../contact/contact-plan.mjs';
 import { contactRectsIntersect, shrinkMobContactRect } from '../contact/contact-geometry.mjs';
 
@@ -32,19 +38,43 @@ function duration(action) {
   return ms;
 }
 
-export const createMobAiState = () => ({ target: null, aggroRemainingMs: 0, blockedMs: 0, cooldownRemainingMs: 0,
-  attackCursor: 0, nextAttackSerial: policy.initialAttackSerial });
-export function combatMobPosition(plan, mob) {
+export const createMobAiState = (plan,placement) => ({ target: null, aggroRemainingMs: 0, blockedMs: 0, cooldownRemainingMs: 0,
+  attackCursor: 0, nextAttackSerial: policy.initialAttackSerial,
+  ...(plan?.mobPursuit && {releasedSession:null,...(placement.kind!=='free' &&
+    {leaseWords:createGoalWords(Number(plan.mapId)^Math.imul(placement.sourceOrder+1,0x9e3779b1),plan.mobPursuit),
+      ...(plan.mobPursuit===2 && {controlTicks:0,controlPhaseMs:0,...(placement.kind==='ground' && {heading:0})})})}) });
+
+function acquireTarget(plan,mob,context,timing) {
+  const {ai}=mob;
+  ai.aggroRemainingMs = plan.mobPursuit ? renewPursuit(mob,!sameMobTargetContext(ai.target,context),timing) : policy.aggroLeaseMs;
+  ai.target={...context};
+  ai.blockedMs=0;
+}
+
+// Only the stationary controller has the separate local target rectangle
+// (062 FUN_007f8025). Keep the legacy radial test on unmodified plans.
+export function outsidePursuit(plan,mob,source,player) {
+  if (!plan.mobPursuit) return Math.hypot(player.worldX-source.worldX,player.worldY-source.worldY)>policy.disengageDistancePx;
+  // v2 does the stationary check once, in the controller phase (not again
+  // while releasing an attack).
+  return plan.mobPursuit===1 && mob.motion.kind==='stationary' && outsideFixedBounds(source,player);
+}
+function outsideFixedBounds(source,player) {
+  const x=Math.trunc(player.worldX)-Math.trunc(source.worldX);
+  const y=Math.trunc(player.worldY)-Math.trunc(source.worldY);
+  return x < -1000 || x >= 1000 || y < -600 || y >= 600;
+}
+export function combatMobPosition(plan, mob, timing) {
   const p = mobPlacement(plan,mob);
   requireMob(p, 'unknown combat placement');
-  if (mob.motion.kind === 'ground') return groundPosition(plan, mapLookups(plan).routes.get(mob.motion.routeId), mob.motion.distancePx);
+  if (mob.motion.kind === 'ground') return groundMobPosition(plan, mob.motion, timing);
   return mob.motion.kind === 'free' ? { worldX: mob.motion.worldX, worldY: mob.motion.worldY }
     : { worldX: p.worldX + mob.motion.offsetX, worldY: p.worldY };
 }
 export function combatMobFacing(template, placement, mob) {
   if (template.mirroring === 'fixed') return 'left';
   return mob.skill?.cast?.facing ?? mob.ordinaryAttack?.facing ?? mob.combat.reactionFacing ?? (mob.motion.kind === 'free' ? mob.motion.facing
-    : mob.motion.kind === 'ground' ? (mob.motion.direction < 0 ? 'left' : 'right') : placement.facing);
+    : mob.motion.kind === 'ground' ? ((mob.motion.air?.direction || mob.motion.direction) < 0 ? 'left' : 'right') : placement.facing);
 }
 function patrol(plan, mob, template) {
   mob.action = mob.motion.kind === 'free' ? 'fly' : mob.motion.kind === 'ground' && mobSpeed(plan, template) > 0 ? 'move' : 'stand';
@@ -74,11 +104,20 @@ export function leaveMobOrdinaryOccupancy(plan, mob, { cancelled = false } = {})
   if (!hadBody && mob.combat.pose !== 'attack') return;
   resumeMobBody(plan,mob);
 }
-export function disengageMobCombat(plan, mob) {
+export function disengageMobCombat(plan, mob, released=false) {
   finishMobSkill(plan,mob);
+  delete mob.motion.jumped;
+  if (mob.action === 'chase') { mob.action = 'move'; mob.actionElapsedMs = 0; }
+  if (plan.mobPursuit) mob.ai.releasedSession=released ? mob.ai.target.playerSessionToken : null;
+  resetControl(mob.ai);
   mob.ai.target = null; mob.ai.aggroRemainingMs = 0; mob.ai.blockedMs = 0;
   if (mob.ordinaryAttack || mob.projectile) leaveMobOrdinaryOccupancy(plan, mob, { cancelled: true });
-  if (mob.motion.kind === 'free') mob.motion.goalRemainingMs = 0;
+  if (mob.motion.kind === 'free') {
+    if (plan.mobPursuit) {
+      resetFlight(mob.motion,released);
+      if (released) selectFlightGoal(plan,mob.motion,mobPlacement(plan,mob).roamingBounds);
+    } else mob.motion.goalRemainingMs = 0;
+  }
 }
 export function finishMobOrdinaryOccupancy(plan, mob) {
   if (!mob.ordinaryAttack) return false;
@@ -88,42 +127,88 @@ export function finishMobOrdinaryOccupancy(plan, mob) {
   leaveMobOrdinaryOccupancy(plan, mob); return true;
 }
 /** State acceptance only; DR-04 owns ready/travel/geometry admission and actual release. */
-export function beginMobOrdinaryOccupancy(plan, mob, actionIndex, facing, areas) {
+export function beginMobOrdinaryOccupancy(plan, mob, actionIndex, facing, areas, playerRect) {
   requireMob(hasOrdinaryCombat(plan), 'ordinary state requires a combat-enabled map');
   const template = plan.templates.find(t => t.templateId === mob.templateId);
   number(actionIndex, 0, template.ordinaryAttacks.length - 1, true); oneOf(facing, ['left', 'right']);
   const ai = mob.ai;
   requireMob(mob.combat.life === 'alive' && ai.target && ai.aggroRemainingMs > 0 && ai.cooldownRemainingMs === 0
     && mob.combat.pose === 'patrol' && mob.combat.reactionRemainingMs === 0 && !mob.combat.recoil
-    && !mob.ordinaryAttack && !mob.projectile, 'ordinary occupancy is closed');
+    && !mob.ordinaryAttack && !mob.projectile && !mob.motion.air && mob.action !== 'regen', 'ordinary occupancy is closed');
   requireMob(ai.nextAttackSerial < Number.MAX_SAFE_INTEGER, 'ordinary cast serial exhausted');
   validateMobTargetContext(ai.target);
-  if (template.ordinaryAttacks[actionIndex].sourceType === 3) {
+  const definition=template.ordinaryAttacks[actionIndex];
+  if (definition.sourceType === 3) {
     requireMob(Array.isArray(areas) && areas.length>0, 'ground attacks require locked areas');
+    requireMob(!mob.combat.groundCooldownMs, 'ground attack still cooling down');
+    mob.combat.groundCooldownMs = groundAreaCooldownMs;
   } else requireMob(areas === undefined, 'unexpected ground areas');
-  mob.ordinaryAttack = { ...(areas && {areas}), serial: ai.nextAttackSerial++, actionIndex, target: { ...ai.target }, facing,
+  let launch;
+  if (plan.mobPursuit===2 && definition.sourceType===2) {
+    requireMob(playerRect,'projectile requires target frame at cast start');
+    const priorFacing=combatMobFacing(template,mobPlacement(plan,mob),mob);
+    launch=lockMobProjectile(combatMobPosition(plan,mob),facing,definition.geometry.sp,playerRect,priorFacing);
+  }
+  mob.ordinaryAttack = { ...(areas && {areas}), ...(launch && {launch}), serial: ai.nextAttackSerial++, actionIndex, target: { ...ai.target }, facing,
     ageMs: 0, releaseResolved: false, effectResolved: false };
   ai.attackCursor = (actionIndex + 1) % template.ordinaryAttacks.length;
-  mob.combat.pose = 'attack'; mob.action = template.ordinaryAttacks[actionIndex].action; mob.actionElapsedMs = 0;
+  mob.combat.pose = 'attack'; mob.action = definition.action; mob.actionElapsedMs = 0;
   if (mob.motion.kind === 'free') mob.motion.velocityX = mob.motion.velocityY = 0;
   return mob.ordinaryAttack;
 }
 
 // Movement and aggro only. Preserve life, hit count and existing stun/freeze timers.
 export function applyMagnetControl(plan,mob,attempt,context,timing) {
-  resolveSimulationTiming(timing);
+  const clock = resolveSimulationTiming(timing);
   validateMobTargetContext(context);
   requireMob(mob?.combat.life==='alive' && mob.instanceId===attempt.targetInstanceId &&
     ['ground','free'].includes(mob.motion.kind),'invalid magnet receiver');
   const {x,y}=attempt;
-  const pos=combatMobPosition(plan,mob);
+  const pos=combatMobPosition(plan,mob,clock);
   finishMobSkill(plan,mob);
   if (mob.ordinaryAttack) leaveMobOrdinaryOccupancy(plan,mob);
-  mob.ai.target={...context};
-  mob.ai.aggroRemainingMs=policy.aggroLeaseMs;
-  mob.ai.blockedMs=0;
+  acquireTarget(plan,mob,context,clock);
   if (magnetPull(x,pos.worldX)) mob.combat.recoil={kind:'pull',x,y,stop:50};
   if (mob.motion.kind==='free') mob.motion.velocityX=mob.motion.velocityY=0;
+}
+
+// A timed removal clears the same occupancy as death, without a third hit,
+// a death clip, recoil, landing or successor generation.
+export function expireTimedMob(plan,mob) {
+  endEngagement(plan,mob);
+  delete mob.motion.air;
+  if (mob.motion.kind==='free') mob.motion.velocityX=mob.motion.velocityY=0;
+  Object.assign(mob.combat,{life:'retired',retirementReason:'timeout',pose:'none',recoil:null,reactionFacing:null});
+  mob.action=null;
+}
+
+function endEngagement(plan,mob) {
+  const c=mob.combat;
+  delete c.nameRemainingMs;
+  delete c.stunMs;
+  delete c.stunSource;
+  delete c.blindMs;
+  delete c.freezeMs;
+  if (c.recoil?.kind) c.recoil = null;
+  if (mob.skill) {
+    mob.skill.cast=null;
+    if (mob.skill.selfBuffMs) mob.skill.selfBuffMs=0;
+    if (mob.skill.immunityMs) mob.skill.immunityMs=0;
+    delete mob.skill.buffs;
+    delete mob.skill.mist;
+  }
+  c.reactionRemainingMs=0;
+  delete mob.motion.jumped;
+  if (plan.mobPursuit) {
+    mob.ai.releasedSession=null;
+    resetControl(mob.ai);
+    if (mob.motion.kind==='free') resetFlight(mob.motion);
+  }
+  mob.ai.target=null;
+  mob.ai.aggroRemainingMs=mob.ai.blockedMs=mob.ai.cooldownRemainingMs=0;
+  delete c.groundCooldownMs;
+  mob.ordinaryAttack=mob.projectile=null;
+  mob.actionElapsedMs=0;
 }
 
 /** Apply only a committed player node/terminal reaction to the owner's PRIVATE candidate. */
@@ -163,23 +248,18 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context, timi
     if (mob.skill) mob.skill.cast = null;
   }
   if (reaction.terminal) {
-    delete c.stunMs;
-    delete c.stunSource;
-    delete c.blindMs;
-    delete c.freezeMs;
-    if (c.recoil?.kind) c.recoil = null;
-    if(mob.skill)mob.skill.cast=null;
-    if (mob.skill?.selfBuffMs) mob.skill.selfBuffMs=0;
-    if (mob.skill?.buffs) delete mob.skill.buffs;
-    if (mob.skill?.immunityMs) mob.skill.immunityMs=0;
-    if (mob.skill?.mist) delete mob.skill.mist;
-    c.life = 'dying'; c.pose = 'die'; c.reactionRemainingMs = 0; c.reactionFacing = terminalFacing;
-    mob.ai.target = null; mob.ai.aggroRemainingMs = mob.ai.blockedMs = mob.ai.cooldownRemainingMs = 0;
-    mob.ordinaryAttack = mob.projectile = null; mob.action = 'die1'; mob.actionElapsedMs = 0;
+    endEngagement(plan,mob);
+    c.life = 'dying'; c.pose = 'die'; c.reactionFacing = terminalFacing;
+    mob.action = 'die1';
   } else {
-    c.life = 'alive'; c.reactionRemainingMs = duration(template.actions.hit1); c.reactionFacing = incomingFacing;
-    mob.ai.target = { ...context }; mob.ai.aggroRemainingMs = policy.aggroLeaseMs; mob.ai.blockedMs = 0;
-    if (!mob.ordinaryAttack && !mob.skill?.cast) { c.pose = 'hit'; mob.action = 'hit1'; mob.actionElapsedMs = 0; }
+    // GMS062 005c9e1f. Only 5121007 emits the punch motion.
+    // Count, impulse, control and target renewal remain independent of pose.
+    if (plan.mobPursuit !== 2 || !c.reactionRemainingMs || reaction.motion?.kind === 'punch') {
+      c.reactionRemainingMs = duration(template.actions.hit1);
+      c.reactionFacing = incomingFacing;
+    }
+    acquireTarget(plan,mob,context,clock);
+    if (!mob.ordinaryAttack && !mob.skill?.cast) resumeMobBody(plan,mob);
   }
 }
 
@@ -188,8 +268,10 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context, timi
 const aiTimers = ['aggroRemainingMs', 'blockedMs', 'cooldownRemainingMs', 'attackCursor', 'nextAttackSerial'];
 const activeAiFields = ['target', ...aiTimers];
 const snapshotAiFields = ['targetSessionToken', ...aiTimers];
+const pursuitFields = ['releasedSession','leaseWords'], flightFields = ['releasedSession'];
+const fixedControlFields=[...pursuitFields,'controlTicks','controlPhaseMs'],groundControlFields=[...fixedControlFields,'heading'];
 const combatFields = ['life', 'skillHitCount', 'pose', 'reactionFacing', 'recoil', 'reactionRemainingMs'];
-const combatOptionalFields = ['stunMs', 'stunSource', 'freezeMs', 'blindMs'];
+const combatOptionalFields = ['stunMs', 'stunSource', 'freezeMs', 'blindMs', 'nameRemainingMs','retirementReason','groundCooldownMs'];
 const unboundSkillFields = ['cooldownMs', 'nextSerial', 'ordinaryFirst', 'cast'];
 const lifeStates = ['alive', 'dying', 'retired'];
 const snapshotPoses = ['patrol', 'hit'];
@@ -197,10 +279,26 @@ const activePoses = [...snapshotPoses, 'attack'];
 const skillPoses = [...activePoses, 'skill'];
 const freeActions = ['fly'], groundActions = ['stand', 'move'], stationaryActions = ['stand'];
 
-export function validateMobAiState(ai, template, { snapshot = false } = {}) {
+export function validateMobAiState(ai, template, { snapshot = false, pursuit = false } = {}) {
   const targetKey = snapshot ? 'targetSessionToken' : 'target';
-  record(ai, snapshot ? snapshotAiFields : activeAiFields);
-  tickValue(ai.aggroRemainingMs, policy.aggroLeaseMs); tickValue(ai.blockedMs, policy.blockedTimeoutMs);
+  const flight=template.motionKind==='free';
+  const ground=template.motionKind==='ground';
+  const fields=flight ? flightFields : pursuit!==2 ? pursuitFields : ground ? groundControlFields : fixedControlFields;
+  record(ai, snapshot ? snapshotAiFields : activeAiFields,pursuit ? fields : undefined);
+  if (pursuit) {
+    if (!flight) validateGoalWords(ai.leaseWords,pursuit===2 ? 2 : 1);
+    if (pursuit===2 && !flight) {
+      validateControlPhase(ai);
+      number(ai.controlTicks,0,ground ? (ai[targetKey]===null ? 32 : 12) : (ai[targetKey]===null ? 0 : 13),true);
+      if (ground) oneOf(ai.heading,[-1,0,1]);
+    }
+    if (ai.releasedSession!==null) {
+      id(ai.releasedSession);
+      requireMob(ai[targetKey]===null,'released pursuit still owns a target');
+    }
+  }
+  tickValue(ai.aggroRemainingMs, pursuit ? 240000 : policy.aggroLeaseMs);
+  tickValue(ai.blockedMs, (pursuit && flight) || (pursuit===2 && !ground) ? 0 : policy.blockedTimeoutMs);
   tickValue(ai.cooldownRemainingMs, policy.recoveryAfterBodyMs);
   number(ai.attackCursor, 0, Math.max(0, template.ordinaryAttacks.length - 1), true);
   number(ai.nextAttackSerial, 1, Number.MAX_SAFE_INTEGER, true);
@@ -208,12 +306,27 @@ export function validateMobAiState(ai, template, { snapshot = false } = {}) {
   else { if (snapshot) id(ai.targetSessionToken); else validateMobTargetContext(ai.target); }
 }
 
-export function validateMobCombatState(plan, mob, template, placement, { snapshot = false, context } = {}) {
+export function validateMobCombatState(plan, mob, template, placement, { snapshot = false, context, simulationTimeMs } = {}) {
   const c = mob.combat;
   record(c, combatFields, combatOptionalFields);
-  validateMobAiState(mob.ai, template, { snapshot });
+  if (c.groundCooldownMs !== undefined) {
+    tickValue(c.groundCooldownMs,groundAreaCooldownMs);
+    requireMob(c.groundCooldownMs>0 && c.life==='alive' && template.ordinaryAttacks?.some(a=>a.sourceType===3),
+      'invalid ground attack cooldown');
+  }
+  if (c.nameRemainingMs !== undefined) {
+    tickValue(c.nameRemainingMs,nameDurationMs);
+    requireMob(template.displayName && c.nameRemainingMs > 0 && c.life === 'alive', 'invalid mob name lifetime');
+  }
+  validateMobAiState(mob.ai, template, { snapshot, pursuit:plan.mobPursuit });
   oneOf(c.life, lifeStates); number(c.skillHitCount, 0, 3, true);
-  requireMob(c.life === 'alive' ? c.skillHitCount < 3 : c.skillHitCount === 3, 'inconsistent life/count');
+  const expired = !mob.summon && template.removeAfterMs <= simulationTimeMs;
+  if (Object.hasOwn(c,'retirementReason')) {
+    requireMob(c.retirementReason==='timeout' && expired && c.life==='retired' && c.skillHitCount<3,
+      'invalid timed retirement');
+  } else {
+    requireMob(c.life === 'alive' ? !expired && c.skillHitCount < 3 : c.skillHitCount === 3, 'inconsistent life/count');
+  }
   number(c.reactionRemainingMs, 0, duration(template.actions.hit1), true);
   if (c.blindMs !== undefined) {
     tickValue(c.blindMs,9000);
@@ -276,6 +389,7 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
       }
     }
     requireMob((mob.skill.cursor!==undefined)===(mob.skill.extraCooldowns!==undefined),'incomplete skill rotation');
+    requireMob((mob.skill.immunityIndex!==undefined)===(mob.skill.immunitySerial!==undefined),'incomplete immunity source');
     if (mob.skill.immunityIndex!==undefined) {
       number(mob.skill.immunityIndex,0,bindings.length-1,true);
       requireMob(isImmunity(bindings[mob.skill.immunityIndex]),'invalid immunity binding');
@@ -293,8 +407,25 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
         'self buff requires a released cast');
     }
     if (hasImmunityClock) {
-      tickValue(mob.skill.immunityMs, c.life === 'alive' ? admittedSkillBinding(template,mob.skill.immunityIndex).sourceFields.time * 1000 : 0);
-      requireMob(!mob.skill.immunityMs || mob.skill.nextSerial > 1, 'immunity requires an accepted cast');
+      // Both shields on 8140600 share skill1. A later, mutually excluded
+      // cast can move the rotation while the original shield still owns the icon.
+      const {immunityMs,immunityIndex,immunitySerial,cursor,nextSerial}=mob.skill;
+      const shield=admittedSkillBinding(template,immunityIndex);
+      requireMob(isImmunity(shield),'invalid immunity source');
+      const durationMs=shield.sourceFields.time*1000;
+      tickValue(immunityMs,c.life==='alive' ? durationMs : 0);
+      if (immunityMs) {
+        const cooldown=immunityIndex ? mob.skill.extraCooldowns?.[immunityIndex-1] : mob.skill.cooldownMs;
+        requireMob(nextSerial>1 && cooldown===shield.cooldownMs-shield.releaseAgeMs-durationMs+immunityMs,
+          'immunity requires its released skill clock');
+        if (bindings.length>1) {
+          requireMob(immunityIndex!==undefined && cursor!==undefined,'missing immunity slot');
+          // Each of these two cooldowns outlasts the shield, so only the
+          // other slot can have been accepted since the active cast.
+          if (bindings.length===2 && bindings.every(b=>isImmunity(b) && b.cooldownMs>durationMs+shield.releaseAgeMs))
+            requireMob(immunitySerial===nextSerial-(cursor===immunityIndex ? 2 : 1),'invalid immunity serial');
+        }
+      }
     }
     tickValue(mob.skill.cooldownMs,bindings[0]?.cooldownMs ?? 0);
     number(mob.skill.nextSerial,1,binding ? Number.MAX_SAFE_INTEGER : 1,true);oneOf(mob.skill.ordinaryFirst,[true,false]);
@@ -329,18 +460,33 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
       && mob.actionElapsedMs === duration(template.actions.hit1) - c.reactionRemainingMs, 'hit phase/reaction mismatch');
     if (c.pose === 'patrol') {
       requireMob(c.reactionRemainingMs === 0, 'patrol retains hit timer');
-      oneOf(mob.action, placement.kind === 'free' ? freeActions : placement.kind === 'ground' ? groundActions : stationaryActions);
+      const engaged = snapshot ? mob.ai.targetSessionToken !== null : mob.ai.target !== null;
+      if (mob.motion.air) {
+        requireMob(placement.kind === 'ground' && mob.action === 'jump' && template.actions.jump, 'invalid Mob jump');
+      } else if (mob.action === 'regen') {
+        requireMob(template.actions.regen && !engaged && !c.recoil && !c.skillHitCount, 'invalid Mob emergence');
+      } else if (mob.action === 'chase') {
+        requireMob(placement.kind === 'ground' && engaged && template.actions.chase, 'invalid Mob chase');
+      } else oneOf(mob.action, placement.kind === 'free' ? freeActions : placement.kind === 'ground' ? groundActions : stationaryActions);
     }
   }
   if (!snapshot) {
     const a = mob.ordinaryAttack;
     requireMob((c.pose === 'attack') === (a !== null), 'ordinary occupancy/pose mismatch');
     if (a) {
-      record(a, ['serial', 'actionIndex', 'target', 'facing', 'ageMs', 'releaseResolved', 'effectResolved'], ['areas']);
+      record(a, ['serial', 'actionIndex', 'target', 'facing', 'ageMs', 'releaseResolved', 'effectResolved'], ['areas','launch']);
       number(a.serial, 1, mob.ai.nextAttackSerial - 1, true); number(a.actionIndex, 0, template.ordinaryAttacks.length - 1, true);
       validateMobTargetContext(a.target); requireMob(sameMobTargetContext(a.target, mob.ai.target), 'ordinary target mismatch');
       oneOf(a.facing, ['left', 'right']); oneOf(a.releaseResolved, [true, false]); oneOf(a.effectResolved, [true, false]);
       const definition = template.ordinaryAttacks[a.actionIndex]; tickValue(a.ageMs, definition.bodyExitAgeMs);
+      if (plan.mobPursuit === 2 && definition.sourceType === 2) {
+        record(a.launch,['origin','direction']);
+        point(a.launch.origin);
+        const {direction} = a.launch;
+        record(direction,['x','y']); number(direction.x,-1,1); number(direction.y,-1,1);
+        requireMob((a.facing === 'left' ? -direction.x : direction.x) > 0 &&
+          Math.abs(Math.hypot(direction.x,direction.y)-1) < 1e-9,'invalid locked projectile direction');
+      } else requireMob(!Object.hasOwn(a,'launch'),'unexpected locked projectile');
       if (definition.sourceType === 3) {
         requireMob(Array.isArray(a.areas) && a.areas.length > 0 && a.areas.length <= definition.geometry.attackCount, 'invalid ground attack');
         for (const area of a.areas) point(area);
@@ -385,22 +531,33 @@ export function mobSkillGeometryReaches(binding,source,facing,playerRect) {
   const local={left:lt[0],top:lt[1],right:rb[0],bottom:rb[1]};
   return playerRect!==null && contactRectsIntersect(contactWorldRect(local,facing,source),playerRect);
 }
-export function mobOrdinaryGeometryReaches(definition, source, facing, playerWorldRect) {
+export function mobOrdinaryGeometryReaches(definition, source, facing, playerWorldRect, directed = false) {
   if (playerWorldRect === null) return false;
   const g = definition.geometry;
   if (g.kind === 'ground-areas') {
     const width = g.rb[0] - g.lt[0];
-    const first = width * (g.start + 0.5), last = first + (g.areaCount-1)*width;
+    // 005cb531 tests the entire grid before looking for support. The ±100
+    // search applies to footholds at the selected centers, not to the target.
     return contactRectsIntersect(contactWorldRect({
-      left:first+g.lt[0],right:last+g.rb[0],top:g.lt[1]-100,bottom:g.rb[1]+100
+      left:width*g.start,right:width*(g.start+g.areaCount),top:g.lt[1],bottom:g.rb[1]
     },facing,source),playerWorldRect);
   }
   if (g.kind === 'rectangle') return contactRectsIntersect(contactWorldRect({ left: g.lt[0], top: g.lt[1], right: g.rb[0], bottom: g.rb[1] }, facing, source), playerWorldRect);
+  if (directed) return mobAttackReaches(definition.sourceType,source,facing,g.sp,g.radius,playerWorldRect);
   const x = source.worldX + g.sp[0] * (facing === 'right' ? -1 : 1), y = source.worldY + g.sp[1];
   const dx = x - Math.max(playerWorldRect.left, Math.min(playerWorldRect.right, x));
   const dy = y - Math.max(playerWorldRect.top, Math.min(playerWorldRect.bottom, y));
   return dx * dx + dy * dy < g.radius * g.radius;
 }
+// The stationary controller tries one orientation, then the other. Use the
+// same eligibility at acquisition, recheck and attack start.
+export function fixedAttackFacing(template,source,facing,rect) {
+  const reaches=direction=>template.ordinaryAttacks.some(a=>mobOrdinaryGeometryReaches(a,source,direction,rect,true));
+  if (reaches(facing)) return facing;
+  const other=facing==='left' ? 'right' : 'left';
+  return reaches(other) ? other : null;
+}
+
 // Contact geometry and rendering must sample the same frame. A frozen WZ
 // action has no frame delays, so it never enters the timed playback loop.
 export function mobActionTiming(action, elapsedMs) {
@@ -422,16 +579,24 @@ function contactReach(template, placement, mob, source, playerWorldRect) {
   return frame.contactRects.some(({ index: ignored, ...r }) => contactRectsIntersect(playerWorldRect, contactWorldRect(r, facing, source)))
     || contactRectsIntersect(playerWorldRect, shrinkMobContactRect(contactWorldRect(frame.mainRect, facing, source)));
 }
-function pursuit(plan, mob, placement, player) {
+function pursuit(plan, mob, placement, player, timing) {
   const m = mob.motion, template = plan.templates.find(t => t.templateId === mob.templateId);
   if (m.kind === 'ground') {
     const route = mapLookups(plan).routes.get(m.routeId);
     const x = Math.max(route.segments[0].left, Math.min(route.segments.at(-1).right, player.worldX));
     const part = route.segments.find(part => x >= part.left && x <= part.right);
     const goalDistancePx = part.startDistancePx + x - part.left;
-    return { kind: 'ground', goalDistancePx, canApproach: mobSpeed(plan, template) > 0 && Math.abs(goalDistancePx - m.distancePx) > policy.chaseStopDistancePx };
+    const jump = plan.mobPursuit===2 ? chaseControl(plan,mob,player,template,timing)
+      : template.actions.jump ? pursuitJump(plan, mob, player, timing) : undefined;
+    return { kind: 'ground', goalDistancePx, ...(jump !== undefined && {jump}),
+      canApproach: jump !== undefined || !!m.air || (mobSpeed(plan, template) > 0 && Math.abs(goalDistancePx - m.distancePx) > policy.chaseStopDistancePx) };
   }
   if (m.kind === 'free') {
+    if (plan.mobPursuit) {
+      if (mob.combat.pose==='patrol' && !mob.combat.recoil && !mob.combat.freezeMs &&
+          !selectFlightGoal(plan,m,placement.roamingBounds,player)) return null;
+      return {kind:'free',goalX:m.goalX,goalY:m.goalY,canApproach:mobSpeed(plan,template)>0};
+    }
     const b = placement.roamingBounds, goalX = Math.max(b.left, Math.min(b.right, player.worldX)), goalY = Math.max(b.top, Math.min(b.bottom, player.worldY));
     return { kind: 'free', goalX, goalY, canApproach: mobSpeed(plan, template) > 0 && Math.hypot(goalX - m.worldX, goalY - m.worldY) > policy.chaseStopDistancePx };
   }
@@ -441,7 +606,8 @@ export function validateMobCombatDecisionInput(input) {
   record(input, ['context', 'player', 'protectionActive']); oneOf(input.protectionActive, [true, false]);
   if (input.context !== null) validateMobTargetContext(input.context);
   if (input.player !== null) {
-    record(input.player, ['worldX', 'worldY', 'facing', 'mainRect']);
+    record(input.player, ['worldX', 'worldY', 'facing', 'mainRect'],['supportId']);
+    if (input.player.supportId!=null) number(input.player.supportId,0,Number.MAX_SAFE_INTEGER,true);
     point({ worldX: input.player.worldX, worldY: input.player.worldY }); oneOf(input.player.facing, ['left', 'right']);
     if (input.player.mainRect !== null) validateContactRect(input.player.mainRect);
   }
@@ -449,7 +615,7 @@ export function validateMobCombatDecisionInput(input) {
 }
 /** Phase 3: call once after the committed player nodes; it never integrates motion. */
 const decisionClocks = new WeakMap();
-export function decideMobCombat(runtime, input, timing) {
+export function decideMobCombat(runtime, input, allowAcquisition = true, timing) {
   const clock = resolveSimulationTiming(timing);
   validateMobCombatDecisionInput(input); requireMob(hasOrdinaryCombat(runtime.plan), 'combat decisions require a combat-enabled map');
   tickValue(runtime.simulationTimeMs, Number.MAX_SAFE_INTEGER, clock.fixedStepMs);
@@ -458,24 +624,69 @@ export function decideMobCombat(runtime, input, timing) {
   const plan = runtime.plan, intents = [], reasons = [];
   for (const mob of runtime.mobs) {
     const ai = mob.ai;
-    if (mob.combat.life !== 'alive' || !ai.target) continue;
-    const placement = mobPlacement(plan,mob), source = combatMobPosition(plan, mob);
-    let reason = !sameMobTargetContext(ai.target, input.context) ? 'target-context' : ai.aggroRemainingMs === 0 ? 'lease-expired'
-      : Math.hypot(input.player.worldX - source.worldX, input.player.worldY - source.worldY) > policy.disengageDistancePx ? 'distance' : null;
-    if (reason) { disengageMobCombat(plan, mob); reasons.push({ instanceId: mob.instanceId, reason }); continue; }
-    const template = plan.templates.find(t => t.templateId === mob.templateId), playerRect = contactWorldRect(input.player.mainRect, input.player.facing, input.player);
+    if (mob.combat.life !== 'alive' || mob.action === 'regen') continue;
+    const acquiring = !ai.target;
+    if (acquiring && (!plan.ordinaryPolicy.firstAttackEnabled || !allowAcquisition || !input.context ||
+        !input.player?.mainRect || input.protectionActive || mob.combat.pose !== 'patrol' || mob.combat.freezeMs ||
+        mob.combat.recoil || ai.cooldownRemainingMs)) continue;
+    const template = mapLookups(plan).templates.get(mob.templateId);
+    if (acquiring && !template.firstAttack) continue;
+    const placement = mobPlacement(plan,mob), source = combatMobPosition(plan, mob, clock);
+    const reason = !acquiring && !sameMobTargetContext(ai.target, input.context) ? 'target-context'
+      : !acquiring && ai.aggroRemainingMs === 0 ? 'lease-expired'
+      : outsidePursuit(plan,mob,source,input.player) ? 'distance' : null;
+    if (reason) {
+      if (!acquiring) { disengageMobCombat(plan, mob,reason==='lease-expired'); reasons.push({ instanceId: mob.instanceId, reason }); }
+      else if (plan.mobPursuit) ai.releasedSession=null;
+      continue;
+    }
+    const playerRect = contactWorldRect(input.player.mainRect, input.player.facing, input.player);
     const facing = input.player.worldX < source.worldX ? 'left' : input.player.worldX > source.worldX ? 'right'
       : mob.motion.kind === 'free' ? mob.motion.facing : placement.facing;
+    const fixed=plan.mobPursuit===2 && mob.motion.kind==='stationary';
+    const ordinaryReach = fixed ? !!fixedAttackFacing(template,source,facing,playerRect)
+      : template.ordinaryAttacks.some(a=>mobOrdinaryGeometryReaches(a,source,facing,playerRect,plan.mobPursuit===2));
+    if (acquiring) {
+      // Proximity admits a target for pursuit, never a hit, cast or projectile.
+      if (!ordinaryReach && !inProactiveRange(plan.ordinaryPolicy.proactiveRange, source, input.player)) {
+        if (plan.mobPursuit) ai.releasedSession=null;
+        continue;
+      }
+      // A fresh hit can always re-engage. Proximity alone must leave its
+      // acquisition zone first. A previously unreachable ground/fixed target
+      // entering the real attack geometry can be engaged again in place.
+      if (ai.releasedSession===input.context.playerSessionToken &&
+          (mob.motion.kind==='free' || !ordinaryReach)) continue;
+      acquireTarget(plan,mob,input.context,clock);
+    }
     const bindings = template.skillBindings ?? [];
-    const reachable = template.ordinaryAttacks.some(a => mobOrdinaryGeometryReaches(a, source, facing, playerRect))
+    const reachable = ordinaryReach
       || bindings.some(b=>mobSkillGeometryReaches(b,source,facing,playerRect))
       || contactReach(template, placement, mob, source, playerRect);
-    const intent = pursuit(plan, mob, placement, input.player);
+    const intent = pursuit(plan, mob, placement, input.player, clock);
+    if (!intent) {
+      disengageMobCombat(plan,mob,true);
+      reasons.push({instanceId:mob.instanceId,reason:'flight-visits'});
+      continue;
+    }
     const paused = ai.cooldownRemainingMs > 0 || input.protectionActive || playerRect === null
       || mob.combat.pose !== 'patrol' || !!mob.combat.recoil;
-    if (reachable) ai.blockedMs = 0;
+    if (fixed && !acquiring && !paused && !mob.combat.freezeMs && !mob.projectile && advanceControl(ai,clock.fixedStepMs)) {
+      if (ai.controlTicks>0) ai.controlTicks--;
+      else {
+        ai.controlTicks=Math.floor((800+drawControl(ai,400))/CONTROL_MS);
+        // 062 7f8025 tests both directions if the template has attacks.
+        const attacks=template.ordinaryAttacks.length>0;
+        if (attacks ? !ordinaryReach : outsideFixedBounds(source,input.player)) {
+          disengageMobCombat(plan,mob,true);
+          reasons.push({instanceId:mob.instanceId,reason:attacks ? 'fixed-geometry' : 'distance'});
+          continue;
+        }
+      }
+    }
+    if (reachable || fixed || (plan.mobPursuit && mob.motion.kind==='free')) ai.blockedMs = 0;
     else if (!paused) ai.blockedMs = intent.canApproach ? 0 : Math.min(policy.blockedTimeoutMs, ai.blockedMs + clock.fixedStepMs);
-    if (ai.blockedMs === policy.blockedTimeoutMs) { disengageMobCombat(plan, mob); reasons.push({ instanceId: mob.instanceId, reason: 'blocked' }); continue; }
+    if (ai.blockedMs === policy.blockedTimeoutMs) { disengageMobCombat(plan, mob,true); reasons.push({ instanceId: mob.instanceId, reason: 'blocked' }); continue; }
     if (mob.combat.pose === 'patrol' && !mob.combat.recoil) intents.push({ instanceId: mob.instanceId, target: { ...ai.target }, ...intent });
   }
   decisionClocks.set(runtime, runtime.simulationTimeMs); return freezeDeep({ intents, disengaged: reasons });

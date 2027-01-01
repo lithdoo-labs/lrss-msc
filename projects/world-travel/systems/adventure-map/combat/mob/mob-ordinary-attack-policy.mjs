@@ -49,3 +49,19 @@ export const MOB_ORDINARY_POLICY = freezeDeep({
   "aggroReturnHealsOrResetsSkillCount": false,
   "ordinaryAuxiliaryPreparation": "ms-mob auxiliaryResources union with body actions in existing scene preparation; no new independent skill domain"
 });
+
+// Only the derived maps opt into this cross-version candidate. Keep the
+// original M8.5 policy byte-for-byte compatible with existing installations.
+const proactiveRange = Object.freeze({horizontalPx:10, verticalPx:3, maxCost:40});
+export function withProactivePolicy(policy) {
+  return {...policy, firstAttackEnabled:true, proactiveRange,
+    aggroTrigger:'positive player hit, or reviewed firstAttack with ordinary reach or weighted proximity',
+    attackAdmission:'engaged target, ready, no travel, available body and attack geometry'};
+}
+
+// The two integer divisions in GMS062 005ce8c6 are separate. WT uses
+// absolute foot-point offsets, so fractional map origins cannot bias a side.
+export function inProactiveRange(range, source, target) {
+  return Math.floor(Math.abs(target.worldX - source.worldX) / range.horizontalPx)
+    + Math.floor(Math.abs(target.worldY - source.worldY) / range.verticalPx) <= range.maxCost;
+}

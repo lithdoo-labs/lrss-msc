@@ -8,6 +8,7 @@ import {footholdYAtX} from '../../../src/simulation/movement/foothold-collision-
 import {readFile} from 'node:fs/promises';
 import {resourceEntry} from './skill-content.mjs';
 import {addEncounter, effect} from './boss-plan.mjs';
+import {addMonsterEffects} from './monster-effects.mjs';
 import {projectRoot, sha256} from './content.mjs';
 import {HP_DIVISORS, scaledStats} from '../systems/game-settings/encounters.mjs';
 
@@ -101,11 +102,13 @@ export async function addAltar(field, placement, parser, root, damage, resources
   const x = placement.x, ground = footholdYAtX(floor, x);
   assert.ok(Number.isFinite(ground));
   const y = Math.round(ground) - 1;
-  const {archives, templates, levels} = JSON.parse(execFileSync(process.env.PYTHON ?? 'python', [
+  const {archives, templates, levels, extras, births} = JSON.parse(execFileSync(process.env.PYTHON ?? 'python', [
     '-B', '-X', 'utf8', resolve(projectRoot, 'scripts/extract_altar.py'), '--parser-root', parser, '--out', root,
   ], {encoding: 'utf8', maxBuffer: 8 * 1024 ** 2}));
   assert.deepEqual(templates.map(t => t.templateId), [...altarParts.map(p => p.templateId), ...summons]);
   const minions = templates.splice(altarParts.length);
+  assert.deepEqual(minions.filter(t=>t.info.selfDestruction).map(t=>[t.templateId,t.info.selfDestruction]),
+    [['6300004',{action:1,hp:5000}]]);
   const song = await readFile(resolve(root, 'altar/FinalFight.mp3'));
   const music = {namespace: 'resource.Sound', key: 'Bgm06/FinalFight', contentVersion: 'sha256:' + sha256(song)};
   resources.push(resourceEntry(music.namespace, music.key, 'audio/mpeg', song));
@@ -126,8 +129,9 @@ export async function addAltar(field, placement, parser, root, damage, resources
   await addEncounter(field, {kind: placement.kind, music, hpDivisor, spawnMs, cleanseDelayMs, attackIntervalMs, cores: cores.map(c => c.templateId)},
     inputs, [...altarParts, ...summonParts].map(part => ({...part, x, y})), damage, resources);
   Object.assign(field.boss, compileSpells(field, levels));
+  addMonsterEffects(field,births,extras);
   field.boss.originalStats = templates.map(({templateId, info: {maxHP, hpRecovery}}, i) =>
     ({templateId, part: altarParts[i].part, maxHP, hpRecovery}));
-  field.sourceSha256 = sha256(JSON.stringify([field.sourceSha256, placement, damage, archives, altarParts, templates, minions, levels]));
+  field.sourceSha256 = sha256(JSON.stringify([field.sourceSha256, placement, damage, archives, altarParts, templates, minions, levels, extras, births]));
   return archives;
 }

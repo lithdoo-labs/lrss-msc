@@ -23,7 +23,18 @@ async function readSound(resources, ref) {
   }
 }
 
-export async function soundBytes(resources, ref) {
+function pcmWave(bytes) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (data.byteLength <= 44 || data.byteLength % 4) return false;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  return view.getUint32(0) === 0x52494646 && view.getUint32(4,true) === data.length-8 &&
+    view.getUint32(8) === 0x57415645 && view.getUint32(12) === 0x666d7420 && view.getUint32(16,true) === 16 &&
+    view.getUint16(20,true) === 1 && view.getUint16(22,true) === 2 && view.getUint32(24,true) === 44100 &&
+    view.getUint32(28,true) === 176400 && view.getUint16(32,true) === 4 && view.getUint16(34,true) === 16 &&
+    view.getUint32(36) === 0x64617461 && view.getUint32(40,true) === data.length-44;
+}
+
+export async function soundBytes(resources, ref, clip = false) {
   if (ref?.namespace !== 'resource.Sound' || !ref.key || !/^sha256:[0-9a-f]{64}$/.test(ref.contentVersion))
     throw new TypeError('Invalid sound reference');
   // Some installers cannot validate a large base64 object in one pass. Concatenate
@@ -44,7 +55,9 @@ export async function soundBytes(resources, ref) {
     return bytes;
   }
   const entry = await readSound(resources, ref);
-  if (entry.contentVersion !== ref.contentVersion || entry.mime !== 'audio/mpeg') throw Error('Invalid sound resource');
+  if (entry.contentVersion !== ref.contentVersion ||
+      !(entry.mime === 'audio/mpeg' || (clip && entry.mime === 'audio/wav' && pcmWave(entry.bytes))))
+    throw Error('Invalid sound resource');
   return entry.bytes;
 }
 
@@ -188,7 +201,7 @@ export class MsAudioMixer extends (globalThis.HTMLElement ?? class {}) {
     let record = this.buffers.get(id);
     if (!record) {
       const audio = this.audio;
-      const promise = soundBytes(resources, ref).then(bytes => audio.decodeAudioData(new Uint8Array(bytes).buffer));
+      const promise = soundBytes(resources, ref, true).then(bytes => audio.decodeAudioData(new Uint8Array(bytes).buffer));
       record = {users: 0, promise};
       this.buffers.set(id, record);
     }

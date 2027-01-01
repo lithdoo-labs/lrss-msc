@@ -143,7 +143,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       if(old!==body.activeBody.key)combat.bodyChanged(skillPlan.forms?.armed && body.activeBody.key);
       revision++;return true;
     },
-    prepareTicks(count,{intent={},heldButtons=[],jumpPressed=false,ready=true,travelPending=field.portalTravel?.phase==='preparing',portals=false}={}) {
+    prepareTicks(count,{intent={},heldButtons=[],jumpPressed=false,westPressed=false,ready=true,travelPending=field.portalTravel?.phase==='preparing',portals=false}={}) {
       open();const stamp=revision,config=handler.avatar.configuration;
       const assertTickCurrent=()=>{
         current(stamp);
@@ -154,7 +154,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
       const gate=portalGate.fork();
       let clock=transportMs;
       const {ticket,body:next,field:nextField,movement:nextMovement}=prepareActorTicks({
-        holdingBow:heldButtons.includes('east'),handler,combat,count,body,field,segments:fieldPlan.footholdCollisionPlan.segments,mapPlan:fieldPlan,runtime,
+        holdingBow:heldButtons.includes('east'),westPressed,handler,combat,count,body,field,segments:fieldPlan.footholdCollisionPlan.segments,mapPlan:fieldPlan,runtime,
         movement:handler.movement,jump:jumpPressed,intent,contactView,
         ready,ordinaryPrepared:ready,travelPending:()=>travelPending,avatar,skillPlan,visuals,
         writes:state=>({
@@ -168,9 +168,9 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
           {jumpPressed:pressed&&!input.down,jumpHeld:input.jump===true,dropPressed:pressed&&input.down===true,
             activeMotionScale,sealed,blockClimb,flashJump:skillPlan?.flashJump,
             portalEntries:fieldPlan.portalLogicalIndex?.entries,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0}),
-        afterTick(result,{body:next,field:nextField,movement:nextMovement,stunned}){
+        afterTick(result,{body:next,field:nextField,movement:nextMovement,stunned,pickup}){
           business.push(combatBusiness(result));
-          if(nextDrops.items.length)nextDrops=stepDrops(nextDrops,fixedStepMs,{player:nextField.player}).field;
+          if(nextDrops.items.length)nextDrops=stepDrops(nextDrops,fixedStepMs,{player:nextField.player,pickup}).field;
           nextDrops=earnDrops(nextDrops,fieldPlan.footholdCollisionPlan.segments,next,skillPlan,combatBusiness(result)?.outgoing);
           clock+=fixedStepMs;
           if(portals){

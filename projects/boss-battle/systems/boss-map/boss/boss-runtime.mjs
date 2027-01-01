@@ -4,6 +4,7 @@ import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simu
 import {commitStarts} from './spells.mjs';
 import {coreAction} from './core-action.mjs';
 import {encounterFor} from './encounter.mjs';
+import {trembleMs} from './altar-quake.mjs';
 import {bodyElapsed, createMonster, stepMonster} from './combat.mjs';
 import {stackedNumberY} from '../../../../../src/presentation/projection/feedback-slots.mjs';
 
@@ -21,6 +22,7 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
   if (field.boss.event.kind === 'sequence' && previous.phase === 'victory') return previous;
   const state = {...previous, time: previous.time + timing.fixedStepMs, numbers: previous.numbers.slice(),
     mobs: previous.mobs.map(m => ({...m}))};
+  if (state.trembleAt != null && state.time-state.trembleAt >= trembleMs) delete state.trembleAt;
   state.numbers.forEach((row, index) => {
     if (row?.next && state.time >= row.next.at) state.numbers[index] = row.next;
     else if (row && state.time - row.at >= 1000) state.numbers[index] = null;
@@ -40,7 +42,9 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
   } else {
     const starts=event.parallel ? [] : null;
     for (const [index, mob] of state.mobs.entries()) {
-      if (mob.hidden || mob.retired || state.phase === 'victory') continue;
+      // A split can fill a later slot during this pass. Its first tick starts
+      // after birth, exactly as it would for a slot already visited.
+      if (mob.hidden || mob.retired || mob.spawnedAt === state.time || state.phase === 'victory') continue;
       const actions = nodes.get(slots[index].bodyKey).data.actions;
       const request = coreAction(field.boss, mob);
       const legacyToken = typeof readyAction === 'string' ? readyAction : readyAction?.ready === true && readyAction.token;

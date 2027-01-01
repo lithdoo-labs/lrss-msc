@@ -2,12 +2,16 @@ import { victoriaBodies } from './victoria-skill.mjs';
 import { deepBodies } from './deep-skill.mjs';
 import { factoryBodies } from './factory-skill.mjs';
 import { prairieBodies } from './prairie-skill.mjs';
+import { successorBodies } from './successor-skill.mjs';
+import { visualSlotBodies } from './visual-slots.mjs';
 // Generated from verified M8.6 bindings by scripts/m86/render-permissions.mjs.
-const skillBodies = new Map([
+const skillBodies = indexSkillBodies([
   ...victoriaBodies,
   ...deepBodies,
   ...factoryBodies,
   ...prairieBodies,
+  ...successorBodies,
+  ...visualSlotBodies,
   ["3000001/skill1", [["mob/3000001/skill1/0","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/1","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/2","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/3","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/4","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/5","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/6","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/7","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/8","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60]]],
   ["3000002/skill1", [["mob/3000001/skill1/0","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/1","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/2","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/3","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/4","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/5","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/6","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60],["mob/3000001/skill1/7","sha256:db5a26975878044a2bd4baf88113260680fc0f44d1c181284dcc03c3980290b4",52,54],["mob/3000001/skill1/8","sha256:70a6e1044ba88ccedcd3a56897a25276be3fa67c4f4d10632fd8f4f88f8bf2d7",49,60]]],
   ["5100005/skill1", [["mob/5100005/attack1/10","sha256:283ef3fd20957a2b4d4cd8f3b7c7078e31bf6e721a6c358f59f8ca753804f29e",91,89],["mob/5100005/skill1/1","sha256:c87e8c482c06ec59ee84cffdcffc75ce6c4458838f61deb92a4f32f3889682a7",96,88],["mob/5100005/skill1/2","sha256:5307aa25ecc532409f2f2e9bdfa853029518c8de583fb528610b5421d7387eb5",103,103],["mob/5100005/skill1/3","sha256:5c82f7fdd447864f0e6e10319273c3055ac89478bdc4d1e19bc327a3c8798863",100,102],["mob/5100005/skill1/4","sha256:7760212b13d3545be51491a292a16d6bfd56687937436838f86f67584cadea7e",103,107],["mob/5100005/skill1/5","sha256:f1f7e9fcf5f91e71962b353c2fba6e28eeeb0e4f37a9a244e2ee29ab09ccefba",108,108],["mob/5100005/skill1/6","sha256:706703ea83771564be303ae2bfe849429af982cfcf841989a517091f10e43b44",113,109],["mob/5100005/skill1/7","sha256:5af681f172614a8b04291fcfc1f0269b82cdb26279baa723f6c6e0a5e19ee3e8",114,103],["mob/5100005/skill1/8","sha256:094e6ab4cb604ce647325841700d74b540f8c491d4393dc65d58ef5e4b41f45d",119,102],["mob/5100005/skill1/9","sha256:ad7762fb739f8645764ac99328300650b7df7b5ef61f0bceee44cf5b9ee519ed",121,102],["mob/5100005/skill1/10","sha256:4b4d3222e594e896df088eeb1f2dc1932f3b1bcca75b204e2ac56a420e06ee92",122,102],["mob/5100005/skill1/11","sha256:86099d4c799f09a4c0878d82f0eaec9dc3673087b2abf1dc4a3bfc8a9f6a1040",120,101],["mob/5100005/skill1/12","sha256:6a72bb00ff2cd3124daca84396cba25103793bd7a27f8248f82ff4b582e2b140",106,102]]],
@@ -23,10 +27,21 @@ const skillBodies = new Map([
   ["9410051/skill1", [["mob/9410051/skill1/0","sha256:d040c69e7277cff850fe4bf1f28497e00c65d6764fec8d6b6ea9a3b85cdd8f35",119,95],["mob/9410051/skill1/1","sha256:0b80ebc4797b09ed0d1a70cbb1c5f5ff6bb81986c6e5607c43b01714d4f5eed5",114,94],["mob/9410051/skill1/2","sha256:621ac3515541bf0d52fb8e7ad61a8d7be858ee1bf7ed66d24a5f60efa5de771b",186,126],["mob/9410051/skill1/3","sha256:77b09cf438cd9c2f311852e9c10c0d52ff2f3682af6b235411c46ce301815702",200,116],["mob/9410051/skill1/4","sha256:747baf0d09dd4ab7f93bfb0feaad377ee4bd6352d0a5054a3e48e6b15354afa0",207,123],["mob/9410051/skill1/5","sha256:455a883a1662ca118ca7a13f600f13407de5c0cf056a8cd8066f64f55c614e1f",212,126],["mob/9410051/skill1/6","sha256:14ab325c7950a7592f06df96dea89615631e1de5f2a75b5d8e7b05cdbfab989e",147,126],["mob/9410051/skill1/7","sha256:e084597dd52f9dfdceff05354073a130e35ffd6ae3c1606b261db6974096e50d",157,110],["mob/9410051/skill1/8","sha256:406cea25ad340fc0b3c1768114a17920acdee8b70f7c2e5cf86a2f5522769bbb",122,98]]]
 ]);
 
+// Some regions share identical images. Match the entire sequence from one region.
+function indexSkillBodies(entries) {
+  const index = new Map();
+  for (const [key, frames] of entries) {
+    const variants = index.get(key);
+    if (variants) variants.push(frames);
+    else index.set(key, [frames]);
+  }
+  return index;
+}
+
 export function permittedSkillBody(template, name, frames) {
-  const rows = skillBodies.get(template + '/' + name);
-  return rows && rows.length === frames?.length && rows.every(([key, version, width, height], i) => {
+  const variants = skillBodies.get(template + '/' + name);
+  return variants?.some(rows => rows.length === frames?.length && rows.every(([key, version, width, height], i) => {
     const f = frames[i];
     return f?.resource?.key === key && f.resource.contentVersion === version && f.width === width && f.height === height;
-  });
+  })) ?? false;
 }

@@ -1,3 +1,7 @@
+// GMS062 005cb531 accepts type 3/4 when now - last successful start > 2499.
+// 005cdf7c records that start only after resolving a real column.
+export const groundAreaCooldownMs = 2500;
+
 /** Preserve holes in the WZ grid until the no-replacement draw is complete.
  * Ground candidates are sampled at the caster's foot, in world coordinates.
  * The default orientation matches the original fixed altar convention. */
@@ -6,7 +10,7 @@ export function groundColumns(segments, x, y, {start, areaCount, lt, rb}, direct
   if (!(width > 0) || !Number.isSafeInteger(areaCount) || areaCount < 1 ||
       ![1, -1].includes(direction)) throw new RangeError('invalid ground attack grid');
   return Array.from({length: areaCount}, (_, i) => {
-    const worldX = x + direction * width * (start + i + 0.5);
+    const worldX = x + direction * (width * (start + i) + Math.trunc(width/2));
     let nearest = null, distance = Infinity;
     for (const s of segments) {
       if (s.x1 >= s.x2 || s.x1 > worldX || s.x2 < worldX) continue;
@@ -23,14 +27,15 @@ export function groundColumns(segments, x, y, {start, areaCount, lt, rb}, direct
 
 export function drawGroundAreas(columns, count, nextIndex) {
   if (!Number.isSafeInteger(count) || count < 1 || count > columns.length) throw new RangeError('invalid area count');
-  const pool = columns.slice(), chosen = [];
+  const pool = columns.map((_,i)=>i), chosen = new Set();
   for (let i = 0; i < count; i++) {
     const index = nextIndex(pool.length);
     if (!Number.isSafeInteger(index) || index < 0 || index >= pool.length) throw new RangeError('invalid area draw');
     const [column] = pool.splice(index, 1);
-    if (column) chosen.push(column);
+    chosen.add(column);
   }
-  return chosen;
+  // 005cb531 builds a bit mask. 005cdf7c visits set bits in grid order.
+  return columns.filter((point,i)=>point && chosen.has(i));
 }
 
 // A warning may outlive the hit, or disappear before the impact. Release on

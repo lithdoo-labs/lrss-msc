@@ -19,6 +19,10 @@ const definition = (runtime, mob, action) => {
 const live = (runtime, mob) => mob?.combat.life === 'alive' && mob.ai.aggroRemainingMs > 0
   && sameMobTargetContext(mob.ai.target, runtime.combatContext);
 const keyFor = (state, source, serial, kind) => `ordinary:e${state.context.sceneEpoch}:g${state.mapGeneration}:${source}:c${serial}:${kind}`;
+const visualFor = (runtime, mob, action) => {
+  const track = runtime.plan.mobAttackVisuals?.[mob.templateId];
+  return track?.action === action ? track : undefined;
+};
 function check(state, runtime) {
   requireMob(owned.has(state), 'expected owned ordinary feedback'); validateMapRuntime(runtime);
   requireMob(hasOrdinaryCombat(runtime.plan) && runtime.plan.compatibilityStamp === state.plan.compatibilityStamp
@@ -43,7 +47,8 @@ export function effectOwnerOrderKey(runtime, owner, playerOrderKey) {
   if (mob.summon) {
     if (owner.depthKey) {
       const route=mapLookups(runtime.plan).routes.get(placement.routeId);
-      requireMob(route.segments.some(part=>compareWorldOrder(key,mobWorldOrderKey(placement,
+      requireMob(placement.kind === 'free' ? compareWorldOrder(key,mobWorldOrderKey(placement,anchor)) === 0 :
+        route.segments.some(part=>compareWorldOrder(key,mobWorldOrderKey(placement,
         mapLookups(runtime.plan).supports.get(part.supportId)))===0),'unreachable summon depth');
     }
     return key;
@@ -77,8 +82,14 @@ export function stepMobOrdinaryFeedback(state, runtime, input, timing) {
     requireMob(Array.isArray(ordinary[name]) && ordinary[name].length <= runtime.mobs.length, 'ordinary feedback event budget exceeded');
   const serials=Object.fromEntries(runtime.mobs.map(m=>[m.instanceId,state.serials[m.instanceId] ?? 0]));
   const casts = new Map(state.casts.filter(c => live(runtime, mobById(runtime, c.sourceInstanceId))).map(c => [c.sourceInstanceId, c]));
-  let effects = state.effects.flatMap(e => live(runtime, mobById(runtime, e.sourceInstanceId)) && e.ageMs + delta < e.clip.durationMs
-    ? [{ ...e, ageMs: e.ageMs + delta }] : []);
+  let effects = state.effects.flatMap(e => {
+    const source = mobById(runtime, e.sourceInstanceId), ageMs = e.ageMs + delta;
+    if (!live(runtime,source) || ageMs >= (e.track?.endMs ?? e.clip.durationMs)) return [];
+    // Before the first birth an interrupted attack has nothing to show.
+    // Once launched, the scatter has its own lifetime beyond the body exit.
+    if (e.track && e.ageMs < e.track.startMs && source.ordinaryAttack?.serial !== e.castSerial) return [];
+    return [{...e, ageMs}];
+  });
   let hit = state.hit && state.hit.ageMs + delta < state.hit.clip.durationMs ? { ...state.hit, ageMs: state.hit.ageMs + delta } : null;
   if (hit) {
     if (hit.clip.properties.attach === 1) hit.anchor = playerCenter(player, hit.anchor);
@@ -100,11 +111,13 @@ export function stepMobOrdinaryFeedback(state, runtime, input, timing) {
     requireMob(live(runtime, mob) && cast?.castSerial === e.castSerial && cast.action === e.action && cast.facing === e.facing
       && !cast.effectEmitted && !emitted.has(mob.instanceId) && e.ageMs === 0, 'stale/duplicate ordinary source effect');
     const a = definition(runtime, mob, e.action), position = mobPosition(runtime.plan, mob);
+    const track = visualFor(runtime,mob,e.action);
     requireMob(a.clips.effect && position.worldX === e.sourcePoint.worldX && position.worldY === e.sourcePoint.worldY, 'invalid source effect birth');
     casts.set(mob.instanceId, { ...cast, effectEmitted: true }); emitted.add(mob.instanceId);
     effects = effects.filter(old => old.sourceInstanceId !== mob.instanceId);
     effects.push({ sourceInstanceId: mob.instanceId, castSerial: e.castSerial, key: keyFor(state, mob.instanceId, e.castSerial, 'effect'),
-      clip: a.clips.effect, anchor: { ...e.sourcePoint }, facing: e.facing, ageMs: 0 });
+      clip: a.clips.effect, anchor: { ...e.sourcePoint }, facing: e.facing, ageMs: 0,
+      ...(track?.scatter && {track}) });
   }
   const balls = [];
   for (const mob of runtime.mobs) if (mob.projectile && live(runtime, mob)) {
@@ -112,10 +125,13 @@ export function stepMobOrdinaryFeedback(state, runtime, input, timing) {
     requireMob(cast?.castSerial === b.castSerial, 'projectile feedback requires its accepted start');
     const a = definition(runtime, mob, cast.action);
     requireMob(a.clips.ball && b.facing === cast.facing, 'invalid ordinary ball clip');
+    const track = visualFor(runtime,mob,cast.action);
     const owner = old?.owner ?? { kind: 'mob', instanceId: mob.instanceId,
       depthKey: effectOwnerOrderKey(runtime, { kind: 'mob', instanceId: mob.instanceId }) };
     balls.push({ sourceInstanceId: mob.instanceId, castSerial: b.castSerial, key: keyFor(state, mob.instanceId, b.castSerial, 'ball'),
-      clip: a.clips.ball, anchor: { ...b.position }, facing: b.facing, ageMs: b.ageMs, owner });
+      clip: a.clips.ball, anchor: { ...b.position }, facing: b.facing, ageMs: b.ageMs, owner,
+      ...(track?.rotatePeriod && {track,
+        rotateStartTurns:Math.atan2(-b.direction.y,-b.direction.x)/(2*Math.PI)}) });
   }
   let sequence = state.lastEventSequence;
   if (outcome) {

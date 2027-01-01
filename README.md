@@ -33,6 +33,7 @@ World Travel 的[离线地图导航](docs/architecture/world-map.md)支持十字
 - `frameworks/loom-realm/` 是两款产品使用的固定版本子模块。首次检出请先执行 `git submodule update --init --recursive`。
 - [工程目录与验证](docs/architecture/m7-engineering.md)列出工具、测试和 Android 壳的迁移路径。
 - [设计决策](docs/decisions/)、[内容样例](examples/)和[验收证据](docs/acceptance/evidence/)分别维护。历史设计与证据原件仍在 `lrss-msc/`。
+- [怪物还原范围](docs/decisions/ADR-008-mob-fidelity-scope.md)划定六类产品自定能力。[实施计划](docs/architecture/mob-fidelity-plan.md)列出剩余行为的考证顺序、首批样本与验收条件。
 - `archive/rejected-lrss-pilot/`：被否决的试验，仅用于追溯，不参与运行或验收。
 
 ## 构建与运行

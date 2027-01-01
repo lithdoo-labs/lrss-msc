@@ -25,6 +25,14 @@ export function effectBounds(clip, facing, instances) {
   for (let i = 0; i < clip.frames.length; i++) {
     const frame = clip.frames[i];
     const box = placement(frame, facing, clip.sourceFacing);
+    if (clip.rotatePeriod) {
+      // A corner can remain visible after the unrotated rectangle leaves the viewport.
+      const radius = Math.ceil(Math.hypot(Math.max(-box.left, box.left + box.width),
+        Math.max(-box.top, box.top + box.height)));
+      left = top = -radius;
+      right = bottom = radius;
+      continue;
+    }
     if (clip.zoom?.[i]) {
       // Include both endpoints. Integer division can move an intermediate
       // edge outside their union, particularly for a mirrored remote origin.
@@ -115,6 +123,7 @@ export function drawParticles(context, clip, box, elapsed, bitmaps) {
     context.globalAlpha = 1;
     return elapsed + 1;
   }
+  const {motion} = clip.particles;
   let next = Infinity;
   for (const sprite of clip.particles.sprites) {
     let boundary = sprite.at;
@@ -125,8 +134,12 @@ export function drawParticles(context, clip, box, elapsed, bitmaps) {
       if (boundary <= elapsed) continue;
       next = Math.min(next, boundary);
       const {origin, width, height, sourceX = 0, sourceY = 0} = frame;
+      const phase = motion ? Math.min(1, (elapsed - sprite.at) / (sprite.travelMs ?? motion.durationMs)) : 0;
+      const dx = motion ? Math.round(motion.dx * phase) : 0;
+      const dy = motion ? Math.round((sprite.driftY ?? motion.dy) * phase) : 0;
+      if (motion && phase < 1) next = Math.min(next, elapsed + 1);
       context.drawImage(bitmaps[i], sourceX, sourceY, width, height,
-        sprite.x - origin[0] - box.left, sprite.y - origin[1] - box.top, width, height);
+        sprite.x + dx - origin[0] - box.left, sprite.y + dy - origin[1] - box.top, width, height);
       break;
     }
   }
@@ -378,11 +391,18 @@ class SkillSprite extends HTMLElementBase {
     if (this._canvas._spriteImage) this._canvas._spriteImage.style.opacity = this._canvas.style.opacity;
   }
 
+  _particlePlacement(selection) {
+    const box = this._particleBox;
+    if (box && this._data.clip.particles.motion && selection.facing !== selection.sourceFacing)
+      return {...box, left:-box.left-box.width, mirror:true};
+    return box;
+  }
+
   _observeEffect(selection) {
     if (this._effectProbe && !this._boundsDirty) return;
     this._boundsDirty = false;
     if (typeof IntersectionObserver !== "function" || this.getAttribute("visible") === "false") return;
-    const box = this._particleBox ?? effectBounds(this._data.clip, selection.facing, selection.instances);
+    const box = this._particlePlacement(selection) ?? effectBounds(this._data.clip, selection.facing, selection.instances);
     const probe = this._effectProbe ?? this.ownerDocument.createElement("span");
     probe.style.cssText = `position:absolute;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;pointer-events:none`;
     if (this._effectProbe) return;
@@ -504,6 +524,7 @@ class SkillSprite extends HTMLElementBase {
   }
 
   _draw(selection, bitmap) {
+    if (this._data?.clip?.rotatePeriod || this._canvas.style.rotate) this._rotateEffect();
     if (this._particleBox) {
       const box = this._particleBox, clip = this._data.clip;
       const bitmaps = this._particleFrames;
@@ -512,12 +533,14 @@ class SkillSprite extends HTMLElementBase {
       }
       const canvas = this._canvas;
       const context = prepareSurface(canvas, box.width, box.height);
+      const placed = this._particlePlacement(selection);
+      if (placed.mirror) context.setTransform(-1,0,0,1,box.width,0);
       try {
         this._nextParticleMs = drawParticles(context, clip, box, Number(this.getAttribute("elapsed-ms")), bitmaps);
       } finally {
         bitmaps.fill(null);
       }
-      this._placeCanvas(box);
+      this._placeCanvas(placed);
       return;
     }
     const box = placement(selection.frame, selection.facing, selection.sourceFacing);
@@ -527,12 +550,11 @@ class SkillSprite extends HTMLElementBase {
         bitmap.height < (pieces ? selection.frame.pageHeight : sourceY + height)) {
       throw new TypeError("unavailable effect bitmap");
     }
-    if (this._data?.clip?.rotatePeriod || this._canvas.style.rotate) this._rotateEffect();
     const clip = this._data?.clip;
     // Crop once to the native canvas. Only change its CSS rectangle as the
     // clock advances. An atlas neighbour or surface padding must never scale.
     this._zoom = clip?.zoom ? frameZoom(clip,clip.frames.indexOf(selection.frame),box.mirror) : null;
-    const standalone = !pieces && !this._zoom && !selection.instances && !sourceX && !sourceY &&
+    const standalone = !pieces && !this._zoom && !clip?.rotatePeriod && !selection.instances && !sourceX && !sourceY &&
       width === bitmap.width && height === bitmap.height && selection.surface;
     // The last two Eruption flashes share an atlas, like all four drops.
     // Keep the first frame's image host at each target's own depth instead
@@ -569,8 +591,12 @@ class SkillSprite extends HTMLElementBase {
   _rotateEffect() {
     const period = this._data?.clip?.rotatePeriod;
     const elapsed = Number(this.getAttribute('elapsed-ms'));
-    const sign = this.getAttribute('facing') === 'right' ? 1 : -1;
-    this._canvas.style.rotate = period ? sign * (elapsed % period) / period + 'turn' : '';
+    const facing = this.getAttribute('facing');
+    const sign = facing === 'right' ? 1 : -1;
+    const anchor = period && placement(this._data.clip.frames[0],facing,this._data.clip.sourceFacing);
+    this._canvas.style.transformOrigin = anchor ? -anchor.left + 'px ' + -anchor.top + 'px' : '';
+    const start=this._data?.clip?.rotateStartTurns ?? 0;
+    this._canvas.style.rotate = period ? start + sign * (elapsed % period) / period + 'turn' : '';
   }
 
   _placeCanvas(box) {

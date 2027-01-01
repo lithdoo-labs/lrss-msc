@@ -39,12 +39,13 @@ export function targetViews(context, map, rows, slots = combatTargetSlots(map)) 
     const placement = mob.summonPlacement ?? context.placements.get(mob.placementId), template = context.templates.get(mob.templateId);
     if (mob.life !== "alive") { views.set(row.instanceId, { mob }); continue; }
     oneOf(row.action, [...(placement.kind === "free" ? ["fly", "hit1"] : placement.kind === "ground" ? ["stand", "move", "hit1"] : ["stand", "hit1"]),
+      ...(["chase", "jump", "regen"].includes(row.action) && template.actions[row.action] ? [row.action] : []),
       ...(hasOrdinaryCombat(context.mapPlan) ? template.ordinaryAttacks.map(a => a.action) : []), ...(template.skillBindings ?? []).map(b=>b.action)]);
     const frames = template.contact.actions[row.action]; number(row.frameIndex, 0, frames.length - 1, true);
     const facing = template.mirroring === "fixed" ? "left" : row.facing;
     const bounds = contactWorldRect(frames[row.frameIndex].mainRect, facing, row);
     const frameOriginX = template.actions[row.action].frames[row.frameIndex].origin?.[0];
-    views.set(row.instanceId, { mob, placement, frameOriginX, worldX: row.worldX, worldY: row.worldY, bounds, eligible: template.attack.eligible });
+    views.set(row.instanceId, { mob, placement, frameOriginX, worldX: row.worldX, worldY: row.worldY, bounds, eligible: template.attack.eligible && row.action !== 'regen' });
   }
   requireMob(map.mobs.every(m => m.life !== "alive" || views.has(m.instanceId)), "missing alive target view; no viewport filtering");
   return views;

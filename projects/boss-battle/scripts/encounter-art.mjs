@@ -15,13 +15,13 @@ export function catalogOf(data) {
   return catalog;
 }
 
-export function effectColumns(segments,patrol,lt,rb,step) {
-  // Count independent jitter choices for every possible (rounded) cast X. Stacked
-  // supports have separate tracks, but two segments at a common endpoint share one.
+export function effectColumns(segments,patrol,lt,rb,step,bySegment=false) {
+  // Count independent jitter choices for every possible (rounded) cast X.
+  // Dynamic altar rows reserve both segments at a seam. Static pools count heights.
   const jitter = Math.floor(step/3), heights = new Map();
   for (let column=patrol.left+lt[0];column<patrol.right+rb[0]+jitter;column++) {
-    const levels = new Set(segments.map(s=>footholdYAtX(s,column)).filter(v=>v!==null));
-    heights.set(column,levels.size);
+    const levels = segments.map(s=>footholdYAtX(s,column)).filter(v=>v!==null);
+    heights.set(column,bySegment ? levels.length : new Set(levels).size);
   }
   let capacity = 0;
   for (let origin=patrol.left;origin<=patrol.right;origin++) {
@@ -33,5 +33,5 @@ export function effectColumns(segments,patrol,lt,rb,step) {
     }
     capacity = Math.max(capacity,count);
   }
-  return {lt,rb,step,jitter,capacity};
+  return {lt,rb,step,jitter,capacity,...(bySegment && {bySegment:true})};
 }

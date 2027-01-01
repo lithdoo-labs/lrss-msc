@@ -16,7 +16,7 @@ export function selectMobContactFrame(plan, mob) {
     frameIndex: null, sourceFrame: null, bodyRectStatus: "source-absent", mainRect: null, contactRects: [] });
   const { frameIndex } = mobActionFrame(plan, mob);
   const source = template.contact.actions[mob.action][frameIndex];
-  const eligible = template.contact.eligible;
+  const eligible = template.contact.eligible && mob.action !== 'regen';
   const cached = contactFrames.get(source)?.[facing];
   if (cached && cached.action === mob.action && cached.frameIndex === frameIndex && cached.eligible === eligible) return cached;
   const frame = freezeDeep({eligible, facing, action: mob.action, frameIndex, ...source});

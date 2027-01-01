@@ -1,6 +1,7 @@
 import { hasOrdinaryCombat } from "../../combat/mob/mob-skill-content.mjs";
 /** Pure business -> Mob subtree projection. Rank decisions belong to DR-05. */
 import {mobAppearance} from '../appearance-definitions.mjs';
+import {mobLabelAttrs} from '../../combat/mob/mob-display.mjs';
 import { FIELD_INPUT_LIMITS } from "../../../../../../src/presentation/components/ms-field/src/limits.mjs";
 import { validateWorldItemTree } from "../../../../../../src/presentation/components/ms-field/src/validate.mjs";
 import { validateMobData, validateMobAttrs } from "../../../../../../src/presentation/components/ms-mob/src/validate.mjs";
@@ -43,7 +44,7 @@ function validateBindings(snapshot, bindings, ranks, sceneEpoch) {
 }
 
 /** Input snapshot may be from current simulation or a validated cache restoration. */
-export function buildMobProjection({ plan: inputPlan, snapshot: inputSnapshot, runtime, sceneEpoch, bindings, ranks }) {
+export function buildMobProjection({ plan: inputPlan, snapshot: inputSnapshot, runtime, sceneEpoch, bindings, ranks, mobSpeech }) {
   const plan = validateMapSimulationPlan(inputPlan);
   const snapshot = runtime ? validateMapRuntime(runtime) : copyMapRuntimeSnapshot(plan, inputSnapshot);
   requireMob(!runtime || runtime.plan.compatibilityStamp === plan.compatibilityStamp, 'foreign live projection plan');
@@ -57,7 +58,7 @@ export function buildMobProjection({ plan: inputPlan, snapshot: inputSnapshot, r
     const position = mobPosition(plan, mob), timing = mobActionFrame(plan, mob);
     const facing = mobFacing(plan, mob);
     const body = { key: binding.bodyKey, tag: "ms-mob",
-      attrs: { action: mob.action, facing, "frame-index": String(timing.frameIndex), "elapsed-ms": mobDecimalAttr(timing.elapsedMs), opacity: String(mobOpacity(plan, mob, timing)) },
+      attrs: { action: mob.action, facing, "frame-index": String(timing.frameIndex), "elapsed-ms": mobDecimalAttr(timing.elapsedMs), opacity: String(mobOpacity(plan, mob, timing)), ...mobLabelAttrs(template,mob,plan,snapshot.simulationTimeMs,sceneEpoch,mobSpeech) },
       data: { presentation, mirroring: template.mirroring, actions: mobAppearance(template).actions,
         ...(template.skillBindings?.length ? {skillTemplate:template.templateId} : {}),
         ...(hasOrdinaryCombat(plan) ? { auxiliaryResources: template.auxiliaryResources } : {}) }, children: [] };

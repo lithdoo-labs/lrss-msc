@@ -23,6 +23,7 @@ const sources = [
   path.join(componentRoot, "src", "deep-skill.mjs"),
   path.join(componentRoot, "src", "factory-skill.mjs"),
   path.join(componentRoot, "src", "prairie-skill.mjs"),
+  path.join(componentRoot, "src", "successor-skill.mjs"),
   path.join(componentRoot, "src", "mob-skill-permissions.mjs"),
   path.join(componentRoot, "src", "validate.mjs"),
   path.join(componentRoot, "src", "damage-number-contract.mjs"),

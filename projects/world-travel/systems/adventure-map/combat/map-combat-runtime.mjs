@@ -1,5 +1,6 @@
 import { mapRuntimeFor } from '../map/lrss-map-runtime.mjs';
 import { createMapCombatState } from './map-combat-state.mjs';
+import { cleanseAtTick } from './player-cleanse.mjs';
 import { reduceMapCombatTick } from './map-combat-phases.mjs';
 import { TickDriver } from '../../../../../src/simulation/map/tick-driver.mjs';
 import { resolveSimulationTiming } from '../../../../../src/simulation/timing/simulation-timing.mjs';
@@ -62,11 +63,11 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
       return owner.prepareTicks(1,()=>args,(result,draft)=>{preflight?.(result,draft);});
     },
     /** One publication per scheduler drain. Each player step sees the previous private tick. */
-    prepareTicks(count,playerStep,afterTick){
+    prepareTicks(count,playerStep,afterTick,{cleanse=false}={}){
       return driver.prepareTicks(count,playerStep,afterTick,{
         assertActive:active,assert:requireMob,maxTicks:MAX_CATCH_UP_TICKS,
         prepare:work=>session.prepareBusiness(work),
-        readState:()=>({...state.current}),
+        readState:()=>cleanse ? cleanseAtTick(state.current,timing.fixedStepMs) : {...state.current},
         reduce:(draft,prior,args)=>reduceMapCombatTick(draft,prior,args,mapRuntimeFor(runtime),timing),
         fingerprint:args=>{
           const map=mapRuntimeFor(runtime);
@@ -99,7 +100,7 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
       // Cross-map publication replaces the active session before source normalization installs.
       const candidate=kind==='scene'?prepareMapBusinessCandidate(runtime,work):session.prepareBusiness(work);
       const playerEffects=kind==='scene' ? [] : state.current.playerEffects.filter(s=>
-        ['poison','curse','darkness'].includes(s.family));
+        ['poison','curse','darkness','weaken'].includes(s.family));
       const ticket=Object.freeze({kind,context:Object.freeze({...context}),state:nextIncoming,runtime:candidate.runtime,
         attack:candidate.result.attack,ordinary:candidate.result.ordinary,playerEffects,
         controls:Object.freeze({seal,stun,slow,applicationSequence})});

@@ -1,13 +1,23 @@
-// GMS062 00424B14. The two floating-point factors are not in the lifted
-// instruction stream. Until both are verified, ship the measured MG8 positions.
+// GMS062 00424B14. Player casts keep the measured MG8 positions. Monster
+// skill 131 uses the column loop with inferred inset and height factors.
+export function mobMistTiles(frames, box, seed) {
+  const {left,top,right,bottom} = box;
+  const columns = {insetFactor:.5,stepFactor:.8,layered:true};
+  const sprites = mistLayout(frames,{lt:[0,0],rb:[right-left,bottom-top],columns},
+    seed,{worldX:0,worldY:0});
+  // Preserve creation order for equal depths. Both hosts publish by index.
+  return sprites.sort((a,b)=>a.depth-b.depth)
+    .map(({first,x,y,facing}) => ({variant:first,x:left+x,y:top+y,facing}));
+}
+
 export function mistLayout(frames, {lt, rb, columns}, serial, origin) {
   const [left, top] = lt, [right, bottom] = rb;
   const width = right - left, height = bottom - top;
   if (!(width > 0 && height > 0) || !frames.length) throw new TypeError('Invalid mist bounds');
   const sprites = [];
-  function place(first, x, y, phaseMs) {
+  function place(first, x, y, phaseMs, layer) {
     if (sprites.length >= 256) throw new RangeError('Mist sprite budget exceeded');
-    sprites.push({first, end:first+1, at:0, x, y, phaseMs});
+    sprites.push({first, end:first+1, at:0, x, y, phaseMs,...layer});
   }
   if (!columns) {
     if (frames.length !== 11) throw new TypeError('Unexpected CMS079 mist variants');
@@ -38,10 +48,9 @@ export function mistLayout(frames, {lt, rb, columns}, serial, origin) {
     let y = Math.trunc(oy + top + inset);
     while (y < oy + bottom - inset) {
       const first = sample(frames.length);
-      // Preserve the draw sequence without guessing z-order or flipping.
-      sample(10);
-      sample(2);
-      place(first, x, y-oy, 0);
+      // 00424c23..00424c78 -> 0042e5bf, layer depth and horizontal flip.
+      const depth=sample(10), facing=sample(2) ? 'right' : 'left';
+      place(first, x, y-oy, 0, columns.layered ? {depth,facing} : undefined);
       const next = Math.trunc(y + frames[first].height * stepFactor);
       if (!(next > y)) throw new RangeError('Invalid mist vertical step');
       y = next;

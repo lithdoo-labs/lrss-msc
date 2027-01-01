@@ -20,10 +20,13 @@ if (!bodies.size || !effects.size) throw Error('missing complete render permissi
 async function emit(path, name, records, check) {
   const rows = [...records.keys()].sort().map(k => '  [' + JSON.stringify(k) + ', ' + JSON.stringify(records.get(k)) + ']');
   const suffix = name === 'skillBodies' ? 'Bodies' : 'Effects';
-  const regions = ['deep','factory','prairie'];
+  const regions = ['victoria','deep','factory','prairie','successor'];
+  const makeIndex = name === 'skillBodies' ? 'indexSkillBodies' : 'new Map';
   const source = regions.map(region=>"import { " + region + suffix + " } from './" + region + "-skill.mjs';\n").join('')
+    + (suffix === 'Bodies' ? "import { visualSlotBodies } from './visual-slots.mjs';\n" : '')
     + '// Generated from verified M8.6 bindings by scripts/m86/render-permissions.mjs.\n'
-    + 'const ' + name + ' = new Map([\n' + regions.map(region=>'  ...'+region+suffix+',\n').join('')
+    + 'const ' + name + ' = ' + makeIndex + '([\n' + regions.map(region=>'  ...'+region+suffix+',\n').join('')
+    + (suffix === 'Bodies' ? '  ...visualSlotBodies,\n' : '')
     + rows.join(',\n') + '\n]);\n\n' + check + '\n';
   const destination = new URL('../../../../src/presentation/components/' + path, import.meta.url);
   if (process.argv.includes('--check')) {
@@ -31,12 +34,23 @@ async function emit(path, name, records, check) {
   } else await writeFile(destination,source);
 }
 await emit('ms-mob/src/skill-body-permissions.mjs', 'skillBodies', bodies,
-  `export function permittedSkillBody(template, name, frames) {
-  const rows = skillBodies.get(template + '/' + name);
-  return rows && rows.length === frames?.length && rows.every(([key, version, width, height], i) => {
+  `// Some regions share identical images. Match the entire sequence from one region.
+function indexSkillBodies(entries) {
+  const index = new Map();
+  for (const [key, frames] of entries) {
+    const variants = index.get(key);
+    if (variants) variants.push(frames);
+    else index.set(key, [frames]);
+  }
+  return index;
+}
+
+export function permittedSkillBody(template, name, frames) {
+  const variants = skillBodies.get(template + '/' + name);
+  return variants?.some(rows => rows.length === frames?.length && rows.every(([key, version, width, height], i) => {
     const f = frames[i];
     return f?.resource?.key === key && f.resource.contentVersion === version && f.width === width && f.height === height;
-  });
+  })) ?? false;
 }`);
 await emit('ms-skill-visual/src/mob-skill-permissions.mjs', 'skillImages', effects,
   `export function permittedMobSkillImage(frame) {

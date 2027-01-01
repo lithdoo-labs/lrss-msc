@@ -11,8 +11,9 @@ TEMPLATE = "8150000"
 ACTIONS = {"fly": 4, "stand": 4, "attack1": 8, "attack2": 5, "hit1": 1, "die1": 10}
 
 
-def clip(parent, key, dest, template=TEMPLATE, *, indices=None):
+def clip(parent, key, dest, template=TEMPLATE, *, indices=None, prefix=None):
     frames = []
+    prefix = prefix or f"mob/{template}/{key}"
     for child in parent.children():
         if not child.name.isdecimal():
             continue
@@ -20,7 +21,7 @@ def clip(parent, key, dest, template=TEMPLATE, *, indices=None):
         require(int(child.name) == expected, f"{template}/{key}/{child.name} expected {expected}")
         node, status = cms.resolve_uol(child)
         require(status == "ok" and isinstance(node, cms.WzCanvasProperty), key)
-        path = f"mob/{template}/{key}/{child.name}"
+        path = f"{prefix}/{child.name}"
         target = dest / (path + ".png")
         target.parent.mkdir(parents=True, exist_ok=True)
         with decode_scaled_canvas(node, cms.decode_canvas, region=cms.REGION) as image:

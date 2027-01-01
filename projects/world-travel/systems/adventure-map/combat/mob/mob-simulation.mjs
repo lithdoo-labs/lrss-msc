@@ -3,11 +3,13 @@ import {resolveSimulationTiming} from '../../../../../../src/simulation/timing/s
 import {mobDefinition} from '../../hosts/logical-definitions.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { mobPlacement } from "./mob-placement.mjs";
+import {advanceJump, patrolJump,patrolControl} from './mob-jump.mjs';
+import {selectFlightGoal,integrateFlight} from './mob-flight.mjs';
 import { admittedSkillBinding, hasOrdinaryCombat } from "./mob-skill-content.mjs";
 import { mapLookups, mobSpeed, resolveMobMedium } from "../../map/map-simulation-plan.mjs";
-import { mobActionDuration, validateMapRuntime } from "../../map/map-runtime-state.mjs";
+import { mobActionDuration, validateMapRuntime, spawnRetiredBranches } from "../../map/map-runtime-state.mjs";
 import { number, oneOf, record, requireMob, list, uniqueBy } from './mob-contract.mjs';
-import { combatMobPosition, sameMobTargetContext, validateMobTargetContext, decideMobCombat, validateMobCombatDecisionInput, finishMobOrdinaryOccupancy } from './mob-combat-state.mjs';
+import { combatMobPosition, sameMobTargetContext, validateMobTargetContext, decideMobCombat, validateMobCombatDecisionInput, finishMobOrdinaryOccupancy, expireTimedMob } from './mob-combat-state.mjs';
 
 // Candidate mode 3. Ground distance runs left to right on a single continuous route.
 function stepSpecialMotion(plan,mob,placement,routes,control,deltaMs) {
@@ -67,7 +69,7 @@ function stepRecoil(plan, mob, placement, routes, deltaMs) {
 }
 
 function stepReaction(plan, mob, template, idx, deltaMs) {
-  stepRecoil(plan, mob, mobPlacement(plan,mob), idx.routes, deltaMs);
+  if (!mob.motion.air) stepRecoil(plan, mob, mobPlacement(plan,mob), idx.routes, deltaMs);
   mob.actionElapsedMs += deltaMs;
   if (mob.actionElapsedMs < mobActionDuration(template.actions[mob.action])) return;
   const c = mob.combat;
@@ -123,16 +125,30 @@ export function advanceCombatMotion(runtime, intents, timing) {
   list(intents, 128); const byId = uniqueBy(intents, 'instanceId');
   for (const intent of intents) {
     const mob = runtime.mobs.find(m => m.instanceId === intent.instanceId); requireMob(mob, 'foreign pursuit intent');
-    record(intent, ['instanceId', 'target', 'kind', 'canApproach', ...(intent.kind === 'ground' ? ['goalDistancePx'] : intent.kind === 'free' ? ['goalX', 'goalY'] : [])]);
+    record(intent, ['instanceId', 'target', 'kind', 'canApproach', ...(intent.kind === 'ground' ? ['goalDistancePx'] : intent.kind === 'free' ? ['goalX', 'goalY'] : [])],
+      intent.kind === 'ground' && idx.templates.get(mob.templateId).actions.jump ? ['jump'] : []);
+    if (intent.jump !== undefined) oneOf(intent.jump, [-1, 0, 1]);
     validateMobTargetContext(intent.target); oneOf(intent.kind, [mob.motion.kind]); oneOf(intent.canApproach, [true, false]);
     if (intent.kind === 'ground') number(intent.goalDistancePx, 0, idx.routes.get(mob.motion.routeId).lengthPx);
     if (intent.kind === 'free') {
       const b = mobPlacement(plan,mob).roamingBounds; number(intent.goalX, b.left, b.right); number(intent.goalY, b.top, b.bottom);
     }
   }
+  let retired;
   for (const mob of runtime.mobs) {
+    // Sample the preceding position once, before advancing the child this tick.
+    if (mob.summon?.release?.atMs===runtime.simulationTimeMs+deltaMs) {
+      const {worldX,worldY}=combatMobPosition(plan,mob,clock);
+      mob.summon.release={atMs:mob.summon.release.atMs,worldX,worldY};
+    }
     const c = mob.combat; if (c.life === 'retired') continue;
     const m = mob.motion, t = idx.templates.get(mob.templateId), p = mobPlacement(plan,mob), speed = mobSpeed(plan, t);
+    if (!mob.summon && c.life === 'alive' && t.removeAfterMs <= runtime.simulationTimeMs + deltaMs) {
+      expireTimedMob(plan,mob);
+      continue;
+    }
+    if (c.nameRemainingMs && (c.nameRemainingMs -= deltaMs) <= 0) delete c.nameRemainingMs;
+    if (c.groundCooldownMs && (c.groundCooldownMs -= deltaMs) <= 0) delete c.groundCooldownMs;
     if (mob.skill) mob.skill.cooldownMs = Math.max(0, mob.skill.cooldownMs - deltaMs);
     if (mob.skill?.mist && (mob.skill.mist.remainingMs -= deltaMs) <= 0) delete mob.skill.mist;
     if (mob.skill?.extraCooldowns) mob.skill.extraCooldowns = mob.skill.extraCooldowns.map(ms => Math.max(0, ms - deltaMs));
@@ -144,7 +160,23 @@ export function advanceCombatMotion(runtime, intents, timing) {
     if (mob.skill?.immunityMs) mob.skill.immunityMs -= deltaMs;
     mob.ai.aggroRemainingMs = Math.max(0, mob.ai.aggroRemainingMs - deltaMs);
     mob.ai.cooldownRemainingMs = Math.max(0, mob.ai.cooldownRemainingMs - deltaMs);
-    if (c.life === 'dying') { stepReaction(plan, mob, t, idx, deltaMs); continue; }
+    if (c.life === 'dying') {
+      if (m.air) advanceJump(plan, mob, m.air.direction, clock);
+      stepReaction(plan, mob, t, idx, deltaMs);
+      if (c.life === 'retired') {
+        delete m.air;
+        if (!mob.summon && plan.successors?.[mob.templateId]) (retired ??= []).push(mob);
+      }
+      continue;
+    }
+    if (mob.action === 'regen') {
+      mob.actionElapsedMs += deltaMs;
+      if (mob.actionElapsedMs >= actionDuration(t.actions.regen)) {
+        mob.action = m.kind === 'free' ? 'fly' : m.kind === 'ground' && speed > 0 ? 'move' : 'stand';
+        mob.actionElapsedMs = 0;
+      }
+      continue;
+    }
     if (c.blindMs && (c.blindMs -= deltaMs) <= 0) delete c.blindMs;
     const frozen = advanceFreeze(c,deltaMs);
     const wasHit = c.pose === 'hit'; c.reactionRemainingMs = Math.max(0, c.reactionRemainingMs - deltaMs);
@@ -154,23 +186,48 @@ export function advanceCombatMotion(runtime, intents, timing) {
       else c.reactionRemainingMs = Math.max(c.reactionRemainingMs,Math.min(c.stunMs,mobActionDuration(t.actions.hit1)));
     }
     const intent = byId.get(mob.instanceId), currentIntent = intent && sameMobTargetContext(intent.target, mob.ai.target) ? intent : null;
-    if (c.recoil) {
+    if (m.air) {
+      advanceJump(plan, mob, m.air.direction, clock);
+    } else if (c.recoil) {
       stepRecoil(plan, mob, p, idx.routes, deltaMs);
       if (m.kind === 'free') m.velocityX = m.velocityY = 0;
     } else if (!frozen && c.pose === 'patrol') {
-      if (m.kind === 'ground') {
+      const controlled=plan.mobPursuit===2;
+      const jump = m.kind !== 'ground' || !speed ? undefined : mob.ai.target
+        ? (controlled || !m.jumped ? currentIntent?.jump : undefined)
+        : controlled ? patrolControl(plan,mob,t,clock)
+        : t.actions.jump ? patrolJump(plan, mob, p, runtime.simulationTimeMs, clock) : undefined;
+      if (jump !== undefined) {
+        advanceJump(plan, mob, jump, clock);
+      } else if (m.kind === 'ground') {
         const length = idx.routes.get(m.routeId).lengthPx;
-        if (!mob.ai.target) patrolGround(m, length, speed, dt);
+        const idle=controlled && !mob.ai.target && !mob.ai.heading;
+        if (!mob.ai.target) {
+          if (!idle) patrolGround(m, length, speed, dt);
+          if (controlled && !idle) mob.ai.heading=m.direction;
+        }
         else if (currentIntent) {
           const delta = currentIntent.goalDistancePx - m.distancePx;
-          const travel = Math.sign(delta) * Math.min(speed * dt, Math.max(0, Math.abs(delta) - plan.ordinaryPolicy.chaseStopDistancePx));
-          m.distancePx += travel;
+          const direction = controlled ? mob.ai.heading : Math.sign(delta);
+          const travel = direction * Math.min(speed * dt, Math.max(0, Math.abs(delta) - plan.ordinaryPolicy.chaseStopDistancePx));
+          m.distancePx = Math.max(0,Math.min(length,m.distancePx+travel));
           if (travel !== 0) m.direction = travel < 0 ? -1 : 1;
           if (m.distancePx === 0) m.direction = 1; if (m.distancePx === length) m.direction = -1;
         }
-        mob.action = speed === 0 || (mob.ai.target && (!currentIntent || Math.abs(currentIntent.goalDistancePx - m.distancePx) <= plan.ordinaryPolicy.chaseStopDistancePx)) ? 'stand' : 'move';
+        const stopped = idle || speed === 0 || (mob.ai.target && (!currentIntent ||
+          Math.abs(currentIntent.goalDistancePx - m.distancePx) <= plan.ordinaryPolicy.chaseStopDistancePx));
+        const action = stopped ? 'stand' : mob.ai.target && t.actions.chase ? 'chase' : 'move';
+        if (action !== mob.action && (controlled || action === 'chase' || mob.action === 'chase')) mob.actionElapsedMs = 0;
+        mob.action = action;
       } else if (m.kind === 'free') {
-        if (!mob.ai.target) freePatrol(m, p.roamingBounds, speed, config, dt, deltaMs);
+        if (plan.mobPursuit) {
+          if (!mob.ai.target && m.steerX===undefined) selectFlightGoal(plan,m,p.roamingBounds);
+          // A restored pursuit owns its current goal even before a new
+          // intent is published. Arrival uses the 11px box, not the 16px ground stop.
+          if (plan.mobPursuit===2) integrateFlight(m,p.roamingBounds,speed,config,plan.flightBrake,
+            resolveMobMedium(plan.mapEnvironment)==='water',clock);
+          else integrateFree(m,p.roamingBounds,m.goalX,m.goalY,speed,config,dt);
+        } else if (!mob.ai.target) freePatrol(m, p.roamingBounds, speed, config, dt, deltaMs);
         else integrateFree(m, p.roamingBounds, currentIntent?.goalX ?? m.worldX, currentIntent?.goalY ?? m.worldY, speed, config, dt, plan.ordinaryPolicy.chaseStopDistancePx);
       }
     }
@@ -185,13 +242,17 @@ export function advanceCombatMotion(runtime, intents, timing) {
     } else if (c.reactionRemainingMs > 0) {
       c.pose = 'hit'; mob.action = 'hit1'; mob.actionElapsedMs = mobActionDuration(t.actions.hit1) - c.reactionRemainingMs;
     } else if (wasHit) {
-      c.pose = 'patrol'; mob.action = m.kind === 'free' ? 'fly' : m.kind === 'ground' && speed > 0 ? 'move' : 'stand'; mob.actionElapsedMs = 0;
+      c.pose = 'patrol'; mob.action = m.air ? 'jump' : m.kind === 'free' ? 'fly' : m.kind === 'ground' && speed > 0 ? 'move' : 'stand'; mob.actionElapsedMs = 0;
     } else {
       const action = t.actions[mob.action]; mob.actionElapsedMs = action.playback.mode === 'freeze-first' ? 0 : (mob.actionElapsedMs + deltaMs) % mobActionDuration(action);
     }
     if (c.reactionRemainingMs === 0) c.reactionFacing = null;
   }
-  if (runtime.mobs.some(m=>m.summon && m.combat.life==='retired')) runtime.mobs=runtime.mobs.filter(m=>!m.summon || m.combat.life!=='retired');
+  if (runtime.mobs.some(m=>m.summon && m.summon.kind!=='successor' && m.combat.life==='retired')) {
+    runtime.mobs=runtime.mobs.filter(m=>!m.summon || m.summon.kind==='successor' || m.combat.life!=='retired');
+  }
+  // Newly created children start at age zero and never consume their parent's final tick.
+  if (retired) spawnRetiredBranches(runtime, retired);
   runtime.simulationTimeMs += deltaMs;
 }
 
@@ -237,7 +298,7 @@ export function stepMobCombatTick(runtime, input, timing) {
   const intents = previous?.atMs === runtime.simulationTimeMs ? previous.intents.filter(i => sameMobTargetContext(i.target, input.context)) : [];
   const draft = { ...runtime, combatContext: runtime.combatContext ? { ...runtime.combatContext } : null, mobs: structuredClone(runtime.mobs) };
   stepMobSimulation(draft, fixedStepMs, { combatIntents: intents, timing: clock });
-  const result = decideMobCombat(draft, decisionInput, clock);
+  const result = decideMobCombat(draft, decisionInput, true, clock);
   for (const mob of draft.mobs) finishMobOrdinaryOccupancy(draft.plan, mob);
   validateMapRuntime(draft);
   runtime.mobs = draft.mobs; runtime.combatContext = draft.combatContext; runtime.simulationTimeMs = draft.simulationTimeMs;

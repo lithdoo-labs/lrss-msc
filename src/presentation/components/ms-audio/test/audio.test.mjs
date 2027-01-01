@@ -6,6 +6,15 @@ import {MsAudio} from '../src/ms-audio.mjs';
 const ref = key => ({namespace: 'resource.Sound', key, contentVersion: 'sha256:' + 'a'.repeat(64)});
 const entry = {bytes: new Uint8Array([1]), mime: 'audio/mpeg', contentVersion: ref('use').contentVersion};
 const flush = () => new Promise(resolve => setImmediate(resolve));
+test('PCM clips accept complete stereo WAVs only and music stays MP3', async () => {
+  const bytes = Buffer.from('524946462800000057415645666d7420100000000100020044ac000010b1020004001000646174610400000001000100','hex');
+  const resource = {async resource() {return {...entry, mime:'audio/wav', bytes};}};
+  assert.equal(await soundBytes(resource,ref('pcm'),true),bytes);
+  await assert.rejects(soundBytes(resource,ref('pcm')), /Invalid sound resource/);
+  await assert.rejects(soundBytes(resource,{...ref('pcm'),parts:[ref('p')]},true), /Invalid sound resource/);
+  bytes[40] = 3;
+  await assert.rejects(soundBytes(resource,ref('pcm'),true), /Invalid sound resource/);
+});
 test('scene audio shares four read slots and a rejected read cannot stall the queue', async () => {
   let active = 0, peak = 0;
   const client = {async resource(_db, _ns, key) {

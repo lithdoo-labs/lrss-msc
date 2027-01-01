@@ -40,7 +40,12 @@ test("Mob ABI rejects extra simulation fields, bad images/durations and invalid 
 test("Mob attrs are closed string values; freeze-first never advances frame or phase", () => {
   const body = tree().children[0].children[0], attrs = body.attrs, data = body.data;
   assert.equal(validateMobAttrs(attrs, data).opacity, 255);
+  assert.doesNotThrow(()=>validateMobAttrs({...attrs,'mob-name':'蜗牛'},data));
+  assert.doesNotThrow(()=>validateMobAttrs({...attrs,'mob-name':''},data));
+  assert.doesNotThrow(()=>validateMobAttrs({...attrs,'mob-speech':'对白'},data));
   for (const patch of [{ action: "attack" }, { "frame-index": 0 }, { "frame-index": "-0" }, { "frame-index": "1.0" },
+    {'mob-name':'bad\nname'}, {'mob-name':'a'.repeat(65)},
+    {'mob-speech':'bad\nline'}, {'mob-speech':'x'.repeat(129)},
     { "frame-index": "2" }, { "elapsed-ms": "1e2" }, { "elapsed-ms": "NaN" }, { facing: "up" },
     { opacity: "256" }, { opacity: "" }, { "world-x": "1" }]) {
     assert.throws(() => validateMobAttrs({ ...attrs, ...patch }, data), MobRenderInputError);
@@ -50,6 +55,26 @@ test("Mob attrs are closed string values; freeze-first never advances frame or p
   validateMobAttrs({ ...attrs, "frame-index": "0", "elapsed-ms": "0" }, data);
   assert.throws(() => validateMobAttrs({ ...attrs, "elapsed-ms": "1" }, data), /frozen/);
   assert.throws(() => validateMobAttrs({ ...attrs, "frame-index": "1" }, data), /frozen/);
+});
+
+test("ground motion clips require ordinary admission and move, while emergence plays once", () => {
+  const body = tree().children[0].children[0], data = body.data;
+  for (const name of ["jump", "chase"]) {
+    const value = structuredClone(data);
+    value.actions[name] = structuredClone(value.actions.move);
+    assert.throws(() => validateMobData(value), /unsupported Mob action/);
+    value.auxiliaryResources = [];
+    assert.equal(validateMobData(value), value);
+    delete value.actions.move;
+    assert.throws(() => validateMobData(value), /unsupported Mob action/);
+  }
+  data.auxiliaryResources = [];
+  data.actions.regen = structuredClone(data.actions.move);
+  assert.throws(() => validateMobData(data), /playback|missing-delay/);
+  data.actions.regen.playback.mode = "once";
+  assert.equal(validateMobData(data), data);
+  data.actions.jumpAttack = data.actions.move;
+  assert.throws(() => validateMobData(data), /unsupported Mob action/);
 });
 
 test("field validator enforces Mob origin anchors, both bindings and unique visual identities", () => {

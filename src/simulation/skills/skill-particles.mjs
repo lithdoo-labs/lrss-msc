@@ -33,7 +33,7 @@ export function skillTracks({tracks, particles, definitions}) {
 
 // Sample once at admission. Relative coordinates keep the whole field at the
 // original cast point. Replaying a rejected publication consumes no combat RNG.
-export function particleClip(clip, {waves, count, variants}, serial) {
+export function particleClip(clip, {waves, count, variants}, serial, travel) {
   const sprites = [];
   for (const {at, left, top, w, h} of waves) for (let i = 0; i < count; i++) {
     let seed = Math.imul(serial, 0x9e3779b1) ^ Math.imul(sprites.length + 1, 0x85ebca6b);
@@ -44,7 +44,8 @@ export function particleClip(clip, {waves, count, variants}, serial) {
       return (seed >>> 0) % size;
     }
     const y = top + sample(h), x = left + sample(w);
-    sprites.push({at, x, y, ...variants[sample(variants.length)]});
+    const variant=variants[sample(variants.length)];
+    sprites.push({at, x, y, ...variant, ...(travel && travel(sample))});
   }
   return {...clip, particles:{serial, sprites}};
 }

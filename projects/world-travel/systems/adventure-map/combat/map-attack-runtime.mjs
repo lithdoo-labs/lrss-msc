@@ -4,6 +4,8 @@ import { hasOrdinaryCombat } from "./mob/mob-skill-content.mjs";
 import { requireMob } from "./mob/mob-contract.mjs";
 import { validateMapRuntime, forkAttackTarget, mobPosition, mobActionFrame, mobFacing } from "../map/map-runtime-state.mjs";
 import { combatTargetSlots } from './mob/mob-placement.mjs';
+import { mapLookups } from '../map/map-simulation-plan.mjs';
+import { nameDurationMs } from './mob/mob-display.mjs';
 import { applyMagnetControl, applyMobCombatReaction, sameMobTargetContext } from './mob/mob-combat-state.mjs';
 import { planPlayerAttack, createAttackMapState, reuseAttackMapState, createPlayerAttackState, playerAttackTiming, synchronizePlayerAttackMap, stepPlayerAttackTick, rejectPlayerAttackTick, finishPlayerAttack } from "./player/player-attack-state.mjs";
 
@@ -17,7 +19,9 @@ function readMap(runtime, state) {
   const previous = state && reuseAttackMapState(state, runtime);
   if (previous) return previous;
   return createAttackMapState({ plan: runtime.plan, instanceGeneration: runtime.instanceGeneration,
+    simulationTimeMs:runtime.simulationTimeMs,
     attackRngState: runtime.attackRngState, mobs: runtime.mobs.map(m => ({ instanceId: m.instanceId,
+      ...(m.combat.retirementReason && {retirementReason:m.combat.retirementReason}),
       ...(m.summon && {summonPlacement:m.summon.placement}), placementId: m.placementId, templateId: m.templateId, life: m.combat.life, skillHitCount: m.combat.skillHitCount })) });
 }
 
@@ -60,7 +64,8 @@ function react(plan, mob, reaction, count, context, timing) {
 }
 
 function prepareResult(runtime, result, prepareFeedback) {
-  const changed = result.reactions.length || result.settlements.length || result.catches?.some(row=>row.success);
+  const names = runtime.plan.mobDisplay && result.outcomes?.length && mapLookups(runtime.plan).templates;
+  const changed = names || result.reactions.length || result.settlements.length || result.catches?.some(row=>row.success);
   const draft = { ...runtime, attackRngState: result.map.attackRngState,
     mobs: changed ? runtime.mobs.slice() : runtime.mobs };
   // A target can occur in several batches. Copy it once, before its first
@@ -76,6 +81,13 @@ function prepareResult(runtime, result, prepareFeedback) {
   // Preflight each source against the preceding counts, publish only the final draft.
   let feedback;
   for (const batch of result.batches ?? [result]) {
+    // OpenMS exposes the receiver name before the zero-damage branch. A miss
+    // can show a label but never grants a reaction or increments the hit count.
+    if (names) for (const {targetInstanceId} of batch.outcomes) {
+      const target = writable(targetInstanceId);
+      if (target.combat.life === 'alive' && names.get(target.templateId).displayName)
+        target.combat.nameRemainingMs = nameDurationMs;
+    }
     for (const attempt of batch.catches ?? []) if (attempt.success)
       applyMagnetControl(runtime.plan,writable(attempt.targetInstanceId),attempt,runtime.combatContext,timing);
     for (const reaction of batch.reactions) {
@@ -86,7 +98,7 @@ function prepareResult(runtime, result, prepareFeedback) {
     feedback = prepareFeedback?.(draft,batch,feedback);
   }
   if (changed && draft.mobs.some(m=>m.summon)) {
-    draft.mobs=draft.mobs.filter(m=>!m.summon || draft.mobs[indices.get(m.summon.owner)]?.combat.life==='alive');
+    draft.mobs=draft.mobs.filter(m=>!m.summon || m.summon.kind==='successor' || draft.mobs[indices.get(m.summon.owner)]?.combat.life==='alive');
   }
   if (changed) validateMapRuntime(draft);
   return { draft, feedback };

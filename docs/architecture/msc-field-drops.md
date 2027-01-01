@@ -20,7 +20,7 @@ npm run preview:drops
 1. 进场后等约一秒，铜币、金币、钞票、金袋依次排在右侧。角色在出生点就能捡第一件。
 2. 按键盘 **C** 或手柄 **West** 拾取，继续往右走到其余物品旁，分别松开并再按。拾取途中移动，物品会跟随角色。
 3. 可在市场里换成独行客，已经捡走的物品不会补回。面朝右按 V，等动作结束再按 V，可引爆前方剩余财物。刷新页面可重新体验。测试摆放采用固定次序和 56 px 间距，方便分别观察四种外观。
-4. BB 祭坛有可解除的异常时，同一次按下只解除异常。没有异常、异常尚不可解除、异常恰好到期都允许拾取。祭坛不放测试物品，这些组合由[战斗宿主回归](../../tests/regression/drop-hosts.test.mjs)覆盖。
+4. WT 和 BB 有可解除的异常时，同一次按下只解除异常。没有异常、异常尚不可解除、异常恰好到期都允许拾取。这些组合分别由 [WT 战斗模拟](../../projects/world-travel/systems/adventure-map/test/map-combat-runtime.test.mjs#L1193)和 [BB 战斗宿主](../../tests/regression/drop-hosts.test.mjs#L195)覆盖。
 
 [测试工具](../../tools/testing/drop-scenes.mjs)读取各自的安装包，把自由市场的摆放写入 `.work/drop-scenes` 下的副本。两个端口仅监听本机，不修改正式安装包或其存档。
 

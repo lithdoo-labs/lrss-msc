@@ -11,16 +11,19 @@ const component = '../../src/presentation/components/ms-audio/browser/ms-audio.b
 const scriptKey = 'ms-audio/ms-audio.browser.js';
 const catalogNamespace = 'struct.AdventureAudioPlan';
 
-function select(fields, mode, skills) {
+export function selectAdventureAudio(fields, mode, skills) {
   const templates = new Map();
-  for (const field of fields) for (const t of field.mobPlan.templates) {
+  for (const field of fields) for (const t of [
+    ...field.mobPlan.templates, ...(field.mobSuccessors ?? []).flatMap(branch => branch.templates),
+  ]) {
     const names = templates.get(t.templateId) ?? new Set(['Damage', 'Die']);
     for (const {action} of t.ordinaryAttacks) {
       assert.match(action, t.templateId === '8130100' ? /^attack[123]$/ : /^attack[12]$/);
       names.add('Attack' + action.slice(6));
       names.add('CharDam' + action.slice(6));
     }
-    for (const {action} of t.skillBindings) {
+    const extra = field.mobVisualSlots?.find(row => row.templateId === t.templateId);
+    for (const {action} of [...t.skillBindings, ...(extra?.bindings ?? [])]) {
       assert.match(action, /^skill[1-4]$/);
       names.add('Skill' + action.slice(5));
     }
@@ -36,7 +39,7 @@ export function audioBuilder({gameRoot, wzRoot, parser, out, mode = 'full'}) {
   if (mode === 'off') return null;
   let cached;
   return async fields => {
-    const input = JSON.stringify(select(fields, mode,
+    const input = JSON.stringify(selectAdventureAudio(fields, mode,
       Object.keys(JSON.parse(await readFile(join(gameRoot, 'content/skills.json'))).levels).sort()));
     if (cached) {
       assert.equal(input, cached.input);
@@ -53,12 +56,14 @@ export function audioBuilder({gameRoot, wzRoot, parser, out, mode = 'full'}) {
         entries.push({databasePath: 'adventure', kind, namespace, key, mime, encoding: 'base64', body: bytes.toString('base64')});
       }
       for (const [hash, ref] of Object.entries(plan.resources)) {
-        const bytes = await readFile(join(dir, hash + '.mp3'));
+        const wave = audit.waveHashes.includes(hash);
+        const bytes = await readFile(join(dir, hash + (wave ? '.wav' : '.mp3')));
         assert.equal(sha(bytes), hash);
         // The pinned generic builder overflows its base64 regexp on Aquarium.
         const limit = 2 * 1024 * 1024;
-        if (bytes.length <= limit) add(ref.namespace, ref.key, 'audio/mpeg', bytes);
+        if (bytes.length <= limit) add(ref.namespace, ref.key, wave ? 'audio/wav' : 'audio/mpeg', bytes);
         else {
+          assert.ok(!wave, 'PCM clips must be atomic');
           ref.parts = [];
           for (let start = 0; start < bytes.length; start += limit) {
             const chunk = bytes.subarray(start, start + limit);
@@ -110,8 +115,15 @@ export async function verifyAudio(payload, gameRoot) {
     const entry = entries.get(ref.key);
     assert.ok(entry && entries.delete(ref.key), 'Missing or repeated sound ' + ref.key);
     assert.equal(ref.namespace, entry.namespace);
-    assert.equal(entry.mime, 'audio/mpeg');
     const bytes = Buffer.from(entry.body, 'base64');
+    if (entry.mime === 'audio/wav') {
+      assert.ok(!music.has(sha(bytes)) && ['Mob/6130200/CharDam1','Mob/8141300/Die'].includes(ref.key));
+      assert.equal(bytes.toString('ascii',0,4),'RIFF');
+      assert.equal(bytes.toString('ascii',8,16),'WAVEfmt ');
+      assert.equal(bytes.readUInt32LE(4),bytes.length-8);
+      assert.equal(bytes.readUInt32LE(40),bytes.length-44);
+      assert.equal(bytes.toString('hex',16,40),'100000000100020044ac000010b102000400100064617461');
+    } else assert.equal(entry.mime, 'audio/mpeg');
     assert.equal(ref.contentVersion, 'sha256:' + sha(bytes));
     return bytes;
   }

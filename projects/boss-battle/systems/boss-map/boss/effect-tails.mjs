@@ -39,7 +39,8 @@ export function effectTails(state,plan,nodes) {
     const original = nodes.get(row.key);
     const clip = row.templateId ? plan.onDemand[row.templateId][row.name].effect : original.data.clip;
     const age = state.time-row.at;
-    const key = ['tail',row.key,row.source,row.serial,row.at].join(':');
+    const key = ['tail',row.key,row.source,row.serial,row.at,
+      ...(row.born != null ? [row.born] : []),...(row.instance != null ? [row.instance] : [])].join(':');
     result.push({...original,key,data:{clip},attrs:{...original.attrs,visible:'true',
       facing:row.facing ?? 'left','world-x':String(Math.round(row.x)),'world-y':String(Math.round(row.y)),
       'elapsed-ms':String(age),'frame-index':String(seekClipPresentation(clip,age).frameIndex)}});
@@ -47,8 +48,13 @@ export function effectTails(state,plan,nodes) {
   for (const row of state.tails ?? []) project(row);
   // The slot owns the newest visible instance. Earlier copies keep their own clock.
   const latest = new Map();
-  for (const v of state.visuals) {
+  for (const v of state.visuals ?? []) {
     if (!v.source || !Number.isFinite(v.x) || v.at>state.time) continue;
+    // Fixed variant slots cannot preserve the interleaved depths of a mist.
+    if (v.instance?.startsWith('mist')) {
+      project({...v,key:plan.tracks[v.tag]});
+      continue;
+    }
     const old = latest.get(v.tag);
     if (old) project({...old,key:plan.tracks[v.tag]});
     latest.set(v.tag,v);

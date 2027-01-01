@@ -2,6 +2,7 @@ import { actionDuration } from "../../../../../../src/simulation/execution/actio
 /** Project monster casts and player control effects from the same simulation candidate. */
 import { mobPosition } from '../../map/map-runtime-state.mjs';
 import { admittedSkillBinding } from '../../combat/mob/mob-skill-content.mjs';
+import { mobPlacement } from '../../combat/mob/mob-placement.mjs';
 import { affectedAnchor } from '../../../../../../src/presentation/projection/effect-anchor.mjs';
 import { ordinaryClipTiming } from './mob-ordinary-feedback-projection.mjs';
 import { ordinaryBodyAppearance } from '../../combat/mob/mob-ordinary-attack-plan.mjs';
@@ -61,6 +62,34 @@ export function projectControlFeedback(slot, context, bodyKey, visual, bodyAttrs
   };
 }
 
+// Several independent casters may affect the same recipient. Keep the
+// original anchor for a single badge and for animated application effects.
+// Only static badges share a row, with a two-pixel gap between distinct icons.
+function placeStatusIcons(effects) {
+  const rows = new Map();
+  for (const {node, effect} of effects) {
+    if (effect.effectClass !== 'status' || node.data.clip.frames.length !== 1) continue;
+    const id = effect.owner.instanceId, [frame] = node.data.clip.frames;
+    if (!rows.has(id)) rows.set(id, new Map());
+    const row = rows.get(id), image = frame.resource.contentVersion;
+    if (!row.has(image)) row.set(image, []);
+    row.get(image).push(node);
+  }
+  const duplicates = new Set();
+  for (const row of rows.values()) {
+    const width = [...row.values()].reduce((w, [node]) => w + node.data.clip.frames[0].width + 2, -2);
+    let dx = -Math.floor(width / 2);
+    for (const [first, ...sameImage] of row.values()) {
+      for (const duplicate of sameImage) duplicates.add(duplicate);
+      if (row.size === 1) continue;
+      const [frame] = first.data.clip.frames;
+      first.attrs['world-x'] = mobDecimalAttr(Number(first.attrs['world-x']) + dx + frame.origin[0]);
+      dx += frame.width + 2;
+    }
+  }
+  return duplicates.size ? effects.filter(e => !duplicates.has(e.node)) : effects;
+}
+
 export function projectCasterEffects(runtime) {
   const effects = [];
   if (runtime?.plan.formatVersion !== 5) return effects;
@@ -92,10 +121,12 @@ export function projectCasterEffects(runtime) {
     if (mob.summon && mob.summon.bornMs!==null && mob.combat.life==='alive') {
       const parent=runtime.mobs.find(m=>m.instanceId===mob.summon.owner);
       const summon=runtime.plan.templates.find(t=>t.templateId===parent.templateId).skillBindings.find(b=>b.family==='summon');
-      const prepared=preparedClip(summon.clips.externalSummon,'hold'), age=runtime.simulationTimeMs-mob.summon.bornMs;
-      if (age<prepared.timeline.durationMs) {
+      const {placement,release,bornMs}=mob.summon;
+      const prepared=preparedClip(summon.clips.externalSummon,'hold'), age=runtime.simulationTimeMs-(release?.atMs ?? bornMs);
+      if (age>=0 && age<prepared.timeline.durationMs) {
         const key=['m86:summon',sceneEpoch,mob.instanceId].join(':');
-        effects.push({node:effectNode(key,sceneEpoch,prepared,age,'left',worldX,worldY),
+        const anchor=runtime.plan.mobDisplay===2 ? release ?? placement : {worldX,worldY};
+        effects.push({node:effectNode(key,sceneEpoch,prepared,age,'left',anchor.worldX,anchor.worldY),
           effect:{key,relation:'after',effectClass:'summon',orderSerial:0,owner:{kind:'mob',instanceId:mob.instanceId}}});
       }
     }
@@ -105,7 +136,7 @@ export function projectCasterEffects(runtime) {
       for (const [i,tile] of area.tiles.entries()) {
         const key=['m86:tile',sceneEpoch,mob.instanceId,area.serial,i].join(':');
         const prepared=preparedClip(b.clips['tile/'+tile.variant],'loop');
-        effects.push({node:effectNode(key,sceneEpoch,prepared,(b.sourceFields.time*1000-area.remainingMs)%prepared.timeline.durationMs,'left',tile.x,area.box.bottom),
+        effects.push({node:effectNode(key,sceneEpoch,prepared,(b.sourceFields.time*1000-area.remainingMs)%prepared.timeline.durationMs,tile.facing ?? 'left',tile.x,tile.y ?? area.box.bottom),
           effect:{key,relation:'after',effectClass:'area',orderSerial:area.serial,componentIndex:i,owner:{kind:'mob',instanceId:mob.instanceId}}});
       }
     }
@@ -123,6 +154,7 @@ export function projectCasterEffects(runtime) {
           const key=['m11',sceneEpoch,mob.instanceId,buff.serial,id,kind].join(':');
           effects.push({node:effectNode(key,sceneEpoch,prepared,index ? age : 0,'left',pos.worldX,pos.worldY),
             effect:{key,relation:'after',effectClass:'status',orderSerial:buff.serial,componentIndex:2*buff.index+index,
+              eventSequence:mobPlacement(runtime.plan,mob).sourceOrder + 1,
               owner:{kind:'mob',instanceId:id}}});
         }
       }
@@ -151,5 +183,5 @@ export function projectCasterEffects(runtime) {
       effect: { key, relation: 'after', orderSerial: cast.serial, owner: { kind: 'mob', instanceId: mob.instanceId } },
     });
   }
-  return effects;
+  return effects.length > 1 ? placeStatusIcons(effects) : effects;
 }

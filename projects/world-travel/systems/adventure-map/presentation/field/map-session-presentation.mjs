@@ -51,7 +51,7 @@ export function ranksFor(active, player, effects = [], numbers = []) {
   rankInputs.set(plan, {staticUnits: active.staticUnits, dynamics});
   return plan;
 }
-export function createMapPresentationSession(timing) {
+export function createMapPresentationSession(timing, mobSpeech) {
   const visuals=createMobVisualAllocator(),npcVisuals=createNpcVisualAllocator();
   let pending=null;
   return {
@@ -86,7 +86,7 @@ export function createMapPresentationSession(timing) {
       const entryEffects = [...carriedEffects, ...projectCasterEffects(runtime)];
       next.ranks = ranksFor(next, player, entryEffects.map(entry=>entry.effect));
       const ranks = Object.fromEntries(activeMobs(runtime).map((m) => [m.instanceId, Number(next.ranks.ranks[next.bindings[m.instanceId].hostKey])]));
-      const projected = buildMobProjection({ plan, ...(hasOrdinaryCombat(plan) ? {runtime} : {snapshot:captureSnapshot(runtime)}), sceneEpoch, bindings: next.bindings, ranks });
+      const projected = buildMobProjection({ plan, ...(hasOrdinaryCombat(plan) ? {runtime} : {snapshot:captureSnapshot(runtime)}), sceneEpoch, bindings: next.bindings, ranks, mobSpeech });
       const baseChildren = baseRoot.children.map((n) => {
         if (n.key !== "player:adventure") return n;
         const body = n.children[0], presentation = { sceneEpoch, bodyKey: body.key };

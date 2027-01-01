@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {installation,enterBattle,viewport} from './battle-fixture.mjs';
 export {viewport};
 
-const stage = await installation(new URL('../dist/installation-bundle.json',import.meta.url),'in03');
+import {installationPath} from './installation-path.mjs';
+const stage = await installation(installationPath,'in03');
 
 export async function enterTower(loadout='dragon-knight',seed=42,{orbY=-387,fuseMs,speed}={}) {
   const patch = orbY===-387 && !fuseMs ? null : value=>{

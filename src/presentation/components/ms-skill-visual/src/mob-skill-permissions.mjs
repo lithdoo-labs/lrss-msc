@@ -2,12 +2,14 @@ import { victoriaEffects } from './victoria-skill.mjs';
 import { deepEffects } from './deep-skill.mjs';
 import { factoryEffects } from './factory-skill.mjs';
 import { prairieEffects } from './prairie-skill.mjs';
+import { successorEffects } from './successor-skill.mjs';
 // Generated from verified M8.6 bindings by scripts/m86/render-permissions.mjs.
 const skillImages = new Map([
   ...victoriaEffects,
   ...deepEffects,
   ...factoryEffects,
   ...prairieEffects,
+  ...successorEffects,
   ["mobSkill/120/1/affected/0", ["sha256:e412df43bd8a1fd4af253a047050caf34404a232aca36349377d57acfca73fa7",47,42]],
   ["mobSkill/120/1/affected/1", ["sha256:bcdc0d53210bb26e62d5cebc98113e3b63690bffdd8d93a94721b28de1c40ace",59,42]],
   ["mobSkill/120/1/affected/2", ["sha256:079a04498700f0aa148a2365c2e8f9294feabe935cf7fa4df644b06c723f0995",56,42]],

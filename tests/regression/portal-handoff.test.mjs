@@ -18,7 +18,8 @@ import { root, baselineCommit } from '../helpers/baseline-map-runtime.mjs';
 
 const path='projects/world-travel/systems/adventure-map/subsystem.mjs';
 const original=execFileSync('git',['show',`${baselineCommit}:${path}`],{cwd:root,encoding:'utf8'});
-const current=await readFile(resolve(root,path),'utf8');
+// vm.Script has no import.meta. Apply the same optional timing flag as the WT release bundle.
+const current=(await readFile(resolve(root,path),'utf8')).replaceAll('import.meta.wtFrameTiming','false');
 const extract=s=>s.slice(s.indexOf('      const applyCrossMapPortalCommit ='),s.indexOf('      const startCrossMapPortalPrepare'));
 const product=await readFile(resolve(root,'projects/world-travel/systems/adventure-map/portal/host/portal-handoff.mjs'),'utf8');
 const executionSource=await readFile(resolve(root,'projects/world-travel/systems/adventure-map/portal/logic/portal-execution-writes.mjs'),'utf8');
@@ -27,8 +28,8 @@ const carryCode=(await readFile(resolve(root,'projects/world-travel/systems/adve
 const moduleCode=carryCode+'\n'+product.replace(/^import .*;\r?\n/gm,'').replace('export function','function');
 const plain=value=>JSON.parse(JSON.stringify(value,(_key,v)=>v instanceof Map?[...v]:v));
 
-// The full original final-commit body and current host callbacks are evaluated
-// verbatim. Controlled policy/renderer ports expose call and assignment order;
+// Evaluate the original final-commit body and current release callbacks.
+// Controlled policy/renderer ports expose call and assignment order;
 // real map/combat behavior is covered by the independent original runtime suite.
 function run(reference,options={}) {
   const events=[],note=(name,...args)=>events.push([name,...plain(args)]);
@@ -74,7 +75,7 @@ function run(reference,options={}) {
   if(options.noMap)state.attackOwner=null;
   if(options.incompatible)target.mobPlan.formatVersion=4;
   const deps={Map,actionDuration,installBodyCarrier,performance:{now:()=>100},prepareHandoff,lrss,
-    enterDropField,dropPlan:{},drops:{items:['old-map']},pickupPressed:true,northPressed:true,
+    enterDropField,dropPlan:{},drops:{items:['old-map']},westPressed:true,northPressed:true,
     PLAYER_WORLD_ITEM_KEY:'player',PLAYER_AVATAR_KEY:'avatar',
     nextCombatContext:(c,e)=>({...c,sceneEpoch:e,contextRevision:c.contextRevision+1}),
     crossMapBodyRoot:(root,key,epoch)=>{note('body-root',key,epoch);return root;},
@@ -104,11 +105,11 @@ function run(reference,options={}) {
     options.external?resource('external-resource'):undefined);}catch(e){error={name:e.name,message:e.message};}
   if (!reference && options.fail==='render') {
     assert.deepEqual(sandbox.drops.items,['old-map']);
-    assert.equal(sandbox.pickupPressed,true);
+    assert.equal(sandbox.westPressed,true);
   }
   if (!reference && !error) {
     assert.deepEqual(sandbox.drops,createDropField());
-    assert.equal(sandbox.pickupPressed,false);
+    assert.equal(sandbox.westPressed,false);
     assert.equal(sandbox.northPressed,false);
     assert.equal(sandbox.scene.get('player').children[0].key, 'avatar:new');
     assert.equal(sandbox.scene.root.key, scene.key);
@@ -143,7 +144,7 @@ test('fixed baseline final handoff preserves publication, resources, combat and 
   }
   const out=resolve(root,'.work/lrss-residency');await mkdir(out,{recursive:true});
   await writeFile(resolve(out,'handoff-comparison.json'),JSON.stringify({status:'passed',baselineCommit,
-    scope:'Verbatim original/current host final-commit bodies and complete current product handoff with controlled policy/publication ports; real gameplay is covered separately.',
+    scope:'Original and release-mode host final-commit bodies and current product handoff with controlled policy/publication ports. Real gameplay is covered separately.',
     sourcePath:path,sourceSha256:createHash('sha256').update(original).digest('hex'),
     workflowSha256:createHash('sha256').update(extract(original)).digest('hex'),rows},null,2)+'\n');
 });

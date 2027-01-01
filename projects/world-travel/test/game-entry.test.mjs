@@ -375,6 +375,7 @@ test("the root shims and the raw sources must never be published as PWA executab
         "./presentation/field/camera-state.mjs",
         "./combat/contact/contact-runtime.mjs",
         "./combat/map-combat-phases.mjs",
+        "./combat/player-cleanse.mjs",
         "./map/content-database.mjs",
         "./presentation/combat/damage-number-projection.mjs",
         "./map/field-plan-model.mjs",

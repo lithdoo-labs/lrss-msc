@@ -59,7 +59,7 @@ template.innerHTML = `
   </dialog>`;
 
 export function registerGameSettings({tag, channel, storageKey, knownSettings, validSettings},
-  {launcherLabel = '游戏配置', launcherTitle = launcherLabel + ' · Start / Enter'} = {}) {
+  {launcherLabel = '游戏配置', launcherTitle = launcherLabel + ' · Start / Enter', cleanseHint} = {}) {
   const routing = {broadcast: 'top-frame', channel};
   class SettingsLauncher extends HTMLElement {
     constructor() {
@@ -79,6 +79,9 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
             border:1px solid #acf1ff61;border-radius:6px;background:#102239e8;box-shadow:0 2px 6px #0004;
             font-family:inherit;font-size:13px;font-weight:600;line-height:28px}
           .marksman .bird{color:#97eaff}
+          .cleanse{position:fixed;top:calc(54px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+            white-space:nowrap;pointer-events:none;color:#fff6bd;font-weight:700;text-shadow:0 1px 3px #000,0 0 5px #000}
+          .cleanse:not([hidden])+output:not(:empty){top:74px}
           .buff:before{content:"";position:absolute;inset:0;background:#060a1da8;height:var(--elapsed)}
           .buff span,.stance span{position:absolute;inset:auto 0 0;color:#fff;font:bold 12px/14px Arial;text-align:center;
             text-shadow:1px 1px #000,-1px 1px #000,0 -1px #000;background:linear-gradient(transparent,#0009)}
@@ -97,7 +100,9 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
         <div class="marksman" role="status">
           <span class="bird" hidden>冰凤凰</span>
         </div>
+        ${cleanseHint ? '<div class="cleanse" role="status" hidden></div>' : ''}
         <output role="status"></output>`;
+      if (cleanseHint) this.shadowRoot.querySelector('.cleanse').textContent = cleanseHint;
       this.cancelCharge = () => this.context?.emitCustomEvent('settings.cancelCharge',{},routing);
       const button = this.shadowRoot.querySelector('button');
       button.setAttribute('aria-label', launcherLabel);
@@ -107,6 +112,9 @@ export function registerGameSettings({tag, channel, storageKey, knownSettings, v
         button.blur();
         this.context?.emitCustomEvent('settings.open', {}, routing);
       };
+    }
+    receiveRenderData({cleanse}) {
+      if (cleanseHint) this.shadowRoot.querySelector('.cleanse').hidden = !cleanse;
     }
     receiveRenderContext(context) { this.context = context; this.restore(); }
     connectedCallback() {

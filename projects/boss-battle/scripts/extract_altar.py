@@ -54,7 +54,7 @@ def checked_clip(source, reviewed, tid, action, dest, artwork):
         canvas = row["canvas"]
         identity = (frame["width"], frame["height"], frame["rgba"])
         require(identity == (canvas["w"], canvas["h"], canvas["rgba"]), frame["key"])
-        for name in ("origin", "delay", "lt", "rb", "head", "a0", "a1"):
+        for name in ("origin", "delay", "lt", "rb", "head", "a0", "a1", "z0", "z1"):
             require(json.loads(json.dumps(frame.get(name))) == row.get(name), frame["key"] + "/" + name)
         rects = list(row.get("rect", {}).values())
         require(json.loads(json.dumps(frame.get("rect", []))) == rects, frame["key"] + "/rect")
@@ -65,7 +65,49 @@ def checked_clip(source, reviewed, tid, action, dest, artwork):
     return frames
 
 
-def ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings, core_effects):
+def birth_effects(stack, archives, levels, dest):
+    """Only summon ids explicitly referenced by this encounter's admitted skills."""
+    ids = {str(v["summonEffect"]) for k, v in levels.items() if k.startswith("200/") and "summonEffect" in v}
+    if not ids:
+        return {}
+    root = fixed_source(stack, "Effect", archives)["Summon.img"].parse()
+    result = {}
+    for key in sorted(ids):
+        require(key in ("1", "5"), "unreviewed summon effect " + key)
+        node = root.get(key)
+        delay = node.get("delay")
+        frames = clip(node, key, dest, prefix="Summon/" + key)
+        require((delay.value if delay else None) == {"1": None, "5": 660}[key] and
+                [f.get("delay") for f in frames] == {"1": [None] * 4, "5": [90] * 12}[key],
+                "summon timing " + key)
+        result[key] = {"delay": delay.value if delay else 0, "frames": frames}
+    return result
+
+
+def attack_effects(spec, evidence, tid, name, dest, artwork):
+    # Keep the root, group, and source frame clocks separate. WZ uses both
+    # effect and effect0 for groups, with a flat effect0 on the core's first attack.
+    branch = "effect0" if "effect0" in evidence else "effect"
+    ref = evidence.get(branch)
+    if not ref or (branch == "effect" and ref.get("effectType") != 2):
+        return None
+    node = spec.get(branch)
+    path = name + "/" + branch
+    params = {k: node.get(k).value for k, v in ref.items() if not isinstance(v, dict)}
+    require(all(json.loads(json.dumps(v)) == ref[k] for k, v in params.items()), tid + "/" + path)
+    if "effectType" in params:
+        params["tracks"] = [checked_clip(node, ref, tid, path + "/" + str(n), dest, artwork)
+                            for n in sorted(int(k) for k in ref if k.isdecimal())]
+    else:
+        params["tracks"] = [checked_clip(spec, evidence, tid, path, dest, artwork)]
+    if branch == "effect0" and "effect" in evidence and evidence["effect"]["0"]["canvas"]["w"] == 1:
+        placeholder = checked_clip(spec, evidence, tid, name + "/effect", dest, artwork)
+        require(len(placeholder) == 1 and placeholder[0]["height"] == 1, tid + "/placeholder")
+        params["placeholderMs"] = placeholder[0]["delay"]
+    return params
+
+
+def ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings, core_effects, extras):
     attacks = {}
     # Only stand-alone core effects are independent of a Mob component's
     # template identity. Arm and summon auxiliary artwork stays local.
@@ -85,6 +127,9 @@ def ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings, co
         actions[name] = frames
         spec = source.get(name).get("info")
         evidence = action["info"]
+        extra = attack_effects(spec, evidence, tid, name, dest.with_name("[resource]Effect"), warnings)
+        if extra:
+            extras.setdefault(tid, {})[name] = extra
         attack = {k: spec.get(k).value for k, v in evidence.items() if not isinstance(v, dict)}
         attack["range"] = properties(spec.get("range"))
         require(all(json.loads(json.dumps(v)) == evidence[k] for k, v in attack.items()), tid + "/" + name)
@@ -155,7 +200,8 @@ def extract(parser, out):
                         row["key"], row["sha256"] = warnings.setdefault(identity, (row["key"], row["sha256"]))
                     entry["visuals"][name] = rows
             levels[binding] = entry
-        core_effects = {}
+        births = birth_effects(stack, archives, levels, dest.with_name("[resource]Effect"))
+        core_effects, extras = {}, {}
         for number in [*range(8800003, 8800011), *range(8800000, 8800003), *catalog["summons"]]:
             tid = str(number)
             source = images[tid + ".img"].parse()
@@ -178,12 +224,16 @@ def extract(parser, out):
                         require(tid == "8800007", frame["key"])
                         frame["delay"] = 100  # BB fallback for the 15 missing delays on each arm 5 skill.
                 actions[name] = frames
-            attacks = ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings, core_effects)
+            attacks = ordinary_attacks(source, reviewed, tid, dest, artwork, actions, warnings, core_effects, extras)
             for key in ("maxHP", "maxMP", "bodyAttack", "hpRecovery", "mpRecovery", "pushed", "noFlip"):
                 if key not in reviewed["info"]:
                     continue
                 info[key] = source.get("info").get(key).value
                 require(info[key] == reviewed["info"][key], tid + "/" + key)
+            trigger = source.get("info").get("selfDestruction")
+            if trigger:
+                info["selfDestruction"] = properties(trigger)
+                require(info["selfDestruction"] == reviewed["info"].get("selfDestruction"), tid + "/selfDestruction")
             revive = source.get("info").get("revive")
             successors = [c.value for c in revive.children()] if revive else []
             require(successors == list(reviewed["info"].get("revive", {}).values()), tid + "/revive")
@@ -213,7 +263,7 @@ def extract(parser, out):
                 (folder / (name + ".mp3")).write_bytes(data)
                 audio[name] = dict(sha256=sha)
             templates.append(dict(templateId=tid, actions=actions, info=info, attacks=attacks, audio=audio))
-    return dict(archives=archives, templates=templates, levels=levels)
+    return dict(archives=archives, templates=templates, levels=levels, births=births, extras=extras)
 
 
 if __name__ == "__main__":

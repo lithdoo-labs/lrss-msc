@@ -3,7 +3,7 @@ import { mobPlacement } from "../../combat/mob/mob-placement.mjs";
 import { compareWorldOrder, mobWorldOrderKey, playerWorldOrderKey, staticWorldOrderKey, validateWorldOrderKey } from "../../../../../../src/content/map/world-order.mjs";
 import { record, id, stamp, list, requireMob, freezeDeep, uniqueBy } from "../../combat/mob/mob-contract.mjs";
 import { validateMapSimulationPlan } from "../../map/map-simulation-plan.mjs";
-import { copyMapRuntimeSnapshot, mobPosition } from "../../map/map-runtime-state.mjs";
+import { activeMobs, copyMapRuntimeSnapshot, mobPosition } from "../../map/map-runtime-state.mjs";
 import { validateNpcMapPlan,npcWorldOrderKey } from '../../npc/npc-plan.mjs';
 
 export function reachableMobOrderKeys(inputPlan) {
@@ -76,14 +76,15 @@ export function validateWorldDepthPlan(value, inputMobPlan, { root, mapProjectio
   return freezeDeep(structuredClone(value));
 }
 
-/** Only current ground support affects ground depth; free always uses its spawn anchor. */
+/** Ground follows current support. Free mobs use the admitted aerial or legacy anchor policy. */
 export function mobDynamicOrderKeys(plan, snapshot, depthPlan, bindings) {
   const state = copyMapRuntimeSnapshot(plan, snapshot);
-  return state.mobs.map((mob) => {
+  return activeMobs(state).map((mob) => {
     const p = mobPlacement(plan,mob), support = mob.motion.kind === "ground"
       ? plan.footholdCollisionPlan.segments.find((s) => s.id === mobPosition(plan, mob).supportId) : p.depthAnchor;
     const orderKey = mobWorldOrderKey(p, support);
-    requireMob(mob.summon ? plan.routes.find(r=>r.routeId===p.routeId)?.segments.some(s=>s.supportId===support.id)
+    requireMob(mob.summon ? (p.kind === 'free' && mob.summon.kind === 'successor') ||
+      plan.routes.find(r=>r.routeId===p.routeId)?.segments.some(s=>s.supportId===support.id)
       : depthPlan.reachableOrderKeys[p.placementId]?.some((k) => compareWorldOrder(k, orderKey) === 0), "Mob depth outside declared reachability");
     requireMob(bindings[mob.instanceId], "missing live Mob binding");
     return { key: bindings[mob.instanceId].hostKey, orderKey };

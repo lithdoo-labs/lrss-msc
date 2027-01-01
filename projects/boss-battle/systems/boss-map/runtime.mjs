@@ -20,6 +20,7 @@ import {skillSound, chargeSound, attackSounds, damageSounds, lineHitSounds, inco
 import {enterDropField, stepDrops} from '../../../../src/simulation/drops/field-drops.mjs';
 import {projectDrops} from '../../../../src/presentation/projection/field-drops.mjs';
 import {retainEffects,effectTails} from './boss/effect-tails.mjs';
+import {finishMonsterEffects,projectMonsterEffects} from './boss/monster-effects.mjs';
 import {checkProximity} from './boss/detonation.mjs';
 import {enterIncoming, playerContact, receive, projectIncoming} from './boss/incoming.mjs';
 import {resetIncomingHitContext} from '../../../../src/simulation/contact/incoming-hit-state.mjs';
@@ -28,6 +29,7 @@ import {projectContactFeedbackAttrs} from '../../../../src/presentation/projecti
 import {createFallRecovery, deckDropLimit, skillLimit} from './deck.mjs';
 import {receivers, settle} from './boss/combat.mjs';
 import {createBoss, stepBoss, projectBoss} from './boss/boss-runtime.mjs';
+import {trembleCamera} from './boss/altar-quake.mjs';
 import {stepRush} from './skill/rush-motion.mjs';
 import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
 import {bindBossSkills, initialSkills, dispelPlayer, admitCommand, releaseCharge, stepSkills, advanceBossAreas, finishAssassinate, updateGrenadeHold} from './skill/skill-runtime.mjs';
@@ -470,6 +472,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         ({incoming, movement} = result);
       }
       if (sequence && !completed) retainEffects(before,boss,field.boss,bossNodes);
+      if (boss && !completed) finishMonsterEffects(boss,timing);
       if (skills?.activeCast?.chargeMs !== undefined && (recovery || !chargeSupported(skills.activeCast,movement) ||
           (boss?.ailments && !ailmentPolicy(boss.ailments,boss.time).canCast))) {
         sounds.push(chargeSound(field,skills,true));
@@ -500,7 +503,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (movement.mode !== 'climb' || previous.mode === 'climb' && previous.worldY !== movement.worldY) elapsedMs += fixedStepMs;
     }
     const follow = stepCameraFollow(relocated ? null : current.follow, movement, movement.simulationTimeMs);
-    const camera = cameraForViewport({worldX: follow.x, worldY: follow.y}, viewport, field.root.data.bounds);
+    const camera = trembleCamera(cameraForViewport({worldX: follow.x, worldY: follow.y}, viewport, field.root.data.bounds),boss,timing);
     const root = scene.root;
     const updates = [], add = patch => updates.push(patch);
     add({key: root.key, attrs: {set: {'camera-x': String(camera.cameraX), 'camera-y': String(camera.cameraY)}}});
@@ -513,8 +516,9 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     // Reconcile the data and ranks together, including a retry after rollback.
     const changed = previousKeys.length !== loose.nodes.length ||
       loose.nodes.some(n=>scene.get(n.key)?.data.presentation?.effectKey !== n.data.presentation.effectKey);
-    const tails = field.boss?.event.kind==='sequence' ? effectTails(boss,field.boss,bossNodes) : [];
-    const oldTails = current.boss?.tails ? root.children.filter(n=>n.key.startsWith('tail:'))
+    const tails = boss?.tails || boss?.visuals?.length ? effectTails(boss,field.boss,bossNodes) : [];
+    if (boss?.ornaments?.length) tails.push(...projectMonsterEffects(boss,field.boss,bossNodes));
+    const oldTails = current.boss?.tails || current.boss?.visuals?.length || current.boss?.ornaments?.length ? root.children.filter(n=>n.key.startsWith('tail:'))
       .sort((a,b)=>Number(a.attrs['stack-rank'])-Number(b.attrs['stack-rank'])) : [];
     const tailChange = tails.length!==oldTails.length || tails.some((n,i)=>n.key!==oldTails[i].key);
     const movedLayer = boss?.mobs.some((m,i)=>m.capabilities &&

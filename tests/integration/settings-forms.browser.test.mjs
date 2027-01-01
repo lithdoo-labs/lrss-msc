@@ -7,6 +7,55 @@ import {avatarPage} from '../../projects/shared/game-settings/avatar-page.mjs';
 import {bossPage} from '../../projects/boss-battle/systems/game-settings/boss-page.mjs';
 import {createSettings, settings} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
 import {bossDefaults, bossDetails} from '../../projects/boss-battle/test/settings-fixture.mjs';
+import {mountTravelSettings} from '../../projects/world-travel/systems/game-settings/host.mjs';
+import {createDomainHarness, createPresentationEventsHarness} from '../../projects/world-travel/test/map-frame-harness.mjs';
+
+test('Travel cleanse hint tracks committed changes, stays below controls and passes pointer input through', async t => {
+  const render = createDomainHarness();
+  const signal = new AbortController().signal;
+  const menu = mountTravelSettings({
+    createRenderDomain: render.createRenderDomain, presentationEvents: createPresentationEventsHarness().client,
+  }, {signal}, null, {signal});
+  t.after(() => menu.close());
+  const [domain] = render.domains;
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route('http://localhost/**', route => {
+    const {pathname} = new URL(route.request().url());
+    if (pathname === '/') return route.fulfill({contentType: 'text/html', body: '<!doctype html><body>'});
+    if (!/^\/(projects|src|msc)\/[\w./-]+\.mjs$/.test(pathname)) return route.abort();
+    return route.fulfill({contentType: 'text/javascript', path: fileURLToPath(new URL('../..' + pathname, import.meta.url))});
+  });
+  await page.goto('http://localhost/');
+  await page.evaluate(async ({tag, data}) => {
+    await import('/projects/world-travel/systems/game-settings/game-settings.browser.mjs');
+    const el = document.createElement(tag);
+    el.receiveRenderData(data);
+    document.body.append(el);
+  }, domain.state.roots[0]);
+  const launcher = page.locator('wt-settings-launcher');
+  const hint = launcher.locator('.cleanse');
+  assert.equal(await hint.textContent(), '按 C 键解除异常');
+  assert.ok(await hint.isHidden());
+  menu.cleanse(false);
+  menu.cleanse(true);
+  menu.cleanse(true);
+  assert.equal(domain.updates.length, 1);
+  await launcher.evaluate((el, data) => el.receiveRenderData(data), domain.state.roots[0].data);
+  for (const [width, height] of [[320, 568], [800, 360], [1280, 720]]) {
+    await page.setViewportSize({width, height});
+    const box = await hint.boundingBox();
+    const button = await launcher.locator('button').boundingBox();
+    assert.ok(box && box.y >= button.y + button.height && box.y + box.height <= height);
+    assert.ok(box.width < width && Math.abs(box.x + box.width / 2 - width / 2) < 1);
+    assert.ok(await hint.evaluate(el => getComputedStyle(el).pointerEvents === 'none'));
+  }
+  menu.cleanse(false);
+  assert.equal(domain.updates.length, 2);
+  await launcher.evaluate((el, data) => el.receiveRenderData(data), domain.state.roots[0].data);
+  assert.ok(await hint.isHidden());
+});
 
 // Mount both pages directly to verify the renderer independently of Base.
 test('one MSC dialog tag renders both page titles, notices and page-local saves', async t => {

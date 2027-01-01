@@ -34,7 +34,7 @@ const images = (rows) =>
     (a, b) => a.namespace.localeCompare(b.namespace) || a.key.localeCompare(b.key),
   );
 
-async function deriveAttack(read, rows, tid = '3230103', prairieSource) {
+export async function deriveAttack(read, rows, tid = '3230103', prairieSource) {
   const source = prairieSource ?? JSON.parse(await read('[group]mob.Attack/mob.3230103.jsonl'));
   const { properties: p } = source;
   if (!prairieSource) assert.deepEqual(p, {
