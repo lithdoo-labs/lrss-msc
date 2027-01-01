@@ -1,3 +1,5 @@
+import {instanceSurface} from '../rendering/instance-surface.mjs';
+
 // One contiguous, world-ordered run of opaque single-frame sprites. The
 // top-left host moves with the run; mirrored sprites keep world-space offsets.
 export function packEffectInstances(origins, frame) {
@@ -9,8 +11,7 @@ export function packEffectInstances(origins, frame) {
   const h = frame.height + Math.max(...offsets.map(o => o[1]));
   if (w > 512 || h > 384 || offsets.some(([dx,dy]) => !Number.isSafeInteger(dx) || !Number.isSafeInteger(dy))) return null;
   // Avoid clearing a mostly empty canvas for widely separated sprites.
-  const pixels = Math.ceil(w / 64) * Math.ceil(h / 64) * 4096;
-  if (pixels > 4 * origins.length * frame.width * frame.height) return null;
+  if (!instanceSurface(frame, w, h, origins.length)) return null;
   return {worldX: x, worldY: y, instances: JSON.stringify(offsets)};
 }
 

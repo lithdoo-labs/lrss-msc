@@ -6,8 +6,8 @@ import {focusMs,focusScenario,surfaceSample,surfaceTimeline} from './victoria-fr
 import {createVictoriaProbe} from './victoria-probe.mjs';
 import {walkPortals} from './walk-portals.mjs';
 
-function record(createProbe){
-  const probe=createProbe?.();
+function record(createProbe,diagnostic){
+  const probe=createProbe?.(diagnostic);
   const frames=[],tasks=[],keys=[],snapshots=[],errors=[];
   const start=performance.timeOrigin+performance.now();
   const clock=()=>performance.timeOrigin+performance.now();
@@ -124,6 +124,20 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     await wait(1250);
   }
   async function measure(label,work,focused=false){
+    const diagnostic=focused&&process.env.M11_FRAME_TIMING==='1';
+    // Bracket Chrome's monotonic clock outside the input window. This is a
+    // consistency check, not a guarantee of synchronization with SurfaceFlinger.
+    async function marker(){
+      const clock='performance.timeOrigin+performance.now()';
+      await send('Performance.enable');
+      try{
+        const before=await ev(clock);
+        const {metrics}=await send('Performance.getMetrics');
+        const after=await ev(clock);
+        const timestamp=metrics.find(m=>m.name==='Timestamp')?.value;
+        return Number.isFinite(timestamp)?{before,after,monotonicMs:timestamp*1000}:null;
+      }finally{await send('Performance.disable')}
+    }
     const names=layers();
     assert.equal(names.length,1,'Expected one Chrome child surface');
     const channel=names[0],samples=[];
@@ -133,7 +147,8 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       if(sample.times.length)samples.push(sample);
     };
     await capture();
-    await ev('('+record+')('+(focused?createVictoriaProbe:'')+')');
+    const markers=diagnostic?[await marker()]:null;
+    await ev('('+record+')('+(focused?createVictoriaProbe:'null')+','+diagnostic+')');
     // A synchronous adb subprocess can delay key-up by hundreds of milliseconds
     // on a busy build host. Drain all outstanding samples before reordering.
     const pending=[];
@@ -148,6 +163,11 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     const {offset,presented}=surfaceTimeline(samples,page);
     const result={label,page,channel,samples,offset,presented,raf:stats(page.frames),surface:stats(presented)};
     data.windows.push(result);
+    if(diagnostic){
+      markers.push(await marker());
+      result.markers=markers;
+      result.worker=await c.workerTiming();
+    }
     const trip=data.trips.at(-1);
     if(!page.snapshots.every(s=>s[9]===(trip.arrival??trip.id))){
       data.blocked=await ev(`(()=>{
@@ -180,6 +200,8 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       towns:main(['101000000','101020000','102000000','103000000','104020000','104000000',
         '104020000','104040000','100000000','100010000','101000000']),
       training:main(['104040002','104040001','101010103','101030109','103030200','104040002']),
+      // Original #106 input sequence, without the subsequent navigation circuit.
+      'training-combat':main(['104040002']),
       swamp:main(['107000000','107000100','107000200','107000300','107000400','106010100','107000000']),
       dungeon:underground(['105040305','105040302','105050200','105090000','105090900','105040305']),
       coast:[...main(['110000000','110010000','110020000','110030000','110040000']),
@@ -193,6 +215,16 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       ],
     };
     const focus=focusScenario(scenario);
+    async function approach(){
+      await wait(2200);
+      for (const direction of ['ArrowRight','ArrowLeft']) {
+        await key(direction,true);
+        try { await press('KeyZ',150,900); } finally { await key(direction,false); }
+        await wait(500);
+      }
+      await key('ArrowDown',true);
+      try { await press('KeyZ',140,750); } finally { await key('ArrowDown',false); }
+    }
     const circuit=focus ? [[focus.id,focus.region]] : circuits[scenario];
     assert.ok(circuit, 'Unknown Victoria scenario');
     data.scenario=scenario;
@@ -218,20 +250,14 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       data.trips.at(-1).snap=snap;
       assert.ok(snap.scenes===1 && snap.audio===1 && !snap.menu && snap.track);
       if(focus){
+        if(focus.approach)await approach();
         await measure(scenario,()=>focus.code ? press(focus.code,focusMs,0) : wait(focusMs),true);
         return;
       }
       const measureHere=data.trips.length===1 || ['101020000','104000000','107000200','105050200','105090000','105090900','103000201','120000000'].includes(id);
       if(scenario!=='pilot' && measureHere){
         await measure(scenario+'-'+id,async()=>{
-          await wait(2200);
-          for (const direction of ['ArrowRight','ArrowLeft']) {
-            await key(direction,true);
-            try { await press('KeyZ',150,900); } finally { await key(direction,false); }
-            await wait(500);
-          }
-          await key('ArrowDown',true);
-          try { await press('KeyZ',140,750); } finally { await key('ArrowDown',false); }
+          await approach();
           for(const code of ['KeyQ','KeyE','KeyX'])await press(code,2300,600);
         });
       }

@@ -1,4 +1,5 @@
 import { MAX_REUSABLE_PIXELS, planSurfaces, showSpriteImage } from "../../../rendering/sprite-surfaces.mjs";
+import { instanceSurface } from "../../../rendering/instance-surface.mjs";
 import { collectRenderResources, renderPreparationSuspended } from "../../../rendering/render-preparation.mjs";
 import { acquireSprite } from "./handoff-cache.mjs";
 import { frameZoom } from "./effect-zoom.mjs";
@@ -522,9 +523,7 @@ class SkillSprite extends HTMLElementBase {
       const offsets = selection.instances;
       const w = width + Math.max(...offsets.map(o=>o[0]));
       const h = height + Math.max(...offsets.map(o=>o[1]));
-      // Grow only in 64px buckets. Clear old positions, including padding.
-      box.width = Math.max(Math.ceil(w/64)*64, Math.min(this._canvas.width,512));
-      box.height = Math.max(Math.ceil(h/64)*64, Math.min(this._canvas.height,384));
+      Object.assign(box, instanceSurface(selection.frame, w, h, offsets.length, this._canvas));
       const ctx = prepareSurface(this._canvas,box.width,box.height);
       for (const [dx,dy] of offsets) {
         if (box.mirror) ctx.setTransform(-1,0,0,1,dx+width,dy);

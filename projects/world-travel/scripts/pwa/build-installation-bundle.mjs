@@ -982,6 +982,7 @@ export async function bundleExecutableSource(game, entryPoint, label) {
     format: "esm",
     platform: "browser",
     target: "chrome140",
+    define: { "import.meta.wtFrameTiming": "false" },
     minify: true,
     // The map worker uses explicit IDs for actions, controls and errors.
     // Omit per-function name restoration there to keep the offline worker within budget.

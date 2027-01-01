@@ -93,19 +93,34 @@ async function connect(s){
   // Only auto-attach to dedicated children of this verified test tab.
   // Never enumerate unrelated Worker heaps or change origin-wide state.
   const attached=new Set();
+  async function attach(sessionId){
+    if(attached.has(sessionId))return;
+    await send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,
+      flatten:true,filter:[{type:'worker'}]},sessionId);
+    attached.add(sessionId);
+  }
+  // Attach only after the measured window. No heap walk or forced GC in timing runs.
+  const workerTiming=async()=>{
+    await attach();
+    return until('adventure-map timing probe',async()=>{
+      for(const [sessionId,url] of dedicated){
+        if(url.endsWith('/session-worker.js'))await attach(sessionId);
+        else{
+          const {result,exceptionDetails}=await send('Runtime.evaluate',{
+            expression:"self.name==='loomrealm-adventure-map' && globalThis.__wtFrameTiming?.snapshot()",
+            returnByValue:true},sessionId);
+          if(exceptionDetails)throw Error(exceptionDetails.exception?.description??exceptionDetails.text);
+          if(result.value)return result.value;
+        }
+      }
+    },3500);
+  };
   const workerHeaps=async()=>{
     const heaps=[],errors=[];
-    const attach=async sessionId=>{
-      if(attached.has(sessionId))return;
-      attached.add(sessionId);
-      try{
-        await send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,
-          flatten:true,filter:[{type:'worker'}]},sessionId);
-      }catch(e){errors.push(e.message)}
-    };
-    await attach();
+    const tryAttach=sessionId=>attach(sessionId).catch(e=>errors.push(e.message));
+    await tryAttach();
     for(const [sessionId,url] of dedicated){
-      if(url.endsWith('/session-worker.js'))await attach(sessionId);
+      if(url.endsWith('/session-worker.js'))await tryAttach(sessionId);
       try{
         const {result}=await send('Runtime.evaluate',{expression:'self.name',returnByValue:true},sessionId);
         await send('HeapProfiler.collectGarbage',{},sessionId);
@@ -126,7 +141,7 @@ async function connect(s){
     assert.ok(response.ok,'Failed to close the isolated test page');
     ws.close();
   };
-  return {ev,send,closeTestPage,warnings,workerHeaps,close:()=>ws.close()};
+  return {ev,send,closeTestPage,warnings,workerHeaps,workerTiming,close:()=>ws.close()};
 }
 async function state(){
   const doc=document.documentElement.dataset,v=document.querySelector('ms-viewport-frame')?.diagnostics();

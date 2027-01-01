@@ -195,6 +195,33 @@ test('batched sprites mirror individually, preserve offsets and clear the reused
   assert.deepEqual(rows, [['-2px',[[2,0],[7,2]]], ['-1px',[[4,0],[0,1]]], ['-2px',[[2,0]]]]);
 });
 
+test('Eruption uses the projected canvas budget and preserves the last mirrored pixel', async t => {
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({content: await readFile(new URL('../browser/ms-skill-visual.browser.js', import.meta.url), 'utf8')});
+  const result = await page.evaluate(() => {
+    const effect = document.createElement('ms-effect'), source = document.createElement('canvas');
+    source.width = 20;
+    source.height = 101;
+    source.getContext('2d').fillRect(0,100,1,1);
+    const frame = {width:20,height:101,origin:[0,0],
+      resource:{namespace:'resource.Skill',key:'skill/3211004/special/0/0'}};
+    const draw = (instances,x,y) => {
+      effect._draw({frame,facing:'right',sourceFacing:'left',instances},source);
+      const c = effect._canvas;
+      return [c.width,c.height,c.getContext('2d').getImageData(x,y,1,1).data[3]];
+    };
+    const first = [[168,33],[78,0],[0,0],[237,33],[147,0],[69,0],[306,33],[215,0],[87,0]];
+    // A fresh HTML canvas starts at 300x150. A rebound slot starts at 0x0.
+    const fresh = draw(first,325,133);
+    effect._canvas.width = effect._canvas.height = 0;
+    return [fresh, draw(first,325,133),
+      draw([[90,60],[0,0],[159,60],[68,0],[227,60],[86,0]],246,160)];
+  });
+  assert.deepEqual(result,[[336,150,255],[336,144,255],[256,176,255]]);
+});
+
 test('a drop crop resets on a whole image and falls back to the same pixels on ImageBitmap', async t => {
   const browser = await launchChromium();
   t.after(() => browser.close());

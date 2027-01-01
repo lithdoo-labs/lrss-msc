@@ -15,12 +15,14 @@ import {chargeSupported,isScrewHold,mobileCast} from '../../../../../src/simulat
 import {applyMovementToFieldState} from './movement-field-projection.mjs';
 import {projectAvatarLocomotionAttrs} from './avatar-locomotion.mjs';
 import {avatarCombatQueries} from './avatar-combat-queries.mjs';
+import {frameTiming} from '../diagnostics/frame-timing.mjs';
 
 export function prepareActorTicks({holdingBow=false,handler,combat,count,body,field,segments,mapPlan,runtime:currentMap,movement,jump,intent,stepMovement,writes,
   forkBody=structuredClone,contactView=value=>value,ready,ordinaryPrepared,travelPending,avatar,skillPlan,visuals,afterTick}) {
   let stunned=false;
   const use=(state,work)=>handler.withAvatarWrites(writes(state),work);
   const ticket=combat.prepareTicks(count,prior=>{
+    if (import.meta.wtFrameTiming) frameTiming.startStep();
     const previousBodyKey=body.activeBody.key;body=forkBody(body);
     const expired=body.activeBody.kind==='morph'&&body.morphRemainingMs!==null&&body.morphRemainingMs<=20;
     return use(body,write=>{
@@ -119,7 +121,9 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
     if(result.dispelMorph){body=forkBody(body);use(body,write=>write.write('dispel',field));}
     if(!body.activeCast&&before!==projectAvatarLocomotionAttrs(field).action)body={...body,locomotionElapsedMs:0};
     if (result.outcome?.resisted) body=forkBody(body);
-    return afterTick?.(result,{body,field,movement,stunned,runtime});
+    const proceed = afterTick?.(result,{body,field,movement,stunned,runtime});
+    if (import.meta.wtFrameTiming) frameTiming.endStep(combatBusiness(result)?.outgoing?.outcomes);
+    return proceed;
   });
   return {ticket,body,field,movement,jump};
 }

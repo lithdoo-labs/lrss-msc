@@ -975,6 +975,24 @@ function showSpriteImage(canvas, bitmap, mirror, left, top, crop) {
   return true;
 }
 
+// Both projection admission and painting must charge the padded canvas.
+// A 326x134 Eruption wave rounds to 384x192 at 64px, over the budget for
+// nine 20x101 arrows. These arrows move together, so finer buckets stay stable.
+function instanceSurface(frame, width, height, count, previous) {
+  const arrow = frame.resource?.namespace === 'resource.Skill' &&
+    frame.resource.key === 'skill/3211004/special/0/0';
+  const unit = arrow ? 16 : 64;
+  const w = Math.ceil(width / unit) * unit;
+  const h = Math.ceil(height / unit) * unit;
+  const budget = 4 * count * frame.width * frame.height;
+  if (!previous) return w * h <= budget ? {width:w, height:h} : null;
+  const retainedWidth = Math.max(w, Math.min(previous.width, 512));
+  const retainedHeight = Math.max(h, Math.min(previous.height, 384));
+  // Do not keep a larger wave's capacity when it would exceed this wave's cap.
+  if (arrow && retainedWidth * retainedHeight > budget) return {width:w, height:h};
+  return {width:retainedWidth, height:retainedHeight};
+}
+
 /** A body can be decoded asynchronously; its fade starts after its first paint. */
 const BODY_READY_CHANNEL = "adventure.body";
 const BODY_READY_EVENT = "body.ready";
@@ -3830,9 +3848,7 @@ class SkillSprite extends HTMLElementBase {
       const offsets = selection.instances;
       const w = width + Math.max(...offsets.map(o=>o[0]));
       const h = height + Math.max(...offsets.map(o=>o[1]));
-      // Grow only in 64px buckets. Clear old positions, including padding.
-      box.width = Math.max(Math.ceil(w/64)*64, Math.min(this._canvas.width,512));
-      box.height = Math.max(Math.ceil(h/64)*64, Math.min(this._canvas.height,384));
+      Object.assign(box, instanceSurface(selection.frame, w, h, offsets.length, this._canvas));
       const ctx = prepareSurface(this._canvas,box.width,box.height);
       for (const [dx,dy] of offsets) {
         if (box.mirror) ctx.setTransform(-1,0,0,1,dx+width,dy);

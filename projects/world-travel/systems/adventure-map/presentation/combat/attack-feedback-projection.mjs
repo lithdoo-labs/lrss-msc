@@ -1,5 +1,5 @@
 import {summonFrame,summonOrderKey} from '../../../../../../src/presentation/projection/player-summon.mjs';
-import {isCrossbowAttack,PHOENIX,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
+import {ERUPTION,isCrossbowAttack,PHOENIX,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {areaEffects} from '../../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
@@ -186,6 +186,7 @@ export function projectPlayerProjectiles(tracks, owner, sceneEpoch) {
       while (end < entries.length && end-i < 16) {
         const other = entries[end].track;
         if (other.clip !== clip || other.facing !== facing || other.orderSerial !== track.orderSerial ||
+          other.flightAgeMs !== track.flightAgeMs ||
           other.timing['elapsed-ms'] !== timing['elapsed-ms'] || !packable(other)) break;
         end++;
       }
@@ -223,6 +224,9 @@ export function projectileTrack(shot, content, epoch) {
   const key = 'player:adventure:ball:e'+epoch+':'+orderSerial+(emission===undefined ? '' : ':'+emission);
   if (shot.id===PIERCE && !shot.phase) origin.elapsedMs = Math.min(shot.elapsedMs,durationMs-1);
   return {key, clip, origin, facing:shot.facing,
+    // The one-frame animation clock wraps. Only arrows of the same age
+    // translate as a group when successive Eruption waves overlap.
+    ...(shot.id===ERUPTION && {flightAgeMs:shot.elapsedMs}),
     timing:presentationTimingAttrs(clip,origin.elapsedMs), effectClass:'projectile', orderSerial:shot.serial,
     eventSequence:shot.emission === undefined ? 0 : shot.emission+1, componentIndex:shot.index ?? 0, relation:'after'};
 }

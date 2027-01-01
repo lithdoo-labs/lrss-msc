@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-import {percentile,stats} from './metrics.mjs';
+import {percentile,stats,summarizeWorker} from './metrics.mjs';
 
 const regions=new Map([['101000000','010'],['104040002','010'],['105040305','012'],['105090900','012']]);
 const codes={idle:null,right:'ArrowRight',left:'ArrowLeft',Q:'KeyQ',E:'KeyE',X:'KeyX'};
 export const focusMs=5000;
 export function focusScenario(name){
+  if(name==='training-Q')return {id:'104040002',region:'010',phase:'Q',code:'KeyQ',approach:true};
   if(!name.startsWith('focus-'))return null;
   const [,id,phase,...extra]=name.split('-');
   assert.ok(!extra.length && regions.has(id) && Object.hasOwn(codes,phase),'Unknown focus map or input');
@@ -61,12 +62,43 @@ function inputPhases({keys,start,end},focus){
   });
 }
 
-function changed(rows,start,end,column){
-  const left=rows.findLastIndex(s=>s[0]<=start),right=rows.findIndex(s=>s[0]>=end);
-  if(left<0 || right<0)return null;
-  const samples=rows.slice(left,right+1);
-  if(samples.some(s=>s[column]==null || s[column+1]==null))return null;
-  return samples.some(s=>s[column]!==samples[0][column] || s[column+1]!==samples[0][column+1]);
+// Compute ΔP = ΔR + ΔW in the native layer clock. Round each term only once.
+function waits(ready,previous,current){
+  const a=ready.get(previous),b=ready.get(current);
+  const round=ms=>+ms.toFixed(2);
+  return {
+    readyToPresentMs:b==null?null:round(current-b),
+    previousWaitMs:a==null?null:round(previous-a),
+    readyIntervalMs:a==null||b==null?null:round(b-a),
+    waitChangeMs:a==null||b==null?null:round((current-b)-(previous-a)),
+  };
+}
+
+// Preserve the original bracketed result. Changes crossing either edge
+// cannot establish motion strictly inside the gap.
+function movement(rows,start,end,column){
+  const before=rows.findLast(s=>s[0]<=start),after=rows.find(s=>s[0]>=end);
+  const inner=rows.filter(s=>start<s[0] && s[0]<end);
+  function changed(samples){
+    if(samples.length<2 || samples.some(s=>s?.[column]==null || s[column+1]==null))return null;
+    return samples.some(s=>s[column]!==samples[0][column] || s[column+1]!==samples[0][column+1]);
+  }
+  const edges=[changed([before,inner[0]]),changed([inner.at(-1),after])];
+  return {any:changed([before,...inner,after]),inside:changed(inner),
+    boundary:edges.includes(true)?true:edges.includes(null)?null:false};
+}
+
+function effectSummary(frames){
+  if(!frames.length)return null;
+  const known=key=>frames.every(f=>Number.isFinite(f[key]));
+  const peak=key=>known(key)?Math.max(...frames.map(f=>f[key])):null;
+  const result={samples:frames.length,peakSlots:peak('slots'),peakVisible:peak('visible'),
+    peakReady:peak('ready'),peakOffscreen:peak('offscreen'),peakArrows:peak('arrows'),
+    peakArrowHosts:peak('arrowHosts'),peakArrowBatches:peak('arrowBatches')};
+  for(const key of ['draws','arrowDraws','resizes','created','rebound','clears','bindMs','canvasPixels','imageDraws','decodes','skillDecodes']){
+    result[key]=known(key)?frames.reduce((n,f)=>n+f[key],0):null;
+  }
+  return result;
 }
 
 // Holding a direction against a wall is not evidence of continuous movement.
@@ -79,6 +111,29 @@ function motion(rows,column){
     else counts.unchanged++;
   }
   return counts;
+}
+
+// Only aggregate fully contained batches. A truncated ring must not certify
+// a fast run by silently dropping the beginning of the input window.
+function workerSummary({worker,page}){
+  const {origin,log,projection}=worker;
+  const {start,end}=page;
+  const summary=summarizeWorker(worker,start,end);
+  const batches=log.filter(b=>origin+b.t>=start && origin+b.t+b.duration<=end);
+  const covered=origin+log[0]?.t<=start &&
+    origin+log.at(-1)?.t+log.at(-1)?.duration>=end-20;
+  const revisions=projection.filter(r=>r[1]>batches[0]?.revBefore && r[1]<=batches.at(-1)?.revAfter);
+  const stages={};
+  for(const key of ['prepareMs','stageMs','publishMs','commitMs']){
+    const costs=batches.map(b=>b[key]);
+    stages[key]=costs.length?{p99:percentile(costs,.99),max:Math.max(...costs)}:null;
+  }
+  const failed=batches.filter(b=>!b.success).length;
+  return {...summary,valid:summary.valid && covered && !failed,covered,failed,stages,
+    zeroPatches:revisions.length===batches.at(-1)?.revAfter-batches[0]?.revBefore
+      ?revisions.filter(row=>row[2]===0).length:null,
+    damage:batches.filter(b=>b.hits).map(b=>({startMs:Math.round(origin+b.t-start),
+      duration:b.duration,hits:b.hits,shots:b.shots,shotNodes:b.shotNodes,revision:b.revAfter}))};
 }
 
 function analyzeWindow(w,id,focus){
@@ -96,9 +151,14 @@ function analyzeWindow(w,id,focus){
   if(focus)assert.ok(Array.isArray(probe?.hits) && probe.positions?.length===page.frames.length &&
     probe.positions.every((s,i)=>s[0]===page.frames[i]),'Missing per-frame probe');
   const positions=probe?.positions??page.snapshots;
+  const timing=probe?.timing?.frames;
   const ready=new Map();
   for(const sample of samples)sample.ready?.forEach((t,i)=>{
-    if(Number.isFinite(t) && t>0 && t<=sample.times[i])ready.set(sample.times[i],t);
+    const actual=sample.times[i];
+    if(!Number.isFinite(t) || t<=0 || t>actual)return;
+    // Overlapping ring reads can fill a pending fence. Conflicting signals
+    // for the same presentation remain unknown even after another read.
+    ready.set(actual,ready.has(actual) && ready.get(actual)!==t?null:t);
   });
   const events=[];
   function stream(name,times,shift){
@@ -118,10 +178,12 @@ function analyzeWindow(w,id,focus){
       if(ms>100)row.over100++;
       row.max=Math.max(row.max,ms);
       if(ms<=(name==='raf'?40:100))continue;
-      const signal=name==='surface'?ready.get(times[i]):undefined;
+      const player=movement(positions,start,end,1),camera=probe?movement(positions,start,end,3):null;
       events.push({stream:name,phase,startMs:Math.round(start-page.start),ms,
-        ...(name==='surface' && {readyToPresentMs:signal==null?null:+(times[i]-signal).toFixed(2)}),
-        moved:changed(positions,start,end,1),cameraMoved:probe?changed(positions,start,end,3):null,
+        ...(name==='surface' && waits(ready,times[i-1],times[i])),
+        moved:player.any,movedInside:player.inside,movedAtBoundary:player.boundary,
+        cameraMoved:camera?.any??null,cameraMovedInside:camera?.inside??null,cameraMovedAtBoundary:camera?.boundary??null,
+        ...(timing && {effects:effectSummary(timing.filter(f=>start<f.raf && f.raf<=end))}),
         // The first sample establishes the pose, not a change. These counts
         // describe the page and do not imply a pixel reached the display.
         poseChanges:probe?.poses?.length?probe.poses.filter(([t],i)=>i>0 && start<t && t<=end).length:null,
@@ -132,6 +194,8 @@ function analyzeWindow(w,id,focus){
   }
   const raf=stream('raf',page.frames,0),surface=stream('surface',presented,offset);
   return {elapsedMs,raf,surface,events,hits:probe?.hits.length??null,
+    ...(w.worker?.projection && {worker:workerSummary(w)}),
+    ...(timing && {effects:effectSummary(timing)}),
     poseChanges:probe?.poses?.length ? probe.poses.length-1 : null,
     motion:probe?{player:motion(positions,1),camera:motion(positions,3)}:null};
 }

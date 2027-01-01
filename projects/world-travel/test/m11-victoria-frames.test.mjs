@@ -41,6 +41,8 @@ function setSurface(w,times){
 
 test('Victoria focus is opt-in and limits each visit to one map and input',()=>{
   assert.equal(focusScenario('towns'),null);
+  assert.equal(focusScenario('training-combat'),null);
+  assert.deepEqual(focusScenario('training-Q'),{id,region:'010',phase:'Q',code:'KeyQ',approach:true});
   assert.deepEqual(focusScenario('focus-101000000-right'),{id:'101000000',phase:'right',region:'010',code:'ArrowRight'});
   assert.equal(focusScenario('focus-105090900-idle').code,null);
   assert.equal(focusScenario('focus-105040305-left').region,'012');
@@ -91,6 +93,7 @@ test('Interrupted trials preserve complete windows, separate transitions and nev
   const {events,hits}=map.windows[0];
   assert.equal(hits,null);
   assert.equal(events[0].poseChanges,null);
+  assert.equal('effects' in events[0],false);
   assert.equal(events.find(e=>e.stream==='surface').readyToPresentMs,null);
   assert.equal(events.find(e=>e.stream==='raf').phase,'after-Q');
   assert.deepEqual(events.filter(e=>e.stream==='surface').map(e=>e.phase),
@@ -113,11 +116,79 @@ test('Focused sparse presentations correlate per-frame motion, tasks and newly p
   assert.equal(surface.over100,2);
   assert.equal(poseChanges,1);
   assert.deepEqual(events[0],{stream:'surface',phase:'Q',startMs:20,ms:180,
-    moved:true,cameraMoved:null,readyToPresentMs:18.67,poseChanges:1,hits:1,longTasks:1});
+    moved:true,movedInside:true,movedAtBoundary:false,
+    cameraMoved:null,cameraMovedInside:null,cameraMovedAtBoundary:false,
+    readyToPresentMs:18.67,previousWaitMs:5,readyIntervalMs:166.33,waitChangeMs:13.67,
+    poseChanges:1,hits:1,longTasks:1});
   assert.equal(events[1].poseChanges,0);
   assert.equal(events[1].readyToPresentMs,null);
+  assert.equal(events[1].readyIntervalMs,null);
+  assert.equal(events[1].waitChangeMs,null);
   assert.equal(motion.player.changed,2);
   assert.equal(motion.camera.unknown,2);
+});
+
+test('Surface readiness uses adjacent native times and preserves conflicting ring reads as unknown',()=>{
+  const trial=fixture('Q'),w=trial.windows[0];
+  setSurface(w,[0,40,200,400,5000]);
+  const sample=w.samples[0];
+  sample.ready=[null,10,180,350,4987];
+  w.samples.push({...sample,ready:[null,null,180,348,4987]},structuredClone(sample));
+  const [a,b,c]=analyzeVictoria(trial).maps[id].windows[0].events;
+  assert.equal(a.readyIntervalMs,170);
+  assert.equal(a.previousWaitMs,30);
+  assert.equal(a.readyToPresentMs,20);
+  assert.equal(a.waitChangeMs,-10);
+  assert.equal(b.previousWaitMs,20);
+  assert.equal(b.readyToPresentMs,null);
+  assert.equal(c.previousWaitMs,null);
+  assert.equal(c.readyToPresentMs,13);
+  for(const event of [b,c]){
+    assert.equal(event.readyIntervalMs,null);
+    assert.equal(event.waitChangeMs,null);
+  }
+});
+
+test('Focused timing separates boundary motion and counts logical arrows and actual draws in (start,end]',()=>{
+  const trial=fixture('Q'),w=trial.windows[0];
+  setSurface(w,[0,20,200,5000]);
+  w.page.probe.positions[1][1]=9;
+  w.page.probe.timing={frames:w.page.frames.map((raf,i)=>({
+    raf,slots:25,visible:8,arrows:i===1?12:9,arrowHosts:3,arrowBatches:2,
+    draws:i===1?10:i===10?4:0,arrowDraws:i===10?3:0,canvasPixels:i===10?6060:0,
+  }))};
+  const {events:[gap],effects}=analyzeVictoria(trial).maps[id].windows[0];
+  assert.equal(gap.moved,true);
+  assert.equal(gap.movedInside,false);
+  assert.equal(gap.movedAtBoundary,true);
+  assert.equal(effects.peakArrows,12);
+  assert.equal(effects.draws,14);
+  assert.equal(gap.effects.samples,9);
+  assert.equal(gap.effects.peakSlots,25);
+  assert.equal(gap.effects.peakVisible,8);
+  assert.equal(gap.effects.peakArrows,9);
+  assert.equal(gap.effects.peakArrowHosts,3);
+  assert.equal(gap.effects.draws,4);
+  assert.equal(gap.effects.arrowDraws,3);
+  assert.equal(gap.effects.canvasPixels,6060);
+  assert.equal(gap.effects.decodes,null);
+});
+
+test('Focused Worker timing separates empty commits and rejects incomplete coverage',()=>{
+  const trial=fixture('Q'),w=trial.windows[0];
+  const log=w.page.frames.map((time,i)=>({t:time-epoch,requested:1,executed:1,
+    duration:6,ticks:[[i,time-epoch,2]],discarded:0,before:i,after:i+1,
+    revBefore:i,revAfter:i+1,success:true,prepareMs:3,stageMs:2,publishMs:1,commitMs:0}));
+  const projection=log.map((_,i)=>[Number(id),i+1,i===4?0:3]);
+  w.worker={origin:epoch,log,projection};
+  const read=()=>analyzeVictoria(trial).maps[id].windows[0].worker;
+  const worker=read();
+  assert.equal(worker.valid,true);
+  assert.equal(worker.zeroPatches,1);
+  assert.equal(worker.stages.stageMs.p99,2);
+  log.shift();
+  assert.equal(read().valid,false);
+  assert.equal(read().covered,false);
 });
 
 test('Unreliable Victoria evidence never contributes a passing or zero-gap window',()=>{

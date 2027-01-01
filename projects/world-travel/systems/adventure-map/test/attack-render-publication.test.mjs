@@ -15,6 +15,32 @@ import { beginPlayerAttack } from "../combat/player/player-attack-state.mjs";
 import { mobPosition, captureSnapshot } from "../map/map-runtime-state.mjs";
 import { buildCanonicalAdventureMapSimulationPlanContent } from "../../../scripts/pwa/read-adventure-map-simulation-plan.mjs";
 import { buildCanonicalAdventureFieldPlanContent } from "../../../scripts/pwa/read-adventure-field-plan.mjs";
+import { packEffectInstances } from "../../../../../src/presentation/projection/effect-batch.mjs";
+
+test('Eruption fits the training field opening wave and separates ages with identical display clocks', () => {
+  const owner = playerWorldOrderKey({layer:0,zM:0,controllerFlag:0});
+  const frame = {width:20,height:101,durationMs:1,
+    resource:{namespace:'resource.Skill',key:'skill/3211004/special/0/0'}};
+  const clip = {frames:[frame],playback:{mode:'loop'}};
+  const content = {skills:{[ERUPTION]:{effects:{ball:{clip,durationMs:1}}}}};
+  // Slot order and world positions observed on the device at first damage.
+  const positions = [[1061,-67],[971,-100],[893,-100],[1130,-67],[1040,-100],
+    [962,-100],[1199,-67],[1108,-100],[980,-100]];
+  const wave = (age,round) => positions.map(([worldX,worldY],i)=>projectileTrack({
+    id:ERUPTION,serial:1,phase:'ball',index:i%3*6+Math.floor(i/3)+round*3,
+    emission:Math.floor(i/3)+round*3,elapsedMs:age,facing:'right',worldX,worldY,
+  },content,2));
+  const first = wave(100,0), next = wave(10,1);
+  assert.equal(first[0].timing['elapsed-ms'],next[0].timing['elapsed-ms']);
+  const {nodes} = projectPlayerProjectiles([...next,...first],owner,2);
+  assert.deepEqual(nodes.map(n=>n.key),[first[0].key,next[0].key]);
+  for (const {attrs:a} of nodes) assert.deepEqual(JSON.parse(a.instances).map(([x,y])=>
+    [x+Number(a['world-x']),y+Number(a['world-y'])]),positions);
+  const origins = first.map(t=>t.origin);
+  assert.equal(packEffectInstances(origins,{...frame,resource:{...frame.resource,key:'other'}}),null);
+  assert.equal(packEffectInstances([{worldX:0,worldY:0},{worldX:492,worldY:283}],frame),null);
+  assert.equal(packEffectInstances([...origins,...origins],frame),null);
+});
 
 test('six-lock spray packs only adjacent, opaque sprites and retains every world coordinate in draw order', () => {
   const owner = playerWorldOrderKey({layer:0,zM:0,controllerFlag:0});

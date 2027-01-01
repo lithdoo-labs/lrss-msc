@@ -17,6 +17,7 @@ import {mobViewBounds} from '../../../../src/presentation/projection/mob-visibil
 import {bindAvatarCatalog, createAvatarCatalog, avatarReference} from '../../../../src/presentation/projection/avatar-catalog.mjs';
 import {createFieldView} from '../../../../src/presentation/projection/field-view.mjs';
 import {createSceneProjection, publishSceneChanges} from '../../../../src/presentation/projection/scene-projection.mjs';
+import {frameTiming} from './diagnostics/frame-timing.mjs';
 import {loadFormPlan, loadTravelLoadouts} from './presentation/combat/form-plan.mjs';
 import {withFormAttacks} from './combat/player/player-attack-content-plan.mjs';
 import {repeatAttack} from '../../../../src/simulation/skills/skill-timing.mjs';
@@ -398,7 +399,7 @@ export default defineSubsystem(scope => {
       contactRuntime = createContactRuntime({sceneEpoch});
       contactVisuals = prepareContactVisuals(avatarTemplate,skillPlan);
       if (skillPlan?.forms) renderRoot = bindAvatarCatalog(renderRoot, PLAYER_WORLD_ITEM_KEY, avatarTemplate);
-      scene = createSceneProjection(renderRoot);
+      scene = createSceneProjection(renderRoot, import.meta.wtFrameTiming ? {probe:frameTiming.scene(sceneEpoch)} : undefined);
       let viewUpdates = createFieldView(scene);
       numberProjection = createDamageNumberProjection(skillPlan.damageGlyphs);
       if (initialMapCandidate) {
@@ -558,6 +559,7 @@ export default defineSubsystem(scope => {
         // consumers. Transform readiness stays on its dedicated element.
         if (playerOrder && playerTracks.some(track => track.effectClass === 'projectile')) {
           const shots = projectPlayerProjectiles(playerTracks.filter(track => track.effectClass === 'projectile'), playerOrder, sceneEpoch);
+          if (import.meta.wtFrameTiming) frameTiming.projectiles(shots.nodes.length);
           nodes.push(...shots.nodes);
           order.push(...shots.dynamics);
           playerTracks = playerTracks.filter(track => track.effectClass !== 'projectile');
@@ -579,6 +581,7 @@ export default defineSubsystem(scope => {
         const dynamics = loose ? [...feedback.dynamics,...loose.dynamics] : feedback.dynamics;
         const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...skillEffects.map(entry => entry.effect)],dynamics,attackRuntime,mobViewBounds(camera, logicalViewport));
         let children, capacity;
+        if (import.meta.wtFrameTiming) frameTiming.layout(renderCandidate && renderCandidate.ranks === committedRanks);
         if (renderCandidate && renderCandidate.ranks === committedRanks) {
           // Same membership and depth. Update only live body/effect slots.
           children = activeRenderChildren.slice();
@@ -705,6 +708,7 @@ export default defineSubsystem(scope => {
         let portalDecision=null;
         const gate=automaticPortalGate.fork();
         let clock=transportMs;
+        if (import.meta.wtFrameTiming) frameTiming.startPrepare();
         let {ticket,field:nextField,movement:nextMovement,body:nextPresentation,jump}=prepareActorTicks({
           holdingBow:heldButtons.includes('east'),
           handler:lrss,combat:lrss.combat,count,segments:footholdCollisionPlan.segments,mapPlan:activePlan,runtime:lrss.maps.active.runtime,
@@ -738,12 +742,14 @@ export default defineSubsystem(scope => {
             return !portalDecision;
           },
         });
+        if (import.meta.wtFrameTiming) frameTiming.prepared();
         const view=logicalViewport ? applyCameraToFieldState(nextField,logicalViewport,activePlan)
           : {fieldState:nextField,camera:{cameraX:Number(cameraX),cameraY:Number(cameraY)}};
         nextField=view.fieldState;
         const relayout=logicalViewport && (logicalViewport.width!==projectedViewportWidth || logicalViewport.height!==projectedViewportHeight);
         const staged=stagePresentation(nextField,ticket.state,view.camera,ticket.attack.feedback,ticket.runtime,ticket.ordinary,
           {clock,playerPresentation:nextPresentation,prepareMobRender:ticket.prepareRender,relayout,slow:ticket.slow,stun:ticket.stun,seal:ticket.seal,playerEffects:ticket.playerEffects,dropField:nextDrops});
+        if (import.meta.wtFrameTiming) frameTiming.staged(ticket.attack.feedback);
         let rejected=false;
         try {
           ticket.publish(()=>{
@@ -761,9 +767,11 @@ export default defineSubsystem(scope => {
           }
           return;
         }
+        if (import.meta.wtFrameTiming) frameTiming.published();
         retryingCombatPublication=false;
         transportMs=clock;
         staged.commit();
+        if (import.meta.wtFrameTiming) frameTiming.committed();
         drops = nextDrops;
         pickupPressed = pickup;
         if (presentation.enchant !== nextPresentation.enchant || presentation.energy !== nextPresentation.energy ||
@@ -900,7 +908,10 @@ export default defineSubsystem(scope => {
             // Diagnostics are best-effort and never become simulation fate.
           }
         }
-        if (plan.ticksToRun > 0) runSimulationTicks(plan.ticksToRun);
+        if (plan.ticksToRun > 0) {
+          if (import.meta.wtFrameTiming && lrss.combat) frameTiming.drain(plan, runSimulationTicks);
+          else runSimulationTicks(plan.ticksToRun);
+        }
       };
 
       const viewportSize = () => logicalViewport;
@@ -975,7 +986,7 @@ export default defineSubsystem(scope => {
             sceneEpoch = next.sceneEpoch;
             sceneRootKey = next.sceneRootKey;
             committedRanks = slots = undefined;
-            scene = createSceneProjection(next.renderRoot);
+            scene = createSceneProjection(next.renderRoot, import.meta.wtFrameTiming ? {probe:frameTiming.scene(sceneEpoch)} : undefined);
             prepareFeedback = createFeedbackSlots(sceneEpoch);
             viewUpdates = createFieldView(scene);
             if (committedViewport && typeof committedViewport === "object") {
