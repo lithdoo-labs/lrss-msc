@@ -859,7 +859,11 @@ test('original hub physics and four level 30 skills on five maps with configurab
   assert.ok(altar.every(e => altarIds.includes(e.key.split('/')[1]) &&
     ['stand', 'hit1', 'die1', 'attack1', 'attack2', 'attack3'].includes(e.key.split('/')[2])));
   assert.ok(payload.content.some(e => e.namespace === 'resource.Skill'));
-  assert.deepEqual(payload.presentation.scripts.map(r => r.key.split('/')[0]), ['controls', 'ms-viewport', 'ms-avatar', 'ms-mob', 'ms-npc', 'ms-skill-visual', 'ms-field', 'ms-audio', 'boss-hud', 'core-preload', 'game-settings']);
+  const scripts = payload.presentation.scripts.map(r => r.key);
+  assert.deepEqual(scripts.slice(0, 2), ['controls/device-input.browser.js', 'controls/controls-settings.browser.js']);
+  assert.deepEqual(scripts.slice(2).map(key => key.split('/')[0]), [
+    'ms-viewport', 'ms-avatar', 'ms-mob', 'ms-npc', 'ms-skill-visual', 'ms-field', 'ms-audio', 'boss-hud', 'core-preload', 'game-settings',
+  ]);
   const report = JSON.parse(await readFile(resolve(projectRoot, 'dist/build-report.json')));
   const clockIds = ['8500000','8500001','8500002',...Array(4).fill('8500003'),...Array(4).fill('8500004')];
   const caveIds=['8510000','8520000',...Array(10).fill('8510100')];

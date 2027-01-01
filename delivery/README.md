@@ -9,7 +9,7 @@
 
 ## 源构建与准入
 
-Loom Realm beta.10 的两款产品使用独立的 V3 作用域。构建输入仍采用格式版本 1 的 JSON。暂存检查可以读取未封版产物，Pages 仅接受封版的 V3 启动描述。`installation-index.json` 是根目录，内容、可执行模块、呈现配置和 Pack 列表分页保存在 `indexes/<sha256>.json`。离线外壳清单另由 `offlineRelease.shell` 引用同一目录下的分页文件。发布前逐页校验文件名、长度和摘要，并核验 `packs/<sha256>.bin` 及其引用范围和摘要。构建输入、旧分片、未引用的分页和签名材料不得进入站点。
+LoomRealm beta.11 的两款产品使用独立的 V3 作用域。构建输入仍采用格式版本 1 的 JSON。暂存检查可以读取未封版产物，Pages 仅接受封版的 V3 启动描述。`installation-index.json` 是根目录，内容、可执行模块、呈现配置和 Pack 列表分页保存在 `indexes/<sha256>.json`。离线外壳清单另由 `offlineRelease.shell` 引用同一目录下的分页文件。发布前逐页校验文件名、长度和摘要，并核验 `packs/<sha256>.bin` 及其引用范围和摘要。构建输入、旧分片、未引用的分页和签名材料不得进入站点。
 
 World Travel 的逻辑安装量和物理 Pack 总量各限 768 MiB，Boss Battle 各限 512 MiB。两个产品分别限制单对象 64 MiB、可执行模块 1,024 个，内容条目超过 32,768 条仅告警。整站独立计量，含两款 APK、分页、迁移页、`release.json` 和部署标记，必须小于 1,000,000,000 字节。
 

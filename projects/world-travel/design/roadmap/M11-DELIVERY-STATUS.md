@@ -2,9 +2,9 @@
 
 按[主计划](M11-DESIGN-AND-DELIVERY.md)和[性能计划](M11-PERFORMANCE-PLAN.md)分批核算。以下为本地候选，未发布。M11.0 的 271 图候选、三份独立实验补丁和旧版验收记录保留。只将同一版本完成的实测计入对应批次。地图内容预检、安装包复验和真机验收分别列出。
 
-## beta.10 交付变化
+## LoomRealm 与 V3 交付
 
-当前构建使用 [LoomRealm beta.10 与 V3 安装协议](../../../../docs/architecture/loomrealm-beta10.md)。默认 271 图与完整候选 505 图的范围保持不变。沿用地图审计、资源去重和怪物分组。World Travel 的逻辑字节与 Pack 总量分别受 768 MiB 限制，内容超过 32,768 项时告警。安装与更新记录按协议版本区分，V2 的 P09 实测只用于历史对照。
+当前构建使用 [LoomRealm beta.11](../../../../docs/acceptance/evidence/world-travel-100.md)，沿用 [beta.10 的 V3 安装协议](../../../../docs/architecture/loomrealm-beta10.md)。默认 271 图与完整候选 505 图的范围保持不变。沿用地图审计、资源去重和怪物分组。World Travel 的逻辑字节与 Pack 总量分别受 768 MiB 限制，内容超过 32,768 项时告警。安装与更新记录按协议版本区分，V2 的 P09 实测只用于历史对照。
 
 ### GT78-VN 定向复测（#105、#106、#108）
 
