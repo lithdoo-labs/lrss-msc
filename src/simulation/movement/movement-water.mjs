@@ -34,9 +34,8 @@ import {
   settleGroundTravel,
   sweepAirMotion,
 } from "./movement-dynamics.mjs";
+import { resolveSimulationTiming } from "../timing/simulation-timing.mjs";
 import {
-  BUSINESS_TICK_MS,
-  BUSINESS_TICK_S,
   findDropTarget,
   heldFootholdSupport,
   spacePlatformOf,
@@ -174,19 +173,20 @@ export function createWaterMovementState({
  * @param {object} intent
  * @param {object} movementConfig validated FSDB physics constants
  * @param {{ jumpPressed?: boolean }} [edges]
+ * @param {ReturnType<typeof resolveSimulationTiming>} [timing]
  */
-export function stepWaterMovement(state, intent, movementConfig, edges = {}) {
+export function stepWaterMovement(state, intent, movementConfig, edges = {}, timing) {
   const swimSpeed = movementConfig.swimSpeed;
   const swimForce = movementConfig.swimForce;
   const floatDrag1 = movementConfig.floatDrag1;
   for (const value of [swimSpeed, swimForce, floatDrag1]) {
     if (!Number.isFinite(value) || value <= 0) throw new TypeError("movementConfig swim fields are invalid");
   }
-  const dt = BUSINESS_TICK_S;
+  const { fixedStepMs, fixedStepSeconds: dt } = resolveSimulationTiming(timing);
   const facing = nextFacing(state.facing, intent);
   let velocityX = state.velocityX;
   let velocityY = state.velocityY;
-  let jumpRepeatMs = Math.max(0, (state.jumpRepeatMs ?? 0) - BUSINESS_TICK_MS);
+  let jumpRepeatMs = Math.max(0, (state.jumpRepeatMs ?? 0) - fixedStepMs);
   const jumpHeld = intent.jump === true;
   const repeatArmed = edges.jumpPressed === true || (state.jumpRepeatMs ?? 0) > 0;
   if (!jumpHeld) jumpRepeatMs = 0;
@@ -219,7 +219,7 @@ export function stepWaterMovement(state, intent, movementConfig, edges = {}) {
     grounded: false,
     contact: null,
     tickIndex: state.tickIndex + 1,
-    simulationTimeMs: state.simulationTimeMs + BUSINESS_TICK_MS,
+    simulationTimeMs: state.simulationTimeMs + fixedStepMs,
     layer: state.layer,
     platform: state.platform,
     locomotion: "swim",
@@ -237,7 +237,7 @@ function contactOf(support) {
   });
 }
 
-function freezeSwimStep(state, fields) {
+function freezeSwimStep(state, fixedStepMs, fields) {
   return Object.freeze({
     medium: "water",
     worldX: q(fields.worldX),
@@ -249,7 +249,7 @@ function freezeSwimStep(state, fields) {
     grounded: fields.grounded,
     contact: fields.contact,
     tickIndex: state.tickIndex + 1,
-    simulationTimeMs: state.simulationTimeMs + BUSINESS_TICK_MS,
+    simulationTimeMs: state.simulationTimeMs + fixedStepMs,
     layer: fields.contact?.layer ?? state.layer,
     platform: fields.contact?.platform ?? state.platform,
     locomotion: fields.locomotion,
@@ -269,15 +269,17 @@ function freezeSwimStep(state, fields) {
  * @param {object} footholdCollisionPlan
  * @param {object} movementConfig
  * @param {{ jumpPressed?: boolean }} [edges]
+ * @param {ReturnType<typeof resolveSimulationTiming>} [timing]
  */
-export function stepSwimMapMovement(state, intent, footholdCollisionPlan, movementConfig, edges = {}) {
+export function stepSwimMapMovement(state, intent, footholdCollisionPlan, movementConfig, edges = {}, timing) {
   const segments = footholdCollisionPlan?.segments;
   if (!Array.isArray(segments)) throw new TypeError("footholdCollisionPlan.segments is required");
   const walkSpeed = movementConfig.walkSpeed * movementConfig.swimSpeedDec;
   if (!Number.isFinite(walkSpeed) || walkSpeed <= 0) {
     throw new TypeError("movementConfig ground fields are invalid");
   }
-  const dt = BUSINESS_TICK_S;
+  const clock = resolveSimulationTiming(timing);
+  const { fixedStepMs, fixedStepSeconds: dt } = clock;
   const bounds = physicalBoundsFromFootholds(segments);
   const spacePlatform = state.spacePlatform ?? spacePlatformOf(segments);
   const facing = nextFacing(state.facing, intent);
@@ -399,7 +401,7 @@ export function stepSwimMapMovement(state, intent, footholdCollisionPlan, moveme
       bounds,
       false,
     );
-    return freezeSwimStep(state, {
+    return freezeSwimStep(state, fixedStepMs, {
       worldX: clipped.worldX,
       worldY: clipped.worldY,
       velocityX: clipped.velocityX,
@@ -437,6 +439,7 @@ export function stepSwimMapMovement(state, intent, footholdCollisionPlan, moveme
     intent,
     movementConfig,
     leaveForJump ? { ...edges, jumpPressed: true } : edges,
+    clock,
   );
   const resolvedX = horizontalIntegrated ? swimOriginX : swam.worldX;
   const resolvedY = swam.worldY;
@@ -449,7 +452,7 @@ export function stepSwimMapMovement(state, intent, footholdCollisionPlan, moveme
     velocityY0: swimOriginVy,
     velocityX1: swam.velocityX,
     velocityY1: swam.velocityY,
-    remainingMs: BUSINESS_TICK_MS,
+    remainingMs: fixedStepMs,
     segments,
     contactPlatform: contact?.platform ?? state.platform,
     spacePlatform,
@@ -470,7 +473,7 @@ export function stepSwimMapMovement(state, intent, footholdCollisionPlan, moveme
       bounds,
       false,
     );
-    return freezeSwimStep(state, {
+    return freezeSwimStep(state, fixedStepMs, {
       worldX: clippedLand.worldX,
       worldY: clippedLand.worldY,
       velocityX: clippedLand.velocityX,

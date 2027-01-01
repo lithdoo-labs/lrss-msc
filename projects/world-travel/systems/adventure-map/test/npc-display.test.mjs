@@ -113,9 +113,15 @@ run('snapshot round trip pauses exactly and rejects unknown version/stamp/config
   let s=advance(createNpcRuntime(plan),373);s=advance(s,1,batch(s,[change(['ready'])]));
   const snap=JSON.parse(JSON.stringify(captureNpcSnapshot(plan,s))),restored=restoreNpcSnapshot(plan,snap);
   assert.equal(restored.kind,'hit');assert.deepEqual(restored.state,s);assert.deepEqual(advance(restored.state,1),advance(s,1));
+  const timing={fixedStepMs:20},owner=createNpcDisplayOwner(plan,{snapshot:snap,timing});
+  timing.fixedStepMs=30;
+  assert.deepEqual(owner.snapshot(),snap);
+  assert.deepEqual(owner.prepare({ticks:8}),advance(s,8));owner.close();
+  assert.throws(()=>createNpcDisplayOwner(plan,{snapshot:snap,timing}),/fixedStepMs/);
+  assert.throws(()=>createNpcRuntime(plan,timing),/fixedStepMs/);
   for(const mutate of [x=>x.formatVersion=5,x=>x.planStamp='sha256:'+'0'.repeat(64),x=>x.policyStamp='sha256:'+'0'.repeat(64),
     x=>x.displayConfigStamp='sha256:'+'0'.repeat(64),x=>x.placements[0].bodyPhaseMs=-1,x=>x.placements[0].markerOverride=['invalid'],
-    x=>x.placements.push(x.placements[0]),x=>x.placements[0].mediaPhaseMs=20,x=>x.demoPhaseMs=24000,x=>x.visualKeys={}]) {
+    x=>x.placements.push(x.placements[0]),x=>x.placements[0].mediaPhaseMs=20,x=>x.demoPhaseMs=24000,x=>x.demoPhaseMs++,x=>x.visualKeys={}]) {
     const bad=structuredClone(snap);mutate(bad);const miss=restoreNpcSnapshot(plan,bad);assert.equal(miss.kind,'miss');assert.deepEqual(miss.state,createNpcRuntime(plan));
   }
   assert.ok(!JSON.stringify(snap).includes('sceneEpoch'));assert.ok(!JSON.stringify(snap).includes('bodyKey'));

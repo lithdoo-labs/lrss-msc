@@ -6,6 +6,7 @@ export const MOB_ORDINARY_POLICY = freezeDeep({
   "snapshotFormat": 4,
   "mapSimulationPlanFormat": 4,
   "ordinaryAttackContentFormat": 1,
+  // Existing plans and snapshots are quantized for this content version.
   "tickMs": 20,
   "missingDelayOverrideMs": 100,
   "aggroLeaseMs": 12000,

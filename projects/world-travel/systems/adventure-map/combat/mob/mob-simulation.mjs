@@ -1,4 +1,5 @@
 import {advanceFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
+import {resolveSimulationTiming} from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 import {mobDefinition} from '../../hosts/logical-definitions.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { mobPlacement } from "./mob-placement.mjs";
@@ -114,9 +115,11 @@ function freePatrol(m, bounds, speed, config, dt, deltaMs) {
 }
 // The formal driver supplies a fork of an admitted runtime or the prior
 // sealed tick. Standalone simulation validates its caller's mutable data.
-export function advanceCombatMotion(runtime, intents) {
+export function advanceCombatMotion(runtime, intents, timing) {
+  const clock = resolveSimulationTiming(timing);
+  const {fixedStepMs: deltaMs, fixedStepSeconds: dt} = clock;
   const plan = runtime.plan, idx = mapLookups(plan), config = plan.motionConfig[resolveMobMedium(plan.mapEnvironment)];
-  requireMob(runtime.simulationTimeMs <= Number.MAX_SAFE_INTEGER - 20, 'combat simulation clock exhausted');
+  requireMob(runtime.simulationTimeMs <= Number.MAX_SAFE_INTEGER - deltaMs, 'combat simulation clock exhausted');
   list(intents, 128); const byId = uniqueBy(intents, 'instanceId');
   for (const intent of intents) {
     const mob = runtime.mobs.find(m => m.instanceId === intent.instanceId); requireMob(mob, 'foreign pursuit intent');
@@ -130,73 +133,75 @@ export function advanceCombatMotion(runtime, intents) {
   for (const mob of runtime.mobs) {
     const c = mob.combat; if (c.life === 'retired') continue;
     const m = mob.motion, t = idx.templates.get(mob.templateId), p = mobPlacement(plan,mob), speed = mobSpeed(plan, t);
-    if(mob.skill)mob.skill.cooldownMs=Math.max(0,mob.skill.cooldownMs-20);
-    if (mob.skill?.mist && (mob.skill.mist.remainingMs-=20)<=0) delete mob.skill.mist;
-    if (mob.skill?.extraCooldowns) mob.skill.extraCooldowns=mob.skill.extraCooldowns.map(ms=>Math.max(0,ms-20));
-    if (mob.skill?.selfBuffMs) mob.skill.selfBuffMs -= 20;
+    if (mob.skill) mob.skill.cooldownMs = Math.max(0, mob.skill.cooldownMs - deltaMs);
+    if (mob.skill?.mist && (mob.skill.mist.remainingMs -= deltaMs) <= 0) delete mob.skill.mist;
+    if (mob.skill?.extraCooldowns) mob.skill.extraCooldowns = mob.skill.extraCooldowns.map(ms => Math.max(0, ms - deltaMs));
+    if (mob.skill?.selfBuffMs) mob.skill.selfBuffMs -= deltaMs;
     if (mob.skill?.buffs) {
-      mob.skill.buffs = mob.skill.buffs.filter(b=>b.remainingMs>20).map(b=>({...b,remainingMs:b.remainingMs-20}));
+      mob.skill.buffs = mob.skill.buffs.filter(b => b.remainingMs > deltaMs).map(b => ({...b, remainingMs:b.remainingMs - deltaMs}));
       if (!mob.skill.buffs.length) delete mob.skill.buffs;
     }
-    if (mob.skill?.immunityMs) mob.skill.immunityMs -= 20;
-    mob.ai.aggroRemainingMs = Math.max(0, mob.ai.aggroRemainingMs - 20);
-    mob.ai.cooldownRemainingMs = Math.max(0, mob.ai.cooldownRemainingMs - 20);
-    if (c.life === 'dying') { stepReaction(plan, mob, t, idx, 20); continue; }
-    if (c.blindMs && (c.blindMs-=20)<=0) delete c.blindMs;
-    const frozen = advanceFreeze(c,20);
-    const wasHit = c.pose === 'hit'; c.reactionRemainingMs = Math.max(0, c.reactionRemainingMs - 20);
+    if (mob.skill?.immunityMs) mob.skill.immunityMs -= deltaMs;
+    mob.ai.aggroRemainingMs = Math.max(0, mob.ai.aggroRemainingMs - deltaMs);
+    mob.ai.cooldownRemainingMs = Math.max(0, mob.ai.cooldownRemainingMs - deltaMs);
+    if (c.life === 'dying') { stepReaction(plan, mob, t, idx, deltaMs); continue; }
+    if (c.blindMs && (c.blindMs -= deltaMs) <= 0) delete c.blindMs;
+    const frozen = advanceFreeze(c,deltaMs);
+    const wasHit = c.pose === 'hit'; c.reactionRemainingMs = Math.max(0, c.reactionRemainingMs - deltaMs);
     if (c.stunMs) {
-      c.stunMs -= 20;
+      c.stunMs -= deltaMs;
       if (!c.stunMs) { delete c.stunMs; delete c.stunSource; }
       else c.reactionRemainingMs = Math.max(c.reactionRemainingMs,Math.min(c.stunMs,mobActionDuration(t.actions.hit1)));
     }
     const intent = byId.get(mob.instanceId), currentIntent = intent && sameMobTargetContext(intent.target, mob.ai.target) ? intent : null;
     if (c.recoil) {
-      stepRecoil(plan, mob, p, idx.routes, 20);
+      stepRecoil(plan, mob, p, idx.routes, deltaMs);
       if (m.kind === 'free') m.velocityX = m.velocityY = 0;
     } else if (!frozen && c.pose === 'patrol') {
       if (m.kind === 'ground') {
         const length = idx.routes.get(m.routeId).lengthPx;
-        if (!mob.ai.target) patrolGround(m, length, speed, .02);
+        if (!mob.ai.target) patrolGround(m, length, speed, dt);
         else if (currentIntent) {
           const delta = currentIntent.goalDistancePx - m.distancePx;
-          const travel = Math.sign(delta) * Math.min(speed * .02, Math.max(0, Math.abs(delta) - plan.ordinaryPolicy.chaseStopDistancePx));
+          const travel = Math.sign(delta) * Math.min(speed * dt, Math.max(0, Math.abs(delta) - plan.ordinaryPolicy.chaseStopDistancePx));
           m.distancePx += travel;
           if (travel !== 0) m.direction = travel < 0 ? -1 : 1;
           if (m.distancePx === 0) m.direction = 1; if (m.distancePx === length) m.direction = -1;
         }
         mob.action = speed === 0 || (mob.ai.target && (!currentIntent || Math.abs(currentIntent.goalDistancePx - m.distancePx) <= plan.ordinaryPolicy.chaseStopDistancePx)) ? 'stand' : 'move';
       } else if (m.kind === 'free') {
-        if (!mob.ai.target) freePatrol(m, p.roamingBounds, speed, config, .02, 20);
-        else integrateFree(m, p.roamingBounds, currentIntent?.goalX ?? m.worldX, currentIntent?.goalY ?? m.worldY, speed, config, .02, plan.ordinaryPolicy.chaseStopDistancePx);
+        if (!mob.ai.target) freePatrol(m, p.roamingBounds, speed, config, dt, deltaMs);
+        else integrateFree(m, p.roamingBounds, currentIntent?.goalX ?? m.worldX, currentIntent?.goalY ?? m.worldY, speed, config, dt, plan.ordinaryPolicy.chaseStopDistancePx);
       }
     }
     if (mob.skill?.cast) {
       const cast=mob.skill.cast,binding=admittedSkillBinding(t,cast.bindingIndex);
-      cast.ageMs+=20;
+      cast.ageMs += deltaMs;
       mob.actionElapsedMs=Math.min(cast.ageMs,mobDefinition(binding).bodyDurationMs-1);
     } else if (mob.ordinaryAttack) {
       const a = mob.ordinaryAttack, definition = t.ordinaryAttacks[a.actionIndex];
       requireMob(a.ageMs < definition.bodyExitAgeMs, 'finish ordinary occupancy before another motion tick');
-      a.ageMs += 20; mob.actionElapsedMs = Math.min(a.ageMs, definition.bodyDurationMs - 1);
+      a.ageMs += deltaMs; mob.actionElapsedMs = Math.min(a.ageMs, definition.bodyDurationMs - 1);
     } else if (c.reactionRemainingMs > 0) {
       c.pose = 'hit'; mob.action = 'hit1'; mob.actionElapsedMs = mobActionDuration(t.actions.hit1) - c.reactionRemainingMs;
     } else if (wasHit) {
       c.pose = 'patrol'; mob.action = m.kind === 'free' ? 'fly' : m.kind === 'ground' && speed > 0 ? 'move' : 'stand'; mob.actionElapsedMs = 0;
     } else {
-      const action = t.actions[mob.action]; mob.actionElapsedMs = action.playback.mode === 'freeze-first' ? 0 : (mob.actionElapsedMs + 20) % mobActionDuration(action);
+      const action = t.actions[mob.action]; mob.actionElapsedMs = action.playback.mode === 'freeze-first' ? 0 : (mob.actionElapsedMs + deltaMs) % mobActionDuration(action);
     }
     if (c.reactionRemainingMs === 0) c.reactionFacing = null;
   }
   if (runtime.mobs.some(m=>m.summon && m.combat.life==='retired')) runtime.mobs=runtime.mobs.filter(m=>!m.summon || m.combat.life!=='retired');
-  runtime.simulationTimeMs += 20;
+  runtime.simulationTimeMs += deltaMs;
 }
 
-/** One authoritative 20ms step; inactive snapshots are never passed here. */
-export function stepMobSimulation(runtime, deltaMs = 20, { combatIntents = [] } = {}) {
-  if (deltaMs !== 20) throw new TypeError("Mob simulation requires a 20ms business tick");
-  if (hasOrdinaryCombat(runtime.plan)) { validateMapRuntime(runtime); advanceCombatMotion(runtime, combatIntents); return; }
-  const plan = runtime.plan, idx = mapLookups(plan), dt = deltaMs / 1000;
+/** A legacy delta can only confirm the session step. */
+export function stepMobSimulation(runtime, requestedMs, { combatIntents = [], timing } = {}) {
+  const clock = resolveSimulationTiming(timing);
+  const {fixedStepMs: deltaMs, fixedStepSeconds: dt} = clock;
+  if (requestedMs !== undefined && requestedMs !== deltaMs) throw new TypeError(`Mob simulation requires a ${deltaMs}ms business tick`);
+  if (hasOrdinaryCombat(runtime.plan)) { validateMapRuntime(runtime); advanceCombatMotion(runtime, combatIntents, clock); return; }
+  const plan = runtime.plan, idx = mapLookups(plan);
   const config = plan.motionConfig[resolveMobMedium(plan.mapEnvironment)];
   for (const mob of runtime.mobs) {
     if (mob.combat.life === "retired") continue;
@@ -220,22 +225,25 @@ export function stepMobSimulation(runtime, deltaMs = 20, { combatIntents = [] } 
 
 const decisions = new WeakMap();
 /** Isolated DR-03 tick, not the formal incoming/attack loop. Each tick is an atomic private draft. */
-export function stepMobCombatTick(runtime, input) {
+export function stepMobCombatTick(runtime, input, timing) {
+  const clock = resolveSimulationTiming(timing);
+  const {fixedStepMs} = clock;
   record(input, ['atMs', 'context', 'player', 'protectionActive']);
-  number(input.atMs, 20, Number.MAX_SAFE_INTEGER - 20, true);
-  requireMob(input.atMs === runtime.simulationTimeMs + 20, 'combat tick must advance exactly 20ms');
+  number(input.atMs, fixedStepMs, Number.MAX_SAFE_INTEGER - fixedStepMs, true);
+  requireMob(input.atMs === runtime.simulationTimeMs + fixedStepMs, `combat tick must advance exactly ${fixedStepMs}ms`);
   const { atMs, ...decisionInput } = input; validateMobCombatDecisionInput(decisionInput);
   requireMob(runtime.plan.formatVersion === 4, 'combat tick requires v4'); validateMapRuntime(runtime);
   const previous = decisions.get(runtime);
   const intents = previous?.atMs === runtime.simulationTimeMs ? previous.intents.filter(i => sameMobTargetContext(i.target, input.context)) : [];
   const draft = { ...runtime, combatContext: runtime.combatContext ? { ...runtime.combatContext } : null, mobs: structuredClone(runtime.mobs) };
-  stepMobSimulation(draft, 20, { combatIntents: intents });
-  const result = decideMobCombat(draft, decisionInput);
+  stepMobSimulation(draft, fixedStepMs, { combatIntents: intents, timing: clock });
+  const result = decideMobCombat(draft, decisionInput, clock);
   for (const mob of draft.mobs) finishMobOrdinaryOccupancy(draft.plan, mob);
   validateMapRuntime(draft);
   runtime.mobs = draft.mobs; runtime.combatContext = draft.combatContext; runtime.simulationTimeMs = draft.simulationTimeMs;
   decisions.set(runtime, { atMs, intents: result.intents }); return result;
 }
-export function stepMobCombatTicks(runtime, inputs) {
-  list(inputs, 16); return inputs.map(input => stepMobCombatTick(runtime, input));
+export function stepMobCombatTicks(runtime, inputs, timing) {
+  const clock = resolveSimulationTiming(timing);
+  list(inputs, 16); return inputs.map(input => stepMobCombatTick(runtime, input, clock));
 }

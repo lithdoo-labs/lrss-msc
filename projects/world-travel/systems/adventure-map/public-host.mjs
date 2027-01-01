@@ -1,6 +1,7 @@
 import {businessResult} from '../../../../src/simulation/contracts/business-result.mjs';
 import {immutableData} from '../../../../src/simulation/contracts/definitions.mjs';
 import {createHost} from '../../../../src/simulation/orchestration/host.mjs';
+import {resolveSimulationTiming} from '../../../../src/simulation/timing/simulation-timing.mjs';
 import {mapDefinitions,playerDefinitions,playerBodies} from './hosts/logical-definitions.mjs';
 import {createWorldTravelLogicalHost} from './hosts/logical-host.mjs';
 import {logicalMapInput} from './hosts/logical-map-input.mjs';
@@ -25,11 +26,13 @@ export function createWorldTravelHost({definition,initial={},loadMap,resultRando
   return createHost({definition,initial,adapter:{version:1,create(definition,initial){
     const source=sources.get(definition);if(!source)throw new TypeError('unbound World Travel definition');
     const {fieldPlan}=source,instances=createMapInstanceAllocator();
-    const runtime=createMapRuntime(fieldPlan.mobPlan,instances,{attackRngState:initial.attackRandom,skillSeed:initial.skillSeed,
+    const timing=resolveSimulationTiming(initial.simulation);
+    const runtime=createMapRuntime(fieldPlan.mobPlan,instances,{timing,attackRngState:initial.attackRandom,skillSeed:initial.skillSeed,
       combatContext:{playerId:initial.playerId??'player:adventure',playerSessionToken:initial.sessionId??'logical-host',sceneEpoch:1,contextRevision:0}});
     const movement=initial.movement??createMovementStateForMap({...fieldPlan.fieldState.player,
       mapEnvironment:fieldPlan.mapEnvironment,segments:fieldPlan.footholdCollisionPlan.segments});
-    const host=createWorldTravelLogicalHost({...source,resultRandom,jitterRandom,runtime,instances,movement,configuration:initial.configuration});
+    const host=createWorldTravelLogicalHost({...source,resultRandom,jitterRandom,runtime,instances,movement,
+      configuration:initial.configuration,simulation:timing});
     let currentField=fieldPlan,sessionSeed;
     const decisions=new WeakMap(),handles=new WeakMap();
     const expose=decision=>{

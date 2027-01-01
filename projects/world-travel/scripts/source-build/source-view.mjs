@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { collectSharedSources, compareCodePoints, listFiles } from "./shared-sources.mjs";
+import { SIMULATION_FILE, parseSimulationConfig } from "../../../shared/game-flow/simulation-config.node.mjs";
 import { CONTENT_SCRIPT_SOURCE_BINDINGS } from "../pwa/build-installation-bundle.mjs";
 import { repositoryBytes, reviewedBytes, sha256Hex, treeStamp } from "./reviewed.mjs";
 
@@ -110,6 +111,14 @@ export async function planSourceView(repoRoot, { content } = {}) {
   const [pins, formal] = await Promise.all([loadReviewedPins(repoRoot), loadFormalIdentity(repoRoot)]);
   const pinned = new Map(Object.entries(pins.files).map(([path, fact]) => [path, fact.sha256]));
   const files = new Map();
+  // Validate and stamp the very bytes that the isolated bundle builder reads.
+  try {
+    const bytes = await readInput(repoRoot, SIMULATION_FILE);
+    parseSimulationConfig(bytes.toString("utf8"), join(repoRoot, SIMULATION_FILE));
+    files.set(SIMULATION_FILE, repositoryBytes(bytes, SIMULATION_FILE));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const reviewed = new Set();
   const fromCommit = [];
   const isContent = (path) => CONTENT_SCOPE.some((directory) => path.startsWith(`${directory}/`));

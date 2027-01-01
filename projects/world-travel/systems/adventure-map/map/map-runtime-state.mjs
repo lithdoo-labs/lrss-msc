@@ -1,6 +1,7 @@
 import {summonTemplates} from '../combat/mob/summon-templates.mjs';
 import {mapDefinitions} from '../hosts/logical-definitions.mjs';
 import { actionDuration as mobActionDuration } from "../../../../../src/simulation/execution/action-state.mjs";
+import { resolveSimulationTiming } from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import { authoredSlots, mobPlacement } from "../combat/mob/mob-placement.mjs";
 import { hasOrdinaryCombat } from "../combat/mob/mob-skill-content.mjs";
 import { findLandingSegment } from '../../../../../src/simulation/movement/movement-sim.mjs';
@@ -198,7 +199,7 @@ function checkSnapshot(plan, snapshot, { active = false } = {}) {
   if (plan.formatVersion === 5) validateSkillRandom(snapshot.skillRandom);
   if (combat) {
     number(snapshot.simulationTimeMs, 0, Number.MAX_SAFE_INTEGER, true);
-    requireMob(snapshot.simulationTimeMs % 20 === 0, 'combat simulation time must be quantized');
+    requireMob(snapshot.simulationTimeMs % plan.ordinaryPolicy.tickMs === 0, 'combat simulation time must be quantized');
     if (active && snapshot.combatContext !== null) validateMobTargetContext(snapshot.combatContext);
   }
   number(snapshot.instanceGeneration, 1, Number.MAX_SAFE_INTEGER, true); number(snapshot.simulationTimeMs);
@@ -258,8 +259,16 @@ export function createMapInstanceAllocator() {
   } });
 }
 
-export function createMapRuntime(inputPlan, allocator, { attackRngState, combatContext, skillSeed } = {}) {
+// Combat plans and their snapshots share the same authored time grid.
+function sessionPlan(inputPlan, timing) {
+  const {fixedStepMs} = resolveSimulationTiming(timing);
   const plan = validateMapSimulationPlan(inputPlan);
+  if (hasOrdinaryCombat(plan)) requireMob(plan.ordinaryPolicy.tickMs === fixedStepMs, 'combat plan does not match simulation.fixedStepMs');
+  return plan;
+}
+
+export function createMapRuntime(inputPlan, allocator, { attackRngState, combatContext, skillSeed, timing } = {}) {
+  const plan = sessionPlan(inputPlan, timing);
   mapDefinitions(plan);
   if (hasOrdinaryCombat(plan)) {
     requireMob(combatContext !== undefined && combatContext !== null, 'M8.5 runtime is not enabled without an explicit combat context');
@@ -372,9 +381,9 @@ export function copyMapRuntimeSnapshot(inputPlan, snapshot) {
   return freezeDeep(structuredClone(snapshot));
 }
 
-export function restoreSnapshot(inputPlan, snapshot, { combatContext } = {}) {
+export function restoreSnapshot(inputPlan, snapshot, { combatContext, timing } = {}) {
   // Invalid plans and unexpected programming exceptions are not cache misses.
-  const plan = validateMapSimulationPlan(inputPlan);
+  const plan = sessionPlan(inputPlan, timing);
   try {
     // Before all three boss bindings were admitted its only clock belonged to 123/8.
     if (plan.formatVersion===5 && plan.mapId==='211040101' && snapshot?.mobs?.some?.(m=>

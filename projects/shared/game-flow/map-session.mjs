@@ -45,7 +45,8 @@ export function createMapSession(scope, initialize, {invalidState, failureCode, 
     const resume = key === 'resume';
     const allowed = (initial && phase === 'new') || (resume && phase === 'paused');
     const travel = frame.params != null && Object.hasOwn(frame.params, 'travel');
-    if (!allowed || (travel && (!resume || Object.keys(frame.params).length !== 2 || !validTravel?.(frame.params.travel)))) {
+    if (!allowed || (resume && Object.hasOwn(frame.params, 'simulation')) ||
+        (travel && (!resume || Object.keys(frame.params).length !== 2 || !validTravel?.(frame.params.travel)))) {
       return failed({code: invalidState, message: 'Unexpected map call in ' + phase});
     }
     const binding = {frame, exit: Promise.withResolvers(), done: Promise.withResolvers()};

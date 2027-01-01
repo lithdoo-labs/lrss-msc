@@ -1,5 +1,5 @@
-import {HERO,heroControl,heroDelay,heroHit} from '../../../../../../src/simulation/skills/hero.mjs';
-import {PALADIN, paladinControl, paladinDelay, paladinHit, magnetTargets, MAGNET_CHANCE}
+import {HERO,heroControl,heroHit} from '../../../../../../src/simulation/skills/hero.mjs';
+import {PALADIN, paladinControl, paladinHit, magnetTargets, MAGNET_CHANCE}
   from '../../../../../../src/simulation/skills/paladin.mjs';
 import {DAWN,dawnDamage,dawnDelay,dawnHit,groupArea} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {contactRectFromPoints} from '../contact/contact-plan.mjs';
@@ -13,7 +13,7 @@ import {PULSE,pulsePush} from '../../../../../../src/simulation/skills/bow.mjs';
 import {ICE_ARROW,PHOENIX,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {canFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
 import {throwHit, throwAnchor} from '../../../../../../src/simulation/skills/throwing.mjs';
-import {SAVAGE_BLOW, THROW_LINE_PX} from '../../../../../../src/simulation/skills/skill-timing.mjs';
+import {SAVAGE_BLOW, THROW_LINE_PX, warriorImpactDelay} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombTargets,bombDamage,bombRows} from '../../../../../../src/simulation/skills/meso-skills.mjs';
 import {lockBlade,lockProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import {dragonNode} from '../../../../../../src/simulation/skills/brawler-combat.mjs';
@@ -215,7 +215,7 @@ export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs
           ...(variant!==undefined && {variant}),
           ...(skill.finisher && {perLineSound:true}),
           ...((cast.dawn || cast.paladin || cast.hero) && {line,
-            delay:cast.hero ? heroDelay(lane) : cast.paladin ? paladinDelay(lane) : dawnDelay(cast.skillId,lane,line),
+            delay:cast.hero || cast.paladin ? warriorImpactDelay(lane,context.timing) : dawnDelay(cast.skillId,lane,line,context.timing),
             variant:cast.hero ? heroHit(cast.hero,lane) : cast.paladin ? paladinHit(cast.paladin,lane) : dawnHit(cast.skillId,cast.castSerial,lane),
             perLineSound:Boolean(cast.paladin || cast.hero) || cast.skillId===DAWN.brandish || cast.skillId===DAWN.blade,
             ...(amount>0 && {hitAnchor:{worldX:(view.bounds.left+view.bounds.right)/2,worldY:(view.bounds.top+view.bounds.bottom)/2}})}),

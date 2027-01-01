@@ -134,6 +134,48 @@ function harness(t, {failOnAttr, failDomain = false, waitForRestore = false, rea
     viewport, eventsHarness, sessionHarness, domains: render.domains, owner: () => arrivals.mock.calls.at(-1).this};
 }
 
+// Recorded before the timing parameter was introduced. The 245 ms callback
+// consumes eight steps, discards four and carries 5 ms into the last callback.
+for (const params of [initial, {...initial, simulation: {fixedStepMs: 20}}]) {
+  test('Travel 20 ms baseline with ' + (params.simulation ? 'explicit' : 'default') + ' timing', async t => {
+    const h = harness(t);
+    const first = await h.enter(params);
+    const clock = h.owner().timing;
+    assert.ok(Object.isFrozen(clock));
+    assert.deepEqual(clock, {fixedStepMs:20, fixedStepSeconds:0.02});
+    // A launcher may reuse its input object. The active session must never reread it.
+    if (params.simulation) params.simulation.fixedStepMs = 30;
+    openContactGate(h);
+    const trace = [60, 19, 1, 40, 245, 15].map(ms => {
+      if (ms === 40) h.press('south');
+      h.clock.advance(ms, ms);
+      const m = mapFrameSnapshot(first.frame).movement;
+      return [m.tickIndex, m.simulationTimeMs, h.owner().map.simulationTimeMs, m.worldX, m.worldY, m.velocityY];
+    });
+    assert.deepEqual(trace, [
+      [3,60,60,105,303,0], [3,60,60,105,303,0], [4,80,80,105,303,0],
+      [6,120,120,105,282.4,-475], [14,280,280,105,232,-155], [15,300,300,105,229.3,-115],
+    ]);
+    await h.pause(first);
+    for (const fixedStepMs of [20, 30]) {
+      const rejected = await h.call({...resume, simulation: {fixedStepMs}}).outcome;
+      assert.equal(rejected.error.code, 'ADVENTURE_MAP_INVALID_STATE');
+    }
+    await h.enter(resume);
+    assert.equal(h.owner().timing, clock);
+    h.clock.advance(20);
+    assert.equal(h.owner().map.simulationTimeMs, 320);
+  });
+}
+
+test('Travel rejects unsupported simulation timing before reading map content', async t => {
+  const h = harness(t);
+  const result = await h.call({...initial, simulation: {fixedStepMs: 30}}).outcome;
+  assert.match(result.error.message, /fixedStepMs/);
+  assert.equal(h.reads.length, 0);
+  assert.equal(h.clock.timers, 0);
+});
+
 test('airborne start preserves the world for three seconds across an aborted Frame', async t => {
   const h = harness(t);
   const first = await h.enter();

@@ -33,6 +33,7 @@ import {teleport} from '../../../../src/simulation/movement/teleport.mjs';
 import {bindBossSkills, initialSkills, dispelPlayer, admitCommand, releaseCharge, stepSkills, advanceBossAreas, finishAssassinate, updateGrenadeHold} from './skill/skill-runtime.mjs';
 import {projectTracks, hitEffects} from './skill/skill-presentation.mjs';
 import {Handler} from '../../../../src/simulation/orchestration/handler.mjs';
+import {MAX_CATCH_UP_TICKS} from '../../../../src/simulation/movement/simulation-scheduler.mjs';
 import {stepMovementForMap} from '../../../../src/simulation/movement/movement-step.mjs';
 import {createPlayerMovementConfig} from '../../../../src/simulation/movement/player-movement-config.mjs';
 import {movementIntentDuringSkillBody, movementIntentFromHeldForState} from '../../../../src/simulation/movement/movement-intent.mjs';
@@ -133,6 +134,8 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   const punchControls = !!(set?.forms?.super || set?.energy);
   const tracks = set && field.root.children.filter(node => node.tag === 'ms-effect' && node.key.startsWith('use:'));
   const handler = prepared?.handler ?? new Handler({avatarId: 'boss-battle-player'});
+  const {timing} = handler;
+  const {fixedStepMs} = timing;
   const start = arrival ?? handler.createMovement({...field.player, platform: field.player.zM,
     mapEnvironment: field.mapEnvironment, segments: field.footholdCollisionPlan.segments});
   if (!prepared) handler.movement = start;
@@ -140,7 +143,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   const movementConfig = createPlayerMovementConfig();
   const recoverFall = createFallRecovery(field);
   // A market outfit change retains the scene's incoming-hit context and clocks.
-  const contact = prepared?.sameMarket ? priorIncoming : enterIncoming(field, priorIncoming);
+  const contact = prepared?.sameMarket ? priorIncoming : enterIncoming(field, priorIncoming, timing);
   const bodyFor = prepared?.combat.bodyFor ?? playerBodies(field);
   const bindings = prepared?.combat.bindings ?? (set && bindBossSkills(set, bodyFor));
   function appearance(incoming, movement, skills, action, elapsedMs) {
@@ -182,7 +185,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
   function stage(ticks, held, jumpPressed, viewport, presses, releases, combat, readyAction, chargeInput) {
     const {northReleased,northPending,northCancelled,eastReleased,eastPending,cancelCharge} = chargeInput;
     assertActive();
-    if (!Number.isInteger(ticks) || ticks < 0 || ticks > 8) throw new TypeError('invalid tick drain');
+    if (!Number.isInteger(ticks) || ticks < 0 || ticks > MAX_CATCH_UP_TICKS) throw new TypeError('invalid tick drain');
     let {movement, action, elapsedMs, skills, boss, incoming, repeatButton, drops} = current;
     let relocated = false;
     const requests = [], sounds = [];
@@ -203,19 +206,20 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
     for (let i = 0; i < ticks; i++) {
       let previous = movement;
       const west = i === 0 && presses.includes('west');
-      if (skills?.pickpocketMs > 0 && skills.pickpocketMs <= 20) skills = {...skills,pickpocketMs:0};
+      if (skills?.pickpocketMs > 0 && skills.pickpocketMs <= fixedStepMs) skills = {...skills,pickpocketMs:0};
       // Decide once from the live pre-cleanse state, including the exact removable/expiry tick.
-      const cleanse = west && boss?.ailments && ailmentPolicy(boss.ailments,boss.time+20).canCleanse;
+      const nextBossTime = (boss?.time ?? 0) + fixedStepMs;
+      const cleanse = west && boss?.ailments && ailmentPolicy(boss.ailments,nextBossTime).canCleanse;
       const completed = boss?.phase === 'victory' && field.boss.event.kind === 'sequence';
-      if (boss?.ailments && !completed) boss = {...boss, ailments: stepAilments(boss.ailments, boss.time + 20, cleanse)};
-      // Advance landings and resolve West before North. The body uses this full 20 ms tick.
+      if (boss?.ailments && !completed) boss = {...boss, ailments: stepAilments(boss.ailments, nextBossTime, cleanse)};
+      // Advance landings and resolve West before North. The body uses the full tick.
       const tickStart = drops.timeMs;
       if (drops.items.length) {
-        const next = stepDrops(drops,20,{player:movement,pickup:west && !cleanse});
+        const next = stepDrops(drops,fixedStepMs,{player:movement,pickup:west && !cleanse});
         drops = next.field;
         if (field.drops?.sounds) for (const event of next.events) sounds.push(dropSound(field,event,movement));
       }
-      const external = ailmentPolicy(boss?.ailments ?? [], (boss?.time ?? 0) + 20);
+      const external = ailmentPolicy(boss?.ailments ?? [], nextBossTime);
       const policy = skills?.selfStunMs > 0
         ? {...external, stunned: true, canCast: false, canJump: false} : external;
       const intent = ailmentIntent(policy, rawIntent);
@@ -227,7 +231,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         const currentBody = bodyFor(skills);
         const {bodyAttrs} = appearance(incoming,movement,skills,action,elapsedMs);
         const sample = playerContact(incoming,movement,movement,bodyAttrs,currentBody.visual,currentBody.geometry);
-        boss = stepBoss(boss,field,bossNodes,movement,sample,readyAction);
+        boss = stepBoss(boss,field,bossNodes,movement,sample,readyAction,timing);
       }
       if (skills?.activeCast?.channel && (!held.includes('east') || !policy.canCast || !bowSupported(movement))) {
         skills = {...skills,activeCast:null,effects:skills.effects.filter(e=>e.id!==HURRICANE)};
@@ -349,18 +353,18 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           blockClimb:skills?.form==='armed',
           activeMotionScale: policy.activeMotionScale, flashJump: set?.flashJump, sealed: !policy.canCast,
           jumpHeld: stepIntent.jump, dropPressed,
-          fieldLimit: dropPressed ? deckDropLimit(field, movement) : skillLimit(field, set?.flashJump?.id)});
+          fieldLimit: dropPressed ? deckDropLimit(field, movement) : skillLimit(field, set?.flashJump?.id)}, timing);
       if (mobileCast(skills) && movement.facing !== casting.facing)
         skills = {...skills,activeCast:{...casting,facing:movement.facing}};
       if (movement.flashJump) {
         skills = {...skills, serial:skills.serial + 1, effects:[...skills.effects, movement.flashJump]};
         sounds.push(skillSound(field,skills,movement.flashJump.id));
       }
-      if (casting?.skill.id === '5121007' && casting.elapsedMs < 750 && casting.elapsedMs + 20 >= 750) {
+      if (casting?.skill.id === '5121007' && casting.elapsedMs < 750 && casting.elapsedMs + fixedStepMs >= 750) {
         const stride = casting.facing === 'left' ? -14 : 14;
         movement = advanceOnGround(movement, field.footholdCollisionPlan.segments, stride, 14) ?? movement;
       }
-      if (finishDue(casting,casting?.skill.finisher,20)) {
+      if (finishDue(casting,casting?.skill.finisher,fixedStepMs)) {
         const finish = finishAssassinate(skills,movement,field,fighting ? receivers(boss,field.boss) : combat);
         if (finish) {
           previous = movement = finish.landing;
@@ -385,7 +389,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         player = playerContact(incoming, recovery ?? previous, movement, bodyAttrs, body.visual, body.geometry);
       }
       if (boss) {
-        if (!sequence) boss = stepBoss(boss, field, bossNodes, movement, player, readyAction);
+        if (!sequence) boss = stepBoss(boss, field, bossNodes, movement, player, readyAction, timing);
         if (fighting) attackSounds(sounds, before, boss, movement, field.boss);
       }
       const firstRequest = requests.length;
@@ -396,12 +400,12 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       }
       const targets = fighting ? receivers(boss,field.boss) : combat;
       if (fighting) targets.submit = request => {
-        const committed = settle(boss,request,field);
+        const committed = settle(boss,request,field,timing);
         // Each subsequent request sees the previous settlement before evaluating any damage.
         Object.assign(targets,receivers(boss,field.boss));
         return committed;
       };
-      if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, 20, requests, targets, movement, field);
+      if (skills) skills = stepSkills(skills, previous, field.sceneEpoch, fixedStepMs, requests, targets, movement, field);
       for (const {clip,serial} of skills?.volleys?.cues ?? []) sounds.push(skillSound(field,skills,clip,serial));
       for (let j=firstRequest;j<requests.length;j++) {
         const hit = requests[j];
@@ -415,18 +419,18 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
             request.id,hit.damage,{x:mob.worldX,y:mob.worldY},set.pickpocket.prop,boss.time+request.serial);
         }
         damageSounds(sounds, boss, requests[j], movement, field.boss, field);
-        skills = hitEffects(skills, set, requests[j], boss);
+        skills = hitEffects(skills, set, requests[j], boss, timing);
       }
       if (skills && (skills.summon || skills.companion || skills.placement || skills.areas || requests.length > firstRequest)) {
         skills = advanceBossAreas(skills, set.definitions, requests.slice(firstRequest),
           () => fighting ? receivers(boss, field.boss) : combat, field.sceneEpoch, movement.simulationTimeMs,
           (state, request) => {
-            if (fighting) request = settle(boss,request,field);
+            if (fighting) request = settle(boss,request,field,timing);
             requests.push(request);
             if (!fighting) return state;
             damageSounds(sounds, boss, request, movement, field.boss, field);
-            return hitEffects(state, set, request, boss);
-          },field,movement);
+            return hitEffects(state, set, request, boss, timing);
+          },field,movement,timing);
         const bird = skills.companion;
         if (bird?.id === PHOENIX && bird.action === 'attack1' && bird.elapsedMs === 0)
           sounds.push(skillSound(field,skills,PHOENIX,bird.serial+':'+bird.round));
@@ -444,12 +448,12 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
           sounds.push(skillSound(field,skills,HERO.stance+'_1',incoming.nextTick));
         }
         if (boss?.ailments && !completed && boss.phase !== 'victory') {
-          finishSpells(boss, field, movement);
+          finishSpells(boss, field, movement, timing);
           if (boss.dispelAt === boss.time) {
             if (skills.enchant || skills.energy || set.hero) repeatButton = null;
             if (isScrewHold(skills.activeCast)) sounds.push(chargeSound(field,skills,true));
             const prior = skills.summon;
-            skills = dispelPlayer(skills,set.definitions);
+            skills = dispelPlayer(skills,set.definitions,timing);
             if (set.summonBindings && prior !== skills.summon) repeatButton = null;
           }
           const outcome = result.outcome;
@@ -472,7 +476,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         skills = {...skills,activeCast:null};
       }
       if (skills?.rush) {
-        const next = stepRush(movement, skills.rush, 20, field.footholdCollisionPlan.segments);
+        const next = stepRush(movement, skills.rush, fixedStepMs, field.footholdCollisionPlan.segments);
         movement = next.movement;
         skills = {...skills, rush: next.rush};
       }
@@ -487,13 +491,13 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
         action = skills.activeCast?.dispelled ? actionFor(movement,body.locomotion)
           : skills.activeCast?.body.offsetMs ? skills.activeCast.skill.finisher.action
           : skills.activeCast?.skill.action ?? actionFor(movement, body.locomotion);
-        elapsedMs = skills.activeCast?.dispelled ? elapsedMs+20 : skills.activeCast?.elapsedMs ?? skills.remainder;
+        elapsedMs = skills.activeCast?.dispelled ? elapsedMs+fixedStepMs : skills.activeCast?.elapsedMs ?? skills.remainder;
         continue;
       }
       const nextAction = movementAction(skills,movement,body);
       if (nextAction !== action) elapsedMs = 0;
       action = nextAction;
-      if (movement.mode !== 'climb' || previous.mode === 'climb' && previous.worldY !== movement.worldY) elapsedMs += 20;
+      if (movement.mode !== 'climb' || previous.mode === 'climb' && previous.worldY !== movement.worldY) elapsedMs += fixedStepMs;
     }
     const follow = stepCameraFollow(relocated ? null : current.follow, movement, movement.simulationTimeMs);
     const camera = cameraForViewport({worldX: follow.x, worldY: follow.y}, viewport, field.root.data.bounds);

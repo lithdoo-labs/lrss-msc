@@ -1,3 +1,5 @@
+import {resolveSimulationTiming} from '../timing/simulation-timing.mjs';
+
 export const THROW_INTERVAL_MS = 120;
 export const THROW_LINE_PX = 30;
 
@@ -8,6 +10,16 @@ export function lineIntervalMs(id) {
 }
 
 export const lineInterval = lineIntervalMs;
+
+export function quantizeImpactDelay(delayMs, timing) {
+  const {fixedStepMs} = resolveSimulationTiming(timing);
+  return Math.ceil(delayMs / fixedStepMs) * fixedStepMs;
+}
+
+// Hero and Paladin use the same stagger and cap.
+export function warriorImpactDelay(index, timing) {
+  return quantizeImpactDelay(Math.min(280, 70 * index), timing);
+}
 
 // Savage Blow resolves once. Its six lines appear in order above the first hit.
 export const SAVAGE_BLOW = Object.freeze({id:'4201005', lineStepMs:120, lineStepPx:30});

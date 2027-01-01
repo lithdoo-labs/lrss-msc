@@ -1,11 +1,11 @@
 import {punchVariant, dragonTimes} from '../../../../../src/simulation/skills/brawler.mjs';
-import {heroHit, heroDelay} from '../../../../../src/simulation/skills/hero.mjs';
+import {heroHit} from '../../../../../src/simulation/skills/hero.mjs';
 import {DAWN,dawnDelay,dawnHitAge,dawnHit,orbitFrame} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
-import {paladinHit,paladinDelay} from '../../../../../src/simulation/skills/paladin.mjs';
+import {paladinHit} from '../../../../../src/simulation/skills/paladin.mjs';
 import {PARTNER_LAYER,partnerFrame} from '../../../../../src/simulation/skills/shadow-partner.mjs';
 import {chargeFrames, isCrossbowAttack, PHOENIX, phoenixTiles, PIERCE} from '../../../../../src/simulation/skills/crossbow.mjs';
 import {throwHit, throwAnchor} from '../../../../../src/simulation/skills/throwing.mjs';
-import {bishopImpactDelay, SAVAGE_BLOW, lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {bishopImpactDelay, SAVAGE_BLOW, lineIntervalMs, warriorImpactDelay} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {GRENADE} from '../../../../../src/simulation/skills/captain.mjs';
 import {chargeBarTiming} from '../../../../../src/presentation/projection/charge-bar.mjs';
 import {impactAnchor, effectInstance, castPlacement, visibleAge} from '../../../../../src/simulation/skills/cast-effects.mjs';
@@ -18,7 +18,7 @@ import {particleClip} from '../../../../../src/simulation/skills/skill-particles
 import {effectOpacity} from '../../../../../src/presentation/components/ms-skill-visual/src/effect-opacity.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 
-export function hitEffects(state, set, request, boss) {
+export function hitEffects(state, set, request, boss, timing) {
   const claw = request.melee && !isCrossbowAttack(request.id) && set.definitions[request.id].throwing?.weapon !== 'bow';
   const id = 'hit' + (claw ? '4111005' : request.id);
   if (!set.tracks.some(t => t.id === id) || (request.nodeIndex && request.id!=='5101003' && request.id!=='5121001' && !request.throwing && !set.definitions[request.id].targetsAt && !set.definitions[request.id].zone && !set.definitions[request.id].summon)) return state;
@@ -44,9 +44,8 @@ export function hitEffects(state, set, request, boss) {
       target.damage.forEach((amount,line)=>{
         if (!amount || (line && request.id!==DAWN.brandish)) return;
         // Seek into the falling sword on commitment. Never forecast an unconfirmed hit.
-        const start = request.hero ? heroDelay(target.targetIndex)
-          : request.paladin ? paladinDelay(target.targetIndex)
-          : -dawnHitAge(request.id,dawnDelay(request.id,target.targetIndex,line));
+        const start = request.hero || request.paladin ? warriorImpactDelay(target.targetIndex,timing)
+          : -dawnHitAge(request.id,dawnDelay(request.id,target.targetIndex,line,timing));
         const track=set.tracks.find(t=>t.id===id && t.variant===variant);
         let lane=0;
         while (effects.some(e=>e.id===id && e.variant===variant && e.lane===lane &&

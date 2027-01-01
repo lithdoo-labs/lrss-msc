@@ -51,7 +51,7 @@ export function ranksFor(active, player, effects = [], numbers = []) {
   rankInputs.set(plan, {staticUnits: active.staticUnits, dynamics});
   return plan;
 }
-export function createMapPresentationSession() {
+export function createMapPresentationSession(timing) {
   const visuals=createMobVisualAllocator(),npcVisuals=createNpcVisualAllocator();
   let pending=null;
   return {
@@ -82,7 +82,7 @@ export function createMapPresentationSession() {
       const next = { map: selection.map, runtime, scene, bindings: reservation.bindings, retiredBindings: [], depth, staticUnits, ranks: null, attrs: new Map(),
         supports: mapLookups(plan).supports };
       next.npc=prepareNpcSession(fieldPlan.npcPlan,fieldPlan.npcPlan?npcVisuals.createScene(sceneEpoch):null,null,selection.hit.kind==='hit'?selection.hit.entry:null,
-        selection.sameMap&&current?.npc?.plan.compatibilityStamp===fieldPlan.npcPlan?.compatibilityStamp?current.npc:null);
+        selection.sameMap&&current?.npc?.plan.compatibilityStamp===fieldPlan.npcPlan?.compatibilityStamp?current.npc:null,timing);
       const entryEffects = [...carriedEffects, ...projectCasterEffects(runtime)];
       next.ranks = ranksFor(next, player, entryEffects.map(entry=>entry.effect));
       const ranks = Object.fromEntries(activeMobs(runtime).map((m) => [m.instanceId, Number(next.ranks.ranks[next.bindings[m.instanceId].hostKey])]));

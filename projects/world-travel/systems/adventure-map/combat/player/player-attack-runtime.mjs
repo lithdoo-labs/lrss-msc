@@ -5,12 +5,12 @@ const business=new WeakMap();
 export const attackBusiness=result=>business.get(result);
 /** Formal attack owner: called once after MapSession.tick and before incoming contact. */
 import { createMapAttackState, prepareMapAttackCancellation } from "../map-attack-runtime.mjs";
-import { beginPlayerAttack, cancelPlayerAttack, retainFieldEffects } from "./player-attack-state.mjs";
+import { beginPlayerAttack, cancelPlayerAttack, playerAttackTiming, retainFieldEffects } from "./player-attack-state.mjs";
 import { createAttackFeedback, advanceAttackFeedback, commitAttackFeedback, clearAttackFeedback, attackFeedbackSlots, retainFieldFeedback } from "./attack-feedback.mjs";
 
 export function createPlayerAttackRuntime(runtime, options) {
-  return { state: createMapAttackState(runtime, options),
-    feedback: createAttackFeedback({ ...options, runtime }) };
+  const state = createMapAttackState(runtime, options);
+  return { state, feedback: createAttackFeedback({ ...options, runtime, timing: playerAttackTiming(state) }) };
 }
 
 export function resumeFieldAttack(next, previous) {
@@ -34,9 +34,11 @@ export function cancelPlayerAttackRuntime(owner, { numbers = false, runtime = nu
   return { state: ticket.state, feedback: ticket.feedback, ticket };
 }
 
-export function stepPlayerAttackRuntime(session, owner, { presentation, player, support, eventSequence, atMs = presentation.elapsedMs + 20, morphExpired }) {
+export function stepPlayerAttackRuntime(session, owner, { presentation, player, support, eventSequence, atMs, morphExpired }) {
+  const {fixedStepMs} = playerAttackTiming(owner.state);
+  if (atMs === undefined) atMs = presentation.elapsedMs + fixedStepMs;
   const runtime = session.active.runtime;
-  const expired = morphExpired ?? (presentation.activeBody.kind === "morph" && presentation.morphRemainingMs !== null && presentation.morphRemainingMs <= 20);
+  const expired = morphExpired ?? (presentation.activeBody.kind === "morph" && presentation.morphRemainingMs !== null && presentation.morphRemainingMs <= fixedStepMs);
   const changed = owner.bodyKey ? owner.bodyKey !== presentation.activeBody.key : !presentation.summon && !owner.state.companion && presentation.activeBody.kind !== 'morph';
   const cast = owner.state.cast;
   const noFinish = cast?.skillId === ASSASSINATE && cast.castSerial !== presentation.castSerial;

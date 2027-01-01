@@ -13,7 +13,7 @@
  * gravity at bottom+1. Jump leaves only with a horizontal key:
  * vx = direction * walkSpeed * 1.3, vy = -jumpSpeed * 0.3, then one air step.
  */
-import { BUSINESS_TICK_MS } from "./movement-sim.mjs";
+import { resolveSimulationTiming } from "../timing/simulation-timing.mjs";
 import { HELD_BUOYANT_JUMP_MS, stepAirVelocity } from "./movement-dynamics.mjs";
 import { queryRopeSegments } from "./rope-collision-plan.mjs";
 
@@ -115,18 +115,18 @@ function grabUp(state, segments, previous) {
   return attachRope(state, hit, Math.min(feet, hit.y2));
 }
 
-function advance(state, patch) {
+function advance(state, fixedStepMs, patch) {
   const {flashJump, ...motion} = state;
   return Object.freeze({
     ...motion,
     ...patch,
     tickIndex: state.tickIndex + 1,
-    simulationTimeMs: state.simulationTimeMs + BUSINESS_TICK_MS,
+    simulationTimeMs: state.simulationTimeMs + fixedStepMs,
   });
 }
 
-function leaveClimb(state, rope, facing, worldX, worldY, velocityX, velocityY) {
-  return advance(state, {
+function leaveClimb(state, rope, facing, worldX, worldY, velocityX, velocityY, fixedStepMs) {
+  return advance(state, fixedStepMs, {
     worldX: q(worldX),
     worldY: q(worldY),
     velocityX: q(velocityX),
@@ -149,9 +149,12 @@ function leaveClimb(state, rope, facing, worldX, worldY, velocityX, velocityY) {
  * @param {object} ropeCollisionPlan
  * @param {object} footholdCollisionPlan
  * @param {{ jumpPressed?: boolean, movementConfig?: object }} [edges]
+ * @param {ReturnType<typeof resolveSimulationTiming>} [timing]
  */
-export function stepClimbMovement(state, intent, ropeCollisionPlan, footholdCollisionPlan, edges = {}) {
+export function stepClimbMovement(state, intent, ropeCollisionPlan, footholdCollisionPlan, edges = {}, timing) {
   void ropeCollisionPlan;
+  const clock = resolveSimulationTiming(timing);
+  const { fixedStepMs, fixedStepSeconds: dt } = clock;
   const rope = state.ropeContact;
   if (!rope) throw new TypeError("climb state requires ropeContact");
   const verticalKey = verticalAxisFromIntent(intent);
@@ -171,13 +174,12 @@ export function stepClimbMovement(state, intent, ropeCollisionPlan, footholdColl
         return edges.stepDetachedMovement({ ...state, facing, velocityX, velocityY,
           grounded: false, contact: null, ropeContact: null, mode: "swim", locomotion: "swim",
           jumpRepeatMs: HELD_BUOYANT_JUMP_MS, ignoredFootholdId: null,
-        }, intent, footholdCollisionPlan, config, { ...edges, jumpPressed: false, jumpHeld: false });
+        }, intent, footholdCollisionPlan, config, { ...edges, jumpPressed: false, jumpHeld: false }, clock);
       }
-      const dt = BUSINESS_TICK_MS / 1000;
       const air = stepAirVelocity(velocityX, velocityY, direction, config, dt, edges.activeMotionScale);
       const worldX = state.worldX + ((velocityX + air.velocityX) * dt * 0.5);
       const worldY = state.worldY + ((velocityY + air.velocityY) * dt * 0.5);
-      return leaveClimb(state, rope, facing, worldX, worldY, air.velocityX, air.velocityY);
+      return leaveClimb(state, rope, facing, worldX, worldY, air.velocityX, air.velocityY, fixedStepMs);
     }
   }
 
@@ -185,15 +187,15 @@ export function stepClimbMovement(state, intent, ropeCollisionPlan, footholdColl
   if (verticalKey !== 0) {
     worldY = q(worldY + (CLIMB_DELTA_PER_TICK * verticalKey * (edges.activeMotionScale ?? 1)));
     if (verticalKey > 0 && worldY > rope.y2) {
-      return leaveClimb(state, rope, facing, rope.x, rope.y2 + 1, 0, 0);
+      return leaveClimb(state, rope, facing, rope.x, rope.y2 + 1, 0, 0, fixedStepMs);
     }
     if (verticalKey < 0 && worldY < rope.y1) {
-      if (rope.uf) return leaveClimb(state, rope, facing, rope.x, rope.y1 - 5, 0, 0);
+      if (rope.uf) return leaveClimb(state, rope, facing, rope.x, rope.y1 - 5, 0, 0, fixedStepMs);
       worldY = q(rope.y1);
     }
   }
 
-  return advance(state, {
+  return advance(state, fixedStepMs, {
     worldX: q(rope.x),
     worldY,
     velocityX: 0,
@@ -218,6 +220,7 @@ export function stepClimbMovement(state, intent, ropeCollisionPlan, footholdColl
  * @param {object} movementConfig
  * @param {object} edges
  * @param {Function} stepMovementFn
+ * @param {ReturnType<typeof resolveSimulationTiming>} [timing]
  */
 export function stepLandMovementWithRope(
   state,
@@ -227,8 +230,9 @@ export function stepLandMovementWithRope(
   movementConfig,
   edges,
   stepMovementFn,
+  timing,
 ) {
-  const next = stepMovementFn(state, intent, footholdCollisionPlan, movementConfig, edges);
+  const next = stepMovementFn(state, intent, footholdCollisionPlan, movementConfig, edges, timing);
   // A battleship can walk, jump, drop and swim. Only skip the two grab tests.
   if (edges?.blockClimb) return next;
   const segments = ropeCollisionPlan?.segments ?? [];

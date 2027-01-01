@@ -113,7 +113,7 @@ import { movementIntentDuringSkillBody, movementIntentFromHeld } from "../../../
 import {
   PortalRenderPublicationError,
 } from "./portal/host/portal-cross-map-commit.mjs";
-import {BUSINESS_TICK_MS} from "../../../../src/simulation/movement/movement-sim.mjs";
+import {resolveSimulationTiming} from "../../../../src/simulation/timing/simulation-timing.mjs";
 import {applyMovementToFieldState} from "./avatar/movement-field-projection.mjs";
 import { validateFootholdCollisionPlan } from "../../../../src/simulation/movement/foothold-collision-plan.mjs";
 import { validateRopeCollisionPlan } from "../../../../src/simulation/movement/rope-collision-plan.mjs";
@@ -181,6 +181,8 @@ export default defineSubsystem(scope => {
   async function initializeWorld(session) {
     const {signal} = session;
     const params = session.frame.params;
+    const timing = resolveSimulationTiming(params?.simulation);
+    const {fixedStepMs} = timing;
     const resumable = params?.key === 'initial';
     let bootstrap;
     try {
@@ -214,7 +216,7 @@ export default defineSubsystem(scope => {
     let attackContent = null, attackOwner = null, attackProjection = null, eventSequence = 0;
     let ordinaryProjection = null, ordinaryPlan = null;
     const playerSessionToken = globalThis.crypto.randomUUID();
-    const lrss = new Handler({avatarId:PLAYER_WORLD_ITEM_KEY});
+    const lrss = new Handler({avatarId:PLAYER_WORLD_ITEM_KEY,timing});
     let skillResourceDomain = null;
     let unsubscribeViewport = null;
     let consumer = null, menu = null;
@@ -363,7 +365,7 @@ export default defineSubsystem(scope => {
       let renderRoot = projectInitialMovementRoot(projection.root, fieldState, cam0);
       let initialMapCandidate = null;
       if (activePlan.mobPlan) {
-        lrss.maps = createMapSession(params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG, { reuseCombatFrames: true });
+        lrss.maps = createMapSession(params?.mapStateCache ?? MAP_SESSION_DEFAULT_CONFIG, { reuseCombatFrames: true, timing });
         const skillSeed = activePlan.mobPlan.formatVersion === 5 ? await lrss.maps.prepareSkillSeed(activePlan.mobPlan) : undefined;
         initialMapCandidate = lrss.maps.prepare(activePlan, renderRoot, fieldState.player, sceneEpoch, performance.now(), undefined,
           hasOrdinaryCombat(activePlan.mobPlan) ? {playerId:PLAYER_WORLD_ITEM_KEY,playerSessionToken,sceneEpoch,contextRevision:0}:undefined, skillSeed);
@@ -396,7 +398,7 @@ export default defineSubsystem(scope => {
       drops = enterDropField(dropPlan,activePlan.mapId,footholdCollisionPlan.segments);
       const avatarAttrs = projectAvatarLocomotionAttrs(fieldState);
       avatarAction = avatarAttrs.action;
-      contactRuntime = createContactRuntime({sceneEpoch});
+      contactRuntime = createContactRuntime({sceneEpoch,timing});
       contactVisuals = prepareContactVisuals(avatarTemplate,skillPlan);
       if (skillPlan?.forms) renderRoot = bindAvatarCatalog(renderRoot, PLAYER_WORLD_ITEM_KEY, avatarTemplate);
       scene = createSceneProjection(renderRoot, import.meta.wtFrameTiming ? {probe:frameTiming.scene(sceneEpoch)} : undefined);
@@ -410,9 +412,9 @@ export default defineSubsystem(scope => {
           ordinaryPlan=await loadMobOrdinaryAttackPlan(scope.content??scope,signal);
           if(ordinaryPlan.compatibilityStamp!==activePlan.mobPlan.ordinaryContentStamp)throw new TypeError('foreign ordinary content stamp');
           contactRuntime.close();
-          lrss.combat=createMapCombatRuntime(lrss.maps,initialMapCandidate.next.runtime,{contentPlan:attackContent,eventSequence});
+          lrss.combat=createMapCombatRuntime(lrss.maps,initialMapCandidate.next.runtime,{contentPlan:attackContent,eventSequence,timing});
           contactRuntime=lrss.combat;attackOwner=lrss.combat.attack;ordinaryProjection=createMobOrdinaryFeedbackProjection();
-        } else attackOwner = createPlayerAttackRuntime(initialMapCandidate.next.runtime, { contentPlan: attackContent, sceneEpoch, eventSequence });
+        } else attackOwner = createPlayerAttackRuntime(initialMapCandidate.next.runtime, { contentPlan: attackContent, sceneEpoch, eventSequence, timing });
         attackProjection = createAttackFeedbackProjection(attackContent);
       }
 
@@ -705,7 +707,7 @@ export default defineSubsystem(scope => {
 
       function advanceDrops(previous, player, pickup, cues) {
         if (!previous.items.length) return previous;
-        const next = stepDrops(previous,BUSINESS_TICK_MS,{player,pickup});
+        const next = stepDrops(previous,fixedStepMs,{player,pickup});
         if (sound) for (const event of next.events)
           cues.push(event.clip === 'hit4211006' ? sound.cue('skill','player',event.clip,event.id)
             : sound.cue('game','drops',event.clip,event.id,dropVolume(event,player)));
@@ -724,14 +726,14 @@ export default defineSubsystem(scope => {
           holdingBow:heldButtons.includes('east'),
           handler:lrss,combat:lrss.combat,count,segments:footholdCollisionPlan.segments,mapPlan:activePlan,runtime:lrss.maps.active.runtime,
           body:presentation,field:fieldState,movement:lrss.movement,jump:jumpLatch,intent:movementIntent,
-          forkBody:forkPresentation,stepMovement:stepAvatarMovement,writes:body=>avatarExecutionWrites(body,skillPlan),ready:sceneGate.ready,
+          forkBody:forkPresentation,stepMovement:stepAvatarMovement,writes:body=>avatarExecutionWrites(body,skillPlan,timing),ready:sceneGate.ready,
           ordinaryPrepared:sceneGate.ready&&ordinaryPlan!==null,travelPending:field=>field.portalTravel?.phase==='preparing',
           avatar:avatarTemplate,skillPlan,visuals:contactVisuals,
           afterTick(result,{body,field,movement,stunned,runtime}){
             showStance(body,movement,cues,result.outcome);
             collectMovementSound(cues,movement);
             const cast = body.activeCast;
-            if (sound && cast?.body.offsetMs && cast.elapsedMs - cast.body.offsetMs < BUSINESS_TICK_MS)
+            if (sound && cast?.body.offsetMs && cast.elapsedMs - cast.body.offsetMs < fixedStepMs)
               cues.push(sound.cue('skill','player',ASSASSINATE_FINISH,cast.serial));
             nextDrops = advanceDrops(nextDrops,field.player,pickup,cues);
             nextDrops = earnDrops(nextDrops,footholdCollisionPlan.segments,body,skillPlan,combatBusiness(result)?.outgoing);
@@ -741,7 +743,7 @@ export default defineSubsystem(scope => {
               companion:result.attack.feedback.companion, bursts: result.attack.feedback.bursts,
               incoming: result.outcome, starts: result.source.starts, skills: true,
             });
-            clock+=BUSINESS_TICK_MS;
+            clock+=fixedStepMs;
             portalDecision=automaticPortalDecision(gate,field,movement,body,stunned);
             const transfer=!portalDecision && sceneGate.ready && passengerTransfer(field,clock);
             if(transfer) portalDecision=evaluatePortalCandidate({activePlan,fieldState:field,candidate:transfer});
@@ -770,7 +772,7 @@ export default defineSubsystem(scope => {
           });
         } catch(error){
           if(!rejected)throw error;
-          simAccumulatorMs+=count*BUSINESS_TICK_MS;
+          simAccumulatorMs+=count*fixedStepMs;
           if(!retryingCombatPublication){
             retryingCombatPublication=true;
             try { globalThis.console?.warn?.('[adventure-map] combat render rejected, retry pending',error.message); }
@@ -795,7 +797,7 @@ export default defineSubsystem(scope => {
         syncCharge();
         if(portalDecision){
           if(portalDecision.type==='same-map'){
-            simAccumulatorMs+=(count-ticket.executed)*BUSINESS_TICK_MS;
+            simAccumulatorMs+=(count-ticket.executed)*fixedStepMs;
             applySameMapPortalCommit(portalDecision.commit);
           }
           else startCrossMapPortalPrepare(portalDecision);
@@ -811,7 +813,7 @@ export default defineSubsystem(scope => {
               runCombatTicks(1);
               count--;
               if (retryingCombatPublication || !transition.playable || fieldState.portalTravel?.phase === 'preparing') {
-                simAccumulatorMs += count*BUSINESS_TICK_MS;
+                simAccumulatorMs += count*fixedStepMs;
                 return;
               }
               northPressed = false;
@@ -825,7 +827,7 @@ export default defineSubsystem(scope => {
             runCombatTicks(1);
             count--;
             if (retryingCombatPublication || !transition.playable || fieldState.portalTravel?.phase === 'preparing') {
-              simAccumulatorMs += count*BUSINESS_TICK_MS;
+              simAccumulatorMs += count*fixedStepMs;
               break;
             }
           }
@@ -870,7 +872,7 @@ export default defineSubsystem(scope => {
             attackOwner = attack.owner; eventSequence = attack.eventSequence;
           } else if (presentation.activeCast?.dawn?.id===DAWN.panic) {
             const {elapsedMs,dawn}=presentation.activeCast;
-            if (elapsedMs<dawn.atMs && elapsedMs+20>=dawn.atMs)
+            if (elapsedMs<dawn.atMs && elapsedMs+fixedStepMs>=dawn.atMs)
               presentation.combo=releaseCombo(presentation.combo,dawn,0);
           }
           const contact = contactRuntime.step({ready:sceneGate.ready,previousPlayer,movement:lrss.movement,
@@ -883,7 +885,7 @@ export default defineSubsystem(scope => {
           const afterContactAction=locomotionBodyAction();
           if(!sequenceActive && afterContactAction!==locomotionName) presentation.locomotionElapsedMs=0;
           locomotionName=afterContactAction;
-          lrss.withAvatarWrites({...avatarExecutionWrites(presentation,skillPlan),
+          lrss.withAvatarWrites({...avatarExecutionWrites(presentation,skillPlan,timing),
             bodyChanged:avatarSkillWrites(skillAdmissionHost).bodyChanged},writes=>{
           writes.write('advance',previousPlayer,lrss.movement);
           writes.write('morph',fieldState);
@@ -893,7 +895,7 @@ export default defineSubsystem(scope => {
           drops = advanceDrops(drops,fieldState.player,pickupPressed,cues);
           pickupPressed = false;
           if (tryAutomaticPortalTravel()) {
-            if (transition.playable) simAccumulatorMs += (count - index - 1) * BUSINESS_TICK_MS;
+            if (transition.playable) simAccumulatorMs += (count - index - 1) * fixedStepMs;
             break;
           }
         }
@@ -903,7 +905,7 @@ export default defineSubsystem(scope => {
       };
 
       const drainSimulation = (elapsedMs) => {
-        const plan = planSchedulerDrain(elapsedMs, simAccumulatorMs);
+        const plan = planSchedulerDrain(elapsedMs, simAccumulatorMs, timing);
         simAccumulatorMs = plan.nextAccumulatorMs;
         if (plan.diagnostic) {
           schedulerDiscardedTicks += plan.diagnostic.discardedTicks;

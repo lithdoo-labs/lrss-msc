@@ -12,6 +12,27 @@ import {readProductInput} from '../../projects/boss-battle/scripts/product-input
 import {readProductInput as readTravelInput} from '../../projects/shared/avatar-presets/product-input.mjs';
 import {writePayload} from '../../tools/pwa/payload-records.mjs';
 import {adoptField, projectRoot, sourceRoot as gameRoot} from '../../projects/boss-battle/scripts/content.mjs';
+import {readSimulationConfig, withSimulationConfig} from '../../projects/shared/game-flow/simulation-config.node.mjs';
+
+test('simulation settings preserve both default game entries and existing launch options', async t => {
+  for (const root of [gameRoot, projectRoot]) {
+    const entry = await readFile(join(root, 'game.json'), 'utf8');
+    assert.equal((await readSimulationConfig(root)).fixedStepMs, 20);
+    assert.equal(await withSimulationConfig(root, entry), entry);
+  }
+  const root = await mkdtemp(join(tmpdir(), 'simulation-input-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const entry = JSON.stringify({initial: {subsystem: 'base', input: {settings: true}}});
+  assert.equal(await withSimulationConfig(root, entry), entry);
+  await writeFile(join(root, 'simulation.json'), '{"fixedStepMs":20}');
+  assert.equal(await withSimulationConfig(root, entry), entry);
+  const override = JSON.stringify({initial: {input: {simulation: {fixedStepMs: 30}}}});
+  await assert.rejects(withSimulationConfig(root, override), /fixedStepMs/);
+  for (const text of ['{broken', 'null', '{}', '{"fixedStepMs":"20"}', '{"fixedStepMs":30}']) {
+    await writeFile(join(root, 'simulation.json'), text);
+    await assert.rejects(withSimulationConfig(root, entry), /simulation\.json/);
+  }
+});
 
 test('Boss Battle build code uses no private World Travel systems or inferred staging paths', async () => {
   const scripts = await Promise.all(['build', 'content', 'product-input'].map(name =>

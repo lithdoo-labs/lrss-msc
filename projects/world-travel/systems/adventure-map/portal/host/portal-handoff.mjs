@@ -68,9 +68,9 @@ export function preparePortalHandoff(host, commit, skillSeed, banish, preparedRe
     const mapCandidate = lrss.maps?.prepare(commit.activePlan, retargetedRoot, commit.fieldState.player, commit.sceneEpoch, performance.now(),
       lrss.combat?contactTicket.runtime:sourceAttack?.ticket.runtime,nextContext,skillSeed,carriedEffects);
     const nextCombat= lrss.combat&&mapCandidate ? createMapCombatRuntime(lrss.maps,mapCandidate.next.runtime,
-      {contentPlan:attackContent,incomingState:contactTicket.state,eventSequence,controls:carried}):null;
+      {contentPlan:attackContent,incomingState:contactTicket.state,eventSequence,controls:carried,timing:lrss.timing}):null;
     const nextAttack = nextCombat?.attack??(mapCandidate&&createPlayerAttackRuntime(mapCandidate.next.runtime,
-      { contentPlan: attackContent, sceneEpoch: commit.sceneEpoch, eventSequence }));
+      { contentPlan: attackContent, sceneEpoch: commit.sceneEpoch, eventSequence, timing:lrss.timing }));
     const projected = mapCandidate?.renderRoot ?? retargetedRoot;
     const targetRoot = skillPlan.forms ? bindAvatarCatalog(projected, PLAYER_WORLD_ITEM_KEY, targetAvatar) : projected;
     const sound = host.prepareAudio?.(commit.activePlan, commit.sceneEpoch);

@@ -1,4 +1,5 @@
 /** One incoming reducer for ordinary + body contact. Same RNG, clocks, feedback and impulse request. */
+import {MAX_CATCH_UP_TICKS} from '../timing/simulation-timing.mjs';
 import { createContactState, setContactAdmission, synchronizeContactSequence, resetContactContext,
   validateContactTickInput, settleIncomingSelection, contactFeedback } from './contact-state.mjs';
 import { contactPairIntersection, validateContactPoint, contactRectsIntersect, ordinaryPlayerWorldRect } from './contact-geometry.mjs';
@@ -137,7 +138,7 @@ export function stepIncomingHitTick(state, input, mistEntry) {
 }
 
 export function stepIncomingHitTicks(state, inputs) {
-  contextOf(state); list(inputs, 8); const outcomes = [], decisions = [];
+  contextOf(state); list(inputs, MAX_CATCH_UP_TICKS); const outcomes = [], decisions = [];
   for (const input of inputs) {
     const result = stepIncomingHitTick(state, input); state = result.state;
     if (result.outcome) outcomes.push(result.outcome); decisions.push(result.reason);

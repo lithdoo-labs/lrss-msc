@@ -6,7 +6,8 @@ import {assassinateLineDelay} from '../../../../../../src/simulation/skills/assa
 import {SAVAGE_BLOW, lineIntervalMs, bishopImpactDelay} from '../../../../../../src/simulation/skills/skill-timing.mjs';
 import {GRENADE} from '../../../../../../src/simulation/skills/captain.mjs';
 import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects.mjs';
-import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
+import { resolveSimulationTiming } from '../../../../../../src/simulation/timing/simulation-timing.mjs';
+import { freezeDeep, MobContractError, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
 import { mapLookups } from "../../map/map-simulation-plan.mjs";
 import { combatTargetSlots } from '../mob/mob-placement.mjs';
@@ -14,20 +15,28 @@ import { mobActionFrame, mobPosition, mobFacing } from "../../map/map-runtime-st
 import { layoutDamageNumber } from "../../presentation/combat/damage-number-projection.mjs";
 import { contactWorldRect, validateContactPoint } from "../contact/contact-geometry.mjs";
 
-const owned = new WeakSet();
-const own = state => { freezeDeep(state); owned.add(state); return state; };
-const check = state => requireMob(owned.has(state), "expected owned attack feedback");
-const clock = atMs => { number(atMs, 0, Number.MAX_SAFE_INTEGER - 20, true); requireMob(atMs % 20 === 0, "feedback requires 20ms time"); };
+const clocks = new WeakMap();
+const own = (state, timing) => { freezeDeep(state); clocks.set(state, timing); return state; };
+function timingOf(state) {
+  const timing = clocks.get(state);
+  requireMob(timing, "expected owned attack feedback");
+  return timing;
+}
+function clock(atMs, {fixedStepMs}) {
+  number(atMs, 0, Number.MAX_SAFE_INTEGER - fixedStepMs, true);
+  if (atMs % fixedStepMs !== 0) throw new MobContractError(`feedback requires ${fixedStepMs}ms time`);
+}
 const assertMap = (state, runtime) => requireMob(runtime.instanceGeneration === state.mapGeneration
   && runtime.plan.mapId === state.mapId, "foreign feedback map");
 
 /** M8.5 reactions overlap attack occupancy; legacy policy retains its hit pose rule. */
 export const attackFeedbackReactionActive = (content, mob) => content.policy.marker === 'reaction-active'
   ? mob.combat.reactionRemainingMs > 0 : mob.combat.pose === 'hit';
-export function createAttackFeedback({ contentPlan, runtime, sceneEpoch, atMs = 0 }) {
-  number(sceneEpoch, 0, Number.MAX_SAFE_INTEGER, true); clock(atMs);
+export function createAttackFeedback({ contentPlan, runtime, sceneEpoch, atMs = 0, timing }) {
+  const sessionTiming = resolveSimulationTiming(timing);
+  number(sceneEpoch, 0, Number.MAX_SAFE_INTEGER, true); clock(atMs, sessionTiming);
   return own({ contentPlan: validatePlayerAttackContentPlan(contentPlan), sceneEpoch, mapId: runtime.plan.mapId,
-    mapGeneration: runtime.instanceGeneration, atMs, lastEventSequence: 0, lastSettledCastSerial: 0, numbers: [], hits: [], markers: [] });
+    mapGeneration: runtime.instanceGeneration, atMs, lastEventSequence: 0, lastSettledCastSerial: 0, numbers: [], hits: [], markers: [] }, sessionTiming);
 }
 
 /** Missing main boxes hold the last anchor; no image-size fallback. */
@@ -63,17 +72,19 @@ function lookupTarget(runtime) {
 
 /** Advance OLD records after mob motion, before committing this tick's outcomes. */
 export function advanceAttackFeedback(state, runtime, atMs) {
-  check(state); assertMap(state, runtime); clock(atMs);
-  requireMob(atMs === state.atMs + 20, "feedback must execute each 20ms tick exactly once");
+  const timing = timingOf(state), {fixedStepMs} = timing;
+  assertMap(state, runtime); clock(atMs, timing);
+  if (atMs !== state.atMs + fixedStepMs)
+    throw new MobContractError(`feedback must execute each ${fixedStepMs}ms tick exactly once`);
   if (!state.numbers.length && !state.hits.length && !state.markers.length && !state.bursts) {
-    return own({ ...state, atMs });
+    return own({ ...state, atMs }, timing);
   }
   const target = lookupTarget(runtime);
   const update = (records, type) => {
     if (!records.length) return records;
     const next = [];
     for (const record of records) {
-      const mob = target(record.targetInstanceId), ageMs = record.ageMs + 20;
+      const mob = target(record.targetInstanceId), ageMs = record.ageMs + fixedStepMs;
       const skill = state.contentPlan.skills[record.skillId];
       if (record.catchTrack) {
         const effect = state.contentPlan.skills[PALADIN.magnet].effects[record.catchTrack];
@@ -97,7 +108,7 @@ export function advanceAttackFeedback(state, runtime, atMs) {
   // Already displayed labels and the committed damage record stay fixed.
   const numbers = state.numbers.length ? [] : state.numbers;
   for (const n of state.numbers) {
-    const ageMs = n.ageMs + 20;
+    const ageMs = n.ageMs + fixedStepMs;
     if (ageMs >= 1000) continue;
     if (ageMs !== 0 || !n.follow) {
       numbers.push({...n,ageMs});
@@ -113,15 +124,15 @@ export function advanceAttackFeedback(state, runtime, atMs) {
       worldY:start.worldY + (now.worldY-follow.worldY)}});
   }
   const {bursts, ...rest} = state;
-  const active = bursts?.map(b => ({...b,elapsedMs:b.elapsedMs+20}))
+  const active = bursts?.map(b => ({...b,elapsedMs:b.elapsedMs+fixedStepMs}))
     .filter(b => b.elapsedMs < state.contentPlan.skills[GRENADE].effects.special.durationMs);
   return own({ ...rest, atMs, numbers, ...(active?.length && {bursts:active}),
-    hits: update(state.hits, "hit"), markers: update(state.markers, "mob") });
+    hits: update(state.hits, "hit"), markers: update(state.markers, "mob") }, timing);
 }
 
 /** Pure node candidate: preflight before its owner's final synchronous commit. No partial feedback on error. */
 export function commitAttackFeedback(state, runtime, { outcomes, reactions, catches, settlements = [], state:attack, periodic = false, burst }) {
-  check(state); assertMap(state, runtime);
+  const timing = timingOf(state); assertMap(state, runtime);
   const bomb = outcomes?.[0]?.skillId === '4211006';
   requireMob(Array.isArray(outcomes) && outcomes.length <= (periodic ? 128 : bomb ? 30 : outcomes[0]?.skillId===DAWN.driver ? 32 : 15) && Array.isArray(reactions), "invalid feedback node");
   // A cast can move a projectile or retire an area without settling a hit.
@@ -239,19 +250,19 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
     ...(attack?.volleys && {volleys:attack.volleys}),
     ...(attack?.companion && {companion:attack.companion}),
     ...(attack?.areas && {areas:attack.areas}),
-    ...(attack?.projectile && {projectile:attack.projectile}), numbers, hits, markers });
+    ...(attack?.projectile && {projectile:attack.projectile}), numbers, hits, markers }, timing);
 }
 
 /** Morph clears targets only; successful portal/close also clear numbers. Never reset event deduplication. */
 export function clearAttackFeedback(state, { numbers = false } = {}) {
-  check(state); oneOf(numbers, [true, false]);
+  const timing = timingOf(state); oneOf(numbers, [true, false]);
   const {projectile, volleys, areas, companion, grenades, bursts, ...rest} = state;
-  return own({ ...rest, hits: [], markers: [], numbers: numbers ? [] : state.numbers });
+  return own({ ...rest, hits: [], markers: [], numbers: numbers ? [] : state.numbers }, timing);
 }
 
 export function retainFieldFeedback(state, {areas, companion}) {
-  check(state);
-  return own({...state, ...(areas && {areas}), ...(companion && {companion})});
+  const timing = timingOf(state);
+  return own({...state, ...(areas && {areas}), ...(companion && {companion})}, timing);
 }
 
-export function attackFeedbackSlots(state) { check(state); return Math.max(0, 8 - state.numbers.length); }
+export function attackFeedbackSlots(state) { timingOf(state); return Math.max(0, 8 - state.numbers.length); }

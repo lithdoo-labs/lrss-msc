@@ -1,5 +1,6 @@
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {releaseAreas} from './detonation.mjs';
+import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import {commitStarts} from './spells.mjs';
 import {coreAction} from './core-action.mjs';
 import {encounterFor} from './encounter.mjs';
@@ -15,9 +16,10 @@ export function createBoss(field) {
 }
 
 // Stage all state, including random draws, before the host publishes any changes.
-export function stepBoss(previous, field, nodes, player, target, readyAction = null) {
+export function stepBoss(previous, field, nodes, player, target, readyAction = null, sessionTiming) {
+  const timing = resolveSimulationTiming(sessionTiming);
   if (field.boss.event.kind === 'sequence' && previous.phase === 'victory') return previous;
-  const state = {...previous, time: previous.time + 20, numbers: previous.numbers.slice(),
+  const state = {...previous, time: previous.time + timing.fixedStepMs, numbers: previous.numbers.slice(),
     mobs: previous.mobs.map(m => ({...m}))};
   state.numbers.forEach((row, index) => {
     if (row?.next && state.time >= row.next.at) state.numbers[index] = row.next;
@@ -44,7 +46,7 @@ export function stepBoss(previous, field, nodes, player, target, readyAction = n
       const legacyToken = typeof readyAction === 'string' ? readyAction : readyAction?.ready === true && readyAction.token;
       const canCast = mob.capabilities ? !mob.stopped : !request || (!request.casting && request.token === legacyToken);
       const reply=readyAction instanceof Map ? readyAction.get(request?.token) : readyAction;
-      stepMonster(state,mob,field,actions,player,target,canCast,mob.capabilities ? reply : request?.name,starts);
+      stepMonster(state,mob,field,actions,player,target,canCast,mob.capabilities ? reply : request?.name,starts,timing);
     }
     if (starts?.length) commitStarts(state,field.boss,starts,player);
   }

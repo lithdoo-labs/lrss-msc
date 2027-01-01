@@ -1,7 +1,7 @@
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
 import { mobPlacement } from "./mob-placement.mjs";
 import { hasOrdinaryCombat } from "./mob-skill-content.mjs";
-/** DR-05 bounded ordinary presentation state. Explicit 20ms business input; no Render/ready clock. */
+import { resolveSimulationTiming } from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 import { freezeDeep, number, record, requireMob } from './mob-contract.mjs';
 import { validateMapRuntime, mobPosition } from '../../map/map-runtime-state.mjs';
 import { sameMobTargetContext } from './mob-combat-state.mjs';
@@ -64,12 +64,14 @@ export function createMobOrdinaryFeedback(runtime) {
 /** Preflight against the DR-04 candidate runtime, then install alongside that candidate on success.
  * Old records advance first. Retry/paint callbacks must never call this function.
  */
-export function stepMobOrdinaryFeedback(state, runtime, { ordinary, outcome = null, player, tick = runtime.simulationTimeMs / 20 }) {
+export function stepMobOrdinaryFeedback(state, runtime, input, timing) {
+  const {fixedStepMs} = resolveSimulationTiming(timing);
+  const {ordinary, outcome = null, player, tick = runtime.simulationTimeMs / fixedStepMs} = input;
   check(state, runtime); playerCenter(player);
-  requireMob(!state.closed, 'ordinary feedback is closed'); number(tick, 0, Number.MAX_SAFE_INTEGER / 20, true);
+  requireMob(!state.closed, 'ordinary feedback is closed'); number(tick, 0, Number.MAX_SAFE_INTEGER / fixedStepMs, true);
   requireMob(player.targetId === state.context.playerId, 'foreign feedback player');
-  const atMs = runtime.simulationTimeMs, delta = state.processed ? 20 : atMs - state.atMs;
-  requireMob((state.processed ? atMs === state.atMs + 20 : delta === 0 || delta === 20), 'ordinary feedback requires each executed tick exactly once');
+  const atMs = runtime.simulationTimeMs, delta = state.processed ? fixedStepMs : atMs - state.atMs;
+  requireMob((state.processed ? atMs === state.atMs + fixedStepMs : delta === 0 || delta === fixedStepMs), 'ordinary feedback requires each executed tick exactly once');
   record(ordinary, ['starts', 'sourceEffects', 'retiredProjectiles', 'candidates', ...(runtime.plan.formatVersion===5 ? ['skillReleases'] : [])]);
   for (const name of ['starts', 'sourceEffects', 'retiredProjectiles', 'candidates'])
     requireMob(Array.isArray(ordinary[name]) && ordinary[name].length <= runtime.mobs.length, 'ordinary feedback event budget exceeded');
@@ -118,7 +120,7 @@ export function stepMobOrdinaryFeedback(state, runtime, { ordinary, outcome = nu
   let sequence = state.lastEventSequence;
   if (outcome) {
     requireMob(outcome.sceneEpoch === state.context.sceneEpoch && outcome.targetId === state.context.playerId
-      && outcome.contactAtMs === tick * 20 && outcome.tick === tick, 'stale incoming feedback');
+      && outcome.contactAtMs === tick * fixedStepMs && outcome.tick === tick, 'stale incoming feedback');
     const parts = outcome.eventId?.split(':');
     requireMob(parts?.length === 2 && parts[0] === String(state.context.sceneEpoch) && /^[1-9][0-9]*$/u.test(parts[1]), 'invalid incoming feedback event');
     number(Number(parts[1]), sequence + 1, Number.MAX_SAFE_INTEGER, true); sequence = Number(parts[1]);

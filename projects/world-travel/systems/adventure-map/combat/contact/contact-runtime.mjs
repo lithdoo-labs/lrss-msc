@@ -1,4 +1,5 @@
 import { mobPlacement } from "../mob/mob-placement.mjs";
+import { resolveSimulationTiming } from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 /** Player-session contact ownership. No renderer, wall clock or map-cache state. */
 import { createContactState, setContactAdmission, synchronizeContactSequence, resetContactContext, stepContactTick } from './contact-state.mjs';
 import { contactRandomDefaults } from './contact-random-defaults.mjs';
@@ -73,9 +74,9 @@ export function buildContactTickInput(args) {
   return args.presentation.darkSightMs > 0 ? {...input,candidates:[]} : input;
 }
 
-export function createContactRuntime({sceneEpoch=0,resultRandom,jitterRandom}={}) {
+export function createContactRuntime({sceneEpoch=0,resultRandom,jitterRandom,timing}={}) {
   ({resultRandom,jitterRandom}=contactRandomDefaults(resultRandom,jitterRandom));
-  let state = createContactState({sceneEpoch,resultRandom,jitterRandom});
+  let state = createContactState({sceneEpoch,resultRandom,jitterRandom,timing});
   let transitions = new WeakMap();
   const open = () => {if (!state) throw new Error('contact runtime closed');};
   return {
@@ -104,9 +105,10 @@ export function createContactRuntime({sceneEpoch=0,resultRandom,jitterRandom}={}
 }
 
 /** Low-level M8.5 incoming owner; the formal whole-tick owner is map-combat-runtime.mjs. */
-export function createIncomingHitRuntime({combatContext,resultRandom,jitterRandom}={}) {
+export function createIncomingHitRuntime({combatContext,resultRandom,jitterRandom,timing:sessionTiming}={}) {
+  const timing=resolveSimulationTiming(sessionTiming);
   ({resultRandom,jitterRandom}=contactRandomDefaults(resultRandom,jitterRandom));
-  let state=createIncomingHitState({context:combatContext,resultRandom,jitterRandom}),tickets=new WeakMap(),transitions=new WeakMap();
+  let state=createIncomingHitState({context:combatContext,resultRandom,jitterRandom,timing}),tickets=new WeakMap(),transitions=new WeakMap();
   const clocks=new WeakMap(),open=()=>requireMob(state!==null,'incoming runtime closed');
   const owner={
     get state(){return state;},
@@ -114,12 +116,12 @@ export function createIncomingHitRuntime({combatContext,resultRandom,jitterRando
     prepare(args){
       open();const runtime=args.runtime,context=incomingHitContext(state),last=clocks.get(runtime);
       requireMob(runtime?.plan.formatVersion===4&&sameMobTargetContext(runtime.combatContext,context),'foreign incoming map context');
-      requireMob(!last||!sameMobTargetContext(last.context,context)||runtime.simulationTimeMs===last.time+20,'incoming requires one executed map tick');
+      requireMob(!last||!sameMobTargetContext(last.context,context)||runtime.simulationTimeMs===last.time+timing.fixedStepMs,'incoming requires one executed map tick');
       const base=setIncomingHitAdmission(synchronizeIncomingHitSequence(state,args.eventSequence??state.eventSequence),args.ready?'ready':'loading');
       const legacy=buildContactTickInput({...args,state:base});
       const prepared=prepareMobIncomingTick(runtime,base,{context,tick:legacy.tick,geometryRevision:legacy.geometryRevision,player:legacy.player,
         candidates:legacy.candidates,ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,travelPending:args.travelPending??false,
-        stanceMs:legacy.stanceMs,movement:args.movement,eventSequence:base.eventSequence});
+        stanceMs:legacy.stanceMs,movement:args.movement,eventSequence:base.eventSequence},timing);
       const ticket=Object.freeze({state:prepared.state,outcome:prepared.outcome,runtime:prepared.runtime,movement:prepared.movement,ordinary:prepared.ordinary,ai:prepared.ai});
       tickets=new WeakMap();tickets.set(ticket,{base:state,prepared,runtime,context,args,
         presentation:JSON.stringify(args.presentation),player:JSON.stringify(args.fieldState.player)});return ticket;

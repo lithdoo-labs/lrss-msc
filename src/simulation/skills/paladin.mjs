@@ -1,4 +1,5 @@
 import {rayContact} from './ray.mjs';
+import {warriorImpactDelay} from './skill-timing.mjs';
 
 // Only the ID of the active blunt-weapon charge persists between fields.
 // CMS079 effect folders are ordered by element, independently of the V cycle.
@@ -38,7 +39,7 @@ export function paladinControl(cast) {
 export function paladinHit(cast, targetIndex) {
   return cast.id === group ? (cast.serial + targetIndex) % 2 : cast.branch;
 }
-export const paladinDelay = index => Math.ceil(Math.min(280,70*index)/20)*20;
+export const paladinDelay = index => warriorImpactDelay(index);
 export function paladinTrack(track, cast) {
   return (!track.pose || track.pose === cast?.action) && (!track.element || track.element === cast?.element);
 }

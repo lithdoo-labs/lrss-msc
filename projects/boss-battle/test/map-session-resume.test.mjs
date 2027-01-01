@@ -217,13 +217,55 @@ function harness(t, x = 520, adapt = value=>value) {
         payload: {targetKey, domainId: 'scene', data: {ready, token}}});
     },
     get state() { return world.state; }, get scene() { return scene; },
+    get timing() { return arrivals.mock.calls.at(-1).this.timing; },
     get arrivals() { return arrivals.mock.callCount(); }, failRead(key) { failNext = key; }};
 }
+
+// Pre-change Free Market trace. Track action time separately from movement
+// because the jump resets the animation clock.
+for (const params of [initial, {...initial, simulation: {fixedStepMs: 20}}]) {
+  test('Boss Battle 20 ms baseline with ' + (params.simulation ? 'explicit' : 'default') + ' timing', async t => {
+    const h = harness(t);
+    const first = await h.enter(params);
+    const clock = h.timing;
+    assert.ok(Object.isFrozen(clock));
+    assert.deepEqual(clock, {fixedStepMs:20, fixedStepSeconds:0.02});
+    // Mutating the launch input after startup cannot change this session.
+    if (params.simulation) params.simulation.fixedStepMs = 30;
+    const trace = [60, 19, 1, 40, 245, 15].map(ms => {
+      if (ms === 40) h.press('south');
+      h.advance(ms);
+      const m = h.state.movement;
+      return [m.tickIndex, m.simulationTimeMs, h.state.elapsedMs, m.worldX, m.worldY, m.velocityY];
+    });
+    assert.deepEqual(trace, [
+      [3,60,60,520,4,0], [3,60,60,520,4,0], [4,80,80,520,4,0],
+      [6,120,40,520,-16.6,-475], [14,280,200,520,-67,-155], [15,300,220,520,-69.7,-115],
+    ]);
+    await h.pause(first, MARKET);
+    for (const fixedStepMs of [20, 30]) {
+      const rejected = await h.call({...resume, simulation: {fixedStepMs}}).outcome;
+      assert.equal(rejected.error.code, 'BOSS_BATTLE_MAP_INVALID_STATE');
+    }
+    await h.enter(resume);
+    assert.equal(h.timing, clock);
+    h.advance(20);
+    assert.equal(h.state.movement.simulationTimeMs, 320);
+  });
+}
+
+test('Boss Battle rejects unsupported simulation timing before reading map content', async t => {
+  const h = harness(t);
+  const result = await h.call({...initial, simulation: {fixedStepMs: 30}}).outcome;
+  assert.match(result.error.message, /fixedStepMs/);
+  assert.equal(h.reads.length, 0);
+});
 
 for (const [x, mapId] of [[520, '200090010'], [673, '280030000'], [827, '220080001']]) {
   test('market → ' + mapId + ' keeps the live encounter across Start and launcher calls', {timeout: 15000}, async t => {
     const h = harness(t, x);
     const first = await h.enter();
+    const clock = h.timing;
     for (let i = 0; i < 30; i++) h.advance(20);
     const market = h.state;
     await h.pause(first, MARKET);
@@ -231,6 +273,7 @@ for (const [x, mapId] of [[520, '200090010'], [673, '280030000'], [827, '2200800
     assert.equal(h.state, market);
     assert.equal(h.arrivals, 1);
     await h.travel();
+    assert.equal(h.timing, clock);
     for (let i = 0; i < 340; i++) h.advance(20);
     const {boss, movement} = h.state, scene = h.scene;
     assert.ok(boss.mobs.length && boss.mobs.some(m => m.hp > 0));

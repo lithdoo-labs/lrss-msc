@@ -1,5 +1,6 @@
 /** World Travel host adapter: logical lifecycle and presentation companion commit together. */
 import {deferMobPose} from '../../../../../src/presentation/projection/mob-visibility.mjs';
+import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import {mapLookups} from './map-simulation-plan.mjs';
 import { createMapLifecycle } from './map-lifecycle-policy.mjs';
 import { createMapPresentationSession, ranksFor } from '../presentation/field/map-session-presentation.mjs';
@@ -14,10 +15,12 @@ import { stepMobSimulation } from '../combat/mob/mob-simulation.mjs';
 import { npcSessionAttributes } from '../npc/npc-map-session.mjs';
 
 export const MAP_SESSION_DEFAULT_CONFIG = Object.freeze({ maxInactiveMaps: 3, inactiveTtlMs: 300000 });
-export function createMapSession(config, { reuseCombatFrames = false } = {}) {
+export function createMapSession(config, { reuseCombatFrames = false, timing } = {}) {
   let lastEpoch = -1;
-  const instances = createMapInstanceAllocator(), presentation = createMapPresentationSession();
-  const lifecycle = createMapLifecycle(config, instances, presentation);
+  const clock = resolveSimulationTiming(timing);
+  const motionOptions = Object.freeze({timing: clock});
+  const instances = createMapInstanceAllocator(), presentation = createMapPresentationSession(clock);
+  const lifecycle = createMapLifecycle(config, instances, presentation, clock);
   let sessionSkillSeed;
   function prepareRender(player, effects = [], numbers = [], runtime = lifecycle.presentation.runtime, view, retired = lifecycle.presentation.retiredBindings, bindings=lifecycle.presentation.bindings,npcState=lifecycle.presentation.npc?.state) {
     const owner = lifecycle.presentation, stamp = lifecycle.revision, baseRanks = owner.ranks, baseAttrs = owner.attrs, attrsCache = new Map(owner.attrs);
@@ -97,7 +100,7 @@ export function createMapSession(config, { reuseCombatFrames = false } = {}) {
     tick() { if (!lifecycle.closed && lifecycle.presentation) {
       const active=lifecycle.presentation;
       const npcTick=presentation.stage(active.npc,1);
-      stepMobSimulation(active.runtime);
+      stepMobSimulation(active.runtime, clock.fixedStepMs, motionOptions);
       npcTick.commit();
       const live = activeMobs(active.runtime).map(m => m.instanceId), liveIds = new Set(live);
       const retired = Object.entries(active.bindings).filter(([id]) => !liveIds.has(id)).map(([, binding]) => binding);
@@ -112,7 +115,7 @@ export function createMapSession(config, { reuseCombatFrames = false } = {}) {
     prepareBusiness(work) {
       if(lifecycle.closed || !lifecycle.presentation)throw new Error('map session is not active');
       const owner=lifecycle.presentation,stamp=lifecycle.revision,ticket=owner.map.prepare(work, { reuseCombatFrames });
-      const npcTicks=(ticket.runtime.simulationTimeMs-owner.runtime.simulationTimeMs)/20;
+      const npcTicks=(ticket.runtime.simulationTimeMs-owner.runtime.simulationTimeMs)/clock.fixedStepMs;
       const npcTicket=presentation.stage(owner.npc,npcTicks),npcState=npcTicket.state;
       const live=activeMobs(ticket.runtime).map(m=>m.instanceId),ids=new Set(live);
       const retired=Object.entries(owner.bindings).filter(([id])=>!ids.has(id)).map(([,b])=>b);
@@ -142,7 +145,7 @@ export function createMapSession(config, { reuseCombatFrames = false } = {}) {
     createAttackState(options) {
       if (lifecycle.closed || !lifecycle.presentation) throw new Error("map session is not active");
       if (options.sceneEpoch !== lifecycle.presentation.scene.sceneEpoch) throw new Error("foreign attack scene");
-      return createMapAttackState(lifecycle.presentation.runtime, options);
+      return createMapAttackState(lifecycle.presentation.runtime, {...options, timing: clock});
     },
     settleAttack(state, input, prepareFeedback) {
       if (lifecycle.closed || !lifecycle.presentation) throw new Error("map session is not active");

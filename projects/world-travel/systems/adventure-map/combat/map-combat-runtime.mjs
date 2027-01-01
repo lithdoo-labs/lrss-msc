@@ -2,7 +2,7 @@ import { mapRuntimeFor } from '../map/lrss-map-runtime.mjs';
 import { createMapCombatState } from './map-combat-state.mjs';
 import { reduceMapCombatTick } from './map-combat-phases.mjs';
 import { TickDriver } from '../../../../../src/simulation/map/tick-driver.mjs';
-/** Stage player and monster combat on the map's shared 20 ms simulation clock. */
+import { resolveSimulationTiming } from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import { hasOrdinaryCombat } from './mob/mob-skill-content.mjs';
 import { MAX_CATCH_UP_TICKS } from '../../../../../src/simulation/movement/simulation-scheduler.mjs';
 import { requireMob } from './mob/mob-contract.mjs';
@@ -19,12 +19,13 @@ export function nextCombatContext(context,sceneEpoch=context.sceneEpoch) {
   const next={...context,sceneEpoch,contextRevision:context.contextRevision+1};validateMobTargetContext(next);return next;
 }
 
-export function createMapCombatRuntime(session,runtime,{contentPlan,incomingState,resultRandom,jitterRandom,eventSequence=0,atMs=0,controls}={}) {
+export function createMapCombatRuntime(session,runtime,{contentPlan,incomingState,resultRandom,jitterRandom,eventSequence=0,atMs=0,controls,timing:sessionTiming}={}) {
   requireMob(hasOrdinaryCombat(runtime.plan) && runtime.combatContext,'formal combat requires a combat-enabled map and context');
+  const timing=resolveSimulationTiming(sessionTiming);
   if(!incomingState) ({resultRandom,jitterRandom}=contactRandomDefaults(resultRandom,jitterRandom));
-  const incoming=incomingState??createIncomingHitState({context:runtime.combatContext,resultRandom,jitterRandom,eventSequence});
+  const incoming=incomingState??createIncomingHitState({context:runtime.combatContext,resultRandom,jitterRandom,eventSequence,timing});
   requireMob(sameMobTargetContext(incomingHitContext(incoming),runtime.combatContext),'foreign combat incoming context');
-  const attack=createPlayerAttackRuntime(runtime,{contentPlan,sceneEpoch:runtime.combatContext.sceneEpoch,atMs,eventSequence});
+  const attack=createPlayerAttackRuntime(runtime,{contentPlan,sceneEpoch:runtime.combatContext.sceneEpoch,atMs,eventSequence,timing});
   const state=createMapCombatState({incoming,attack,ordinary:createMobOrdinaryFeedback(runtime),eventSequence,controls});
   const driver=new TickDriver();
   const transitions=new WeakMap(),open=()=>requireMob(!driver.closed,'combat runtime closed');
@@ -66,7 +67,7 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
         assertActive:active,assert:requireMob,maxTicks:MAX_CATCH_UP_TICKS,
         prepare:work=>session.prepareBusiness(work),
         readState:()=>({...state.current}),
-        reduce:(draft,prior,args)=>reduceMapCombatTick(draft,prior,args,mapRuntimeFor(runtime)),
+        reduce:(draft,prior,args)=>reduceMapCombatTick(draft,prior,args,mapRuntimeFor(runtime),timing),
         fingerprint:args=>{
           const map=mapRuntimeFor(runtime);
           requireMob(!map.avatar||args.avatarQueries,'bound combat requires Avatar queries');
@@ -89,7 +90,7 @@ export function createMapCombatRuntime(session,runtime,{contentPlan,incomingStat
         if(kind==='teleport'){
           const old=draft.combatContext;draft.combatContext={...context};
           for(const mob of draft.mobs)if(sameMobTargetContext(mob.ai.target,old))mob.ai.target={...context};
-          nextAttack=resumeFieldAttack(createPlayerAttackRuntime(draft,{contentPlan,sceneEpoch:context.sceneEpoch,atMs:attack.state.atMs,
+          nextAttack=resumeFieldAttack(createPlayerAttackRuntime(draft,{contentPlan,timing,sceneEpoch:context.sceneEpoch,atMs:attack.state.atMs,
             eventSequence:sequence,lastCastSerial:attack.state.lastCastSerial}),attack);
           nextOrdinary=createMobOrdinaryFeedback(draft);
         }

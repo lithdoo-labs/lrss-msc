@@ -48,6 +48,7 @@ export function stepMovementForMap(
   movementConfig,
   mapEnvironment,
   edges = {},
+  timing,
 ) {
   const swimming = mapEnvironmentIsSwim(mapEnvironment);
   const medium = swimming ? "water" : "land";
@@ -56,7 +57,7 @@ export function stepMovementForMap(
       ...edges,
       movementConfig,
       stepDetachedMovement: swimming ? stepSwimMapMovement : null,
-    });
+    }, timing);
     return Object.freeze({ ...next, medium });
   }
   const next = stepLandMovementWithRope(
@@ -67,6 +68,7 @@ export function stepMovementForMap(
     movementConfig,
     edges,
     swimming ? stepSwimMapMovement : stepMovement,
+    timing,
   );
   return Object.freeze({ ...next, medium });
 }

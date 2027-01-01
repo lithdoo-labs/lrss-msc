@@ -9,11 +9,11 @@ import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-
 
 const point = ({worldX, worldY}) => ({worldX, worldY});
 
-export function enterIncoming(field, previous) {
+export function enterIncoming(field, previous, timing) {
   if (!previous && !field.boss?.damage) return null;
   const context = {playerId: field.player.nodeKey, playerSessionToken: 'boss-battle-player',
     sceneEpoch: field.sceneEpoch, contextRevision: field.sceneEpoch};
-  if (!previous) return createIncomingHitState({context, admission: 'ready', ...contactRandomDefaults()});
+  if (!previous) return createIncomingHitState({context, timing, admission: 'ready', ...contactRandomDefaults()});
   // Travel clears numbers and stale targets, preserving player protection and alert clocks.
   return setIncomingHitAdmission(resetIncomingHitContext(previous, {kind: 'scene', context}), 'ready');
 }

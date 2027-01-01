@@ -4,6 +4,7 @@
  * CMS079 0x9BD757 ground step, 0x9BDF18 air step, 0x9BCFED drop.
  * Y-down world coordinates; vy < 0 is upward. The business tick stays 20ms.
  */
+import { DEFAULT_SIMULATION_TIMING, resolveSimulationTiming } from "../timing/simulation-timing.mjs";
 import { footholdYAtX } from "./foothold-collision-plan.mjs";
 import {
   dropVerticalSpeed,
@@ -15,8 +16,9 @@ import {
   sweepAirMotion,
 } from "./movement-dynamics.mjs";
 
-export const BUSINESS_TICK_MS = 20;
-export const BUSINESS_TICK_S = BUSINESS_TICK_MS / 1000;
+// Keep the public v1 defaults for callers that do not own a session.
+export const BUSINESS_TICK_MS = DEFAULT_SIMULATION_TIMING.fixedStepMs;
+export const BUSINESS_TICK_S = DEFAULT_SIMULATION_TIMING.fixedStepSeconds;
 
 export const GROUND_EPSILON_PX = 4;
 
@@ -265,8 +267,8 @@ function reachableSeat(seats, x, y) {
   return null;
 }
 
-function takeFallLanding(ticks, fallSpeed, facing) {
-  const threshold = Math.trunc(600000 / fallSpeed / BUSINESS_TICK_MS);
+function takeFallLanding(ticks, fallSpeed, facing, fixedStepMs) {
+  const threshold = Math.trunc(600000 / fallSpeed / fixedStepMs);
   if (ticks <= threshold || ticks <= 18) return { ticks, landing: null };
   return {
     ticks: 0,
@@ -289,15 +291,16 @@ function nextFacing(current, intent) {
 }
 
 /**
- * Advance one BUSINESS_TICK_MS simulation step.
+ * Advance one simulation step.
  *
  * @param {object} state prior movement state
  * @param {object} intent from movementIntentFromHeld
  * @param {object} footholdCollisionPlan validated plan with segments[]
  * @param {object} movementConfig FSDB-derived validated physics constants
  * @param {{ jumpPressed?: boolean, jumpHeld?: boolean, dropPressed?: boolean, portalEntries?: object[] }} [edges]
+ * @param {typeof DEFAULT_SIMULATION_TIMING} [timing]
  */
-export function stepMovement(state, intent, footholdCollisionPlan, movementConfig, edges = {}) {
+export function stepMovement(state, intent, footholdCollisionPlan, movementConfig, edges = {}, timing) {
   const segments = footholdCollisionPlan.segments;
   const walkSpeed = movementConfig.walkSpeed;
   const gravityAcc = movementConfig.gravityAcc;
@@ -306,7 +309,8 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
   for (const value of [walkSpeed, gravityAcc, jumpSpeed, fallSpeed]) {
     if (!Number.isFinite(value) || value <= 0) throw new TypeError("movementConfig is invalid");
   }
-  const dt = BUSINESS_TICK_S;
+  const clock = resolveSimulationTiming(timing);
+  const { fixedStepMs, fixedStepSeconds: dt } = clock;
   const bounds = physicalBoundsFromFootholds(segments);
   const spacePlatform = state.spacePlatform ?? spacePlatformOf(segments);
   let worldX = state.worldX;
@@ -333,7 +337,7 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
     const {id, rank, effectEndMs} = edges.flashJump;
     const tier = Math.trunc(rank / 4);
     const vx = (facing === "left" ? -1 : 1) * (350 + 40 * tier);
-    ({velocityX, velocityY} = applyExternalImpulse(state, vx, -(250 + 20 * tier)));
+    ({velocityX, velocityY} = applyExternalImpulse(state, vx, -(250 + 20 * tier), undefined, clock));
     flashJump = {id, facing, origin:{worldX, worldY}, elapsedMs:0, endMs:effectEndMs};
     airJumpReady = false;
   }
@@ -342,7 +346,7 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
     const leaving = intent.left || intent.right || intent.up || intent.down
       || intent.jump || edges.sitPressed === true;
     if (!leaving) {
-      return finishMovement(state, {
+      return finishMovement(state, fixedStepMs, {
         worldX: seat.x,
         worldY: seat.y,
         velocityX: 0,
@@ -369,7 +373,7 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
     && Math.abs(velocityX) < 1e-6 && Math.abs(velocityY) < 1e-6) {
     const found = reachableSeat(edges.seats, worldX, worldY);
     if (found) {
-      return finishMovement(state, {
+      return finishMovement(state, fixedStepMs, {
         worldX: found.x,
         worldY: found.y,
         velocityX: 0,
@@ -465,7 +469,7 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
             secondary: true,
           });
           ({ worldX, worldY, velocityX, velocityY, grounded, contact, mode, ignoredFootholdId, fallTerminalTicks, fallLanding } = adoptSweep(
-            swept, dir, facing, fallSpeed, fallTerminalTicks, fallLanding, ignoredFootholdId,
+            swept, dir, facing, fallSpeed, fallTerminalTicks, fallLanding, ignoredFootholdId, fixedStepMs,
           ));
         } else {
           contact = contactOf({
@@ -498,7 +502,7 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
       velocityY0: previousY,
       velocityX1: velocityX,
       velocityY1: velocityY,
-      remainingMs: BUSINESS_TICK_MS,
+      remainingMs: fixedStepMs,
       segments,
       contactPlatform: state.platform,
       spacePlatform,
@@ -508,12 +512,12 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
       secondary: false,
     });
     ({ worldX, worldY, velocityX, velocityY, grounded, contact, mode, ignoredFootholdId, fallTerminalTicks, fallLanding } = adoptSweep(
-      swept, dir, facing, fallSpeed, fallTerminalTicks, fallLanding, ignoredFootholdId,
+      swept, dir, facing, fallSpeed, fallTerminalTicks, fallLanding, ignoredFootholdId, fixedStepMs,
     ));
   }
 
   const locomotion = mode === "walk" ? "walk" : (mode === "stand" ? "stand" : (mode === "prone" ? "prone" : "jump"));
-  return finishMovement(state, {
+  return finishMovement(state, fixedStepMs, {
     airJumpReady: airJumpReady && !grounded,
     flashJump,
     worldX,
@@ -533,11 +537,11 @@ export function stepMovement(state, intent, footholdCollisionPlan, movementConfi
   });
 }
 
-function adoptSweep(swept, dir, facing, fallSpeed, fallTerminalTicks, fallLanding, ignoredFootholdId) {
+function adoptSweep(swept, dir, facing, fallSpeed, fallTerminalTicks, fallLanding, ignoredFootholdId, fixedStepMs) {
   let ticks = fallTerminalTicks;
   let landing = fallLanding;
   if (swept.landed) {
-    const recorded = takeFallLanding(ticks, fallSpeed, facing);
+    const recorded = takeFallLanding(ticks, fallSpeed, facing, fixedStepMs);
     ticks = recorded.ticks;
     landing = recorded.landing;
   }
@@ -574,7 +578,7 @@ function adoptSweep(swept, dir, facing, fallSpeed, fallTerminalTicks, fallLandin
   };
 }
 
-function finishMovement(state, fields) {
+function finishMovement(state, fixedStepMs, fields) {
   const locomotion = fields.locomotion
     ?? (fields.mode === "walk" ? "walk" : (fields.mode === "stand" ? "stand" : (fields.mode === "prone" ? "prone" : "jump")));
   return Object.freeze({
@@ -588,7 +592,7 @@ function finishMovement(state, fields) {
     grounded: fields.grounded,
     contact: fields.contact,
     tickIndex: state.tickIndex + 1,
-    simulationTimeMs: state.simulationTimeMs + BUSINESS_TICK_MS,
+    simulationTimeMs: state.simulationTimeMs + fixedStepMs,
     layer: fields.contact?.layer ?? state.layer,
     platform: fields.contact?.platform ?? state.platform,
     locomotion,
@@ -618,19 +622,20 @@ function mergeImpulse(current, requested) {
  * OpenMS applyExternalImpulse. Grounded speed is cleared before the merge.
  * The following air sample is one business tick.
  */
-export function applyExternalImpulse(state, velocityX, velocityY, movementConfig) {
+export function applyExternalImpulse(state, velocityX, velocityY, movementConfig, timing = DEFAULT_SIMULATION_TIMING) {
   if (!Number.isFinite(velocityX) || !Number.isFinite(velocityY)) {
     throw new TypeError("external impulse must be finite");
   }
+  const { fixedStepSeconds: dt } = resolveSimulationTiming(timing);
   const grounded = state.grounded === true && state.contact != null;
   let vx = mergeImpulse(grounded ? 0 : state.velocityX, velocityX);
   let vy = mergeImpulse(grounded ? 0 : state.velocityY, velocityY);
   let worldX = state.worldX;
   let worldY = state.worldY;
   if (movementConfig) {
-    const air = stepAirVelocity(vx, vy, 0, movementConfig, BUSINESS_TICK_S);
-    worldX = q(worldX + ((vx + air.velocityX) * BUSINESS_TICK_S * 0.5));
-    worldY = q(worldY + ((vy + air.velocityY) * BUSINESS_TICK_S * 0.5));
+    const air = stepAirVelocity(vx, vy, 0, movementConfig, dt);
+    worldX = q(worldX + ((vx + air.velocityX) * dt * 0.5));
+    worldY = q(worldY + ((vy + air.velocityY) * dt * 0.5));
     vx = air.velocityX;
     vy = air.velocityY;
   }

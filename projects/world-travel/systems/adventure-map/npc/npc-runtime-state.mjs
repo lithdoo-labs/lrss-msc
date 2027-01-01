@@ -1,7 +1,16 @@
 /** Pure display simulation. No timers, wall clock, RNG, task engine or input listeners. */
 import { record,number,list,freezeDeep,requireMob as need } from '../combat/mob/mob-contract.mjs';
 import { canonicalJson } from '../../../../../src/content/identity/canonical-json.mjs';
+import { DEFAULT_SIMULATION_TIMING, resolveSimulationTiming } from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import { validateNpcMapPlan,NPC_PRIORITY,NPC_SEMANTICS } from './npc-plan.mjs';
+
+// Keep the session clock off the serialized state and out of display batches.
+const clocks=new WeakMap();
+const clockOf=state=>clocks.get(state)??DEFAULT_SIMULATION_TIMING;
+function own(plan,state,clock) {
+  clocks.set(state,clock);
+  return freezeDeep(validateNpcRuntime(plan,state));
+}
 
 const visible=plan=>plan.placements.filter(p=>!p.hidden);
 export function npcConfigSemantic(plan,p,phase) {
@@ -21,7 +30,7 @@ export function validateNpcRuntime(inputPlan,s) {
   record(s,['mapId','planStamp','displayRevision','demoPhaseMs','lastBatch','placements']);
   need(s.mapId===plan.mapId&&s.planStamp===plan.compatibilityStamp,'NPC runtime plan');
   number(s.displayRevision,0,Number.MAX_SAFE_INTEGER,true);number(s.demoPhaseMs,0,23999,true);
-  need(s.demoPhaseMs%20===0&&Boolean(plan.demo||s.demoPhaseMs===0),'NPC demo phase');
+  need(s.demoPhaseMs%clockOf(s).fixedStepMs===0&&Boolean(plan.demo||s.demoPhaseMs===0),'NPC demo phase');
   const placements=visible(plan);list(s.placements,64);need(s.placements.length===placements.length,'NPC runtime count');
   for(let i=0;i<placements.length;i++) {
     const p=placements[i],v=s.placements[i],t=template(plan,p);
@@ -44,11 +53,12 @@ export function validateNpcRuntime(inputPlan,s) {
   }
   return s;
 }
-export function createNpcRuntime(inputPlan) {
+export function createNpcRuntime(inputPlan,timing) {
+  const clock=resolveSimulationTiming(timing);
   const plan=validateNpcMapPlan(inputPlan);
-  return freezeDeep({mapId:plan.mapId,planStamp:plan.compatibilityStamp,displayRevision:0,demoPhaseMs:0,lastBatch:null,
+  return own(plan,{mapId:plan.mapId,planStamp:plan.compatibilityStamp,displayRevision:0,demoPhaseMs:0,lastBatch:null,
     placements:visible(plan).map(p=>({placementId:p.placementId,bodyPhaseMs:0,markerSemantic:npcConfigSemantic(plan,p,0),markerPhaseMs:0,
-      mediaPhaseMs:template(plan,p).screenPlan?0:null,markerOverride:'use-config'}))});
+      mediaPhaseMs:template(plan,p).screenPlan?0:null,markerOverride:'use-config'}))},clock);
 }
 function normalizeBatch(plan,batch,contextRevision) {
   record(batch,['mapId','expectedPlanStamp','expectedContextRevision','revision','changes']);
@@ -64,6 +74,7 @@ function normalizeBatch(plan,batch,contextRevision) {
 /** A display batch and actual ticks form one private candidate. Input objects remain untouched. */
 export function advanceNpcRuntime(inputPlan,inputState,{ticks=1,batch=null,contextRevision=0}={}) {
   const plan=validateNpcMapPlan(inputPlan),state=validateNpcRuntime(plan,inputState);
+  const clock=clockOf(state),{fixedStepMs}=clock;
   number(ticks,0,1500,true);const next=structuredClone(state);
   if(batch!==null) {
     const normalized=normalizeBatch(plan,batch,contextRevision),key=canonicalJson(normalized);
@@ -79,37 +90,38 @@ export function advanceNpcRuntime(inputPlan,inputState,{ticks=1,batch=null,conte
   // A zero-tick candidate is initial/Retry only; input is consumed with an accepted business tick.
   need(batch===null||ticks>0,'NPC display batch requires a business tick');
   for(let tick=0;tick<ticks;tick++) {
-    next.demoPhaseMs=plan.demo?(next.demoPhaseMs+20)%24000:0;
+    next.demoPhaseMs=plan.demo?(next.demoPhaseMs+fixedStepMs)%24000:0;
     for(let i=0;i<next.placements.length;i++) {
       const v=next.placements[i],p=placements[i],t=template(plan,p);
-      v.bodyPhaseMs=(v.bodyPhaseMs+20)%t.bodyClip.durationMs;
-      if(t.screenPlan)v.mediaPhaseMs=(v.mediaPhaseMs+20)%t.screenPlan.media.durationMs;
+      v.bodyPhaseMs=(v.bodyPhaseMs+fixedStepMs)%t.bodyClip.durationMs;
+      if(t.screenPlan)v.mediaPhaseMs=(v.mediaPhaseMs+fixedStepMs)%t.screenPlan.media.durationMs;
       const semantic=effective(plan,p,next.demoPhaseMs,v.markerOverride);
-      v.markerPhaseMs=semantic==='none'||semantic!==v.markerSemantic?0:(v.markerPhaseMs+20)%plan.markerClips[semantic].durationMs;
+      v.markerPhaseMs=semantic==='none'||semantic!==v.markerSemantic?0:(v.markerPhaseMs+fixedStepMs)%plan.markerClips[semantic].durationMs;
       v.markerSemantic=semantic;
     }
   }
-  return freezeDeep(validateNpcRuntime(plan,next));
+  return own(plan,next,clock);
 }
 export function captureNpcSnapshot(plan,state) {
   validateNpcRuntime(plan,state);
   return freezeDeep({formatVersion:1,policyStamp:plan.policyStamp,displayConfigStamp:plan.displayConfigStamp,...structuredClone(state)});
 }
-export function restoreNpcSnapshot(inputPlan,snapshot) {
+export function restoreNpcSnapshot(inputPlan,snapshot,timing) {
+  const clock=resolveSimulationTiming(timing);
   const plan=validateNpcMapPlan(inputPlan);
   try {
     record(snapshot,['formatVersion','policyStamp','displayConfigStamp','mapId','planStamp','displayRevision','demoPhaseMs','lastBatch','placements']);
-    if(snapshot.formatVersion!==1)return {kind:'miss',reason:'version',state:createNpcRuntime(plan)};
+    if(snapshot.formatVersion!==1)return {kind:'miss',reason:'version',state:createNpcRuntime(plan,clock)};
     if(snapshot.mapId!==plan.mapId||snapshot.planStamp!==plan.compatibilityStamp||snapshot.policyStamp!==plan.policyStamp||snapshot.displayConfigStamp!==plan.displayConfigStamp)
-      return {kind:'miss',reason:'incompatible',state:createNpcRuntime(plan)};
+      return {kind:'miss',reason:'incompatible',state:createNpcRuntime(plan,clock)};
     const {formatVersion,policyStamp,displayConfigStamp,...state}=structuredClone(snapshot);
-    return {kind:'hit',state:freezeDeep(validateNpcRuntime(plan,state))};
-  } catch {return {kind:'miss',reason:'invalid-state',state:createNpcRuntime(plan)};}
+    return {kind:'hit',state:own(plan,state,clock)};
+  } catch {return {kind:'miss',reason:'invalid-state',state:createNpcRuntime(plan,clock)};}
 }
 /** Publication runs against a private candidate; failure/staleness consumes nothing. */
-export function createNpcDisplayOwner(inputPlan,{contextRevision=0,snapshot=null}={}) {
+export function createNpcDisplayOwner(inputPlan,{contextRevision=0,snapshot=null,timing}={}) {
   const plan=validateNpcMapPlan(inputPlan);number(contextRevision,0,Number.MAX_SAFE_INTEGER,true);
-  let state=snapshot?restoreNpcSnapshot(plan,snapshot).state:createNpcRuntime(plan),generation=0,closed=false,publishing=false;
+  let state=snapshot?restoreNpcSnapshot(plan,snapshot,timing).state:createNpcRuntime(plan,timing),generation=0,closed=false,publishing=false;
   const pending=new WeakMap();
   const open=()=>need(!closed,'NPC owner closed');
   return Object.freeze({

@@ -1,5 +1,6 @@
 import {affectedAnchor} from '../../../../../src/presentation/projection/effect-anchor.mjs';
 import {applyAilment} from '../../../../../src/simulation/actor/ailments.mjs';
+import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {roll} from './motion.mjs';
 import {living,activateSlot} from './roster.mjs';
@@ -188,9 +189,10 @@ export function queueSpell(state, plan, m, spell) {
 }
 
 // Only publish casts that survived the player's same-tick damage.
-export function finishSpells(state, field, player) {
+export function finishSpells(state, field, player, timing) {
   const plan = field.boss;
   if (!plan.spells) return;
+  const {fixedStepMs} = resolveSimulationTiming(timing);
   const now = state.time;
   state.visuals = (state.visuals ?? []).filter(v => (v.until > now || (v.flash && !v.published)) &&
     (!v.owner || state.mobs.some(m => m.key === v.owner && m.hp)));
@@ -263,7 +265,7 @@ export function finishSpells(state, field, player) {
     const caster = state.mobs.find(m => m.key === owner);
     if (inRange(caster, plan.spells[key], player)) {
       state.visuals.push({tag: plan.spells[key].tracks.affected.tag, at: state.mist.at,
-        until: now + 20, mistBinding: key});
+        until: now + fixedStepMs, mistBinding: key});
     }
   }
 }

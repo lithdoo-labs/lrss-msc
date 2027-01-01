@@ -1,6 +1,6 @@
-import {HERO, heroDelay} from '../../../../../src/simulation/skills/hero.mjs';
+import {HERO} from '../../../../../src/simulation/skills/hero.mjs';
 import {DAWN,dawnDelay} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
-import {paladinDelay} from '../../../../../src/simulation/skills/paladin.mjs';
+import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import {mobileSummon} from '../skill/magnet.mjs';
 import {footholdYAtX} from '../../../../../src/simulation/movement/foothold-collision-plan.mjs';
 import {isMagicSource} from './damage-source.mjs';
@@ -9,7 +9,8 @@ import {ICE_ARROW,PHOENIX} from '../../../../../src/simulation/skills/crossbow.m
 import {isBossSummon} from '../skill/attack-targets.mjs';
 import {drawGroundAreas, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
 import {ASSASSINATE,assassinateLineDelay} from '../../../../../src/simulation/skills/assassinate.mjs';
-import {bishopImpactDelay,impactOffset,SAVAGE_BLOW,THROW_LINE_PX,lineIntervalMs} from '../../../../../src/simulation/skills/skill-timing.mjs';
+import {bishopImpactDelay,impactOffset,SAVAGE_BLOW,THROW_LINE_PX,lineIntervalMs,
+  quantizeImpactDelay,warriorImpactDelay} from '../../../../../src/simulation/skills/skill-timing.mjs';
 import {MESO_BOMB,bombRows} from '../../../../../src/simulation/skills/meso-skills.mjs';
 import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs';
 import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/actor/ailments.mjs';
@@ -108,10 +109,10 @@ function release(m, attack, player) {
   m.ball = {x, y, action: m.action, castSerial: m.castSerial, dx: dx / distance, dy: dy / distance, facing: m.facing, age: 0};
 }
 
-function stepBall(m, attack, player) {
+function stepBall(m, attack, player, {fixedStepMs, fixedStepSeconds}) {
   if (!m.ball) return;
-  const ball = {...m.ball, age: m.ball.age + 20};
-  const step = (attack.bulletSpeed ?? 240) * 0.02;
+  const ball = {...m.ball, age: m.ball.age + fixedStepMs};
+  const step = (attack.bulletSpeed ?? 240) * fixedStepSeconds;
   ball.x += ball.dx * step;
   ball.y += ball.dy * step;
   const intersection = ordinaryRelativeSegmentIntersection({worldX: m.ball.x, worldY: m.ball.y},
@@ -119,16 +120,18 @@ function stepBall(m, attack, player) {
   if (intersection) {
     impact(m, ball.action, attack, intersection, ball.castSerial);
     m.ball = null;
-  } else m.ball = step * ball.age / 20 >= attack.range.r ? null : ball;
+  } else m.ball = step * ball.age / fixedStepMs >= attack.range.r ? null : ball;
 }
 
-export function stepMonster(state, m, field, actions, movement, target, canCast = true, preparedName, starts) {
+export function stepMonster(state, m, field, actions, movement, target, canCast = true, preparedName, starts, sessionTiming) {
   if (m.retired || m.hidden) return;
+  const timing = resolveSimulationTiming(sessionTiming);
+  const {fixedStepMs} = timing;
   const {info, attacks, geometry, idle} = field.boss.templates[m.templateId];
   const clip = () => actions[m.action] ?? field.boss.templates[m.templateId].poseTiming?.[m.action] ??
     field.boss.onDemand[m.templateId][m.action].body;
   const before = m.elapsedMs;
-  m.elapsedMs += 20;
+  m.elapsedMs += fixedStepMs;
   if (m.action === 'regen') {
     if (m.elapsedMs < duration(clip())) {
       m.frameIndex = seekClipPresentation(clip(), m.elapsedMs).frameIndex;
@@ -157,11 +160,11 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
     m.hp = Math.min(m.maxHP ?? info.maxHP, m.hp + (m.recovery ?? info.hpRecovery ?? 0));
     m.mp = Math.min(info.maxMP, m.mp + (info.mpRecovery ?? 0));
   }
-  if (m.ball) stepBall(m, attacks[m.ball.action], target);
+  if (m.ball) stepBall(m, attacks[m.ball.action], target, timing);
   if (m.zone) {
     const age = state.time - m.zone.at;
     const area = attacks[m.zone.name];
-    const step = groundAreaStep(age, 20, area.attackAfter, area.warningMs);
+    const step = groundAreaStep(age, fixedStepMs, area.attackAfter, area.warningMs);
     if (step.release && player) release(m, area, player);
     if (step.finished) delete m.zone;
   }
@@ -174,14 +177,14 @@ export function stepMonster(state, m, field, actions, movement, target, canCast 
     m.hitTimes = m.hitTimes.slice(1);
     if (!m.part || !/^(attack|skill)/.test(m.action)) setAction(m,'hit1');
   }
-  const frozen = advanceFreeze(m,20);
+  const frozen = advanceFreeze(m,fixedStepMs);
   const pushing = m.push && (m.capabilities?.control ?? m.part === 'summon');
-  if (pushing) advanceSummonPush(m,field,idle);
+  if (pushing) advanceSummonPush(m,field,idle,timing);
   if (!pushing && !frozen && !(m.stunnedUntil > state.time) && (m.action === idle || m.action === 'move')) {
     const motion = m.capabilities?.motion;
-    if (motion === 'fly' || (!motion && idle === 'fly')) fly(m, state, field, movement, info);
+    if (motion === 'fly' || (!motion && idle === 'fly')) fly(m, state, field, movement, info, timing);
     if (motion === 'ground') {
-      const moving = pursueGround(m,field,movement) && actions.move ? 'move' : idle;
+      const moving = pursueGround(m,field,movement,timing) && actions.move ? 'move' : idle;
       if (m.action !== moving) setAction(m,moving);
     } else if (!motion && m.part === 'summon' && idle === 'stand') {
       const old = m.worldX;
@@ -362,7 +365,8 @@ export function receivers(state, plan) {
     }};
 }
 
-export function settle(state, request, field) {
+export function settle(state, request, field, sessionTiming) {
+  const timing = resolveSimulationTiming(sessionTiming);
   const plan = field.boss;
   const stacks = [], accepted = [];
   if (request.epoch != null && request.epoch !== field.sceneEpoch) return {...request,targets:[]};
@@ -392,9 +396,8 @@ export function settle(state, request, field) {
       const data = layoutDamageGlyphs({kind: amount ? 'damage' : 'miss', amount, jitter, sceneEpoch: field.sceneEpoch,
         eventId: m.key + ':' + request.serial + ':' + (request.id === HERO.final ? 'final' : request.nodeIndex ?? 0) + ':' + line}, plan.glyphs);
       // HP remains atomic. Number and nonlethal hit clocks follow the receiver.
-      const delay = request.hero ? heroDelay(result.targetIndex ?? 0) :
-        request.paladin ? paladinDelay(result.targetIndex ?? 0) :
-        request.dawn ? dawnDelay(request.id,result.targetIndex??0,line) :
+      const delay = request.hero || request.paladin ? warriorImpactDelay(result.targetIndex ?? 0,timing) :
+        request.dawn ? dawnDelay(request.id,result.targetIndex??0,line,timing) :
         assassination ? assassinateLineDelay(line) :
         request.throwing ? line * lineIntervalMs(request.id) : savage || bomb ? line * SAVAGE_BLOW.lineStepMs :
         crusher ? impactOffset(result.targetIndex ?? 0,line,crusherTiming) : bishopImpactDelay(request.id,result.targetIndex);
@@ -428,7 +431,7 @@ export function settle(state, request, field) {
         m.impact = null;
         if (template.geometry.hit1) setAction(m,'hit1');
       }
-      if (request.punch) m.push = {remaining: request.punch, age: 0, duration: 20};
+      if (request.punch) m.push = {remaining: request.punch, age: 0, duration: timing.fixedStepMs};
       if (['5121004', '5121005'].includes(request.id) && m.stunSerial !== request.serial) {
         m.stunSerial = request.serial;
         m.stunnedUntil = state.time + 1000;
@@ -457,7 +460,7 @@ export function settle(state, request, field) {
     }
   }
   if (accepted.length) encounterFor(plan.event).afterDamage?.(state,plan);
-  displayDamage(state, plan, stacks, bomb,staggered);
+  displayDamage(state, plan, stacks, bomb, staggered, timing);
   // Preserve each target's position, separating only overlapping digit columns.
   if (stacks.length > 2) separateStacks(stacks);
   if (stacks.length === 2) {
@@ -492,7 +495,7 @@ function separateStacks(stacks) {
 
 // Only presentation is staggered. All damage lines have already settled in the same tick.
 // Allocate lanes per target, then stagger each line inside its wave.
-function displayDamage(state, plan, stacks, bomb, staggered) {
+function displayDamage(state, plan, stacks, bomb, staggered, timing) {
   if (staggered) {
     const available=plan.numbers.map((_,i)=>i).filter(i=>!state.numbers[i] || state.numbers[i].at+1000<=state.time);
     const rows=stacks.flat();
@@ -520,7 +523,7 @@ function displayDamage(state, plan, stacks, bomb, staggered) {
       const {next,...copy} = item;
       if (!prior) state.numbers[lane] = copy;
       else {
-        copy.at = Math.max(prior.at+20,copy.at);
+        copy.at = Math.max(prior.at+timing.fixedStepMs,copy.at);
         prior.next = copy;
       }
       prior = copy;
@@ -537,7 +540,7 @@ function displayDamage(state, plan, stacks, bomb, staggered) {
   const capacity = Math.floor(plan.numbers.length / lines);
   if (!capacity) throw new RangeError('skill exceeds available damage lanes');
   const waves = Math.ceil(stacks.length / capacity);
-  const interval = Math.ceil(1000 / waves / 20) * 20;
+  const interval = quantizeImpactDelay(1000 / waves, timing);
   for (const [i, stack] of stacks.entries()) {
     const wave = Math.floor(i / capacity);
     for (const [line, row] of stack.entries()) {

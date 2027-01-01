@@ -10,6 +10,7 @@ import { stepPlayerAttackRuntime } from './player/player-attack-runtime.mjs';
 import { createActorQueries } from '../../../../../src/simulation/actor/actor-queries.mjs';
 import { avatarCombatQueries } from '../avatar/avatar-combat-queries.mjs';
 import { createPhaseDriver } from '../../../../../src/simulation/map/phase-driver.mjs';
+import { resolveSimulationTiming } from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import { requireMob } from './mob/mob-contract.mjs';
 import { rollSkillProbability } from './mob/mob-skill-random.mjs';
 import { resetIncomingHitContext } from './contact/incoming-hit-state.mjs';
@@ -21,15 +22,21 @@ import { advanceMobIncomingDraft } from './mob/mob-ordinary-attack-runtime.mjs';
 import { stepMobOrdinaryFeedback } from './mob/mob-ordinary-feedback.mjs';
 
 // Releases are already ordered by placement. A live slot ignores every same-family application.
-function tickSlot(slot) {
-  if (!slot || slot.remainingMs <= 20) return null;
-  return Object.freeze({ ...slot, remainingMs: slot.remainingMs - 20, elapsedMs: slot.elapsedMs + 20 });
+function tickSlot(slot, stepMs) {
+  if (!slot || slot.remainingMs <= stepMs) return null;
+  return Object.freeze({ ...slot, remainingMs: slot.remainingMs - stepMs, elapsedMs: slot.elapsedMs + stepMs });
 }
 
-export function advanceControls(prior, releases, runtime) {
-  const next = { seal: tickSlot(prior.seal), slow: tickSlot(prior.slow), stun: tickSlot(prior.stun), applicationSequence: prior.applicationSequence };
+export function advanceControls(prior, releases, runtime, timing) {
+  const {fixedStepMs}=resolveSimulationTiming(timing);
+  const next = { seal: tickSlot(prior.seal,fixedStepMs), slow: tickSlot(prior.slow,fixedStepMs),
+    stun: tickSlot(prior.stun,fixedStepMs), applicationSequence: prior.applicationSequence };
   const facts=[];controlBusiness.set(next,facts);
-  next.playerEffects = prior.playerEffects.map(tickSlot).filter(Boolean);
+  next.playerEffects = [];
+  for (const slot of prior.playerEffects) {
+    const active = tickSlot(slot,fixedStepMs);
+    if (active) next.playerEffects.push(active);
+  }
   next.dispelReleased = false;
   for (const { binding, templateId, instanceId, serial } of releases ?? []) {
     const { family, skillId, level, durationMs, activeMotionScale, probabilityPercent } = binding;
@@ -74,7 +81,7 @@ export function advanceControls(prior, releases, runtime) {
 
 // Ordering remains a product decision. Each phase sees only this tick's frame.
 const driveCombatTick = createPhaseDriver({
-  begin(draft, prior, {args,avatar,execution}) {
+  begin(draft, prior, {args,avatar,execution,timing}) {
     const baseIncoming=args.bodyChanged ? resetIncomingHitContext(prior.state,{kind:'body'}) : prior.state;
     // A catch-up step must not mutate the prior frame exposed to afterTick.
     if (Object.isFrozen(draft.mobs)) {
@@ -82,11 +89,11 @@ const driveCombatTick = createPhaseDriver({
       draft.combatContext = {...draft.combatContext};
     }
     const previousMobs=args.hidden || baseIncoming.protectionRemainingMs>0 ? null : contactMobPositions(draft);
-    return {draft,prior,args,avatar,execution,baseIncoming,previousMobs};
+    return {draft,prior,args,avatar,execution,baseIncoming,previousMobs,timing};
   },
   phases: [
-    function movement({draft,prior}) {
-      advanceCombatMotion(draft, prior.pursuitIntents.filter(i=>sameMobTargetContext(i.target,draft.combatContext)));
+    function movement({draft,prior,timing}) {
+      advanceCombatMotion(draft, prior.pursuitIntents.filter(i=>sameMobTargetContext(i.target,draft.combatContext)),timing);
     },
     function outgoing(frame) {
       const {args,avatar}=frame;
@@ -98,11 +105,11 @@ const driveCombatTick = createPhaseDriver({
       const player=frame.contactPlayer=avatar.read('contact',baseIncoming);
       frame.source=advanceMobIncomingDraft(draft,baseIncoming,{context:draft.combatContext,tick:baseIncoming.nextTick,geometryRevision:baseIncoming.geometryRevision,
         stanceMs:args.stanceMs,player,candidates:[],ready:args.ready,ordinaryPrepared:args.ordinaryPrepared,
-        travelPending:args.travelPending??false,movement:avatar.read('movement'),eventSequence:outgoing.eventSequence},previousMobs);
+        travelPending:args.travelPending??false,movement:avatar.read('movement'),eventSequence:outgoing.eventSequence},previousMobs,frame.timing);
     },
     function controls(frame) {
       const {draft,prior,source}=frame;
-      const control=frame.control=advanceControls(prior,source.ordinary.skillReleases,draft);
+      const control=frame.control=advanceControls(prior,source.ordinary.skillReleases,draft,frame.timing);
       if (source.mistHit) {
         const affected=source.mistHit.clips.affected;
         control.playerEffects.push({family:'mist',affected,applicationSequence:++control.applicationSequence,elapsedMs:0,
@@ -111,7 +118,7 @@ const driveCombatTick = createPhaseDriver({
     },
     function feedback(frame) {
       const {prior,source,contactPlayer,baseIncoming}=frame;
-      frame.nextOrdinary=stepMobOrdinaryFeedback(prior.ordinary,source.runtime,{ordinary:source.ordinary,outcome:source.outcome,player:contactPlayer,tick:baseIncoming.nextTick});
+      frame.nextOrdinary=stepMobOrdinaryFeedback(prior.ordinary,source.runtime,{ordinary:source.ordinary,outcome:source.outcome,player:contactPlayer,tick:baseIncoming.nextTick},frame.timing);
     },
   ],
   finish({draft,avatar,execution,source,control,outgoing,nextOrdinary}) {
@@ -129,7 +136,8 @@ const driveCombatTick = createPhaseDriver({
 
 /** Formal hosts grant residency-bound queries. Standalone legacy adapters retain
  * the same projections without claiming a Handler residency they do not own. */
-export function reduceMapCombatTick(draft,prior,args,map) {
+export function reduceMapCombatTick(draft,prior,args,map,sessionTiming) {
+  const timing=resolveSimulationTiming(sessionTiming);
   const queries=args.avatarQueries ?? createActorQueries(map,avatarCombatQueries(args),()=>{});
   const gates={stanceMs:args.presentation?.stanceMs ?? 0,hidden:args.presentation?.darkSightMs > 0,bodyChanged:args.bodyChanged,morphExpired:args.morphExpired,ready:args.ready,
     ordinaryPrepared:args.ordinaryPrepared,travelPending:args.travelPending};
@@ -140,8 +148,8 @@ export function reduceMapCombatTick(draft,prior,args,map) {
     attack:(input,morphExpired)=>outgoing=stepPlayerAttackRuntime({active:{runtime:draft},
       settleAttack:(state,input,feedback)=>stepMapAttackTick(draft,state,input,feedback,
         prior.playerEffects.some(slot=>slot.family==='darkness'))},prior.attack,
-      {...input,eventSequence:prior.eventSequence,atMs:prior.attack.state.atMs+20,morphExpired}),
+      {...input,eventSequence:prior.eventSequence,atMs:prior.attack.state.atMs+timing.fixedStepMs,morphExpired}),
     dispel:()=>outgoing.owner.state.cast ? {...outgoing.owner,dispelledCast:true} : outgoing.owner,
   },()=>queries.assertBinding(map));
-  return queries.use(map,avatar=>writes.use(map,execution=>driveCombatTick(draft,prior,{args:gates,avatar,execution})));
+  return queries.use(map,avatar=>writes.use(map,execution=>driveCombatTick(draft,prior,{args:gates,avatar,execution,timing})));
 }

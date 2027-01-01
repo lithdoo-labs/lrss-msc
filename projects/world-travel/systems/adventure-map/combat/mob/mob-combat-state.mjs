@@ -1,6 +1,7 @@
 import {magnetPull} from '../../../../../../src/simulation/skills/paladin.mjs';
 import {DAWN,DAWN_STUN_MS} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {applyFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
+import {resolveSimulationTiming} from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { contactWorldRect } from '../contact/contact-geometry.mjs';
 import { mobPlacement } from "./mob-placement.mjs";
@@ -14,7 +15,11 @@ import { contactRectsIntersect, shrinkMobContactRect } from '../contact/contact-
 
 
 const point = p => { record(p, ['worldX', 'worldY']); number(p.worldX, -2_000_000, 2_000_000); number(p.worldY, -2_000_000, 2_000_000); };
-const tickValue = (v, max = Number.MAX_SAFE_INTEGER) => { number(v, 0, max, true); requireMob(v % 20 === 0, 'combat clock must be on a 20ms boundary'); };
+// Persisted combat values follow the admitted policy's time grid.
+const boundaryError = `combat clock must be on a ${policy.tickMs}ms boundary`;
+const tickValue = (v, max = Number.MAX_SAFE_INTEGER, stepMs = policy.tickMs) => {
+  number(v, 0, max, true); requireMob(v % stepMs === 0, boundaryError);
+};
 import {sameMobTargetContext, validateMobTargetContext} from '../../../../../../src/simulation/contact/target-context.mjs';
 export {sameMobTargetContext, validateMobTargetContext};
 
@@ -105,7 +110,8 @@ export function beginMobOrdinaryOccupancy(plan, mob, actionIndex, facing, areas)
 }
 
 // Movement and aggro only. Preserve life, hit count and existing stun/freeze timers.
-export function applyMagnetControl(plan,mob,attempt,context) {
+export function applyMagnetControl(plan,mob,attempt,context,timing) {
+  resolveSimulationTiming(timing);
   validateMobTargetContext(context);
   requireMob(mob?.combat.life==='alive' && mob.instanceId===attempt.targetInstanceId &&
     ['ground','free'].includes(mob.motion.kind),'invalid magnet receiver');
@@ -121,7 +127,8 @@ export function applyMagnetControl(plan,mob,attempt,context) {
 }
 
 /** Apply only a committed player node/terminal reaction to the owner's PRIVATE candidate. */
-export function applyMobCombatReaction(plan, mob, reaction, count, context) {
+export function applyMobCombatReaction(plan, mob, reaction, count, context, timing) {
+  const clock = resolveSimulationTiming(timing);
   validateMobTargetContext(context);
   requireMob(hasOrdinaryCombat(plan) && mob?.combat.life === 'alive', 'reaction requires a living source on a combat-enabled map');
   record(reaction, ['eventId', 'targetInstanceId', 'action', 'restart', 'direction', 'recoil', 'terminal', 'clearTargetEffects'], ['stunMs','stunSource','motion','freezeMs','blindMs']);
@@ -137,18 +144,18 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   if (mob.motion.kind === 'free') mob.motion.velocityX = mob.motion.velocityY = 0;
   if (reaction.motion) c.recoil = ['ground','free'].includes(mob.motion.kind) ? {...reaction.motion} : null;
   if (reaction.blindMs) {
-    tickValue(reaction.blindMs,9000);
+    tickValue(reaction.blindMs,9000,clock.fixedStepMs);
     if (!template.diagnostics?.includes('boss-behavior-disabled')) c.blindMs=reaction.blindMs;
   }
   if (reaction.freezeMs) {
-    tickValue(reaction.freezeMs,3000);
+    tickValue(reaction.freezeMs,3000,clock.fixedStepMs);
     // A two-second phoenix pulse must not shorten a recent three-second Ice Arrow.
     applyFreeze(c,Math.max(c.freezeMs ?? 0,reaction.freezeMs),template.diagnostics?.includes('boss-behavior-disabled'),mob.templateId);
   }
   if (reaction.stunSource!==undefined)
     requireMob(reaction.stunSource===DAWN.shout && reaction.stunMs===DAWN_STUN_MS,'invalid shout stun');
   if (reaction.stunMs) {
-    tickValue(reaction.stunMs,reaction.stunSource===DAWN.shout ? DAWN_STUN_MS : 4000);
+    tickValue(reaction.stunMs,reaction.stunSource===DAWN.shout ? DAWN_STUN_MS : 4000,clock.fixedStepMs);
     if (reaction.stunSource) c.stunSource=reaction.stunSource;
     else delete c.stunSource;
     c.stunMs = reaction.stunMs;
@@ -359,7 +366,7 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
       for (const axis of ['x', 'y']) {
         const key = axis === 'x' ? 'worldX' : 'worldY';
         requireMob(Math.abs(p.position[key] - p.origin[key] - p.direction[axis] * travel) < 1e-7, 'projectile position mismatch');
-        requireMob(Math.abs(p.previousPosition[key] - p.origin[key] - p.direction[axis] * Math.min(p.speed * Math.max(0, p.ageMs - 20) / 1000, def.projectile.maxDistance)) < 1e-7, 'projectile previous position mismatch');
+        requireMob(Math.abs(p.previousPosition[key] - p.origin[key] - p.direction[axis] * Math.min(p.speed * Math.max(0, p.ageMs - policy.tickMs) / 1000, def.projectile.maxDistance)) < 1e-7, 'projectile previous position mismatch');
       }
       if (a) requireMob(p.castSerial === a.serial && p.facing === a.facing, 'projectile belongs to another active cast');
     }
@@ -442,9 +449,10 @@ export function validateMobCombatDecisionInput(input) {
 }
 /** Phase 3: call once after the committed player nodes; it never integrates motion. */
 const decisionClocks = new WeakMap();
-export function decideMobCombat(runtime, input) {
+export function decideMobCombat(runtime, input, timing) {
+  const clock = resolveSimulationTiming(timing);
   validateMobCombatDecisionInput(input); requireMob(hasOrdinaryCombat(runtime.plan), 'combat decisions require a combat-enabled map');
-  tickValue(runtime.simulationTimeMs);
+  tickValue(runtime.simulationTimeMs, Number.MAX_SAFE_INTEGER, clock.fixedStepMs);
   requireMob(decisionClocks.get(runtime) !== runtime.simulationTimeMs, 'combat decision already taken for this tick');
   runtime.combatContext = input.context ? { ...input.context } : null;
   const plan = runtime.plan, intents = [], reasons = [];
@@ -466,7 +474,7 @@ export function decideMobCombat(runtime, input) {
     const paused = ai.cooldownRemainingMs > 0 || input.protectionActive || playerRect === null
       || mob.combat.pose !== 'patrol' || !!mob.combat.recoil;
     if (reachable) ai.blockedMs = 0;
-    else if (!paused) ai.blockedMs = intent.canApproach ? 0 : Math.min(policy.blockedTimeoutMs, ai.blockedMs + 20);
+    else if (!paused) ai.blockedMs = intent.canApproach ? 0 : Math.min(policy.blockedTimeoutMs, ai.blockedMs + clock.fixedStepMs);
     if (ai.blockedMs === policy.blockedTimeoutMs) { disengageMobCombat(plan, mob); reasons.push({ instanceId: mob.instanceId, reason: 'blocked' }); continue; }
     if (mob.combat.pose === 'patrol' && !mob.combat.recoil) intents.push({ instanceId: mob.instanceId, target: { ...ai.target }, ...intent });
   }

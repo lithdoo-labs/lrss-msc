@@ -8,6 +8,7 @@ import {resolve, relative, isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {build} from 'esbuild';
+import {withSimulationConfig} from '../../shared/game-flow/simulation-config.node.mjs';
 import {projectRoot, sourceRoot, adoptField, sha256} from './content.mjs';
 import {buildPwaBundle} from '../../../frameworks/loom-realm/apps/pwa/scripts/build-bundle.mjs';
 import {assertRepositoryFrameworkPin} from '../../world-travel/scripts/pwa/build-installation-bundle.mjs';
@@ -47,19 +48,20 @@ function npcPermissions(content) {
 }
 
 export async function buildProject({sourceReport = resolve(sourceRoot, ".work/source-build/out/source-build.json"), validatePianus=false} = {}) {
+  const gameEntryText = await withSimulationConfig(projectRoot, await readFile(resolve(projectRoot, 'game.json'), 'utf8'));
   const root = resolve(projectRoot, '../..'), framework = resolve(root, 'frameworks/loom-realm');
   assertRepositoryFrameworkPin(root, framework);
   execFileSync(process.execPath, [resolve(root, 'tools/components/build.mjs')], {cwd: root, stdio: 'inherit'});
   const {source, payload: sourcePayload, fieldInput} = await readProductInput({sourceRoot, sourceReport});
   const field = await adoptField(fieldInput);
   const packages = await buildMapContent(field,fieldInput.original,sourcePayload,false,validatePianus);
-  if (!validatePianus) return sealBuild(packages,field,source,root,framework);
+  if (!validatePianus) return sealBuild(packages,field,source,root,framework,gameEntryText);
   const results = [];
-  for (const variant of packages) results.push(await sealBuild(variant,field,source,root,framework));
+  for (const variant of packages) results.push(await sealBuild(variant,field,source,root,framework,gameEntryText));
   return results;
 }
 
-async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives,side},field,source,root,framework) {
+async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives,side},field,source,root,framework,gameEntryText) {
   const skillAudit = auditSkills(content);
   const skillCache = skillAudit.limits;
   // The three component entry points normally carry the entire World Travel
@@ -94,7 +96,6 @@ async function sealBuild({content,mapIds,maps,initialAvatar,skillLevels,archives
       mime: 'text/javascript; charset=utf-8', encoding: 'base64', body: script.toString('base64')});
   }
   const executables = [], inputs = new Set();
-  const gameEntryText = await readFile(resolve(projectRoot, 'game.json'), 'utf8');
   for (const {key} of JSON.parse(gameEntryText).subsystems) {
     const result = await build({absWorkingDir: projectRoot, entryPoints: [`systems/${key}/subsystem.mjs`], bundle: true,
       plugins: key === 'boss-map' ? [permissions] : [],

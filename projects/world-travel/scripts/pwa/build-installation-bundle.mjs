@@ -57,6 +57,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { build as esbuild, buildSync } from "esbuild";
+import { withSimulationConfig } from "../../../shared/game-flow/simulation-config.node.mjs";
 import { assertPublishedPlayerAttackContent } from "./validate-player-attack-content.mjs";
 import { auditPublishedSceneResources } from "./scene-resource-budget.mjs";
 import { accountSceneCanvases } from "./scene-canvas-accounting.mjs";
@@ -1071,9 +1072,10 @@ export async function buildAdventureIslandInstallationBundle({
 
   const destination = resolve(outputFile);
   await inspectOutputPath(destination, game);
-  const gameEntryText = await readFile(join(game, INPUT_PATHS.gameEntry), "utf8");
+  const originalEntry = await readFile(join(game, INPUT_PATHS.gameEntry), "utf8");
   const launchManifestText = await readFile(join(game, INPUT_PATHS.pwaLaunchManifest), "utf8");
-  const gameEntry = validateGameEntry(gameEntryText, `${INPUT_PATHS.gameEntry} (root)`);
+  const gameEntry = validateGameEntry(originalEntry, `${INPUT_PATHS.gameEntry} (root)`);
+  const gameEntryText = await withSimulationConfig(game, originalEntry, gameEntry);
   const manifest = validatePwaLaunchManifest(launchManifestText, `${INPUT_PATHS.pwaLaunchManifest} (root)`);
   const presentation = validatePresentation(
     parseJsonObject(await readFile(join(game, INPUT_PATHS.presentation), "utf8"), `${INPUT_PATHS.presentation} (root)`),

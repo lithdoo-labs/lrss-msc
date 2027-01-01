@@ -2,6 +2,7 @@ import {createSceneProjection, publishSceneChanges} from '../../../../src/presen
 import {pickpocketStatus} from '../../../../src/presentation/settings/pickpocket.mjs';
 import {createControlsConsumer} from '@loomrealm-game/common-controls/subsystem';
 import {planSchedulerDrain} from '../../../../src/simulation/movement/simulation-scheduler.mjs';
+import {resolveSimulationTiming} from '../../../../src/simulation/timing/simulation-timing.mjs';
 import {createMapInput} from './map-input.mjs';
 import {createScenePresentationGate, sceneEventFromOwnerPublication} from '../../../../src/presentation/components/ms-viewport/src/scene-presentation-gate.mjs';
 import {createMapTransition} from '../../../../src/presentation/components/ms-viewport/src/map-transition.mjs';
@@ -52,9 +53,10 @@ function sceneRoots(field, viewport, boss) {
 // listeners and the simulation timer belong to the currently running Frame.
 export async function createBossWorld(scope, session) {
   const {signal} = session;
+  const timing = resolveSimulationTiming(session.frame.params?.simulation);
   let host, domain, controls, subscription, unsubscribe, timer, stopped = false;
   const gate = createScenePresentationGate();
-  const player = createBossPlayer(scope.content);
+  const player = createBossPlayer(scope.content, timing);
   let settings;
   let launcher, menuEvents, status;
   let accumulator = 0, last;
@@ -317,7 +319,7 @@ export async function createBossWorld(scope, session) {
           return;
         }
       }
-      const drain = planSchedulerDrain(elapsed, accumulator);
+      const drain = planSchedulerDrain(elapsed, accumulator, timing);
       if (drain.ticksToRun) {
         project(drain.ticksToRun);
         projectStatus();

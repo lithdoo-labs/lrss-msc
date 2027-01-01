@@ -132,12 +132,14 @@ export declare class Handler<T extends AvatarSetReference = never, S extends Bou
   P extends object = never, C extends object = never> {
   constructor(options:{
     avatarId:string;configuration?:AvatarConfigurationPatch;loadEquipment?:AvatarEquipmentLoader<T>;
+    timing?:Readonly<{fixedStepMs:20}>;
     loadSkills?:AvatarSkillLoader<T,S>;
     prepareLoadout?:AvatarLoadoutPreparer<T,S,P,C>;
     loadoutRevision?:()=>unknown;
     resetSkillState?:(body:Readonly<Record<string,Data>>,skills:{previous:S|null;next:S|null})=>Readonly<Record<string,Data>>;
   });
   readonly avatar:Avatar;readonly actor:Actor;readonly closed:boolean;
+  readonly timing:Readonly<{fixedStepMs:20;fixedStepSeconds:0.02}>;
   readonly equipment:T|null;
   equipmentFor(candidate:AvatarConfigurationCandidate):T|null;
   readonly skills:S|null;

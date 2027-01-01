@@ -3,10 +3,10 @@ import { createNpcRuntime,advanceNpcRuntime,restoreNpcSnapshot } from './npc-run
 import { buildNpcProjection } from './npc-projection.mjs';
 import { buildNpcRenderNodes } from './npc-render-tree.mjs';
 import { npcFrameAt,npcWorldOrderKey } from './npc-plan.mjs';
-export function prepareNpcSession(plan,scene,state,cacheEntry,same){
+export function prepareNpcSession(plan,scene,state,cacheEntry,same,timing){
   if(!plan)return null;
-  const restored=cacheEntry?.npcSidecar?restoreNpcSnapshot(plan,cacheEntry.npcSidecar.snapshot):null;
-  const runtime=same?.state??(restored?.kind==='hit'?restored.state:createNpcRuntime(plan));
+  const restored=cacheEntry?.npcSidecar?restoreNpcSnapshot(plan,cacheEntry.npcSidecar.snapshot,timing):null;
+  const runtime=same?.state??restored?.state??createNpcRuntime(plan,timing);
   const c=scene.prepareBindings(runtime.placements.map(p=>p.placementId));scene.commitBindings(c);
   return {plan,state:runtime,scene,bindings:c.bindings,contextRevision:scene.sceneEpoch,sequence:0,
     cacheResult:same?'same-map':restored?.kind==='hit'?'restored':restored?.reason??'absent'};

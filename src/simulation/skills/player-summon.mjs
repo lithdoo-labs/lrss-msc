@@ -1,4 +1,5 @@
 import {advanceOnGround} from './ground-motion.mjs';
+import {resolveSimulationTiming} from '../timing/simulation-timing.mjs';
 import {phoenixAttack,phoenixImpact} from './phoenix.mjs';
 import {footholdYAtX} from '../movement/foothold-collision-plan.mjs';
 
@@ -7,7 +8,7 @@ import {footholdYAtX} from '../movement/foothold-collision-plan.mjs';
 // 062 0067BA26 / 00653317. The active Ice Beast branch requires > 3000 ms
 // since creation or attack start, independent of the current pose.
 const ATTACK_INTERVAL_MS = 3000;
-const STEP = 20, OFFSET = 64, STRIDE = 3, LEASH = 300;
+const OFFSET = 64, STRIDE = 3, LEASH = 300;
 const permitted = (segment,mapId) => segment.x1 < segment.x2 &&
   !(String(mapId) === '200090010' && segment.id === 19);
 
@@ -69,11 +70,11 @@ function pose(entity,action) {
   return {...entity,action,elapsedMs:0,targets:[]};
 }
 
-function follow(entity,player,segments,mapId,flight) {
+function follow(entity,player,segments,mapId,flight,fixedStepMs) {
   if (flight) {
     const spot = beside(player,segments,mapId,flight,entity);
     const dx = spot.worldX-entity.worldX, dy = spot.worldY-entity.worldY;
-    const distance = Math.hypot(dx,dy), stride = flight.speed*STEP/1000;
+    const distance = Math.hypot(dx,dy), stride = flight.speed*fixedStepMs/1000;
     if (distance <= stride) return poseIfChanged({...entity,...spot,facing:player.facing},'stand');
     return poseIfChanged({...entity,worldX:entity.worldX+dx*stride/distance,worldY:entity.worldY+dy*stride/distance,
       facing:dx ? (dx < 0 ? 'left' : 'right') : entity.facing},'fly');
@@ -100,18 +101,19 @@ function poseIfChanged(entity,action) {
 
 // A map owns exactly one incarnation, including its non-attacking exit.
 // No state is written to the previous snapshot or to the session's toggle.
-export function stepSummon(previous,{toggle,spec,player,segments,mapId,receivers}) {
+export function stepSummon(previous,{toggle,spec,player,segments,mapId,receivers,timing}) {
+  const {fixedStepMs}=resolveSimulationTiming(timing);
   if (!toggle) {
     if (!previous) return {entity:null};
-    const exit = previous.action === 'die' ? {...previous,elapsedMs:previous.elapsedMs+STEP} : pose(previous,'die');
+    const exit = previous.action === 'die' ? {...previous,elapsedMs:previous.elapsedMs+fixedStepMs} : pose(previous,'die');
     return {entity:exit.elapsedMs >= spec.durations.die ? null : exit};
   }
   if (!previous || previous.serial !== toggle.serial || previous.action === 'die') {
     const spot = beside(player,segments,mapId,spec.flight);
     return {entity:spot && pose({...toggle,...spot,facing:player.facing,ownerX:player.worldX,round:0,attackAgeMs:0},'summoned')};
   }
-  let entity = {...previous,elapsedMs:previous.elapsedMs+STEP,ownerX:player.worldX,
-    attackAgeMs:previous.attackAgeMs+STEP};
+  let entity = {...previous,elapsedMs:previous.elapsedMs+fixedStepMs,ownerX:player.worldX,
+    attackAgeMs:previous.attackAgeMs+fixedStepMs};
   if (Math.abs(player.worldX-previous.ownerX) >= 120 || Math.abs(player.worldX-entity.worldX) > LEASH ||
       (player.footholdId != null && (player.layer !== entity.layer ||
         Math.abs(player.worldY-(spec.flight?.height ?? 0)-entity.worldY)>80))) {
@@ -134,10 +136,10 @@ export function stepSummon(previous,{toggle,spec,player,segments,mapId,receivers
     if (entity.elapsedMs < duration) return {entity};
     entity = pose(entity,'stand');
   } else entity.elapsedMs %= duration;
-  if (entity.attackAgeMs <= ATTACK_INTERVAL_MS) return {entity:follow(entity,player,segments,mapId,spec.flight)};
+  if (entity.attackAgeMs <= ATTACK_INTERVAL_MS) return {entity:follow(entity,player,segments,mapId,spec.flight,fixedStepMs)};
   if (spec.phoenix) {
     const aim = phoenixAttack(entity,spec,player,receivers);
-    if (!aim) return {entity:follow(entity,player,segments,mapId,spec.flight)};
+    if (!aim) return {entity:follow(entity,player,segments,mapId,spec.flight,fixedStepMs)};
     const {iceTile,...ready} = entity;
     return {entity:{...pose(ready,'attack1'),...aim,attackAgeMs:0,round:entity.round+1}};
   }
@@ -148,5 +150,5 @@ export function stepSummon(previous,{toggle,spec,player,segments,mapId,receivers
     return {entity:{...pose(entity,'attack1'),attackAgeMs:0,facing:turn ? opposite : facing,round:entity.round+1,
       targets:(turn ? back : front).slice(0,spec.mobCount)}};
   }
-  return {entity:follow(entity,player,segments,mapId,spec.flight)};
+  return {entity:follow(entity,player,segments,mapId,spec.flight,fixedStepMs)};
 }

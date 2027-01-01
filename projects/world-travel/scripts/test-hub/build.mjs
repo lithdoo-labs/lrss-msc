@@ -1,4 +1,5 @@
 import {installTravelSettings} from './settings-content.mjs';
+import {withSimulationConfig} from '../../../shared/game-flow/simulation-config.node.mjs';
 import {bundleJsonChunks} from '../../../../tools/pwa/payload-records.mjs';
 import {packMobFrames} from '../m11/mob-frames.mjs';
 import {buildWorldMapContent} from './world-map-content.mjs';
@@ -53,6 +54,7 @@ export function connectHubField(field,route,publishedMapIds){
 export async function buildTestHubPayload({m10=0,m11=0,victoriaRoot,outputFile='dist/adventure-island-installation-bundle.json',base,gameRoot=process.cwd(),heliosRoot,avatar,formSkills,worldMapSource,audio,compress=Boolean(audio),reportDir}={}){
   base??=await frozenBase();
   const root=resolve(gameRoot),read=path=>readFile(resolve(root,path));
+  const gameEntryText=await withSimulationConfig(root,base.gameEntryText);
   const admission=JSON.parse(await read('content/test-hub/admission.json'));
   for(const [path,key] of [['free-market-source.json','sourceSha256'],['free-market-plan.json','npcPlanSha256'],['free-market-mob-plan.json','mobPlanSha256'],
    ['free-market-field.json','fieldSha256'],['back-layout.json','backLayoutSha256'],['routes.json','routesSha256']])
@@ -130,7 +132,7 @@ export async function buildTestHubPayload({m10=0,m11=0,victoriaRoot,outputFile='
    const [kind,namespace,key]=id.split('\0');put({databasePath:'adventure',kind,namespace,key,mime:'text/javascript; charset=utf-8',encoding:'base64',body:(await read(path)).toString('base64')});}
   const executables=[];for(const e of base.executables){const source=e.logicalModule==='subsystems/adventure-map.mjs'?await bundleExecutableSource(root,resolve(root,'systems/adventure-map/subsystem.mjs'),e.logicalModule):e.source;
    executables.push({...e,source,contentVersion:'sha256:'+sha(source)});}assertExecutableGraph(executables);
-  const {bundleId,...inherited}=base,payload={...inherited,presentation:JSON.parse(await read('presentation.json')),executables,
+  const {bundleId,...inherited}=base,payload={...inherited,gameEntryText,presentation:JSON.parse(await read('presentation.json')),executables,
    content:[...content.values()].sort((a,b)=>a.namespace<b.namespace?-1:a.namespace>b.namespace?1:a.key<b.key?-1:a.key>b.key?1:0)};
   const reader={record:async(_,ns,key)=>{const e=content.get(ns+'/'+key);assert.ok(e,'missing Content '+ns+'/'+key);return {value:decode(e)};}};
   for(const id of ids){const f=await prepareAdventureField(decode(content.get('struct.AdventureFieldPlan/map'+id)),reader);validateFieldPlan(f);}

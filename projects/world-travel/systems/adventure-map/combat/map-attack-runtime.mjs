@@ -5,7 +5,7 @@ import { requireMob } from "./mob/mob-contract.mjs";
 import { validateMapRuntime, forkAttackTarget, mobPosition, mobActionFrame, mobFacing } from "../map/map-runtime-state.mjs";
 import { combatTargetSlots } from './mob/mob-placement.mjs';
 import { applyMagnetControl, applyMobCombatReaction, sameMobTargetContext } from './mob/mob-combat-state.mjs';
-import { planPlayerAttack, createAttackMapState, reuseAttackMapState, createPlayerAttackState, synchronizePlayerAttackMap, stepPlayerAttackTick, rejectPlayerAttackTick, finishPlayerAttack } from "./player/player-attack-state.mjs";
+import { planPlayerAttack, createAttackMapState, reuseAttackMapState, createPlayerAttackState, playerAttackTiming, synchronizePlayerAttackMap, stepPlayerAttackTick, rejectPlayerAttackTick, finishPlayerAttack } from "./player/player-attack-state.mjs";
 
 import { mapRuntimeFor } from '../map/lrss-map-runtime.mjs';
 
@@ -21,14 +21,14 @@ function readMap(runtime, state) {
       ...(m.summon && {summonPlacement:m.summon.placement}), placementId: m.placementId, templateId: m.templateId, life: m.combat.life, skillHitCount: m.combat.skillHitCount })) });
 }
 
-export function createMapAttackState(runtime, { contentPlan, sceneEpoch, atMs = 0, eventSequence = 0, lastCastSerial = 0 }) {
+export function createMapAttackState(runtime, { contentPlan, sceneEpoch, atMs = 0, eventSequence = 0, lastCastSerial = 0, timing }) {
   validateMapRuntime(runtime);
   if (hasOrdinaryCombat(runtime.plan)) requireMob(runtime.combatContext?.sceneEpoch === sceneEpoch, 'v4 attack owner has foreign target context');
   const previous = mapRuntimeFor(runtime).executionOwner, context = runtime.combatContext;
   requireMob(!previous || sceneEpoch > previous.sceneEpoch || (hasOrdinaryCombat(runtime.plan)
     && sceneEpoch === previous.sceneEpoch && context?.playerSessionToken === previous.combatContext?.playerSessionToken
     && context.contextRevision > previous.combatContext.contextRevision), "runtime already has an attack owner");
-  const state = createPlayerAttackState({ map: readMap(runtime), contentPlan, sceneEpoch, atMs, eventSequence, lastCastSerial });
+  const state = createPlayerAttackState({ map: readMap(runtime), contentPlan, sceneEpoch, atMs, eventSequence, lastCastSerial, timing });
   mapRuntimeFor(runtime).executionOwner = { sceneEpoch, atMs, simulationTimeMs: runtime.simulationTimeMs,
     ...(hasOrdinaryCombat(runtime.plan) ? { combatContext: { ...context } } : {}) };
   return state;
@@ -47,8 +47,8 @@ export function mapAttackTargetViews(runtime) {
 }
 
 /** Apply only a DR-02 reaction on a private draft, before any live mutation. */
-function react(plan, mob, reaction, count, context) {
-  if (hasOrdinaryCombat(plan)) { applyMobCombatReaction(plan, mob, reaction, count, context); return; }
+function react(plan, mob, reaction, count, context, timing) {
+  if (hasOrdinaryCombat(plan)) { applyMobCombatReaction(plan, mob, reaction, count, context, timing); return; }
   const c = mob.combat, incomingFacing = reaction.direction === 1 ? "left" : "right";
   const facing = reaction.terminal && c.pose === "hit" ? mobFacing(plan, mob) : incomingFacing;
   c.life = reaction.terminal ? "dying" : "alive"; c.skillHitCount = count;
@@ -66,6 +66,7 @@ function prepareResult(runtime, result, prepareFeedback) {
   // A target can occur in several batches. Copy it once, before its first
   // write, so later batches see the earlier settlement and rejection is atomic.
   const indices = changed ? combatTargetSlots(runtime) : null;
+  const timing = changed ? playerAttackTiming(result.state) : null;
   function writable(id) {
     const index = indices.get(id);
     requireMob(index !== undefined, 'unknown combat target');
@@ -76,10 +77,10 @@ function prepareResult(runtime, result, prepareFeedback) {
   let feedback;
   for (const batch of result.batches ?? [result]) {
     for (const attempt of batch.catches ?? []) if (attempt.success)
-      applyMagnetControl(runtime.plan,writable(attempt.targetInstanceId),attempt,runtime.combatContext);
+      applyMagnetControl(runtime.plan,writable(attempt.targetInstanceId),attempt,runtime.combatContext,timing);
     for (const reaction of batch.reactions) {
       const mob = writable(reaction.targetInstanceId);
-      react(runtime.plan, mob, reaction, mob.combat.skillHitCount, runtime.combatContext);
+      react(runtime.plan, mob, reaction, mob.combat.skillHitCount, runtime.combatContext, timing);
     }
     for (const settled of batch.settlements) writable(settled.targetInstanceId).combat.skillHitCount = settled.countAfter;
     feedback = prepareFeedback?.(draft,batch,feedback);
@@ -116,7 +117,7 @@ export function stepMapAttackTick(runtime, state, input, prepareFeedback = null,
   if (!owner || state.sceneEpoch !== owner.sceneEpoch || state.atMs !== owner.atMs
     || (hasOrdinaryCombat(runtime.plan) && !sameMobTargetContext(runtime.combatContext, owner.combatContext))
     || input.sceneEpoch !== owner.sceneEpoch || input.mapGeneration !== runtime.instanceGeneration
-    || input.atMs <= state.atMs || runtime.simulationTimeMs !== owner.simulationTimeMs + 20) return stale();
+    || input.atMs <= state.atMs || runtime.simulationTimeMs !== owner.simulationTimeMs + playerAttackTiming(state).fixedStepMs) return stale();
   const map = readMap(runtime,state), rebased = synchronizePlayerAttackMap(state, map);
   // A cast can spend many ticks winding up or moving a locked volley. Build
   // geometry only for a reader, at most once before this tick commits.

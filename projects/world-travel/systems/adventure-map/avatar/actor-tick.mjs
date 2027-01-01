@@ -4,7 +4,7 @@ import {applyHeroRelease,cancelMagnet,cancelCharge} from './avatar-body-action.m
 import {DAWN,releaseCombo,advanceOrbit} from '../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {bowSupported,HURRICANE} from '../../../../../src/simulation/skills/bow.mjs';
 import {endPartner} from '../../../../../src/simulation/skills/shadow-partner.mjs';
-/** Original 20ms body/movement/combat ordering, shared by the PWA and render-free host. */
+/** Original body/movement/combat ordering, shared by the PWA and render-free host. */
 import {startRush, stepRush} from '../../../../../src/simulation/skills/rush-motion.mjs';
 import {punchMotion} from '../../../../../src/simulation/skills/brawler-combat.mjs';
 import {pickpocket} from '../../../../../src/simulation/skills/meso-skills.mjs';
@@ -19,12 +19,13 @@ import {frameTiming} from '../diagnostics/frame-timing.mjs';
 
 export function prepareActorTicks({holdingBow=false,handler,combat,count,body,field,segments,mapPlan,runtime:currentMap,movement,jump,intent,stepMovement,writes,
   forkBody=structuredClone,contactView=value=>value,ready,ordinaryPrepared,travelPending,avatar,skillPlan,visuals,afterTick}) {
+  const {fixedStepMs}=handler.timing;
   let stunned=false;
   const use=(state,work)=>handler.withAvatarWrites(writes(state),work);
   const ticket=combat.prepareTicks(count,prior=>{
     if (import.meta.wtFrameTiming) frameTiming.startStep();
     const previousBodyKey=body.activeBody.key;body=forkBody(body);
-    const expired=body.activeBody.kind==='morph'&&body.morphRemainingMs!==null&&body.morphRemainingMs<=20;
+    const expired=body.activeBody.kind==='morph'&&body.morphRemainingMs!==null&&body.morphRemainingMs<=fixedStepMs;
     return use(body,write=>{
       if(expired)write.write('morph',field);
       stunned=Boolean(prior.stun) || body.stunnedUntil > body.elapsedMs;
@@ -48,15 +49,15 @@ export function prepareActorTicks({holdingBow=false,handler,combat,count,body,fi
       if (!chargeSupported(body.activeCast,moved)) cancelCharge(body);
       if (body.rush) {
         if (stunned || !moved.grounded) body.rush = null;
-        else ({movement:moved, rush:body.rush} = stepRush(moved, body.rush, 20, segments));
+        else ({movement:moved, rush:body.rush} = stepRush(moved, body.rush, fixedStepMs, segments));
       }
       const cast=body.activeCast;
-      if (cast?.skillId==='5121007' && cast.elapsedMs<750 && cast.elapsedMs+20>=750) {
+      if (cast?.skillId==='5121007' && cast.elapsedMs<750 && cast.elapsedMs+fixedStepMs>=750) {
         moved=advanceOnGround(moved,segments,cast.facing==='left'?-14:14,14) ?? moved;
       }
       const finish = cast && skillPlan?.attacks?.[cast.skillId]?.finisher;
       let landing;
-      if (finishDue(cast,finish,20)) {
+      if (finishDue(cast,finish,fixedStepMs)) {
         const attack = prior.attack.state;
         const originalId = attack.cast?.castSerial === cast.serial && attack.cast.selection.targets[0];
         const selected = originalId && planMapAttack(currentMap, attack,

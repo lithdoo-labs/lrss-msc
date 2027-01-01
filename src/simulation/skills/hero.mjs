@@ -1,4 +1,5 @@
 import {openCombo} from './dawn-warrior.mjs';
+import {warriorImpactDelay} from './skill-timing.mjs';
 
 // The passive Final Attack has its own activation, distinct from the follow-up.
 // Both attacks use their product's ordinary per-target evaluator.
@@ -75,7 +76,7 @@ export function heroControl(cast) {
 export function heroHit(cast, targetIndex) {
   return cast.id===strong || cast.id===final ? 0 : roll(cast.serial,0x484954+targetIndex,2);
 }
-export const heroDelay = index => Math.ceil(Math.min(280,70*index)/20)*20;
+export const heroDelay = index => warriorImpactDelay(index);
 export function heroTrack(track, cast) {
   if (track.id===final && track.branch==='effect') return !cast?.action;
   return (!track.pose || track.pose===cast?.action) && (!track.finish || track.finish===cast?.finish);

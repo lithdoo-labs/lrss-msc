@@ -1,3 +1,5 @@
+import {quantizeImpactDelay} from './skill-timing.mjs';
+
 // Only the active session owns consumable orbs. Zero is a valid active count.
 // Source and product choices: docs/architecture/dawn-warrior-research.md.
 export const DAWN = Object.freeze({
@@ -48,8 +50,8 @@ export function dawnOffset(id,target,line) {
   if (id===DAWN.blade) return 0;
   return Math.min(280,70*target) + (id===DAWN.brandish ? 80+360*line : 120*line);
 }
-export function dawnDelay(id,target,line) {
-  return Math.ceil(dawnOffset(id,target,line)/20)*20;
+export function dawnDelay(id,target,line,timing) {
+  return quantizeImpactDelay(dawnOffset(id,target,line),timing);
 }
 export function dawnHitAge(id,delay) {
   return (id===DAWN.driver ? 270 : 0)-delay;

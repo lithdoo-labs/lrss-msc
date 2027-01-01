@@ -1,22 +1,24 @@
 /**
- * Wall-clock scheduler: fixed BUSINESS_TICK_MS with per-frame catch-up cap.
+ * Wall-clock scheduler: one fixed quantum per session with a catch-up cap.
  * PRODUCT-DECISION: at most MAX_CATCH_UP_TICKS per drain; excess ticks discarded.
  */
-import { BUSINESS_TICK_MS } from "./movement-sim.mjs";
+import { DEFAULT_SIMULATION_TIMING, MAX_CATCH_UP_TICKS, resolveSimulationTiming } from "../timing/simulation-timing.mjs";
 
-export const MAX_CATCH_UP_TICKS = 8;
+export { MAX_CATCH_UP_TICKS };
 export const SCHEDULER_PURGE_DIAGNOSTIC = "SIMULATION_BACKLOG_DISCARDED";
 
 /**
  * @param {number} elapsedMs wall time since last drain
  * @param {number} accumulatorMs leftover partial quantum
+ * @param {typeof DEFAULT_SIMULATION_TIMING} timing resolved at session startup
  */
-export function planSchedulerDrain(elapsedMs, accumulatorMs = 0) {
+export function planSchedulerDrain(elapsedMs, accumulatorMs = 0, timing = DEFAULT_SIMULATION_TIMING) {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) throw new TypeError("elapsedMs must be a non-negative finite number");
   if (!Number.isFinite(accumulatorMs) || accumulatorMs < 0) throw new TypeError("accumulatorMs must be non-negative");
+  const { fixedStepMs } = resolveSimulationTiming(timing);
   const total = accumulatorMs + elapsedMs;
-  const quanta = Math.floor(total / BUSINESS_TICK_MS);
-  const nextAccumulator = total - quanta * BUSINESS_TICK_MS;
+  const quanta = Math.floor(total / fixedStepMs);
+  const nextAccumulator = total - quanta * fixedStepMs;
   const ticksToRun = Math.min(quanta, MAX_CATCH_UP_TICKS);
   const discardedTicks = quanta - ticksToRun;
   return Object.freeze({

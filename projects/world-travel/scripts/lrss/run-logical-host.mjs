@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname} from 'node:path';
 import {defineWorldTravel,createWorldTravelHost} from '../../systems/adventure-map/public-host.mjs';
+import {readSimulationConfig} from '../../../shared/game-flow/simulation-config.node.mjs';
 import {buildArrivalMovementState} from '../../systems/adventure-map/portal/logic/portal-arrival.mjs';
 import {createMovementStateForMap} from '../../../../src/simulation/movement/movement-step.mjs';
 import {createContactRandom} from '../../systems/adventure-map/combat/contact/contact-random.mjs';
@@ -21,6 +22,7 @@ import {buildCanonicalAdventureFieldPlanContent} from '../pwa/read-adventure-fie
 import {buildCanonicalAdventureAvatarContent} from '../pwa/read-adventure-fsdb.mjs';
 import {projectAvatarFromPlan} from '../../../../src/presentation/components/ms-avatar/src/plan-projection.mjs';
 const root=fileURLToPath(new URL('../../../../',import.meta.url));
+const {fixedStepMs}=await readSimulationConfig(fileURLToPath(new URL('../../',import.meta.url)));
 const mapId=process.argv[2]??'200010000';
 const roundtrip=process.argv.includes('--roundtrip');
 const portalScenario=process.argv.includes('--portal-scenario');
@@ -54,7 +56,7 @@ const define=fieldPlan=>{
   physics.set(fieldPlan.mapId,fieldPlan.movementConfig);
   return defineWorldTravel({fieldPlan,contentPlan,skillPlan,avatar,visuals});
 };
-const host=createWorldTravelHost({definition:define(plan),initial:{movement,attackRandom:createAttackRandom(7)},
+const host=createWorldTravelHost({definition:define(plan),initial:{movement,simulation:{fixedStepMs},attackRandom:createAttackRandom(7)},
   resultRandom:createContactRandom({id:'contact:result',seed:13}),jitterRandom:createContactRandom({id:'contact:jitter',seed:17}),
   async loadMap({signal,targetMapId}){
     const {plan:mobPlan}=await buildCanonicalAdventureMapSimulationPlanContent({mapId:targetMapId,formatVersion:4,ordinaryContent});
@@ -84,7 +86,7 @@ try {
     if(portalScenario){
       const decision=tick.portalDecision??(i===29?host.input({kind:'portal-up'}):null);
       if(decision&&decision.type!=='none'){
-        const candidate=await host.prepareTransfer(decision,{now:(i+1)*20});
+        const candidate=await host.prepareTransfer(decision,{now:(i+1)*fixedStepMs});
         candidate.publish(()=>{});const arrived=host.query();
         if(host.avatar!==resident)throw new Error('Avatar identity changed across transfer');
         transfers.push({tick:i+1,trigger:i===29?'up':'automatic',mapId:arrived.map.id,
@@ -93,7 +95,7 @@ try {
     }
     if(roundtrip&&(i===29||i===89)){
       const targetMapId=i===29?'200000000':mapId;
-      const ticket=await host.prepareTransfer({kind:'linked',targetMapId,travelToken:i+1},{now:(i+1)*20});
+      const ticket=await host.prepareTransfer({kind:'linked',targetMapId,travelToken:i+1},{now:(i+1)*fixedStepMs});
       ticket.publish(()=>{});
       const current=host.query();
       if(host.avatar!==resident)throw new Error('Avatar identity changed across transfer');

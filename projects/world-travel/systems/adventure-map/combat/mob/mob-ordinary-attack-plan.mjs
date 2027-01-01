@@ -39,7 +39,7 @@ export function validateOrdinaryAttack(attack, template) {
     record(g, ['kind', 'sp', 'radius']); oneOf(g.kind, ['circle-admission']); pair(g.sp); number(g.radius, 1, 1_000_000, true);
   }
   number(attack.attackAfterMs, 0, 60000, true);
-  requireMob(attack.releaseAgeMs === Math.max(20, ordinaryTickCeil(attack.attackAfterMs)), 'ordinary release age mismatch');
+  requireMob(attack.releaseAgeMs === Math.max(MOB_ORDINARY_POLICY.tickMs, ordinaryTickCeil(attack.attackAfterMs)), 'ordinary release age mismatch');
   requireMob(attack.recoveryMs === MOB_ORDINARY_POLICY.recoveryAfterBodyMs, 'ordinary recovery mismatch');
   record(attack.clips, [], ['hit', 'effect', 'ball', ...(attack.sourceType === 3 ? ['areaWarning'] : [])]);
   for (const [kind, clip] of [['body', attack.body], ...Object.entries(attack.clips)]) {
@@ -75,9 +75,9 @@ export function validateOrdinaryAttack(attack, template) {
     requireMob(clip.durationMs === actionDuration(clip), 'ordinary clip duration mismatch');
   }
   requireMob(attack.bodyDurationMs === attack.body.durationMs
-    && attack.bodyExitAgeMs === Math.max(ordinaryTickCeil(attack.bodyDurationMs), attack.releaseAgeMs + 20), 'ordinary body timing mismatch');
+    && attack.bodyExitAgeMs === Math.max(ordinaryTickCeil(attack.bodyDurationMs), attack.releaseAgeMs + MOB_ORDINARY_POLICY.bodyExitMinAfterReleaseMs), 'ordinary body timing mismatch');
   if (!attack.clips.effect) requireMob(attack.effectStartAgeMs === null, 'absent effect has a start');
-  else { number(attack.effectStartAgeMs, 0, 60000, true); requireMob(attack.effectStartAgeMs % 20 === 0, 'effect start is not quantized'); }
+  else { number(attack.effectStartAgeMs, 0, 60000, true); requireMob(attack.effectStartAgeMs % MOB_ORDINARY_POLICY.tickMs === 0, 'effect start is not quantized'); }
   if (attack.sourceType !== 2) requireMob(attack.projectile === null && !attack.clips.ball, 'non-projectile has ball data');
   else {
     requireMob(attack.clips.ball, 'projectile requires ball clip');

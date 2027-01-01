@@ -1,4 +1,5 @@
 import {groundColumns, drawGroundAreas, intersectsGroundAreas, groundAreaStep} from '../../../../../../src/simulation/contact/ground-areas.mjs';
+import {resolveSimulationTiming} from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 import {mobDefinition} from '../../hosts/logical-definitions.mjs';
 /** Resolve monster actions, projectile geometry and incoming candidates after player motion. */
 import { admittedSkillBinding, isImmunity, hasOrdinaryCombat } from './mob-skill-content.mjs';
@@ -42,12 +43,12 @@ function validateOrdinaryInput(runtime, input) {
 const phaseClocks = new WeakMap();
 
 /** Phases 3/4 only, on the owner's PRIVATE draft after motion and committed player attacks. */
-export function stepMobOrdinaryAttacks(runtime,input) {
+export function stepMobOrdinaryAttacks(runtime,input,timing) {
   validateMapRuntime(runtime);
-  return advanceOrdinaryAttacks(runtime,input);
+  return advanceOrdinaryAttacks(runtime,input,resolveSimulationTiming(timing));
 }
 
-function advanceOrdinaryAttacks(runtime,input) {
+function advanceOrdinaryAttacks(runtime,input,{fixedStepMs}) {
   validateOrdinaryInput(runtime,input);
   requireMob(phaseClocks.get(runtime) !== runtime.simulationTimeMs, 'ordinary phase already executed for this tick');
   const worldRect = ordinaryPlayerWorldRect(input.player), candidates = [], starts = [], sourceEffects = [], retiredProjectiles = [], skillReleases = [];
@@ -159,7 +160,7 @@ function advanceOrdinaryAttacks(runtime,input) {
       if (definition.sourceType===3) {
         // Both authored bodies cover their entire warning and impact windows.
         // Presentation uses the same frozen points even if recoil moves the caster.
-        const step=groundAreaStep(a.ageMs,plan.ordinaryPolicy.tickMs,definition.releaseAgeMs,
+        const step=groundAreaStep(a.ageMs,fixedStepMs,definition.releaseAgeMs,
           definition.clips.areaWarning.durationMs);
         if (definition.effectStartAgeMs!==null && a.ageMs>=definition.effectStartAgeMs) a.effectResolved=true;
         if (step.release && !a.releaseResolved) {
@@ -198,8 +199,8 @@ function advanceOrdinaryAttacks(runtime,input) {
     if (oldBall) {
       const index=(ai.attackCursor+template.ordinaryAttacks.length-1)%template.ordinaryAttacks.length, definition=template.ordinaryAttacks[index];
       requireMob(definition.projectile && definition.projectile.speed===oldBall.speed && definition.projectile.maxAge===oldBall.maxAgeMs,'projectile definition/cursor mismatch');
-      const distance=Math.min(oldBall.speed*plan.ordinaryPolicy.tickMs/1000,oldBall.distanceRemaining);
-      oldBall.previousPosition={...oldBall.position};oldBall.distanceRemaining=Math.max(0,oldBall.distanceRemaining-distance);oldBall.ageMs+=plan.ordinaryPolicy.tickMs;
+      const distance=Math.min(oldBall.speed*fixedStepMs/1000,oldBall.distanceRemaining);
+      oldBall.previousPosition={...oldBall.position};oldBall.distanceRemaining=Math.max(0,oldBall.distanceRemaining-distance);oldBall.ageMs+=fixedStepMs;
       const travelled=definition.projectile.maxDistance-oldBall.distanceRemaining;
       oldBall.position={worldX:oldBall.origin.worldX+oldBall.direction.x*travelled,worldY:oldBall.origin.worldY+oldBall.direction.y*travelled};
       const intersection=ordinaryRelativeSegmentIntersection(oldBall.previousPosition,oldBall.position,input.player);
@@ -214,13 +215,13 @@ function advanceOrdinaryAttacks(runtime,input) {
 }
 
 /** Atomic after-motion candidate. Nothing here integrates physics or advances player/outgoing clocks. */
-export function prepareMobIncomingTick(runtime,state,input) {
+export function prepareMobIncomingTick(runtime,state,input,timing) {
   validateMapRuntime(runtime);
   const base={skillRandom:runtime.skillRandom,mobs:JSON.stringify(runtime.mobs),random:JSON.stringify(runtime.attackRngState),context:{...runtime.combatContext},
     player:JSON.stringify(input.player),movement:JSON.stringify(input.movement),
     time:runtime.simulationTimeMs,plan:runtime.plan,generation:runtime.instanceGeneration};
   const draft={...runtime,mobs:structuredClone(runtime.mobs),combatContext:runtime.combatContext?{...runtime.combatContext}:null};
-  const source = advanceMobIncomingDraft(draft,state,input);
+  const source = advanceMobIncomingDraft(draft,state,input,undefined,timing);
   let consumed=false;
   const assertCurrent=()=>requireMob(!consumed && runtime.plan===base.plan && runtime.instanceGeneration===base.generation
     && runtime.skillRandom===base.skillRandom && runtime.simulationTimeMs===base.time && sameMobTargetContext(runtime.combatContext,base.context)
@@ -232,7 +233,8 @@ export function prepareMobIncomingTick(runtime,state,input) {
 
 // The formal tick owns an isolated map draft already. No nested transaction,
 // fingerprint or copy-back is needed. A failure discards the outer draft.
-export function advanceMobIncomingDraft(draft,state,input,previousMobs) {
+export function advanceMobIncomingDraft(draft,state,input,previousMobs,sessionTiming) {
+  const timing=resolveSimulationTiming(sessionTiming);
   record(input,['context','tick','geometryRevision','player','candidates','ready','ordinaryPrepared','travelPending','movement','eventSequence'],['stanceMs']);
   list(input.candidates,128);
   requireMob(sameMobTargetContext(incomingHitContext(state),input.context),'stale incoming owner context');
@@ -240,9 +242,9 @@ export function advanceMobIncomingDraft(draft,state,input,previousMobs) {
   // Summons appended during ordinary attacks enter contact on the next tick.
   const rosterSize=draft.mobs.length;
   const ai=decideMobCombat(draft,{context:input.context,player:{...input.player.motion.current,facing:input.player.frame.facing,
-    mainRect:input.player.frame.mainRect},protectionActive:baseState.protectionRemainingMs>0});
+    mainRect:input.player.frame.mainRect},protectionActive:baseState.protectionRemainingMs>0},timing);
   const ordinary=advanceOrdinaryAttacks(draft,{context:input.context,tick:input.tick,geometryRevision:input.geometryRevision,
-    player:input.player,ready:input.ready,ordinaryPrepared:input.ordinaryPrepared,travelPending:input.travelPending});
+    player:input.player,ready:input.ready,ordinaryPrepared:input.ordinaryPrepared,travelPending:input.travelPending},timing);
   let contacts=input.candidates;
   if (previousMobs) {
     contacts=mapContactCandidates(draft,rosterSize,previousMobs,input.player,baseState.sceneEpoch);

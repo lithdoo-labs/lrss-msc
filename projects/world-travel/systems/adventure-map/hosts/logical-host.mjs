@@ -1,4 +1,5 @@
 import {assaultLanding} from '../../../../../src/simulation/skills/ground-motion.mjs';
+import {resolveSimulationTiming} from '../../../../../src/simulation/timing/simulation-timing.mjs';
 import {teleport} from '../../../../../src/simulation/movement/teleport.mjs';
 import {planMapAttack} from '../combat/map-attack-runtime.mjs';
 import {combatBusiness} from '../combat/map-combat-phases.mjs';
@@ -38,20 +39,22 @@ function requireMovementOnly(configuration) {
   requireContract(configuration.equipment === null && configuration.skills === null, 'UNSUPPORTED_CAPABILITY');
 }
 
-export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPlan,avatar,visuals,contentPlan,configuration,
+export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPlan,avatar,visuals,contentPlan,configuration,simulation,
   resultRandom,jitterRandom,eventSequence=0,instances,cache,controls,initialDrops,bodyState=createBodyActionState(runtime.combatContext.sceneEpoch)}) {
+  const timing=resolveSimulationTiming(simulation);
+  const {fixedStepMs}=timing;
   let drops=initialDrops ?? createDropField();
   validateMapRuntime(runtime);
   if(runtime.plan!==fieldPlan.mobPlan)throw new TypeError('foreign logical host field');
   if(bodyState.sceneEpoch!==runtime.combatContext.sceneEpoch||bodyState.activeCast)throw new TypeError('logical host requires an idle body in the current scene');
   if(instances&&instances.nextGeneration<=runtime.instanceGeneration)throw new TypeError('instance allocator predates initial runtime');
-  const handler=new Handler({avatarId:runtime.combatContext.playerId,configuration});
+  const handler=new Handler({avatarId:runtime.combatContext.playerId,configuration,timing});
   requireMovementOnly(handler.avatar.configuration);
   let map=mapRuntimeFor(runtime),body=structuredClone(bodyState),field=applyMovementToFieldState(fieldPlan.fieldState,movement);
   handler.actor.install(body);
-  const session=createLogicalMapSession(runtime,instances,cache,body.sceneEpoch);
+  const session=createLogicalMapSession(runtime,instances,cache,body.sceneEpoch,timing);
   handler.maps=session;handler.prepareArrival(map,movement).install();
-  let combat=createMapCombatRuntime(session,runtime,{contentPlan,resultRandom,jitterRandom,eventSequence,atMs:body.elapsedMs,controls});
+  let combat=createMapCombatRuntime(session,runtime,{contentPlan,resultRandom,jitterRandom,eventSequence,atMs:body.elapsedMs,controls,timing});
   handler.combat=combat;
   let portalGate=createAutomaticPortalGate(),revision=0,transportMs=0;
   const decisions=new WeakMap();
@@ -66,7 +69,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
   const use=(state,work)=>handler.withAvatarWrites({
     admit:admission=>applyAdmission(state,admission,skillPlan,bodyContext(field)),
     advance:options=>advanceBodyAction(state,{...options,plan:skillPlan}),
-    morph:context=>tickMorph(state,20,{...context,plan:skillPlan}),
+    morph:context=>tickMorph(state,fixedStepMs,{...context,plan:skillPlan}),
     dispel:context=>endMorph(state,{...context,plan:skillPlan}),
   },work);
   const host=Object.freeze({
@@ -156,8 +159,8 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         ready,ordinaryPrepared:ready,travelPending:()=>travelPending,avatar,skillPlan,visuals,
         writes:state=>({
           advance(previous,current){const climbing=current.mode==='climb'&&state.activeCast==null;
-            return advanceBodyAction(state,{plan:skillPlan,deltaMs:20,player:current,climbing,climbStepMs:climbing&&previous.mode==='climb'&&previous.worldY!==current.worldY?20:0});},
-          morph:field=>tickMorph(state,20,{...bodyContext(field),plan:skillPlan}),
+            return advanceBodyAction(state,{plan:skillPlan,deltaMs:fixedStepMs,player:current,climbing,climbStepMs:climbing&&previous.mode==='climb'&&previous.worldY!==current.worldY?fixedStepMs:0});},
+          morph:field=>tickMorph(state,fixedStepMs,{...bodyContext(field),plan:skillPlan}),
           dispel:field=>endMorph(state,{...bodyContext(field),plan:skillPlan}),
         }),
         stepMovement:(movement,input,pressed,activeMotionScale,sealed,blockClimb)=>handler.stepMovement(movement,input,
@@ -167,9 +170,9 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
             portalEntries:fieldPlan.portalLogicalIndex?.entries,fieldLimit:fieldPlan.mapEnvironment?.fieldLimit??0}),
         afterTick(result,{body:next,field:nextField,movement:nextMovement,stunned}){
           business.push(combatBusiness(result));
-          if(nextDrops.items.length)nextDrops=stepDrops(nextDrops,20,{player:nextField.player}).field;
+          if(nextDrops.items.length)nextDrops=stepDrops(nextDrops,fixedStepMs,{player:nextField.player}).field;
           nextDrops=earnDrops(nextDrops,fieldPlan.footholdCollisionPlan.segments,next,skillPlan,combatBusiness(result)?.outgoing);
-          clock+=20;
+          clock+=fixedStepMs;
           if(portals){
             const candidate=gate.poll(fieldPlan.portalLogicalIndex,nextField.player,
               stunned||!ready||next.activeCast!=null||nextField.portalTravel?.phase==='preparing')
@@ -269,7 +272,7 @@ export function createWorldTravelLogicalHost({runtime,fieldPlan,movement,skillPl
         const departure=w.write('transition',{kind:'scene',context});
         const carried=carryPortalControls(departure.controls,banish);
         const candidate=session.prepare(target,{now,sourceRuntime:departure.runtime,combatContext:context,skillSeed,sceneEpoch:commit.sceneEpoch});
-        const nextCombat=createMapCombatRuntime(session,candidate.next.runtime,{contentPlan,
+        const nextCombat=createMapCombatRuntime(session,candidate.next.runtime,{contentPlan,timing,
           incomingState:departure.state,eventSequence:sourceCombat.eventSequence,controls:carried});
         const nextBody=createBodyActionState(commit.sceneEpoch);
         nextBody.activeBody.key=body.activeBody.key===targetAvatar.key?targetAvatar.key:`${AVATAR_BODY_KEY}:e${commit.sceneEpoch}:b1`;

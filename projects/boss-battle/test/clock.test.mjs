@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
+import {planSchedulerDrain} from '../../../src/simulation/movement/simulation-scheduler.mjs';
 import {dropLanding,pickupCandidate} from '../../../src/simulation/drops/field-drops.mjs';
 import {armBomb,bombTargets} from '../../../src/simulation/skills/meso-skills.mjs';
 import {collectMobRenderResources,validateMobData} from '../../../src/presentation/components/ms-mob/src/validate.mjs';
@@ -36,6 +38,28 @@ async function clockStage(t,role,seed) {
   assert.deepEqual([clock.hp,clock.recovery,clock.worldX,clock.worldY],[460000,2000,-410,-387]);
   return run;
 }
+
+test('Time Tower matches the 12-callback movement and combat clock baseline', async t => {
+  const {host} = await enterTower('dragon-knight',42);
+  t.after(()=>host.close());
+  let carry = 0;
+  const trace = [160,19,1,80,105,55,80,240,20,160,160,160].map((ms,i) => {
+    const {ticksToRun:ticks, discardedTicks, nextAccumulatorMs} = planSchedulerDrain(ms,carry);
+    carry = nextAccumulatorMs;
+    const held = i >= 1 && i <= 7 ? ['right'] : [];
+    if (ticks) host.publish({viewport,ticks,held,jumpPressed:i === 5},()=>{});
+    const {movement:m,boss,incoming,action,elapsedMs} = host.state;
+    assert.equal(boss.time,m.simulationTimeMs);
+    assert.equal(incoming.nextTick,m.tickIndex);
+    return [ms,ticks,discardedTicks,carry,m.tickIndex,m.simulationTimeMs,boss.time,incoming.nextTick,
+      m.worldX,m.worldY,m.velocityX,m.velocityY,action,elapsedMs];
+  });
+  assert.deepEqual(trace[7].slice(0,6),[240,8,4,0,33,660]);
+  assert.deepEqual(trace.at(-1).slice(4,10),[58,1160,1160,58,-762.181,-386]);
+  // P0-1 recorded all 12 samples, including the zero-step callback and the jump.
+  assert.equal(createHash('sha256').update(JSON.stringify(trace)).digest('hex'),
+    '880d12f091c474352355bc68a876448d43969a05e440c742586ba2a9b61ae7df');
+});
 
 test('installed reactor, soundtrack and orb advance in one reversible publication',async t=>{
   const {host,field}=await enterTower();

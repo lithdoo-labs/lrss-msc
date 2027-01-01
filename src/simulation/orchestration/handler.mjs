@@ -4,6 +4,7 @@ import {AvatarBindings} from '../avatar/avatar-bindings.mjs';
 import {requireContract} from '../contracts/definitions.mjs';
 import {createMovementStateForMap,stepMovementForMap} from '../movement/movement-step.mjs';
 import {createPlayerMovementConfig} from '../movement/player-movement-config.mjs';
+import {resolveSimulationTiming} from '../timing/simulation-timing.mjs';
 import {PreparationLifetime} from '../actor/preparation-lifetime.mjs';
 import {AvatarResidency} from '../actor/avatar-residency.mjs';
 import {createActorQueries} from '../actor/actor-queries.mjs';
@@ -36,9 +37,10 @@ export class Avatar {
 export class Handler {
   #closed=false;#maps=null;#combat=null;
   #playerMovementConfig=createPlayerMovementConfig();
-  #bindings;
-  constructor({avatarId,configuration,loadEquipment,loadSkills,resetSkillState,prepareLoadout,loadoutRevision}={}){
+  #bindings;#timing;
+  constructor({avatarId,timing,configuration,loadEquipment,loadSkills,resetSkillState,prepareLoadout,loadoutRevision}={}){
     if(typeof avatarId!=='string'||!avatarId)throw new TypeError('Avatar identity is required');
+    this.#timing=resolveSimulationTiming(timing);
     this.avatar=new Avatar(token,avatarId);
     this.actor=new Actor();states.get(this.avatar).actor=this.actor;
     const state=states.get(this.avatar);
@@ -52,6 +54,7 @@ export class Handler {
   }
   #open(){if(this.#closed)throw new TypeError('Handler closed');}
   get closed(){return this.#closed;}
+  get timing(){return this.#timing;}
   get movement(){return this.avatar.movement;}
   set movement(value){
     this.#open();
@@ -65,7 +68,7 @@ export class Handler {
     return this.#playerMovementConfig(base,this.avatar.configuration.attributes);
   }
   stepMovement(state,intent,footholds,ropes,base,environment,edges){
-    return stepMovementForMap(state,intent,footholds,ropes,this.movementConfiguration(base),environment,edges);
+    return stepMovementForMap(state,intent,footholds,ropes,this.movementConfiguration(base),environment,edges,this.#timing);
   }
   get equipment(){this.#open();return this.#bindings?.current.equipment??null;}
   get skills(){this.#open();return this.#bindings?.current.skills??null;}

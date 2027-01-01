@@ -85,7 +85,7 @@ export function initialSkills(forms, previous) {
 
 // Dispel changes the presented body immediately. The accepted attack still owns
 // its serial, lock, terrain-constrained stride, node cursor and busy interval.
-export function dispelPlayer(state, definitions) {
+export function dispelPlayer(state, definitions, timing) {
   if (isScrewHold(state?.activeCast)) state = {...state,activeCast:null};
   if (state?.energy) state = {...state,energy:false,effects:state.effects.filter(e=>e.id!=='15100004')};
   if (state?.finalAttack || state?.stanceMs > 0) state = {...state,finalAttack:false,stanceMs:0};
@@ -99,7 +99,7 @@ export function dispelPlayer(state, definitions) {
   if (state?.summon && definitions[state.summon.id]?.summon) {
     const spec = definitions[state.summon.id].summon;
     // The release step has already run. Begin the same non-attacking exit used by dismissal.
-    const {entity} = stepSummon(state.companion,{toggle:null,spec});
+    const {entity} = stepSummon(state.companion,{toggle:null,spec,timing});
     state = {...state,summon:null,companion:entity};
   }
   if (!state?.form || state.form === 'normal' || state.form === 'armed') return state;
@@ -566,7 +566,7 @@ export function stepSkills(state, movement, epoch, delta, requests, combat, play
   return !body.activeCast && cast?.followLocks && state.finalAttack ? beginFinal(next,cast,player) : next;
 }
 
-export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs, commit, field, movement) {
+export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs, commit, field, movement, timing) {
   const {placement, areas, ...rest} = state;
   const impacts = [];
   for (const request of direct) {
@@ -579,10 +579,10 @@ export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs
   if (!placement && !areas && !impacts.length && !state.summon && !state.companion) return state;
   const roster = combat();
   const receivers = roster?.receivers.filter(t => t.active && t.alive) ?? [];
-  const next = stepAreas(areas,{receivers:roster?.attachments ?? receivers, placement, impacts,
+  const next = stepAreas(areas,{receivers:roster?.attachments ?? receivers, placement, impacts, timing,
     canAttach:roster?.canApplyStatus ?? roster?.canAttach});
   if (state.summon || state.companion) {
-    const {entity,strike} = stepSummon(state.companion,{toggle:state.summon,
+    const {entity,strike} = stepSummon(state.companion,{toggle:state.summon,timing,
       spec:definitions[(state.summon ?? state.companion).id].summon,receivers,mapId:field.mapId,
       player:{...movement,footholdId:movement.contact?.footholdId},segments:field.footholdCollisionPlan.segments});
     rest.companion = entity;

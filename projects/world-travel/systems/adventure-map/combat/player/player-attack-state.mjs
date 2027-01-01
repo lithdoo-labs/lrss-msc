@@ -1,4 +1,5 @@
 import {GRENADE, launchGrenade, stepGrenade} from '../../../../../../src/simulation/skills/captain.mjs';
+import {DEFAULT_SIMULATION_TIMING, resolveSimulationTiming} from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 import {HERO,heroFollowUp} from '../../../../../../src/simulation/skills/hero.mjs';
 import {areaPlacement, castSnapshot, retainedFieldEffects} from '../../../../../../src/simulation/skills/cast-effects.mjs';
 import {playerDefinitions} from '../../hosts/logical-definitions.mjs';
@@ -9,23 +10,27 @@ import {chargeLimit,PIERCE} from '../../../../../../src/simulation/skills/crossb
 import {launchProjectile, launchBlade, advanceProjectile} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { targetViews, projectileReceiver, selectAttack, selectMagnet, resolveMagnet, resolveAttackNode, resolveAttackTermination } from './player-attack-resolver.mjs';
 import { executionNodeDue,advanceExecution } from '../../../../../../src/simulation/skills/skill-execution.mjs';
-/** Pure DR-02 transactions. No Movement, MapSession, DOM, clocks or scheduler imports.
+/** Pure DR-02 transactions. No Movement, MapSession, DOM, wall clock or scheduler imports.
  * The owner must commit state + map + shared eventSequence + outcomes together.
  * Map is a transaction read/compute view; DR-03 commits it into MapSession's sole live roster.
  */
-import { freezeDeep, list, number, oneOf, record, requireMob } from "../mob/mob-contract.mjs";
+import { freezeDeep, list, MobContractError, number, oneOf, record, requireMob } from "../mob/mob-contract.mjs";
 import { validateMapSimulationPlan } from "../../map/map-simulation-plan.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
 import { restoreAttackRandom } from "./player-attack-random.mjs";
 import { combatTargetSlots } from '../mob/mob-placement.mjs';
 import { assertAdoptedValue } from './player-attack-policy.mjs';
 
-export const PLAYER_ATTACK_TICK_MS = 20;
+export const PLAYER_ATTACK_TICK_MS = DEFAULT_SIMULATION_TIMING.fixedStepMs;
 const states = new WeakMap(), maps = new WeakSet();
 const ownMap = value => { Object.freeze(value.mobs); Object.freeze(value); maps.add(value); return value; };
 const ownState = (value, context) => { Object.freeze(value); states.set(value, context); return value; };
 const contextOf = state => { const context = states.get(state); requireMob(context, "expected owned attack state"); return context; };
-const clock = value => { number(value, 0, Number.MAX_SAFE_INTEGER - 20, true); requireMob(value % 20 === 0, "attack time must be a 20ms boundary"); };
+export const playerAttackTiming = state => contextOf(state).timing;
+function clock(value, {fixedStepMs}) {
+  number(value, 0, Number.MAX_SAFE_INTEGER - fixedStepMs, true);
+  if (value % fixedStepMs !== 0) throw new MobContractError(`attack time must be a ${fixedStepMs}ms boundary`);
+}
 const instanceIdFor = (plan, generation, placementId) => `mob:${plan.mapId}:${generation}:${placementId}`;
 
 /** Minimal life/count read view; map-attack-runtime owns the motion/reaction commit. */
@@ -52,11 +57,12 @@ export function createAttackMapState({ plan: inputPlan, instanceGeneration, atta
   return ownMap({ plan, instanceGeneration, revision: 0, attackRngState: restoreAttackRandom(attackRngState), mobs: copied });
 }
 
-export function createPlayerAttackState({ map, contentPlan, sceneEpoch, atMs = 0, eventSequence = 0, lastCastSerial = 0 }) {
+export function createPlayerAttackState({ map, contentPlan, sceneEpoch, atMs = 0, eventSequence = 0, lastCastSerial = 0, timing }) {
   requireMob(maps.has(map), "expected owned attack map");
-  number(sceneEpoch, 0, Number.MAX_SAFE_INTEGER, true); clock(atMs);
+  const sessionTiming = resolveSimulationTiming(timing);
+  number(sceneEpoch, 0, Number.MAX_SAFE_INTEGER, true); clock(atMs, sessionTiming);
   number(eventSequence, 0, Number.MAX_SAFE_INTEGER, true); number(lastCastSerial, 0, Number.MAX_SAFE_INTEGER, true);
-  const context = { map, content: validatePlayerAttackContentPlan(contentPlan), mapPlan: map.plan,
+  const context = { map, timing: sessionTiming, content: validatePlayerAttackContentPlan(contentPlan), mapPlan: map.plan,
     definitions: new Map(Object.keys(contentPlan.skills).map(id=>[id,playerDefinitions(contentPlan).get(id)])),
     placements: new Map(map.plan.placements.map(p => [p.placementId, p])), templates: new Map(map.plan.templates.map(t => [t.templateId, t])) };
   assertAdoptedValue(context.content.basePolicy ?? context.content.policy, map.plan.attackPolicy);
@@ -101,7 +107,7 @@ export function synchronizePlayerAttackMap(state, map) {
 /** Owner-side reaction validation failed before committing the transaction. */
 export function rejectPlayerAttackTick(state, atMs, eventSequence, error) {
   const context = contextOf(state);
-  clock(atMs); requireMob(atMs === state.atMs + 20, "invalid rejected attack tick");
+  clock(atMs, context.timing); requireMob(atMs === state.atMs + context.timing.fixedStepMs, "invalid rejected attack tick");
   number(eventSequence, state.eventSequenceFloor, Number.MAX_SAFE_INTEGER, true);
   return finishPlayerAttack(ownState({ ...state, atMs, eventSequenceFloor: eventSequence,
     error: Object.freeze({ code: "ATTACK_SETTLEMENT_INVALID", message: String(error.message) }) }, context), "error");
@@ -208,7 +214,9 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
       || map !== context.map || input?.atMs <= state.atMs,
     validate(progress){
       record(input, ["sceneEpoch", "mapGeneration", "atMs", "player", "targets", "cancel", "eventSequence", "numberSlots"], ["summon","castFacing","bowSerial"]);
-      clock(input.atMs); requireMob(input.atMs === state.atMs + 20, "attack requires every executed 20ms tick");
+      clock(input.atMs, context.timing);
+      if (input.atMs !== state.atMs + context.timing.fixedStepMs)
+        throw new MobContractError(`attack requires every executed ${context.timing.fixedStepMs}ms tick`);
       progress(input.atMs,state.eventSequenceFloor);
       requireMob(map.revision === state.mapRevision, "attack map transaction revision mismatch");
       number(input.eventSequence, state.eventSequenceFloor, Number.MAX_SAFE_INTEGER, true);progress(input.atMs,input.eventSequence);
@@ -298,7 +306,7 @@ export function stepPlayerAttackTick(state, map, input, darkness = false) {
     // A summon has its own clock even while a volley is travelling. Commit
     // shots first so a summon sees their updated counts and surviving bodies.
     const direct = (state.volleys || state.grenades) ? advanceShots(tick,input,darkness) :
-      state.projectile ? advanceFlight(tick, input, darkness) : tick;
+      state.projectile ? advanceFlight(tick, input, darkness, context.timing.fixedStepMs) : tick;
     if (released) return Object.freeze({...direct,released:Object.freeze(released)});
     if (!input.summon && !state.companion && !state.areas && !placement && !context.content.skills[state.projectile?.id]?.poison) return direct;
     return advanceOngoingAttacks(direct, input, darkness, placement, state.projectile);
@@ -320,7 +328,7 @@ function advanceShots(tick,input,darkness) {
     const live = needsLive
       ? [...targetViews(context,map,input.targets).values()].filter(v=>v.eligible).map(projectileReceiver)
       : [];
-    const step = stepThrows(volleys,PLAYER_ATTACK_TICK_MS,live,{player:input.player,held:input.bowSerial});
+    const step = stepThrows(volleys,context.timing.fixedStepMs,live,{player:input.player,held:input.bowSerial});
     if (step.next) base.volleys = freezeDeep(step.next);
     impacts = step.impacts;
   }
@@ -328,7 +336,7 @@ function advanceShots(tick,input,darkness) {
   if (grenades) {
     const flying = [], {footholdCollisionPlan,mapEnvironment} = context.mapPlan;
     for (const shot of grenades) {
-      const {next,impact} = stepGrenade(shot,PLAYER_ATTACK_TICK_MS,footholdCollisionPlan.segments,mapEnvironment.swim===1);
+      const {next,impact} = stepGrenade(shot,context.timing.fixedStepMs,footholdCollisionPlan.segments,mapEnvironment.swim===1);
       if (next) flying.push(next);
       if (impact) bursts.push(impact);
     }
@@ -356,7 +364,7 @@ function advanceShots(tick,input,darkness) {
   return batches.length < 2 ? current : combineBatches(current,batches);
 }
 
-function advanceFlight(tick, input, darkness, delta=PLAYER_ATTACK_TICK_MS) {
+function advanceFlight(tick, input, darkness, delta) {
   const {state, map} = tick, context = contextOf(state), shot = state.projectile;
   const receivers = [];
   for (const view of targetViews(context, map, input.targets).values()) {
@@ -402,11 +410,11 @@ function advanceOngoingAttacks(direct, input, darkness, placement, shot) {
     const summon = context.content.skills[toggle?.id ?? companion.id].summon;
     requireMob(summon && (!toggle || (Number.isSafeInteger(toggle.serial) && toggle.serial > 0)), 'invalid player summon');
     const step = stepSummon(companion,{toggle,spec:summon,player:{...input.player,...support},
-      segments:map.plan.footholdCollisionPlan.segments,mapId:map.plan.mapId,receivers});
+      segments:map.plan.footholdCollisionPlan.segments,mapId:map.plan.mapId,receivers,timing:context.timing});
     if (step.entity) base.companion = freezeDeep(step.entity);
     strike = step.strike;
   }
-  const next = stepAreas(areas,{receivers,placement,impacts});
+  const next = stepAreas(areas,{receivers,placement,impacts,timing:context.timing});
   if (next.state) base.areas = freezeDeep(next.state);
   let current = Object.freeze({...direct,state:ownState(base,context)});
   if (strike) next.pulses.unshift(strike);

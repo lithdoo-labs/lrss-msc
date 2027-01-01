@@ -67,7 +67,7 @@ export function buildMobOrdinaryAttackPlan({ templateSources, resources, sourceV
         requireMob(clips[name].durationMs === adopted.clips[name]?.durationMs && rows.length === adopted.clips[name]?.frameRefs, 'unreviewed ordinary clip timing');
       }
       assertAdoptedValue(Object.keys(clips).sort(), Object.keys(adopted.clips).sort());
-      const releaseAgeMs = Math.max(20, ordinaryTickCeil(props.attackAfter));
+      const releaseAgeMs = Math.max(MOB_ORDINARY_POLICY.tickMs, ordinaryTickCeil(props.attackAfter));
       const effectStartAgeMs = clips.effect ? ordinaryTickCeil(props.effectAfter ?? 0) : null;
       requireMob(props.attackAfter === adopted.attackAfterSourceMs && releaseAgeMs === adopted.releaseAgeMs
         && (props.effectAfter ?? null) === adopted.effectAfterSourceMs
@@ -78,7 +78,7 @@ export function buildMobOrdinaryAttackPlan({ templateSources, resources, sourceV
       if (projectile) requireMob(projectile.speed === adopted.projectileSpeedPxPerSec
         && projectile.maxDistance === adopted.projectileMaxDistancePx && projectile.maxAge === adopted.projectileMaxAgeMs, 'unreviewed projectile values');
       return { action: definition.action, sourceType: props.type, geometry, attackAfterMs: props.attackAfter, releaseAgeMs,
-        bodyDurationMs: body.durationMs, bodyExitAgeMs: Math.max(ordinaryTickCeil(body.durationMs), releaseAgeMs + 20),
+        bodyDurationMs: body.durationMs, bodyExitAgeMs: Math.max(ordinaryTickCeil(body.durationMs), releaseAgeMs + MOB_ORDINARY_POLICY.bodyExitMinAfterReleaseMs),
         effectStartAgeMs, recoveryMs: MOB_ORDINARY_POLICY.recoveryAfterBodyMs, projectile, body, clips,
         sourceStamp: projectionHash({ templateStamp, definition }), adoptionStamp };
     });

@@ -4,8 +4,8 @@
 import {createMapLifecycle} from '../map/map-lifecycle-policy.mjs';
 import {mapRuntimeFor} from '../map/lrss-map-runtime.mjs';
 import {MAP_STATE_CACHE_DEVELOPMENT_CONFIG} from '../map/map-state-cache.mjs';
-export function createLogicalMapSession(runtime,instances,config=MAP_STATE_CACHE_DEVELOPMENT_CONFIG,sceneEpoch=0) {
-  const lifecycle=createMapLifecycle(config,instances,{capture:()=>({})});
+export function createLogicalMapSession(runtime,instances,config=MAP_STATE_CACHE_DEVELOPMENT_CONFIG,sceneEpoch=0,timing) {
+  const lifecycle=createMapLifecycle(config,instances,{capture:()=>({})},timing);
   let lastEpoch=sceneEpoch;
   const first={runtime,map:mapRuntimeFor(runtime),nextCache:lifecycle.cache};
   const token=lifecycle.stage({},first);lifecycle.publish(token,()=>{});

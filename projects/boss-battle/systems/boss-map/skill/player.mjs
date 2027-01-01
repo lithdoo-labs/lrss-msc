@@ -8,11 +8,11 @@ import {playerBodies} from './loadout.mjs';
 const idle = () => ({form: 'normal', activeCast: null, repeatButton: null, elapsedMs: 0});
 
 // The game session owns the player. Map hosts borrow it until the next successful publication.
-export function createBossPlayer(content) {
+export function createBossPlayer(content, timing) {
   const equipment = new Map(), sets = new Map();
   const readResource = ({namespace, key}, options) => content.resource('adventure', namespace, key, options);
   const handler = new Handler({
-    avatarId: 'boss-battle-player',
+    avatarId: 'boss-battle-player', timing,
     loadEquipment: createAvatarEquipmentLoader({
       resolve: ref => equipment.get(ref.revision), readResource,
     }),

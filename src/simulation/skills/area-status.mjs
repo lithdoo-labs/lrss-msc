@@ -1,3 +1,5 @@
+import {resolveSimulationTiming} from '../timing/simulation-timing.mjs';
+
 // One player, one equipped area skill. Advance only on committed simulation ticks.
 // The check cadence follows OpenMS. The 2 s refresh window is a project rule.
 const FIRST_CHECK = 2500, CHECK_INTERVAL = 2000, STATUS_MS = 2000, PERIOD = 1000;
@@ -75,8 +77,10 @@ function checkAreas(zones, pending, now, live, apply) {
 
 // Receivers are live instances. Projectiles enter only after a positive direct hit.
 // At a shared deadline, pay the old tick before refreshing or expiring a status.
-export function stepAreas(previous, {receivers, placement, impacts = [], roll = areaRoll, delta = 20, canAttach}) {
-  if (delta !== 20 && delta !== 0) throw new RangeError('expected one 20 ms simulation step');
+export function stepAreas(previous, {receivers, placement, impacts = [], roll = areaRoll, delta, canAttach, timing}) {
+  const {fixedStepMs}=resolveSimulationTiming(timing);
+  if (delta === undefined) delta = fixedStepMs;
+  if (delta !== fixedStepMs && delta !== 0) throw new RangeError(`expected one ${fixedStepMs} ms simulation step`);
   if (!delta) return {state:previous, pulses:[]};
   const live = new Map(receivers.map(t => [t.key, t]));
   const zones = [];
