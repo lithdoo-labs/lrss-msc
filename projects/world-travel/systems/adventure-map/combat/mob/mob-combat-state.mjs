@@ -1,12 +1,12 @@
 import {magnetPull} from '../../../../../../src/simulation/skills/paladin.mjs';
 import {DAWN,DAWN_STUN_MS} from '../../../../../../src/simulation/skills/dawn-warrior.mjs';
 import {applyFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
-import { actionDuration as duration } from "../../../../../../src/simulation/execution/action-state.mjs";
+import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { contactWorldRect } from '../contact/contact-geometry.mjs';
 import { mobPlacement } from "./mob-placement.mjs";
 /** Combat state, body occupancy and pursuit decisions for active monsters. */
 import { admittedSkillBinding, isImmunity, hasOrdinaryCombat } from './mob-skill-content.mjs';
-import { number, oneOf, record, requireMob, id, freezeDeep } from './mob-contract.mjs';
+import { number, oneOf, record, requireMob, id, freezeDeep, isDeeplyFrozen } from './mob-contract.mjs';
 import { MOB_ORDINARY_POLICY as policy } from './mob-ordinary-attack-policy.mjs';
 import { groundPosition, mapLookups, mobSpeed } from '../../map/map-simulation-plan.mjs';
 import { validateContactRect } from '../contact/contact-plan.mjs';
@@ -17,6 +17,16 @@ const point = p => { record(p, ['worldX', 'worldY']); number(p.worldX, -2_000_00
 const tickValue = (v, max = Number.MAX_SAFE_INTEGER) => { number(v, 0, max, true); requireMob(v % 20 === 0, 'combat clock must be on a 20ms boundary'); };
 import {sameMobTargetContext, validateMobTargetContext} from '../../../../../../src/simulation/contact/target-context.mjs';
 export {sameMobTargetContext, validateMobTargetContext};
+
+const durations = new WeakMap();
+function duration(action) {
+  const cached = durations.get(action);
+  if (cached !== undefined) return cached;
+  const ms = actionDuration(action);
+  if (isDeeplyFrozen(action)) durations.set(action, ms);
+  return ms;
+}
+
 export const createMobAiState = () => ({ target: null, aggroRemainingMs: 0, blockedMs: 0, cooldownRemainingMs: 0,
   attackCursor: 0, nextAttackSerial: policy.initialAttackSerial });
 export function combatMobPosition(plan, mob) {
@@ -119,7 +129,7 @@ export function applyMobCombatReaction(plan, mob, reaction, count, context) {
   oneOf(reaction.direction, [-1, 1]); oneOf(reaction.recoil, ['replace', 'preserve', 'clear']);
   oneOf(reaction.clearTargetEffects, [reaction.terminal]);
   requireMob(reaction.targetInstanceId === mob.instanceId && reaction.action === (reaction.terminal ? 'die1' : 'hit1'), 'reaction identity/action mismatch');
-  const template = plan.templates.find(t => t.templateId === mob.templateId), c = mob.combat;
+  const template = mapLookups(plan).templates.get(mob.templateId), c = mob.combat;
   const incomingFacing = reaction.direction === 1 ? 'left' : 'right';
   const terminalFacing = reaction.terminal && c.reactionRemainingMs > 0 ? c.reactionFacing : incomingFacing;
   c.skillHitCount = count;
@@ -213,7 +223,14 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     requireMob(mob.projectile === null || c.life === 'alive', 'dead source retains projectile');
     if (mob.ai.target && context !== undefined) requireMob(sameMobTargetContext(mob.ai.target, context), 'foreign active target context');
   }
-  if (plan.formatVersion===5) {
+  if (plan.formatVersion === 5 && template.skillBindings.length === 0) {
+    // No binding can own a clock, rotation, preference or occupied body.
+    record(mob.skill, ['cooldownMs','nextSerial','ordinaryFirst','cast']);
+    tickValue(mob.skill.cooldownMs,0);
+    number(mob.skill.nextSerial,1,1,true);
+    requireMob(mob.skill.ordinaryFirst === false, 'unbound source retains skill preference');
+    requireMob(mob.skill.cast === null && c.pose !== 'skill', 'skill occupancy/pose mismatch');
+  } else if (plan.formatVersion===5) {
     const binding=admittedSkillBinding(template,mob.skill.cast?.bindingIndex);
     const bindings=template.skillBindings;
     const hasSelfBuff = bindings.length===1 && binding.family==='selfBuff';

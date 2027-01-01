@@ -1168,6 +1168,40 @@ test("DPR 4 animation preserves the last source pixel when switching between nat
   }
 });
 
+test('crowded scene isolates moving sprites without shifting or reordering the field', async t => {
+  const page = await chromium.newPage();
+  t.after(() => page.close());
+  await page.route('http://localhost/', route => route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+  await page.goto('http://localhost/');
+  await page.addScriptTag({content:scriptBytes.toString('utf8')});
+  const result = await page.evaluate(() => {
+    const scene = document.createElement('ms-scene-view');
+    scene.setAttribute('camera-x','10');
+    scene.setAttribute('camera-y','20');
+    scene.setAttribute('visible','true');
+    const node = tag => scene.appendChild(document.createElement(tag));
+    const item = node('ms-world-item'), flash = node('ms-effect'), number = node('ms-damage-number');
+    const terrain = node('ms-map-batch');
+    for (const [name,value] of Object.entries({'world-x':'66.5','world-y':'32','stack-rank':'56',visible:'true'})) item.setAttribute(name,value);
+    item.receiveRenderData({actorVisualId:'mob',anchor:'origin',presentation:{bodyKey:'mob1',sceneEpoch:1}});
+    for (let i=0;i<64;i++) (i ? node('ms-world-item') : item).append(document.createElement('ms-mob'));
+    scene.receiveRenderData({mapId:'104040002',pixelSnap:'round'});
+    document.body.append(scene);
+    const measure = () => {
+      const box = item.getBoundingClientRect();
+      return [[item,flash,number,terrain].map(e=>getComputedStyle(e).willChange),box.x,box.y,getComputedStyle(item).zIndex];
+    };
+    const many = measure();
+    scene.lastElementChild.remove();
+    scene.receiveRenderData({mapId:'104040001',pixelSnap:'round'});
+    return [many,measure()];
+  });
+  assert.deepEqual(result,[
+    [['transform','transform','transform','auto'],56.5,12,'56'],
+    [['auto','auto','auto','auto'],56.5,12,'56'],
+  ]);
+});
+
 test('world movement keeps the admitted placement until rank, visibility, data or the attribute set changes', async t => {
   const page = await chromium.newPage();
   t.after(() => page.close());

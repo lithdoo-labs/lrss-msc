@@ -1,7 +1,7 @@
 import {summonTemplates} from '../combat/mob/summon-templates.mjs';
 import {mapDefinitions} from '../hosts/logical-definitions.mjs';
 import { actionDuration as mobActionDuration } from "../../../../../src/simulation/execution/action-state.mjs";
-import { mobPlacement } from "../combat/mob/mob-placement.mjs";
+import { authoredSlots, mobPlacement } from "../combat/mob/mob-placement.mjs";
 import { hasOrdinaryCombat } from "../combat/mob/mob-skill-content.mjs";
 import { findLandingSegment } from '../../../../../src/simulation/movement/movement-sim.mjs';
 import { createSkillRandom, validateSkillRandom } from "../combat/mob/mob-skill-random.mjs";
@@ -79,6 +79,29 @@ export function forkCombatPopulation(mobs) {
   });
 }
 
+// Settlement must be discardable even after feedback has inspected the
+// candidate. Simple targets have flat clocks, motion, recoil and target context.
+// Keep the original sealed source for reconciliation after the incoming phase.
+export function forkAttackTarget(mob) {
+  const source = forkSources.get(mob);
+  if (!source) return structuredClone(mob);
+  let next;
+  if (mob.summon || mob.ordinaryAttack || mob.projectile || mob.motion.air ||
+      mob.skill?.cast || mob.skill?.mist || mob.skill?.buffs || mob.skill?.extraCooldowns) {
+    next = structuredClone(mob);
+  } else {
+    next = {...mob, motion:{...mob.motion}, combat:{...mob.combat}};
+    if (mob.combat.recoil) next.combat.recoil = {...mob.combat.recoil};
+    if (mob.ai) {
+      next.ai = {...mob.ai};
+      if (mob.ai.target) next.ai.target = {...mob.ai.target};
+    }
+    if (mob.skill) next.skill = {...mob.skill};
+  }
+  forkSources.set(next,source);
+  return next;
+}
+
 function sameFields(next, previous) {
   if (next === previous) return true;
   if (!next || !previous) return false;
@@ -115,6 +138,40 @@ export function sealCombatFrame(draft) {
   return Object.freeze(frame);
 }
 
+function checkOtherPlacements(plan, snapshot) {
+  const {templates, supports, routes} = mapLookups(plan);
+  const summons=snapshot.mobs.filter(m=>m?.summon);
+  const slots=new Set(), ownerCounts=new Map();
+  for (const m of summons) {
+    record(m.summon,['owner','placement','bornMs','serial','slot']);
+    const {owner,placement:p,bornMs,serial,slot}=m.summon;
+    record(p,['placementId','templateId','sourceOrder','kind','worldX','worldY','facing','routeId','supportId','depthAnchor']);
+    record(p.depthAnchor,['source','layer','platform','footholdId']);oneOf(p.facing,['left','right']);
+    const parent=snapshot.mobs.find(x=>x.instanceId===owner);
+    const binding=templates.get(parent?.templateId)?.skillBindings?.find(b=>b.family==='summon');
+    requireMob(plan.formatVersion===5 && binding && !parent.summon && parent.combat.life==='alive','invalid summon owner');
+    const targets=summonTemplates(binding);
+    number(slot,0,targets.length-1,true);number(serial,1,parent.skill.nextSerial-1,true);if (bornMs!==null) number(bornMs,0,snapshot.simulationTimeMs,true);
+    requireMob(p.placementId===parent.placementId+':summon:'+serial+':'+slot && p.templateId===targets[slot] && templates.get(p.templateId)
+      && p.routeId===parent.motion.routeId && p.kind==='ground','invalid summoned placement');
+    const support=supports.get(p.supportId);
+    const route=routes.get(p.routeId);
+    requireMob(route?.segments.some(s=>s.supportId===p.supportId && p.worldX>=s.left && p.worldX<=s.right),
+      'invalid summon route');
+    requireMob(support && support.layer===p.depthAnchor.layer && support.platform===p.depthAnchor.platform
+      && p.supportId===p.depthAnchor.footholdId && p.worldX>=support.x1 && p.worldX<=support.x2,'invalid summon support');
+    number(p.sourceOrder,900000,900079,true);
+    requireMob(!slots.has(p.sourceOrder),'duplicate summon order');slots.add(p.sourceOrder);
+    const count=(ownerCounts.get(owner) ?? 0)+1;ownerCounts.set(owner,count);
+    requireMob(count<=binding.sourceFields.limit,'summon quota exceeded');
+  }
+  if (summons.length) requireMob(snapshot.mobs.filter(m=>m.combat.life==='alive').length<=80,'summon population limit');
+  list(snapshot.mobs, plan.placements.length+summons.length);
+  requireMob(snapshot.mobs.length === plan.placements.length+summons.length, "snapshot must contain the complete admitted population");
+  uniqueBy(snapshot.mobs, "instanceId"); const mobs = uniqueBy(snapshot.mobs, "placementId");
+  return {mobs, placements: [...plan.placements, ...summons.map(m=>m.summon.placement)]};
+}
+
 function checkSnapshot(plan, snapshot, { active = false } = {}) {
   const combat = hasOrdinaryCombat(plan);
   record(snapshot, ["formatVersion", "mapId", "compatibilityStamp", "instanceGeneration", "simulationTimeMs", "attackRngState", "mobs",
@@ -130,45 +187,24 @@ function checkSnapshot(plan, snapshot, { active = false } = {}) {
   restoreAttackRandom(snapshot.attackRngState);
   if (active && isSealedCombatPopulation(snapshot, plan)) return;
   list(snapshot.mobs,128);
-  const summons=snapshot.mobs.filter(m=>m?.summon);
-  const slots=new Set(), ownerCounts=new Map();
-  for (const m of summons) {
-    record(m.summon,['owner','placement','bornMs','serial','slot']);
-    const {owner,placement:p,bornMs,serial,slot}=m.summon;
-    record(p,['placementId','templateId','sourceOrder','kind','worldX','worldY','facing','routeId','supportId','depthAnchor']);
-    record(p.depthAnchor,['source','layer','platform','footholdId']);oneOf(p.facing,['left','right']);
-    const parent=snapshot.mobs.find(x=>x.instanceId===owner);
-    const binding=plan.templates.find(t=>t.templateId===parent?.templateId)?.skillBindings?.find(b=>b.family==='summon');
-    requireMob(plan.formatVersion===5 && binding && !parent.summon && parent.combat.life==='alive','invalid summon owner');
-    const targets=summonTemplates(binding);
-    number(slot,0,targets.length-1,true);number(serial,1,parent.skill.nextSerial-1,true);if (bornMs!==null) number(bornMs,0,snapshot.simulationTimeMs,true);
-    requireMob(p.placementId===parent.placementId+':summon:'+serial+':'+slot && p.templateId===targets[slot] && plan.templates.some(t=>t.templateId===p.templateId)
-      && p.routeId===parent.motion.routeId && p.kind==='ground','invalid summoned placement');
-    const support=plan.footholdCollisionPlan.segments.find(s=>s.id===p.supportId);
-    const route=mapLookups(plan).routes.get(p.routeId);
-    requireMob(route?.segments.some(s=>s.supportId===p.supportId && p.worldX>=s.left && p.worldX<=s.right),
-      'invalid summon route');
-    requireMob(support && support.layer===p.depthAnchor.layer && support.platform===p.depthAnchor.platform
-      && p.supportId===p.depthAnchor.footholdId && p.worldX>=support.x1 && p.worldX<=support.x2,'invalid summon support');
-    number(p.sourceOrder,900000,900079,true);
-    requireMob(!slots.has(p.sourceOrder),'duplicate summon order');slots.add(p.sourceOrder);
-    const count=(ownerCounts.get(owner) ?? 0)+1;ownerCounts.set(owner,count);
-    requireMob(count<=binding.sourceFields.limit,'summon quota exceeded');
-  }
-  if (summons.length) requireMob(snapshot.mobs.filter(m=>m.combat.life==='alive').length<=80,'summon population limit');
-  list(snapshot.mobs, plan.placements.length+summons.length);
-  requireMob(snapshot.mobs.length === plan.placements.length+summons.length, "snapshot must contain the complete admitted population");
-  uniqueBy(snapshot.mobs, "instanceId"); const mobs = uniqueBy(snapshot.mobs, "placementId");
+  // Match every identity against the unique, immutable placement list. Mutable state still needs full validation.
+  const ordered = authoredSlots(plan, snapshot.instanceGeneration, snapshot.mobs);
+  const other = ordered ? null : checkOtherPlacements(plan, snapshot);
+  const placements = other?.placements ?? plan.placements;
   const {templates, routes} = mapLookups(plan);
-  for (const p of [...plan.placements,...summons.map(m=>m.summon.placement)]) {
-    const mob = mobs.get(p.placementId); requireMob(mob, "missing snapshot placement");
-    record(mob, ["instanceId", "placementId", "templateId", "motion", "action", "actionElapsedMs", "combat",
-      ...(mob.summon ? ['summon'] : []), ...(plan.formatVersion===5 ? ['skill'] : []), ...(combat ? ['ai', ...(active ? ['ordinaryAttack', 'projectile'] : [])] : [])]);
-    id(mob.instanceId); requireMob(mob.instanceId === instanceId(plan.mapId, snapshot.instanceGeneration, p.placementId), "instance identity mismatch");
+  const fields = ["instanceId", "placementId", "templateId", "motion", "action", "actionElapsedMs", "combat",
+    ...(plan.formatVersion===5 ? ['skill'] : []), ...(combat ? ['ai', ...(active ? ['ordinaryAttack', 'projectile'] : [])] : [])];
+  const options = active ? {snapshot:false, context:snapshot.combatContext} : {snapshot:true};
+  for (let i = 0; i < placements.length; i++) {
+    const p = placements[i], mob = ordered ? snapshot.mobs[i] : other.mobs.get(p.placementId);
+    requireMob(mob, "missing snapshot placement");
+    record(mob, mob.summon ? [...fields, 'summon'] : fields);
+    id(mob.instanceId);
+    if (!ordered) requireMob(mob.instanceId === instanceId(plan.mapId, snapshot.instanceGeneration, p.placementId), "instance identity mismatch");
     requireMob(mob.templateId === p.templateId && mob.motion?.kind === p.kind, "snapshot motion/template mismatch");
     const t = templates.get(p.templateId), m = mob.motion;
     if (combat) {
-      validateMobCombatState(plan, mob, t, p, { snapshot: !active, ...(active ? { context: snapshot.combatContext } : {}) });
+      validateMobCombatState(plan, mob, t, p, options);
       if (!active && mob.ai.targetSessionToken !== null) requireMob(mob.ai.aggroRemainingMs > 0 && mob.ai.blockedMs < 2000, 'expired target in snapshot');
     } else checkCombat(mob, t, p);
     if (p.kind === "stationary") {

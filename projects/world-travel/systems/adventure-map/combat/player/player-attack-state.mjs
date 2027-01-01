@@ -17,6 +17,7 @@ import { freezeDeep, list, number, oneOf, record, requireMob } from "../mob/mob-
 import { validateMapSimulationPlan } from "../../map/map-simulation-plan.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
 import { restoreAttackRandom } from "./player-attack-random.mjs";
+import { combatTargetSlots } from '../mob/mob-placement.mjs';
 import { assertAdoptedValue } from './player-attack-policy.mjs';
 
 export const PLAYER_ATTACK_TICK_MS = 20;
@@ -63,11 +64,28 @@ export function createPlayerAttackState({ map, contentPlan, sceneEpoch, atMs = 0
     eventSequenceFloor: eventSequence, lastCastSerial, cast: null, error: null }, context);
 }
 
+// Motion is absent from this read view. Compare every projected field against
+// the owned immutable rows, and let the ordinary importer handle any mismatch.
+export function reuseAttackMapState(state, runtime) {
+  const {map} = contextOf(state);
+  if (runtime.plan !== map.plan || runtime.instanceGeneration !== map.instanceGeneration ||
+      runtime.attackRngState !== map.attackRngState || runtime.mobs.length !== map.mobs.length) return null;
+  for (let i = 0; i < map.mobs.length; i++) {
+    const row = map.mobs[i], m = runtime.mobs[i];
+    if (m.summon || row.summonPlacement || m.instanceId !== row.instanceId ||
+        m.placementId !== row.placementId || m.templateId !== row.templateId ||
+        m.combat.life !== row.life || m.combat.skillHitCount !== row.skillHitCount) return null;
+  }
+  // The adapter always starts a fresh transaction at revision zero.
+  return map.revision === 0 ? map : ownMap({...map, revision:0});
+}
+
 /** Rebase a transaction's read view after MapSession motion/retirement, never its counters or RNG.
  * The view is a disposable input snapshot; MapSession remains the live population owner.
  */
 export function synchronizePlayerAttackMap(state, map) {
   const context = contextOf(state), previous = context.map;
+  if (map === previous && state.mapRevision === map.revision) return state;
   requireMob(maps.has(map) && map.plan === previous.plan && map.instanceGeneration === previous.instanceGeneration,
     "cannot rebase attack onto another map generation");
   requireMob(JSON.stringify(map.attackRngState) === JSON.stringify(previous.attackRngState), "attack random state changed outside transaction");
@@ -358,10 +376,11 @@ function advanceFlight(tick, input, darkness, delta=PLAYER_ATTACK_TICK_MS) {
 
 function settleIndependent(tick,base,cast,input,darkness) {
   const {state,map} = tick, context = contextOf(state);
-  const hit = resolveAttackNode(context,map,{...input,eventSequence:tick.eventSequence},state,cast,{...cast},input.atMs,darkness);
-  const {replacements,settlements,reactions} = resolveAttackTermination({cast:hit.nextCast},map);
+  const slots = combatTargetSlots(map);
+  const hit = resolveAttackNode(context,map,{...input,eventSequence:tick.eventSequence},state,cast,{...cast},input.atMs,darkness,slots);
+  const {replacements,settlements,reactions} = resolveAttackTermination({cast:hit.nextCast},map,slots);
   const updated = ownMap({...map,revision:map.revision+1,attackRngState:hit.random,
-    mobs:map.mobs.map(m=>replacements.get(m.instanceId) ?? m)});
+    mobs:replacements.size ? map.mobs.map(m=>replacements.get(m.instanceId) ?? m) : map.mobs});
   const committed = ownState({...base,mapRevision:updated.revision,eventSequenceFloor:hit.sequence},{...context,map:updated});
   return result('stepped',committed,updated,hit.sequence,hit.outcomes,[...hit.reactions,...reactions],settlements);
 }

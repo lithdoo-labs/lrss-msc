@@ -8,7 +8,7 @@ import { createSceneProjection, publishSceneChanges } from "../../../../../src/p
 import { createMapSession } from "../map/map-session.mjs";
 import { playerWorldOrderKey, projectedEffectOrderKey, compareWorldOrder } from "../../../../../src/content/map/world-order.mjs";
 import { crossbowSpray, ERUPTION } from "../../../../../src/simulation/skills/crossbow.mjs";
-import { createAttackRenderPublisher, createAttackFeedbackProjection, projectileTrack, projectPlayerProjectiles, projectEruptionVolley, bindEruptionHits } from "../presentation/combat/attack-feedback-projection.mjs";
+import { createAttackRenderPublisher, createAttackFeedbackProjection, projectileTrack, projectPlayerProjectiles, projectEruptionVolley, bindEruptionHits, eruptionNumberReserve } from "../presentation/combat/attack-feedback-projection.mjs";
 import { createAttackFeedback, advanceAttackFeedback, commitAttackFeedback, clearAttackFeedback } from "../combat/player/attack-feedback.mjs";
 import { createAttackRandomSequence } from "../combat/player/player-attack-random.mjs";
 import { beginPlayerAttack } from "../combat/player/player-attack-state.mjs";
@@ -181,6 +181,39 @@ function until(w, time) {
 }
 const prepare = w => w.publisher.prepare({ session: w.session, root: w.root, player: plan.fieldState.player, feedback: w.feedback });
 const publish = w => { const c = prepare(w); c.publish(root => { w.root = root; }); return c; };
+
+test('Eruption reserves only missing hidden number hosts, then reuses them on the real event or retry', () => {
+  const slots = createFeedbackSlots(0), locks = Array.from({length:6},()=>({dueMs:420}));
+  const hint = (ageMs, limit = 8, targets = locks) => eruptionNumberReserve({
+    sceneEpoch:0,contentPlan:{...content,numberLimit:limit},
+    volleys:{pending:[{id:ERUPTION,ageMs,locks:targets}]}
+  });
+  assert.equal(hint(0),undefined);
+  assert.equal(hint(420),undefined);
+  assert.equal(hint(120,8,[locks[0],{dueMs:421}]),undefined);
+  assert.equal(hint(120,8,[locks[0]]),undefined);
+  for (let i=1; i<=6; i++) {
+    const ticket = slots([],[],hint(i*60));
+    assert.equal(ticket.nodes.length,i);
+    assert.ok(ticket.nodes.every(n=>n.attrs.visible==='false' && n.tag==='ms-damage-number'));
+    ticket.commit();
+  }
+  const prepared = slots([],[],hint(360));
+  assert.equal(prepared.nodes.length,6);
+  const keys = prepared.nodes.map(n=>n.key);
+  const nodes = keys.map((_,i)=>({tag:'ms-damage-number',key:'event:'+i,attrs:{visible:'true'},data:{eventId:i}}));
+  const events = nodes.map(({key})=>({key}));
+  const impact = () => slots(nodes,events);
+  const rejected = impact(), retry = impact();
+  assert.deepEqual(retry.nodes,rejected.nodes);
+  assert.deepEqual(retry.nodes.map(n=>n.key),keys);
+  assert.deepEqual(retry.nodes.map(n=>n.data),nodes.map(n=>n.data));
+  retry.commit();
+  assert.throws(()=>rejected.commit(),/stale/);
+  assert.equal(slots(nodes,events,hint(360,6)).nodes.length,6);
+  assert.equal(slots(nodes,events,hint(360,8)).nodes.length,7);
+  assert.deepEqual(slots([],[],hint(360)).nodes.map(n=>n.key),keys);
+});
 
 test('Locked Eruption flashes stay hidden until simultaneous real hits, including misses and retries', () => {
   const {runtime,feedback} = feedbackWorld(undefined,3);

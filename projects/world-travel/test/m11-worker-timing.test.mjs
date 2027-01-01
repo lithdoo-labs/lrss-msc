@@ -59,6 +59,28 @@ test('Worker timing records committed ticks, stage costs and nonempty publicatio
   assert.deepEqual([summary.ticks,summary.p99,summary.publications,summary.discarded],[2,2,1,1]);
 });
 
+test('rank reasons and optional UTF-8 payload sizes distinguish updates from structural patches',()=>{
+  const {timer,probe} = fixture(3);
+  const nodes = [{key:'受击',attrs:{set:{'stack-rank':'3'}}}];
+  const edits = [{op:'remove',key:'old'}];
+  timer.measurePayloadBytes(true);
+  timer.drain(plan,()=>{
+    timer.layout(false,'sameOrder');
+    timer.layout(false,'depth');
+    timer.layout(true);
+    probe.record(root,1,[],nodes);
+    probe.record(root,2,edits,nodes);
+    timer.measurePayloadBytes(false);
+    probe.record(root,3,[],nodes);
+  });
+  const {projection,log} = timer.snapshot();
+  assert.deepEqual(log[0].rankReasons,{sameOrder:1,depth:1});
+  assert.deepEqual(projection.map(row=>row[9]),[
+    Buffer.byteLength(JSON.stringify({nodes})),
+    Buffer.byteLength(JSON.stringify({ops:[...edits,{op:'update',...nodes[0]}]})), -1,
+  ]);
+});
+
 test('Worker timing excludes rejected ticks and damage, retains the retry and bounds the ring per scene',()=>{
   const {timer,probe,prepare,commit} = fixture(2);
   assert.throws(()=>timer.drain(plan,()=>{prepare();throw Error('rejected');}),/rejected/);

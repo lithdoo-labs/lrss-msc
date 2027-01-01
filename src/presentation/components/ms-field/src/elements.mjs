@@ -106,6 +106,15 @@ const HOST_STATIC_SCENE = `
   }
 `;
 
+// Moving bodies, impact sprites and numbers overlap in crowded fields.
+// Let the compositor isolate these siblings from static map paint. Keep
+// authored coordinates, stacking contexts and the camera transform intact.
+const CROWD_LAYERS = `
+  slot::slotted(ms-world-item), slot::slotted(ms-effect), slot::slotted(ms-damage-number) {
+    will-change: transform;
+  }
+`;
+
 const HOST_STATIC_WORLD = `
   :host {
     position:absolute; width:0; height:0; margin:0; padding:0; border:0;
@@ -536,6 +545,12 @@ export class MsSceneView extends SpikeElement {
     if (this._data === undefined) return;
     const data = validateSceneData(this._data);
     if (!data.ok) return this._failInput(data);
+    if (this.isConnected && this._layerScene !== this._data) {
+      this._layerScene = this._data;
+      const crowded = this.getElementsByTagName('ms-mob').length >= 64;
+      const css = crowded ? HOST_STATIC_SCENE + CROWD_LAYERS : HOST_STATIC_SCENE;
+      if (this._style.textContent !== css) this._style.textContent = css;
+    }
     const cameraX = snap(attrs.value.cameraX);
     const cameraY = snap(attrs.value.cameraY);
     // Inherited camera variables invalidate every slotted sprite on each step.

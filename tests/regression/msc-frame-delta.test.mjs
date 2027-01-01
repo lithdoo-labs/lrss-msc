@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createFeedbackSlots, stackedNumberY} from '../../src/presentation/projection/feedback-slots.mjs';
 import {createSceneProjection, publishSceneChanges} from '../../src/presentation/projection/scene-projection.mjs';
 import {createProjectionProbe} from '../../src/presentation/projection/projection-probe.mjs';
-import {planWorldRanks} from '../../src/presentation/projection/world-rank-plan.mjs';
+import {planWorldRanks, worldRankPatches} from '../../src/presentation/projection/world-rank-plan.mjs';
 import {playerWorldOrderKey, projectedEffectOrderKey, attachedEffectOrderKey, compareWorldOrder} from '../../src/content/map/world-order.mjs';
 import {areaTracks} from '../../projects/world-travel/systems/adventure-map/presentation/combat/attack-feedback-projection.mjs';
 
@@ -74,6 +74,32 @@ test('BB and World Travel keep Flame Gear and Poison Mist tiles fixed when the c
         assert.equal(attachedEffectOrderKey(owner,{...opts,skillId,branch}).primary,owner.primary);
       }
     }
+  }
+});
+
+test('rank reuse requires the same members, static gaps, capacity and strict relative order', () => {
+  const staticUnits = [{key:'floor',firstOrderKey:order('left',10).orderKey,lastOrderKey:order('right',20).orderKey}];
+  for (const sparse of [false,true]) {
+    const plan = (dynamics,previous,minimumCapacity=0) =>
+      planWorldRanks({staticUnits,dynamics,previous,minimumCapacity,sparse});
+    const initial = plan([order('a',1),order('b',3),order('c',30)]);
+    const moved = [order('c',40),order('a',2),order('b',4)];
+    const same = plan(moved,initial);
+    assert.equal(same.ranks,initial.ranks);
+    assert.equal(same.orderedKeys,initial.orderedKeys);
+    assert.equal(same.signature,(sparse?'s:':'')+JSON.stringify({staticUnits,dynamics:moved}));
+    assert.equal(plan(moved,same),same);
+    assert.deepEqual(worldRankPatches(initial.ranks,same),[]);
+    const larger = plan(moved,same,same.capacity*2);
+    assert.notEqual(larger.ranks,same.ranks);
+    const swap = plan([order('a',6),order('b',2),order('c',40)],same);
+    assert.deepEqual(swap.orderedKeys,['b','a','floor','c']);
+    const crossed = plan([order('a',2),order('b',21),order('c',40)],same);
+    assert.deepEqual(crossed.orderedKeys,['a','floor','b','c']);
+    const replaced = plan([order('a',2),order('new',4),order('c',40)],same);
+    assert.deepEqual(replaced.orderedKeys,['a','new','floor','c']);
+    assert.throws(()=>plan([order('a',2),order('b',2),order('c',40)],same),/unique/);
+    assert.throws(()=>plan([order('a',2),order('b',15),order('c',40)],same),/unsplit/);
   }
 });
 

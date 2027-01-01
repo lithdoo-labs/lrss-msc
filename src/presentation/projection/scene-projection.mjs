@@ -9,16 +9,38 @@ function sameValue(a, b) {
   return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && Object.is(a[k], b[k]));
 }
 
-function difference(before, after) {
+const deleted = Symbol('removed member');
+function difference(before, after, delta) {
   if (before === after) return;
-  const set = Object.entries(after).filter(([k, v]) => !sameValue(before[k], v));
-  const remove = Object.keys(before).filter(k => !Object.hasOwn(after, k));
-  if (set.length || remove.length) return {
-    ...(set.length && {set: Object.fromEntries(set)}), ...(remove.length && {remove}),
+  // A patch applied to the committed object already kept equal members by
+  // reference. Compare the final values after visual clock suppression.
+  let set, mayRemove = !delta;
+  if (delta) {
+    let first, multiple = false;
+    for (const key in delta) {
+      if (delta[key] === deleted) {
+        mayRemove = true;
+      } else if (!Object.is(before[key], after[key])) {
+        if (first === undefined) first = key;
+        else multiple = true;
+      }
+    }
+    // Preserve the element's attribute delivery order even if two producers
+    // supplied their patches in the opposite order.
+    if (multiple) {
+      set = Object.fromEntries(Object.keys(after)
+        .filter(k => Object.hasOwn(delta,k) && !Object.is(before[k],after[k])).map(k => [k,after[k]]));
+    } else if (first !== undefined) set = {[first]:after[first]};
+  } else {
+    const entries = Object.entries(after).filter(([k, v]) => !sameValue(before[k], v));
+    if (entries.length) set = Object.fromEntries(entries);
+  }
+  const remove = mayRemove ? Object.keys(before).filter(k => !Object.hasOwn(after, k)) : undefined;
+  if (set || remove?.length) return {
+    ...(set && {set}), ...(remove?.length && {remove}),
   };
 }
 
-const deleted = Symbol('removed member');
 function mergeDelta(target, delta) {
   Object.assign(target, delta.set);
   for (const key of delta.remove ?? []) target[key] = deleted;
@@ -84,15 +106,28 @@ export function createSceneProjection(initial, {probe = null} = {}) {
 
     function reconcile(parent, before, after) {
       if (before === after && !dirty.has(parent)) return before;
-      const reordered = before !== after && (before.length !== after.length ||
+      const reordered = before !== after && (before.length > after.length ||
         before.some((node, i) => node.key !== after[i].key));
       if (!reordered) {
         let result = before;
-        for (let i = 0; i < after.length; i++) {
+        for (let i = 0; i < before.length; i++) {
           const child = visit(after[i], parent, before[i]);
           if (child === before[i]) continue;
           if (result === before) result = before.slice();
           result[i] = child;
+        }
+        // Both products append new nodes after retained siblings.
+        // Only the suffix needs key checks and right-to-left insert anchors.
+        if (after.length > before.length) {
+          if (result === before) result = before.slice();
+          for (let i = before.length; i < after.length; i++) {
+            const node = after[i];
+            if ((index.get(node.key) ?? writes.get(node.key))?.parent === parent) throw new Error('duplicate scene sibling');
+            result.push(visit(node, parent, undefined));
+          }
+          for (let i = result.length - 1; i >= before.length; i--) {
+            edits.push({op: 'insert', parentKey: parent, beforeKey: result[i + 1]?.key ?? null, node: result[i]});
+          }
         }
         return result;
       }
@@ -142,9 +177,9 @@ export function createSceneProjection(initial, {probe = null} = {}) {
         next = {...node, attrs, data, children: nested};
       } else {
         const nested = reconcile(key, old.children, node.children);
-        const dataDelta = difference(old.data, data);
+        const dataDelta = difference(old.data, data, old.data === node.data ? change?.data : undefined);
         if (!dataDelta) attrs = visualAttrs(old, attrs, old.data);
-        const attrDelta = difference(old.attrs, attrs);
+        const attrDelta = difference(old.attrs, attrs, old.attrs === node.attrs ? change?.attrs : undefined);
         if (!attrDelta && !dataDelta && nested === old.children) return old;
         if (attrDelta || dataDelta) nodes.push({key, ...(attrDelta && {attrs: attrDelta}), ...(dataDelta && {data: dataDelta})});
         next = {...old, attrs: attrDelta ? attrs : old.attrs, data: dataDelta ? data : old.data, children: nested};

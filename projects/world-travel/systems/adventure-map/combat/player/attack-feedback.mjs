@@ -9,6 +9,7 @@ import {impactAnchor} from '../../../../../../src/simulation/skills/cast-effects
 import { freezeDeep, number, oneOf, requireMob } from "../mob/mob-contract.mjs";
 import { validatePlayerAttackContentPlan } from "./player-attack-content-plan.mjs";
 import { mapLookups } from "../../map/map-simulation-plan.mjs";
+import { combatTargetSlots } from '../mob/mob-placement.mjs';
 import { mobActionFrame, mobPosition, mobFacing } from "../../map/map-runtime-state.mjs";
 import { layoutDamageNumber } from "../../presentation/combat/damage-number-projection.mjs";
 import { contactWorldRect, validateContactPoint } from "../contact/contact-geometry.mjs";
@@ -56,8 +57,8 @@ function hitLifetime(skill) {
 }
 
 function lookupTarget(runtime) {
-  let mobs;
-  return id => (mobs ??= new Map(runtime.mobs.map(m => [m.instanceId, m]))).get(id);
+  let slots;
+  return id => runtime.mobs[(slots ??= combatTargetSlots(runtime)).get(id)];
 }
 
 /** Advance OLD records after mob motion, before committing this tick's outcomes. */

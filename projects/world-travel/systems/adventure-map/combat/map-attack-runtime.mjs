@@ -2,9 +2,10 @@ import { prepareExecutionResult } from '../../../../../src/simulation/skills/ski
 import { hasOrdinaryCombat } from "./mob/mob-skill-content.mjs";
 /** Business transaction adapter; the formal owner supplies the feedback preflight. */
 import { requireMob } from "./mob/mob-contract.mjs";
-import { validateMapRuntime, mobPosition, mobActionFrame, mobFacing } from "../map/map-runtime-state.mjs";
+import { validateMapRuntime, forkAttackTarget, mobPosition, mobActionFrame, mobFacing } from "../map/map-runtime-state.mjs";
+import { combatTargetSlots } from './mob/mob-placement.mjs';
 import { applyMagnetControl, applyMobCombatReaction, sameMobTargetContext } from './mob/mob-combat-state.mjs';
-import { planPlayerAttack, createAttackMapState, createPlayerAttackState, synchronizePlayerAttackMap, stepPlayerAttackTick, rejectPlayerAttackTick, finishPlayerAttack } from "./player/player-attack-state.mjs";
+import { planPlayerAttack, createAttackMapState, reuseAttackMapState, createPlayerAttackState, synchronizePlayerAttackMap, stepPlayerAttackTick, rejectPlayerAttackTick, finishPlayerAttack } from "./player/player-attack-state.mjs";
 
 import { mapRuntimeFor } from '../map/lrss-map-runtime.mjs';
 
@@ -12,7 +13,9 @@ import { mapRuntimeFor } from '../map/lrss-map-runtime.mjs';
 export function prepareMapBusinessCandidate(runtime, work) {
   return mapRuntimeFor(runtime).prepare(work);
 }
-function readMap(runtime) {
+function readMap(runtime, state) {
+  const previous = state && reuseAttackMapState(state, runtime);
+  if (previous) return previous;
   return createAttackMapState({ plan: runtime.plan, instanceGeneration: runtime.instanceGeneration,
     attackRngState: runtime.attackRngState, mobs: runtime.mobs.map(m => ({ instanceId: m.instanceId,
       ...(m.summon && {summonPlacement:m.summon.placement}), placementId: m.placementId, templateId: m.templateId, life: m.combat.life, skillHitCount: m.combat.skillHitCount })) });
@@ -32,7 +35,7 @@ export function createMapAttackState(runtime, { contentPlan, sceneEpoch, atMs = 
 }
 
 export function planMapAttack(runtime,state,admission,player) {
-  return planPlayerAttack(state,readMap(runtime),admission,player,mapAttackTargetViews(runtime));
+  return planPlayerAttack(state,readMap(runtime,state),admission,player,mapAttackTargetViews(runtime));
 }
 
 export function mapAttackTargetViews(runtime) {
@@ -62,11 +65,11 @@ function prepareResult(runtime, result, prepareFeedback) {
     mobs: changed ? runtime.mobs.slice() : runtime.mobs };
   // A target can occur in several batches. Copy it once, before its first
   // write, so later batches see the earlier settlement and rejection is atomic.
-  const indices = changed ? new Map(runtime.mobs.map((m,i) => [m.instanceId,i])) : null;
+  const indices = changed ? combatTargetSlots(runtime) : null;
   function writable(id) {
     const index = indices.get(id);
     requireMob(index !== undefined, 'unknown combat target');
-    if (draft.mobs[index] === runtime.mobs[index]) draft.mobs[index] = structuredClone(runtime.mobs[index]);
+    if (draft.mobs[index] === runtime.mobs[index]) draft.mobs[index] = forkAttackTarget(runtime.mobs[index]);
     return draft.mobs[index];
   }
   // Preflight each source against the preceding counts, publish only the final draft.
@@ -94,7 +97,7 @@ export function prepareMapAttackCancellation(runtime, state, prepareFeedback = n
   requireMob(owner && owner.sceneEpoch === state.sceneEpoch && owner.atMs === state.atMs
     && owner.simulationTimeMs === runtime.simulationTimeMs, "stale attack cancellation");
   if (hasOrdinaryCombat(runtime.plan)) requireMob(sameMobTargetContext(owner.combatContext, runtime.combatContext), 'stale attack target context');
-  const result = finishPlayerAttack(synchronizePlayerAttackMap(state, readMap(runtime)));
+  const result = finishPlayerAttack(synchronizePlayerAttackMap(state, readMap(runtime,state)));
   const prepared = prepareResult(runtime, result, prepareFeedback);
   let committed = false;
   return { state: result.state, runtime: prepared.draft, feedback: prepared.feedback, settlements: result.settlements,
@@ -114,7 +117,7 @@ export function stepMapAttackTick(runtime, state, input, prepareFeedback = null,
     || (hasOrdinaryCombat(runtime.plan) && !sameMobTargetContext(runtime.combatContext, owner.combatContext))
     || input.sceneEpoch !== owner.sceneEpoch || input.mapGeneration !== runtime.instanceGeneration
     || input.atMs <= state.atMs || runtime.simulationTimeMs !== owner.simulationTimeMs + 20) return stale();
-  const map = readMap(runtime), rebased = synchronizePlayerAttackMap(state, map);
+  const map = readMap(runtime,state), rebased = synchronizePlayerAttackMap(state, map);
   // A cast can spend many ticks winding up or moving a locked volley. Build
   // geometry only for a reader, at most once before this tick commits.
   let targets;

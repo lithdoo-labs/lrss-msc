@@ -5,7 +5,7 @@ import {projectileFrame} from '../../../../../../src/simulation/skills/projectil
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
 import { mobPlacement } from "../../combat/mob/mob-placement.mjs";
 /** Shared attack projection/publication boundary, consumed by the formal scene owner. */
-import { createDamageNumberProjection } from "./damage-number-projection.mjs";
+import { createDamageNumberProjection, layoutDamageNumber } from "./damage-number-projection.mjs";
 import { validatePlayerAttackContentPlan } from "../../combat/player/player-attack-content-plan.mjs";
 import { effectRenderNode } from "./skill-presentation.mjs";
 import { presentationTimingAttrs } from "../../../../../../src/presentation/components/ms-avatar/src/presentation-attrs.mjs";
@@ -97,6 +97,19 @@ export function bindEruptionHits(output, state, runtime, cache) {
       output.nodes.push(binding.node);
       output.dynamics.push(binding.dynamic);
     }
+  }
+}
+
+// Piggyback on each prebound flash. A hidden MISS supplies the same valid
+// placeholder as Boss Battle. Only settlement can supply a live event.
+export function eruptionNumberReserve(state) {
+  for (const row of state.volleys.pending) {
+    if (row.id !== ERUPTION || row.locks.length < 2 || row.ageMs <= 0) continue;
+    const due = row.locks[0].dueMs;
+    if (row.ageMs >= due || !row.locks.every(lock => lock.dueMs === due)) continue;
+    const count = Math.floor(row.ageMs * (row.locks.length + 1) / due);
+    if (count) return {count,limit:state.contentPlan.numberLimit ?? 8,
+      layout:eventId=>layoutDamageNumber({sceneEpoch:state.sceneEpoch,eventId,kind:'miss',amount:0,jitter:[]},state.contentPlan.glyphs)};
   }
 }
 

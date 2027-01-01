@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {launchChromium} from '../../cms-actor/test/harness.mjs';
 
-test('Damage clock reuses painted rows and respects mixed patches, expiry and rebinding', async t => {
+async function warmDamagePage(t) {
   const browser = await launchChromium();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -25,6 +25,11 @@ test('Damage clock reuses painted rows and respects mixed patches, expiry and re
     document.body.append(manifest);
   });
   await page.waitForFunction(() => document.querySelector('ms-skill-resources').getAttribute('data-resource-state') !== 'loading');
+  return page;
+}
+
+test('Damage clock reuses painted rows and respects mixed patches, expiry and rebinding', async t => {
+  const page = await warmDamagePage(t);
   const result = await page.evaluate(async () => {
     const manifest = document.querySelector('ms-skill-resources');
     const node = document.createElement('ms-damage-number');
@@ -66,4 +71,52 @@ test('Damage clock reuses painted rows and respects mixed patches, expiry and re
   });
   assert.deepEqual(result, {clock:['79px','0.5',false,0,255],mixed:['176px','9',true],
     expired:true,retired:true,rebound:['197px','1',false,1],invalid:['error',true]});
+});
+
+test('scene rows size together, draw before reveal and discard stale paints within one delivery', async t => {
+  const page = await warmDamagePage(t);
+  const result = await page.evaluate(async () => {
+    const manifest = document.querySelector('ms-skill-resources');
+    const scene = document.createElement('ms-scene-view');
+    document.body.append(scene);
+    const bounds = {left:0,top:0,width:1,height:1};
+    const row = eventId => ({presentation:{sceneEpoch:2,eventId},bounds,
+      glyphs:[{...bounds,resource:manifest._data.resources[11].resource}]});
+    const nodes = Array.from({length:6}, (_,i) => {
+      const n = document.createElement('ms-damage-number');
+      scene.append(n);
+      n.receiveRenderContext(manifest._context);
+      for (const [key,value] of Object.entries({'world-x':i,'world-y':100,'stack-rank':i+1,
+        visible:true,'elapsed-ms':0})) n.setAttribute(key,value);
+      return n;
+    });
+    const canvases = nodes.map(n => n.shadowRoot.querySelector('canvas'));
+    const draws = [];
+    let fail = false;
+    canvases.forEach((c,i) => {
+      const ctx = c.getContext('2d'), draw = ctx.drawImage.bind(ctx);
+      ctx.drawImage = (...args) => {
+        draws.push([i,canvases.every(c => c.width === 1 && c.height === 1 && c.hidden)]);
+        if (fail && i === 3) throw new Error('draw failed');
+        draw(...args);
+      };
+    });
+    nodes.forEach((n,i) => n.receiveRenderData(row('a'+i)));
+    const before = draws.length;
+    await Promise.resolve();
+    const initial = {draws:draws.splice(0),visible:canvases.every(c => !c.hidden)};
+    fail = true;
+    nodes.forEach((n,i) => n.receiveRenderData(row('b'+i)));
+    nodes[0].remove();
+    nodes[1].setAttribute('elapsed-ms','1000');
+    nodes[2].receiveRenderData(row('replacement'));
+    nodes[4].setAttribute('visible','false');
+    const gate = nodes[5].getRenderPreparation().state;
+    const painted = draws.length;
+    await Promise.resolve();
+    return {before,initial,gate,painted,indices:draws.map(d => d[0]),
+      hidden:canvases.map(c => c.hidden),error:nodes[3].getRenderPreparation().error};
+  });
+  assert.deepEqual(result, {before:0,initial:{draws:Array.from({length:6},(_,i)=>[i,true]),visible:true},
+    gate:'ready',painted:4,indices:[3,4,5,2],hidden:[true,true,false,true,true,false],error:'draw failed'});
 });

@@ -50,7 +50,7 @@ import { preparePortalHandoff } from "./portal/host/portal-handoff.mjs";
 import { stableChildren } from "./presentation/field/world-rank-plan.mjs";
 import { loadPlayerAttackContentPlan } from "./combat/player/player-attack-content-plan.mjs";
 import { createPlayerAttackRuntime, stepPlayerAttackRuntime } from "./combat/player/player-attack-runtime.mjs";
-import { createAttackFeedbackProjection, withAttackResources } from "./presentation/combat/attack-feedback-projection.mjs";
+import { createAttackFeedbackProjection, eruptionNumberReserve, withAttackResources } from "./presentation/combat/attack-feedback-projection.mjs";
 import { createMapCombatRuntime, nextCombatContext } from './combat/map-combat-runtime.mjs';
 import { createMobOrdinaryFeedbackProjection } from './presentation/combat/mob-ordinary-feedback-projection.mjs';
 import { loadMobOrdinaryAttackPlan } from './combat/mob/mob-ordinary-attack-plan.mjs';
@@ -577,7 +577,7 @@ export default defineSubsystem(scope => {
         for (const slot of [seal, stun, slow, ...playerEffects]) if (slot) skillEffects.push(
           projectControlFeedback(slot,attackRuntime.combatContext,body.key,contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,nextField.player));
         effects.push(...skillEffects.map(entry => entry.node));
-        const feedback = prepareFeedback(nodes, order);
+        const feedback = prepareFeedback(nodes, order, outgoing?.volleys && eruptionNumberReserve(outgoing));
         const loose = dropField.items.length && projectDrops(dropField,dropPlan.clips,sceneEpoch,nextField.player,
           contactVisuals[playerPresentation.activeBody.morphId] ?? contactVisuals[phase.bodyKind],bodyAttrs,loadouts?.['chief-bandit']?.plan.blasts);
         if (loose) effects.push(...loose.nodes);
@@ -585,27 +585,36 @@ export default defineSubsystem(scope => {
         const dynamics = loose ? [...feedback.dynamics,...loose.dynamics] : feedback.dynamics;
         const renderCandidate = prepareMobRender?.(nextField.player,[...playerTracks,...skillEffects.map(entry => entry.effect)],dynamics,attackRuntime,mobViewBounds(camera, logicalViewport));
         let children, capacity;
-        if (import.meta.wtFrameTiming) frameTiming.layout(renderCandidate && renderCandidate.ranks === committedRanks);
-        if (renderCandidate && renderCandidate.ranks === committedRanks) {
-          // Same membership and depth. Update only live body/effect slots.
+        const nextRanks = renderCandidate?.ranks;
+        const reuseSlots = nextRanks && committedRanks && !renderCandidate.births.length && !renderCandidate.removeKeys.length &&
+          (nextRanks.orderedKeys === committedRanks.orderedKeys ||
+            (nextRanks.orderedKeys.length === slots.size && nextRanks.orderedKeys.every(key => slots.has(key))));
+        if (import.meta.wtFrameTiming) frameTiming.layout(!!nextRanks && nextRanks === committedRanks,
+          !nextRanks ? 'unbound' : !committedRanks ? 'initial' : !reuseSlots ? 'membership' :
+            nextRanks.ranks === committedRanks.ranks ? 'sameOrder' : 'depth');
+        if (reuseSlots) {
+          // Sibling slots follow insertion order. A depth crossing only
+          // updates stack-rank via the map's patches and the live transients.
           children = activeRenderChildren.slice();
           for (const node of transient) {
             const slot = slots.get(node.key);
             if (slot === undefined) throw new Error('missing dynamic render slot ' + node.key);
-            children[slot] = rankedNode(node, committedRanks.ranks[node.key]);
+            children[slot] = rankedNode(node, nextRanks.ranks[node.key]);
           }
         } else {
           const statics = activeRenderChildren.filter(child=>child.key!==PLAYER_WORLD_ITEM_KEY
             && child.tag!=='ms-effect' && child.tag!=='ms-damage-number');
           const assembled = [...statics,...transient,...(renderCandidate?.births ?? [])];
-          const ranked = renderCandidate ? Object.entries(renderCandidate.ranks.ranks).map(([key,rank])=>({key,rank}))
-            : playerStackRankPlan(assembled,nextField.player,playerTracks,currentRankCapacity,dynamics);
-          capacity = renderCandidate?.ranks.capacity ?? ranked.capacity;
+          const fallback = !nextRanks && playerStackRankPlan(assembled,nextField.player,playerTracks,currentRankCapacity,dynamics);
+          capacity = nextRanks?.capacity ?? fallback.capacity;
           const byKey = new Map(assembled.map(child=>[child.key,child]));
-          const rankedChildren = new Map(ranked.map(({key,rank})=>{
+          const rankedChildren = new Map();
+          const addRank = (key,rank) => {
             const child=byKey.get(key);if(!child)throw new Error(`missing live rank node ${key}`);
-            return [key, rankedNode(child, rank)];
-          }));
+            rankedChildren.set(key, rankedNode(child, rank));
+          };
+          if (nextRanks) for (const key of nextRanks.orderedKeys) addRank(key,nextRanks.ranks[key]);
+          else for (const {key,rank} of fallback) addRank(key,rank);
           children = stableChildren(activeRenderChildren,rankedChildren,assembled.filter(child=>!scene.get(child.key)).map(child=>child.key));
         }
         const cameraPatches = viewUpdates(camera, logicalViewport, relayout);
@@ -624,11 +633,9 @@ export default defineSubsystem(scope => {
           renderCandidate?.commit?.();numberTicket.commit();attackTicket?.commit();ordinaryTicket?.commit();
           batch.commit();
           feedback.commit();
-          if (capacity !== undefined) {
-            currentRankCapacity = capacity;
-            committedRanks = renderCandidate?.ranks;
-            slots = new Map(children.map((node, i) => [node.key, i]));
-          }
+          currentRankCapacity = nextRanks?.capacity ?? capacity;
+          committedRanks = nextRanks;
+          if (!reuseSlots) slots = new Map(children.map((node, i) => [node.key, i]));
           avatarAction=bodyAttrs.action;
         }};
       };

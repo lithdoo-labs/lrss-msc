@@ -23,16 +23,17 @@ import { FORM_ATTACKS, waveDeadlines } from '../../avatar/form-skills.mjs';
 import { waveReach } from '../../../../../../src/simulation/skills/wave-reach.mjs';
 export { waveReach };
 import { hasOrdinaryCombat } from '../mob/mob-skill-content.mjs';
+import { combatTargetSlots } from '../mob/mob-placement.mjs';
 import { freezeDeep, list, number, oneOf, record, requireMob } from '../mob/mob-contract.mjs';
 import { contactWorldRect, contactRectsIntersect, validateContactPoint } from '../contact/contact-geometry.mjs';
 import { drawAttackChance, drawOutcome201, attackNumberJitter } from './player-attack-random.mjs';
 /** Visible-frame facts are taken after motion, before this tick's incoming contact. */
-export function targetViews(context, map, rows) {
+export function targetViews(context, map, rows, slots = combatTargetSlots(map)) {
   list(rows, 128);
-  const population = new Map(map.mobs.map(m => [m.instanceId, m])), views = new Map();
+  const views = new Map();
   for (const row of rows) {
     record(row, ["instanceId", "worldX", "worldY", "facing", "action", "frameIndex"]);
-    const mob = population.get(row.instanceId);
+    const mob = map.mobs[slots.get(row.instanceId)];
     requireMob(mob && !views.has(row.instanceId), "foreign or duplicate attack target view");
     validateContactPoint({ worldX: row.worldX, worldY: row.worldY }); oneOf(row.facing, ["left", "right"]);
     const placement = mob.summonPlacement ?? context.placements.get(mob.placementId), template = context.templates.get(mob.templateId);
@@ -137,10 +138,10 @@ export function selectAttack(context,map,skillId,facing,player,targets,centers,m
     ...(projectileLock && {projectileLock}),targets:ids});
 }
 
-export function resolveAttackTermination(state,map) {
+export function resolveAttackTermination(state,map,slots) {
   const replacements=new Map(),settlements=[],reactions=[];
   for (const summary of state.cast?.targetSummaries ?? []) {
-    const mob = map.mobs.find(m => m.instanceId === summary.targetInstanceId);
+    const mob = slots ? map.mobs[slots.get(summary.targetInstanceId)] : map.mobs.find(m => m.instanceId === summary.targetInstanceId);
     if (!mob || mob.life !== "alive") continue;
     const countBefore = mob.skillHitCount, countAfter = countBefore + 1, lethal = countAfter === 3;
     settlements.push(freezeDeep({ ...summary, castSerial: state.cast.castSerial, countBefore, countAfter, lethal }));
@@ -152,10 +153,10 @@ export function resolveAttackTermination(state,map) {
   requireMob(!replacements.size || map.revision < Number.MAX_SAFE_INTEGER, "attack map revision exhausted");
   return {replacements,settlements,reactions};
 }
-export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs,darkness=false) {
+export function resolveAttackNode(context,map,input,state,cast,nextCast,nextAtMs,darkness=false,slots) {
   const skill=context.content.skills[cast.skillId];
     validateContactPoint(input.player);
-    const views = targetViews(context, map, input.targets);
+    const views = targetViews(context, map, input.targets, slots);
     const origin = cast.selection ? { worldX: cast.selection.originX, worldY: cast.selection.originY } : input.player;
     const range = contactWorldRect(skill.range, cast.facing, origin);
     const forms = Boolean(context.content.basePolicy);

@@ -4,7 +4,19 @@ import {createProjectionProbe} from '../../../../../src/presentation/projection/
 // retain gameplay objects or introduce messages on the renderer's data port.
 export function createWorkerFrameTiming(clock = performance, capacity = 512) {
   let projection, sceneEpoch, log, count, revision, step, publications;
-  let current, started, stepStart;
+  let current, started, stepStart, encoder;
+  // Separate opt-in pass only. JSON size at the MSC domain boundary excludes
+  // any transport envelope and must not add serialization to a timing sample.
+  function measurePayloadBytes(enabled) {
+    encoder = enabled === true ? new TextEncoder() : null;
+  }
+  function payloadBytes(edits, nodes) {
+    if (!encoder) return -1;
+    try {
+      const payload = edits.length ? {ops:[...edits,...nodes.map(node=>({op:'update',...node}))]} : {nodes};
+      return encoder.encode(JSON.stringify(payload)).byteLength;
+    } catch { return -1; }
+  }
   function scene(epoch) {
     const probe = createProjectionProbe(capacity);
     projection = probe;
@@ -18,7 +30,7 @@ export function createWorkerFrameTiming(clock = performance, capacity = 512) {
       // Empty commits advance the business revision without a renderer write.
       if (edits.length || nodes.length) {
         publications++;
-        probe.published(next, {step:step + (current?.ticks.length ?? 0), bytes:-1, workerTime:clock.now()});
+        probe.published(next, {step:step + (current?.ticks.length ?? 0), workerTime:clock.now(), bytes:payloadBytes(edits,nodes)});
       }
     }};
   }
@@ -27,7 +39,7 @@ export function createWorkerFrameTiming(clock = performance, capacity = 512) {
       sceneEpoch, t:clock.now(), requested:plan.ticksToRun, discarded:plan.discardedTicks,
       accumulatorMs:plan.nextAccumulatorMs, before:publications, revBefore:revision,
       ticks:[], executed:0, prepareMs:0, stageMs:0, publishMs:0, commitMs:0,
-      shots:0, shotNodes:0, numbers:0, hits:0, damage:[], rankChanges:0, success:false,
+      shots:0, shotNodes:0, numbers:0, hits:0, damage:[], rankChanges:0, rankReasons:{}, success:false,
     };
     try {
       run(plan.ticksToRun);
@@ -55,7 +67,7 @@ export function createWorkerFrameTiming(clock = performance, capacity = 512) {
       projection:projection?.snapshot() ?? []};
   }
   return {
-    scene, drain, snapshot,
+    scene, drain, snapshot, measurePayloadBytes,
     startStep() { if (current) stepStart = clock.now(); },
     endStep(outcomes) {
       if (!current) return;
@@ -76,8 +88,11 @@ export function createWorkerFrameTiming(clock = performance, capacity = 512) {
     projectiles(nodeCount) {
       if (current) current.shotNodes = nodeCount;
     },
-    layout(fast) {
-      if (current && !fast) current.rankChanges++;
+    layout(fast, reason = 'unknown') {
+      if (current && !fast) {
+        current.rankChanges++;
+        current.rankReasons[reason] = (current.rankReasons[reason] ?? 0) + 1;
+      }
     },
     staged(feedback) {
       const now = clock.now();
@@ -101,4 +116,6 @@ export function createWorkerFrameTiming(clock = performance, capacity = 512) {
 
 // Only a separately built diagnostic Worker defines this constant as true.
 export const frameTiming = import.meta.wtFrameTiming ? createWorkerFrameTiming() : null;
-if (import.meta.wtFrameTiming) globalThis.__wtFrameTiming = Object.freeze({snapshot:frameTiming.snapshot});
+if (import.meta.wtFrameTiming) globalThis.__wtFrameTiming = Object.freeze({
+  snapshot:frameTiming.snapshot, measurePayloadBytes:frameTiming.measurePayloadBytes,
+});

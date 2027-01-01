@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { feedbackWorld, start, until } from '../../../test/m84-feedback-fixture.mjs';
 import { stepMobSimulation } from '../combat/mob/mob-simulation.mjs';
-import { captureSnapshot, forkCombatPopulation, sealCombatFrame } from '../map/map-runtime-state.mjs';
+import { captureSnapshot, forkAttackTarget, forkCombatPopulation, sealCombatFrame, validateMapRuntime } from '../map/map-runtime-state.mjs';
+import { authoredSlots, combatTargetSlots } from '../combat/mob/mob-placement.mjs';
+import { reuseAttackMapState } from '../combat/player/player-attack-state.mjs';
 import { stepMapAttackTick, prepareMapAttackCancellation } from '../combat/map-attack-runtime.mjs';
 import { advanceAttackFeedback, commitAttackFeedback } from '../combat/player/attack-feedback.mjs';
 
@@ -25,6 +27,44 @@ test('sealed ticks reuse unchanged branches without sharing writes or bypassing 
   assert.throws(() => { next.mobs[0].combat.skillHitCount = 0; }, TypeError);
   const mutable = structuredClone(next.mobs);
   assert.notEqual(forkCombatPopulation(mutable)[0].combat,mutable[0].combat);
+});
+
+test('attack reuse checks identities, generation, counters and RNG even on the same mutable roster', () => {
+  const {runtime, attack} = feedbackWorld([1,101], 6);
+  const {plan, mobs, instanceGeneration} = runtime;
+  const slots = combatTargetSlots(runtime), view = reuseAttackMapState(attack,runtime);
+  assert.ok(view && Object.isFrozen(view.mobs[0]));
+  assert.equal(reuseAttackMapState(attack,runtime),view);
+  assert.equal(authoredSlots(plan,instanceGeneration,mobs),slots);
+  assert.equal(authoredSlots(plan,instanceGeneration+1,mobs),null);
+  assert.equal(reuseAttackMapState(attack,{...runtime,attackRngState:{...runtime.attackRngState}}),null);
+  mobs[0].combat.skillHitCount++;
+  assert.equal(reuseAttackMapState(attack,runtime),null);
+  assert.equal(view.mobs[0].skillHitCount,0);
+  mobs.reverse();
+  assert.equal(authoredSlots(plan,instanceGeneration,mobs),null);
+  assert.equal(combatTargetSlots(runtime).get(view.mobs[0].instanceId),5);
+  validateMapRuntime(runtime);
+  mobs[0].instanceId = mobs[1].instanceId;
+  assert.throws(() => validateMapRuntime(runtime), /duplicate instanceId/);
+});
+
+test('first-write targets can rejoin a sealed branch without hiding later invalid writes', () => {
+  const prior = sealCombatFrame(feedbackWorld([1],2).runtime);
+  const frame = {...prior,mobs:forkCombatPopulation(prior.mobs)};
+  const original = frame.mobs[0], target = forkAttackTarget(original);
+  target.combat.skillHitCount = 1;
+  assert.equal(original.combat.skillHitCount,0);
+  assert.notEqual(target.motion,original.motion);
+  frame.mobs[0] = target;
+  validateMapRuntime(frame);
+  target.combat.skillHitCount = 4;
+  assert.throws(() => sealCombatFrame(frame));
+  target.combat.skillHitCount = 1;
+  const sealed = sealCombatFrame(frame);
+  assert.equal(sealed.mobs[0].motion,prior.mobs[0].motion);
+  assert.equal(sealed.mobs[1],prior.mobs[1]);
+  assert.equal(prior.mobs[0].combat.skillHitCount,0);
 });
 
 test('feedback failure rolls back the entire six-target node, including RNG and shared sequence; retry never replays it', () => {

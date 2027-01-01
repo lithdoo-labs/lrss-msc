@@ -3,6 +3,66 @@ import { acquireSprite } from './handoff-cache.mjs';
 import { collectRenderResources, renderPreparationSuspended } from '../../../rendering/render-preparation.mjs';
 
 const DamageNumberHTMLElement = globalThis.HTMLElement ?? class {};
+
+// drawImage on a connected canvas can force style resolution. Finish sizing
+// every row in this delivery before drawing, then reveal the rows together.
+// A preparation read can drain the same batch before its microtask runs.
+const damageBatches = new WeakMap();
+function flushDamageBatch(batch, scene) {
+  if (scene) {
+    if (damageBatches.get(scene) !== batch) return;
+    damageBatches.delete(scene);
+  }
+  for (const job of batch) {
+    if (!job.current()) continue;
+    try {
+      job.node._flushUpdate();
+      if (!job.current()) continue;
+      const b = job.data.bounds, c = job.node._canvas;
+      if (c.width !== b.width) c.width = b.width;
+      if (c.height !== b.height) c.height = b.height;
+      c.style.left = `${b.left}px`; c.style.top = `${b.top}px`;
+      c.style.width = `${b.width}px`; c.style.height = `${b.height}px`;
+      job.ctx = c.getContext('2d');
+    } catch (error) { job.error = error; }
+  }
+  for (const job of batch) {
+    if (job.error || !job.current()) continue;
+    try {
+      const {ctx, data, entries} = job, b = data.bounds;
+      ctx.clearRect(0, 0, b.width, b.height);
+      ctx.imageSmoothingEnabled = false;
+      data.glyphs.forEach((g,i)=>ctx.drawImage(entries[i].bitmap,g.left-b.left,g.top-b.top));
+    } catch (error) { job.error = error; }
+  }
+  for (const job of batch) {
+    try {
+      if (!job.current()) continue;
+      const node = job.node;
+      if (job.error) { node._fail(job.error); continue; }
+      node._painted = job.data; node._pending = null;
+      node._canvas.hidden = node.getAttribute('visible') === 'false';
+      node.removeAttribute('data-render-error');
+      if (node.getAttribute('data-render-state') !== 'ready') node.setAttribute('data-render-state','ready');
+    } finally { job.release(); }
+  }
+}
+
+function paintDamageRow(job) {
+  if (!job.current()) { job.release(); return; }
+  const scene = job.node.parentElement;
+  if (scene?.localName !== 'ms-scene-view') { flushDamageBatch([job]); return; }
+  let batch = damageBatches.get(scene);
+  if (!batch) {
+    batch = [];
+    damageBatches.set(scene, batch);
+    queueMicrotask(() => flushDamageBatch(batch, scene));
+  }
+  // A warm rebind must not restart the viewport's scene-wide loading barrier.
+  // The getter drains pending work synchronously before reporting readiness.
+  batch.push(job);
+}
+
 /** One frozen row, one private canvas. All timing comes from business attrs. */
 export class MsDamageNumber extends DamageNumberHTMLElement {
   static observedAttributes = DAMAGE_NUMBER_ATTRS;
@@ -47,6 +107,8 @@ export class MsDamageNumber extends DamageNumberHTMLElement {
   }
   getRenderPreparation() {
     if (this._updateQueued) this._update();
+    const batch = this._pending && damageBatches.get(this.parentElement);
+    if (batch) flushDamageBatch(batch, this.parentElement);
     return {state:this.getAttribute('data-render-state'), resources:collectRenderResources(this._data), error:this.getAttribute('data-render-error')};
   }
   cancelRenderPreparation({suspend = false, token} = {}) {
@@ -114,29 +176,22 @@ export class MsDamageNumber extends DamageNumberHTMLElement {
       this._lease.retain(this._data.glyphs);
       const data = this._data, lease = this._lease, generation = ++this._generation, entries = [];
       const current = () => this._connected && generation === this._generation && data === this._data;
-      const paint = () => {
-        if (!current()) return;
-        if (Number(this.getAttribute('elapsed-ms')) >= 1000) { this._update(); return; }
-        const b = data.bounds, c = this._canvas;
-        // Logical pixel grid: viewport owns stage scaling, as with skill sprites.
-        c.width = b.width; c.height = b.height; c.style.left = `${b.left}px`; c.style.top = `${b.top}px`;
-        c.style.width = `${b.width}px`; c.style.height = `${b.height}px`;
-        const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-        data.glyphs.forEach((g,i)=>ctx.drawImage(entries[i].bitmap,g.left-b.left,g.top-b.top));
-        this._painted = data; this._pending = null; c.hidden = this.getAttribute('visible') === 'false';
-        this.removeAttribute('data-render-error'); this.setAttribute('data-render-state','ready');
-      };
+      const release = () => { for (const e of entries) lease.unpin(e); };
       try { for (const g of data.glyphs) entries.push(lease.acquire(g)); }
-      catch (error) { for (const e of entries) lease.unpin(e); throw error; }
+      catch (error) { release(); throw error; }
+      this._pending = data;
+      const job = {node:this, data, entries, current, release};
       if (entries.every(e=>e.bitmap)) {
-        try { paint(); } finally { for (const e of entries) lease.unpin(e); }
+        paintDamageRow(job);
       } else {
-        this._pending = data; this.setAttribute('data-render-state','loading');
-        Promise.all(entries.map(e=>e.promise)).then(paint).catch(error=>{if(current()) this._fail(error);})
-          .finally(()=>{for(const e of entries) lease.unpin(e);});
+        this.setAttribute('data-render-state','loading');
+        Promise.all(entries.map(e=>e.promise)).then(() => paintDamageRow(job), error => {
+          release();
+          if (current()) this._fail(error);
+        });
       }
     } catch (error) { this._fail(error); }
   }
-  diagnostics() { return {state:this.getAttribute('data-render-state'),cache:this._lease?.diagnostics() ?? null}; }
+  diagnostics() { return {state:this._pending ? 'loading' : this.getAttribute('data-render-state'),cache:this._lease?.diagnostics() ?? null}; }
 }
 if (globalThis.customElements && !customElements.get('ms-damage-number')) customElements.define('ms-damage-number',MsDamageNumber);
