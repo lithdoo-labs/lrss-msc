@@ -301,7 +301,11 @@ class SkillSprite extends HTMLElementBase {
       this._placeHost(name);
       if (name === "visible") {
         if (newValue === "false") this._stopObservingEffect();
-        else this._schedule();
+        else {
+          const reveal = oldValue === "false" && newValue === "true" && this._coordinator.matches(this._hiddenRevision);
+          this._schedule();
+          if (reveal) this._revealRevision = this._coordinator.revision;
+        }
       }
       return;
     }
@@ -448,6 +452,9 @@ class SkillSprite extends HTMLElementBase {
     if (this._kind === "morph") this._ensureLease();
     else {
       this._observeEffect(selection);
+      // Validate the final attrs as usual. A new frame, facing, spread or
+      // binding in the same patch invalidates the prepared pixels.
+      if (epoch === this._revealRevision && this.getAttribute("data-render-state") === "ready") return;
       if (this._offscreen && this.getAttribute("data-render-state") === "ready") return;
     }
     const resources = this._resources;
@@ -455,6 +462,9 @@ class SkillSprite extends HTMLElementBase {
       if (!this._coordinator.matches(epoch) || !this._connected) return;
       const {width, height} = this._canvas;
       this._draw(selection, bitmap);
+      this._hiddenRevision = this._kind === "effect" && this._data.presentation?.notifyReady === false &&
+        this.getAttribute("visible") === "false" && selection.frame.resource.key.startsWith("skill/3211004/")
+        ? epoch : null;
       this._draws++;
       if (this._canvas.width !== width || this._canvas.height !== height) this._resizes++;
       this._hasPaint = true;
@@ -524,9 +534,12 @@ class SkillSprite extends HTMLElementBase {
     this._zoom = clip?.zoom ? frameZoom(clip,clip.frames.indexOf(selection.frame),box.mirror) : null;
     const standalone = !pieces && !this._zoom && !selection.instances && !sourceX && !sourceY &&
       width === bitmap.width && height === bitmap.height && selection.surface;
-    // All four drop animations share a small atlas. Cropping a leased image
-    // avoids uploading a separate canvas per coin on every animation frame.
-    const crop = !pieces && !selection.instances && selection.frame.resource?.key === "drop/items" ? selection.frame : null;
+    // The last two Eruption flashes share an atlas, like all four drops.
+    // Keep the first frame's image host at each target's own depth instead
+    // of switching every target to a new canvas on the same 120 ms tick.
+    const key = selection.frame.resource?.key;
+    const crop = !pieces && !selection.instances && !this._zoom &&
+      (key === "drop/items" || key === "skill/3211004/hit/0/sheet0") ? selection.frame : null;
     if (showSpriteImage(this._canvas, (standalone || crop) && bitmap, box.mirror, box.left, box.top, crop)) return;
     if (selection.instances) {
       const offsets = selection.instances;

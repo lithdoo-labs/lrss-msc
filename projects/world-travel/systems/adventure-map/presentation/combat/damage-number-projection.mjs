@@ -4,13 +4,28 @@ import { layoutDamageGlyphs } from '../../../../../../src/presentation/component
 import { stackedNumberY } from '../../../../../../src/presentation/projection/feedback-slots.mjs';
 import { validateDamageNumberAttrs } from '../../../../../../src/presentation/components/ms-skill-visual/src/damage-number-contract.mjs';
 import { damageNumberWorldOrderKey } from '../../../../../../src/content/map/world-order.mjs';
-import { freezeDeep } from '../../combat/mob/mob-contract.mjs';
+import { freezeDeep, isDeeplyFrozen } from '../../combat/mob/mob-contract.mjs';
 import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
 
+// Admission and projection share immutable glyph geometry, never event
+// ownership, lifetime or stacking state. Neither input is retained by a key.
+const layoutsByPlan = new WeakMap();
 export function layoutDamageNumber(outcome, glyphPlan) {
+  const reusable = isDeeplyFrozen(outcome) && isDeeplyFrozen(glyphPlan);
+  let layouts = reusable ? layoutsByPlan.get(glyphPlan) : undefined;
+  const prior = layouts?.get(outcome);
+  if (prior) return prior;
   // World Travel retains its own damage range independently of MSC display capacity.
   if (outcome.amount > (dawnMaxDamage[outcome.skillId] ?? (outcome.skillId==='4211006' ? 600 : 200))) throw new TypeError('invalid damage amount');
-  return freezeDeep(layoutDamageGlyphs(outcome, glyphPlan));
+  const layout = freezeDeep(layoutDamageGlyphs(outcome, glyphPlan));
+  if (reusable) {
+    if (!layouts) {
+      layouts = new WeakMap();
+      layoutsByPlan.set(glyphPlan,layouts);
+    }
+    layouts.set(outcome,layout);
+  }
+  return layout;
 }
 /** Projection cache preserves each event's frozen layout; no lifetime clock here. */
 export function createDamageNumberProjection(glyphPlan, {stackTargets=false, limit=8}={}) {

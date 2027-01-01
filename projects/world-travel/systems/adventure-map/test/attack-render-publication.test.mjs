@@ -8,7 +8,7 @@ import { createSceneProjection, publishSceneChanges } from "../../../../../src/p
 import { createMapSession } from "../map/map-session.mjs";
 import { playerWorldOrderKey, projectedEffectOrderKey, compareWorldOrder } from "../../../../../src/content/map/world-order.mjs";
 import { crossbowSpray, ERUPTION } from "../../../../../src/simulation/skills/crossbow.mjs";
-import { createAttackRenderPublisher, createAttackFeedbackProjection, projectileTrack, projectPlayerProjectiles } from "../presentation/combat/attack-feedback-projection.mjs";
+import { createAttackRenderPublisher, createAttackFeedbackProjection, projectileTrack, projectPlayerProjectiles, projectEruptionVolley, bindEruptionHits } from "../presentation/combat/attack-feedback-projection.mjs";
 import { createAttackFeedback, advanceAttackFeedback, commitAttackFeedback, clearAttackFeedback } from "../combat/player/attack-feedback.mjs";
 import { createAttackRandomSequence } from "../combat/player/player-attack-random.mjs";
 import { beginPlayerAttack } from "../combat/player/player-attack-state.mjs";
@@ -64,6 +64,54 @@ test('Eruption packs the 18-arrow landing volley without stranding distant tail 
   assert.deepEqual(dynamics.map(d=>d.key),nodes.map(n=>n.key));
   assert.deepEqual(nodes.flatMap(({attrs})=>JSON.parse(attrs.instances).map(([x,y])=>
     [Number(attrs['world-x'])+x,Number(attrs['world-y'])+y])),positions);
+});
+
+test('Eruption reuses each locked wave without changing the first hit, depth, keys or rounded positions', () => {
+  const owner = playerWorldOrderKey({layer:0,zM:0,controllerFlag:0});
+  const landed = playerWorldOrderKey({layer:1,zM:0,controllerFlag:0});
+  const frame = {width:20,height:101,durationMs:1,
+    resource:{namespace:'resource.Skill',key:'skill/3211004/special/0/0'}};
+  const clip = {frames:[frame],playback:{mode:'hold'}};
+  const content = {skills:{[ERUPTION]:{effects:{ball:{clip,durationMs:1}}}}};
+  const spray = Object.freeze({offset:0,interval:90,count:3,duration:500,fall:150,x:0,y:-150});
+  const locks = Object.freeze([348,299,106,0,313,68].map((x,lane) =>
+    Object.freeze({lane,x,span:151,baseY:lane === 3 ? -100 : -51,dueMs:400})));
+  for (const facing of ['left','right']) {
+    const row = {id:ERUPTION,serial:2,facing,spray,locks};
+    const data = new Map();
+    for (let ageMs = 0; ageMs <= 1060; ageMs += 20) {
+      const shots = [], depth = ageMs < 400 ? owner : landed;
+      crossbowSpray(shots,row,ageMs);
+      const queue = {pending:[{...row,ageMs}],shots};
+      const reserved = {nodes:[],dynamics:[]};
+      const projection = projectEruptionVolley(queue,content,depth,2,reserved);
+      assert.ok(reserved.nodes.every(n=>n.attrs.visible==='false' && n.attrs['elapsed-ms']==='0'));
+      assert.deepEqual(reserved.nodes.map(n=>n.key),reserved.dynamics.map(d=>d.key));
+      assert.ok(reserved.nodes.every(n=>!projection?.nodes.some(a=>a.key===n.key)));
+      if (ageMs===300) assert.equal(reserved.nodes.length,4);
+      if (ageMs>=500) assert.equal(reserved.nodes.length,0);
+      for (const n of reserved.nodes) data.set(n.key,n.data);
+      if (!shots.length) {
+        assert.equal(projection,null);
+        continue;
+      }
+      const expected = epoch => projectPlayerProjectiles(shots.map(s=>projectileTrack(s,content,epoch)),depth,epoch);
+      assert.deepEqual(projection,expected(2));
+      for (const node of projection.nodes) {
+        if (data.has(node.key)) assert.equal(node.data,data.get(node.key));
+        data.set(node.key,node.data);
+      }
+      if (ageMs === 400) {
+        const retry = projectEruptionVolley(queue,content,depth,2);
+        assert.equal(retry.nodes[0],projection.nodes[0]);
+        const altered = shots.slice();
+        altered[5] = {...altered[5],worldY:altered[5].worldY+1};
+        assert.equal(projectEruptionVolley({...queue,shots:altered},content,depth,2),null);
+        assert.equal(projectEruptionVolley({...queue,shots:shots.slice(1)},content,depth,2),null);
+      }
+      if (ageMs === 980) assert.deepEqual(projectEruptionVolley(queue,content,depth,3),expected(3));
+    }
+  }
 });
 
 test('six-lock spray packs only adjacent, opaque sprites and retains every world coordinate in draw order', () => {
@@ -133,6 +181,48 @@ function until(w, time) {
 }
 const prepare = w => w.publisher.prepare({ session: w.session, root: w.root, player: plan.fieldState.player, feedback: w.feedback });
 const publish = w => { const c = prepare(w); c.publish(root => { w.root = root; }); return c; };
+
+test('Locked Eruption flashes stay hidden until simultaneous real hits, including misses and retries', () => {
+  const {runtime,feedback} = feedbackWorld(undefined,3);
+  const hit = content.skills['5121005'].effects.hit;
+  const contentPlan = {...content,skills:{[ERUPTION]:{effects:{hit}}}};
+  const locks = runtime.mobs.map((m,i) => ({key:m.instanceId,dueMs:400,x:i*20,y:0}));
+  const cast = {id:ERUPTION,serial:9,facing:'right',locks};
+  const projection = createAttackFeedbackProjection(content), slots = createFeedbackSlots(0);
+  const prepare = ageMs => projection.prepare({...feedback,contentPlan,
+    volleys:{pending:[{...cast,ageMs}]}},runtime);
+  const cache = new Map();
+  const state = ageMs => ({...feedback,contentPlan,volleys:{pending:[{...cast,ageMs}]}});
+  const empty = () => ({nodes:[],dynamics:[]});
+  assert.equal(prepare(0).output.nodes.length,0);
+  for (const time of [100,200,300]) {
+    const output = empty();
+    bindEruptionHits(output,state(time),runtime,cache);
+    assert.equal(output.nodes.length,time/100);
+    assert.ok(output.nodes.every(n=>n.attrs.visible==='false' && n.attrs['elapsed-ms']==='0'));
+    slots(output.nodes,output.dynamics).commit();
+  }
+  const hits = [0,2].map(i=>({key:'actual:'+i,castSerial:9,skillId:ERUPTION,targetInstanceId:locks[i].key}));
+  function impact() {
+    const output = {nodes:hits.map(({key},i)=>({key,tag:'ms-effect',data:{clip:hit.clip},
+      attrs:{visible:'true','world-x':String(80+i),'elapsed-ms':'10'}})),
+      dynamics:hits.map(({key},i)=>({key,orderKey:{eventSequence:i+42}}))};
+    bindEruptionHits(output,{...state(410),hits},runtime,cache);
+    return slots(output.nodes,output.dynamics);
+  }
+  const rejected = impact(), retry = impact();
+  assert.deepEqual(retry.nodes,rejected.nodes);
+  assert.deepEqual(retry.nodes.map(n=>n.attrs.visible),['true','false','true']);
+  assert.deepEqual(retry.nodes.filter(n=>n.attrs.visible==='true').map(n=>n.attrs['world-x']),['80','81']);
+  assert.equal(retry.nodes[2].attrs['elapsed-ms'],'10');
+  assert.equal(retry.dynamics[2].orderKey.eventSequence,43);
+  assert.deepEqual(retry.nodes.map(n=>n.data===cache.get(n.data.presentation.effectKey).node.data),[true,true,true]);
+  retry.commit();
+  assert.throws(()=>rejected.commit(),/stale/);
+  const skipped = empty();
+  bindEruptionHits(skipped,state(400),runtime,new Map());
+  assert.deepEqual(skipped,empty());
+});
 
 function areaScene(id, count) {
   const {runtime, feedback} = feedbackWorld(undefined, count);

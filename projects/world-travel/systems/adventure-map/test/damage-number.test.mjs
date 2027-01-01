@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {glyphPlan,numberOutcome} from '../../../test/m83-number-fixture.mjs';
+import {freezeDeep} from '../combat/mob/mob-contract.mjs';
 import {layoutDamageNumber,createDamageNumberProjection} from '../presentation/combat/damage-number-projection.mjs';
 import {bodyNumberAnchor,buildBodyVisualPlan} from '../presentation/combat/body-visual-plan.mjs';
 import {validateDamageNumberAttrs,validateDamageNumberData,damageNumberMotion} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-contract.mjs';
@@ -28,6 +29,26 @@ test('all 1186 positive layouts and MISS use actual PNG identities and bounded e
   assert.deepEqual(layoutDamageNumber(numberOutcome(0),glyphPlan).bounds,{left:-49,top:-38,width:98,height:38});
   for(const amount of [-1,201,1.5,NaN]) assert.throws(()=>layoutDamageNumber(numberOutcome(amount),glyphPlan));
   assert.throws(()=>layoutDamageNumber({...numberOutcome(10),jitter:[2,0]},glyphPlan));
+});
+test('frozen outcome and glyph plan share a validated layout on first projection and retry',()=>{
+  const outcome=freezeDeep(structuredClone(numberOutcome(150)));
+  const plan=freezeDeep(structuredClone(glyphPlan));
+  const checked=layoutDamageNumber(outcome,plan), projection=createDamageNumberProjection(plan);
+  const records=[{outcome,ageMs:0}];
+  assert.equal(projection.prepare(records).output.nodes[0].data,checked);
+  assert.equal(projection.project(records).nodes[0].data,checked);
+  assert.notEqual(layoutDamageNumber(freezeDeep(structuredClone(outcome)),plan),checked);
+  const other=freezeDeep(structuredClone(plan));
+  assert.notEqual(layoutDamageNumber(outcome,other),checked);
+  assert.equal(layoutDamageNumber(outcome,plan),checked);
+
+  const mutable=numberOutcome(150), editable=structuredClone(plan);
+  layoutDamageNumber(mutable,plan);
+  mutable.jitter[0]=2;
+  assert.throws(()=>layoutDamageNumber(mutable,plan),/jitter/);
+  layoutDamageNumber(outcome,editable);
+  editable.length=0;
+  assert.throws(()=>layoutDamageNumber(outcome,editable),/missing damage glyph/);
 });
 test('lifetime 0/400/420/980/1000; retained layout, frozen birth, retirement and capacity',()=>{
   assert.deepEqual([0,400,420,980,1000].map(age=>damageNumberMotion(age)),[

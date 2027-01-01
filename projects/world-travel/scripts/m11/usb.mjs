@@ -77,8 +77,8 @@ async function connect(s){
         if(name===trace.mark){trace.pid=pid;trace.tid=tid;trace.ts=ts}
         // Keep only native event names and timings. No arguments, URLs,
         // script text, screenshots or unrelated renderer data in the report.
-        if(ph==='X' && dur>=100 && /^(?:UpdateLayoutTree|Layout|PrePaint|Paint|Commit|CompositeLayers|Layerize|RasterTask|FunctionCall|RunTask|EventDispatch|FireAnimationFrame|RunMicrotasks|TimerFire|HitTest|MinorGC|MajorGC|Decode Image|ImageDecodeTask|PaintImage|DrawFrame|UpdateLayer|ActivateLayerTree|BeginMainThreadFrame|[\w:]+::(?:Draw|DrawLayers|Commit|Paint|Composite|BeginMainFrame|Raster|UpdateLayers))$/.test(name)){
-          trace.events.push([pid,tid,ts,dur,name]);
+        if(ph==='X' && dur>=100 && /^(?:UpdateLayoutTree|Layout|PrePaint|Paint|Commit|CompositeLayers|Layerize|RasterTask|FunctionCall|RunTask|HandlePostMessage|ThreadControllerImpl::RunTask|V8\.GC[\w.]*|EventDispatch|FireAnimationFrame|RunMicrotasks|TimerFire|HitTest|MinorGC|MajorGC|Decode Image|ImageDecodeTask|PaintImage|DrawFrame|UpdateLayer|ActivateLayerTree|BeginMainThreadFrame|[\w:]+::(?:Draw|DrawLayers|Commit|Paint|Composite|BeginMainFrame|Raster|UpdateLayers))$/.test(name)){
+          trace.events.push([pid,tid,ts,dur,name,event.tdur]);
         }
       }
     }
@@ -156,7 +156,7 @@ async function connect(s){
   };
   const startTrace=async()=>{
     trace={mark:'wt-training-'+Date.now(),events:[]};
-    await send('Tracing.start',{categories:'-*,blink.user_timing,devtools.timeline,disabled-by-default-devtools.timeline.frame,cc',transferMode:'ReportEvents'});
+    await send('Tracing.start',{categories:'-*,blink.user_timing,devtools.timeline,disabled-by-default-devtools.timeline.frame,cc,toplevel,disabled-by-default-devtools.timeline,v8',transferMode:'ReportEvents'});
     trace.clock=await ev('performance.timeOrigin+performance.mark('+JSON.stringify(trace.mark)+').startTime');
   };
   const finishTrace=async()=>{
@@ -165,8 +165,8 @@ async function connect(s){
     assert.ok(trace.pid && trace.tid && trace.ts,'No target renderer marker');
     const {pid,tid,ts,clock,events}=trace;
     trace=null;
-    return {clock,events:events.filter(row=>row[0]===pid).map(([,thread,time,duration,name])=>
-      [thread===tid?'main':thread,(time-ts)/1000,duration/1000,name])};
+    return {clock,events:events.filter(row=>row[0]===pid).map(([,thread,time,duration,name,cpu])=>
+      [thread===tid?'main':thread,(time-ts)/1000,duration/1000,name,cpu==null?null:cpu/1000])};
   };
   return {ev,send,closeTestPage,warnings,workerHeaps,workerTiming,startTrace,finishTrace,close:()=>ws.close()};
 }

@@ -234,6 +234,95 @@ test('Eruption uses the projected canvas budget and preserves the last mirrored 
   assert.deepEqual(result,[[336,150,255],[336,150,0],[336,150,255],[0,0],[336,144,255],[256,176,255]]);
 });
 
+test('Eruption reveals a prepared wave once and invalidates pixels on a flipped spread', async t => {
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({content:await readFile(new URL('../browser/ms-skill-visual.browser.js',import.meta.url),'utf8')});
+  const result = await page.evaluate(async () => {
+    const effect = document.createElement('ms-effect'), bitmap = document.createElement('canvas');
+    bitmap.width = 20;
+    bitmap.height = 101;
+    bitmap.getContext('2d').fillRect(0,0,1,1);
+    for (const [k,v] of Object.entries({'world-x':5,'world-y':10,'stack-rank':1,visible:false,
+      facing:'left','frame-index':0,'elapsed-ms':0,instances:'[[0,0],[25,0]]'})) effect.setAttribute(k,v);
+    effect.receiveRenderData({clip:{frames:[{width:20,height:101,origin:[0,0],durationMs:1,
+      resource:{namespace:'resource.Skill',key:'skill/3211004/special/0/0',contentVersion:'sha256:'+'1'.repeat(64)}}],
+      sourceFacing:'left',playback:{mode:'loop'}},presentation:{effectKey:'first',sceneEpoch:1,notifyReady:false}});
+    effect._resources = {acquire:()=>({bitmap}),unpin(){},close(){}};
+    effect._owner = {resourceKey:r=>r.key,cache:{get:()=>({bitmap})}};
+    document.body.append(effect);
+    await Promise.resolve();
+    const canvas = effect._canvas;
+    const sample = () => [effect._draws,canvas.style.display,canvas.getContext('2d').getImageData(0,0,1,1).data[3]];
+    const hidden = sample();
+    effect.setAttribute('world-y','-10');
+    effect.setAttribute('visible','true');
+    await Promise.resolve();
+    const shown = sample();
+    effect.setAttribute('visible','false');
+    effect.setAttribute('instances','[[0,0],[24,0]]');
+    await Promise.resolve();
+    const second = sample();
+    effect.setAttribute('facing','right');
+    effect.setAttribute('visible','true');
+    await Promise.resolve();
+    const flipped = [...sample(),canvas.getContext('2d').getImageData(19,0,1,1).data[3]];
+    effect.setAttribute('visible','false');
+    effect.setAttribute('facing','left');
+    await Promise.resolve();
+    effect.removeAttribute('visible');
+    await Promise.resolve();
+    return [hidden,shown,second,flipped,effect.getAttribute('data-render-state'),effect.getAttribute('data-render-error')];
+  });
+  assert.deepEqual(result,[[1,'none',255],[1,'block',255],[2,'none',255],[3,'block',0,255],'stale','ms-effect visible is invalid']);
+});
+
+test('prebound Eruption flashes keep the same image when the second and third frames share an atlas', async t => {
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({content:await readFile(new URL('../browser/ms-skill-visual.browser.js',import.meta.url),'utf8')});
+  const actual = await page.evaluate(async () => {
+    const effect = document.createElement('ms-effect');
+    const source = async (width,height) => {
+      const sheet = document.createElement('canvas');
+      sheet.width = width;
+      sheet.height = height;
+      sheet.getContext('2d').fillRect(0,184,1,1);
+      const image = new Image();
+      image.src = sheet.toDataURL();
+      await image.decode();
+      return image;
+    };
+    const head = await source(67,70), atlas = await source(115,323);
+    const flash = (n,width,height,origin,sourceY=0) =>
+      ({resource:{key:'skill/3211004/hit/0/sheet'+n},width,height,origin,sourceX:0,sourceY});
+    const first = flash(1,67,70,[28,55]), second = flash(0,91,139,[44,120],184), third = flash(0,115,184,[68,165]);
+    const draw = (frame,img) => effect._draw({frame,facing:'right',sourceFacing:'left',surface:frame},img);
+    draw(first,head);
+    const canvas = effect._canvas, image = canvas._spriteImage;
+    const snapshot = () => [canvas._spriteImage===image,image.style.objectPosition,image.style.width,
+      image.style.height,image.style.left,image.style.top,image.style.transform];
+    draw(second,atlas);
+    const b = snapshot();
+    draw(third,atlas);
+    const c = snapshot();
+    draw(first,head);
+    const reset = snapshot();
+    const bitmap = await createImageBitmap(atlas);
+    try { draw(second,bitmap); } finally { bitmap.close(); }
+    const pixels = canvas.getContext('2d').getImageData(89,0,2,1).data;
+    return [b,c,reset,[image.parentNode===null,pixels[3],pixels[7]]];
+  });
+  assert.deepEqual(actual,[
+    [true,'0px -184px','91px','139px','-47px','-120px','scaleX(-1)'],
+    [true,'0px 0px','115px','184px','-47px','-165px','scaleX(-1)'],
+    [true,'','','','-39px','-55px','scaleX(-1)'],
+    [true,0,255],
+  ]);
+});
+
 test('a drop crop resets on a whole image and falls back to the same pixels on ImageBitmap', async t => {
   const browser = await launchChromium();
   t.after(() => browser.close());

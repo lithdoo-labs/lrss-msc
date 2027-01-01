@@ -7,7 +7,7 @@ import {canRepeatCommand} from '../../../../src/simulation/skills/cast-admission
 import {phoenixTiles,PHOENIX} from '../../../../src/simulation/skills/crossbow.mjs';
 import {chargeFrames,chargeSupported,chargeTiming,mobileCast} from '../../../../src/simulation/skills/held-skill.mjs';
 import {cancelCharge} from './avatar/avatar-body-action.mjs';
-import {summonTrack, projectileTrack, grenadeTracks, projectPlayerProjectiles} from './presentation/combat/attack-feedback-projection.mjs';
+import {summonTrack, projectileTrack, grenadeTracks, projectPlayerProjectiles, projectEruptionVolley} from './presentation/combat/attack-feedback-projection.mjs';
 import {createSessionInput} from '../../../shared/game-flow/session-input.mjs';
 import {createGameSession} from './game-session.mjs';
 import {worldMapCandidate} from './portal/logic/world-map-travel.mjs';
@@ -540,8 +540,7 @@ export default defineSubsystem(scope => {
         const shadow = partnerFrame(playerPresentation.partner,skillPlan?.shadowPartner,nextField.player,body.attrs);
         if (shadow) playerTracks = [...playerTracks, {...shadow, key:'player:adventure:partner:e'+sceneEpoch+':'+playerPresentation.partner.serial,
           clip:skillPlan.effects[PARTNER_LAYER].clip,orderSerial:0,componentIndex:3,relation:'before'}];
-        if (outgoing?.volleys?.shots.length) playerTracks = [...playerTracks,
-          ...outgoing.volleys.shots.map(shot=>projectileTrack(shot,outgoing.contentPlan,sceneEpoch))];
+        const volleyIndex = playerTracks.length;
         if (outgoing?.grenades || outgoing?.bursts) playerTracks = [...playerTracks,...grenadeTracks(outgoing,sceneEpoch)];
         if (outgoing?.companion) playerTracks = [...playerTracks,summonTrack(outgoing,sceneEpoch)];
         if (outgoing?.companion?.id===PHOENIX) {
@@ -557,8 +556,13 @@ export default defineSubsystem(scope => {
         const order = [...numbers.dynamics,...attack.dynamics,...ordinary.dynamics];
         // Only short-lived projectile tracks have no external render-key
         // consumers. Transform readiness stays on its dedicated element.
-        if (playerOrder && playerTracks.some(track => track.effectClass === 'projectile')) {
-          const shots = projectPlayerProjectiles(playerTracks.filter(track => track.effectClass === 'projectile'), playerOrder, sceneEpoch);
+        const otherShots = playerOrder && playerTracks.some(t => t.effectClass === 'projectile');
+        const volley = playerOrder && !otherShots && outgoing?.volleys &&
+          projectEruptionVolley(outgoing.volleys,outgoing.contentPlan,playerOrder,sceneEpoch,{nodes,dynamics:order});
+        if (!volley && outgoing?.volleys?.shots.length) playerTracks = [...playerTracks.slice(0,volleyIndex),
+          ...outgoing.volleys.shots.map(shot=>projectileTrack(shot,outgoing.contentPlan,sceneEpoch)), ...playerTracks.slice(volleyIndex)];
+        if (playerOrder && (otherShots || outgoing?.volleys?.shots.length)) {
+          const shots = volley || projectPlayerProjectiles(playerTracks.filter(track => track.effectClass === 'projectile'), playerOrder, sceneEpoch);
           if (import.meta.wtFrameTiming) frameTiming.projectiles(shots.nodes.length);
           nodes.push(...shots.nodes);
           order.push(...shots.dynamics);

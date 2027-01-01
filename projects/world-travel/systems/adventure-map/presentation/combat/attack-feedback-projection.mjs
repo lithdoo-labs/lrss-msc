@@ -1,5 +1,5 @@
 import {summonFrame,summonOrderKey} from '../../../../../../src/presentation/projection/player-summon.mjs';
-import {ERUPTION,isCrossbowAttack,PHOENIX,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
+import {crossbowSpray,ERUPTION,isCrossbowAttack,PHOENIX,PIERCE} from '../../../../../../src/simulation/skills/crossbow.mjs';
 import {areaEffects} from '../../../../../../src/presentation/projection/area-effects.mjs';
 import {projectileFrame} from '../../../../../../src/simulation/skills/projectile.mjs';
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
@@ -52,9 +52,57 @@ export function withAttackResources(manifest, inputContent, skillResources=[], r
   return freezeDeep(structuredClone({ ...manifest, data: { resources } }));
 }
 
+// Eruption has one flash per lock. Bind its immutable clip gradually during
+// flight, without predicting the damage event, the live anchor or its rank.
+// A miss or a cancelled cast simply leaves an invisible, reusable host.
+export function bindEruptionHits(output, state, runtime, cache) {
+  const {sceneEpoch,volleys,contentPlan} = state;
+  for (const row of volleys.pending) {
+    if (row.id !== ERUPTION || row.locks.length < 2 || row.ageMs < 0) continue;
+    const track = contentPlan.skills[ERUPTION].effects.hit;
+    const due = row.locks[0].dueMs;
+    if (!track || !due || row.ageMs >= due+track.durationMs || row.locks.some(l=>l.dueMs!==due)) continue;
+    const {clip} = track;
+    const waiting = row.ageMs < due;
+    for (const [i,lock] of row.locks.entries()) {
+      if (waiting && row.ageMs * (row.locks.length+1) < (i+1)*due) break;
+      const key = `eruption:e${sceneEpoch}:c${row.serial}:${lock.key}`;
+      const previous = cache.get(key);
+      if (!waiting) {
+        // Only an actual, projected hit may reveal a slot. Preserve its
+        // event sequence in the depth plan and all business-owned attrs.
+        if (!previous || previous.node.data.clip !== clip) continue;
+        const hit = state.hits.find(h=>h.castSerial===row.serial && h.skillId===row.id && h.targetInstanceId===lock.key);
+        const index = hit ? output.nodes.findIndex(n=>n.key===hit.key && n.data.clip===clip) : -1;
+        if (index < 0) continue;
+        output.nodes[index] = Object.freeze({...output.nodes[index],key,data:previous.node.data});
+        output.dynamics[index] = {...output.dynamics[index],key};
+        continue;
+      }
+      let binding = previous;
+      if (!binding || binding.node.data.clip !== clip) {
+        const mob = runtime.mobs.find(m=>m.instanceId===lock.key);
+        if (!mob || mob.combat.life !== 'alive') continue;
+        const placement = mobPlacement(runtime.plan,mob);
+        const anchor = mob.motion.kind === 'ground'
+          ? mapLookups(runtime.plan).supports.get(mobPosition(runtime.plan,mob).supportId) : placement.depthAnchor;
+        const node = effectRenderNode({key,worldX:mobDecimalAttr(lock.x),worldY:mobDecimalAttr(lock.y),
+          rank:1,visible:false,clip,alpha:track.alpha,facing:row.facing,timing:presentationTimingAttrs(clip,0),
+          presentation:Object.freeze({sceneEpoch,effectKey:key,notifyReady:false})});
+        const orderKey = attachedEffectOrderKey(mobWorldOrderKey(placement,anchor),
+          {relation:'after',effectClass:'hit',castSerial:row.serial});
+        binding = {node,dynamic:{key,orderKey}};
+        cache.set(key,binding);
+      }
+      output.nodes.push(binding.node);
+      output.dynamics.push(binding.dynamic);
+    }
+  }
+}
+
 export function createAttackFeedbackProjection(inputContent) {
   const content = validatePlayerAttackContentPlan(inputContent), numberProjection = createDamageNumberProjection(content.glyphs,{stackTargets:Boolean(content.basePolicy), limit:content.numberLimit});
-  let effectData = new Map();
+  let effectData = new Map(), hitBindings = new Map();
   function prepare(state, runtime) {
     requireMob(state.contentPlan.compatibilityStamp === content.compatibilityStamp && state.mapId === runtime.plan.mapId
       && state.mapGeneration === runtime.instanceGeneration, "foreign feedback projection");
@@ -102,7 +150,13 @@ export function createAttackFeedbackProjection(inputContent) {
         projected.dynamics.push({key,orderKey:projectedEffectOrderKey(owner,track)});
       }
     }
-    return {output:projected,commit(){numbers.commit();effectData=next;}};
+    const bindings = new Map(hitBindings);
+    if (state.volleys) bindEruptionHits(projected,state,runtime,bindings);
+    if (bindings.size) {
+      const live = new Set(projected.nodes.map(n=>n.key));
+      for (const key of bindings.keys()) if (!live.has(key)) bindings.delete(key);
+    }
+    return {output:projected,commit(){numbers.commit();effectData=next;hitBindings=bindings;}};
   }
   return {
     prepare,
@@ -111,7 +165,7 @@ export function createAttackFeedbackProjection(inputContent) {
       ticket.commit();
       return ticket.output;
     },
-    clear() { effectData.clear(); numberProjection.clear(); },
+    clear() { effectData.clear(); hitBindings.clear(); numberProjection.clear(); },
   };
 }
 
@@ -232,6 +286,94 @@ export function projectPlayerProjectiles(tracks, owner, sceneEpoch) {
       dynamics.push({key:shot.key,orderKey:rank});
       i = stop;
     }
+  }
+  return {nodes,dynamics};
+}
+
+// stepThrows retains the frozen locks across ticks. Each wave has different
+// jitter and keys, but once sorted its arrows rise together. Keep only value
+// plans here, independent of the scene's publication and slot lifecycle.
+const eruptionLayouts = new WeakMap();
+function eruptionLayout(row, content, owner, epoch, wave) {
+  const {locks,serial,facing,spray} = row;
+  const {clip} = content.skills[ERUPTION].effects.ball;
+  let cast = eruptionLayouts.get(locks);
+  if (!cast || cast.serial !== serial || cast.facing !== facing || cast.spray !== spray ||
+      cast.clip !== clip || cast.epoch !== epoch) {
+    cast = {serial,facing,spray,clip,epoch,waves:new Map()};
+    eruptionLayouts.set(locks,cast);
+  }
+  let layout = cast.waves.get(wave);
+  if (!layout) {
+    const sample = [];
+    crossbowSpray(sample,row,locks[0].dueMs + spray.offset + wave*spray.interval);
+    const arrows = sample.filter(s => s.elapsedMs === 0);
+    const tracks = arrows.map(s => projectileTrack(s,content,epoch));
+    const {nodes,dynamics} = projectPlayerProjectiles(tracks,owner,epoch);
+    layout = {arrows,nodes,dynamics,owner,leaders:nodes.map(n => tracks.find(t => t.key === n.key))};
+    cast.waves.set(wave,layout);
+  }
+  return layout;
+}
+
+// Prime only the opening two overlapping batches, while they have a known
+// layout and the player is still winding up. Their clocks stay at zero.
+// Only live shots can make them visible. Don't reserve a fleet of singletons
+// for widely separated locks that won't fit the normal surface budget.
+function primeEruptionWaves(row,content,owner,epoch,first,hosts) {
+  const {offset,duration,interval} = row.spray;
+  for (let wave=0; wave<2 && offset+wave*interval<=duration; wave++) {
+    if (row.ageMs < wave*first/2 || row.ageMs >= first+wave*interval) continue;
+    const layout = eruptionLayout(row,content,owner,epoch,wave);
+    if (layout.nodes.length > 2 || layout.nodes.some(n=>!n.attrs.instances)) continue;
+    layout.hidden ??= layout.nodes.map(n=>Object.freeze({...n,attrs:Object.freeze({...n.attrs,visible:'false'})}));
+    hosts.nodes.push(...layout.hidden);
+    hosts.dynamics.push(...layout.dynamics);
+  }
+}
+
+export function projectEruptionVolley({pending,shots}, content, owner, epoch, hosts) {
+  let active;
+  for (const row of pending) {
+    if (row.id !== ERUPTION || !row.spray || row.locks.length < 2 || !Object.isFrozen(row.locks)) continue;
+    const {clip,durationMs} = content.skills[ERUPTION].effects.ball;
+    if (clip.frames.length !== 1 || durationMs !== 1) continue;
+    const {offset,duration,interval} = row.spray;
+    const first = row.locks[0].dueMs + offset;
+    if (hosts && row.ageMs >= 0 && row.ageMs < first+interval && row.locks.every(l=>l.dueMs===row.locks[0].dueMs))
+      primeEruptionWaves(row,content,owner,epoch,first,hosts);
+    if (row.ageMs >= 0 && row.ageMs < first) {
+      // Spread the work across the wind-up, including overlapping casts.
+      const waves = 1 + Math.floor((duration-offset)/interval);
+      eruptionLayout(row,content,owner,epoch,Math.floor(row.ageMs*waves/first));
+    } else if (shots.length && row.serial === shots[0].serial) active = row;
+  }
+  if (!active || !shots.length) return null;
+  const {count} = active.spray;
+  const groups = new Map();
+  for (const shot of shots) {
+    if (shot.id !== ERUPTION || shot.serial !== active.serial || shot.phase !== 'ball' ||
+        shot.facing !== active.facing || !Number.isSafeInteger(shot.elapsedMs)) return null;
+    const wave = Math.floor(shot.emission/count);
+    if (!groups.has(wave)) groups.set(wave,[]);
+    groups.get(wave).push(shot);
+  }
+  const nodes = [], dynamics = [];
+  for (const wave of [...groups.keys()].sort((a,b) => a-b)) {
+    const group = groups.get(wave);
+    const plan = eruptionLayout(active,content,owner,epoch,wave);
+    if (group.length !== plan.arrows.length) return null;
+    const dy = group[0].worldY - plan.arrows[0].worldY;
+    for (let i = 0; i < group.length; i++) {
+      const a = group[i], b = plan.arrows[i];
+      if (a.index !== b.index || a.emission !== b.emission || a.elapsedMs !== group[0].elapsedMs ||
+          a.worldX !== b.worldX || a.worldY !== b.worldY+dy) return null;
+    }
+    for (const node of plan.nodes) nodes.push(dy === 0 ? node : Object.freeze({...node,
+      attrs:Object.freeze({...node.attrs,'world-y':String(Number(node.attrs['world-y'])+dy)})}));
+    // A down-jump can change player depth between lock and impact.
+    if (compareWorldOrder(owner,plan.owner) === 0) dynamics.push(...plan.dynamics);
+    else for (const t of plan.leaders) dynamics.push({key:t.key,orderKey:projectedEffectOrderKey(owner,t)});
   }
   return {nodes,dynamics};
 }

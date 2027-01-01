@@ -155,14 +155,15 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
     targets.set(mob.instanceId, count + 1);
     if (periodic) requireMob(skill.zone || skill.poison || skill.summon, 'invalid ongoing source');
     requireMob((periodic && skill.zone) || targets.size <= skill.maxTargets, 'feedback target limit exceeded');
-    layoutDamageNumber(outcome, state.contentPlan.glyphs); // Validate frozen layout/identity before any record is installed.
-    validateContactPoint(outcome.numberAnchor);
+    const snapshot = freezeDeep(structuredClone(outcome));
+    layoutDamageNumber(snapshot, state.contentPlan.glyphs);
+    validateContactPoint(snapshot.numberAnchor);
     const savage = outcome.skillId === SAVAGE_BLOW.id;
     const ageMs = outcome.delay!==undefined ? -outcome.delay : skill.finisher && count ? -assassinateLineDelay(count)
       : outcome.throwPoint ? -lineIntervalMs(outcome.skillId) * count : (savage || bomb) && count ? -SAVAGE_BLOW.lineStepMs * count
       : -bishopImpactDelay(outcome.skillId,targets.size-1) || 0;
     const follow = (outcome.delay>0 || outcome.perLineSound && count) && mob.combat.life === 'alive' && mobPosition(runtime.plan,mob);
-    numbers.push({ outcome: freezeDeep(structuredClone(outcome)), ageMs,
+    numbers.push({ outcome: snapshot, ageMs,
       ...(follow && {follow:{worldX:follow.worldX,worldY:follow.worldY}}) });
     const request = requests.get(outcome.eventId);
     if (outcome.kind === "miss") { requireMob(!request, "MISS cannot create effects"); continue; }
