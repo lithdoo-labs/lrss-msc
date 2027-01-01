@@ -14,6 +14,22 @@ export function focusScenario(name){
   return {id,region:regions.get(id),phase,code:codes[phase]};
 }
 
+// AOSP FrameTracker::dumpStats writes desired, actual, ready (nanoseconds).
+// Pending fences use INT64_MAX. Keep missing times distinct from instant work.
+export function surfaceSample(lines,focused){
+  const start=+lines.shift(),end=+lines.pop(),period=+lines.shift();
+  const times=[],ready=[];
+  const valid=t=>t>0 && t<9e11;
+  for(const line of lines){
+    const [,actual,available]=line.trim().split(/\s+/);
+    const presented=Number(actual)/1e6,signal=Number(available)/1e6;
+    if(!valid(presented))continue;
+    times.push(presented);
+    if(focused)ready.push(valid(signal) && signal<=presented ? signal : null);
+  }
+  return {start,end,period,times,...(focused && {ready})};
+}
+
 // The latency ring uses device uptime. Convert only for selection and correlation,
 // keeping the native timestamps for rounding at the strict 40/100 ms cutoffs.
 export function surfaceTimeline(samples,page){
@@ -80,6 +96,10 @@ function analyzeWindow(w,id,focus){
   if(focus)assert.ok(Array.isArray(probe?.hits) && probe.positions?.length===page.frames.length &&
     probe.positions.every((s,i)=>s[0]===page.frames[i]),'Missing per-frame probe');
   const positions=probe?.positions??page.snapshots;
+  const ready=new Map();
+  for(const sample of samples)sample.ready?.forEach((t,i)=>{
+    if(Number.isFinite(t) && t>0 && t<=sample.times[i])ready.set(sample.times[i],t);
+  });
   const events=[];
   function stream(name,times,shift){
     assert.ok(times.at(-1)-times[0]>=.9*elapsedMs &&
@@ -98,8 +118,13 @@ function analyzeWindow(w,id,focus){
       if(ms>100)row.over100++;
       row.max=Math.max(row.max,ms);
       if(ms<=(name==='raf'?40:100))continue;
+      const signal=name==='surface'?ready.get(times[i]):undefined;
       events.push({stream:name,phase,startMs:Math.round(start-page.start),ms,
+        ...(name==='surface' && {readyToPresentMs:signal==null?null:+(times[i]-signal).toFixed(2)}),
         moved:changed(positions,start,end,1),cameraMoved:probe?changed(positions,start,end,3):null,
+        // The first sample establishes the pose, not a change. These counts
+        // describe the page and do not imply a pixel reached the display.
+        poseChanges:probe?.poses?.length?probe.poses.filter(([t],i)=>i>0 && start<t && t<=end).length:null,
         hits:probe?probe.hits.filter(([t])=>start<t && t<=end).length:null,
         longTasks:page.tasks.filter(([t,d])=>t<end && t+d>start).length});
     }
@@ -107,6 +132,7 @@ function analyzeWindow(w,id,focus){
   }
   const raf=stream('raf',page.frames,0),surface=stream('surface',presented,offset);
   return {elapsedMs,raf,surface,events,hits:probe?.hits.length??null,
+    poseChanges:probe?.poses?.length ? probe.poses.length-1 : null,
     motion:probe?{player:motion(positions,1),camera:motion(positions,3)}:null};
 }
 

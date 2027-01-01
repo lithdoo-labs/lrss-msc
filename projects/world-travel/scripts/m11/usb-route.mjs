@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {directionTable} from '../../systems/game-settings/map-router/world-map-navigation.mjs';
 import {stats} from './metrics.mjs';
-import {focusMs,focusScenario,surfaceTimeline} from './victoria-frames.mjs';
+import {focusMs,focusScenario,surfaceSample,surfaceTimeline} from './victoria-frames.mjs';
 import {createVictoriaProbe} from './victoria-probe.mjs';
 import {walkPortals} from './walk-portals.mjs';
 
@@ -129,9 +129,8 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     const channel=names[0],samples=[];
     const capture=async()=>{
       const lines=(await captureLayer("date +%s%3N; dumpsys SurfaceFlinger --latency '"+channel+"'; date +%s%3N")).split(/\r?\n/);
-      const start=+lines.shift(),end=+lines.pop(),period=+lines.shift();
-      const times=lines.map(l=>Number(l.split(/\s+/)[1])/1e6).filter(t=>t>0&&t<9e11);
-      if(times.length)samples.push({start,end,period,times});
+      const sample=surfaceSample(lines,focused);
+      if(sample.times.length)samples.push(sample);
     };
     await capture();
     await ev('('+record+')('+(focused?createVictoriaProbe:'')+')');

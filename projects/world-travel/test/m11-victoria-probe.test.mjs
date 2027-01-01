@@ -28,15 +28,19 @@ test('Victoria probe samples world and camera independently across avatar change
   const {scene,start}=fixture();
   const probe=start();
   probe.sample(10);
-  scene.player={isConnected:true,parentElement:element({'world-x':'-2.5','world-y':'0'})};
+  scene.player={...element({'data-action':'stand','data-frame':'0'}),parentElement:element({'world-x':'-2.5','world-y':'0'})};
   probe.sample(26);
   scene.player.isConnected=false;
-  scene.player={isConnected:true,parentElement:element({'world-x':'0'})};
+  scene.player={...element({'data-action':'shoot','data-frame':'1'}),parentElement:element({'world-x':'0'})};
   scene.attrs['camera-y']='1';
   probe.sample(43);
   assert.deepEqual(probe.result().positions,[
     [10,null,null,0,-5.5],[26,-2.5,0,0,-5.5],[43,0,null,0,1],
   ]);
+  probe.sample(60);
+  scene.player.attrs['data-expression-frame']='2';
+  probe.sample(77);
+  assert.deepEqual(probe.result().poses,[[26,'stand','0',null],[43,'shoot','1',null],[77,'shoot','1','2']]);
 });
 
 test('Victoria probe records first ready outgoing line per scene and event, excluding old rows',()=>{

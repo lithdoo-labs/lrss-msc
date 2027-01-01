@@ -115,7 +115,12 @@ export function stepMapAttackTick(runtime, state, input, prepareFeedback = null,
     || input.sceneEpoch !== owner.sceneEpoch || input.mapGeneration !== runtime.instanceGeneration
     || input.atMs <= state.atMs || runtime.simulationTimeMs !== owner.simulationTimeMs + 20) return stale();
   const map = readMap(runtime), rebased = synchronizePlayerAttackMap(state, map);
-  let result = stepPlayerAttackTick(rebased, map, { ...input, targets: mapAttackTargetViews(runtime) }, darkness);
+  // A cast can spend many ticks winding up or moving a locked volley. Build
+  // geometry only for a reader, at most once before this tick commits.
+  let targets;
+  let result = stepPlayerAttackTick(rebased, map, {
+    ...input, get targets() { return targets ??= mapAttackTargetViews(runtime); },
+  }, darkness);
   if (result.kind === "stale") return stale();
   const resolved=prepareExecutionResult(result,
     outcome=>prepareResult(runtime,outcome,prepareFeedback),

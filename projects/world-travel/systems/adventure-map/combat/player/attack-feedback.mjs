@@ -55,6 +55,11 @@ function hitLifetime(skill) {
   return lifetime;
 }
 
+function lookupTarget(runtime) {
+  let mobs;
+  return id => (mobs ??= new Map(runtime.mobs.map(m => [m.instanceId, m]))).get(id);
+}
+
 /** Advance OLD records after mob motion, before committing this tick's outcomes. */
 export function advanceAttackFeedback(state, runtime, atMs) {
   check(state); assertMap(state, runtime); clock(atMs);
@@ -62,8 +67,7 @@ export function advanceAttackFeedback(state, runtime, atMs) {
   if (!state.numbers.length && !state.hits.length && !state.markers.length && !state.bursts) {
     return own({ ...state, atMs });
   }
-  let mobs;
-  const target = id => (mobs ??= new Map(runtime.mobs.map(m => [m.instanceId, m]))).get(id);
+  const target = lookupTarget(runtime);
   const update = (records, type) => {
     if (!records.length) return records;
     const next = [];
@@ -124,13 +128,13 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
     && state.projectile === attack?.projectile && state.volleys === attack?.volleys
     && state.companion === attack?.companion && state.areas === attack?.areas && state.grenades === attack?.grenades) return state;
   const reacted = new Set();
-  const mobs = new Map(runtime.mobs.map(m => [m.instanceId, m])), requests = new Map(reactions.filter(r => !r.terminal).map(r => [r.eventId, r]));
+  const target = lookupTarget(runtime), requests = new Map(reactions.filter(r => !r.terminal).map(r => [r.eventId, r]));
   requireMob(requests.size === reactions.filter(r => !r.terminal).length, "duplicate reaction");
   let sequence = state.lastEventSequence, hits = [...state.hits], markers = [...state.markers];
   const numbers = [...state.numbers], targets = new Map();
   for (const attempt of catches ?? []) {
     const {targetInstanceId,castSerial,success}=attempt;
-    const mob=mobs.get(targetInstanceId);
+    const mob=target(targetInstanceId);
     const anchor=attackAnchor(runtime,mob,'mob',null);
     if (anchor) hits.push({key:`attack:e${state.sceneEpoch}:c${castSerial}:${targetInstanceId}:catch`,
       skillId:PALADIN.magnet,castSerial,targetInstanceId,ageMs:0,facing:'left',anchor,
@@ -143,7 +147,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
     requireMob(parts.length === 2 && parts[0] === String(state.sceneEpoch) && /^[1-9][0-9]*$/.test(parts[1]), "invalid feedback event");
     number(Number(parts[1]), sequence + 1, Number.MAX_SAFE_INTEGER, true); sequence = Number(parts[1]);
     number(outcome.castSerial, 1, Number.MAX_SAFE_INTEGER, true);
-    const mob = mobs.get(outcome.targetInstanceId), skill = state.contentPlan.skills[outcome.skillId];
+    const mob = target(outcome.targetInstanceId), skill = state.contentPlan.skills[outcome.skillId];
     const count = targets.get(outcome.targetInstanceId) ?? 0;
     const first = outcomes[0];
     requireMob(mob && skill && first.skillId === outcome.skillId && first.castSerial === outcome.castSerial &&
@@ -203,7 +207,7 @@ export function commitAttackFeedback(state, runtime, { outcomes, reactions, catc
   if (settlements.length && !periodic && !burst && !outcomes[0]?.throwPoint) number(settledSerial, inFlight ? 1 : state.lastSettledCastSerial + 1, Number.MAX_SAFE_INTEGER, true);
   for (const settled of settlements) {
     requireMob(settled.castSerial === settledSerial, "mixed cast settlements");
-    const mob = mobs.get(settled.targetInstanceId);
+    const mob = target(settled.targetInstanceId);
     requireMob(mob && !settledTargets.has(mob.instanceId), "foreign/duplicate settlement"); settledTargets.add(mob.instanceId);
     number(settled.countBefore, 0, 2, true);
     requireMob(settled.countAfter === settled.countBefore + 1 && mob.combat.skillHitCount === settled.countAfter

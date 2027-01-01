@@ -1,6 +1,6 @@
 // Sent to the page as function source. Read attributes only, never layout or pixels.
 export function createVictoriaProbe(){
-  const positions=[],hits=[],seen=new Set();
+  const positions=[],poses=[],hits=[],seen=new Set();
   const numbers=document.getElementsByTagName('ms-damage-number');
   let scene,player;
   function coordinate(node,name){
@@ -39,7 +39,14 @@ export function createVictoriaProbe(){
     const host=player?.parentElement;
     positions.push([time,coordinate(host,'world-x'),coordinate(host,'world-y'),
       coordinate(scene,'camera-x'),coordinate(scene,'camera-y')]);
+    // Published by ms-avatar after drawing. Count changes, not paint requests.
+    const action=player?.getAttribute('data-action'),frame=player?.getAttribute('data-frame');
+    const expression=player?.getAttribute('data-expression-frame')??null;
+    const last=poses.at(-1);
+    if(action && frame!=null && (!last || action!==last[1] || frame!==last[2] || expression!==last[3])){
+      poses.push([time,action,frame,expression]);
+    }
     observeNumbers(time);
   }
-  return {sample,result:()=>({positions,hits})};
+  return {sample,result:()=>({positions,poses,hits})};
 }

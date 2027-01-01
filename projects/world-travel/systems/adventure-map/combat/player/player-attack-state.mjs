@@ -296,7 +296,12 @@ function advanceShots(tick,input,darkness) {
   const {volleys,grenades,...base} = state;
   let impacts = [];
   if (volleys) {
-    const live = [...targetViews(context,map,input.targets).values()].filter(v=>v.eligible).map(projectileReceiver);
+    // Fixed trajectories use the release locks. The impact below still checks
+    // current targets through settleIndependent, including deaths in flight.
+    const needsLive = volleys.channel || volleys.pending.some(row=>row.follow && row.locks.length);
+    const live = needsLive
+      ? [...targetViews(context,map,input.targets).values()].filter(v=>v.eligible).map(projectileReceiver)
+      : [];
     const step = stepThrows(volleys,PLAYER_ATTACK_TICK_MS,live,{player:input.player,held:input.bowSerial});
     if (step.next) base.volleys = freezeDeep(step.next);
     impacts = step.impacts;

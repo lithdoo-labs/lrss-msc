@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stats} from '../scripts/m11/metrics.mjs';
-import {analyzeVictoria,focusScenario,surfaceTimeline} from '../scripts/m11/victoria-frames.mjs';
+import {analyzeVictoria,focusScenario,surfaceSample,surfaceTimeline} from '../scripts/m11/victoria-frames.mjs';
 
 const epoch=1_800_000_000_000;
 const id='104040002';
@@ -50,6 +50,14 @@ test('Victoria focus is opt-in and limits each visit to one map and input',()=>{
   }
 });
 
+test('Surface samples align ready fences only with valid presentations in focused runs',()=>{
+  const lines=['10','16666667','0 0 0','1 9223372036854775807 0','  3\t50000000\t41234567',
+    '2 60000000 9223372036854775807','4 70000000 71000000','5 80000000 0','20'];
+  const base={start:10,end:20,period:16666667,times:[50,60,70,80]};
+  assert.deepEqual(surfaceSample([...lines],false),base);
+  assert.deepEqual(surfaceSample([...lines],true),{...base,ready:[41.234567,null,null,null]});
+});
+
 test('Surface ring keeps unique native times and rounds before comparing strict thresholds',()=>{
   const page={start:epoch,end:epoch+200};
   const sample=times=>({start:epoch+times.at(-1),end:epoch+times.at(-1),times});
@@ -82,6 +90,8 @@ test('Interrupted trials preserve complete windows, separate transitions and nev
   assert.equal(map.windows.length,1);
   const {events,hits}=map.windows[0];
   assert.equal(hits,null);
+  assert.equal(events[0].poseChanges,null);
+  assert.equal(events.find(e=>e.stream==='surface').readyToPresentMs,null);
   assert.equal(events.find(e=>e.stream==='raf').phase,'after-Q');
   assert.deepEqual(events.filter(e=>e.stream==='surface').map(e=>e.phase),
     ['idle','right','transition','Q','after-Q','E','after-X']);
@@ -93,14 +103,19 @@ test('Interrupted trials preserve complete windows, separate transitions and nev
 test('Focused sparse presentations correlate per-frame motion, tasks and newly painted lines',()=>{
   const trial=fixture('Q'),w=trial.windows[0],{positions,hits}=w.page.probe;
   setSurface(w,[0,20,200,5000]);
+  w.samples[0].ready=[null,15,181.333,null];
   positions[5][1]=12;
   positions[8][3]=null;
   hits.push([epoch+20,0,'a'],[epoch+200,0,'b']);
+  w.page.probe.poses=[[epoch+40,'shoot','0',null],[epoch+200,'shoot','1',null]];
   w.page.tasks.push([epoch+10,70],[epoch+200,50]);
-  const {windows:[{events,motion}],surface}=analyzeVictoria(trial).maps[id];
+  const {windows:[{events,motion,poseChanges}],surface}=analyzeVictoria(trial).maps[id];
   assert.equal(surface.over100,2);
+  assert.equal(poseChanges,1);
   assert.deepEqual(events[0],{stream:'surface',phase:'Q',startMs:20,ms:180,
-    moved:true,cameraMoved:null,hits:1,longTasks:1});
+    moved:true,cameraMoved:null,readyToPresentMs:18.67,poseChanges:1,hits:1,longTasks:1});
+  assert.equal(events[1].poseChanges,0);
+  assert.equal(events[1].readyToPresentMs,null);
   assert.equal(motion.player.changed,2);
   assert.equal(motion.camera.unknown,2);
 });

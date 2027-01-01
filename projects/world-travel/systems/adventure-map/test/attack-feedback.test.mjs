@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { built, content, feedbackWorld, start, tick, until } from "../../../test/m84-feedback-fixture.mjs";
 import { clearAttackFeedback, commitAttackFeedback, advanceAttackFeedback } from "../combat/player/attack-feedback.mjs";
+import { stepMapAttackTick } from "../combat/map-attack-runtime.mjs";
+import { stepMobSimulation } from "../combat/mob/mob-simulation.mjs";
 import { createAttackFeedbackProjection, withAttackResources } from "../presentation/combat/attack-feedback-projection.mjs";
 import { layoutDamageNumber } from "../presentation/combat/damage-number-projection.mjs";
 import { glyphPlan, numberOutcome } from "../../../test/m83-number-fixture.mjs";
@@ -21,6 +23,33 @@ test("empty feedback advances the clock without traversing mobs, preserving immu
   const batch = {outcomes: [], reactions: [], state: {}};
   assert.equal(commitAttackFeedback(next, empty, batch), next);
   assert.throws(() => advanceAttackFeedback(next, empty, next.atMs), /exactly/);
+});
+
+test("Attack wind-up does not sample mob geometry before a target is needed", () => {
+  const world = feedbackWorld();
+  start(world);
+  const {runtime,attack} = world;
+  stepMobSimulation(runtime);
+  const mob = runtime.mobs[0], action = mob.action;
+  let reads = 0;
+  Object.defineProperty(mob, "action", {get() { reads++; return action; }});
+  const result = stepMapAttackTick(runtime, attack, {sceneEpoch:0,mapGeneration:runtime.instanceGeneration,
+    atMs:20,player:{worldX:110,worldY:50},cancel:null,eventSequence:0,numberSlots:8});
+  assert.equal(result.kind, "stepped");
+  assert.equal(result.state.atMs, 20);
+  assert.equal(reads, 0);
+});
+
+test("Moving and retiring a volley without impact does not index the population", () => {
+  const {feedback, runtime} = feedbackWorld();
+  const empty = {...runtime, get mobs() { throw Error("unexpected population traversal"); }};
+  const volleys = {pending:[],shots:[{index:0,worldY:30}]};
+  const batch = {outcomes:[],reactions:[],state:{volleys}};
+  const next = commitAttackFeedback(feedback, empty, batch);
+  assert.equal(next.volleys, volleys);
+  const retired = commitAttackFeedback(next, empty, {...batch,state:{}});
+  assert.equal(retired.volleys, undefined);
+  assert.equal(retired.lastEventSequence, feedback.lastEventSequence);
 });
 
 test("X first positive starts one Hit; later positives reset marker only; death clears targets and keeps frozen lethal numbers", () => {
