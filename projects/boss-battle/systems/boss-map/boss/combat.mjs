@@ -342,15 +342,20 @@ export function receivers(state, plan) {
   const attachments = closed.length ? targets.concat(closed.map(m=>m.lastBody ? {...m,hitBoxes:[{
     left:m.worldX+m.lastBody.left,right:m.worldX+m.lastBody.right,
     top:m.worldY+m.lastBody.top,bottom:m.worldY+m.lastBody.bottom}]} : m)) : targets;
-  const classify = plan.event?.damagePolicy==='pianus' ? isMagicSource : null;
+  const damagePolicy = plan.event?.damagePolicy;
+  const classify = damagePolicy === 'pianus' || damagePolicy === 'skill-source' ? isMagicSource : null;
+  const immune = (target, magic) => target.immunity?.until > state.time &&
+    target.immunity.id === (magic ? 141 : 140);
+  const canApplyStatus = (target, id) => !immune(target, classify(id));
   const canDamage = (request,target) => {
     const magic = classify ? classify(request.id) : request.magic;
-    if (target.immunity?.until > state.time && target.immunity.id === (magic ? 141 : 140)) return false;
+    if (immune(target, magic)) return false;
     return !missesInDarkness(policy,n=>roll(state,n,'damage'),75);
   };
   return {receivers:targets,live,attachments,canDamage,
-    ...(classify && {classify,canAttach:(target,id)=>!(target.immunity?.until>state.time &&
-      target.immunity.id===(classify(id)?141:140))}),
+    ...(classify && {classify, canApplyStatus}),
+    // Only Pianus also excludes immune targets from Assassinate selection and movement.
+    ...(damagePolicy === 'pianus' && {canAttach:canApplyStatus}),
     evaluate: (request, target) => {
       if (!canDamage(request,target)) return 0;
       return min + roll(state, max - min + 1,'damage');

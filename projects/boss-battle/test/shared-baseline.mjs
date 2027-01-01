@@ -54,7 +54,7 @@ export function registerBaseline({payload, field, records, content, viewport, si
     }
   });
 
-  test('T01 real Lightning Spear request retains the legacy all-physical receiver policy', async () => {
+  test('Zakum immunity blocks Thunder Spear only under magic immunity and settles actual HP', async () => {
     const {value:{set}} = await content.record(null,'struct.BossBattleLoadouts','ice-lightning');
     const spell = set.definitions[set.buttons.leftBumper];
     assert.equal(spell.id,'2211003');
@@ -64,7 +64,7 @@ export function registerBaseline({payload, field, records, content, viewport, si
     try {
       host.state.boss.seed = 23456;
       const {boss} = host.publish({ticks:1,viewport},()=>{});
-      for (const [id,expected] of [[140,0],[141,3000]]) {
+      for (const [id,expected] of [[140,3000],[141,0]]) {
         const state = structuredClone(boss);
         for (const m of state.mobs) m.immunity = {id,until:2000};
         const combat = receivers(state,altar.boss);
@@ -78,6 +78,7 @@ export function registerBaseline({payload, field, records, content, viewport, si
         assert.equal(requests.length,1);
         const [request] = requests;
         assert.equal(request.id,spell.id);
+        assert.equal(request.magic,true);
         assert.equal(request.atMs,900);
         assert.deepEqual(request.targets.map(t=>t.damage),[[expected]]);
         const mob = state.mobs.find(m=>m.key===request.targets[0].key);

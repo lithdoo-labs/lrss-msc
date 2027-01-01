@@ -416,7 +416,7 @@ for (const side of sides) {
       assert.equal(requests.length,1);
       assert.ok(requests[0].magic);
       assert.deepEqual(requests[0].targets[0].damage,[shield===140?3000:0]);
-      const legacy=receivers(b,{...fixed,event:{kind:'altar'}});
+      const legacy=receivers(b,{...fixed,event:{kind:'ship-invasion'}});
       assert.equal(legacy.evaluate({id:'2211003'},legacy.receivers[0]),shield===140?0:3000);
     }
   });

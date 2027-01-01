@@ -1,7 +1,7 @@
 import {isBowAttack} from '../../../../../src/simulation/skills/bow.mjs';
 import {isCrossbowAttack, PHOENIX} from '../../../../../src/simulation/skills/crossbow.mjs';
 const isArcherSource = id => isBowAttack(id) || isCrossbowAttack(id) || id === PHOENIX;
-// Pianus classifies every attack. Other arenas retain the old policy for existing roles.
+// Zakum and Pianus classify every attack. Other encounters keep their explicit overrides.
 const physical = new Set([
   '1001004','1001005','1211002','1221009',
   '1100003','1111004','1111006',
@@ -28,5 +28,5 @@ const magical = new Set([
 export function isMagicSource(id) {
   if (magical.has(id)) return true;
   if (isArcherSource(id) || physical.has(id)) return false;
-  throw new Error('Missing Pianus damage source: '+id);
+  throw new Error('Missing Boss Battle damage source: '+id);
 }
