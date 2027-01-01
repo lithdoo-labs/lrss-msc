@@ -1,3 +1,5 @@
+import {mobFootholdOrder} from './mob-foothold-order.mjs';
+
 // GMS062 005cb531 accepts type 3/4 when now - last successful start > 2499.
 // 005cdf7c records that start only after resolving a real column.
 export const groundAreaCooldownMs = 2500;
@@ -5,19 +7,23 @@ export const groundAreaCooldownMs = 2500;
 /** Preserve holes in the WZ grid until the no-replacement draw is complete.
  * Ground candidates are sampled at the caster's foot, in world coordinates.
  * The default orientation matches the original fixed altar convention. */
-export function groundColumns(segments, x, y, {start, areaCount, lt, rb}, direction = 1) {
+export function groundColumns(segments, x, y, {start, areaCount, lt, rb}, direction = 1, support = 'nearest') {
   const width = rb[0] - lt[0];
   if (!(width > 0) || !Number.isSafeInteger(areaCount) || areaCount < 1 ||
-      ![1, -1].includes(direction)) throw new RangeError('invalid ground attack grid');
+      ![1, -1].includes(direction) || !['nearest','first'].includes(support)) throw new RangeError('invalid ground attack grid');
+  // 005ce588 reads the head of the height list. BB Pianus Q14 and
+  // pre-pursuit WT maps retain their nearest-floor contract.
+  const floors = support === 'first' ? mobFootholdOrder(segments) : segments;
   return Array.from({length: areaCount}, (_, i) => {
     const worldX = x + direction * (width * (start + i) + Math.trunc(width/2));
     let nearest = null, distance = Infinity;
-    for (const s of segments) {
+    for (const s of floors) {
       if (s.x1 >= s.x2 || s.x1 > worldX || s.x2 < worldX) continue;
       const height = s.y1 + Math.trunc((s.y2 - s.y1) * (worldX - s.x1) / (s.x2 - s.x1));
       const delta = Math.abs(height - y);
       if (delta <= 100 && delta < distance) {
         nearest = {worldX, worldY: height};
+        if (support === 'first') break;
         distance = delta;
       }
     }

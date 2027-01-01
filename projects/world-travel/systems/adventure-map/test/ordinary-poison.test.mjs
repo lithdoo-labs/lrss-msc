@@ -9,7 +9,7 @@ import {deepCatalogStamp} from '../combat/mob/deep-map-stamps.mjs';
 const affected = {frames: [{resource: {namespace: 'resource.MobSkill', key: '125/1/affected/0', contentVersion: 'version'},
   width: 26, height: 37, durationMs: 70, origin: [13, 28]}], pos: 1, repeat: 1};
 const binding = {skillId: 125, level: 1, family: 'poison', probabilityPercent: 50, durationMs: 60000, clips: {affected}};
-const hit = {kind: 'damage', sourceKind: 'ordinary', sourcePlacementId: 'p', sourceInstanceId: 'mob1',
+const hit = {kind: 'damage', amount: 1, sourceKind: 'ordinary', sourcePlacementId: 'p', sourceInstanceId: 'mob1',
   action: 'attack1', castSerial: 7};
 const prior = {playerEffects: [], applicationSequence: 0};
 const runtime = (seed = 1) => ({
@@ -87,7 +87,8 @@ test('West clears an old poison before a new ordinary hit on the same tick', () 
 test('blocked, missed, contact, stale and unrelated hits leave the skill random stream untouched', () => {
   const draft = runtime();
   const unchanged = draft.skillRandom;
-  for (const outcome of [null, {...hit, kind: 'miss'}, {...hit, sourceKind: 'contact'}, {...hit, action: 'attack2'},
+  for (const outcome of [null, {...hit, kind: 'miss'}, {...hit, amount: 0}, {...hit, amount: -1},
+    {...hit, amount: undefined}, {...hit, sourceKind: 'contact'}, {...hit, action: 'attack2'},
     {...hit, sourcePlacementId: 'other'}, {...hit, sourceInstanceId: 'other'}, {...hit, castSerial: 6}]) {
     assert.deepEqual(advanceControls(prior, [], draft, outcome).playerEffects, []);
   }

@@ -114,7 +114,9 @@ test('M10.4 areas follow the cast foot and facing, retain holes and never draw t
   ];
   const left = groundColumns(floors,0,0,range);
   const right = groundColumns(floors,0,0,range,-1);
-  assert.deepEqual(left.filter(Boolean),[{worldX:-38.5,worldY:0},{worldX:38.5,worldY:0}]);
+  assert.deepEqual(left.filter(Boolean),[{worldX:-39,worldY:0},{worldX:38,worldY:0}]);
+  assert.deepEqual(groundColumns(floors,0,0,range,1,'first').filter(Boolean),
+    [{worldX:-39,worldY:60},{worldX:38,worldY:60}]);
   assert.deepEqual(right,left.map(a => a && {...a,worldX:-a.worldX}));
   const draws=[];
   assert.deepEqual(drawGroundAreas(left,3,n => {draws.push(n); return 0;}),[]);

@@ -88,7 +88,7 @@ export function configureAltarAttacks(templates, {radiusMode, areaMode}, segment
       } else {
         assert.equal(attack.type, 3);
         const {attackCount} = attack.range;
-        attack.ground = groundColumns(segments, x, y, attack.range);
+        attack.ground = groundColumns(segments, x, y, attack.range, 1, 'first');
         assert.ok(attack.ground.filter(Boolean).length >= attackCount, 'not enough supported altar columns');
       }
     }

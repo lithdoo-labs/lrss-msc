@@ -1,4 +1,4 @@
-"""Recheck the local archives and the two development references for r8-visual."""
+"""Recheck the local archives and the two development references for r8/r9 visuals."""
 from contextlib import ExitStack
 import os
 from pathlib import Path
@@ -33,6 +33,28 @@ def references():
     function('0043093c', 'iVar5 == extraout_ECX[0xc]', 'extraout_ECX[9] + iVar1',
              ' < extraout_ECX[10]', 'uVar3 % 0x29', 'uVar3 % 300 + iVar5 + -0x96')
     lifted('0010c', '00430a46 imul eax, ecx', '00430a49 cdq', '00430a4a idiv esi')
+    # Relative move uses a deadline on the layer clock. The alpha target
+    # below has a literal deadline of 150, not the birth time plus 150.
+    lifted('00109', '00428077 push 0x5ec')
+    function('00427eb9', 'puVar4[7] = uVar3;')
+    lifted('0010c', '00430a98 call 0x42a378', '00430a9d add eax, edi',
+           '00430af3 call dword ptr [ecx + 0x94]', '00430b61 push 0x96',
+           '00430b72 mov eax, dword ptr [ebx + 0x1c]', '00430b7b jne 0x430b8f',
+           '00430b87 and eax, 0x3f', '00430b8a add eax, 0x80',
+           '00430ba9 call 0x4113e5', '00430be8 call dword ptr [ecx + 0x90]')
+    function('004113e5', '*param_1 + 0xe4')
+    function('004304ea', '0x1a4 - iVar3', 'FUN_004113e5', 'iVar5 + 0x90')
+    check(root / 'c/gr2d_dx8/FUN_50409e01.c', 'iVar5 + 0x34', 'uVar2 >> 0x18')
+    check(root / 'c/gr2d_dx8/FUN_5040ba25.c', 'this + 0x34', 'iVar2 + 0x90')
+    shape = root / 'c/shape2d'
+    check(shape / 'FUN_5140809f.c', 'iVar1 - iVar2', 'param_2 - iVar2', 'LAB_514080d6')
+    check(root / 'lifted/shape2d/chunk_14502.c', '514082d5 push dword ptr [0x51411afc]',
+          '514082f1 call 0x51407fe1', '51408409 call 0x51407fe1',
+          '5140812e idiv edi', '5140813c idiv edi')
+    check(shape / 'FUN_51408b08.c', '% iVar2', '_DAT_5140d8c0', 'dVar1 + *param_1')
+    check(base / 'openms/docs/asset-evidence.md', '5140828f', '51407fe1', '5140809f')
+    check(base / 'openms/docs/original-resource-audit.md', '51408b08',
+          'degrees = 360 * ((time - start) % period) / period')
     lifted('00173', '005ce3a9 lea ecx, [ebx + 0x98]', '005ce3b2 call 0x5d157a')
     lifted('00174', '005d158e mov dword ptr [esi + 0xc], eax')
     lifted('00171', '005c7a14 mov esi, dword ptr [esi + 0xa4]',
@@ -51,7 +73,27 @@ def references():
     function('005cb531', '0x9c3 < iVar6 - *(int *)(iVar3 + 0x144)', 'iVar3 * iVar6 + iVar6 / 2')
     function('005cdf7c', 'iVar5 + iVar5 / 2', 'extraout_ECX + 0x144) = *(undefined4 *)(unaff_EBP + -0x10)')
     function('005d0ab2', 'uVar5 = uVar5 % uVar1', 'FUN_005d112f(puVar3)')
-    function('005c8974', 'FUN_0042b613()')
+    # The packet operand survives in edi through 005c446c. The property
+    # read at 005c4408 instead contributes to a separate clock at +0x3c0.
+    function('0042459a', 'iVar1 + 4')
+    lifted('00170', '005c3efc mov dword ptr [ebp - 0x24], eax', '005c3f99 call 0x42459a',
+           '005c3f9e mov dword ptr [ebp - 0x20], eax', '005c43dc push 0x474',
+           '005c440d mov edi, dword ptr [ebp - 0x20]', '005c4426 mov dword ptr [ebx + 0x3c0], eax',
+           '005c4469 mov eax, dword ptr [ebp - 0x24]', '005c446c add eax, edi',
+           '005c4470 lea ecx, [ebx + 0x124]', '005c4476 mov dword ptr [ecx], eax')
+    function('005c8974', 'FUN_0042b613()', '0x124) - *(int *)(unaff_EBP + -0x14) < 0',
+             '0x488)', '0x48c)')
+    function('00423ef1', 'iVar5 == 0x83', '0x424476')
+    lifted('00108', '00423f55 push 0x10', '0042444b lea eax, [ebp - 0x6c]', '00424471 call 0x424b14')
+    lifted('00109', '00424b5d sar eax, 1', '00424b90 fmul qword ptr [0x8e89d0]',
+           '00424ba0 fild dword ptr [edi + 4]', '00424ba5 call 0x87ac9c',
+           '00424cd2 push 3', '00424cf9 call 0x425067', '00424d14 call 0x40e53d',
+           '00424d22 fmul qword ptr [0x8e89c8]', '00424d28 fadd qword ptr [ebp - 0x38]',
+           '00424d2b call 0x87ac9c')
+    lifted('0021e', '0087acab or ah, 0xc', '0087acb5 fistp qword ptr [ebp - 0xc]')
+    lifted('00132', '004c9e01 fadd qword ptr [0x8e89d0]', '004c9e09 fsub qword ptr [0x8ea300]',
+           '004c9e46 fadd qword ptr [0x8e89d0]', '004c9e4e fsub qword ptr [0x8ea300]')
+    check(base / 'openms/client/src/world/drop-motion.js', 'value + 0.5 : value - 0.499999999')
     lifted('00109', '00424c23 push 0xa', '00424c2f sub eax, 0x3ff9eb5c', '00424c58 push 2')
     function('0042e5bf', '0x3d2', '*piVar6 + 0xd8', '0x3cc', '*piVar6 + 0xb4')
     function('005c5f49', 'FUN_005c634c(unaff_EBP + -0x18)', '*piVar1 + 0xd8')
@@ -107,6 +149,10 @@ def main():
             require(values(node, 'effectType delay x y fall start interval count duration') ==
                     (2, 1000, 105, 130, 400, 150, 90, 25, 500), 'scatter')
             require([[prop(f, 'delay') for f in indexed(c)] for c in indexed(node)] == [[100]*size]*3, 'variants')
+            require({c.name for c in node.children() if not c.name.isdigit()} ==
+                    set('x y fall start interval count duration effectType delay lt rb'.split()), 'scatter overrides')
+            require(all({p.name for p in f.children()} <= {'delay','origin','z'}
+                        for c in indexed(node) for f in indexed(c)), 'scatter frame overrides')
         ball = child(attack(4230119), 'ball')
         frame, = indexed(ball)
         require((prop(ball, 'rotatePeriod'), frame.width, frame.height, prop(frame, 'origin')) ==
@@ -124,6 +170,11 @@ def main():
             groups = indexed(child(rule, 'tile'))
             require(len(groups) == 11 and all({c.name for c in g.children()} == {'0', '1'} for g in groups),
                     'mist tile overrides')
+        births = fixed_source(stack, 'Effect', archives)['Summon.img'].parse()
+        for key, delay, frame_delays in [('1', None, [None]*4), ('5', 660, [90]*12), ('6', 800, [100]*8)]:
+            node = child(births, key)
+            require(prop(node,'delay') == delay and [prop(f,'delay') for f in indexed(node)] == frame_delays,
+                    'birth track ' + key)
         print('079', archives)
 
 

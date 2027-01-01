@@ -28,8 +28,32 @@ def check_constants():
     require(struct.unpack('<d', slope)[0] == .6 and struct.unpack('<d', near)[0] == .8, 'scale candidates')
 
 
+def check_release():
+    refs = ROOT / '.work/references'
+    lifted = refs / 'maplestory-v62-decomp/src/lifted/msmain'
+    for chunk, anchors in {
+        133: ['004cd56d call 0x4cdcac'],
+        146: ['00518b42 mov dword ptr [esi + 0xc], eax'],
+        171: ['005c85e2 lea eax, [esi + 8]', '005c85f4 call dword ptr [0x97b5a0]'],
+        173: ['005ce378 call 0x87ac9c', '005ce38e call 0x87ac9c', '005ce39b fmul qword ptr [0x8ecb58]',
+              '005ce3a1 fidiv dword ptr [esi + 0x68]', '005ce598 call 0x5d1704'],
+        176: ['005db963 push 0x64', '005db96b push 0xabf', '005db9a5 mov dword ptr [eax + 0x68], edi'],
+        217: ['00860652 call 0x861b8b'],
+        218: ['00862206 jge 0x862214', '008625b5 jle 0x8625c0', '0086272c setge al'],
+    }.items():
+        code = (lifted / f'chunk_{chunk:05d}.c').read_text(encoding='utf-8')
+        for anchor in anchors:
+            require(anchor in code, anchor)
+    om = refs / 'openms'
+    require('0066deeb' in (om / 'docs/hitboxes.md').read_text(encoding='utf-8'), 'OpenMS pending record')
+    runtime = (om / 'client/src/combat/offline-field.js').read_text(encoding='utf-8')
+    require(runtime.count('placeBody(mob.attackBody, attack.rectangle, mob, mobFlipped(mob))') >= 2, 'OpenMS release')
+
+
 def main():
     check_constants()
+    check_release()
+    rectangles, speeds = Counter(), Counter()
     parser = Path(os.environ.get('WZ_PYTHON_CHECKOUT', ROOT / '.work/tools/wz-python')).resolve()
     for name, sha in load(ROOT / 'projects/world-travel/scripts/source-build/reviewed-pins.json')['parser']['files'].items():
         require(digest((parser / name).read_bytes()) == sha, name)
@@ -55,9 +79,13 @@ def main():
                     continue
                 data = child(child(root, node.name), 'info')
                 kind = prop(data, 'type')
+                product = 'BB' if row['BB地图'] else 'WT'
+                if kind == 0:
+                    rectangles[product] += 1
+                if kind == 2:
+                    speeds[prop(data, 'bulletSpeed')] += 1
                 if kind not in (1, 2):
                     continue
-                product = 'BB' if row['BB地图'] else 'WT'
                 counts[product, kind] += 1
                 spec = child(data, 'range')
                 radius = prop(spec, 'r')
@@ -65,6 +93,9 @@ def main():
                 if product == 'BB' or tid in ['9400505', '6230600']:
                     print(tid, node.name, kind, prop(spec, 'sp'), radius, prop(data, 'attackAfter'))
         print(counts, 'negative radius', sum(r < 0 for r in radii))
+        print('rectangles', rectangles, 'projectile speeds', speeds)
+        require(rectangles == {'WT': 29, 'BB': 27}, 'unexpected rectangles')
+        require(speeds == {None: 17, 140: 2, 150: 1}, 'projectile speed overrides')
         require(counts == {('WT', 1): 35, ('WT', 2): 19, ('BB', 1): 5, ('BB', 2): 1}, 'unexpected attacks')
         fog = child(child(skills['MobSkill.img'].parse(), '131'), 'level')
         for level in ['1', '3', '5', '7']:

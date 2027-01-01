@@ -4,7 +4,7 @@ import {mobDefinition} from '../../hosts/logical-definitions.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { mobPlacement } from "./mob-placement.mjs";
 import {advanceJump, patrolJump,patrolControl} from './mob-jump.mjs';
-import {selectFlightGoal,integrateFlight} from './mob-flight.mjs';
+import {selectFlightGoal,integrateFlight,limitJumpPursuit} from './mob-flight.mjs';
 import { admittedSkillBinding, hasOrdinaryCombat } from "./mob-skill-content.mjs";
 import { mapLookups, mobSpeed, resolveMobMedium } from "../../map/map-simulation-plan.mjs";
 import { mobActionDuration, validateMapRuntime, spawnRetiredBranches } from "../../map/map-runtime-state.mjs";
@@ -209,9 +209,15 @@ export function advanceCombatMotion(runtime, intents, timing) {
         else if (currentIntent) {
           const delta = currentIntent.goalDistancePx - m.distancePx;
           const direction = controlled ? mob.ai.heading : Math.sign(delta);
-          const travel = direction * Math.min(speed * dt, Math.max(0, Math.abs(delta) - plan.ordinaryPolicy.chaseStopDistancePx));
+          let travel = direction * Math.min(speed * dt, Math.max(0, Math.abs(delta) - plan.ordinaryPolicy.chaseStopDistancePx));
+          if (controlled && travel && t.actions.jump && plan.mobJump) {
+            const at=combatMobPosition(plan,mob,clock);
+            travel=limitJumpPursuit(plan,mob.ai,idx.supports.get(p.supportId).platform,
+              idx.supports.get(at.supportId).platform,at.worldX,travel,deltaMs);
+          }
           m.distancePx = Math.max(0,Math.min(length,m.distancePx+travel));
-          if (travel !== 0) m.direction = travel < 0 ? -1 : 1;
+          if (direction!==mob.ai.heading && controlled) m.direction=mob.ai.heading;
+          else if (travel !== 0) m.direction = travel < 0 ? -1 : 1;
           if (m.distancePx === 0) m.direction = 1; if (m.distancePx === length) m.direction = -1;
         }
         const stopped = idle || speed === 0 || (mob.ai.target && (!currentIntent ||

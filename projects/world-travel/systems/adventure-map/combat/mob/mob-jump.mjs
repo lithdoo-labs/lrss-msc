@@ -130,10 +130,13 @@ export function patrolControl(plan,mob,template,timing) {
   if (ai.controlTicks>0) { ai.controlTicks--; return; }
   if (plan.mobJump && template.actions.jump && !mob.summon &&
       !template.diagnostics?.includes('boss-behavior-disabled') && drawControl(ai,5)===0) {
-    const arc=trajectory(plan,m,m.direction,timing);
+    // 007f1bb0 retains the support velocity with neutral input. WT has
+    // no residual ground speed after a stop. Facing is not a walk input.
+    const direction=mob.action==='stand' && !ai.heading ? 0 : m.direction;
+    const arc=trajectory(plan,m,direction,timing);
     // 007f87ad exits after the request. A rejected WT trajectory must
     // not also draw a new duration and direction on the same sample.
-    return arc?.routeId===m.routeId ? m.direction : undefined;
+    return arc?.routeId===m.routeId ? direction : undefined;
   }
   const roll=template.actions.jump ? drawControl : drawWalkPatrol;
   ai.controlTicks=Math.floor((1000+roll(ai,2000))/CONTROL_MS)-1;
@@ -205,6 +208,13 @@ export function advanceJump(plan, mob, direction, timing) {
   const m = mob.motion;
   const arc = trajectory(plan, m, direction, timing);
   requireMob(arc, 'jump has no admitted landing');
+  // Takeoff already sampled the controller. In flight 007f8379 skips
+  // steering and random draws but still reaches the decrement at 007f881d.
+  if (m.air && plan.mobPursuit===2 && mob.combat.life==='alive' && mob.combat.pose==='patrol' &&
+      !mob.combat.freezeMs && !mob.combat.stunMs && !mob.combat.recoil &&
+      advanceControl(mob.ai,resolveSimulationTiming(timing).fixedStepMs) && mob.ai.controlTicks>0) {
+    mob.ai.controlTicks--;
+  }
   const tick = (m.air?.tick ?? 0) + 1;
   if (!m.air) {
     if (mob.ai?.target) m.jumped = true;

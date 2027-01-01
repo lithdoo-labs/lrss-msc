@@ -3,8 +3,10 @@
 export function mobMistTiles(frames, box, seed) {
   const {left,top,right,bottom} = box;
   const columns = {insetFactor:.5,stepFactor:.8,layered:true};
+  // 00424b57 / 00424ba0 / 00424d28 truncate the midpoint, first row and
+  // successive rows in signed map coordinates. Truncation changes at zero.
   const sprites = mistLayout(frames,{lt:[0,0],rb:[right-left,bottom-top],columns},
-    seed,{worldX:0,worldY:0});
+    seed,{worldX:left,worldY:top});
   // Preserve creation order for equal depths. Both hosts publish by index.
   return sprites.sort((a,b)=>a.depth-b.depth)
     .map(({first,x,y,facing}) => ({variant:first,x:left+x,y:top+y,facing}));
@@ -44,7 +46,7 @@ export function mistLayout(frames, {lt, rb, columns}, serial, origin) {
   const ox = Math.trunc(origin.worldX), oy = Math.trunc(origin.worldY);
   const center = Math.trunc((2*ox + left + right)/2);
   for (let x = left; x < right; x += 35 + sample(20)) {
-    const inset = height * Math.abs(ox+x-center) / width * insetFactor;
+    const inset = Math.abs(ox+x-center) / width * insetFactor * height;
     let y = Math.trunc(oy + top + inset);
     while (y < oy + bottom - inset) {
       const first = sample(frames.length);

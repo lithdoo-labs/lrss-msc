@@ -33,7 +33,8 @@ export async function withOrdinaryPoison(plan, field, content, signal, verifiedR
 // The incoming arbiter has already authenticated the winning hit. A contact,
 // MISS, protected tick or unselected candidate must consume no status draw.
 export function ordinaryPoisonRelease(runtime, outcome) {
-  if (outcome?.sourceKind !== 'ordinary' || outcome.kind !== 'damage' || outcome.action !== 'attack1') return;
+  if (outcome?.sourceKind !== 'ordinary' || outcome.kind !== 'damage' || !(outcome.amount > 0) ||
+      outcome.action !== 'attack1') return;
   const binding = runtime.plan.ordinaryPoison;
   if (!binding) return;
   const mob = runtime.mobs.find(m => m.instanceId === outcome.sourceInstanceId);

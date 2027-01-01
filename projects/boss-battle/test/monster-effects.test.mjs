@@ -106,8 +106,10 @@ test('02 and 04 retain both seam supports, truncate slopes, then jitter each vis
   const seq=[0,4,0,2,4,1,1],calls=[];
   const draw=n=>{calls.push(n);return seq.shift();};
   const caster={worldX:0,worldY:0};
+  // Five entries split on Y. The slope (-4) is visited before the two
+  // supports at +4, so the first visual receives the slope's height.
   assert.deepEqual(effectPoints(columns,caster,floor,draw,5),[
-    {x:0,y:2,variant:4},{x:0,y:6,variant:2},{x:0,y:-5,variant:1},
+    {x:0,y:-6,variant:4},{x:0,y:6,variant:2},{x:0,y:3,variant:1},
   ]);
   assert.deepEqual(calls,[33,5,5,5,5,5,5]);
   assert.deepEqual(effectPoints(columns,caster,floor,n=>n-1,6),[]);
@@ -127,9 +129,10 @@ test('03 fire uses one seeded clip, four nominal births, locked origin and indep
   assert.deepEqual(motion,{dx:-105,dy:130,durationMs:400});
   assert.equal(sprites.length,100);
   assert.deepEqual([...new Set(sprites.map(s=>s.first))].sort(),[0,3,6]);
-  sprites.forEach(({at,x,y,first,end},i)=>{
+  sprites.forEach(({at,x,y,first,end,alpha},i)=>{
     assert.equal(at,1150+90*Math.floor(i/25));
     assert.ok(x>=-400 && x<700 && y>=-250 && y<40 && end===first+3);
+    assert.ok(alpha>=128 && alpha<=191);
   });
   assert.deepEqual(show(1160),[node]);
   assert.equal(show(1700).length,1);

@@ -134,12 +134,17 @@ export function drawParticles(context, clip, box, elapsed, bitmaps) {
       if (boundary <= elapsed) continue;
       next = Math.min(next, boundary);
       const {origin, width, height, sourceX = 0, sourceY = 0} = frame;
-      const phase = motion ? Math.min(1, (elapsed - sprite.at) / (sprite.travelMs ?? motion.durationMs)) : 0;
-      const dx = motion ? Math.round(motion.dx * phase) : 0;
-      const dy = motion ? Math.round((sprite.driftY ?? motion.dy) * phase) : 0;
-      if (motion && phase < 1) next = Math.min(next, elapsed + 1);
+      // Shape2D 5140809f evaluates the signed displacement before adding
+      // the anchor. Multiply first to keep exact integer boundaries.
+      const duration = sprite.travelMs ?? motion?.durationMs;
+      const age = elapsed - sprite.at;
+      const dx = motion ? Math.trunc(motion.dx * Math.min(age,duration) / duration) : 0;
+      const dy = motion ? Math.trunc((sprite.driftY ?? motion.dy) * Math.min(age,duration) / duration) : 0;
+      if (motion && age < duration) next = Math.min(next, elapsed + 1);
+      if (sprite.alpha !== undefined) context.globalAlpha = sprite.alpha / 255;
       context.drawImage(bitmaps[i], sourceX, sourceY, width, height,
         sprite.x + dx - origin[0] - box.left, sprite.y + dy - origin[1] - box.top, width, height);
+      if (sprite.alpha !== undefined) context.globalAlpha = 1;
       break;
     }
   }

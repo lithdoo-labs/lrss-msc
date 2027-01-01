@@ -9,6 +9,7 @@ import {applyFreeze,advanceFreeze} from '../../../../../src/simulation/skills/fr
 import {ICE_ARROW,PHOENIX} from '../../../../../src/simulation/skills/crossbow.mjs';
 import {isBossSummon} from '../skill/attack-targets.mjs';
 import {drawGroundAreas, groundAreaCooldownMs, groundAreaStep, intersectsGroundAreas} from '../../../../../src/simulation/contact/ground-areas.mjs';
+import {mobFootholdOrder} from '../../../../../src/simulation/contact/mob-foothold-order.mjs';
 import {ASSASSINATE,assassinateLineDelay} from '../../../../../src/simulation/skills/assassinate.mjs';
 import {bishopImpactDelay,impactOffset,SAVAGE_BLOW,THROW_LINE_PX,lineIntervalMs,
   quantizeImpactDelay,warriorImpactDelay} from '../../../../../src/simulation/skills/skill-timing.mjs';
@@ -17,7 +18,7 @@ import {availableSpells, queueSpell, spawnBatch, walkSummon} from './spells.mjs'
 import {scheduleAttackEffect} from './monster-effects.mjs';
 import {ailmentPolicy, missesInDarkness} from '../../../../../src/simulation/actor/ailments.mjs';
 import {ordinaryPlayerWorldRect, ordinaryPointInside, ordinaryRelativeSegmentIntersection} from '../../../../../src/simulation/contact/contact-geometry.mjs';
-import {mobAttackReaches,mobAttackOrigin,lockMobProjectile} from '../../../../../src/simulation/contact/mob-aim.mjs';
+import {mobAttackReaches,mobAttackOrigin,lockMobProjectile,mobProjectileVector,mobProjectilePosition} from '../../../../../src/simulation/contact/mob-aim.mjs';
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
 import {layoutDamageGlyphs} from '../../../../../src/presentation/components/ms-skill-visual/src/damage-number-layout.mjs';
 import {cancelPlan,planAction} from './core-action.mjs';
@@ -38,6 +39,7 @@ function impact(m, action, attack, intersection, castSerial = m.castSerial) {
 
 function setAction(mob, action) {
   delete mob.launch;
+  delete mob.castRect;
   if (action === 'die1') { delete mob.zone; delete mob.pendingSpell; delete mob.planned; cancelPlan(mob,'death'); }
   mob.action = action;
   mob.elapsedMs = 0;
@@ -95,7 +97,7 @@ function release(m, attack, player) {
     return;
   }
   if (attack.type === 0 || attack.type === 1) {
-    if (attack.type === 1 || readyFor(attack, m, player)) {
+    if (attack.type === 1 || overlaps(m.castRect ?? box(m,attack.range),player)) {
       impact(m, m.action, attack, {kind: attack.type === 0 ? 'ordinary-rectangle' : 'ordinary-circle'});
     }
     return;
@@ -106,24 +108,25 @@ function release(m, attack, player) {
     impact(m, m.action, attack, {kind: 'ordinary-projectile-birth', enter: 0, exit: 0, point});
     return;
   }
-  m.ball = {x:point.worldX,y:point.worldY,action:m.action,castSerial:m.castSerial,
+  m.ball = {origin:point,x:point.worldX,y:point.worldY,action:m.action,castSerial:m.castSerial,
     dx:direction.x,dy:direction.y,facing:m.castFacing,age:0};
 }
 
-function stepBall(m, attack, player, {fixedStepMs, fixedStepSeconds}) {
+function stepBall(m, attack, player, {fixedStepMs}) {
   if (!m.ball) return;
   const ball = {...m.ball, age: m.ball.age + fixedStepMs};
   const speed = attack.bulletSpeed ?? 240;
-  const remaining = Math.max(0,attack.range.r - speed*m.ball.age/1000);
-  const step = Math.min(remaining,speed*fixedStepSeconds);
-  ball.x += ball.dx * step;
-  ball.y += ball.dy * step;
+  const progress = Math.min(1,speed * ball.age / (1000 * attack.range.r));
+  const vector = mobProjectileVector({origin:ball.origin,direction:{x:ball.dx,y:ball.dy}},attack.range.r);
+  const point = mobProjectilePosition(ball.origin,vector,progress);
+  ball.x = point.worldX;
+  ball.y = point.worldY;
   const intersection = ordinaryRelativeSegmentIntersection({worldX: m.ball.x, worldY: m.ball.y},
     {worldX: ball.x, worldY: ball.y}, player);
   if (intersection) {
     impact(m, ball.action, attack, intersection, ball.castSerial);
     m.ball = null;
-  } else m.ball = step >= remaining ? null : ball;
+  } else m.ball = progress === 1 ? null : ball;
 }
 
 export function stepMonster(state, m, field, actions, movement, target, canCast = true, preparedName, starts, sessionTiming) {
@@ -263,11 +266,12 @@ function chooseAction(state, m, field, player, movement, preparedName) {
 // Additional effects sample terrain at cast time. They have no collision or damage identity.
 export function effectPoints({lt,rb,step,jitter,capacity,bySegment},caster,segments,draw,variants) {
   const points = [];
+  const floors = bySegment ? mobFootholdOrder(segments) : segments;
   const x0 = Math.round(caster.worldX), y0 = Math.round(caster.worldY);
   for (let dx=lt[0];dx<rb[0];dx+=step) {
     const x = x0+dx+draw(jitter);
     const levels = new Set();
-    for (const s of segments) {
+    for (const s of floors) {
       if (s.x1>=s.x2) continue;
       // 00861498 appends a height for EACH segment, inclusive endpoints,
       // with signed integer division on the height delta before adding y1.
@@ -312,6 +316,7 @@ function startAction(state,m,field,player,movement,preparedName) {
   m.castFacing = m.facing;
   m.castSerial++;
   setAction(m, name);
+  if (candidate?.type === 0) m.castRect = box(m,candidate.range);
   if (candidate?.type === 2) m.launch = lockMobProjectile(m,m.facing,candidate.range.sp,player,priorFacing);
   const ornament=plan.templates[m.templateId].ornaments?.[name];
   if (ornament) scheduleAttackEffect(state,m,ornament,field.footholdCollisionPlan.segments,effectPoints);

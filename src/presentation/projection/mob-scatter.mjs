@@ -47,6 +47,8 @@ export function mobScatterClip(clip, spec, serial) {
   // these parameters. Never perturb the action clock or combat RNG.
   const travel = x===105 && y===130 && fall===400 ? sample=>({
     driftY:y + Math.trunc((20-sample(41))*x/y), travelMs:fall+sample(300)-150,
+    // 00430b72..00430be8. Both 079 effects omit the layer alpha override.
+    alpha:128+sample(64),
   }) : undefined;
   const result = particleClip(clip, plan, serial, travel);
   return {...result, particles:{...result.particles, motion:{dx:clip.sourceFacing === 'left' ? -x : x, dy:y, durationMs:fall}}};

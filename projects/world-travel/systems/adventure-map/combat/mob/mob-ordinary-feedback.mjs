@@ -1,4 +1,5 @@
 import { mapLookups } from '../../map/map-simulation-plan.mjs';
+import {mobProjectileVector} from '../../../../../../src/simulation/contact/mob-aim.mjs';
 import { mobPlacement } from "./mob-placement.mjs";
 import { hasOrdinaryCombat } from "./mob-skill-content.mjs";
 import { resolveSimulationTiming } from '../../../../../../src/simulation/timing/simulation-timing.mjs';
@@ -126,12 +127,14 @@ export function stepMobOrdinaryFeedback(state, runtime, input, timing) {
     const a = definition(runtime, mob, cast.action);
     requireMob(a.clips.ball && b.facing === cast.facing, 'invalid ordinary ball clip');
     const track = visualFor(runtime,mob,cast.action);
+    const vector = track?.rotatePeriod && runtime.plan.mobPursuit === 2
+      ? mobProjectileVector(b,a.projectile.maxDistance) : b.direction;
     const owner = old?.owner ?? { kind: 'mob', instanceId: mob.instanceId,
       depthKey: effectOwnerOrderKey(runtime, { kind: 'mob', instanceId: mob.instanceId }) };
     balls.push({ sourceInstanceId: mob.instanceId, castSerial: b.castSerial, key: keyFor(state, mob.instanceId, b.castSerial, 'ball'),
       clip: a.clips.ball, anchor: { ...b.position }, facing: b.facing, ageMs: b.ageMs, owner,
       ...(track?.rotatePeriod && {track,
-        rotateStartTurns:Math.atan2(-b.direction.y,-b.direction.x)/(2*Math.PI)}) });
+        rotateStartTurns:Math.atan2(-vector.y,-vector.x)/(2*Math.PI)}) });
   }
   let sequence = state.lastEventSequence;
   if (outcome) {

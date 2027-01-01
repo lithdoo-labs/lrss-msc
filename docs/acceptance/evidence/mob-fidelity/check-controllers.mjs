@@ -59,15 +59,55 @@ function hit(r,m) {
     Object.assign(draft.mobs[r.mobs.indexOf(walkers[0])].ai,bad);
     assert.equal(restore(r,draft).kind,'invalid-snapshot');
   }
-  let firstJump;
-  for(let i=0;i<200;i++) {
+  const blocked=r.mobs.find(m=>m.placementId==='220010000:4');
+  const stopped=r.mobs.find(m=>m.placementId==='220010000:5');
+  const jumps=[];
+  let start;
+  for(let step=6;step<=879;step++) {
+    if (step===852) {
+      assert.equal(stopped.action,'stand');
+      start=position(r,stopped);
+    }
     stepMobSimulation(r); stepMobSimulation(copy);
-    if (!i) assert.deepEqual([walkers[0].ai.controlPhaseMs,walkers[0].ai.controlTicks],[30,first-1]);
-    if (!firstJump && r.mobs.some(m=>m.action==='jump')) firstJump=i+6;
+    if (step===6) assert.deepEqual([walkers[0].ai.controlPhaseMs,walkers[0].ai.controlTicks],[30,first-1]);
+    // The vertical arc from support 2 would land on 61, outside this patrol.
+    if (step===186) assert.deepEqual([blocked.action,position(r,blocked).supportId,blocked.ai.heading,
+      blocked.ai.controlTicks],['stand',2,0,0]);
+    for (const m of r.mobs) if (m.motion.air?.tick===1) jumps.push([step,m.placementId,m.motion.air.direction]);
+    if (start) {
+      assert.equal(position(r,stopped).worldX,start.worldX);
+      assert.equal(stopped.ai.controlPhaseMs,step*20%90);
+    }
   }
-  assert.equal(firstJump,186);
+  assert.deepEqual(jumps,[[681,'220010000:2',-1],[712,'220010000:2',-1],
+    [829,'220010000:4',1],[852,'220010000:5',0]]);
+  assert.deepEqual(position(r,stopped),start);
+  assert.equal(stopped.motion.air,undefined);
   assert.deepEqual(copy.mobs,r.mobs);
   console.log('220010000 stop/walk, both headings, patrol jump and replay OK');
+}
+
+{
+  const r=await fresh('220010000');
+  const at=runtime=>runtime.mobs.find(m=>m.placementId==='220010000:0');
+  const m=at(r);
+  hit(r,m);
+  const route=r.plan.routes.find(v=>v.routeId===m.motion.routeId);
+  m.motion.distancePx=route.lengthPx-.5;
+  m.motion.direction=1;
+  Object.assign(m.ai,{heading:1,controlTicks:3,controlPhaseMs:20});
+  const p=position(r,m), lease=m.ai.aggroRemainingMs;
+  assert.equal(p.worldX,963.5);
+  const copy=restore(r).runtime;
+  // A player still ahead leaves the mob stopped. If the player passes
+  // behind it during the held heading, the next step crosses 984-20.
+  tick(copy,{...p,worldX:p.worldX+100});
+  assert.equal(at(copy).ai.aggroRemainingMs,lease-20);
+  assert.equal(position(copy,at(copy)).worldX,963.5);
+  tick(r,{...p,worldX:p.worldX-100});
+  assert.deepEqual([position(r,m).worldX,m.ai.heading,m.motion.direction,m.ai.aggroRemainingMs],[964,-1,-1,3620]);
+  assert.deepEqual(restore(r).runtime.mobs,r.mobs);
+  console.log('220010000:0 group boundary, reversal, capped lease and replay OK');
 }
 
 {

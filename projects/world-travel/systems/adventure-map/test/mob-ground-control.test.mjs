@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {aboveOtherGroup,advanceControl,createGoalWords,drawControl,drawWalkPatrol,renewPursuit,validateControlPhase} from '../combat/mob/mob-flight.mjs';
-import {chaseControl,patrolControl} from '../combat/mob/mob-jump.mjs';
+import {aboveOtherGroup,advanceControl,createGoalWords,drawControl,drawWalkPatrol,limitJumpPursuit,renewPursuit,validateControlPhase} from '../combat/mob/mob-flight.mjs';
+import {advanceJump,chaseControl,groundMobPosition,patrolControl} from '../combat/mob/mob-jump.mjs';
 
 const routeId='ground';
 const plan={mapId:'101030001',mobPursuit:2,templates:[],ordinaryPolicy:{chaseStopDistancePx:16},
@@ -28,6 +28,27 @@ test('higher group uses a strict interval across all its segments, including rev
   assert.equal(aboveOtherGroup(plan,p,10,goal,20),false);
   assert.equal(aboveOtherGroup(plan,p,20,{worldY:-1},20),false);
   assert.equal(aboveOtherGroup(plan,p,10,{worldY:-1},99),false);
+});
+
+test('jump pursuit caps the lease only on outward crossings of the combined group interval',()=>{
+  for (const [x,travel,expected] of [[379,2,1],[20,-1,0],[21,-2,-1],[379,1,1],[380,0,0],
+      [380,-2,-2],[10,2,2],[229,2,2],[250,2,2]]) {
+    const ai={...create(1).ai,target:{},heading:Math.sign(travel),aggroRemainingMs:200000};
+    const copy=structuredClone(ai);
+    if(expected!==travel) {
+      copy.aggroRemainingMs=3020+20*Math.floor(drawControl(copy,3000)/20);
+      copy.heading=-ai.heading;
+    }
+    assert.equal(limitJumpPursuit(plan,ai,10,20,x,travel,20),expected);
+    assert.deepEqual(ai,copy);
+  }
+  const ai={...create(1).ai,target:{},aggroRemainingMs:2000};
+  assert.equal(limitJumpPursuit(plan,ai,20,20,229,2,20),1);
+  assert.equal(ai.aggroRemainingMs,2000);
+  ai.target=null;
+  const before=structuredClone(ai);
+  assert.equal(limitJumpPursuit(plan,ai,20,20,229,2,20),2);
+  assert.deepEqual(ai,before);
 });
 
 test('the 90 ms control budget conserves time and rejects impossible stored remainders',()=>{
@@ -90,6 +111,50 @@ test('a blocked jump request ends this control sample before rerolling or trying
     assert.equal(control(),undefined);
     assert.ok(mob.ai.controlTicks>0);
   }
+});
+
+test('a neutral patrol jumps vertically without inheriting either facing as walk input',()=>{
+  for (const facing of [-1,1]) {
+    const mob=create(17);
+    mob.motion.direction=facing;
+    mob.combat.life='alive';
+    // This stream draws a stop for 25 control samples, then a jump.
+    for (let i=0;i<113;i++) assert.equal(patrolControl(plan,mob,template),undefined);
+    assert.equal(mob.ai.heading,0);
+    mob.action='stand';
+    const direction=patrolControl(plan,mob,template);
+    assert.equal(direction,0);
+    const words=mob.ai.leaseWords.slice();
+    for (let tick=1;tick<=28;tick++) {
+      advanceJump(plan,mob,direction);
+      const {worldX,worldY}=groundMobPosition(plan,mob.motion);
+      assert.equal(worldX,115);
+      if (tick<28) assert.ok(worldY<100);
+      else assert.equal(worldY,100);
+      assert.equal(mob.ai.controlPhaseMs,(2260+tick*20)%90);
+      assert.equal(mob.ai.controlTicks,0);
+    }
+    assert.equal(mob.motion.air,undefined);
+    assert.equal(mob.motion.direction,facing);
+    assert.deepEqual(mob.ai.leaseWords,words);
+  }
+});
+
+test('an airborne controller spends remaining counts once per sample without drawing or steering',()=>{
+  const mob=create(1);
+  mob.combat.life='alive';
+  const direction=patrolControl(plan,mob,template);
+  assert.equal(direction,1);
+  advanceJump(plan,mob,direction);
+  assert.equal(mob.ai.controlPhaseMs,20);
+  const words=mob.ai.leaseWords.slice();
+  mob.ai.controlTicks=2;
+  for(let i=1;i<=14;i++) {
+    advanceJump(plan,mob,direction);
+    assert.equal(mob.ai.controlTicks,i<5 ? 2 : i<9 ? 1 : 0);
+    assert.equal(mob.ai.heading,1);
+  }
+  assert.deepEqual(mob.ai.leaseWords,words);
 });
 
 test('pursuit preserves a near heading and requires an outstanding count to roll the higher-group jump',()=>{

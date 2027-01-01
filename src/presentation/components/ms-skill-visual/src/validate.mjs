@@ -130,12 +130,13 @@ export function particleBounds({particles, frames}) {
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   let previous = 0;
   let minDy = motion?.dy ?? 0, maxDy = minDy;
-  for (const {at, first, end, x, y, phaseMs, driftY, travelMs} of sprites) {
-    if (driftY !== undefined || travelMs !== undefined) {
+  for (const {at, first, end, x, y, phaseMs, driftY, travelMs, alpha} of sprites) {
+    if (driftY !== undefined || travelMs !== undefined || alpha !== undefined) {
       if (!motion || Math.abs(motion.dx)!==105 || motion.dy!==130 || motion.durationMs!==400)
         fail('unsupported particle travel');
       integer(driftY,'particle vertical travel',114,146);
       integer(travelMs,'particle travel time',250,549);
+      if (alpha !== undefined) integer(alpha,'particle alpha',128,191);
       minDy=Math.min(minDy,driftY);
       maxDy=Math.max(maxDy,driftY);
     }

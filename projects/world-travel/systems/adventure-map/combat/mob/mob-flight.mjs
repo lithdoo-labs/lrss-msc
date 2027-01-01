@@ -54,6 +54,25 @@ export function aboveOtherGroup(plan,source,sourceGroup,target,targetGroup) {
   return !!group && source.worldX>group.left && source.worldX<group.right;
 }
 
+// Type 2 combines the current and initial support groups, not the patrol
+// range. 007f8d64 reverses on overflow and 007f9482 caps the remaining lease.
+export function limitJumpPursuit(plan,ai,spawnGroup,currentGroup,x,travel,stepMs) {
+  if (!travel || !ai.target) return travel;
+  const groups=groupsFor(plan);
+  const spawn=groups.find(g=>g.platform===spawnGroup);
+  const current=spawnGroup===currentGroup ? spawn : groups.find(g=>g.platform===currentGroup);
+  const left=Math.min(spawn.left,current.left), right=Math.max(spawn.right,current.right);
+  const margin=right-left>40 ? 20 : 0;
+  const edge=travel<0 ? left+margin : right-margin;
+  // A WT route can begin beyond the inset. Only an outward crossing may
+  // shorten pursuit, never a stationary step or a move back from outside.
+  if (travel<0 ? x<edge || x+travel>=edge : x>edge || x+travel<=edge) return travel;
+  ai.heading=travel<0 ? 1 : -1;
+  const cap=3000+drawControl(ai,3000);
+  ai.aggroRemainingMs=Math.min(ai.aggroRemainingMs,stepMs*(Math.floor(cap/stepMs)+1));
+  return edge-x;
+}
+
 // 062 FUN_004133f0 retains three active 32-bit words. Seven streams keep
 // target lifetime, patrol group, two offsets and three terrain draws apart.
 // Only the local seed expansion is project-specific. Replace the array on a
@@ -245,7 +264,21 @@ export function integrateFlight(m,bounds,speed,profile,brake,water,timing) {
   m.velocityX=approach(vx,x*speed,x ? push : slow);
   const v=approach(vy,clamp(vy,-speed,speed),slow);
   m.velocityY=y===0 ? approach(v,0.3*speed,v<0.3*speed ? push/2 : push) : Math.min(speed,v+push);
-  m.worldX=clamp(m.worldX+(vx+m.velocityX)*dt/2,bounds.left,bounds.right-1);
-  m.worldY=clamp(m.worldY+(vy+m.velocityY)*dt/2,bounds.top,bounds.bottom-1);
+  const nextX=m.worldX+(vx+m.velocityX)*dt/2, nextY=m.worldY+(vy+m.velocityY)*dt/2;
+  m.worldX=clamp(nextX,bounds.left,bounds.right-1);
+  m.worldY=clamp(nextY,bounds.top,bounds.bottom-1);
+  // 007f93c9..9461 redirects only the clipped axes. At the upper edge
+  // 007f9435 reads the resolved X, unlike the lower edge which reads Y.
+  // Keep WT waypoints inside the bounds accepted by replay and pursuit.
+  if (m.goalKind!=='none') {
+    if (nextX!==m.worldX) {
+      const goal=m.worldX===bounds.left ? m.worldX+30 : m.worldX-30;
+      m.goalX=clamp(Math.trunc(goal),bounds.left,bounds.right-1);
+    }
+    if (nextY!==m.worldY) {
+      const goal=m.worldY===bounds.top ? m.worldX+30 : m.worldY-30;
+      m.goalY=clamp(Math.trunc(goal),bounds.top,bounds.bottom-1);
+    }
+  }
   if (x) m.facing=x<0 ? 'left' : 'right';
 }

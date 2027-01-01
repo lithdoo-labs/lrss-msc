@@ -68,6 +68,23 @@ test('flight retains steering for 90 ms, including the 10 ms remainder in altern
   assert.deepEqual(sampled,[0,100,180,280,360]);
 });
 
+test('v2 flight redirects clipped axes without spending a visit or steering early',()=>{
+  for (const [x,y,vx,vy,gx,gy] of [
+    [-4000,0,-200,0,-3970,75], [3999,0,200,0,3969,75],
+    [0,999,0,200,50,969], [-44.8,-1000,0,-200,50,-14],
+    [3999,-1000,200,-200,3969,999], [3999,999,0,-24,50,75]
+  ]) {
+    const m={...flight(50,75),...at(x,y),velocityX:vx,velocityY:vy,
+      steerX:Math.sign(vx),steerY:1};
+    const words=m.flightWords.slice();
+    step(m);
+    assert.deepEqual([m.goalX,m.goalY],[gx,gy]);
+    assert.deepEqual([m.steerX,m.steerY,m.remainingGoals],[Math.sign(vx),1,50]);
+    assert.deepEqual(m.flightWords,words);
+    validateFlight(controller,m,true);
+  }
+});
+
 test('flight samples terrain distance and height, spends visits only on goal changes',()=>{
   const m={...createFlight(42),...at(-200,-100)};
   assert.ok(selectFlightGoal(plan,m,bounds));

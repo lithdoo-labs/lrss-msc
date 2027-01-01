@@ -6,13 +6,13 @@ import {decodeEntry} from '../../../../projects/world-travel/scripts/test-hub/fi
 import {prepareAdventureField} from '../../../../projects/world-travel/systems/adventure-map/map/prepare-field-content.mjs';
 import {createMapInstanceAllocator,createMapRuntime,mobPosition,validateMapRuntime} from '../../../../projects/world-travel/systems/adventure-map/map/map-runtime-state.mjs';
 import {advanceCombatMotion} from '../../../../projects/world-travel/systems/adventure-map/combat/mob/mob-simulation.mjs';
-import {applyMobCombatReaction,mobOrdinaryGeometryReaches} from '../../../../projects/world-travel/systems/adventure-map/combat/mob/mob-combat-state.mjs';
+import {applyMobCombatReaction,beginMobOrdinaryOccupancy,mobOrdinaryGeometryReaches} from '../../../../projects/world-travel/systems/adventure-map/combat/mob/mob-combat-state.mjs';
 import {stepMobOrdinaryAttacks} from '../../../../projects/world-travel/systems/adventure-map/combat/mob/mob-ordinary-attack-runtime.mjs';
 import {projectCasterEffects} from '../../../../projects/world-travel/systems/adventure-map/presentation/combat/mob-skill-feedback.mjs';
 import {createMonster,stepMonster,settle} from '../../../../projects/boss-battle/systems/boss-map/boss/combat.mjs';
 import {finishSpells} from '../../../../projects/boss-battle/systems/boss-map/boss/spells.mjs';
 import {effectTails} from '../../../../projects/boss-battle/systems/boss-map/boss/effect-tails.mjs';
-import {lockMobProjectile,mobAttackReaches} from '../../../../src/simulation/contact/mob-aim.mjs';
+import {lockMobProjectile,mobAttackReaches,mobProjectileVector,mobProjectilePosition} from '../../../../src/simulation/contact/mob-aim.mjs';
 import {mobMistTiles} from '../../../../src/presentation/projection/mist-layout.mjs';
 
 const [wt,bb] = process.argv.slice(2);
@@ -35,6 +35,11 @@ function compare(type,sp,r,probe) {
       const launch = lockMobProjectile(source,facing,sp,at(80,12));
       assert.deepEqual(launch.origin,point(cx,y));
       assert.ok(Math.abs(launch.direction.y/Math.abs(launch.direction.x)-2/80)<1e-10);
+      const distance=Math.sqrt(80**2+2**2);
+      const end=point(Math.trunc(cx+sign*80*r/distance),Math.trunc(y+2*r/distance));
+      const vector=mobProjectileVector(launch,r);
+      assert.deepEqual(mobProjectilePosition(launch.origin,vector,1),end);
+      assert.deepEqual(mobProjectilePosition(launch.origin,vector,.5),point((cx+end.worldX)/2,(y+end.worldY)/2));
       // 60px target. Starting toward it takes the nearer inset, turning takes the other one.
       const wide={...at(80,12),left:cx+sign*80-30,right:cx+sign*80+30};
       for(const [prior,distance] of [[facing,60],[facing==='left'?'right':'left',100]]) {
@@ -83,6 +88,34 @@ async function world() {
   const step = (runtime,p,ordinaryPrepared=true) => stepMobOrdinaryAttacks(runtime,{context,
     tick:runtime.simulationTimeMs/20,geometryRevision:0,player:p.frame?p:target(p),ready:true,ordinaryPrepared,travelPending:false});
   const fresh = plan => createMapRuntime(plan,createMapInstanceAllocator(),{combatContext:context,skillSeed:1});
+  const {mobPlan:ice}=await prepareAdventureField(read('struct.AdventureFieldPlan','map211010000'),reader);
+  for (const facing of ['left','right']) for (const retained of [true,false]) {
+    const r=fresh(ice), m=r.mobs.find(m=>m.templateId==='5130104');
+    const a=ice.templates.find(t=>t.templateId===m.templateId).ordinaryAttacks[0];
+    const {worldX:x,worldY:y}=mobPosition(ice,m);
+    Object.assign(m.ai,{target:{...context},aggroRemainingMs:12000});
+    beginMobOrdinaryOccupancy(ice,m,0,facing);
+    assert.deepEqual(m.ordinaryAttack.rectOrigin,point(x,y));
+    const bad={...r,mobs:structuredClone(r.mobs)};
+    delete bad.mobs.find(t=>t.instanceId===m.instanceId).ordinaryAttack.rectOrigin;
+    assert.throws(()=>validateMapRuntime(bad));
+    applyMobCombatReaction(ice,m,{eventId:'recoil',targetInstanceId:m.instanceId,action:'hit1',restart:true,
+      direction:1,recoil:'replace',terminal:false,clearTargetEffects:false},1,context);
+    const [left,right]=facing==='left' ? [a.geometry.lt[0],a.geometry.rb[0]] : [-a.geometry.rb[0],-a.geometry.lt[0]];
+    // One pixel inside the original left side, or one outside the right.
+    const p=point(x+(retained?left-9:right+11),y);
+    let result;
+    for (let age=20;age<=a.releaseAgeMs;age+=20) {
+      advanceCombatMotion(r,[]);
+      result=step(r,p);
+      if (age<a.releaseAgeMs) assert.equal(result.candidates.length,0);
+    }
+    const live=mobPosition(ice,m);
+    assert.ok(live.worldX>x+1);
+    assert.equal(mobOrdinaryGeometryReaches(a,live,facing,box(p.worldX,p.worldY)),!retained);
+    assert.equal(result.candidates.length,Number(retained));
+    validateMapRuntime(r);
+  }
   for (const [map,id,type] of [['100040000','9400505',1],['105090310','6230600',2],
     ['101030108','7130103',131],['211040101','8220001',131],['230040200','8141300',131]]) {
     const field=read('struct.AdventureFieldPlan','map'+map);
@@ -147,6 +180,21 @@ async function world() {
         assert.deepEqual(mob.projectile.direction,launch.direction);
         assert.deepEqual(mob.projectile.origin,launch.origin);
         assert.ok(mob.projectile.direction.x>0);
+        const ball=mob.projectile;
+        const r=a.geometry.radius;
+        const end=point(Math.trunc(ball.origin.worldX+r*ball.direction.x),Math.trunc(ball.origin.worldY+r*ball.direction.y));
+        for(let t=20;t<=100;t+=20) {
+          advanceCombatMotion(runtime,[]);
+          step(runtime,moved);
+          for (const coord of ['worldX','worldY']) {
+            const expected=ball.origin[coord]+(end[coord]-ball.origin[coord])*t*ball.speed/(1000*r);
+            assert.ok(Math.abs(ball.position[coord]-expected)<1e-8);
+          }
+        }
+        const stale={...runtime,mobs:structuredClone(runtime.mobs)};
+        const old=stale.mobs.find(m=>m.instanceId===mob.instanceId).projectile;
+        old.previousPosition.worldY+=.25;
+        assert.throws(()=>validateMapRuntime(stale),/previous position/);
       }
     }
     validateMapRuntime(runtime);
@@ -206,7 +254,23 @@ async function boss() {
       continue;
     }
     const m=mobs[0], actions=nodes.get(plan.slots[0].bodyKey).data.actions;
-    const p=point(m.worldX-150,m.worldY-93);
+    for (const retained of [true,false]) {
+      const ship=structuredClone(m), test={...state,mobs:[ship]};
+      ship.nextAttack=1;
+      const center=point(ship.worldX,ship.worldY);
+      stepMonster(test,ship,field,actions,center,target(center));
+      assert.equal(ship.action,'attack2');
+      const before=ship.castRect;
+      const at=point(retained?before.left-9:before.right+11,before.bottom);
+      ship.worldX+=24;
+      for(let age=20;age<=720;age+=20) {
+        test.time+=20;
+        stepMonster(test,ship,field,actions,at,target(at),false);
+        if(age<720) assert.ok(!ship.impact);
+      }
+      assert.equal(!!ship.impact,retained);
+    }
+    const p=point(m.worldX-150,m.worldY-76);
     stepMonster(state,m,field,actions,p,target(p));
     assert.equal(m.action,'attack1');
     const launch=structuredClone(m.launch);
@@ -223,8 +287,11 @@ async function boss() {
     // 240 px/s for 1240 ms leaves 2.4 px. The next full step would
     // enter this target just beyond the 300 px limit.
     assert.ok(m.ball);
-    const end=point(launch.origin.worldX+launch.direction.x*300-11,
-      launch.origin.worldY+launch.direction.y*300+20);
+    const x=Math.trunc(launch.origin.worldX+launch.direction.x*300);
+    const y=Math.trunc(launch.origin.worldY+launch.direction.y*300);
+    assert.ok(Math.abs(m.ball.x-(launch.origin.worldX+(x-launch.origin.worldX)*1240/1250))<1e-8);
+    assert.ok(Math.abs(m.ball.y-(launch.origin.worldY+(y-launch.origin.worldY)*1240/1250))<1e-8);
+    const end=point(x-11,y+20);
     tick(end);
     assert.ok(!m.ball && !m.impact);
     const hit=(serial,id)=>settle(state,{serial,id,targets:[{key:m.key,hit:true,damage:[5000]}]},field);
@@ -248,9 +315,18 @@ async function boss() {
 // depth. Check that depth sorting never reassigns the per-tile flip or anchor.
 assert.deepEqual(mobMistTiles(Array.from({length:11},()=>({height:70})),
   {left:-50,top:-40,right:50,bottom:40},77),[
-  {variant:5,x:-9,y:-37,facing:'left'}, {variant:7,x:-50,y:-20,facing:'right'},
-  {variant:10,x:-9,y:19,facing:'right'}, {variant:0,x:26,y:26,facing:'left'},
-  {variant:2,x:26,y:-30,facing:'right'},
+  {variant:5,x:-9,y:-36,facing:'left'}, {variant:7,x:-50,y:-20,facing:'right'},
+  {variant:10,x:-9,y:20,facing:'right'}, {variant:0,x:26,y:27,facing:'left'},
+  {variant:2,x:26,y:-29,facing:'right'},
 ]);
+// One column. Midpoint trunc((-10+3)/2)=-3, inset=7/13*.5*102,
+// step=8.8. The integer loop advances 9 above y=0 and 8 below it.
+function rows(top) {
+  return mobMistTiles([{height:11}],{left:-10,right:3,top,bottom:top+102},77)
+    .map(tile=>tile.y).sort((a,b)=>a-b);
+}
+assert.deepEqual(rows(-101),[-73,-64,-55,-46,-37,-28]);
+assert.deepEqual(rows(100),[127,135,143,151,159,167]);
+assert.deepEqual(rows(-55.5),[-27.5,-18.5,-9.5,-.5,7.5,15.5]);
 if (bb) await boss();
 if (wt && wt!=='-') await world();

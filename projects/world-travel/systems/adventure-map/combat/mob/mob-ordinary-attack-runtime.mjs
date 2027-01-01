@@ -10,7 +10,7 @@ import { freezeDeep, list, number, oneOf, record, requireMob } from './mob-contr
 import { ordinaryPlayerWorldRect, ordinaryRelativeSegmentIntersection, ordinaryPointInside,
   validateContactMotion, validateContactShape, validateContactPoint } from '../contact/contact-geometry.mjs';
 import { beginMobOrdinaryOccupancy, blindSources, combatMobPosition, disengageMobCombat, decideMobCombat, outsidePursuit, fixedAttackFacing,
-  finishMobOrdinaryOccupancy, finishMobSkill, sameMobTargetContext, validateMobTargetContext, mobOrdinaryGeometryReaches, mobSkillGeometryReaches } from './mob-combat-state.mjs';
+  finishMobOrdinaryOccupancy, finishMobSkill, sameMobTargetContext, validateMobTargetContext, mobOrdinaryGeometryReaches, mobSkillGeometryReaches, projectilePosition } from './mob-combat-state.mjs';
 import { validateMapRuntime, sealCombatFrame, spawnSkillMobs } from '../../map/map-runtime-state.mjs';
 import { incomingHitContext, incomingMobSources, stepIncomingHitTick, synchronizeIncomingHitSequence, setIncomingHitAdmission } from '../contact/incoming-hit-state.mjs';
 import { applyContactOutcomeToMovement } from '../contact/contact-impulse.mjs';
@@ -157,7 +157,8 @@ function advanceOrdinaryAttacks(runtime,input,movement,{fixedStepMs}) {
         let areas;
         if (definition.sourceType===3) {
           const grid=definition.geometry;
-          const columns=groundColumns(plan.footholdCollisionPlan.segments,source.worldX,source.worldY,grid,facing==='left'?1:-1);
+          const columns=groundColumns(plan.footholdCollisionPlan.segments,source.worldX,source.worldY,grid,
+            facing==='left'?1:-1,plan.mobPursuit===2?'first':'nearest');
           areas=drawGroundAreas(columns,grid.attackCount,n=>drawAreaIndex(runtime,n));
           // A draw containing only holes consumes this decision, without a phantom cast.
           if (!areas.length) break;
@@ -194,7 +195,7 @@ function advanceOrdinaryAttacks(runtime,input,movement,{fixedStepMs}) {
         if (worldRect!==null || a.launch) {
           if (definition.sourceType<2) {
             const locked = plan.mobPursuit === 2 && definition.sourceType === 1;
-            if ((locked || mobOrdinaryGeometryReaches(definition,source,a.facing,worldRect)) &&
+            if ((locked || mobOrdinaryGeometryReaches(definition,a.rectOrigin ?? source,a.facing,worldRect)) &&
                 !evadesGroundAttack(plan,mob.templateId,definition,movement,input.player.motion.current)) candidate(mob,definition,a.serial,
               {kind:definition.sourceType===0?'ordinary-rectangle':'ordinary-circle'},source);
           } else {
@@ -221,7 +222,7 @@ function advanceOrdinaryAttacks(runtime,input,movement,{fixedStepMs}) {
       const distance=Math.min(oldBall.speed*fixedStepMs/1000,oldBall.distanceRemaining);
       oldBall.previousPosition={...oldBall.position};oldBall.distanceRemaining=Math.max(0,oldBall.distanceRemaining-distance);oldBall.ageMs+=fixedStepMs;
       const travelled=definition.projectile.maxDistance-oldBall.distanceRemaining;
-      oldBall.position={worldX:oldBall.origin.worldX+oldBall.direction.x*travelled,worldY:oldBall.origin.worldY+oldBall.direction.y*travelled};
+      oldBall.position=projectilePosition(plan,oldBall,definition.projectile.maxDistance,travelled);
       const intersection=ordinaryRelativeSegmentIntersection(oldBall.previousPosition,oldBall.position,input.player);
       if (intersection) candidate(mob,definition,oldBall.castSerial,intersection,source);
       if (intersection || oldBall.distanceRemaining===0 || oldBall.ageMs>=oldBall.maxAgeMs) {

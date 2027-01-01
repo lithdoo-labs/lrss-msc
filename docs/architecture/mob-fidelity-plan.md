@@ -1,8 +1,8 @@
 # MSC 怪物行为考证与整体实施计划
 
-**当前结论**　[统一复核与验收 r8](../acceptance/evidence/mob-fidelity/implementation-r8.md)覆盖原 23 条细节、[r7 实施的 18 条](../acceptance/evidence/mob-fidelity/implementation-r7.md)未决部分、5 条验收及 3 条产品决定。5 条通过本地定向验收，目标设备和 079 同版证据单列。P1–P7 表示能力，P8–P17 表示证据与验收，后者不另计功能。
+**当前结论**　[r9 统一复核与验收](../acceptance/evidence/mob-fidelity/implementation-r9.md)按原 49 项列出本轮改动、复核、产品裁定和剩余证据。沿用 [r8](../acceptance/evidence/mob-fidelity/implementation-r8.md) 的五项本地验收，补齐高密度图采样和离线模块验证。P1–P7 表示能力，P8–P17 表示证据与验收，后者不另计功能。
 
-**当前步骤　按已采用行为验收并保留未证项。** [49 项裁定表](mob-fidelity-decisions.md)和[前一轮 15 项记录](../acceptance/evidence/mob-fidelity/implementation.md)保留历史依据。WT 6 号出生轨已补父延时。18 的强制回巢与额外恢复仍缺触发证据，48 的对白需有效外部条件。继续以尽量还原为目标，仅保留与已确认产品决定直接冲突的部分。
+**当前步骤**　[裁定表](mob-fidelity-decisions.md)保留历史依据。18 已补越界反向和追击期限收短，强制回巢与额外恢复仍缺触发证据。43 的 5、6 号出生延时保留跨版近似，48 的对白仍需有效外部条件。继续以尽量还原为目标，仅保留与已确认产品决定直接冲突的部分。
 
 **适用范围**　WT 默认、含 M11 的扩展候选、BB 四场战斗及其可达子体。r5 仅用来确定现状。以 [ADR-008](../decisions/ADR-008-mob-fidelity-scope.md) 为界，原版伤害命中攻防公式、定时刷新、经验任务击杀奖励、联机协议、掉落拾取、怪物 HP 与 MP 六类由产品自定。仍核对几何、控制、受击动作、限时退场、死亡后继、召唤、本地一致性和表现。未收录模板只作研究对照，不承诺全档怪物均可游玩。
 
@@ -137,7 +137,7 @@ r5 的 WT 有 13 个本体的 `zigzag` 按正序循环，其中 12 个的主框�
 | P14 状态与豁免 | P5 | [八槽定点检查](../acceptance/evidence/mob-fidelity/check-visual-slots.mjs)覆盖 15 图 24 组新增引用，7 种施放者分别走完身体动作。另测[三尾狐诅咒](../acceptance/evidence/mob-fidelity/curse.md)750 步、同一受术者双增益、图标消退和快照。BB 保留原有免疫与伤害来源规则 |
 | P15 后继与场景边界 | P6 | [十图检查](../acceptance/evidence/mob-fidelity/succession.md)覆盖单图 66 个后继、容量和异常快照。另测 4 图错开 20 ms 致死，修复[空中致死 12 例](../acceptance/evidence/mob-fidelity/succession.md#空中致死与落地)的追击标记差异。[#96 的地形反例](../acceptance/evidence/mob-fidelity/mine.md)保留在实验中，不更改正式打法 |
 | P16 表现与开销 | P7 | [排序、音效与采样](../acceptance/evidence/mob-fidelity/presentation.md)含 900 步追击及 106 怪地图，每轮 6 秒内 15 只怪物发起 16 次跳跃。Node 测量不代表设备帧耗时 |
-| P17 版本验收 | P7 | [旧内容六图](../acceptance/evidence/mob-fidelity/README.md#实施基线与蝴蝶精复查)及 [r4](../acceptance/evidence/mob-fidelity/candidates.md)保留原记录。[r5](../acceptance/evidence/mob-fidelity/slots-v3.md)按图检查技能、组件、图片、音效和预加载。[本轮候选](../acceptance/evidence/mob-fidelity/implementation.md)按变更范围核验。尚未正式发布 |
+| P17 版本验收 | P7 | [旧内容六图](../acceptance/evidence/mob-fidelity/README.md#实施基线与蝴蝶精复查)及 [r4](../acceptance/evidence/mob-fidelity/candidates.md)保留原记录。[r5](../acceptance/evidence/mob-fidelity/slots-v3.md)按图检查技能、组件、图片、音效和预加载。[r9 候选](../acceptance/evidence/mob-fidelity/implementation-r9.md)完成封装回读和[安装模块定点验证](../acceptance/evidence/mob-fidelity/r9-offline.md)。尚未正式发布 |
 
 ### 代码入口
 

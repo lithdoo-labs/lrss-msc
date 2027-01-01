@@ -149,7 +149,39 @@ async function probe({content:entries}, mapId) {
 }
 
 const [stage, candidate, victoriaRoot] = process.argv.slice(2);
-assert.ok(stage && candidate && victoriaRoot, 'Expected WT installation, M11 payload and sample inputs');
 console.log({node:process.version, warmup, samples, repeats});
-console.log(await probe(await readInstalledBundle(stage), '222010000'));
-console.log(await probe(await readPayload(candidate), '104040002'));
+if (stage==='--installed') {
+  const {content}=await readInstalledBundle(candidate);
+  const entries=new Map(content.map(e=>[e.namespace+'/'+e.key,e]));
+  const read=(ns,key)=>decodeEntry(entries.get(ns+'/'+key));
+  const reader={record:async (_,ns,key)=>({value:read(ns,key)})};
+  for (const [id,count] of [['104040002',106],['103000201',120]]) {
+    const field=await prepareAdventureField(read('struct.AdventureFieldPlan','map'+id),reader);
+    assert.equal(field.mobPlan.mobPursuit,2);
+    const times=[], traces=[];
+    let rankChecks=0;
+    for (let repeat=0;repeat<repeats;repeat++) {
+      const run=start(field);
+      const trace=[];
+      assert.equal(run.runtime.mobs.length,count);
+      for(let tick=0;tick<warmup+samples;tick++) {
+        const before=performance.now();
+        run.step(tick);
+        if (tick>=warmup) times.push(performance.now()-before);
+        if (tick%27===0 || tick===warmup+samples-1) {
+          checkOrder(run);
+          rankChecks++;
+          trace.push(run.runtime.mobs.map(m=>[m.action,m.actionElapsedMs,mobPosition(run.runtime.plan,m)]));
+        }
+      }
+      traces.push(trace);
+      run.session.close(run.runtime.simulationTimeMs);
+    }
+    for(const trace of traces.slice(1)) assert.deepEqual(trace,traces[0]);
+    console.log(id,{count,rankChecks,...stats(times)});
+  }
+} else {
+  assert.ok(stage && candidate && victoriaRoot, 'Expected WT installation, M11 payload and sample inputs');
+  console.log(await probe(await readInstalledBundle(stage), '222010000'));
+  console.log(await probe(await readPayload(candidate), '104040002'));
+}

@@ -67,13 +67,17 @@ function trial(plan, id, facing, visual, interruptAt) {
         assert.equal(ticket.output.nodes.length,1);
         assert.equal(node.attrs['elapsed-ms'],String(at));
         assert.equal(node.data.clip.particles.sprites.length,100);
+        assert.ok(node.data.clip.particles.sprites.every(s=>s.alpha>=128 && s.alpha<=191));
         const box=particleBounds(node.data.clip);
         peak=Math.max(peak,box.width*box.height);
       } else {
         assert.equal(node.attrs['elapsed-ms'],String(at-500));
         assert.equal(node.data.clip.rotatePeriod,200);
         assert.equal(node.data.clip.sourceFacing,facing);
-        const {x,y}=mob.projectile.direction;
+        const {origin,direction}=mob.projectile;
+        const radius=plan.templates.find(t=>t.templateId===id).ordinaryAttacks[0].projectile.maxDistance;
+        const x=Math.trunc(origin.worldX+direction.x*radius)-origin.worldX;
+        const y=Math.trunc(origin.worldY+direction.y*radius)-origin.worldY;
         assert.equal(node.data.clip.rotateStartTurns,Math.atan2(-y,-x)/(2*Math.PI));
       }
     }

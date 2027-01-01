@@ -31,18 +31,25 @@ test('Mob scatter schedules relative to the cast, keeps exact ages, drifts and s
       const points = [];
       const context = {drawImage(bitmap,sx,sy,w,h,x,y) {
         assert.ok(x>=0 && y>=0 && x+w<=box.width && y+h<=box.height);
-        points.push({bitmap,x:x+box.left+15,y:y+box.top+15});
+        points.push({bitmap,x:x+box.left+15,y:y+box.top+15,alpha:this.globalAlpha});
       }};
       const next = drawParticles(context,rendered,box,elapsed,body.frames.map((_,i)=>i));
-      if (points.length) assert.equal(next,elapsed+1);
+      if (points.length) {
+        assert.equal(next,elapsed+1);
+        assert.equal(context.globalAlpha,1);
+      }
       return points;
     };
     assert.equal(draw(1140).length,0);
     assert.ok(sprites.every(s=>s.travelMs>=250 && s.travelMs<=549 && s.driftY>=114 && s.driftY<=146));
     assert.ok(new Set(sprites.map(s=>s.travelMs)).size>40);
-    const {x,y,first,travelMs,driftY}=sprites[0];
-    assert.deepEqual(draw(1160)[0],{bitmap:first,x:x+Math.round(-1050/travelMs),y:y+Math.round(driftY*10/travelMs)});
-    for (const bad of [{driftY:147},{travelMs:249},{driftY:undefined}]) {
+    assert.ok(sprites.every(s=>s.alpha>=128 && s.alpha<=191));
+    assert.ok(new Set(sprites.map(s=>s.alpha)).size>30);
+    const {x,y,first,travelMs,driftY,alpha}=sprites[0];
+    assert.deepEqual(draw(1160)[0],{bitmap:first,x:x+Math.trunc(-1050/travelMs),
+      y:y+Math.trunc(driftY*10/travelMs),alpha:alpha/255});
+    assert.deepEqual(draw(1420).map(p=>p.alpha),sprites.map(s=>s.alpha/255));
+    for (const bad of [{driftY:147},{travelMs:249},{driftY:undefined},{alpha:127},{alpha:192}]) {
       assert.throws(()=>particleBounds({...rendered,particles:{...rendered.particles,
         sprites:[{...sprites[0],...bad}]}}),/particle/);
     }
@@ -58,7 +65,7 @@ test('Mob scatter schedules relative to the cast, keeps exact ages, drifts and s
     assert.equal(mirror.left,-box.left-box.width);
     assert.equal(mirror.mirror,true);
     assert.throws(()=>particleBounds({...rendered,particles:{...rendered.particles,
-      sprites:sprites.map(({travelMs,driftY,...s})=>s),motion:{dx:8192,dy:5,durationMs:10}}}),/budget/);
+      sprites:sprites.map(({travelMs,driftY,alpha,...s})=>s),motion:{dx:8192,dy:5,durationMs:10}}}),/budget/);
   }
   assert.throws(()=>mobScatterTiming({...spec,count:65},clip.frames),/window/);
   assert.throws(()=>mobScatterTiming({...spec,variants:[4,4]},clip.frames),/frame/);

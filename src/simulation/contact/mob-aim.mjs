@@ -46,3 +46,17 @@ export function lockMobProjectile(source, facing, sp, target, priorFacing = faci
   const distance = Math.hypot(dx,dy);
   return {origin,direction:{x:dx/distance,y:dy/distance}};
 }
+
+// 005ce36d..005ce3df converts the two absolute destination coordinates
+// separately. Truncating just the displacement is different across zero.
+// Keep the nominal radius for the flight clock and the original aim for saves.
+export function mobProjectileVector({origin,direction}, radius) {
+  return {
+    x: Math.trunc(origin.worldX + direction.x * radius) - origin.worldX,
+    y: Math.trunc(origin.worldY + direction.y * radius) - origin.worldY,
+  };
+}
+
+export function mobProjectilePosition(origin, vector, progress) {
+  return {worldX:origin.worldX + vector.x * progress, worldY:origin.worldY + vector.y * progress};
+}

@@ -4,7 +4,7 @@ import {applyFreeze} from '../../../../../../src/simulation/skills/freeze.mjs';
 import {resolveSimulationTiming} from '../../../../../../src/simulation/timing/simulation-timing.mjs';
 import { actionDuration } from "../../../../../../src/simulation/execution/action-state.mjs";
 import { contactWorldRect } from '../contact/contact-geometry.mjs';
-import {mobAttackReaches,lockMobProjectile} from '../../../../../../src/simulation/contact/mob-aim.mjs';
+import {mobAttackReaches,lockMobProjectile,mobProjectileVector,mobProjectilePosition} from '../../../../../../src/simulation/contact/mob-aim.mjs';
 import {groundAreaCooldownMs} from '../../../../../../src/simulation/contact/ground-areas.mjs';
 import { mobPlacement } from "./mob-placement.mjs";
 /** Combat state, body occupancy and pursuit decisions for active monsters. */
@@ -143,13 +143,20 @@ export function beginMobOrdinaryOccupancy(plan, mob, actionIndex, facing, areas,
     requireMob(!mob.combat.groundCooldownMs, 'ground attack still cooling down');
     mob.combat.groundCooldownMs = groundAreaCooldownMs;
   } else requireMob(areas === undefined, 'unexpected ground areas');
-  let launch;
+  // 005ce409 stores the mirrored, translated rectangle at cast start.
+  // Player motion still matters at release, caster recoil does not.
+  let rectOrigin, launch;
+  if (plan.mobPursuit===2 && definition.sourceType===0) {
+    const {worldX,worldY}=combatMobPosition(plan,mob);
+    rectOrigin={worldX,worldY};
+  }
   if (plan.mobPursuit===2 && definition.sourceType===2) {
     requireMob(playerRect,'projectile requires target frame at cast start');
     const priorFacing=combatMobFacing(template,mobPlacement(plan,mob),mob);
     launch=lockMobProjectile(combatMobPosition(plan,mob),facing,definition.geometry.sp,playerRect,priorFacing);
   }
-  mob.ordinaryAttack = { ...(areas && {areas}), ...(launch && {launch}), serial: ai.nextAttackSerial++, actionIndex, target: { ...ai.target }, facing,
+  mob.ordinaryAttack = { ...(areas && {areas}), ...(rectOrigin && {rectOrigin}), ...(launch && {launch}),
+    serial: ai.nextAttackSerial++, actionIndex, target: { ...ai.target }, facing,
     ageMs: 0, releaseResolved: false, effectResolved: false };
   ai.attackCursor = (actionIndex + 1) % template.ordinaryAttacks.length;
   mob.combat.pose = 'attack'; mob.action = definition.action; mob.actionElapsedMs = 0;
@@ -474,11 +481,13 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
     const a = mob.ordinaryAttack;
     requireMob((c.pose === 'attack') === (a !== null), 'ordinary occupancy/pose mismatch');
     if (a) {
-      record(a, ['serial', 'actionIndex', 'target', 'facing', 'ageMs', 'releaseResolved', 'effectResolved'], ['areas','launch']);
+      record(a, ['serial', 'actionIndex', 'target', 'facing', 'ageMs', 'releaseResolved', 'effectResolved'], ['areas','launch','rectOrigin']);
       number(a.serial, 1, mob.ai.nextAttackSerial - 1, true); number(a.actionIndex, 0, template.ordinaryAttacks.length - 1, true);
       validateMobTargetContext(a.target); requireMob(sameMobTargetContext(a.target, mob.ai.target), 'ordinary target mismatch');
       oneOf(a.facing, ['left', 'right']); oneOf(a.releaseResolved, [true, false]); oneOf(a.effectResolved, [true, false]);
       const definition = template.ordinaryAttacks[a.actionIndex]; tickValue(a.ageMs, definition.bodyExitAgeMs);
+      if (plan.mobPursuit === 2 && definition.sourceType === 0) point(a.rectOrigin);
+      else requireMob(!Object.hasOwn(a,'rectOrigin'),'unexpected locked rectangle');
       if (plan.mobPursuit === 2 && definition.sourceType === 2) {
         record(a.launch,['origin','direction']);
         point(a.launch.origin);
@@ -507,12 +516,13 @@ export function validateMobCombatState(plan, mob, template, placement, { snapsho
       requireMob(definitions.length > 0, 'unadopted projectile'); tickValue(p.ageMs, p.maxAgeMs - 1);
       const def = definitions.find(a => p.distanceRemaining >= 0 && p.distanceRemaining <= a.projectile.maxDistance);
       requireMob(def, 'projectile distance outside source range');
-      const travel = def.projectile.maxDistance - p.distanceRemaining;
-      requireMob(Math.abs(travel - Math.min(p.speed * p.ageMs / 1000, def.projectile.maxDistance)) < 1e-7, 'projectile age/distance mismatch');
-      for (const axis of ['x', 'y']) {
-        const key = axis === 'x' ? 'worldX' : 'worldY';
-        requireMob(Math.abs(p.position[key] - p.origin[key] - p.direction[axis] * travel) < 1e-7, 'projectile position mismatch');
-        requireMob(Math.abs(p.previousPosition[key] - p.origin[key] - p.direction[axis] * Math.min(p.speed * Math.max(0, p.ageMs - policy.tickMs) / 1000, def.projectile.maxDistance)) < 1e-7, 'projectile previous position mismatch');
+      const radius = def.projectile.maxDistance, travel = radius - p.distanceRemaining;
+      requireMob(Math.abs(travel - Math.min(p.speed * p.ageMs / 1000, radius)) < 1e-7, 'projectile age/distance mismatch');
+      const position = projectilePosition(plan,p,radius,travel);
+      const previous = projectilePosition(plan,p,radius,Math.min(p.speed * Math.max(0,p.ageMs-policy.tickMs)/1000,radius));
+      for (const key of ['worldX', 'worldY']) {
+        requireMob(Math.abs(p.position[key] - position[key]) < 1e-7, 'projectile position mismatch');
+        requireMob(Math.abs(p.previousPosition[key] - previous[key]) < 1e-7, 'projectile previous position mismatch');
       }
       if (a) requireMob(p.castSerial === a.serial && p.facing === a.facing, 'projectile belongs to another active cast');
     }
@@ -531,6 +541,12 @@ export function mobSkillGeometryReaches(binding,source,facing,playerRect) {
   const local={left:lt[0],top:lt[1],right:rb[0],bottom:rb[1]};
   return playerRect!==null && contactRectsIntersect(contactWorldRect(local,facing,source),playerRect);
 }
+export function projectilePosition(plan,ball,radius,travel) {
+  if (plan.mobPursuit === 2)
+    return mobProjectilePosition(ball.origin,mobProjectileVector(ball,radius),travel/radius);
+  return mobProjectilePosition(ball.origin,ball.direction,travel);
+}
+
 export function mobOrdinaryGeometryReaches(definition, source, facing, playerWorldRect, directed = false) {
   if (playerWorldRect === null) return false;
   const g = definition.geometry;

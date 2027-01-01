@@ -31,10 +31,10 @@ test('Mob effects use one mirrored particle canvas and turn a native image aroun
         'elapsed-ms':age,'stack-rank':1,visible:true,facing})) effect.setAttribute(name,String(value));
       effect._draw(effect._selection(),bitmap);
       const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
-      const pixel=Math.floor(rgba.findIndex((v,i)=>i%4===3&&v===255)/4);
+      const pixel=Math.floor(rgba.findIndex((v,i)=>i%4===3&&v!==0)/4);
       return [parseInt(canvas.style.left)+pixel%canvas.width,
         parseInt(canvas.style.top)+Math.floor(pixel/canvas.width),canvas.style.transformOrigin,
-        canvas.style.rotate, effect.shadowRoot.querySelectorAll('canvas,img').length];
+        canvas.style.rotate, effect.shadowRoot.querySelectorAll('canvas,img').length,rgba[pixel*4+3]];
     };
     return [sample(ball,'left',50), sample(ball,'right',50),
       sample({...ball,sourceFacing:'right',rotateStartTurns:.5},'right',0),
@@ -42,10 +42,10 @@ test('Mob effects use one mirrored particle canvas and turn a native image aroun
       sample({...ball,rotateStartTurns:.125},'left',50),
       sample(rain,'left',1150),sample(rain,'left',1190),sample(rain,'right',1190)];
   },{ball,rain});
-  const [{driftY,travelMs}]=rain.particles.sprites;
-  assert.deepEqual([driftY,travelMs],[144,265]);
-  // 40 ms into a 265 ms displacement yields (-16,22), around the cast origin.
-  assert.deepEqual(result,[[0,0,'15px 15px','-0.25turn',1],[-1,0,'16px 15px','0.25turn',1],
-    [0,0,'15px 15px','0.5turn',1],[0,0,'15px 15px','0.75turn',1],[0,0,'15px 15px','-0.125turn',1],
-    [10,20,'','',1],[-6,42,'','',1],[5,42,'','',1]]);
+  const [{driftY,travelMs,alpha}]=rain.particles.sprites;
+  assert.deepEqual([driftY,travelMs,alpha],[144,265,165]);
+  // 40 ms into a 265 ms displacement yields (-15,21), around the cast origin.
+  assert.deepEqual(result,[[0,0,'15px 15px','-0.25turn',1,255],[-1,0,'16px 15px','0.25turn',1,255],
+    [0,0,'15px 15px','0.5turn',1,255],[0,0,'15px 15px','0.75turn',1,255],[0,0,'15px 15px','-0.125turn',1,255],
+    [10,20,'','',1,165],[-5,41,'','',1,165],[4,41,'','',1,165]]);
 });
