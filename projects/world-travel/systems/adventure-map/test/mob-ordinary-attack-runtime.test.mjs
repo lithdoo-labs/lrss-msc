@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture,first,context,engage,player,rect,sourceInput,preparedInput,incoming,setAge,movement,reviewed } from './mob-ordinary-runtime-fixture.mjs';
 import { stepMobOrdinaryAttacks, ordinaryRelativeSegmentIntersection, prepareMobIncomingTick } from '../combat/mob/mob-ordinary-attack-runtime.mjs';
-import { mobOrdinaryGeometryReaches,beginMobOrdinaryOccupancy,applyMobCombatReaction,disengageMobCombat } from '../combat/mob/mob-combat-state.mjs';
+import { mobOrdinaryGeometryReaches,ordinaryAttackFacing,beginMobOrdinaryOccupancy,applyMobCombatReaction,disengageMobCombat } from '../combat/mob/mob-combat-state.mjs';
 import { stepMobSimulation } from '../combat/mob/mob-simulation.mjs';
 import { validateMapRuntime,mobPosition,captureSnapshot } from '../map/map-runtime-state.mjs';
 import { createContactRandomSequence } from '../combat/contact/contact-random.mjs';
@@ -17,6 +17,22 @@ const point=(worldX,worldY)=>({worldX,worldY});
 const react=(r,amount=101)=>applyMobCombatReaction(r.plan,first(r),{eventId:'1:1',targetInstanceId:first(r).instanceId,action:'hit1',restart:true,direction:1,
   recoil:amount>100?'replace':'preserve',terminal:false,clearTargetEffects:false},first(r).combat.skillHitCount,context());
 const quick=a=>{a.attackAfterMs=0;};
+
+test('directed attacks prefer the current facing per candidate and never retry a mirrored ground grid',()=>{
+  const source=point(0,0), target=rect(-139,-15,-129,-5);
+  const wide={sourceType:0,geometry:{kind:'rectangle',lt:[-321,-272],rb:[142,2]}};
+  const narrow={sourceType:0,geometry:{kind:'rectangle',lt:[-296,-274],rb:[119,0]}};
+  assert.equal(ordinaryAttackFacing(wide,source,'right',target,true),'right');
+  assert.equal(ordinaryAttackFacing(narrow,source,'right',target,true),'left');
+  assert.equal(ordinaryAttackFacing(narrow,source,'right',target,false),null);
+  assert.equal(ordinaryAttackFacing(wide,source,'right',null,true),null);
+  const strip={sourceType:1,geometry:{kind:'circle',sp:[0,-40],radius:180}};
+  assert.equal(ordinaryAttackFacing(strip,source,'left',rect(-3,-42,7,-38),true),'left');
+  assert.equal(ordinaryAttackFacing({...strip,sourceType:2},source,'left',rect(50,-42,60,-38),true),'right');
+  const grid={sourceType:3,geometry:{kind:'ground-areas',lt:[-50,-50],rb:[50,0],start:-2,areaCount:3}};
+  assert.equal(ordinaryAttackFacing(grid,source,'right',target,true),null);
+  assert.equal(ordinaryAttackFacing(grid,source,'left',target,true),'left');
+});
 
 test('rectangle and circle qualification use strict source geometry, captured horizontal mirroring and no bitmap/shrunken box',()=>{
   const source=point(0,0),rectangle={geometry:{kind:'rectangle',lt:[-20,-10],rb:[-5,0]}};

@@ -565,13 +565,20 @@ export function mobOrdinaryGeometryReaches(definition, source, facing, playerWor
   const dy = y - Math.max(playerWorldRect.top, Math.min(playerWorldRect.bottom, y));
   return dx * dx + dy * dy < g.radius * g.radius;
 }
-// The stationary controller tries one orientation, then the other. Use the
-// same eligibility at acquisition, recheck and attack start.
-export function fixedAttackFacing(template,source,facing,rect) {
-  const reaches=direction=>template.ordinaryAttacks.some(a=>mobOrdinaryGeometryReaches(a,source,direction,rect,true));
-  if (reaches(facing)) return facing;
-  const other=facing==='left' ? 'right' : 'left';
-  return reaches(other) ? other : null;
+// 005cb531 reads 005c5474 before visiting the candidates. A turn belongs
+// to one candidate, not to the whole template. WT keeps noFlip's logical
+// targeting independent of the locked body artwork.
+export function ordinaryStartHeading(plan,template,placement,mob,toward) {
+  return plan.mobPursuit===2 && template.mirroring!=='fixed'
+    ? combatMobFacing(template,placement,mob) : toward;
+}
+
+export function ordinaryAttackFacing(definition,source,heading,rect,directed) {
+  if (mobOrdinaryGeometryReaches(definition,source,heading,rect,directed)) return heading;
+  // Type 3 checks and draws only the grid of the current heading.
+  if (!directed || definition.sourceType===3) return null;
+  const other=heading==='left'?'right':'left';
+  return mobOrdinaryGeometryReaches(definition,source,other,rect,true) ? other : null;
 }
 
 // Contact geometry and rendering must sample the same frame. A frozen WZ
@@ -660,8 +667,8 @@ export function decideMobCombat(runtime, input, allowAcquisition = true, timing)
     const facing = input.player.worldX < source.worldX ? 'left' : input.player.worldX > source.worldX ? 'right'
       : mob.motion.kind === 'free' ? mob.motion.facing : placement.facing;
     const fixed=plan.mobPursuit===2 && mob.motion.kind==='stationary';
-    const ordinaryReach = fixed ? !!fixedAttackFacing(template,source,facing,playerRect)
-      : template.ordinaryAttacks.some(a=>mobOrdinaryGeometryReaches(a,source,facing,playerRect,plan.mobPursuit===2));
+    const heading=ordinaryStartHeading(plan,template,placement,mob,facing);
+    const ordinaryReach=template.ordinaryAttacks.some(a=>ordinaryAttackFacing(a,source,heading,playerRect,plan.mobPursuit===2));
     if (acquiring) {
       // Proximity admits a target for pursuit, never a hit, cast or projectile.
       if (!ordinaryReach && !inProactiveRange(plan.ordinaryPolicy.proactiveRange, source, input.player)) {

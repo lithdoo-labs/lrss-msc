@@ -93,7 +93,8 @@ export function projectMonsterEffects(state, plan, nodes) {
       const span=row.track.motion?.[frameIndex];
       if (span) {
         const t=pose.elapsedWithinFrame/frame.durationMs;
-        opacity=Math.round(span.a0+(span.a1-span.a0)*t);
+        // Shape2D 5140809f truncates the signed change before adding a0.
+        opacity=span.a0+Math.trunc((span.a1-span.a0)*pose.elapsedWithinFrame/frame.durationMs);
         scale=Math.round(span.z0+(span.z1-span.z0)*t);
       }
     }

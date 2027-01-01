@@ -58,11 +58,11 @@ test('01 core attack1 keeps the 910 ms lead, opacity and 4x zoom separate from d
     const hit=altar.boss.templates[id].attacks.attack1.attackAfter;
     assert.equal(offset+1310,hit);
     assert.equal(show(offset+900).length,0);
-    assert.equal(show(offset+1110)[0].attrs.opacity,'128');
+    assert.equal(show(offset+1110)[0].attrs.opacity,'127');
     const pose=show(hit)[0].attrs;
     assert.deepEqual([pose['frame-index'],pose.opacity,pose['scale-percent']],['2','212','100']);
     const late=show(hit+190)[0].attrs;
-    assert.deepEqual([late.opacity,late['scale-percent']],['71','385']);
+    assert.deepEqual([late.opacity,late['scale-percent']],['72','385']);
     assert.equal(show(hit+200).length,0);
     assert.equal(m.impact,undefined);
     assert.equal(state.seed,123456);
@@ -242,7 +242,7 @@ test('43 all 17 bindings attach only to actual children, including clock and eit
       const children=state.ornaments.map(row=>state.mobs[row.lane]);
       assert.equal(state.mobs.filter(m=>m.spawnedAt===5000).length,count);
       assert.equal(new Set(children).size,count);
-      assert.deepEqual([rule.summonEffect,after,duration],field===altar?[5,660,1080]:[1,0,400]);
+      assert.deepEqual([rule.summonEffect,after,duration],field===altar?[5,660,1080]:[1,0,480]);
       assert.deepEqual(state.ornaments.map(r=>[r.source,r.x,r.y]),
         children.map(m=>[m.key,m.worldX,m.worldY]));
       children[0].worldX+=50;
@@ -262,6 +262,13 @@ test('43 all 17 bindings attach only to actual children, including clock and eit
       assert.equal(show(start+20)[0].attrs['world-x'],anchor);
       const frames=effects[0].data.clip.frames;
       assert.ok(frames.every(f=>f.resource.key.startsWith('Summon/'+rule.summonEffect+'/')));
+      const delay=field===altar?90:120;
+      assert.ok(frames.every(f=>f.durationMs===delay));
+      // Once shown, the birth layer is detached from the child's life.
+      children[0].hp=0;
+      assert.equal(show(start+delay-20)[0].attrs['frame-index'],'0');
+      assert.equal(show(start+delay)[0].attrs['frame-index'],'1');
+      assert.equal(show(start+duration-20)[0].key,effects[0].key);
       assert.equal(show(start+duration-20)[0].attrs.opacity,field===altar?'57':'255');
       assert.deepEqual(show(start+duration),[]);
       observed.push(rule.level);

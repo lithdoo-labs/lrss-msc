@@ -116,6 +116,38 @@ test('flight samples terrain distance and height, spends visits only on goal cha
   assert.throws(()=>validateFlight(plan,{...m,remainingGoals:67},null));
 });
 
+test('v2 roaming uses nested first appearance only on a new group draw and retains saved indices',()=>{
+  const segments=[
+    {id:3,layer:3,platform:10,x1:200,x2:300,y1:0,y2:0},
+    {id:1,layer:3,platform:25,x1:400,x2:900,y1:0,y2:0},
+    {id:2,layer:2,platform:12,x1:0,x2:100,y1:0,y2:0}
+  ];
+  const field=Object.freeze({mobPursuit:2,footholdCollisionPlan:{segments}});
+  const legacy={...field,mobPursuit:1};
+  const drawn=new Set();
+  for (let seed=1;seed<=24;seed++) {
+    const old={...createFlight(seed),...at(0,0)};
+    const next={...createFlight(seed,2),...at(0,0)};
+    selectFlightGoal(legacy,old,bounds);
+    selectFlightGoal(field,next,bounds);
+    drawn.add(old.goalGroup);
+    // Numeric order 12,10,25. Directory order 25,10,12, including the
+    // later segment of layer 3 before advancing to layer 2.
+    assert.equal(next.goalGroup,[2,1,0][old.goalGroup]);
+    assert.deepEqual(next.flightWords,old.flightWords);
+    const saved={...old,controlPhaseMs:0,...at(old.goalX,old.goalY)};
+    validateFlight(field,saved,null);
+    selectFlightGoal(field,saved,bounds);
+    assert.equal(saved.goalGroup,old.goalGroup);
+    assert.equal(saved.remainingGoals,old.remainingGoals-1);
+    assert.deepEqual(saved.flightWords.slice(0,6),old.flightWords.slice(0,6));
+    const start=[0,200,400][saved.goalGroup];
+    assert.ok(saved.goalX>=start && saved.goalX<start+(saved.goalGroup===2 ? 500 : 100));
+  }
+  assert.equal(drawn.size,3);
+  assert.deepEqual(segments.map(s=>s.id),[3,1,2]);
+});
+
 test('flight target offsets, half-open drift edges, renewal and terminal draw use independent streams',()=>{
   const motion={...createFlight(7130020),kind:'free',...at(0,0)}, mob={motion,ai:{}};
   const lease=renewPursuit(mob,true);

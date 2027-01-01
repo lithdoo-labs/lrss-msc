@@ -79,6 +79,42 @@ function roundtrip(r){
 }
 
 const plan6=await field('221040201'),plan1=await field('211040101');
+// #43. A child killed before (or on) release must not start a birth track
+// during its death pose. An earlier release finishes at its original point.
+for (const [plan,tid,start,delay,count] of [[plan1,'8220001',0,120,4],[plan6,'4240000',820,100,8]]) {
+  const template=plan.templates.find(t=>t.templateId===tid);
+  const clip=template.skillBindings.find(b=>b.family==='summon').clips.externalSummon;
+  assert.deepEqual(clip.frames.map(f=>f.durationMs),Array(count).fill(delay));
+  for (const lethal of [start-20,start,start+20].filter(n=>n>=0)) {
+    const r=create(plan),[p]=byId(r,tid);
+    spawn(r,p);
+    const id=children(r,p)[0].instanceId;
+    const child=()=>r.mobs.find(m=>m.instanceId===id);
+    const track=()=>effects(r).find(e=>e.effect.owner.instanceId===id)?.node;
+    const die=plan.templates.find(t=>t.templateId===child().templateId).actions.die1;
+    assert.ok(die.frames.reduce((n,f)=>n+f.durationMs,0)>count*delay);
+    advance(r,lethal/20);
+    const before=track();
+    kill(r,child());
+    assert.equal(child().combat.life,'dying');
+    const back=roundtrip(r);
+    advance(back,2);
+    assert.equal(effects(back).length,0);
+    while (r.simulationTimeMs<start+delay*count) {
+      const visible=track();
+      if (lethal<=start) assert.equal(visible,undefined);
+      else {
+        assert.equal(visible.key,before.key);
+        for (const k of ['world-x','world-y']) assert.equal(visible.attrs[k],before.attrs[k]);
+        assert.equal(Number(visible.attrs['frame-index']),Math.floor((r.simulationTimeMs-start)/delay));
+      }
+      advance(r,1);
+    }
+    assert.equal(track(),undefined);
+    validateMapRuntime(r);
+  }
+  console.log('birth during child death',tid,start,delay*count,'ms, no replay after restore');
+}
 // Reproduce the old derived map identity by dropping only the new control policy.
 for (const plan of [plan1,plan6]) {
   const {compatibilityStamp,...payload}=plan;

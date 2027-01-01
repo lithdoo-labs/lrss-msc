@@ -321,12 +321,26 @@ test('four clock and two mine releases use real ranges, frames and the first eli
   const duration=clip=>clip.frames.reduce((n,f)=>n+f.durationMs,0);
   for (const action of ['attack2','attack3','attack4']) {
     const effect=groups[action].effect;
-    assert.equal(duration(effect),1350);
+    assert.equal(duration(effect),1410);
+    assert.deepEqual(effect.frames.map(f=>f.durationMs),[120,...Array(13).fill(90),120]);
     assert.equal(duration({frames:effect.frames.slice(1,-1)}),1170);
-    assert.equal(1170+2*120,1410);
+    const key=plan.slots[1].effects[action+':effect'];
+    assert.deepEqual(field.root.children.find(n=>n.key===key).data.clip.frames,effect.frames.slice(0,1));
   }
-  assert.equal(duration(groups.skill2.body),1050);
-  assert.equal(groups.skill2.body.frames.length*120,1800);
+  assert.equal(duration(groups.skill2.body),1800);
+  const slot=plan.slots[1],template=plan.templates[slot.templateId];
+  assert.deepEqual(template.poseTiming.skill2.frames.map(f=>f.durationMs),Array(15).fill(120));
+  assert.deepEqual(groups.skill2.body.frames.map(f=>f.durationMs),Array(15).fill(120));
+  const actions=field.root.children.find(n=>n.key===slot.key).children[0].data.actions;
+  const m=createMonster(slot,template,0,plan.event,1);
+  Object.assign(m,{action:'skill2',castSerial:1});
+  const state={mobs:[m],time:0},point={worldX:m.worldX,worldY:m.worldY};
+  const target={frame:{mainRect:null},motion:{current:point}};
+  for(let time=20;time<=1800;time+=20) {
+    state.time=time;
+    stepMonster(state,m,field,actions,point,target,false);
+    assert.equal(m.action,time<1800?'skill2':template.idle);
+  }
 });
 
 test('actual long and short shells age poison without new hits, refreshes or catch-up pulses',async t=>{

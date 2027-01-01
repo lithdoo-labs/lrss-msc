@@ -9,7 +9,7 @@ import { admittedSkillBinding, isImmunity, hasOrdinaryCombat } from './mob-skill
 import { freezeDeep, list, number, oneOf, record, requireMob } from './mob-contract.mjs';
 import { ordinaryPlayerWorldRect, ordinaryRelativeSegmentIntersection, ordinaryPointInside,
   validateContactMotion, validateContactShape, validateContactPoint } from '../contact/contact-geometry.mjs';
-import { beginMobOrdinaryOccupancy, blindSources, combatMobPosition, disengageMobCombat, decideMobCombat, outsidePursuit, fixedAttackFacing,
+import { beginMobOrdinaryOccupancy, blindSources, combatMobPosition, disengageMobCombat, decideMobCombat, outsidePursuit, ordinaryStartHeading, ordinaryAttackFacing,
   finishMobOrdinaryOccupancy, finishMobSkill, sameMobTargetContext, validateMobTargetContext, mobOrdinaryGeometryReaches, mobSkillGeometryReaches, projectilePosition } from './mob-combat-state.mjs';
 import { validateMapRuntime, sealCombatFrame, spawnSkillMobs } from '../../map/map-runtime-state.mjs';
 import { incomingHitContext, incomingMobSources, stepIncomingHitTick, synchronizeIncomingHitSequence, setIncomingHitAdmission } from '../contact/incoming-hit-state.mjs';
@@ -122,9 +122,8 @@ function advanceOrdinaryAttacks(runtime,input,movement,{fixedStepMs}) {
     if (!mob.ordinaryAttack && !oldBall && !mob.motion.air && mob.action!=='regen' && ai.cooldownRemainingMs===0 && mob.combat.pose==='patrol'
       && !mob.combat.freezeMs && mob.combat.reactionRemainingMs===0 && !mob.combat.recoil && input.ready && !input.travelPending && worldRect!==null) {
       const p=placements.get(mob.placementId), px=input.player.motion.current.worldX;
-      const toward=px<source.worldX?'left':px>source.worldX?'right':mob.motion.kind==='free'?mob.motion.facing:p.facing;
-      const facing=plan.mobPursuit===2 && mob.motion.kind==='stationary'
-        ? fixedAttackFacing(template,source,toward,worldRect) ?? toward : toward;
+      const facing=px<source.worldX?'left':px>source.worldX?'right':mob.motion.kind==='free'?mob.motion.facing:p.facing;
+      const heading=ordinaryStartHeading(plan,template,p,mob,facing);
       const bindings=template.skillBindings ?? [];
       let index=-1;
       for (let offset=0;offset<bindings.length;offset++) {
@@ -134,8 +133,8 @@ function advanceOrdinaryAttacks(runtime,input,movement,{fixedStepMs}) {
       }
       const binding=bindings[index], skillReady=Boolean(binding);
       const directed = plan.mobPursuit === 2;
-      const eligible=a=>(a.sourceType!==3 || !mob.combat.groundCooldownMs)
-        && mobOrdinaryGeometryReaches(a,source,facing,worldRect,directed);
+      const eligible=a=>a.sourceType===3 && mob.combat.groundCooldownMs ? null
+        : ordinaryAttackFacing(a,source,heading,worldRect,directed);
       if(skillReady && (!mob.skill.ordinaryFirst || !input.ordinaryPrepared || !template.ordinaryAttacks.some(eligible))){
         requireMob(mob.skill.nextSerial<Number.MAX_SAFE_INTEGER,'skill serial exhausted');
         mob.skill.cast={serial:mob.skill.nextSerial++,ageMs:0,facing,target:{...ai.target}};
@@ -153,19 +152,20 @@ function advanceOrdinaryAttacks(runtime,input,movement,{fixedStepMs}) {
       }
       for (let offset=0;input.ordinaryPrepared && offset<template.ordinaryAttacks.length;offset++) {
         const index=(ai.attackCursor+offset)%template.ordinaryAttacks.length, definition=template.ordinaryAttacks[index];
-        if (!eligible(definition)) continue;
+        const castFacing=eligible(definition);
+        if (!castFacing) continue;
         let areas;
         if (definition.sourceType===3) {
           const grid=definition.geometry;
           const columns=groundColumns(plan.footholdCollisionPlan.segments,source.worldX,source.worldY,grid,
-            facing==='left'?1:-1,plan.mobPursuit===2?'first':'nearest');
+            castFacing==='left'?1:-1,directed?'first':'nearest');
           areas=drawGroundAreas(columns,grid.attackCount,n=>drawAreaIndex(runtime,n));
           // A draw containing only holes consumes this decision, without a phantom cast.
           if (!areas.length) break;
         }
-        const a=beginMobOrdinaryOccupancy(plan,mob,index,facing,areas,worldRect);
+        const a=beginMobOrdinaryOccupancy(plan,mob,index,castFacing,areas,worldRect);
         if(mob.skill)mob.skill.ordinaryFirst=false;
-        starts.push({sourceInstanceId:mob.instanceId,castSerial:a.serial,action:definition.action,facing,ageMs:0});break;
+        starts.push({sourceInstanceId:mob.instanceId,castSerial:a.serial,action:definition.action,facing:castFacing,ageMs:0});break;
       }
     }
     const a=mob.ordinaryAttack;

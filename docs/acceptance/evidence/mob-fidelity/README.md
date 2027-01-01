@@ -1,6 +1,8 @@
 # MSC 怪物考证样本
 
-**最新清单**　[r9 统一复核与验收](implementation-r9.md)沿用原 49 项，列明 15 个有运行时或内容改动的编号、五项本地验收和待证边界。专题覆盖[运动与索敌](r9-motion.md)、[表现](r9-visual.md)、[普攻与多层支撑](r9-attacks.md)、[技能状态](r9-status.md)、[后继](r9-life.md)、[对白音效](r9-dialogue.md)与[离线安装模块](r9-offline.md)。保留 [r8 总表](implementation-r8.md)、[r7 实施](implementation-r7.md)和[49 项复核基线](residual-audit.md)。
+**最新清单**　[r10 统一复核与验收](implementation-r10.md)沿用原 49 项，列明 11 个有实现变化的编号、五项验收和待证边界。专题覆盖[帧时长](r10-delay.md)、[运动与索敌](r10-motion.md)、[普攻朝向](r10-attacks.md)、[表现](r10-visual.md)、[免疫](r10-status.md)、[后继](r10-life.md)和[离线与缓存](r10-offline.md)。
+
+**上一轮**　[r9 统一复核与验收](implementation-r9.md)沿用原 49 项，列明 15 个有运行时或内容改动的编号、五项本地验收和待证边界。专题覆盖[运动与索敌](r9-motion.md)、[表现](r9-visual.md)、[普攻与多层支撑](r9-attacks.md)、[技能状态](r9-status.md)、[后继](r9-life.md)、[对白音效](r9-dialogue.md)与[离线安装模块](r9-offline.md)。保留 [r8 总表](implementation-r8.md)、[r7 实施](implementation-r7.md)和[49 项复核基线](residual-audit.md)。
 
 本页支持[分阶段实施计划](../../../architecture/mob-fidelity-plan.md)。结论限于 CMS079 内容和指定的产品样本。起跳、攻击位移、仇恨和生成时机仍需行为证据。
 

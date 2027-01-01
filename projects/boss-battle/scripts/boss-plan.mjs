@@ -23,6 +23,13 @@ export function effect(key, frames, loop = false) {
   }, data: {clip: {sourceFacing: 'left', playback: {mode: loop ? 'loop' : 'hold'}, frames}}};
 }
 
+// The ship's two three-frame clips use the 0042ea8d canvas default.
+// Retain the raw delay (including absence) in the attack metadata.
+export function ordinaryEffectFrames(templateId, action, kind, frames) {
+  const ship=templateId==='8150000' && action==='attack1' && (kind==='ball' || kind==='hit');
+  return frames.map(({delay,...frame})=>({...frame,durationMs:delay ?? (ship ? 120 : 100)}));
+}
+
 export async function addShipBoss(field, placement, source, ship, root, damage) {
   const {mapId, templateId, x, y, count, spawnMs} = placement;
   assert.equal(mapId, '200090010');
@@ -172,7 +179,7 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
         if (frames) {
           effects[name] = frames;
           for (const frame of frames) excluded.add(frame.resource.key);
-          group.effect = effect('',frames.map(({delay,...f})=>({...f,durationMs:delay ?? 100}))).data.clip;
+          group.effect = effect('',ordinaryEffectFrames(id,name,'effect',frames)).data.clip;
           validateEffectData({clip:group.effect});
           definition.attacks[name] = rest;
         }
@@ -224,9 +231,7 @@ export async function addEncounter(field, event, inputs, spawns, damage, resourc
         if (!frames) continue;
         const id = name + ':' + kind;
         effects[id] = key + ':' + id;
-        // M8.5 fallback for the two type-2 tracks with no delay. Preserve raw metadata above.
-        const node = effect(effects[id], frames.map(({delay, ...frame}) =>
-          ({...frame, durationMs: delay ?? 100})), kind === 'ball');
+        const node = effect(effects[id],ordinaryEffectFrames(templateId,name,kind,frames),kind === 'ball');
         if (deferred?.[name] && kind === 'effect') {
           node.data.clip = {...node.data.clip,frames:node.data.clip.frames.slice(0,1)};
         }

@@ -88,7 +88,7 @@ try {
         return {traces,audio};
       },{frames,clips});
       const extras=result.traces.filter((_,i)=>i%2);
-      assert.deepEqual(extras,[[121,100,true],[249,100,true],[205,115,true],[71,385,true]]);
+      assert.deepEqual(extras,[[121,100,true],[248,100,true],[205,115,true],[72,385,true]]);
       assert.ok(result.traces.filter((_,i)=>!(i%2)).every(t=>t[2]));
       console.log(id,{sounds,audioFrames:result.audio,extras});
     } finally {host.close();}

@@ -31,6 +31,10 @@ let peak = 0;
 function trial(plan, id, facing, visual, interruptAt) {
   const runtime = createMapRuntime(plan,createMapInstanceAllocator(),{combatContext:context,skillSeed:17});
   const mob = runtime.mobs.find(m=>m.templateId===id);
+  // The current heading wins when both attack orientations overlap.
+  // Exercise both artwork directions by setting the caster and the target.
+  if (mob.motion.kind==='ground') mob.motion.direction=facing==='left'?-1:1;
+  if (mob.motion.kind==='free') mob.motion.facing=facing;
   const origin = mobPosition(plan,mob);
   const target = {worldX:origin.worldX+(facing==='left'?-180:180),worldY:origin.worldY-5};
   const player = {targetId:context.playerId,frame:{facing:'right',mainRect:{left:-5,top:-25,right:5,bottom:0},contactRects:[]},
@@ -49,7 +53,10 @@ function trial(plan, id, facing, visual, interruptAt) {
     const tick=at/20;
     const ordinary=stepMobOrdinaryAttacks(runtime,{context,tick,player,geometryRevision:0,ready:true,
       ordinaryPrepared:true,travelPending:false});
-    if (!at) assert.equal(ordinary.starts[0]?.sourceInstanceId,mob.instanceId);
+    if (!at) {
+      assert.equal(ordinary.starts[0]?.sourceInstanceId,mob.instanceId);
+      assert.equal(mob.ordinaryAttack.facing,facing);
+    }
     finishMobOrdinaryOccupancy(plan,mob);
     feedback=stepMobOrdinaryFeedback(feedback,runtime,{ordinary,player,tick});
     if (ordinary.candidates.length) hits.push(at);

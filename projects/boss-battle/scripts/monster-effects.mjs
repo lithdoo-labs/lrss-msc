@@ -36,8 +36,8 @@ export function addMonsterEffects(field, births, extras={}) {
     const id=rule.summonEffect;
     const source=births[id];
     assert.ok(source && (id===1 || id===5),'unknown summon effect '+id);
-    // Source 1 omits all frame delays. Use the WT fallback only for that id.
-    rule.birth={...register('birth:'+id,source.frames,id===1 ? 100 : undefined),after:source.delay};
+    // 0042ea8d: 120 ms per missing canvas delay, independent of parent delay.
+    rule.birth={...register('birth:'+id,source.frames,id===1 ? 120 : undefined),after:source.delay};
   }
   for (const [id,actions] of Object.entries(extras)) {
     const slot=boss.slots.find(row=>row.templateId===id);

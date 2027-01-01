@@ -503,7 +503,7 @@ export function createMapHost(field, arrival, priorIncoming, priorSkills, prepar
       if (movement.mode !== 'climb' || previous.mode === 'climb' && previous.worldY !== movement.worldY) elapsedMs += fixedStepMs;
     }
     const follow = stepCameraFollow(relocated ? null : current.follow, movement, movement.simulationTimeMs);
-    const camera = trembleCamera(cameraForViewport({worldX: follow.x, worldY: follow.y}, viewport, field.root.data.bounds),boss,timing);
+    const camera = trembleCamera(cameraForViewport({worldX: follow.x, worldY: follow.y}, viewport, field.root.data.bounds),boss);
     const root = scene.root;
     const updates = [], add = patch => updates.push(patch);
     add({key: root.key, attrs: {set: {'camera-x': String(camera.cameraX), 'camera-y': String(camera.cameraY)}}});

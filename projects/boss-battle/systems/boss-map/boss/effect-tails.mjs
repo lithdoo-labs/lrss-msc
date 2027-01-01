@@ -1,4 +1,5 @@
 import {seekClipPresentation} from '../../../../../src/presentation/components/ms-avatar/src/presentation-timing.mjs';
+import {mobMistOpacity} from '../../../../../src/presentation/projection/mist-layout.mjs';
 import {living} from './roster.mjs';
 
 // Only a track that actually started may outlive its caster's body or slot.
@@ -42,6 +43,7 @@ export function effectTails(state,plan,nodes) {
     const key = ['tail',row.key,row.source,row.serial,row.at,
       ...(row.born != null ? [row.born] : []),...(row.instance != null ? [row.instance] : [])].join(':');
     result.push({...original,key,data:{clip},attrs:{...original.attrs,visible:'true',
+      ...(row.instance?.startsWith('mist') && {opacity:String(mobMistOpacity(clip,age))}),
       facing:row.facing ?? 'left','world-x':String(Math.round(row.x)),'world-y':String(Math.round(row.y)),
       'elapsed-ms':String(age),'frame-index':String(seekClipPresentation(clip,age).frameIndex)}});
   }

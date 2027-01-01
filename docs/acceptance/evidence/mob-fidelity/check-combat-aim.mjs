@@ -56,6 +56,18 @@ function compare(type,sp,r,probe) {
     }
   }
 }
+function checkOpacity(project) {
+  const first=project()[0];
+  const ms=first.data.clip.frames[0].durationMs;
+  assert.equal(first.data.clip.frames[1].durationMs,ms);
+  for (const [age,expected] of [[0,128],[ms/2,191],[ms,255],[ms*1.5,192],[ms*2,128]]) {
+    const node=project(age)[0];
+    assert.equal(node.key,first.key);
+    assert.equal(Number(node.attrs.opacity),expected);
+    assert.equal(Number(node.attrs['frame-index']),age>=ms && age<ms*2?1:0);
+  }
+}
+
 function checkTiles(tiles,area) {
   const xs = [...new Set(tiles.map(t=>t.x))].sort((a,b)=>a-b);
   assert.deepEqual([...new Set(tiles.map(t=>t.facing))].sort(),['left','right']);
@@ -149,6 +161,11 @@ async function world() {
       const effects=projectCasterEffects(runtime).filter(e=>e.effect.key.startsWith('m86:tile:'));
       assert.equal(effects.length,area.tiles.length);
       assert.deepEqual(effects.map(e=>e.node.attrs.facing),area.tiles.map(t=>t.facing));
+      checkOpacity((age=0)=>{
+        const skill={...mob.skill,mist:{...area,remainingMs:b.sourceFields.time*1000-age}};
+        return projectCasterEffects({...runtime,mobs:[{...mob,skill}]})
+          .filter(e=>e.effect.key.startsWith('m86:tile:')).map(e=>e.node);
+      });
       assert.ok(new Set(effects.map(e=>e.node.attrs['world-y'])).size>2);
       assert.equal(runtime.skillRandom.tileCursor,1);
       assert.equal(runtime.skillRandom.cursor,1);
@@ -245,6 +262,7 @@ async function boss() {
       const tails=effectTails(state,plan,nodes);
       assert.equal(tails.length,tiles.length);
       assert.deepEqual(tails.map(n=>n.attrs.facing),tiles.map(t=>t.facing));
+      checkOpacity((age=0)=>effectTails({...state,time:state.time+age},plan,nodes));
       assert.equal(new Set(tails.map(v=>v.key)).size,tails.length);
       assert.equal(state.seed,(Math.imul(123456,1664525)+1013904223)>>>0);
       state.time=state.mist.until;

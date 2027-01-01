@@ -1,3 +1,13 @@
+// Skill 131 levels 1, 3, 5 and 7 have two canvases per tile. The compiled
+// clips share the bitmap, but the source a0/a1 endpoints remain distinct.
+export function mobMistOpacity(clip, ageMs) {
+  const [rise,fall] = clip.frames;
+  const phase = ageMs % (rise.durationMs + fall.durationMs);
+  return phase < rise.durationMs
+    ? 128 + Math.trunc(127 * phase / rise.durationMs)
+    : 255 + Math.trunc(-127 * (phase-rise.durationMs) / fall.durationMs);
+}
+
 // GMS062 00424B14. Player casts keep the measured MG8 positions. Monster
 // skill 131 uses the column loop with inferred inset and height factors.
 export function mobMistTiles(frames, box, seed) {

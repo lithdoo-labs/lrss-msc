@@ -1,4 +1,5 @@
 import {requireMob} from './mob-contract.mjs';
+import {completeOrdinaryTiming} from './mob-ordinary-timing.mjs';
 import {compareWorldOrder, mobWorldOrderKey, validateWorldOrderKey} from '../../../../../../src/content/map/world-order.mjs';
 import {hiddenNames, mobNames, zigzagActions, speech8220001 as speech} from './mob-display-source.mjs';
 
@@ -15,6 +16,22 @@ function completeLoop(t) {
     action.frames.every((frame,i)=>frame.durationMs === source[i]), 'unreviewed sparse mob timeline');
   const frames = action.frames.map(f=>f.durationMs === null ? {...f,durationMs:120} : f);
   return {...t,actions:{...t.actions,[name]:{...action,playback:{mode:'loop'},frames}}};
+}
+
+// The verified M8.6 catalog records a 100 ms project fallback. Apply the
+// 0042ea8d default after admission, keeping the missing sourceDelay intact.
+function completeBirth(t) {
+  if (t.templateId!=='8220001' || !t.skillBindings) return t;
+  const skillBindings=t.skillBindings.map(binding=>{
+    if (binding.family!=='summon') return binding;
+    const clip=binding.clips.externalSummon;
+    requireMob(binding.skillId===200 && binding.level===77 && binding.sourceFields.summonEffect===1 &&
+      clip?.frames.length===4 && clip.frames.every((f,i)=>f.source==='Effect.wz/Summon.img/1/'+i &&
+        f.sourceDelay===null && f.durationMs===100),'unreviewed summon frame timing');
+    const frames=clip.frames.map(f=>({...f,durationMs:120}));
+    return {...binding,clips:{...binding.clips,externalSummon:{...clip,frames}}};
+  });
+  return {...t,skillBindings};
 }
 
 function displayTemplate(template) {
@@ -42,7 +59,12 @@ export function withMobDisplay(plan, field) {
   const v = field.mobDisplay;
   requireMob((v === 1 || v === 2) && plan.templates.length && !plan.mobDisplay, 'invalid WT mob display version');
   const placements = v === 2 ? plan.placements.map(p=>p.kind === 'free' ? {...p,aerialPlane:true} : p) : plan.placements;
-  return {...plan,mobDisplay:v,placements,templates:plan.templates.map(t=>displayTemplate(v === 2 ? completeLoop(t) : t))};
+  const templates=plan.templates.map(t=>{
+    if (v===1) return displayTemplate(t);
+    const timed=completeOrdinaryTiming(completeLoop(t));
+    return displayTemplate(completeBirth(timed));
+  });
+  return {...plan,mobDisplay:v,placements,templates};
 }
 
 export function withMobDepth(plan, depthPlan) {

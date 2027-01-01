@@ -56,13 +56,15 @@ for (const [id,delay] of [['8800009',1660],['8800010',800]]) {
       if (jumpPressed) assert.equal(released.movement.grounded,false);
       else assert.equal(released.incoming.numbers[0].outcome.sourceInstanceId,arm.key);
       assert.deepEqual(camera(released.root),base(released));
+      const waiting=advance(20);
+      assert.deepEqual(camera(waiting.root),base(waiting));
       const first=advance(20);
       assert.notDeepEqual(camera(first.root),base(first));
       const paused = host.publish({viewport,ticks:0},()=>{});
       assert.deepEqual(camera(paused.root),camera(first.root));
-      const settled=advance(400);
+      const settled=advance(600);
       assert.deepEqual(camera(settled.root),base(settled));
-      assert.equal(advance(1060).boss.trembleAt,at);
+      assert.equal(advance(840).boss.trembleAt,at);
       const expired = advance(20);
       assert.equal(expired.boss.trembleAt,undefined);
       assert.deepEqual(camera(expired.root),base(expired));

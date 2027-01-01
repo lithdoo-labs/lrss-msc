@@ -1,6 +1,6 @@
 # MSC 怪物行为差异裁定表
 
-**复核入口**　下表保留裁定时的依据和采用值。按[49 项复核基线](../acceptance/evidence/mob-fidelity/residual-audit.md)、[18 项实施](../acceptance/evidence/mob-fidelity/implementation-r7.md)、[r8 结论与验收](../acceptance/evidence/mob-fidelity/implementation-r8.md)、[r9 最新总表](../acceptance/evidence/mob-fidelity/implementation-r9.md)追溯各项变化。
+**复核入口**　下表保留裁定时的依据和采用值。按[49 项复核基线](../acceptance/evidence/mob-fidelity/residual-audit.md)、[18 项实施](../acceptance/evidence/mob-fidelity/implementation-r7.md)、[r8 结论与验收](../acceptance/evidence/mob-fidelity/implementation-r8.md)、[r9 总表](../acceptance/evidence/mob-fidelity/implementation-r9.md)、[r10 最新总表](../acceptance/evidence/mob-fidelity/implementation-r10.md)追溯各项变化。
 
 **状态　15 项调整已统一确认并接入。** 见[落实记录](../acceptance/evidence/mob-fidelity/implementation.md)。34 的手动解除此前已接入。这是[总计划](mob-fidelity-plan.md)第一步的完整决策清单。以[逐模板清单][表]中的 WT 默认、含 M11 的候选及 BB 四场为范围。复查对象为 233 个模板、124 条普攻、103 个主动槽，另沿每个动作向下查附属轨、弹体、命中、预警及技能子体。每行只裁定一个能独立改变的结果。同一规则影响多个模板时合并，WT 和 BB 结果不同则明确区分。
 

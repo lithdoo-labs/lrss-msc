@@ -2027,6 +2027,12 @@ test('ship presets allocate only active bodies, effects and voices and spawn exa
     try {
       assert.equal(ship.boss.slots.length, count);
       assert.equal(ship.boss.event.count, count);
+      for(const slot of ship.boss.slots) for(const kind of ['ball','hit']) {
+        const key=slot.effects['attack1:'+kind];
+        const clip=ship.root.children.find(n=>n.key===key).data.clip;
+        assert.deepEqual(clip.frames.map(f=>f.durationMs),[120,120,120]);
+        assert.ok(ship.boss.templates[slot.templateId].attacks.attack1[kind].every(f=>f.delay==null));
+      }
       assert.equal(ship.root.children.filter(n => n.children[0]?.tag === 'ms-mob').length, count);
       assert.equal(ship.root.children.filter(n => n.tag === 'ms-effect' && n.key.startsWith('boss:')).length,
         count * Object.keys(ship.boss.slots[0].effects).length);

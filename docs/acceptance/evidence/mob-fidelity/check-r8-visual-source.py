@@ -1,4 +1,4 @@
-"""Recheck the local archives and the two development references for r8/r9 visuals."""
+"""Recheck the local archives and the two development references for r8–r10 visuals."""
 from contextlib import ExitStack
 import os
 from pathlib import Path
@@ -83,6 +83,31 @@ def references():
            '005c4470 lea ecx, [ebx + 0x124]', '005c4476 mov dword ptr [ecx], eax')
     function('005c8974', 'FUN_0042b613()', '0x124) - *(int *)(unaff_EBP + -0x14) < 0',
              '0x488)', '0x48c)')
+    # A successful birth submits a layer to the global animation list.
+    lifted('00172', '005c8fcf call 0x424e82', '005c8fd6 call 0x42b613')
+    lifted('0010a', '0042b666 call 0x42e3f0', '0042b770 call 0x427af9',
+           '00429259 lea ecx, [ebx + 0x30]', '0042925c call 0x43449b')
+    lifted('00109', '00424e82 mov eax, dword ptr [0x97810c]', '00427b08 add ecx, 0x30',
+           '00427b0b call 0x435abc')
+    lifted('0010d', '004344d8 call 0x432a57', '004344df jne 0x4344e9', '004344e4 call 0x435afa')
+    function('00432a57', '*param_1 + 0x114')
+    lifted('0010b', '0042e529 call 0x42e5bf', '0042e9c2 call 0x42ea7d',
+           '0042ea8d push 0x78', '0042ea95 push 0x474', '0042eae0 call 0x412550',
+           '0042ed26 push dword ptr [ebp - 0x1c]', '0042ed67 call 0x4250ac')
+    function('00412550', '(sVar1 != 0) && (sVar1 != 10)', 'uVar3 = *(undefined4 *)(unaff_EBP + 0xc)')
+    check(base / 'openms/docs/client-evidence.md', '0x0043f768', 'default **120 ms**')
+    # 30 ms field update, including virtual dispatch to the effect manager.
+    check(root.parent / 'docs/classes/GMSv62_vtables.csv', '008ea854,9,004e549e,004eb96a ',
+          '008e8a24,2,004271d9 004278d4 00427905,00428eb4 ')
+    lifted('00209', '00825d2a mov dword ptr [0x973cd8], ecx', '008265df call 0x827a0e',
+           '00827a6b call dword ptr [eax]', '00827a72 add dword ptr [ebx + 0x18], 0x1e')
+    function('007d1e08', 'DAT_00973cd8 + 0x18')
+    lifted('0013a', '004eb987 call 0x83057d')
+    lifted('0020c', '008305cc call 0x5d5ea1', '00830648 mov ecx, dword ptr [0x97810c]',
+           '00830650 call dword ptr [eax]')
+    lifted('00109', '00427202 mov dword ptr [0x97810c], eax', '00427383 mov dword ptr [esi], 0x8e8a24')
+    lifted('0010a', '00428ec6 call 0x7d1e08', '00428eef jle 0x4291f8')
+    check(base / 'openms/docs/physics-evidence.md', '30ms catch-up steps')
     function('00423ef1', 'iVar5 == 0x83', '0x424476')
     lifted('00108', '00423f55 push 0x10', '0042444b lea eax, [ebp - 0x6c]', '00424471 call 0x424b14')
     lifted('00109', '00424b5d sar eax, 1', '00424b90 fmul qword ptr [0x8e89d0]',
@@ -170,6 +195,16 @@ def main():
             groups = indexed(child(rule, 'tile'))
             require(len(groups) == 11 and all({c.name for c in g.children()} == {'0', '1'} for g in groups),
                     'mist tile overrides')
+            for group in groups:
+                a, b = indexed(group)
+                require(values(a,'a0 a1') == (128,255) and values(b,'a0 a1') == (255,128)
+                        and prop(a,'delay') == prop(b,'delay') > 0, 'mist opacity endpoints')
+        for level, target, effect, death, birth in [('27',4230116,6,1140,800), ('77',5100000,1,810,480)]:
+            rule = child(child(child(skills,'200'),'level'),level)
+            require({slot.value for slot in indexed(rule)} == {target} and prop(rule,'summonEffect') == effect,
+                    'summoned child')
+            die = child(mobs[f'{target}.img'].parse(),'die1')
+            require(sum(prop(f,'delay') for f in indexed(die)) == death > birth, 'death vs birth length')
         births = fixed_source(stack, 'Effect', archives)['Summon.img'].parse()
         for key, delay, frame_delays in [('1', None, [None]*4), ('5', 660, [90]*12), ('6', 800, [100]*8)]:
             node = child(births, key)

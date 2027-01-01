@@ -1,6 +1,6 @@
 # MSC 怪物行为考证与整体实施计划
 
-**当前结论**　[r9 统一复核与验收](../acceptance/evidence/mob-fidelity/implementation-r9.md)按原 49 项列出本轮改动、复核、产品裁定和剩余证据。沿用 [r8](../acceptance/evidence/mob-fidelity/implementation-r8.md) 的五项本地验收，补齐高密度图采样和离线模块验证。P1–P7 表示能力，P8–P17 表示证据与验收，后者不另计功能。
+**当前结论**　[r10 统一复核与验收](../acceptance/evidence/mob-fidelity/implementation-r10.md)按原 49 项标出本轮改动、产品裁定和待证行为。沿用 [r9](../acceptance/evidence/mob-fidelity/implementation-r9.md) 的五项验收，补验 WT 冰雷免疫、浏览器存储和跨版地图缓存。P1–P7 表示能力，P8–P17 表示证据与验收，后者不另计功能。
 
 **当前步骤**　[裁定表](mob-fidelity-decisions.md)保留历史依据。18 已补越界反向和追击期限收短，强制回巢与额外恢复仍缺触发证据。43 的 5、6 号出生延时保留跨版近似，48 的对白仍需有效外部条件。继续以尽量还原为目标，仅保留与已确认产品决定直接冲突的部分。
 
@@ -137,7 +137,7 @@ r5 的 WT 有 13 个本体的 `zigzag` 按正序循环，其中 12 个的主框�
 | P14 状态与豁免 | P5 | [八槽定点检查](../acceptance/evidence/mob-fidelity/check-visual-slots.mjs)覆盖 15 图 24 组新增引用，7 种施放者分别走完身体动作。另测[三尾狐诅咒](../acceptance/evidence/mob-fidelity/curse.md)750 步、同一受术者双增益、图标消退和快照。BB 保留原有免疫与伤害来源规则 |
 | P15 后继与场景边界 | P6 | [十图检查](../acceptance/evidence/mob-fidelity/succession.md)覆盖单图 66 个后继、容量和异常快照。另测 4 图错开 20 ms 致死，修复[空中致死 12 例](../acceptance/evidence/mob-fidelity/succession.md#空中致死与落地)的追击标记差异。[#96 的地形反例](../acceptance/evidence/mob-fidelity/mine.md)保留在实验中，不更改正式打法 |
 | P16 表现与开销 | P7 | [排序、音效与采样](../acceptance/evidence/mob-fidelity/presentation.md)含 900 步追击及 106 怪地图，每轮 6 秒内 15 只怪物发起 16 次跳跃。Node 测量不代表设备帧耗时 |
-| P17 版本验收 | P7 | [旧内容六图](../acceptance/evidence/mob-fidelity/README.md#实施基线与蝴蝶精复查)及 [r4](../acceptance/evidence/mob-fidelity/candidates.md)保留原记录。[r5](../acceptance/evidence/mob-fidelity/slots-v3.md)按图检查技能、组件、图片、音效和预加载。[r9 候选](../acceptance/evidence/mob-fidelity/implementation-r9.md)完成封装回读和[安装模块定点验证](../acceptance/evidence/mob-fidelity/r9-offline.md)。尚未正式发布 |
+| P17 版本验收 | P7 | [旧内容六图](../acceptance/evidence/mob-fidelity/README.md#实施基线与蝴蝶精复查)及 [r4](../acceptance/evidence/mob-fidelity/candidates.md)保留原记录。[r5](../acceptance/evidence/mob-fidelity/slots-v3.md)按图检查技能、组件、图片、音效和预加载。[r10 候选](../acceptance/evidence/mob-fidelity/implementation-r10.md)完成封装回读和[离线安装与缓存定点验证](../acceptance/evidence/mob-fidelity/r10-offline.md)。尚未正式发布 |
 
 ### 代码入口
 

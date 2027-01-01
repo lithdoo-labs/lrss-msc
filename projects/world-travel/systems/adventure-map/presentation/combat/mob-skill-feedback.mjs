@@ -4,6 +4,7 @@ import { mobPosition } from '../../map/map-runtime-state.mjs';
 import { admittedSkillBinding } from '../../combat/mob/mob-skill-content.mjs';
 import { mobPlacement } from '../../combat/mob/mob-placement.mjs';
 import { affectedAnchor } from '../../../../../../src/presentation/projection/effect-anchor.mjs';
+import { mobMistOpacity } from '../../../../../../src/presentation/projection/mist-layout.mjs';
 import { ordinaryClipTiming } from './mob-ordinary-feedback-projection.mjs';
 import { ordinaryBodyAppearance } from '../../combat/mob/mob-ordinary-attack-plan.mjs';
 import { mobDecimalAttr } from '../field/mob-render-projection.mjs';
@@ -33,7 +34,7 @@ function preparedClip(raw, mode) {
   return clips.get(raw);
 }
 
-function effectNode(key, sceneEpoch, { clip, timeline }, age, facing, x, y) {
+function effectNode(key, sceneEpoch, { clip, timeline }, age, facing, x, y, opacity) {
   const data = { presentation: { sceneEpoch, effectKey: key, notifyReady: false }, clip };
   const attrs = {
     'world-x': mobDecimalAttr(x),
@@ -42,6 +43,7 @@ function effectNode(key, sceneEpoch, { clip, timeline }, age, facing, x, y) {
     facing,
     visible: 'true',
     ...(timeline.durationMs ? ordinaryClipTiming(timeline, age) : {'frame-index':'0','elapsed-ms':'0',opacity:'255'}),
+    ...(opacity!==undefined && {opacity:String(opacity)}),
   };
   validateEffectData(data);
   validateEffectAttrs(attrs, data);
@@ -118,12 +120,17 @@ export function projectCasterEffects(runtime) {
     const template = runtime.plan.templates.find(t => t.templateId === mob.templateId);
     const binding = admittedSkillBinding(template,cast?.bindingIndex);
     const { worldX, worldY } = mobPosition(runtime.plan, mob);
-    if (mob.summon && mob.summon.bornMs!==null && mob.combat.life==='alive') {
+    if (mob.summon && mob.summon.bornMs!==null && mob.combat.life!=='retired') {
       const parent=runtime.mobs.find(m=>m.instanceId===mob.summon.owner);
       const summon=runtime.plan.templates.find(t=>t.templateId===parent.templateId).skillBindings.find(b=>b.family==='summon');
       const {placement,release,bornMs}=mob.summon;
       const prepared=preparedClip(summon.clips.externalSummon,'hold'), age=runtime.simulationTimeMs-(release?.atMs ?? bornMs);
-      if (age>=0 && age<prepared.timeline.durationMs) {
+      // 00427af9 queues the emitted layer independently. Both admitted
+      // children retain their death pose longer than the entire birth clip.
+      // A release due on or after the lethal tick was never published.
+      const emittedBeforeDeath=runtime.plan.mobDisplay===2 && mob.combat.life==='dying' &&
+        age>mob.actionElapsedMs;
+      if ((mob.combat.life==='alive' || emittedBeforeDeath) && age>=0 && age<prepared.timeline.durationMs) {
         const key=['m86:summon',sceneEpoch,mob.instanceId].join(':');
         const anchor=runtime.plan.mobDisplay===2 ? release ?? placement : {worldX,worldY};
         effects.push({node:effectNode(key,sceneEpoch,prepared,age,'left',anchor.worldX,anchor.worldY),
@@ -136,7 +143,9 @@ export function projectCasterEffects(runtime) {
       for (const [i,tile] of area.tiles.entries()) {
         const key=['m86:tile',sceneEpoch,mob.instanceId,area.serial,i].join(':');
         const prepared=preparedClip(b.clips['tile/'+tile.variant],'loop');
-        effects.push({node:effectNode(key,sceneEpoch,prepared,(b.sourceFields.time*1000-area.remainingMs)%prepared.timeline.durationMs,tile.facing ?? 'left',tile.x,tile.y ?? area.box.bottom),
+        const age=(b.sourceFields.time*1000-area.remainingMs)%prepared.timeline.durationMs;
+        const opacity=runtime.plan.mobPursuit===2 ? mobMistOpacity(prepared.clip,age) : undefined;
+        effects.push({node:effectNode(key,sceneEpoch,prepared,age,tile.facing ?? 'left',tile.x,tile.y ?? area.box.bottom,opacity),
           effect:{key,relation:'after',effectClass:'area',orderSerial:area.serial,componentIndex:i,owner:{kind:'mob',instanceId:mob.instanceId}}});
       }
     }

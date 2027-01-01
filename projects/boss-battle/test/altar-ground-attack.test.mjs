@@ -52,25 +52,29 @@ test('altar tremble and footing are independent and the camera returns to its un
   assert.equal(state.trembleAt,undefined);
   assert.equal(evadesArmStrike(state,mob,{...attack,jumpAttack:0},air,target),false);
   assert.equal(trembleCamera(base,state),base);
-  state.time+=20;
+  assert.equal(trembleCamera(base,{...state,time:829}),base);
+  state.time+=30;
   const impulse=trembleCamera(base,state);
   assert.notDeepEqual(impulse,base);
   assert.deepEqual(trembleCamera(base,state),impulse);
   for(let i=1;i<=20;i++) {
     const radius=30*0.85**(i-1), low=-Math.trunc(radius), high=low+Math.trunc(2*radius);
-    const pose=trembleCamera(base,{...state,time:800+i*20});
+    const pose=trembleCamera(base,{...state,time:800+i*30});
+    assert.deepEqual(trembleCamera(base,{...state,time:800+i*30+29}),pose);
     for(const axis of ['cameraX','cameraY']) {
       const delta=pose[axis]-base[axis];
       assert.ok(Number.isInteger(delta) && delta>=low && delta<high);
     }
   }
-  assert.equal(trembleCamera(base,{...state,time:1220}),base);
+  assert.equal(trembleCamera(base,{...state,time:1430}),base);
   // A new source restarts the oscillator without adding a second impulse.
   state.time=920;
   evadesArmStrike(state,mob,attack,air,target);
   assert.equal(trembleCamera(base,state),base);
-  assert.deepEqual(trembleCamera(base,{...state,time:940}),trembleCamera(base,{time:940,trembleAt:920}));
-  assert.equal(trembleCamera(base,{...state,phase:'victory'}),base);
+  assert.equal(trembleCamera(base,{...state,time:940}),base);
+  assert.deepEqual(trembleCamera(base,{...state,time:960}),trembleCamera(base,{time:960,trembleAt:920}));
+  assert.equal(trembleCamera(base,{...state,time:960,phase:'victory'}),base);
+  assert.equal(trembleCamera(base,{time:960}),base);
   assert.equal(trembleCamera(base,{...state,time:920+trembleMs}),base);
   assert.deepEqual(base,{cameraX:-555,cameraY:147});
 });

@@ -22,12 +22,11 @@ export function withMobPursuit(plan, field) {
 // The second level of Map.wz foothold/layer/platform/id is the native group.
 // Include vertical and reversed segments. Walking routes are a filtered subset.
 const geometry = new WeakMap();
-function groupsFor(plan) {
-  let groups = geometry.get(plan);
-  if (groups) return groups;
+function geometryFor(plan) {
+  const cached = geometry.get(plan);
+  if (cached) return cached;
   const byPlatform = new Map();
-  // The collision index is sorted by support ID. Reconstruct the numeric
-  // Map.wz nesting order before a random index selects a group or segment.
+  // Keep the existing numeric indices for active groups in saved flights.
   const segments = [...plan.footholdCollisionPlan.segments].sort((a,b) =>
     a.layer-b.layer || a.platform-b.platform || a.id-b.id);
   for (const {platform,x1,x2,y1,y2} of segments) {
@@ -35,22 +34,33 @@ function groupsFor(plan) {
     requireMob(length >= 1, 'invalid flight segment');
     let group = byPlatform.get(platform);
     if (!group) {
-      group = {platform,left:Infinity,right:-Infinity,segments:[]};
+      group = {index:byPlatform.size,left:Infinity,right:-Infinity,segments:[]};
       byPlatform.set(platform,group);
     }
     group.left = Math.min(group.left,x1,x2);
     group.right = Math.max(group.right,x1,x2);
     group.segments.push({x1,y1,tx:(x2-x1)/length,ty:(y2-y1)/length,length:Math.trunc(length)});
   }
-  groups = [...byPlatform.values()];
+  const groups = [...byPlatform.values()];
   requireMob(groups.length > 0, 'missing flight geometry');
-  if (Object.isFrozen(plan)) geometry.set(plan,groups);
-  return groups;
+  // 0086074d appends a platform on its first encounter in the nested
+  // directory. In the reviewed 079 maps both layers and their platforms
+  // first appear in order of their earliest support ID (see 103000104).
+  // Within each platform segment order already matches the saved layout.
+  const layers=new Map();
+  for (const {layer,platform} of segments.sort((a,b)=>a.id-b.id)) {
+    if (!layers.has(layer)) layers.set(layer,new Set());
+    layers.get(layer).add(byPlatform.get(platform).index);
+  }
+  const order=[...new Set([...layers.values()].flatMap(ids=>[...ids]))];
+  const result={groups,byPlatform,order};
+  if (Object.isFrozen(plan)) geometry.set(plan,result);
+  return result;
 }
 
 export function aboveOtherGroup(plan,source,sourceGroup,target,targetGroup) {
   if (sourceGroup===targetGroup || target.worldY>=source.worldY) return false;
-  const group=groupsFor(plan).find(g=>g.platform===targetGroup);
+  const group=geometryFor(plan).byPlatform.get(targetGroup);
   return !!group && source.worldX>group.left && source.worldX<group.right;
 }
 
@@ -58,9 +68,8 @@ export function aboveOtherGroup(plan,source,sourceGroup,target,targetGroup) {
 // range. 007f8d64 reverses on overflow and 007f9482 caps the remaining lease.
 export function limitJumpPursuit(plan,ai,spawnGroup,currentGroup,x,travel,stepMs) {
   if (!travel || !ai.target) return travel;
-  const groups=groupsFor(plan);
-  const spawn=groups.find(g=>g.platform===spawnGroup);
-  const current=spawnGroup===currentGroup ? spawn : groups.find(g=>g.platform===currentGroup);
+  const {byPlatform}=geometryFor(plan);
+  const spawn=byPlatform.get(spawnGroup), current=byPlatform.get(currentGroup);
   const left=Math.min(spawn.left,current.left), right=Math.max(spawn.right,current.right);
   const margin=right-left>40 ? 20 : 0;
   const edge=travel<0 ? left+margin : right-margin;
@@ -197,9 +206,10 @@ export function selectFlightGoal(plan,m,bounds,target=null) {
     x=Math.trunc(target.worldX)+draw(words,2,240)-120;
     y=Math.trunc(target.worldY)+draw(words,3,80)-40;
   } else {
-    const groups=groupsFor(plan);
+    const {groups,order}=geometryFor(plan);
     if (m.goalKind!=='roam' || !m.remainingGoals) {
-      m.goalGroup=draw(words,1,groups.length);
+      const index=draw(words,1,groups.length);
+      m.goalGroup=plan.mobPursuit===2 ? order[index] : index;
       const {left,right}=groups[m.goalGroup];
       m.remainingGoals=Math.floor((right-left+40+draw(words,0,200))/8);
     }
@@ -231,7 +241,7 @@ export function validateFlight(plan,m,target) {
   }
   oneOf(m.goalKind,modes);
   if (m.goalKind==='roam') {
-    const groups=groupsFor(plan);
+    const {groups}=geometryFor(plan);
     number(m.goalGroup,0,groups.length-1,true);
     const group=groups[m.goalGroup];
     number(m.remainingGoals,0,Math.floor((group.right-group.left+239)/8)-1,true);

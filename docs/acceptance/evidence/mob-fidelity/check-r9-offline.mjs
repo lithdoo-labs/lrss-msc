@@ -47,20 +47,24 @@ function reader(product,round) {
   return name=>readFile(join(root,dir,name));
 }
 
+const round=process.argv[2]==='--r10'?10:9;
 async function probe(product) {
-  const old=reader(product,8),fresh=reader(product,9);
+  const old=reader(product,round-1),fresh=reader(product,round);
   const [before,after]=await Promise.all([old,fresh].map(async read=>JSON.parse(await read(launchPath))));
   const {basePath,appId,release:expected,generation}=after.offlineRelease;
   assert.equal(before.offlineRelease.basePath,basePath);
   assert.equal(before.offlineRelease.appId,appId);
   assert.ok(expected>before.offlineRelease.release);
-  assert.notEqual(generation,before.offlineRelease.generation);
+  // The PWA shell is allowed to stay identical when only game code/data change.
+  const sameShell=generation===before.offlineRelease.generation;
+  if(sameShell) assert.deepEqual(JSON.parse(await fresh('generation.json')),JSON.parse(await old('generation.json')));
+  assert.notEqual(after.index.sha256,before.index.sha256);
   assert.notEqual(before.bundleId,after.bundleId);
   const verify=read=>loadRelease({read,basePath,appId,expected});
   const swap=(name,other)=>verify(path=>(path===name?other:fresh)(path));
-  await assert.rejects(swap(launchPath,old),/Invalid PWA index identity/);
+  await assert.rejects(swap(launchPath,old),sameShell?/installation-index\.json/:/Invalid PWA index identity/);
   await assert.rejects(swap(indexPath,old),/installation-index\.json/);
-  const other=reader(product==='wt'?'m11':'wt',9);
+  const other=reader(product==='wt'?'m11':'wt',round);
   await assert.rejects(swap(launchPath,other),product==='bb'?/Invalid offline release/:/installation-index\.json/);
 
   const files=new Map();

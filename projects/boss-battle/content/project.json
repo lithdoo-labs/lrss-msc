@@ -27,6 +27,6 @@
       "experimental": {"radiusMode": "directional", "areaMode": "ground"}},
     {"kind": "sequence", "mapId": "220080001", "title": "闹钟", "sequence": ["8500000", "8500001", "8500002"],
       "reactorAt": 2000, "spawnMs": 3700, "attackIntervalMs": 2400, "cleanseDelayMs": 1000, "clearOnStage": true,
-      "x": -410, "y": -387, "clockSpeed": 60, "mineSpeed": 100, "fuseMs": 600, "skill2FrameMs": 70, "edgeFrameMs": 90}
+      "x": -410, "y": -387, "clockSpeed": 60, "mineSpeed": 100, "fuseMs": 600, "skill2FrameMs": 120, "edgeFrameMs": 120}
   ]
 }
