@@ -9082,7 +9082,25 @@ function mapObjectFramesToDecode(validated) {
   return frames.slice(0, 1);
 }
 
-function paintMapObjectFrame(context, bitmap, image, draw, layout, scrollOffsetX = 0, camera = { x: 0, y: 0 }, elapsedMs = 0) {
+// Validated frame lists are immutable. Cache dimensions only, never a canvas
+// or bitmap. Recheck the viewport ratio and device budget on every paint.
+const objectAnimationBounds = new WeakMap();
+function animationBounds(frames) {
+  if (objectAnimationBounds.has(frames)) return objectAnimationBounds.get(frames);
+  let w = 0, h = 0, largest = 0;
+  for (const { image } of frames) {
+    w = Math.max(w, image.source.w);
+    h = Math.max(h, image.source.h);
+    largest = Math.max(largest, image.source.w * image.source.h);
+  }
+  // Cap padding at 25% above the largest individual frame. Combining the
+  // width of a panorama with the height of a tall sprite can be expensive.
+  const bounds = w * h <= largest * 1.25 && mapObjectCycleDurationMs(frames) > 0 ? { w, h } : null;
+  objectAnimationBounds.set(frames, bounds);
+  return bounds;
+}
+
+function paintMapObjectFrame(context, bitmap, image, draw, layout, scrollOffsetX = 0, camera = { x: 0, y: 0 }, elapsedMs = 0, surface = image.source) {
   const source = image.source;
   if (layout?.flowMotion) {
     context.clearRect(0, 0, layout.canvasWidth, layout.canvasHeight);
@@ -9099,7 +9117,8 @@ function paintMapObjectFrame(context, bitmap, image, draw, layout, scrollOffsetX
   const frameW = layout?.frameWidth ?? source.w;
   const frameH = layout?.frameHeight ?? source.h;
   if (!layout) {
-    context.clearRect(0, 0, source.w, source.h);
+    // The previous pose can extend beyond the current sprite on either axis.
+    context.clearRect(0, 0, surface.w, surface.h);
     const opacity = Number.isInteger(draw?.opacity) ? draw.opacity : 255;
     context.globalAlpha = opacity / 255;
     if (draw?.flip) {
@@ -10095,8 +10114,16 @@ class MsMapObject extends SpikeElement {
 
   _objectSurface(validated, index) {
     const { layout, frames } = validated;
+    const ratio = viewportPaintRatio(this);
+    if (!layout && validated.mode !== "reactor" && frames.length > 1 && Number.isInteger(ratio)) {
+      const bounds = animationBounds(frames);
+      // Padding alone must never force a lower-resolution paint.
+      if (bounds && deviceCanvasFitsBudget(bounds.w * ratio, bounds.h * ratio)) {
+        return chooseFieldCanvas(bounds.w, bounds.h, ratio);
+      }
+    }
     const { w, h } = frames[index].image.source;
-    return chooseFieldCanvas(layout?.canvasWidth ?? w, layout?.canvasHeight ?? h, viewportPaintRatio(this));
+    return chooseFieldCanvas(layout?.canvasWidth ?? w, layout?.canvasHeight ?? h, ratio);
   }
 
   _syncAnimLoop() {
@@ -10199,6 +10226,7 @@ class MsMapObject extends SpikeElement {
       this._scrollOffsetX,
       { x: this._box.worldX, y: this._box.worldY },
       this._flowElapsedMs,
+      surface,
     );
     if (countCommit) this._paintCommits += 1;
     return true;

@@ -151,7 +151,38 @@ export function createVictoriaProbe(diagnostic=false){
       return {frames,bindings,loaf};
     }};
   }
-  const timing=diagnostic?startTiming():null;
+  // Observe coordinate *application* separately from rAF sampling. Multiple
+  // updates can reach the page between callbacks. These are microtask times,
+  // not message delivery times or evidence of presentation.
+  function startMotion(){
+    const frames=[],applied=[];
+    const field=document.querySelectorAll('ms-map-object,ms-map-back');
+    let trackedScene,host;
+    const clock=()=>performance.timeOrigin+performance.now();
+    function changes(){
+      const values=[coordinate(host,'world-x'),coordinate(host,'world-y'),
+        coordinate(trackedScene,'camera-x'),coordinate(trackedScene,'camera-y')];
+      const last=applied.at(-1);
+      if(!last || values.some((v,i)=>v!==last[i+1]))applied.push([clock(),...values]);
+    }
+    const observer=new MutationObserver(changes);
+    function sample(){
+      if(scene!==trackedScene || host!==player?.parentElement){
+        observer.disconnect();
+        trackedScene=scene;
+        host=player?.parentElement;
+        if(scene)observer.observe(scene,{attributes:true,attributeFilter:['camera-x','camera-y']});
+        if(host)observer.observe(host,{attributes:true,attributeFilter:['world-x','world-y']});
+        changes();
+      }
+      let paints=0;
+      for(const node of field)paints+=node._animationPaints??0;
+      frames.push([clock(),paints]);
+    }
+    return {sample,finish(){observer.disconnect();return {frames,applied}}};
+  }
+  const motion=diagnostic==='motion'?startMotion():null;
+  const timing=diagnostic===true?startTiming():null;
   function sample(time){
     const callback=timing?performance.timeOrigin+performance.now():null;
     if(!scene?.isConnected){
@@ -160,6 +191,7 @@ export function createVictoriaProbe(diagnostic=false){
     }
     if(!player?.isConnected)player=scene?.querySelector('ms-world-item>ms-avatar,ms-world-item>ms-morph');
     const host=player?.parentElement;
+    motion?.sample();
     positions.push([time,coordinate(host,'world-x'),coordinate(host,'world-y'),
       coordinate(scene,'camera-x'),coordinate(scene,'camera-y')]);
     // Published by ms-avatar after drawing. Count changes, not paint requests.
@@ -172,5 +204,6 @@ export function createVictoriaProbe(diagnostic=false){
     observeNumbers(time);
     timing?.observe(time,callback);
   }
-  return {sample,result:()=>({positions,poses,hits,...(timing && {timing:timing.finish()})})};
+  return {sample,result:()=>({positions,poses,hits,...(timing && {timing:timing.finish()}),
+    ...(motion && {motion:motion.finish()})})};
 }

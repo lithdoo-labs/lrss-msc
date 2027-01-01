@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {percentile,stats,summarizeWorker} from './metrics.mjs';
+import {motionTimeline} from './motion-timeline.mjs';
 
-const regions=new Map([['101000000','010'],['104040002','010'],['105040305','012'],['105090900','012']]);
+const regions=new Map([['101000000','010'],['104040002','010'],['105040305','012'],['105090900','012'],['910000000',null]]);
 const codes={idle:null,right:'ArrowRight',left:'ArrowLeft',Q:'KeyQ',E:'KeyE',X:'KeyX'};
 export const focusMs=5000;
 export function focusScenario(name){
@@ -163,6 +164,8 @@ function analyzeWindow(w,id,focus){
     // for the same presentation remain unknown even after another read.
     ready.set(actual,ready.has(actual) && ready.get(actual)!==t?null:t);
   });
+  const worker=w.worker?.projection ? workerSummary(w) : null;
+  const timeline=probe?.motion ? motionTimeline(w,worker?.valid && worker.zeroPatches!=null,ready) : null;
   const events=[];
   function stream(name,times,shift){
     assert.ok(times.at(-1)-times[0]>=.9*elapsedMs &&
@@ -180,10 +183,12 @@ function analyzeWindow(w,id,focus){
       if(ms>40)row.over40++;
       if(ms>100)row.over100++;
       row.max=Math.max(row.max,ms);
-      if(ms<=(name==='raf'?40:100))continue;
+      const threshold=name==='raf' || timeline ? 40 : 100;
+      if(ms<=threshold)continue;
       const player=movement(positions,start,end,1),camera=probe?movement(positions,start,end,3):null;
       events.push({stream:name,phase,startMs:Math.round(start-page.start),ms,
         ...(name==='surface' && waits(ready,times[i-1],times[i])),
+        ...(name==='surface' && timeline && {pipeline:timeline.gap(times[i-1],times[i])}),
         moved:player.any,movedInside:player.inside,movedAtBoundary:player.boundary,
         cameraMoved:camera?.any??null,cameraMovedInside:camera?.inside??null,cameraMovedAtBoundary:camera?.boundary??null,
         ...(timing && {effects:effectSummary(timing.filter(f=>start<f.raf && f.raf<=end))}),
@@ -197,7 +202,8 @@ function analyzeWindow(w,id,focus){
   }
   const raf=stream('raf',page.frames,0),surface=stream('surface',presented,offset);
   return {elapsedMs,raf,surface,events,hits:probe?.hits.length??null,
-    ...(w.worker?.projection && {worker:workerSummary(w)}),
+    ...(worker && {worker}),
+    ...(timeline && {pipeline:timeline.summary}),
     ...(timing && {effects:effectSummary(timing)}),
     poseChanges:probe?.poses?.length ? probe.poses.length-1 : null,
     motion:probe?{player:motion(positions,1),camera:motion(positions,3)}:null};
@@ -219,14 +225,21 @@ function summarize(windows,name){
 
 export function analyzeVictoria(trial){
   assert.ok(trial.mode==='victoria' && trial.v.mode==='local','Expected offline Victoria data');
-  const focus=focusScenario(trial.scenario),maps={},rejected=[];
+  const motion=['market-motion','dungeon-motion'].includes(trial.scenario),maps={},rejected=[];
   for(const [index,w] of trial.windows.entries()){
-    const id=focus?.id??w.label.slice(-9);
-    if(!regions.has(id))continue;
     try{
-      assert.equal(w.label,focus ? trial.scenario : trial.scenario+'-'+id,'Unexpected window label');
+      const focus=focusScenario(motion?w.label:trial.scenario);
+      const id=focus?.id??w.label.slice(-9);
+      if(motion){
+        const market=trial.scenario==='market-motion';
+        assert.ok(focus && (market ? id==='910000000' : ['105040305','105090900'].includes(id)) &&
+          w.page?.probe?.motion,'Invalid movement window');
+      }else{
+        if(!regions.has(id))continue;
+        assert.equal(w.label,focus ? trial.scenario : trial.scenario+'-'+id,'Unexpected window label');
+      }
       const window=analyzeWindow(w,id,focus);
-      (maps[id]??={windows:[]}).windows.push({index,...window});
+      (maps[id]??={windows:[]}).windows.push({index,...(motion&&{phase:focus.phase}),...window});
     }catch(error){
       if(!(error instanceof assert.AssertionError))throw error;
       rejected.push({index,label:w.label,reason:error.message.split('\n')[0]});
@@ -235,7 +248,7 @@ export function analyzeVictoria(trial){
   for(const map of Object.values(maps)){
     map.raf=summarize(map.windows,'raf');
     map.surface=summarize(map.windows,'surface');
-    const gaps=map.windows.flatMap(w=>w.events.filter(e=>e.stream==='surface'));
+    const gaps=map.windows.flatMap(w=>w.events.filter(e=>e.stream==='surface' && e.ms>100));
     map.surface.gapMovement={changed:gaps.filter(e=>e.moved).length,
       unchanged:gaps.filter(e=>e.moved===false).length,unknown:gaps.filter(e=>e.moved===null).length};
   }

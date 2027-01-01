@@ -57,6 +57,16 @@ async function coolDown(){
     return c<=ceiling;
   },1800000,60000);
 }
+// Browser compositor stages are nested under the same async trace ID.
+const motionStages=new Map([
+  ['SubmitCompositorFrameToPresentationCompositorFrame',{b:'submit',e:'present'}],
+  ['SubmitToReceiveCompositorFrame',{e:'receive'}],
+  ['StartDrawToSwapStart',{b:'startDraw',e:'swapStart'}],
+  ['SwapStartToBufferAvailable',{e:'available'}],
+  ['BufferAvailableToBufferReady',{e:'bufferReady'}],
+  ['LatchToSwapEnd',{b:'latch'}],
+  ['SwapEndToPresentationCompositorFrame',{b:'swapEnd',e:'SwapEndToPresentationCompositorFrame'}],
+]);
 async function connect(s){
   const target=await until(s.url,async()=>{
     const list=await fetch('http://127.0.0.1:'+cdp+'/json/list',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>[]);
@@ -75,6 +85,26 @@ async function connect(s){
       for(const event of params.value){
         const {name,pid,tid,ts,dur,ph}=event;
         if(name===trace.mark){trace.pid=pid;trace.tid=tid;trace.ts=ts}
+        if(trace.motion){
+          // Renderer only. Keep the specific Chromium early-out reason, never
+          // serialize arbitrary trace arguments, frame contents or URLs.
+          if(pid!==trace.pid || ts<trace.ts)continue;
+          if(ph==='X' && name==='Scheduler::BeginMainFrameAborted'){
+            const empty=event.args?.reason==='CommitEarlyOutReason::kFinishedNoUpdates';
+            trace.events.push([ts,empty?'noUpdate':'otherAbort']);
+          }else if(ph==='b' || ph==='e'){
+            const stage=motionStages.get(name)?.[ph];
+            if(!stage)continue;
+            const id=event.id2?.local??event.id2?.global??event.id;
+            if(id!=null)trace.events.push([ts,stage,id]);
+          }else if(ph==='I' && name==='DrawFrame' ||
+            ph==='X' && (name==='LayerTreeHostImpl::FinishCommit' || name==='ProxyMain::BeginMainFrame')){
+            trace.events.push([ts,name,dur??0]);
+          }else if(ph==='X' && dur>=4000 && /^(RunTask|HandlePostMessage|FireAnimationFrame|MinorGC|MajorGC|FunctionCall|Layout|PrePaint|Paint|Layerize|RasterTask|UpdateLayoutTree)$/.test(name)){
+            trace.events.push([ts,name,dur,tid===trace.tid?'main':tid]);
+          }
+          continue;
+        }
         // Keep only native event names and timings. No arguments, URLs,
         // script text, screenshots or unrelated renderer data in the report.
         if(ph==='X' && dur>=100 && /^(?:UpdateLayoutTree|Layout|PrePaint|Paint|Commit|CompositeLayers|Layerize|RasterTask|FunctionCall|RunTask|HandlePostMessage|ThreadControllerImpl::RunTask|V8\.GC[\w.]*|EventDispatch|FireAnimationFrame|RunMicrotasks|TimerFire|HitTest|MinorGC|MajorGC|Decode Image|ImageDecodeTask|PaintImage|DrawFrame|UpdateLayer|ActivateLayerTree|BeginMainThreadFrame|[\w:]+::(?:Draw|DrawLayers|Commit|Paint|Composite|BeginMainFrame|Raster|UpdateLayers))$/.test(name)){
@@ -82,7 +112,10 @@ async function connect(s){
         }
       }
     }
-    if(trace && method==='Tracing.tracingComplete')trace.complete=true;
+    if(trace && method==='Tracing.tracingComplete'){
+      trace.complete=true;
+      trace.lost=params.dataLossOccurred;
+    }
     if(method==='Target.attachedToTarget' && params.targetInfo.type==='worker'){
       const url=params.targetInfo.url.split('?')[0];
       if(url===s.url+'session-worker.js'||url===s.url+'worker-runner.js'){
@@ -154,17 +187,24 @@ async function connect(s){
     assert.ok(response.ok,'Failed to close the isolated test page');
     ws.close();
   };
-  const startTrace=async()=>{
-    trace={mark:'wt-training-'+Date.now(),events:[]};
-    await send('Tracing.start',{categories:'-*,blink.user_timing,devtools.timeline,disabled-by-default-devtools.timeline.frame,cc,toplevel,disabled-by-default-devtools.timeline,v8',transferMode:'ReportEvents'});
+  const startTrace=async(motion=false)=>{
+    trace={mark:'wt-m11-'+Date.now(),events:[],motion};
+    const categories='-*,blink.user_timing,devtools.timeline,disabled-by-default-devtools.timeline.frame,cc,'+
+      (motion?'benchmark,toplevel':'toplevel,disabled-by-default-devtools.timeline,v8');
+    await send('Tracing.start',{categories,transferMode:'ReportEvents'});
     trace.clock=await ev('performance.timeOrigin+performance.mark('+JSON.stringify(trace.mark)+').startTime');
   };
   const finishTrace=async()=>{
     await send('Tracing.end');
     await until('target renderer trace',()=>trace.complete,30000,100);
     assert.ok(trace.pid && trace.tid && trace.ts,'No target renderer marker');
-    const {pid,tid,ts,clock,events}=trace;
+    const {pid,tid,ts,clock,events,motion,lost}=trace;
     trace=null;
+    if(motion){
+      assert.ok(!lost,'Incomplete renderer trace');
+      // Native microseconds. The marker pairs Chrome's clock with page time.
+      return {clock,ts,events:events.sort((a,b)=>a[0]-b[0])};
+    }
     return {clock,events:events.filter(row=>row[0]===pid).map(([,thread,time,duration,name,cpu])=>
       [thread===tid?'main':thread,(time-ts)/1000,duration/1000,name,cpu==null?null:cpu/1000])};
   };

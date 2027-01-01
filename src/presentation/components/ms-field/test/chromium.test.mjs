@@ -1132,6 +1132,41 @@ test("M7.7 failed animated Back replacement retains last-good pixels", { timeout
   assert.deepEqual(page.__pageErrors, []);
 });
 
+test("a reused object canvas clears both margins and mirrors the smaller pose at its own edge", async t => {
+  const page = await chromium.newPage({ deviceScaleFactor: 2 });
+  t.after(() => page.close());
+  await page.addScriptTag({ content: scriptBytes.toString("utf8") });
+  const samples = await page.evaluate(() => {
+    const object = document.createElement("ms-map-object");
+    const frames = [[12, 10], [10, 9]].map(([w, h], index) => ({
+      delay: 100, draw: { flip: index === 1, origin: [0, 0] },
+      image: { source: { x: 0, y: 0, w, h } },
+    }));
+    object._validated = { mode: "local-animation", frames };
+    object._box = { worldX: 0, worldY: 0 };
+    object._frameBitmaps = frames.map(({ image: { source } }, index) => {
+      const sprite = document.createElement("canvas");
+      sprite.width = source.w;
+      sprite.height = source.h;
+      const ctx = sprite.getContext("2d");
+      ctx.fillStyle = index ? "#00ff00" : "#ff0000";
+      ctx.fillRect(0, 0, index ? 1 : source.w, source.h);
+      return sprite;
+    });
+    const canvas = object.shadowRoot.querySelector("canvas");
+    const ctx = canvas.getContext("2d");
+    return [0, 1, 0].map(index => {
+      object._displayFrame = index;
+      object._redrawFrame();
+      const pixel = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+      return [canvas.width, canvas.height, pixel(0, 0), pixel(19, 17), pixel(20, 17), pixel(19, 18)];
+    });
+  });
+  const red = [255, 0, 0, 255], green = [0, 255, 0, 255], clear = [0, 0, 0, 0];
+  const full = [24, 20, red, red, red, red];
+  assert.deepEqual(samples, [full, [24, 20, clear, green, clear, clear], full]);
+});
+
 test("DPR 4 animation preserves the last source pixel when switching between native and fallback canvases", async t => {
   const page = await chromium.newPage({ deviceScaleFactor: 4 });
   t.after(() => page.close());

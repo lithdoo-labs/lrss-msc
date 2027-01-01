@@ -128,10 +128,14 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     data.trips.push({id,from,to,holdMs});
     await wait(1250);
   }
-  async function measure(label,work,focused=false){
+  async function measure(label,work,focused=false,motion=false){
     const battle=label==='battle';
     const diagnostic=(focused||battle)&&process.env.M11_FRAME_TIMING==='1';
-    const trace=focused && label==='training-Q' && process.env.M11_RENDER_TRACE==='1';
+    // Draining a renderer trace takes seconds on this tablet. Keep the forest
+    // idle -> E -> walk lead-in intact so incoming hits don't change the route.
+    const traceMotion=motion && (label.endsWith('-right') || label.endsWith('-left') ||
+      label==='focus-910000000-idle' || label==='focus-105090900-idle');
+    const trace=focused && (traceMotion || label==='training-Q') && process.env.M11_RENDER_TRACE==='1';
     // Bracket Chrome's monotonic clock outside the input window. This is a
     // consistency check, not a guarantee of synchronization with SurfaceFlinger.
     async function marker(){
@@ -155,8 +159,9 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     };
     await capture();
     const markers=diagnostic?[await marker()]:null;
-    if(trace)await c.startTrace();
-    await ev('('+record+')('+(focused||battle?createVictoriaProbe:'null')+','+(focused&&diagnostic)+')');
+    if(trace)await c.startTrace(motion);
+    const probeMode=motion?'motion':focused&&diagnostic;
+    await ev('('+record+')('+(focused||battle?createVictoriaProbe:'null')+','+JSON.stringify(probeMode)+')');
     // A synchronous adb subprocess can delay key-up by hundreds of milliseconds
     // on a busy build host. Drain all outstanding samples before reordering.
     const pending=[];
@@ -171,7 +176,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     const {offset,presented}=surfaceTimeline(samples,page);
     const result={label,page,channel,samples,offset,presented,raf:stats(page.frames),surface:stats(presented)};
     data.windows.push(result);
-    if(trace)result.trace=await c.finishTrace();
+    if(trace && !motion)result.trace=await c.finishTrace();
     if(diagnostic){
       markers.push(await marker());
       result.markers=markers;
@@ -184,6 +189,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
         console.log('Battle Worker',steps);
       }
     }
+    if(trace && motion)result.trace=await c.finishTrace();
     const trip=data.trips.at(-1);
     if(!page.snapshots.every(s=>s[9]===(trip.arrival??trip.id))){
       data.blocked=await ev(`(()=>{
@@ -241,7 +247,33 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       await key('ArrowDown',true);
       try { await press('KeyZ',140,750); } finally { await key('ArrowDown',false); }
     }
-    const circuit=focus ? [[focus.id,focus.region]] : circuits[scenario];
+    async function movement(id,phases){
+      for(const phase of phases){
+        const label='focus-'+id+'-'+phase;
+        const {code}=focusScenario(label);
+        await measure(label,()=>code ? press(code,focusMs,0) : wait(focusMs),true,true);
+        if(phase!==phases.at(-1))await wait(1200);
+      }
+    }
+    const dungeonMotion=scenario==='dungeon-motion';
+    const circuit=focus ? [[focus.id,focus.region]] : dungeonMotion ? circuits.dungeon : circuits[scenario];
+    if(scenario==='market-motion' || focus?.id==='910000000'){
+      // The market is the boot map, not a destination on the navigation overlay.
+      data.scenario=scenario;
+      const id='910000000';
+      assert.ok(await ready(id));
+      data.trips.push({id,boot:true});
+      await send('Emulation.setDeviceMetricsOverride',{width:640,height:427,deviceScaleFactor:1.5,
+        mobile:true,screenWidth:640,screenHeight:427});
+      try{
+        await wait(2500);
+        data.viewport=await ev('(()=>{const d=document.querySelector("ms-viewport-frame").diagnostics();return [innerWidth,innerHeight,devicePixelRatio,d.width,d.height,d.mode]})()');
+        assert.deepEqual(data.viewport,[640,427,1.5,720,480,'uniform']);
+        await movement(id,focus?[focus.phase]:['idle','right','left']);
+      }finally{await send('Emulation.clearDeviceMetricsOverride')}
+      data.endThermal=thermal();data.endBatteryC=battery();
+      return;
+    }
     assert.ok(circuit, 'Unknown Victoria scenario');
     data.scenario=scenario;
     async function visit([id,page,walk]){
@@ -265,6 +297,12 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       })()`);
       data.trips.at(-1).snap=snap;
       assert.ok(snap.scenes===1 && snap.audio===1 && !snap.menu && snap.track);
+      if(dungeonMotion){
+        // Retain both visits and the pre-walk actions of #108. A direct
+        // teleport or skipping E changes the starting position in the forest.
+        if(id==='105040305' || id==='105090900')await movement(id,['idle','E','right']);
+        return;
+      }
       if(focus){
         if(focus.approach)await approach();
         await measure(scenario,()=>focus.code ? press(focus.code,focusMs,0) : wait(focusMs),true);

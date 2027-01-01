@@ -52,6 +52,39 @@ test('Victoria probe samples world and camera independently across avatar change
   assert.deepEqual(probe.result().poses,[[26,'stand','0',null],[43,'shoot','1',null],[77,'shoot','1','2']]);
 });
 
+test('Motion observer preserves coordinate changes between callbacks and disconnects',()=>{
+  const {scene,document}=fixture();
+  let now=0,notify,connected;
+  const field={_animationPaints:14};
+  document.querySelectorAll=()=>[field];
+  scene.player={...element({}),parentElement:element({'world-x':'1','world-y':'0'})};
+  class Observer{
+    constructor(fn){notify=fn}
+    observe(){connected=true}
+    disconnect(){connected=false}
+  }
+  const start=new Function('document','performance','MutationObserver',
+    'return ('+createVictoriaProbe+')("motion")');
+  const probe=start(document,{timeOrigin:1000,now:()=>now},Observer);
+  probe.sample(1000);
+  assert.ok(connected);
+  now=5;
+  scene.player.parentElement.attrs['world-x']='2';
+  notify();
+  notify();
+  now=10;
+  scene.attrs['camera-x']='3';
+  notify();
+  field._animationPaints++;
+  now=17;
+  probe.sample(1016);
+  const {motion,timing}=probe.result();
+  assert.equal(connected,false);
+  assert.equal(timing,undefined);
+  assert.deepEqual(motion,{frames:[[1000,14],[1017,15]],
+    applied:[[1000,1,0,0,-5.5],[1005,2,0,0,-5.5],[1010,2,0,3,-5.5]]});
+});
+
 test('Victoria probe records first ready outgoing line per scene and event, excluding old rows',()=>{
   const {add,start,scene}=fixture();
   const old=add('old');

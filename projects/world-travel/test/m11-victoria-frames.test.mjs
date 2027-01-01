@@ -53,6 +53,77 @@ test('Victoria focus is opt-in and limits each visit to one map and input',()=>{
   }
 });
 
+function motionFixture(){
+  const trial=fixture(),w=trial.windows[0],{page}=w;
+  trial.scenario='market-motion';
+  w.label='focus-910000000-idle';
+  for(const snapshot of page.snapshots)snapshot[9]='910000000';
+  setSurface(w,w.presented.filter(t=>t!==60 && t!==80));
+  page.probe.motion={frames:page.frames.map(t=>[t,0]),applied:[[epoch,1,0,0,0],
+    [epoch+29,2,0,0,0],[epoch+50,3,0,1,0]]};
+  const main='ProxyMain::BeginMainFrame',swap='SwapEndToPresentationCompositorFrame';
+  w.trace={ts:0,clock:epoch,events:[
+    [18000,main],[21500,'noUpdate'],[25000,'submit',1],[26000,'receive',1],
+    [38000,main],[40000,swap],[40000,'present',1],[42000,'LayerTreeHostImpl::FinishCommit'],
+    [65000,'submit',1],[67500,'receive',1],[100000,swap],[100000,'present',1],
+  ]};
+  return trial;
+}
+
+test('Motion preserves raw gaps, pairs reused compositor IDs and separates unchanged frames from movement',()=>{
+  const trial=motionFixture();
+  const map=analyzeVictoria(trial).maps['910000000'];
+  const w=map.windows[0],gap=w.events.find(e=>e.stream==='surface');
+  assert.equal(w.surface.max,60);
+  assert.equal(w.surface.over40,1);
+  assert.equal(w.surface.over100,0);
+  assert.deepEqual(map.surface.gapMovement,{changed:0,unchanged:0,unknown:0});
+  assert.equal(w.pipeline.renderer.noUpdate,1);
+  assert.equal(w.pipeline.renderer.unchangedFieldAndPosition,1);
+  assert.equal(gap.pipeline.basis,'submit');
+  assert.equal(gap.pipeline.submitIntervalMs,40);
+  assert.equal(gap.pipeline.intervalMs.receive,41.5);
+  assert.equal(gap.pipeline.submitToPresentChangeMs,20);
+  assert.equal(gap.pipeline.playerChanges,2);
+  assert.equal(gap.pipeline.cameraChanges,1);
+  assert.equal(gap.pipeline.workerPublications,null);
+});
+
+test('Missing trace, conflicting presentations or missing samples cannot prove a no-update',()=>{
+  const trial=motionFixture(),w=trial.windows[0];
+  const read=()=>analyzeVictoria(trial).maps['910000000'].windows[0];
+  const gap=()=>read().events.find(e=>e.stream==='surface').pipeline;
+  w.trace.events.push([100000,'present',2]);
+  assert.equal(gap().basis,'present');
+  assert.equal(gap().submitIntervalMs,null);
+  w.trace.events=w.trace.events.filter(([t,name])=>t!==40000 || name==='present');
+  assert.equal(gap(),null);
+  delete w.trace;
+  assert.equal(read().pipeline.renderer,null);
+  assert.equal(gap().noUpdate,null);
+  w.page.probe.motion.frames.pop();
+  assert.equal(analyzeVictoria(trial).rejected.length,1);
+});
+
+test('Motion accepts duplicate stage reports only for the same buffer and timing',()=>{
+  const trial=motionFixture(),w=trial.windows[0];
+  const read=()=>analyzeVictoria(trial).maps['910000000'].windows[0];
+  const gap=()=>read().events[0].pipeline;
+  w.samples[0].ready=w.presented.map(t=>t===100?93:null);
+  w.trace.events.push([66000,'startDraw',1],[89000,'swapStart',1],[93000,'bufferReady',1]);
+  const duplicate=w.trace.events.filter(([t,name])=>t>=65000 && name!=='SwapEndToPresentationCompositorFrame')
+    .map(([t,n])=>[t,n,2]);
+  w.trace.events.push(...duplicate);
+  w.trace.events.sort((a,b)=>a[0]-b[0]);
+  w.page.probe.motion.frames[3][1]=10;
+  assert.equal(read().pipeline.renderer.readyMatched,1);
+  assert.equal(gap().drawToSwapMs,23);
+  assert.equal(gap().paintsBeforeSubmit,10);
+  w.samples[0].ready[w.presented.indexOf(100)]=90;
+  assert.equal(read().pipeline.renderer.readyMatched,0);
+  assert.equal(gap().drawToSwapMs,null);
+});
+
 test('Surface samples align ready fences only with valid presentations in focused runs',()=>{
   const lines=['10','16666667','0 0 0','1 9223372036854775807 0','  3\t50000000\t41234567',
     '2 60000000 9223372036854775807','4 70000000 71000000','5 80000000 0','20'];
