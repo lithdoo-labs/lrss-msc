@@ -53,6 +53,7 @@ import {avatarActionFor} from '../../../src/simulation/avatar/avatar-equipment.m
 import {createMapHost, ambientNpcState, worldRanks} from '../systems/boss-map/runtime.mjs';
 import {checkMovementRoutes} from './movement-routes.mjs';
 import {registerBaseline} from './shared-baseline.mjs';
+import {registerAltarImmunity} from './altar-immunity.mjs';
 import {registerHero} from './hero.mjs';
 import {registerPaladin} from './paladin.mjs';
 import {registerMarksmanTests} from './marksman.mjs';
@@ -1119,6 +1120,7 @@ const content = {
 const up = {action: 'down', button: 'up'};
 const signal = new AbortController().signal;
 registerBaseline({payload, field, records, content, viewport, signal, ordinaryAltar, armHost});
+registerAltarImmunity({content, ordinaryAltar, armHost, viewport});
 registerCaptain({records, content, viewport});
 test('Captain retains the ship across a round trip, dropping the old hold, attack and projectiles',
   t=>checkCaptainTravel(t,field,content,viewport));
@@ -2773,7 +2775,7 @@ test('the first attack after the opening targets four arms and leaves the core p
 
 // Start isolated combat tests at the first standing frame.
 function combatAltar(source = records.get('map280030000')) {
-  const altar = structuredClone(source);
+  const altar = structuredClone(configureEncounter(source));
   altar.boss.event.spawnMs = 20;
   for (const t of Object.values(altar.boss.templates)) delete t.poseTiming.regen;
   return altar;
@@ -3842,7 +3844,8 @@ test('darkness rolls per line, displays outgoing MISS, and immunity blocks physi
     s.ailments = applyAilment([], 'darkness', s.time, 30000,1000);
     s.seed = 100;
     const combat = receivers(s,altar.boss), m = s.mobs[0];
-    const results = Array.from({length:10000},()=>combat.evaluate({},m));
+    const physical = {id:'1311001'};
+    const results = Array.from({length:10000},()=>combat.evaluate(physical,m));
     const misses = results.filter(n=>n===0).length;
     assert.ok(misses>7350 && misses<7650);
     const hp = m.hp;
@@ -3852,10 +3855,10 @@ test('darkness rolls per line, displays outgoing MISS, and immunity blocks physi
     assert.ok(s.numbers[0].data.glyphs[0].resource.key.endsWith('Miss'));
     s.ailments = [];
     m.immunity = {id:140,until:1000};
-    assert.equal(receivers(s,altar.boss).evaluate({},m),0);
+    assert.equal(receivers(s,altar.boss).evaluate(physical,m),0);
     m.immunity = {id:141,until:1000};
-    assert.ok(receivers(s,altar.boss).evaluate({},m)>0);
-    assert.equal(receivers(s,altar.boss).evaluate({magic:true},m),0);
+    assert.ok(receivers(s,altar.boss).evaluate(physical,m)>0);
+    assert.equal(receivers(s,altar.boss).evaluate({id:'2211003'},m),0);
   } finally {host.close();}
 });
 

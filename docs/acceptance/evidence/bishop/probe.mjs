@@ -371,7 +371,7 @@ const travelCases=[teleport(0),teleport(599,600),teleport(600,600),teleport(600,
 assert.deepEqual(travelCases,[[214,600],'reuse',[214,1200],'field-limit','field-limit']);
 const missingPianus=[HEAL,ARROW,LIGHT,DRAGON,RAY].filter(id=>{
   try { isMagicSource(String(id)); return false; }
-  catch(e) { assert.match(e.message,/Missing Pianus damage source/); return true; }
+  catch(e) { assert.match(e.message,/Missing Boss Battle damage source/); return true; }
 });
 assert.deepEqual(missingPianus,[]);
 // 062 hypothesis only. A 50 ms offset separates targets, not lines on a single target.

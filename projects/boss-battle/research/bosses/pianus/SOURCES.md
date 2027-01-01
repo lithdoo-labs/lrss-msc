@@ -74,7 +74,7 @@
 - [079 方法清单](../../../../world-travel/research/result/task055-server-methods.csv#L2782-L2792)有 applyAttack、applyAttackMagic、CalculateMaxMagicDamagePerHit 和 CalculateMaxWeaponDamagePerHit，另有 [SummonAttack](../../../../world-travel/research/result/task055-server-methods.csv#L2981-L2985)。方法名支持分类处理，无法单独证明召唤、周期伤害或免疫时的实际数值。
 - [2007 年右鱼单刷记录](https://momoyumi.exblog.jp/6613977/)提到等待物防消失。[日服攻略](https://wikiwiki.jp/jmsmatome/%E7%AB%8B%E3%81%A1%E5%9B%9E%E3%82%8A/%E3%83%AF%E3%83%AB%E3%83%A1%E3%83%B3%E3%83%9C%E3%82%A6)记载两类防御会将对应攻击压到 1，和 079 的 x=1 相容。不能据此推断所有特殊攻击都遵循同一公式。
 - [OpenMS 的普通技能与召唤判定](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-damage.js#L78-L110)参考 mad 等字段分流，[持续伤害](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-damage.js#L149-L162)也有魔免检查。项目[法师技能数据](../../../../shared/avatar-presets/mage-evidence.json)中九个伤害技能均有 mad，含冰破魔兽 2121005。OpenMS 明示为现代计算模型，只借鉴来源分类。
-- BB [按正伤害判断命中](../../../systems/boss-map/skill/attack-targets.mjs#L42-L56)，[火毒合击附毒也依赖正伤害](../../../systems/boss-map/skill/skill-runtime.mjs#L175-L202)。区域附着另按 Q18 检查。Q9 用 0 和 MISS 配合免疫类型提示，避免 1 点伤害误触发效果。扎昆继续全物理，后续评估见[扎昆物魔分类 #97](https://github.com/lithdoo-labs/lrss-msc/issues/97)。
+- BB [按正伤害判断命中](../../../systems/boss-map/skill/attack-targets.mjs#L42-L56)，[火毒合击附毒也依赖正伤害](../../../systems/boss-map/skill/skill-runtime.mjs#L175-L202)。区域附着另按 Q18 检查。Q9 用 0 和 MISS 配合免疫类型提示，避免 1 点伤害误触发效果。扎昆采用同一分类，见[扎昆物魔分类 #97](https://github.com/lithdoo-labs/lrss-msc/issues/97)。
 
 ### Q10　免疫间隔、治疗与难度
 

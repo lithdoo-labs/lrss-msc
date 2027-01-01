@@ -579,7 +579,8 @@ export function advanceBossAreas(state, definitions, direct, combat, epoch, atMs
   if (!placement && !areas && !impacts.length && !state.summon && !state.companion) return state;
   const roster = combat();
   const receivers = roster?.receivers.filter(t => t.active && t.alive) ?? [];
-  const next = stepAreas(areas,{receivers:roster?.attachments ?? receivers, placement, impacts, canAttach:roster?.canAttach});
+  const next = stepAreas(areas,{receivers:roster?.attachments ?? receivers, placement, impacts,
+    canAttach:roster?.canApplyStatus ?? roster?.canAttach});
   if (state.summon || state.companion) {
     const {entity,strike} = stepSummon(state.companion,{toggle:state.summon,
       spec:definitions[(state.summon ?? state.companion).id].summon,receivers,mapId:field.mapId,

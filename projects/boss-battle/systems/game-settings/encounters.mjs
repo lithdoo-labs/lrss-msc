@@ -30,7 +30,7 @@ function altar(field, divisor) {
     const info = {...template.info, ...scaledStats(part, divisor)};
     templates[part.templateId] = {...template, info};
   }
-  return {...field, boss: {...boss, templates, event: {...boss.event, hpDivisor: divisor}}};
+  return {...field, boss: {...boss, templates, event: {...boss.event, hpDivisor: divisor, damagePolicy: 'skill-source'}}};
 }
 
 function ship(field, count, loadout) {

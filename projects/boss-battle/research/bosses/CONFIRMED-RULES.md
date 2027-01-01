@@ -149,7 +149,7 @@
 
 **原版依据。** [079 技能绑定与等级](pianus/MEASUREMENTS.md#L78-L108)中两侧共用 140/5、141/4，均有 x=1。[HeavenMS 处理](https://github.com/ronancpl/HeavenMS/blob/d5d775f184854018d3b36b10d134dd2b639212a5/src/server/life/MobSkill.java#L201-L219)区分武器与魔法免疫，并检查相反状态。[2007 年右鱼记录](https://momoyumi.exblog.jp/6613977/)提到等物防解除，[日服攻略](https://wikiwiki.jp/jmsmatome/%E7%AB%8B%E3%81%A1%E5%9B%9E%E3%82%8A/%E3%83%AF%E3%83%AB%E3%83%A1%E3%83%B3%E3%83%9C%E3%82%A6)描述相应伤害压到 1。079 的字段支持这种解释，但未取得官服针对每类攻击的结算代码。[OpenMS 分类](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-damage.js#L78-L110)按 mad 等字段区分来源，[持续伤害](https://github.com/tensorfish/openms/blob/07994de02756356e3e025e3aca9e79433898d2c8/client/src/skills/skill-damage.js#L149-L162)也检查魔免。其公式属于参考实现。
 
-**BB 最终规则。** 伤害请求保留来源类型，场景选择结算规则。鱼王按下表判断。闹钟没有 140/141。**本次不修改扎昆（原讨论 3.5）。** 甲板维持原规则，扎昆仍按全物理结算。后续是否调整见[扎昆物魔分类 #97](https://github.com/lithdoo-labs/lrss-msc/issues/97)，不阻塞鱼王。
+**BB 最终规则。** 鱼王和[扎昆祭台](../../README.md#L110)按技能来源判断物免和魔免。下表列出五个职业的判例。按 [#97](https://github.com/lithdoo-labs/lrss-msc/issues/97) 的决定，扎昆保留 140/1、141/1 的生效时序和 30 秒时长，沿用原有暗杀选敌与位移规则。下表的 140/5、141/4 为鱼王专用等级。闹钟没有 140/141，甲板维持原规则。
 
 | 技能来源 | 鱼王分类 | 140/5 物免中 | 141/4 魔免中 |
 |---|---|---|---|
