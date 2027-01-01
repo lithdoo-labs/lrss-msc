@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {stats} from '../scripts/m11/metrics.mjs';
+import {analyzeVictoria,focusScenario,surfaceTimeline} from '../scripts/m11/victoria-frames.mjs';
+
+const epoch=1_800_000_000_000;
+const id='104040002';
+function fixture(action='idle'){
+  const mixed=action==='mixed';
+  const scenario=mixed?'training':'focus-'+id+'-'+action;
+  const duration=mixed?15000:5000;
+  const presented=Array.from({length:duration/20+1},(_,i)=>i*20);
+  const frames=presented.map(t=>epoch+t);
+  const keys=[];
+  function hold(code,a,b){
+    keys.push([epoch+a,'keydown',code],[epoch+b,'keyup',code]);
+  }
+  if(mixed){
+    for(const [code,t] of [['ArrowRight',2200],['ArrowLeft',3800],['ArrowDown',5400]]){
+      hold(code,t,t+900);
+      hold('KeyZ',t+10,t+160);
+    }
+    hold('KeyQ',6310,8610);
+    hold('KeyE',9210,11510);
+    hold('KeyX',12110,14410);
+    keys.sort((a,b)=>a[0]-b[0]);
+  }else if(action!=='idle')hold('Key'+action,10,4995);
+  const snapshots=frames.filter((_,i)=>i%5===0).map(t=>[t,'2','3','stand',1,1,0,0,5,id]);
+  const page={start:epoch,end:epoch+duration,keys,frames,tasks:[],visible:true,errors:[],snapshots};
+  if(!mixed)page.probe={positions:frames.map(t=>[t,2,3,4,5]),hits:[]};
+  const w={page,label:mixed?scenario+'-'+id:scenario,offset:epoch,raf:stats(frames)};
+  setSurface(w,presented);
+  return {mode:'victoria',v:{mode:'local',bundle:'sample'},n:1,scenario,windows:[w]};
+}
+function setSurface(w,times){
+  const end=w.page.end;
+  w.samples=[{start:end,end,period:16666667,times}];
+  w.presented=times;
+  w.surface=stats(times);
+}
+
+test('Victoria focus is opt-in and limits each visit to one map and input',()=>{
+  assert.equal(focusScenario('towns'),null);
+  assert.deepEqual(focusScenario('focus-101000000-right'),{id:'101000000',phase:'right',region:'010',code:'ArrowRight'});
+  assert.equal(focusScenario('focus-105090900-idle').code,null);
+  assert.equal(focusScenario('focus-105040305-left').region,'012');
+  assert.equal(focusScenario('focus-104040002-X').code,'KeyX');
+  for(const invalid of ['105090000-Q','104040002-Q-E','101000000-toString','104040002-']){
+    assert.throws(()=>focusScenario('focus-'+invalid),/Unknown focus/);
+  }
+});
+
+test('Surface ring keeps unique native times and rounds before comparing strict thresholds',()=>{
+  const page={start:epoch,end:epoch+200};
+  const sample=times=>({start:epoch+times.at(-1),end:epoch+times.at(-1),times});
+  assert.deepEqual(surfaceTimeline([sample([-1,0,40]),sample([40,80,201])],page),
+    {offset:epoch,presented:[0,40,80]});
+  const trial=fixture(),w=trial.windows[0];
+  setSurface(w,[0,40.00495,80.011,180.01595,280.022,...w.presented.filter(t=>t>=300)]);
+  const {surface}=analyzeVictoria(trial).maps[id];
+  assert.equal(surface.byPhase.idle.over40,3);
+  assert.equal(surface.over100,1);
+  assert.equal(surface.max,100.01);
+  assert.equal(surface.perMinute100,12);
+});
+
+test('Interrupted trials preserve complete windows, separate transitions and never infer hits from old labels',()=>{
+  const trial=fixture('mixed'),w=trial.windows[0];
+  trial.failure='later trip interrupted';
+  const ranges=[[500,640],[2200,2340],[6260,6420],[7000,7120],[8620,8760],[9400,9540],[14500,14640]];
+  setSurface(w,w.presented.filter(t=>!ranges.some(([a,b])=>a<t && t<b)));
+  w.page.snapshots.find(s=>s[0]===epoch+7000)[1]='7';
+  w.page.snapshots[5][1]=null;
+  w.page.frames=w.page.frames.filter(t=>!(t>epoch+8640 && t<epoch+8720));
+  w.raf=stats(w.page.frames);
+  const invalid=structuredClone(w);
+  invalid.page.keys.pop();
+  trial.windows.push(invalid);
+  const report=analyzeVictoria(trial),map=report.maps[id];
+  assert.equal(report.interrupted,true);
+  assert.equal(report.rejected[0].index,1);
+  assert.equal(map.windows.length,1);
+  const {events,hits}=map.windows[0];
+  assert.equal(hits,null);
+  assert.equal(events.find(e=>e.stream==='raf').phase,'after-Q');
+  assert.deepEqual(events.filter(e=>e.stream==='surface').map(e=>e.phase),
+    ['idle','right','transition','Q','after-Q','E','after-X']);
+  assert.deepEqual(map.surface.gapMovement,{changed:1,unchanged:5,unknown:1});
+  assert.equal(map.surface.over100,7);
+  assert.equal(Object.values(map.surface.byPhase).reduce((n,p)=>n+p.n,0),w.surface.n);
+});
+
+test('Focused sparse presentations correlate per-frame motion, tasks and newly painted lines',()=>{
+  const trial=fixture('Q'),w=trial.windows[0],{positions,hits}=w.page.probe;
+  setSurface(w,[0,20,200,5000]);
+  positions[5][1]=12;
+  positions[8][3]=null;
+  hits.push([epoch+20,0,'a'],[epoch+200,0,'b']);
+  w.page.tasks.push([epoch+10,70],[epoch+200,50]);
+  const {windows:[{events,motion}],surface}=analyzeVictoria(trial).maps[id];
+  assert.equal(surface.over100,2);
+  assert.deepEqual(events[0],{stream:'surface',phase:'Q',startMs:20,ms:180,
+    moved:true,cameraMoved:null,hits:1,longTasks:1});
+  assert.equal(motion.player.changed,2);
+  assert.equal(motion.camera.unknown,2);
+});
+
+test('Unreliable Victoria evidence never contributes a passing or zero-gap window',()=>{
+  const trial=fixture('E');
+  const mutations=[
+    w=>{w.page.visible=false},
+    w=>{w.page.errors.push([epoch,'error'])},
+    w=>{w.page.snapshots[0][9]='105090000'},
+    w=>{w.page.keys[1][0]=epoch+1000},
+    w=>{w.samples.unshift({...w.samples[0],times:[-1]})},
+    w=>{w.samples[0].period=8333333},
+    w=>{w.offset+=10},
+    w=>{w.raf.max=999},
+    w=>{w.page.probe.positions.pop()},
+    w=>{setSurface(w,[1000,5000])},
+  ];
+  trial.windows=mutations.map(mutate=>{
+    const w=structuredClone(trial.windows[0]);
+    mutate(w);
+    return w;
+  });
+  const report=analyzeVictoria(trial);
+  assert.deepEqual(report.maps,{});
+  assert.equal(report.rejected.length,mutations.length);
+});

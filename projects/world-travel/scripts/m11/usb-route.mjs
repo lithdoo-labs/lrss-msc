@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 import {directionTable} from '../../systems/game-settings/map-router/world-map-navigation.mjs';
 import {stats} from './metrics.mjs';
+import {focusMs,focusScenario,surfaceTimeline} from './victoria-frames.mjs';
+import {createVictoriaProbe} from './victoria-probe.mjs';
 import {walkPortals} from './walk-portals.mjs';
 
-function record(){
+function record(createProbe){
+  const probe=createProbe?.();
   const frames=[],tasks=[],keys=[],snapshots=[],errors=[];
   const start=performance.timeOrigin+performance.now();
   const clock=()=>performance.timeOrigin+performance.now();
@@ -26,6 +29,7 @@ function record(){
   const active=nodes=>Array.from(nodes).filter(e=>e.parentElement?.getAttribute('visible')==='true');
   const frame=t=>{
     frames.push(performance.timeOrigin+t);
+    probe?.sample(performance.timeOrigin+t);
     if(t-last>=100){
       const a=document.querySelector('ms-world-item>ms-avatar,ms-world-item>ms-morph'),p=a?.parentElement;
       const visible=active(mobs);
@@ -39,7 +43,8 @@ function record(){
   id=requestAnimationFrame(frame);
   window.m11Finish=()=>{
     cancelAnimationFrame(id);observer.disconnect();watch('removeEventListener');delete window.m11Finish;
-    return {start,end:clock(),frames,tasks,keys,snapshots,errors,visible:document.hasFocus()&&!document.hidden};
+    return {start,end:clock(),frames,tasks,keys,snapshots,errors,visible:document.hasFocus()&&!document.hidden,
+      probe:probe?.result()};
   };
 }
 export async function runTrial({c,adb,captureLayer,until,data}){
@@ -118,7 +123,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     data.trips.push({id,from,to,holdMs});
     await wait(1250);
   }
-  async function measure(label,work){
+  async function measure(label,work,focused=false){
     const names=layers();
     assert.equal(names.length,1,'Expected one Chrome child surface');
     const channel=names[0],samples=[];
@@ -129,7 +134,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       if(times.length)samples.push({start,end,period,times});
     };
     await capture();
-    await ev('('+record+')()');
+    await ev('('+record+')('+(focused?createVictoriaProbe:'')+')');
     // A synchronous adb subprocess can delay key-up by hundreds of milliseconds
     // on a busy build host. Drain all outstanding samples before reordering.
     const pending=[];
@@ -141,9 +146,7 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     samples.sort((a,b)=>a.start-b.start);
     if(error)throw error;
     assert.ok(samples.length,'No SurfaceFlinger data');
-    const offset=Math.min(...samples.map(s=>(s.start+s.end)/2-Math.max(...s.times)));
-    const all=[...new Set(samples.flatMap(s=>s.times))].sort((a,b)=>a-b);
-    const presented=all.filter(t=>t+offset>=page.start&&t+offset<=page.end);
+    const {offset,presented}=surfaceTimeline(samples,page);
     const result={label,page,channel,samples,offset,presented,raf:stats(page.frames),surface:stats(presented)};
     data.windows.push(result);
     const trip=data.trips.at(-1);
@@ -159,7 +162,13 @@ export async function runTrial({c,adb,captureLayer,until,data}){
     }
     console.log(label,JSON.stringify({raf:result.raf,surface:result.surface,
       mobs:Math.max(...page.snapshots.map(s=>s[4])),damage:Math.max(...page.snapshots.map(s=>s[8]))}));
-    assert.ok(page.visible && !page.errors.length && presented.length>100 && page.frames.length>100);
+    assert.ok(page.visible && !page.errors.length);
+    if(focused){
+      // Sparse idle presentations are themselves evidence. Require time coverage,
+      // not the sample count used for the longer mixed-input circuit.
+      for(const times of [page.frames,presented])assert.ok(times.at(-1)-times[0]>=.9*(page.end-page.start),
+        'Insufficient focus coverage');
+    }else assert.ok(presented.length>100 && page.frames.length>100);
   }
   data.trips=[];data.windows=[];data.thermal=thermal();data.batteryC=battery();
   assert.equal(data.thermal,'0');
@@ -184,7 +193,8 @@ export async function runTrial({c,adb,captureLayer,until,data}){
         ['222000000','030'],['100000000','010'],
       ],
     };
-    const circuit=circuits[scenario];
+    const focus=focusScenario(scenario);
+    const circuit=focus ? [[focus.id,focus.region]] : circuits[scenario];
     assert.ok(circuit, 'Unknown Victoria scenario');
     data.scenario=scenario;
     async function visit([id,page,walk]){
@@ -208,6 +218,10 @@ export async function runTrial({c,adb,captureLayer,until,data}){
       })()`);
       data.trips.at(-1).snap=snap;
       assert.ok(snap.scenes===1 && snap.audio===1 && !snap.menu && snap.track);
+      if(focus){
+        await measure(scenario,()=>focus.code ? press(focus.code,focusMs,0) : wait(focusMs),true);
+        return;
+      }
       const measureHere=data.trips.length===1 || ['101020000','104000000','107000200','105050200','105090000','105090900','103000201','120000000'].includes(id);
       if(scenario!=='pilot' && measureHere){
         await measure(scenario+'-'+id,async()=>{
