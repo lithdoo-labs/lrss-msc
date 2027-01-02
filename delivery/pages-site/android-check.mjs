@@ -117,7 +117,9 @@ function startupProbe() {
     scene: diag?.presentation?.state,
     preparationError: diag?.preparation?.error ?? null,
     fontFace: font?.face ?? null,
-    controller: navigator.serviceWorker.controller?.scriptURL,
+    // An about:blank document before the first navigation is not a secure
+    // context, so Navigator.serviceWorker is absent there.
+    controller: navigator.serviceWorker?.controller?.scriptURL,
     npcs: document.querySelectorAll('ms-npc').length,
     readyNpcs: document.querySelectorAll('ms-npc[data-render-state="ready"]').length,
     avatar: !!document.querySelector('ms-avatar'),
