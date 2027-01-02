@@ -1,3 +1,4 @@
+import {mapTabs} from '../../projects/world-travel/systems/game-settings/map-router/map-tabs.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {mkdir, readFile, realpath, writeFile} from 'node:fs/promises';
@@ -15,10 +16,7 @@ const products = [
   {name: 'boss-battle', server: battle, map: 'boss-map', form: 'bb-settings'},
 ];
 
-const tabs = [
-  ['WorldMap020', '冰峰雪域'], ['WorldMap030', '时间停止之湖'],
-  ['WorldMap031', '时间塔最底层'], ['WorldMap040', '水下世界'],
-];
+const tabs = mapTabs.map(({id, name}) => [id, name]);
 const sample = page => page.evaluate(() => window.menuAudit.sample());
 const keyboard = page => code => page.keyboard.press(code, {delay: 45});
 

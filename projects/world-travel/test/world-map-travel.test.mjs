@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {installedMaps} from './world-map-installed.mjs';
+import {buildArrivalMovementState} from '../../../src/simulation/map/portal.mjs';
 import {stepMovementForMap} from '../../../src/simulation/movement/movement-step.mjs';
 import {PLAYER_WORLD_ITEM_KEY, PLAYER_AVATAR_KEY} from '../systems/adventure-map/avatar/avatar-locomotion.mjs';
 import {createAutomaticPortalGate} from '../systems/adventure-map/portal/logic/portal-automatic.mjs';
@@ -36,7 +37,7 @@ test('the map validates the requested point and rejects same-map or ambiguous ar
   }
 });
 
-test('all 143 installed points prepare, publish and install a new scene from the market', {timeout: 240000}, async t => {
+test('all installed field destinations prepare, publish and install a new scene from the market', {timeout: 240000}, async t => {
   const {field, content, plan, bundleId} = await installedMaps();
   const signal = new AbortController().signal;
   const source = await prepareAdventureField(await field('910000000'), content, signal);
@@ -69,7 +70,10 @@ test('all 143 installed points prepare, publish and install a new scene from the
     const spawn = worldMapLanding(target, candidate);
     assert.ok(spawn);
     const {worldX, worldY} = next.fieldState.player;
-    assert.deepEqual([worldX, worldY], [spawn.x, spawn.y - 10]);
+    // A spawn on a sloping foothold can snap to a fractional surface height.
+    const arrival = buildArrivalMovementState(spawn, target.footholdCollisionPlan, {mapEnvironment: target.mapEnvironment});
+    assert.deepEqual([worldX, worldY, next.movementState.grounded], [spawn.x, arrival.worldY, arrival.grounded], target.mapId);
+    if (!arrival.grounded) assert.equal(worldY, spawn.y - 10);
     const actor = next.activeRenderChildren.find(n => n.key === PLAYER_WORLD_ITEM_KEY);
     assert.deepEqual([Number(actor.attrs['world-x']), Number(actor.attrs['world-y'])], [worldX, worldY]);
     assert.equal(actor.children.find(c => c.key === PLAYER_AVATAR_KEY).attrs.facing, 'right');
@@ -91,7 +95,8 @@ test('all 143 installed points prepare, publish and install a new scene from the
     rows.push([regionId, spot.id, target.mapId, spawn.sourceOrder, worldX, worldY, movement.worldX,
       movement.worldY, next.sceneEpoch, cameraX, cameraY, count, choice.distance].join(','));
   }
-  assert.equal(rows.length, 144);
+  const locations = Object.values(plan.regions).flatMap(r => r.spots).filter(s => s.action.kind === 'field');
+  assert.equal(rows.length - 1, locations.length);
   await mkdir('.work/pages', {recursive: true});
   await writeFile('.work/pages/world-map-travel.csv', rows.join('\n') + '\n');
   t.diagnostic(JSON.stringify({bundleId, published: rows.length - 1}));

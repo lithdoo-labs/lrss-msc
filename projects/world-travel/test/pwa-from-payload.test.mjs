@@ -37,6 +37,8 @@ test('M11 object input matches the file-backed V3 product and preserves existing
       return {payload: data};
     },
   });
+  const partial = {...payload.content[0], namespace: 'struct.AdventureFieldPlan', key: 'map910000000'};
+  await assert.rejects(build({...payload, content: [partial]}), /FieldPlan scope/);
   const result = await build(payload);
   assert.equal(result.payloadOutputFile, undefined);
   assert.equal(result.generation, fileBuild.generation);

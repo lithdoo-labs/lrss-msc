@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readReactorTemplate } from '../../../../src/content/map/reactor.mjs';
 import { validateFieldTree } from '../../../../src/presentation/components/ms-field/src/validate.mjs';
-import { ordinaryMaps } from '../m10/scope.mjs';
+import { corridorRegions } from '../m10/scope.mjs';
 import { deepMobs } from '../m10/deep-mobs.mjs';
 import { factoryMobs } from '../m10/factory-mobs.mjs';
 import { prairieMobs } from '../m10/prairie-mobs.mjs';
@@ -139,16 +139,16 @@ export function normalizeBackdropOrigins(field) {
   return changed ? {...field,root:{...field.root,children}} : field;
 }
 
-export async function buildCorridor(gameRoot, fields, m10 = 0) {
-  const extra = ordinaryMaps(Math.min(1, m10));
+export async function buildCorridor(gameRoot, fields) {
+  const extra = corridorRegions[0];
   const read = async (file) => JSON.parse(await readFile(join(gameRoot, file)));
   const dir = 'content/[FSDB]adventure/';
   const heliosTemplate = readReactorTemplate(await read(dir + '[struct]map.Reactor/reactor.2208004.json'));
   const actors = await read('npc.json');
   const { maps: west, catalog } = await westernMobs(gameRoot, fields);
-  const prairie = m10 >= 2 ? await prairieMobs(gameRoot, fields) : {maps:new Map(), reactors:{}};
-  const factory = m10 >= 3 ? await factoryMobs(gameRoot, fields) : {maps:new Map(), reactors:{}};
-  const deep = m10 >= 4 ? await deepMobs(gameRoot, fields) : {maps:new Map(), reactors:{}};
+  const prairie = await prairieMobs(gameRoot, fields);
+  const factory = await factoryMobs(gameRoot, fields);
+  const deep = await deepMobs(gameRoot, fields);
   const mobs = new Map([...(await easternMobs(gameRoot, fields, extra)), ...west, ...prairie.maps, ...factory.maps, ...deep.maps]);
   const publishedMapIds = [...new Set([...fields.map((f) => f.mapId), ...mobs.keys()])];
   const prior = fields.find((f) => f.mapId === '222020100');

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {staging, verifyPreview} from '../test-hub/serve.mjs';
 import {readReleaseIndex} from '../../../../tools/pwa/offline-release.mjs';
 import {packPath} from '../../../../frameworks/loom-realm/apps/pwa/src/offline-format.mjs';
 import {percentile,compareLoadTimes} from './metrics.mjs';
@@ -12,7 +13,7 @@ assert.ok(dir && ['evict','update','install'].includes(mode) && version==='candi
 const files=readdirSync(dir);
 const read=file=>JSON.parse(readFileSync(join(dir,file),'utf8'));
 // The audit must use the same sealed locations selected by usb.mjs.
-const stage=name=>(name==='candidate' ? process.env.M11_CANDIDATE_DIR : process.env.M11_ORIGINAL_DIR) || join(dir,'..',name);
+const stage=name=>name==='candidate' ? process.env.M11_CANDIDATE_DIR || staging : process.env.M11_ORIGINAL_DIR || join(dir,'..',name);
 const launch=name=>JSON.parse(readFileSync(join(stage(name),'installation-launch.json'),'utf8'));
 const settings={loadout:'marksman',speed:140,jump:123};
 const check=(state,name)=>{
@@ -31,6 +32,7 @@ const one=(pattern,filter=()=>true)=>{
 };
 const rows=[],warnings=[];
 const names=['original',version];
+for (const name of names) await verifyPreview(stage(name));
 if(mode==='install'){
   rows.push(['版本','安装ID','包ID','索引SHA256','外壳代次','发布序号','新装ms','离线重载ms','新装占用B','重载占用B','证据']);
   for(const name of names){

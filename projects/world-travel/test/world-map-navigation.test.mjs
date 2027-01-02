@@ -78,7 +78,8 @@ test('every ordered pair has a path that replays using only direction keys', asy
     results.push([id, count, longest]);
   }
   assert.deepEqual(results, [['WorldMap020', 1406, 9], ['WorldMap030', 5112, 13],
-    ['WorldMap031', 132, 5], ['WorldMap040', 462, 6]]);
+    ['WorldMap031', 132, 5], ['WorldMap040', 462, 6], ['WorldMap010', 8190, 13],
+    ['WorldMap011', 90, 4], ['WorldMap012', 1482, 10]]);
   t.diagnostic(JSON.stringify({bundleId, results}));
 });
 

@@ -1,16 +1,19 @@
 # World Travel（原 Adventure Island 游戏目录）
 
-正式 source-build 与 Pages 发布采用 M10.4，包含 271 张地图（180 张基础地图和 91 张扩展地图）。本地复核历史版本时，构建和验证都可显式传入 `--m10 0` 选择 180 张基础地图。历史 classic 路线保留 123 图。路线与音频分别见 [M9 计划](design/roadmap/M9-HELIOS-ELEVATOR-PLAN.md)和[音频改造记录](../../docs/architecture/world-travel-audio-plan.md)。
+World Travel 只有一个发布版本。源码构建、预览、CI、[GitHub Pages 和 TWA](../../delivery/README.md) 均使用完整地图清单。当前共 505 张地图，包含金银岛、诺特勒斯号和林中之城。地图总数由源清单计算，导航点只负责传送和定位。没有对应点位的地图也会安装。
 
-**M11 金银岛扩展**　使用仓库固定的 LoomRealm beta.11 和 271 图基线，分六批新增 234 图。505 图本地候选已生成，默认构建和 Pages 仍为 271 图。两种候选均使用 [V3 安装与更新流程](../../docs/architecture/loomrealm-beta10.md)。见[实施记录](design/roadmap/M11-DELIVERY-STATUS.md)、[分阶段计划](design/roadmap/M11-DESIGN-AND-DELIVERY.md#stages)和[性能标准](design/roadmap/M11-PERFORMANCE-PLAN.md)。
+### 全量构建与扩图
 
-使用下文的 source-build 环境，在构建和独立验证命令后同时追加 `--m11 6` 可选择完整候选。批次 1 至 6 分别对应 282、319、412、443、485 和 505 图。只复查旧版时使用原命令。M11 候选生成到 `dist/m11/native-N/adventure-island/`，不覆盖默认 staging。构建中间件为 `<out>/m11-payload.json` 及同级 `m11-payload.objects/`，必须一同保留。在本目录运行 `node scripts/m11/verify-capacity.mjs <out>/m11-payload.json` 可只读复核容量。
+- [地图清单](scripts/m11/scope.mjs)合并[基础地图](scripts/wz_fsdb/village-walk-map-ids.txt)、自由市场、[通道](design/references/M9-HELIOS-ROUTE.json)、[玩具城与地球防御本部](scripts/m10/maps.json)和[金银岛各区域](scripts/m11/maps.json)。源文件的分组决定导入和资源检查方式，所有分组均参与每次构建。
+- 新增地图时将 ID 和所需的资源、碰撞、NPC、怪物、音频及传送门数据一并接入区域导入器。增加新区域时也要接入地图清单和导航资源。构建、缓存和站点组装会自动采用清单中的所有 ID。缺图、重复、替换 ID 或旧缓存都会被检测到。
+- 按[构建环境说明](../../delivery/README.md)准备 WZ 与解析器，运行 `npm run pwa:staging`，再用 `npm run pwa:verify` 复验。唯一的安装目录是 `dist/staging/adventure-island/`。使用 `npm run pwa:serve` 在本地打开 `http://127.0.0.1:4173/pwa/v3/world-travel/`。
+- `npm run pwa:bundle` 只生成构建输入。保留 `dist/adventure-island-installation-bundle.json` 和同名的 `.objects/` 目录。可在本目录运行 `node scripts/m11/verify-capacity.mjs` 核对容量。构建报告和所有地图的资源预算位于 `.work/source-build/out/`。
 
 ### 暂停菜单
 
 按 Start 或 Enter 暂停，默认选中左侧「角色配置」，右侧为「地图导航」。左右选择，South（Z）确认，East（X）、Esc 或点击遮罩取消。也可以直接点击按钮。关闭功能页直接回到游戏，确认传送后前往目标地图。
 
-地图导航优先定位当前场景，没有匹配点时默认显示「冰峰雪域」。按 RB（E）依次查看「时间停止之湖」「时间塔最底层」「水下世界」并循环回到第一项。LB（Q）反向切换，也可以点选标签。M11 候选会按已安装内容追加「金银岛」「诺特勒斯号」「林中之城与地下区域」。方向键选点，按住 South（Z）600 毫秒传送或切换子图。按 East（X）或点右上角关闭。
+地图导航优先定位当前场景，未匹配到点位时显示「冰峰雪域」。按 RB（E）依次查看「时间停止之湖」「时间塔最底层」「水下世界」「金银岛」「诺特勒斯号」「林中之城与地下区域」并循环回到第一项。LB（Q）反向切换，也可以点选标签。方向键选点，按住 South（Z）600 毫秒传送或切换子图。按 East（X）或点右上角关闭。
 
 ### 角色配置
 
@@ -112,7 +115,7 @@
 
 组件源码、测试与 classic 产物位于 `src/presentation/components/`。原主循环接入 `src/simulation/` 的 Handler，复用原地面、水域和绳梯算法。新旧代码共用原内容的对照脚本为根目录 `tools/verification/compare-original-game.mjs`。详见 [修复与验证记录](../../lrss-msc/REPAIR-20261212.md) 和 [组件归属](../../msc/README.md)。
 
-正式构建读取 `content/test-hub/baseline/` 的校验快照与 FSDB；不再要求 `.work/m87-dr07/...` 归档。被否决的双图试验已封存到根目录 `archive/rejected-lrss-pilot/`，原 `/play`、`/lrss` 入口停用。包名、appId 和发布路径仍为 `adventure-island`。
+正式构建从 WZ 重建并核对资源。旧版快照只供独立对照测试使用。产品 appId 保持 `adventure-island`，线上入口为 `/pwa/v3/world-travel/`。
 
 当前共享子模块位于仓库根目录下的 `frameworks/loom-realm/`，版本以 `HEAD:frameworks/loom-realm` 为准。从产品目录执行 `npm ci --prefix ../../frameworks/loom-realm` 安装框架依赖。
 
@@ -120,7 +123,7 @@
 
 # Adventure Island 游戏资料
 
-> **2026-12-11 当前测试入口：自由市场。** 最下排1/2/3号门分别双向连接天空之城、雪域集市、水下世界，左侧旧入口已移除；完整包123图，保留M8.7 NPC与M8.6战斗能力。运行`npm run pwa:staging`、`npm run pwa:verify`、`npm run pwa:serve`，打开`http://127.0.0.1:4173/pwa/adventure-island/`。构建依赖已验收本地M8.7归档，详见[实施与验证](design/architecture/FREE-MARKET-TEST-HUB.md)。下文阶段说明保留历史时点。
+> 以下为历史记录。构建、验证和部署使用本文开头的全量流程。
 
 > **2026-12-10 M8.6 本地 CLOSED，未发布。** DR-07、DR-08 已在同一安装包验收。 122/122 张地图已正式准入，最终本地包的 7,503 个组合全部通过预算。召唤采用四帧、每帧 100 ms 的项目规则。各阶段正文保留当时结论，最新状态、回归和同包 PWA 证据见 [M8.6 最终验收](design/architecture/M8.6-FINAL-ACCEPTANCE.md)。
 

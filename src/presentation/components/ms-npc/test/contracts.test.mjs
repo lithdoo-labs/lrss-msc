@@ -1,3 +1,4 @@
+import {fieldIds, victoriaMaps} from '../../../../../projects/world-travel/scripts/m11/scope.mjs';
 import { paintNpcPrepared } from "../src/paint.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,12 +24,12 @@ function host(data=dataFor()) {return {key:'npc:e1:v1:host',tag:'ms-world-item',
 
 test('all reviewed World Travel and Boss Battle NPCs validate with restricted render permissions',()=>{
   for(const tid of Object.keys(catalog.templates)){const d=dataFor(tid);validateNpcData(d);validateNpcAttrs(attrs(d),d);assert.ok(collectNpcResources(d).length<=256);}
-  // The shared catalog covers default World Travel, Boss Battle and optional M11.
+  // The shared catalog covers all World Travel regions and Boss Battle.
   // Victoria reuses 32 existing templates and contributes 230 new ones.
   const plans=Object.values(catalog.plans);
-  assert.equal(Object.keys(victoria.plans).length,234);
+  assert.equal(Object.keys(victoria.plans).length,victoriaMaps.length);
   assert.equal(Object.keys(victoria.templates).length,230);
-  assert.equal(plans.length,271+2+234);
+  assert.equal(plans.length,fieldIds.length+2);
   assert.equal(new Set(plans.map(p=>p.mapId)).size,plans.length);
   assert.equal(Object.keys(catalog.templates).length,224+2+230);
   for(const id of ['9310070','9310071','9310072','9310073','9310074']) assert.equal(catalog.templates[id],undefined);

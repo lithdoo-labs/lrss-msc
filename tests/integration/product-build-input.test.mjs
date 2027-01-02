@@ -43,7 +43,7 @@ test('Boss Battle build code uses no private World Travel systems or inferred st
 });
 
 // Use the reviewed field and a small stand-in for the payload. No staging tree or WZ build is needed.
-async function fixture(t) {
+async function fixture(t, reader = readTravelInput) {
   const sourceRoot = await mkdtemp(join(tmpdir(), 'product-input-'));
   t.after(() => rm(sourceRoot, {recursive: true, force: true}));
   const out = join(sourceRoot, 'reports'), sourceReport = join(out, 'source-build.json');
@@ -57,12 +57,12 @@ async function fixture(t) {
     steps: {'source-view': {stamp: viewStamp}, 'source-view-from-wz': {identical: true}, product}};
   async function read(value = report) {
     await writeFile(sourceReport, JSON.stringify(value));
-    return readProductInput({sourceRoot, sourceReport});
+    return reader({sourceRoot, sourceReport});
   }
   return {options, report, read, sourceReport, sidecar: join(sourceRoot, product.freeMarket.path)};
 }
 
-test('declared inputs reproduce the reviewed Boss Battle field without staging or source-view paths', async t => {
+test('declared Travel inputs reproduce the reviewed shared field without staging or source-view paths', async t => {
   const {options, report, read} = await fixture(t);
   const {product} = report.steps;
   assert.equal(product.payloadPath, 'packages/renamed.json');
@@ -77,8 +77,8 @@ test('declared inputs reproduce the reviewed Boss Battle field without staging o
   assert.equal(sha256Hex(JSON.stringify(field)), 'c9d878d4114a7cb3b06d117abad3fd6961558935b580d362c16173906c4f592b');
 });
 
-test('M11 exports the original hub keys and shared avatar inputs without other maps or physical packs', async t => {
-  const {options, report, read, sidecar, sourceReport} = await fixture(t);
+test('World Travel exports the original hub keys and shared avatar inputs without other maps or physical packs', async t => {
+  const {options, report, read, sidecar, sourceReport} = await fixture(t, readProductInput);
   const {fieldJson, npc} = JSON.parse(await readFile(sidecar));
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64');
   const content = collectRenderResources([JSON.parse(fieldJson).root, npc.nodes])
@@ -104,7 +104,6 @@ test('M11 exports the original hub keys and shared avatar inputs without other m
   const {sha256: payloadSha256} = await writePayload(options.payloadPath, physical);
   const product = await exportProductInput({...options, payloadSha256, logicalPayload: {content}});
   report.steps.product = {...product, deterministic: true};
-  report.m11 = {batch: 6};
   const {payload} = await read();
   assert.deepEqual((await readTravelInput({sourceRoot: options.productRoot, sourceReport})).payload, physical);
   assert.deepEqual(payload.content.filter(e => e.namespace === 'resource.Map'), content.filter(e => e.namespace === 'resource.Map'));

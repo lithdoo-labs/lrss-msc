@@ -1,3 +1,4 @@
+import {fieldIds, scopeSha256, verifyFieldKeys} from '../../projects/world-travel/scripts/m11/scope.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {mkdir, writeFile, readFile} from 'node:fs/promises';
@@ -16,8 +17,8 @@ test('release sequences are canonical positive safe integers', () => {
   assert.equal(releaseNumber('123'), 123);
 });
 
-test('Pages rejects partial M11 batches before writing output', async () => {
-  await assert.rejects(assembleSite({m11: 5}), /complete World Travel release/);
+test('Pages rejects obsolete map selectors before writing output', async () => {
+  for (const m11 of [0, 5, 6]) await assert.rejects(assembleSite({m11}), /Unexpected Pages option/);
 });
 
 test('site assembly admits exactly both qualified scopes, APKs and root association files', async () => {
@@ -51,8 +52,10 @@ test('site assembly admits exactly both qualified scopes, APKs and root associat
     }
     const index = await readReleaseIndex(read);
     if (product.id === 'world-travel') {
-      const maps = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan' && e.key !== 'bootstrap');
-      assert.equal(maps.length, 271);
+      const maps = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
+      verifyFieldKeys(maps.map(e => e.key));
+      assert.deepEqual(report.worldTravelMaps, {count: fieldIds.length, scopeSha256});
+      assert.ok(maps.some(e => e.key === 'map120000000'));
       assert.ok(maps.some(e => e.key === 'map221030000'));
     }
     assert.equal(index.packs.length, product.distribution.packCount);

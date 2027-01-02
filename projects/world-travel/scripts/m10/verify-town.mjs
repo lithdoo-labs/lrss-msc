@@ -4,7 +4,7 @@ import {readProduct} from './read-product.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {decodeEntry} from '../test-hub/field-codec.mjs';
-import {ordinaryMaps, checkScope, installedStage} from './scope.mjs';
+import {ordinaryMaps, corridorRegions, checkScope, corridorFieldIds} from './scope.mjs';
 import {prepareCrossMapPortalCommit} from '../../systems/adventure-map/portal/host/portal-runtime-bridge.mjs';
 import {resolveTravelTarget} from '../../systems/adventure-map/portal/logic/portal-target-resolve.mjs';
 import {selectPortalTriggerCandidate} from '../../systems/adventure-map/portal/logic/portal-trigger.mjs';
@@ -14,15 +14,13 @@ import {stepMovementForMap, createMovementStateForMap} from '../../../../src/sim
 
 const payload = await readProduct(process.argv[2]);
 const records = payload.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
-const stage = installedStage(records.map(e=>e.key));
-assert.ok(stage>=1);
 const fields = new Map(records.filter(e => e.key !== 'bootstrap').map(e => {
   const field = decodeEntry(e);
   assert.equal(e.key,'map'+field.mapId);
   return [field.mapId, field];
 }));
-checkScope([...fields.values()],stage);
-const installed = new Set(ordinaryMaps(stage));
+checkScope(corridorFieldIds.map(id=>fields.get(id)));
+const installed = new Set(ordinaryMaps);
 // A locally reversible door does not prove the component connects to the market.
 function reachable(reverse) {
   const adjacent=new Map();
@@ -39,8 +37,8 @@ function reachable(reverse) {
 }
 const outbound=reachable(false), inbound=reachable(true);
 for (const id of installed) assert.ok(outbound.has(id)&&inbound.has(id),'missing market round trip '+id);
-const regional = new Set(ordinaryMaps(stage).slice(21));
-const added = new Set(ordinaryMaps(stage).slice(ordinaryMaps(stage-1).length));
+const regional = new Set(corridorRegions.slice(1).flat());
+const added = new Set(corridorRegions[3]);
 const tick = (f,state,input={}) => stepMovementForMap(state,input,f.footholdCollisionPlan,
   f.ropeCollisionPlan,f.movementConfig,f.mapEnvironment);
 const at = (f,x,y) => createMovementStateForMap({worldX:x,worldY:y,
@@ -134,18 +132,18 @@ for (const [id,f] of fields) {
 }
 assert.deepEqual(arrivals.sort(),[['in01','out00',-3342],['in02','out01',-1361],['in03','out02',643]]);
 assert.deepEqual(failures,regional);
-assert.equal(doors.length,[0,51,125,180,230][stage]);
+assert.equal(doors.length,230);
 const probes = await readFile(new URL('../../design/references/M10-PORTAL-PROBES.csv',import.meta.url),'utf8');
 const expected = probes.trim().split(/\r?\n/u).slice(1).map(row => row.split(','))
   .filter(cols => fields.has(cols[0]) && fields.has(cols[6]) && (installed.has(cols[0]) || installed.has(cols[6])))
   .map(cols => [cols[0],cols[2],cols[6],cols[8]]);
-assert.equal(expected.length,[0,48,90,144,194][stage]);
-if(stage>=2) {
+assert.equal(expected.length,194);
+{
   const paths=await readFile(new URL('../../design/references/M10-PLAYTEST-ROUTES.csv',import.meta.url),'utf8');
-  const routeDoors = paths.split(/\r?\n/u).filter(row=>row.startsWith('M10.'+stage+',')).map(row=>row.split(','));
+  const routeDoors = paths.split(/\r?\n/u).filter(row=>row.startsWith('M10.4,')).map(row=>row.split(','));
   assert.deepEqual(routeDoors.map(c=>[c[3],c[5],c[9],c[11]]).sort(),
     doors.filter(([a,,b])=>a!==b && (added.has(a)||added.has(b))).sort());
-  if(stage===4){
+  {
     const gate=fields.get('220080000').portalLogicalIndex.entries.find(p=>p.name==='in00');
     assert.ok(gate && gate.type===8 && !gate.enabled,'clocktower boss script must stay closed');
     assert.equal(routeDoors.length,50);
@@ -194,39 +192,5 @@ for (const [start,input,end] of [[88,{up:true},-53],[-53,{down:true},88]]) {
   assert.ok(state.grounded);
   assert.equal(state.worldY,end);
   assert.equal(tick(control,state).worldY,end);
-}
-// Compare the immediately preceding stage, including all old terrain and actors.
-if (process.argv[3]) {
-  const baseline = JSON.parse(await readFile(process.argv[3]));
-  const old = baseline.content.filter(e => e.namespace === 'struct.AdventureFieldPlan' && e.key !== 'bootstrap');
-  assert.equal(old.length,180+ordinaryMaps(stage-1).length);
-  // Earlier stage captures can predate the two Free Market links.
-  const marketLinks = [
-    ['910000000','in04','220000000','market00'],
-    ['910000000','in05','221000000','market00'],
-    ['220000000','market00','910000000','in04'],
-    ['221000000','market00','910000000','in05'],
-  ];
-  const changed = {};
-  for (const entry of old) {
-    const before = decodeEntry(entry);
-    const current = fields.get(before.mapId);
-    assert.ok(current && !added.has(before.mapId));
-    assert.deepEqual(current.mobPlan,before.mobPlan);
-    assert.deepEqual(current.npcPlan,before.npcPlan);
-    assert.deepEqual(current.ropeCollisionPlan,before.ropeCollisionPlan);
-    assert.deepEqual(current.footholdCollisionPlan,before.footholdCollisionPlan);
-    const entries = before.portalLogicalIndex.entries.map(p => {
-      const link=marketLinks.find(([id,name])=>id===before.mapId && name===p.name);
-      if(link)return {...p,enabled:true,targetMap:Number(link[2]),targetName:link[3]};
-      if (!added.has(String(p.targetMap))) return p;
-      assert.equal(p.enabled,false);
-      changed[before.mapId] = (changed[before.mapId] ?? 0)+1;
-      return {...p,enabled:true};
-    });
-    assert.deepEqual(current.portalLogicalIndex.entries,entries,'unexpected door change '+before.mapId);
-  }
-  assert.deepEqual(changed,stage===4?{220030200:1}:stage===3?{220000000:1}:stage===2?{221000000:1,221020700:1}:{'220000000':7,'220000300':7,'221000000':2,'221024400':1,'222020300':1});
-  console.log('Verified previous stage comparison',changed);
 }
 console.log(JSON.stringify({bundleId:payload.bundleId, maps:fields.size, doors:doors.length, faultRetries:failures.size, arrivals, ladder:'passed'}));

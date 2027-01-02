@@ -73,10 +73,12 @@ test('installation deduplication rejects stale plans and preserves both backgrou
 });
 
 test('release gate requires all enabled doors, directions, stable landings and returns',()=>{
-  const report={stage:6,points:284,pairs:16874,counts:{npc:449,mobs:7211,reactors:226,cross:550,same:179,automatic:40},
+  const report={points:284,pairs:16874,counts:{npc:449,mobs:7211,reactors:226,cross:550,same:179,automatic:40},
     quarantined:Array(12),doors:Array(717),unreachable:[],noReturn:[],unstable:[]};
-  assertTravelScope(report);
+  const spots={WorldMap020:38,WorldMap030:72,WorldMap031:12,WorldMap040:22,WorldMap010:91,WorldMap011:10,WorldMap012:39};
+  assertTravelScope(report,spots);
+  assertTravelScope({...report,points:287,pairs:16880},{...spots,extra:3});
   for(const change of [{pairs:16873},{noReturn:['id']},{doors:[]},{unstable:['door']},{unreachable:['id']}]){
-    assert.throws(()=>assertTravelScope({...report,...change}));
+    assert.throws(()=>assertTravelScope({...report,...change},spots));
   }
 });

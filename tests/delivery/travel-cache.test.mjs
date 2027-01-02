@@ -7,7 +7,7 @@ import {dirname, join} from 'node:path';
 import test from 'node:test';
 import {cacheKeys, checkTravelInput} from '../../tools/pwa/travel-cache.mjs';
 import {writePayload} from '../../tools/pwa/payload-records.mjs';
-import {fieldIds} from '../../projects/world-travel/scripts/m11/scope.mjs';
+import {fieldIds, scopeSha256, manifestSha256} from '../../projects/world-travel/scripts/m11/scope.mjs';
 import {prepareSourceOutput} from '../../projects/world-travel/scripts/source-build/build.mjs';
 
 async function fixture(t) {
@@ -48,13 +48,12 @@ test('Travel input identity distinguishes Battle, MSC, framework and WZ changes'
   const maps = await change('projects/world-travel/scripts/m10/maps.json', 'eight');
   assert.notEqual(maps.resources, tools.resources);
   assert.notEqual(maps.payload, tools.payload);
-  const victoria = cacheKeys(root, 6);
+  const victoria = await change('projects/world-travel/scripts/m11/maps.json', 'another region');
   assert.notEqual(victoria.resources, maps.resources);
   assert.notEqual(victoria.payload, maps.payload);
-  assert.notEqual(victoria.payload, cacheKeys(root, 5).payload);
   const preview = await change('projects/shared/avatar-presets/preview.mjs', 'nine');
-  assert.equal(preview.resources, maps.resources);
-  assert.notEqual(preview.payload, maps.payload);
+  assert.equal(preview.resources, victoria.resources);
+  assert.notEqual(preview.payload, victoria.payload);
   const drops = await change('projects/shared/field-drops/build.mjs', 'ten');
   assert.equal(drops.resources, preview.resources);
   assert.notEqual(drops.payload, preview.payload);
@@ -89,43 +88,13 @@ test('only a matching complete map tree survives a cache restore, never old repo
   assert.equal(await run('changed'), false);
 });
 
-test('Travel reuse rejects stale pins, incomplete reports and tampered inputs', async t => {
+test('Travel reuse checks the full manifest, pins, shared inputs and payload blocks before restaging', async t => {
   const dir = await fixture(t);
-  await mkdir(join(dir, 'dist'));
-  const sha = value => createHash('sha256').update(value).digest('hex');
-  const product = {
-    deterministic: true, bundleId: 'loomrealm-pwa-v3-' + '1'.repeat(64), costs: {maps: 271},
-    payloadPath: 'dist/adventure-island-installation-bundle.json', payloadSha256: sha('payload'),
-    freeMarket: {path: 'dist/free-market-input.json', sha256: sha('hub')},
-  };
-  const report = {route: 'wz-source', admission: {differences: [], outsideScope: []}, steps: {
-    product, repository: {frameworkSha: 'pin'}, 'source-view-from-wz': {identical: true},
-  }};
-  await writeFile(join(dir, product.payloadPath), 'payload');
-  await writeFile(join(dir, product.freeMarket.path), 'hub');
-  const check = () => checkTravelInput(dir, report, 'pin');
-  await check();
-  product.bundleId = product.bundleId.replace('-v3-', '-v2-');
-  await assert.rejects(check(), /Expected a V3 source report/);
-  product.bundleId = product.bundleId.replace('-v2-', '-v3-');
-  await assert.rejects(checkTravelInput(dir, report, 'different'));
-  product.costs.maps = 270;
-  await assert.rejects(check());
-  product.costs.maps = 271;
-  await writeFile(join(dir, product.freeMarket.path), 'corrupt');
-  await assert.rejects(check());
-  await writeFile(join(dir, product.freeMarket.path), 'hub');
-  await writeFile(join(dir, product.payloadPath), 'corrupt');
-  await assert.rejects(check());
-});
-
-test('M11 cache checks the selected batch, shared inputs and payload blocks before restaging', async t => {
-  const dir = await fixture(t);
-  const out = '.work/source-build/out';
+  const out = 'dist';
   await mkdir(join(dir, out), {recursive: true});
-  const content = ['bootstrap', ...fieldIds(6).map(id => 'map' + id)].map(key =>
+  const content = ['bootstrap', ...fieldIds.map(id => 'map' + id)].map(key =>
     ({namespace: 'struct.AdventureFieldPlan', key, encoding: 'base64', body: 'e30='}));
-  const payloadPath = out + '/m11-payload.json';
+  const payloadPath = out + '/adventure-island-installation-bundle.json';
   const {sha256: payloadSha256} = await writePayload(join(dir, payloadPath), {content});
   async function declare(name) {
     const path = out + '/' + name + '.json';
@@ -133,17 +102,36 @@ test('M11 cache checks the selected batch, shared inputs and payload blocks befo
     return {path, sha256: createHash('sha256').update(name).digest('hex')};
   }
   const product = {deterministic: true, bundleId: 'loomrealm-pwa-v3-' + '2'.repeat(64),
-    costs: {maps: 505}, payloadPath, payloadSha256,
+    costs: {maps: fieldIds.length, pairs: fieldIds.length * (fieldIds.length + 1) / 2}, payloadPath, payloadSha256,
     freeMarket: await declare('free-market-input'), bossSource: await declare('boss-source-input')};
-  const report = {route: 'wz-source', m11: {batch: 6}, admission: {differences: [], outsideScope: []},
+  const report = {route: 'wz-source', maps: {scopeSha256, manifestSha256}, admission: {differences: [], outsideScope: []},
     steps: {product, repository: {frameworkSha: 'pin'}, 'source-view-from-wz': {identical: true}}};
-  await assert.rejects(checkTravelInput(dir, report, 'pin'), /batch mismatch/);
-  const check = () => checkTravelInput(dir, report, 'pin', 6);
+  const check = () => checkTravelInput(dir, report, 'pin');
   assert.deepEqual((await check()).content, content);
+  await assert.rejects(checkTravelInput(dir, report, 'different'));
+  product.bundleId = product.bundleId.replace('-v3-', '-v2-');
+  await assert.rejects(check(), /Expected a V3 source report/);
+  product.bundleId = product.bundleId.replace('-v2-', '-v3-');
+  report.maps.scopeSha256 = 'stale';
+  await assert.rejects(check(), /Stale map manifest/);
+  report.maps.scopeSha256 = scopeSha256;
+  product.costs.maps--;
+  await assert.rejects(check(), /Incomplete map audit/);
+  product.costs.maps++;
+  product.costs.pairs--;
+  await assert.rejects(check(), /Incomplete map pair audit/);
+  product.costs.pairs++;
+  const replaced = content.with(-1, {...content.at(-1), key: 'map999999999'});
+  product.payloadSha256 = (await writePayload(join(dir, payloadPath), {content:replaced})).sha256;
+  await assert.rejects(check(), /FieldPlan scope/);
+  product.payloadSha256 = (await writePayload(join(dir, payloadPath), {content})).sha256;
+  await writeFile(join(dir, product.freeMarket.path), 'corrupt');
+  await assert.rejects(check());
+  await declare('free-market-input');
   await writeFile(join(dir, product.bossSource.path), 'corrupt');
   await assert.rejects(check());
   await declare('boss-source-input');
-  const blocks = join(dir, out, 'm11-payload.objects');
+  const blocks = join(dir, out, 'adventure-island-installation-bundle.objects');
   const [file] = await readdir(blocks);
   await writeFile(join(blocks, file), 'corrupt');
   await assert.rejects(check(), /Incorrect payload block/);

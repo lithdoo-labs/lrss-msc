@@ -8,7 +8,7 @@ import {assertInstallationBudget} from '../scripts/pwa/assert-installation-budge
 import {assertPublishableBundleContent} from '../scripts/pwa/build-staging.mjs';
 import {installedBundleDigest} from '../../../tools/pwa/offline-release.mjs';
 
-test('M11 manifest is exactly the six reviewed batches, independent of the installed product', async () => {
+test('all reviewed maps are in a single release, including newly added regions', async () => {
   const doc = await readFile(new URL('../design/roadmap/M11-DESIGN-AND-DELIVERY.md',import.meta.url),'utf8');
   const expected = {};
   for (const line of doc.split('## 附录')[1].split('\n').filter(l => l.startsWith('| M11.'))) {
@@ -21,16 +21,22 @@ test('M11 manifest is exactly the six reviewed batches, independent of the insta
     assert.equal(ids.length, Number(count));
     (expected[batch.at(-1)] ??= []).push(...ids);
   }
-  assert.deepEqual(batches, expected);
-  for (const [stage, maps] of [271,282,319,412,443,485,505].entries()) {
-    const keys = ['bootstrap', ...fieldIds(stage).map(id => 'map'+id)];
-    assert.deepEqual(verifyFieldKeys(keys, stage), {stage, maps, pairs:[36856,39903,51040,85078,98346,117855,127765][stage]});
-    assert.throws(() => verifyFieldKeys(keys.slice(1),stage));
-    assert.throws(() => verifyFieldKeys([...keys, keys[1]],stage), /Duplicate/);
-    assert.throws(() => verifyFieldKeys([...keys.slice(1),'map'+excluded[0]],stage));
+  for (const [region, ids] of Object.entries(expected)) {
+    const current = new Set(batches[region]);
+    for (const id of ids) assert.ok(current.has(id), 'Missing reviewed map ' + id);
   }
-  assert.throws(() => fieldIds(7));
-  for (const id of [...excluded, batches[2][0], 'invalid', fieldIds(0)[0]]) {
+  const maps = fieldIds.length;
+  const keys = ['bootstrap', ...fieldIds.map(id => 'map'+id)];
+  assert.deepEqual(verifyFieldKeys(keys.toReversed()), {maps, pairs: maps * (maps + 1) / 2});
+  assert.throws(() => verifyFieldKeys(keys.slice(1)));
+  assert.throws(() => verifyFieldKeys([...keys, keys[1]]), /Duplicate/);
+  assert.throws(() => verifyFieldKeys(keys.with(-1, 'map'+excluded[0])));
+  for (const ids of Object.values(batches)) {
+    assert.throws(() => verifyFieldKeys(keys.filter(key => !ids.includes(key.slice(3)))), /FieldPlan scope/);
+  }
+  const next = {...batches, [Object.keys(batches).length + 1]: ['100999998', '100999999']};
+  assert.deepEqual(validateBatches(next), [...fieldIds, '100999998', '100999999']);
+  for (const id of [...excluded, batches[2][0], 'invalid', fieldIds[0]]) {
     const sample = structuredClone(batches);
     sample[1][0] = id;
     assert.throws(() => validateBatches(sample));

@@ -1,21 +1,25 @@
-// Opt-in offline sweep of the installed M11.6 release. Keep every failed
+// Offline sweep of the installed full release. Keep every failed
 // destination in the report. Recovery only resets the page for the next one.
 import assert from 'node:assert/strict';
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import test from 'node:test';
 import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
 import {createGameServer} from '../scripts/test-hub/serve.mjs';
+import {installedMaps} from './world-map-installed.mjs';
 import {chooseSpot,travelControls} from './travel-controls.mjs';
 
-const {M11_STAGING_DIR:stage,M11_DESTINATIONS:reference}=process.env;
+const game = fileURLToPath(new URL('../', import.meta.url));
+const stage = process.env.GAME_STAGING_DIR ?? resolve(game, 'dist/staging/adventure-island');
 test('every installed World Travel point works offline with keyboard input',
-  {skip:!stage||!reference,timeout:3600000}, async t=>{
+  {timeout:3600000}, async t=>{
     const dir=resolve(stage);
-    const {bundleId}=JSON.parse(await readFile(resolve(dir,'installation-launch.json')));
-    const {destinations:{points}}=JSON.parse(await readFile(resolve(reference)));
-    assert.equal(points.length,284);
-    assert.equal(new Set(points.map(p=>p.label)).size,284);
+    const {bundleId, plan} = await installedMaps();
+    const points = Object.entries(plan.regions).flatMap(([region, {spots}]) =>
+      spots.map(({id, name, action}) => ({label:region+'/'+id, name, action})));
+    assert.ok(points.length);
+    assert.equal(new Set(points.map(p=>p.label)).size,points.length);
     const results=[],errors=[];
     const out=resolve('.work/m11/desktop');
     await mkdir(out,{recursive:true});

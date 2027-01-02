@@ -1,3 +1,4 @@
+import {fieldIds} from '../../projects/world-travel/scripts/m11/scope.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -105,7 +106,7 @@ function exercise(field, targets, bounds) {
 }
 
 for (const [product, stage, namespace, expected] of [
-  ['world-travel', 'adventure-island', 'struct.AdventureFieldPlan', 271],
+  ['world-travel', 'adventure-island', 'struct.AdventureFieldPlan', fieldIds.length],
   ['boss-battle', 'boss-battle', 'struct.BossBattleField', 5],
 ]) {
   test(product + ' staged maps keep background registration across viewport and camera changes', async t => {

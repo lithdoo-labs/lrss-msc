@@ -9,12 +9,12 @@ import {buildAndAssertFootholdCollisionPlan} from '../../systems/adventure-map/c
 import {buildRopeCollisionPlan} from '../../systems/adventure-map/content-build/rope-collision-plan-build.mjs';
 import {buildMapSimulationPlan} from '../../systems/adventure-map/content-build/map-simulation-plan-build.mjs';
 import {planInput} from '../../systems/adventure-map/test/mob-plan-fixture.mjs';
-import {fieldIds} from './scope.mjs';
+import {victoriaMaps} from './scope.mjs';
 
 const py = fileURLToPath(new URL('verify-source.py', import.meta.url));
 const {stdout} = await promisify(execFile)(process.env.PYTHON ?? 'python',
   ['-B','-X','utf8',py,'--geometry',...process.argv.slice(2)], {maxBuffer:32*1024*1024});
-const remaining = new Set(fieldIds(6).slice(fieldIds(0).length));
+const remaining = new Set(victoriaMaps);
 const stats = {maps:0, above512:0, maxTerrain:0, maxRopes:0, quarantined:[]};
 for (const row of stdout.trimEnd().split(/\r?\n/u)) {
   const {mapId, footholds, ropes} = JSON.parse(row);
@@ -45,6 +45,6 @@ for (const row of stdout.trimEnd().split(/\r?\n/u)) {
   }
 }
 assert.equal(remaining.size, 0);
-assert.deepEqual(stats, {maps:234, above512:32, maxTerrain:1531, maxRopes:74,
+assert.deepEqual(stats, {maps:victoriaMaps.length, above512:32, maxTerrain:1531, maxRopes:74,
   quarantined:[['105040302', 6, 374, 372]]});
 console.log(JSON.stringify(stats));

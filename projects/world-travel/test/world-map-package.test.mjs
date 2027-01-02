@@ -1,3 +1,4 @@
+import {fieldIds} from '../scripts/m11/scope.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -79,17 +80,17 @@ test('Battle retains its own three subsystems without Travel navigation', async 
 test('Travel offline world map records and PNGs match the CMS079 projection', async t => {
   const {navigation, fields, index, bundleId, distribution} = await installed('world-travel', 'adventure-island', 'adventure-map');
   const ids = new Set(fields.filter(e => e.key !== 'bootstrap').map(e => e.key.slice(3)));
-  assert.equal(ids.size, 271);
-  assert.equal(navigation.length, 10);
+  assert.deepEqual(ids, new Set(fieldIds));
+  assert.equal(navigation.length, 13);
   const stats = verifyWorldMapContent([...fields, ...navigation]);
   const plan = JSON.parse(Buffer.from(navigation.find(e => e.namespace === record).body, 'base64'));
   const resources = navigation.filter(e => e.namespace === image);
   verifyFrames({plan, resources});
   assert.equal(plan.version, 2);
-  assert.deepEqual(stats.destinations, {spawns: 762, multiple: 200, targets: 143});
+  assert.deepEqual(stats.destinations, {spawns: 2026, multiple: 365, targets: 281});
   const points = Object.values(plan.regions).flatMap(r => r.spots);
-  assert.equal(points.filter(p => p.mapIds.length === 1).length, 118);
-  assert.equal(points.filter(p => p.mapIds.length > 1 && p.action.kind === 'field').length, 25);
+  assert.equal(points.filter(p => p.mapIds.length === 1).length, 247);
+  assert.equal(points.filter(p => p.mapIds.length > 1 && p.action.kind === 'field').length, 34);
   const city = plan.regions.WorldMap020.spots[0];
   assert.deepEqual(city.mapIds, ['200000000', '200000001', '200000002']);
   assert.equal(city.action.targetMapId, '200000000');
@@ -113,6 +114,9 @@ test('Travel offline world map records and PNGs match the CMS079 projection', as
   // Independently projected from CMS079 MapList in numeric source order.
   // Include IDs, coordinates, types and the ordered intersection, not just counts.
   const expected = {
+    WorldMap010: '8a28389ebd8ba12acf227efc8dc42599cd1b2ba09d01939270f5f4ec1a1d5fec',
+    WorldMap011: '4483226bfe23c525a68e0c7fff6555c45f4c7b3a5ce5ed9e63606e2dc0b71c0e',
+    WorldMap012: '92cbdb6871d61c705448adf78a3710a447e2d487f9683584c05a9a0322c2a615',
     WorldMap020: '36a7e351730839c9d362acc7df21144e621a2f5a47f8d48b6aed2ad03fc51bb3',
     WorldMap030: '9169f05caf74699a7626deb42e817817847c62326ed1285547e884dc29ae14d9',
     WorldMap031: '4d8168d006867bfef2c54d3de1c3ecb00d571462717b7ae42c73c7f471518a82',
@@ -129,8 +133,8 @@ test('Travel offline world map records and PNGs match the CMS079 projection', as
     });
     assert.equal(sha(JSON.stringify(rows)), hash, id);
   }
-  assert.equal(hits.size, 237);
-  assert.equal([...hits.values()].filter(n => n === 2).length, 12);
+  assert.equal(hits.size, 425);
+  assert.equal([...hits.values()].filter(n => n === 2).length, 60);
   assert.ok(!hits.has('910000000'));
   t.diagnostic(JSON.stringify({bundleId, ...distribution, ...stats}));
 

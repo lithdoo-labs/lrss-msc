@@ -5,11 +5,11 @@ import {promisify} from 'node:util';
 import {join, resolve} from 'node:path';
 import {readFileSync,readdirSync,writeFileSync,mkdirSync} from 'node:fs';
 import {setTimeout as wait} from 'node:timers/promises';
-import {createGameServer, prefix} from '../test-hub/serve.mjs';
+import {createGameServer, prefix, staging, verifyPreview} from '../test-hub/serve.mjs';
 import {runTrial} from './usb-route.mjs';
 
 const [mode,...args]=process.argv.slice(2);
-const root=resolve(process.env.M11_ROOT ?? '.work/m11-0');
+const root=resolve(process.env.M11_ROOT ?? '.work/m11');
 const out=join(root,'usb');
 const settings={loadout:'marksman',speed:140,jump:123};
 const configure=c=>c.ev('localStorage.setItem("adventure-island:world-travel:settings:v1",'+JSON.stringify(JSON.stringify(settings))+')');
@@ -34,7 +34,7 @@ const spec=name=>{
   const port=ports.get(name);
   const version=name==='update'?'original':name;
   const override=version==='candidate' ? process.env.M11_CANDIDATE_DIR : process.env.M11_ORIGINAL_DIR;
-  const dir=override ? resolve(override) : join(root,version);
+  const dir=override ? resolve(override) : version==='candidate' ? staging : join(root,version);
   return {name,port,url:'http://127.0.0.1:'+port+prefix,dir,...JSON.parse(readFileSync(join(dir,'installation-launch.json')))};
 };
 async function until(label,fn,ms=30000,interval=180){
@@ -249,6 +249,7 @@ async function boot(c,s,previous){
   verify(v,s);return v;
 }
 async function install(s,prepare=false){
+  await verifyPreview(s.dir);
   const server=createGameServer(s.dir);
   let reversed=false,c;
   try{

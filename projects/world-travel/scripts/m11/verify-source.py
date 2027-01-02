@@ -1,4 +1,4 @@
-"""Reconcile the proposed M11 batches with CMS079, without publishing fields.
+"""Reconcile all Victoria regions with CMS079, without publishing fields.
 
 By default compare the checked-in static review tables. Use --write to
 regenerate them. Door matching here is only by source ID and exact target name.
@@ -65,9 +65,9 @@ def read_scope(wz, geometry):
         with (wz / name).open("rb") as stream:
             check(hashlib.file_digest(stream, "sha256").hexdigest(), record["sha256"], name)
     batches = json.loads(Path(__file__).with_name("maps.json").read_text("utf8"))
-    check([len(batches[str(i)]) for i in range(1, 7)], [r[0] for r in EXPECTED], "batch sizes")
+    check([len(batches[str(i)]) for i in range(1, len(batches) + 1)], [r[0] for r in EXPECTED], "batch sizes")
     stage = {int(mid): int(k) for k, ids in batches.items() for mid in ids}
-    check(len(stage), 234, "unique fields")
+    check(len(stage), sum(map(len, batches.values())), "unique fields")
     with closing(cms.open_package(wz, "String.wz")) as package:
         strings = dict(package.root.walk_images())["Map.img"].parse()
         names = {int(e.name): val(e, "mapName").strip() for g in strings.children()

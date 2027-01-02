@@ -115,8 +115,7 @@ try{
     report.steps.push({name:'game',status:'passed',historical,recovery,pathRecovery,skips:historical.skips,
       scope:'Complete historical suite plus reruns of three historical input/path failures: exact M8.6 Content with current worker, relocated MSC ESM input and canonical MSC directory assertion. Production and all other assertions unchanged; original failure log retained. Three unchanged Windows EPERM skips remain explicitly uncovered.'});save();
   }else run('game',['tools/verification/verify-original-runtime.mjs','--game-suite'],{env:gameEnvironment});
-  // The historical real-builder test intentionally writes its legacy staging product.
-  // Restore the canonical 123-map product and prove its bytes still match the initial build.
+  // Rebuild the full product and prove its bytes still match the initial build.
   script('product-restaging','pwa:staging');
   if(!selection||selection.includes('product-restaging'))assert.equal(installedBundleDigest(await readInstalledBundle(stagingDir)).sha256,report.build.sha256,'canonical rebuild changed');
   const included=new Set(gameTests.flatMap(p=>expand(p,game)));

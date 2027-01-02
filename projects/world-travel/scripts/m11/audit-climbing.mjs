@@ -18,7 +18,7 @@ const {bundle,launch}=await loadRelease({read:path=>readFile(join(dir,path)),
 const plans=new Map(bundle.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>[e.key,e]));
 const up=movementIntentFromHeld(['up']),down=movementIntentFromHeld(['down']);
 const fields=[],misses=[];
-for(const id of victoriaMaps(6)){
+for(const id of victoriaMaps){
   const field=decodeEntry(plans.get('map'+id));
   const {footholdCollisionPlan:ground,ropeCollisionPlan:ropes,movementConfig:config}=field;
   assert.ok(ground?.segments && ropes?.segments && config,id);
@@ -49,7 +49,7 @@ for(const id of victoriaMaps(6)){
   fields.push(result);
 }
 const dock=fields.find(r=>r.id==='120000000');
-assert.deepEqual([fields.length,dock.terrain,dock.ropes],[234,980,74]);
+assert.deepEqual([fields.length,dock.terrain,dock.ropes],[victoriaMaps.length,980,74]);
 const stats={maps:fields.length,large:fields.filter(f=>f.terrain>512).length,
   terrain:fields.reduce((n,f)=>n+f.terrain,0),ropes:fields.reduce((n,f)=>n+f.ropes,0),
   captured:fields.reduce((n,f)=>n+f.captured,0),dock};

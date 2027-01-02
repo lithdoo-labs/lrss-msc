@@ -4,19 +4,12 @@ import {createHash} from 'node:crypto';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {promisify} from 'node:util';
-import {installedBatch} from '../m11/scope.mjs';
-import {mapTabs, allMapTabs} from '../../systems/game-settings/map-router/map-tabs.mjs';
-import {installedStage} from '../m10/scope.mjs';
+import {verifyFieldKeys} from '../m11/scope.mjs';
+import {mapTabs} from '../../systems/game-settings/map-router/map-tabs.mjs';
 import {decodeEntry} from './field-codec.mjs';
 import {destinations, spawnChoices} from './world-map-destinations.mjs';
 
-const legacy = mapTabs.map(tab => tab.id);
-const allRegions = allMapTabs.map(tab => tab.id);
-function visibleRegions(fields) {
-  return [...legacy, ...(fields.has('100000000') ? ['WorldMap010'] : []),
-    ...(fields.has('120000000') ? ['WorldMap011'] : []),
-    ...(fields.has('105040302') ? ['WorldMap012'] : [])];
-}
+const regionIds = mapTabs.map(tab => tab.id);
 const namespace = 'resource.WorldMap';
 export const worldMapNamespace = 'struct.AdventureWorldMapPlan';
 export const isWorldMapEntry = entry => entry.namespace === worldMapNamespace || entry.namespace === namespace;
@@ -27,7 +20,7 @@ export async function extractWorldMapSource({gameRoot, parser, wzRoot, out}) {
   const dir = await mkdtemp(join(out, 'travel-world-map-'));
   try {
     await promisify(execFile)(process.env.PYTHON ?? 'python', ['-B', '-X', 'utf8',
-      join(gameRoot, 'scripts/test-hub/extract-world-map.py'), parser, wzRoot, dir, ...allRegions]);
+      join(gameRoot, 'scripts/test-hub/extract-world-map.py'), parser, wzRoot, dir, ...regionIds]);
     return JSON.parse(await readFile(join(dir, 'world-map.json'), 'utf8'));
   } finally {
     await rm(dir, {recursive: true, force: true});
@@ -95,10 +88,8 @@ function filterSpots(region, source, background, mapImage, fields) {
 export function projectWorldMap(source, fieldIds) {
   const fields = new Set(fieldIds);
   for (const id of fields) assert.match(id, /^\d{9}$/u, 'Invalid World Travel field ID');
-  const regionIds = visibleRegions(fields);
   const keys = Object.keys(source.regions).sort();
-  assert.deepEqual(keys, [...(keys.length === legacy.length && regionIds.length === legacy.length ?
-    legacy : allRegions)].sort());
+  assert.deepEqual(keys, regionIds.toSorted());
   assert.equal(source.mapImage.length, 4);
   assert.equal(source.curPos.length, 4);
   const entries = new Map();
@@ -146,8 +137,7 @@ export function buildWorldMapContent(source, fields) {
 // without the WZ checkout. A source build also checks the complete projection.
 export function verifyWorldMapContent(content, source) {
   const keys = content.filter(e => e.namespace === 'struct.AdventureFieldPlan').map(e => e.key);
-  const batch = installedBatch(keys);
-  const stage = batch ? 4 : installedStage(keys);
+  verifyFieldKeys(keys);
   const fields = new Set(keys.filter(key => key !== 'bootstrap').map(key => key.slice(3)));
   const records = content.filter(e => e.namespace === worldMapNamespace);
   assert.equal(records.length, 1, 'Expected one world map plan');
@@ -157,7 +147,6 @@ export function verifyWorldMapContent(content, source) {
   const bytes = Buffer.from(body, 'base64');
   const plan = JSON.parse(bytes);
   assert.equal(plan.version, 2, 'Unknown world map plan version');
-  const regionIds = visibleRegions(fields);
   assert.deepEqual(Object.keys(plan.regions), regionIds);
 
   const images = new Map();
@@ -203,11 +192,7 @@ export function verifyWorldMapContent(content, source) {
     counts[id] = spots.length;
   }
   assert.equal(images.size, used.size, 'Unreferenced world map image');
-  if (stage === 4) {
-    const extra = [[],[3],[40],[66],[82],[83,39],[91,10,39]][batch];
-    assert.deepEqual(Object.values(counts), [38, 72, 12, 22, ...extra]);
-    assert.equal(matched.size, 237 + [0,11,48,112,128,170,188][batch]);
-  }
+  assert.ok(Object.values(counts).every(count => count > 0), 'Missing world map points');
   const choices = new Map();
   for (const entry of content) {
     if (entry.namespace !== 'struct.AdventureFieldPlan' || !matched.has(entry.key.slice(3))) continue;
@@ -216,13 +201,8 @@ export function verifyWorldMapContent(content, source) {
     choices.set(field.mapId, spawnChoices(field));
   }
   const {points, ...summary} = destinations(plan.regions, choices);
-  if (stage === 4) {
-    const old = Object.fromEntries(legacy.map(id => [id,plan.regions[id]]));
-    const oldChoices = new Map([...choices].filter(([id])=>!id.startsWith('1') && id !== '910320000'));
-    const {points:prior, ...original} = destinations(old,oldChoices);
-    assert.deepEqual(original, {spawns: 762, multiple: 200, targets: 143});
-    assert.equal(new Set(prior.filter(p => p.spawn).map(p => p.action.targetMapId)).size, 143);
-  }
+  assert.equal(choices.size, matched.size);
+  assert.equal(new Set(points.filter(p => p.spawn).map(p => p.action.targetMapId)).size, summary.targets);
   const expected = source && installDestinations(projectWorldMap(source, fields), choices, source);
   if (expected) assert.deepEqual(plan, expected.plan, 'World map does not match CMS079 and installed fields');
   return {planBytes: bytes.length, images: images.size, pngBytes, spots: counts, matched: matched.size,

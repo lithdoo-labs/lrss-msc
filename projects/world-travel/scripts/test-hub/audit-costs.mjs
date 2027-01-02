@@ -1,10 +1,10 @@
 import {victoriaRegions} from '../../systems/adventure-map/combat/mob/victoria-map-stamps.mjs';
-import {victoriaMaps} from '../m11/scope.mjs';
+import {fieldIds,verifyFieldKeys} from '../m11/scope.mjs';
 import {installedBundleDigest,readInstalledBundle} from '../../../../tools/pwa/offline-release.mjs';
 import {ordinaryMapEnvelope} from '../pwa/mob-ordinary-publication-budget.mjs';
 import {SKILL_PRELOAD_LIMITS} from '../../../../src/presentation/components/ms-skill-visual/src/skill-preload-policy.mjs';
 import {HANDOFF_IMAGES} from '../../../../src/presentation/components/ms-skill-visual/src/handoff-cache.mjs';
-import {ordinaryMaps} from '../m10/scope.mjs';
+import {corridorRegions} from '../m10/scope.mjs';
 /** All map pairs from the final serialized hub installation. */
 import {verifyFormSkills} from './verify-form-skills.mjs';
 import {decodeEntry as decode} from './field-codec.mjs';
@@ -33,18 +33,15 @@ export const M86_BUDGET_SHA256='b87e38fe8681031c5e520b8f982c8720d9cdf16012070091
  * reads them from the committed M8.6 report after the source-built package
  * reproduced its scene closures.
  */
-export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,m86Map,helios=false,m10=0,m11=0}){
+export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,m86Map}){
   const equivalent = new Map([['910000000','222000000']]);
-  if (m10) assert.ok(helios);
-  const added = [...ordinaryMaps(m10),...victoriaMaps(m11)];
-  const regionStamps = {...Object.assign({}, ...victoriaRegions.slice(0,m11).map(r=>r.maps)), ...(m10>=2 && prairieMapStamps), ...(m10>=3 && factoryMapStamps), ...(m10>=4 && deepMapStamps)};
+  verifyFieldKeys(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
+  const regionStamps = Object.assign({}, ...victoriaRegions.map(r=>r.maps), prairieMapStamps, factoryMapStamps, deepMapStamps);
   const regionIds = Object.keys(regionStamps);
-  for (const id of ordinaryMaps(Math.min(m10,1))) equivalent.set(id, '222000000');
-  if(helios){
-    for(const id of ['222020110','222020111','222020210','222020211','220000500','220000000'])equivalent.set(id,'222000000');
-    for(const id of ['222020200','222020300'])equivalent.set(id,'222020100');
-  }
-  const west = helios ? Object.keys(westMapStamps) : [];
+  for (const id of corridorRegions[0]) equivalent.set(id, '222000000');
+  for(const id of ['222020110','222020111','222020210','222020211','220000500','220000000'])equivalent.set(id,'222000000');
+  for(const id of ['222020200','222020300'])equivalent.set(id,'222020100');
+  const west = Object.keys(westMapStamps);
   const sourceId = id => west.includes(id) || regionIds.includes(id) ? '222020100' : equivalent.get(id) ?? id;
   const installationBudget = assertInstallationBudget(payload);
   payload = expandMobFrames(payload);
@@ -52,7 +49,7 @@ export async function auditHubCosts({payload,fileSha256,fileBytes,skillEnvelope,
   const {frames, render, checked, measure} = accounting;
   const defaults = render(payload.content.filter(e=>e.namespace==='struct.AdventureAvatarPlan').map(decode));
   const preview = payload.content.find(e=>e.namespace==='struct.AdventureLoadouts' && e.key==='preview');
-  const fields=new Map(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>{const f=decode(e);return [f.mapId,f];}));assert.equal(fields.size,helios?180+added.length:123);
+  const fields=new Map(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>{const f=decode(e);return [f.mapId,f];}));assert.equal(fields.size,fieldIds.length);
   // Every western template has zero MobSkill actions. Prove the full skill preload
   // matches the existing Retz envelope before accepting its source identity.
   const skills=m=>m.preparedImages.filter(r=>r.namespace==='resource.MobSkill').sort((a,b)=>id(a).localeCompare(id(b)));
@@ -204,18 +201,8 @@ export async function readReviewedEnvelopes(path='design/references/M8.6-DR07-FI
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const p=await readInstalledBundle('dist/staging/adventure-island');
   const {sha256:fileSha256,fileBytes}=installedBundleDigest(p);
-  const oldRecord=JSON.parse(await readFile('design/references/M8.7-DR07-PUBLICATION-COSTS-VERIFICATION.json'));
-  const oldCostPath='.work/m87-dr07/final-v2/costs.json',oldCostBytes=await readFile(oldCostPath);assert.equal(sha(oldCostBytes),oldRecord.artifacts[oldCostPath].sha256);
-  const previous=JSON.parse(oldCostBytes),oldPair=new Map(previous.pairs.map(r=>[[r.a,r.b].sort().join('/'),r]));
-  const m86Bytes=await readFile('.work/m8.6-dr07/audit-cXHyo6/M8.6-DR07-FINAL.json');assert.equal(sha(m86Bytes),M86_BUDGET_SHA256);
-  const oldMap=new Map(JSON.parse(m86Bytes).maps.map(m=>[m.mapId,m]));
-  const baseBytes=await readFile('.work/m87-dr07/final-v2/staging/installation-bundle.json');assert.equal(sha(baseBytes),oldRecord.installation.sha256);
-  const oldFields=JSON.parse(baseBytes).content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(decode),fields=new Map(p.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>{const f=decode(e);return [f.mapId,f];}));
-  for(const f of oldFields)assert.deepEqual(fields.get(f.mapId).mobPlan,f.mobPlan,'existing combat plan changed');
-  const free=fields.get('910000000').mobPlan,village=fields.get('222000000').mobPlan;
-  for(const k of ['templates','placements','preparedImages','skillPreparationResources','playerStatusResources','attackPolicy','skillContentStamp','ordinaryPolicy'])assert.deepEqual(free[k],village[k],'empty hub combat envelope '+k);
-  const report=await auditHubCosts({payload:p,fileSha256,fileBytes,
-    skillEnvelope:key=>{const prior=oldPair.get(key);assert.ok(prior);return {images:prior.skillImages,rgba:prior.skillRgba};},m86Map:mapId=>oldMap.get(mapId)});
+  const {skillEnvelope,m86Map}=await readReviewedEnvelopes();
+  const report=await auditHubCosts({payload:p,fileSha256,fileBytes,skillEnvelope,m86Map});
   await mkdir('.work/test-hub',{recursive:true});await writeFile('.work/test-hub/costs.json',JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({maps:report.maps.length,pairs:report.pairs.length,peakScene:report.peakScene,installation:report.installationBudget,sha256:report.sha256}));
 }

@@ -1,5 +1,7 @@
 # LRSS-MSC
 
+World Travel 只构建和发布[完整地图清单](projects/world-travel/scripts/m11/scope.mjs)。本地预览、CI、[GitHub Pages](delivery/README.md) 和 Android TWA 共用同一份全量安装。新增地图随源清单进入构建和验收，无需切换版本或手动设置发布数量。
+
 **LoomRealm Subsystem MapleStory Core** 提供游戏世界模拟、表现组件和内容处理能力。World Travel（原 Adventure Island）与 Boss Battle 分别在 `projects/world-travel/` 和 `projects/boss-battle/` 中装配这些能力。
 
 [核心架构与目录迁移方案](docs/architecture/core-layout.md) 说明统一命名、模块边界、路径对照、迁移顺序及验证方法。[迁移进度](docs/architecture/migration-progress.md) 记录各批次的实现和验证。根包与 `lrss-msc/simulation` 共用 `src/simulation/`，Presentation 与 Content 子路径尚未发布。

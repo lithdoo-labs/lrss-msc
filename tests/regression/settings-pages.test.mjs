@@ -273,7 +273,7 @@ test('each WT page reads only its own record and tab switches reuse the current 
   h.send(wt.channel, 'map.select', {id: 'unknown'});
   assert.equal(h.events.length, 0);
   for (const key of ['leftBumper', 'rightBumper', 'rightBumper']) press(key);
-  assert.deepEqual(h.events.map(e => e.data.selected), ['WorldMap040', 'WorldMap020', 'WorldMap030']);
+  assert.deepEqual(h.events.map(e => e.data.selected), ['WorldMap012', 'WorldMap020', 'WorldMap030']);
   assert.equal(h.domains.length, 2);
   assert.deepEqual(h.reads.map(r => [r.database, r.namespace, r.key]), [['adventure', mapNamespace, 'default']]);
   press('east');
@@ -356,7 +356,7 @@ test('navigation locates the paused field once and accepts only its current visi
   press('rightBumper');
   press('leftBumper');
   assert.deepEqual(h.events.slice(5).map(e => [e.data.selected, e.data.revision]),
-    [['WorldMap040', 3], ['WorldMap020', 4], ['WorldMap040', 5]]);
+    [['WorldMap040', 3], ['WorldMap010', 4], ['WorldMap040', 5]]);
   assert.equal(h.reads.length, 1);
   press('east');
   assert.deepEqual(await first.result, complete({key: 'cancel'}));

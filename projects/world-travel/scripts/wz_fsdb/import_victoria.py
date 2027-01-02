@@ -1,4 +1,4 @@
-"""Create an isolated FSDB for cumulative Victoria Island batches from the pinned CMS archive."""
+"""Create an isolated FSDB for all Victoria Island maps from the pinned CMS archive."""
 import argparse
 import json
 import shutil
@@ -51,11 +51,11 @@ REVIEWED_ORNAMENTS = {
 }
 
 
-def normalize_visual_rows(out, dest, ids, stage):
+def normalize_visual_rows(out, dest, ids):
     # Keep the archive and its converted tables intact. Only adjust staging data.
     defaults, ornaments = [], []
     pending = {(mid, index): key.split('/')
-               for mid, (batch, entries) in REVIEWED_ORNAMENTS.items() if batch <= stage
+               for mid, (_, entries) in REVIEWED_ORNAMENTS.items()
                for index, key in entries.items()}
     for mid in ids:
         path = dest / '[group]map.Back' / f'map.{mid}.jsonl'
@@ -109,14 +109,14 @@ def exclude_reversed_rope(out, dest):
     mob.write_rows(path, valid)
 
 
-def derive_layout(out, dest, ids, stage):
+def derive_layout(out, dest, ids):
     wide = []
     for mid in ids:
         path = dest / '[group]map.Back' / f'map.{mid}.jsonl'
         for row in read_rows(path):
             if row.get('bS') == 'grassySoil' and row.get('no') == 2 and not row.get('ani'):
                 wide.append(mid)
-    require(len(set(wide)) == len(wide) == sum([6, 3, 9, 6, 0, 0][:stage]), 'wide backdrops')
+    require(len(set(wide)) == len(wide) == 24, 'wide backdrops')
     layout = out / 'back-layout.json'
     run_path(str(SCRIPTS / 'test-hub/derive-back.py'))['split_back'](dest, layout, wide)
     for mid, derived in json.loads(layout.read_bytes())['derivedBackRows'].items():
@@ -199,9 +199,9 @@ def export_encounters(out, dest, archives, ids):
     mob.write_json(out / 'victoria.json', result)
 
 
-def build(out, wz, stage, converted=None):
+def build(out, wz, converted=None):
     out.mkdir(parents=True, exist_ok=True)
-    ids = [mid for n in range(1, stage + 1) for mid in BATCHES[str(n)]]
+    ids = [mid for n in range(1, len(BATCHES) + 1) for mid in BATCHES[str(n)]]
     dest = out / 'content/[FSDB]adventure'
     dest.mkdir(parents=True, exist_ok=True)
     for source in (SCRIPTS.parent / 'content/[FSDB]adventure').iterdir():
@@ -225,8 +225,8 @@ def build(out, wz, stage, converted=None):
             require(not store.errors and not store.collisions, 'Victoria conversion')
         field.SOURCE, field.DEST = converted, dest
         field.import_maps(tuple(ids), keep_existing=True)
-        normalize_visual_rows(out, dest, ids, stage)
-        derive_layout(out, dest, ids, stage)
+        normalize_visual_rows(out, dest, ids)
+        derive_layout(out, dest, ids)
         maps = dict(package.root.walk_images())
         order_portals(dest, maps, ids)
         export_life(out, wz, dest, maps, ids)
@@ -237,10 +237,9 @@ def build(out, wz, stage, converted=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--stage', type=int, choices=range(1, 7), required=True)
     parser.add_argument('--parser-root', type=Path, required=True)
     parser.add_argument('--wz-root', type=Path, default=WZ)
     parser.add_argument('--converted', type=Path)
     args = parser.parse_args()
     cms.load_dependencies(args.parser_root.resolve())
-    build(args.out.resolve(), args.wz_root.resolve(), args.stage, args.converted)
+    build(args.out.resolve(), args.wz_root.resolve(), args.converted)

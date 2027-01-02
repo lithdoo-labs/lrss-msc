@@ -1,5 +1,7 @@
 # M10.5 · 271 图候选包安装与实机验收
 
+> 历史验收记录。文中的分批构建和版本对照命令已退役。请使用[当前全量构建流程](../../README.md#全量构建与扩图)。
+
 2026-12-16 · 基于 [M10.4 第四批地图](M10-DEEP-MAPS-IMPLEMENTATION.md)的 `db9d1d564` 候选。以下结果覆盖安装、启动、自由市场双向传送和 R41 入口往返。完整实机验收仍有未测项。
 
 ## 真机复测
@@ -23,7 +25,7 @@
 
 ## 桌面版本切换
 
-在 `projects/world-travel` 目录运行[版本验收脚本](../../scripts/m10/verify-versions.mjs)。先保存 247 图安装包，再按第四批说明构建 271 图。脚本校验两个包在当前外壳代次下的内容摘要和地图数，在临时 Chromium 配置中使用同一个本地源，每一步重新打开页面。旧版的启动清单来自旧包自己的标识和展示配置。
+在 `projects/world-travel` 目录运行当时的版本验收脚本。先保存 247 图安装包，再按第四批说明构建 271 图。脚本校验两个包在当前外壳代次下的内容摘要和地图数，在临时 Chromium 配置中使用同一个本地源，每一步重新打开页面。旧版的启动清单来自旧包自己的标识和展示配置。
 
 ```powershell
 node --max-old-space-size=4096 scripts/m10/verify-versions.mjs .work/previous247.json dist/staging/adventure-island

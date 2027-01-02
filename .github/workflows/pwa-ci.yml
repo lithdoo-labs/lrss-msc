@@ -134,10 +134,12 @@ jobs:
         id: travel
         uses: actions/cache@v4
         with:
-          key: travel-payload-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.payload }}
+          key: travel-payload-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.payload }}
           path: |
             projects/world-travel/dist/adventure-island-installation-bundle.json
+            projects/world-travel/dist/adventure-island-installation-bundle.objects/
             projects/world-travel/dist/free-market-input.json
+            projects/world-travel/dist/boss-source-input.json
             projects/world-travel/.work/source-build/out/source-build.json
       - name: Validate cached content and seal Travel for this release
         if: steps.travel.outputs.cache-hit == 'true'
@@ -152,12 +154,12 @@ jobs:
         if: env.FAST_DELIVERY == 'true' && steps.restage.outputs.ready != 'true'
         uses: actions/cache@v4
         with:
-          key: travel-wz-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.resources }}
+          key: travel-wz-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.keys.outputs.resources }}
           path: |
             projects/world-travel/.work/source-build/cache/content-*
             projects/world-travel/.work/source-build/cache/stages-*
             projects/world-travel/.work/source-build/out/helios
-      - name: Build and admit the 271-map hub and audit budgets
+      - name: Build all World Travel maps and audit every map pair
         if: steps.restage.outputs.ready != 'true'
         working-directory: projects/world-travel
         shell: bash
@@ -170,7 +172,7 @@ jobs:
           else
             options+=(--cache-helios)
           fi
-          LD_PRELOAD="$ZLIB_NG_LIB" node --max-old-space-size=6144 scripts/source-build/build.mjs --m10 4 "${options[@]}" --parser-checkout "$WZ_PYTHON_CHECKOUT"
+          LD_PRELOAD="$ZLIB_NG_LIB" node --max-old-space-size=6144 scripts/source-build/build.mjs "${options[@]}" --parser-checkout "$WZ_PYTHON_CHECKOUT"
           node scripts/source-build/test-env.mjs --check
       - name: Verify current Travel staging and routes
         working-directory: projects/world-travel
@@ -191,6 +193,7 @@ jobs:
           npm run test:drops
           npm run test:world-map:package
           npm run test:world-map:travel
+          node --test projects/world-travel/test/m11-scope.test.mjs projects/world-travel/test/pwa-from-payload.test.mjs
           node --test tests/delivery/travel-cache.test.mjs tests/delivery/delivery-contracts.test.mjs
           node --test projects/world-travel/test/map-session-resume.test.mjs projects/boss-battle/test/map-session-resume.test.mjs
           node --test projects/boss-battle/test/initialization.test.mjs projects/boss-battle/test/settings.test.mjs tests/delivery/pages-assembly.test.mjs tests/delivery/source-test-proof.test.mjs

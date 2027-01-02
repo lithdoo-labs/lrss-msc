@@ -9,6 +9,7 @@ import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createRequire} from 'node:module';
 import {wire, packPath} from '../../../../frameworks/loom-realm/apps/pwa/src/offline-format.mjs';
+import {verifyFieldKeys} from './scope.mjs';
 import {loadRelease} from '../../../../tools/pwa/offline-release.mjs';
 import {executablePath} from '../../../../src/presentation/components/cms-actor/test/harness.mjs';
 import {createGameServer, prefix} from '../test-hub/serve.mjs';
@@ -19,6 +20,7 @@ if (!oldRoot || !newRoot || !output) throw Error('Usage: node verify-upgrade.mjs
 async function release(root) {
   const read = name => readFile(join(resolve(root), name));
   const {index, launch} = await loadRelease({read, basePath:prefix, appId:'adventure-island'});
+  verifyFieldKeys(index.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
   return {index, launch, serve:createGameServer(root).listeners('request')[0], read};
 }
 const original = await release(oldRoot);

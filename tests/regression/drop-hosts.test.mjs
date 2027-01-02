@@ -1,3 +1,4 @@
+import {readPayload} from '../../tools/pwa/payload-records.mjs';
 import {fileURLToPath} from 'node:url';
 import {inspectStage} from '../../tools/pwa/offline-release.mjs';
 import {readFile} from 'node:fs/promises';
@@ -28,7 +29,7 @@ test('both release bundles match the 079 item and meso skill frames and audio ev
   const dist = new URL('../../projects/world-travel/dist/',import.meta.url);
   let travel;
   try {
-    travel = JSON.parse(await readFile(new URL('adventure-island-installation-bundle.json',dist)));
+    travel = await readPayload(fileURLToPath(new URL('adventure-island-installation-bundle.json',dist)));
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     // A staged install already contains the same records. Verify the pack and

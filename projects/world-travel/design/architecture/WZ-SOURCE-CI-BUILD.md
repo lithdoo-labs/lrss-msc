@@ -4,7 +4,7 @@
 
 ## 1. 输入与固定依赖
 
-- **WZ 原始存档**：`source-assets/cms079/*.wz`，全部由 `source-assets/cms079/manifest.json` 固定字节长度与 SHA-256。当前 123 图产品范围实际读取 11 份存档（`Base.wz`、`Character.wz`、`Effect.wz`、`Map.wz`、`Mob.wz`、`Morph.wz`、`Npc.wz`、`Quest.wz`、`Skill.wz`、`String.wz`、`UI.wz`）；原始 WZ 仍禁止进入运行包（`assertNoRawArchiveEntries` 保持 fail-closed）。
+- **WZ 原始存档**由 `source-assets/cms079/manifest.json` 固定大小与 SHA-256。所需档案见 [CI](../../../../.github/workflows/pwa-ci.yml)。原始 WZ 不进入安装包。
 - **解析器**：`Leonana69/wz-python` 固定提交 `79344c95774a911adf93a4d43c67e5fc51fa6e76`。`scripts/source-build/parser-view.mjs` 在隔离目录物化 23 个解析器源文件并按 `scripts/source-build/reviewed-pins.json` 恢复已审阅字节身份。
 - **Python 依赖**：Python 3.12 + `scripts/source-build/requirements.lock`（固定 `pillow==12.3.0`、`numpy`、`pycryptodome`）。Pillow 12.3.0 编译期使用 `zlib-ng 2.3.3`（`ZLIB_COMPAT=ON`），Windows wheel 静态内嵌该库，而 manylinux `auditwheel` 依规范剥离 `libz.so.1` 使 Linux 运行期落回宿主经典 `zlib`。Linux CI 编译同一固定提交的 `zlib-ng 2.3.3`（`12731092`）并通过 `LD_PRELOAD` 提供给源生成阶段，使 PNG 保持逐字节一致，不放宽 PNG 字节准入门禁。
 - **LoomRealm 框架**：固定于 `HEAD:loom-realm` gitlink（`069ae58ec8ce11bbbc15a10ad9919d8c0d395d59`）。
@@ -39,7 +39,7 @@
    - **历史整包路线（默认）**：`deriveNpcContent` / `verifyNpcContent` 仍要求嵌入式 M8.6 包精确命中冻结历史包 SHA，保持原有历史验收语义不变；
    - **源构建路线（`{ sourceBaseline: { completeCandidate, m85BaseText } }`）**：通过 `scripts/source-build/m86-baseline.mjs` 证明嵌入式 M8.6 包就是本次构建由已验证的 `completeCandidate` 与 `m85BaseText` 组合而成，并由独立子进程调用 `scripts/m87/build-content.mjs --verify --source` 验证序列化字节。
 4. **M8.7 整包与成本门**：重新打包当前生产 `subsystems/adventure-map.mjs` 与经典脚本，校验 122 图 / 7,503 双图资源闭包与 `design/references/M8.6-DR07-FINAL.json`（提交态基准，不依赖 `.work/` 历史报告）。
-5. **自由市场测试枢纽与 PWA staging**：组合 123 图 / 7,626 组合的正式安装载荷，验证两次构建字节确定性、调用 LoomRealm 通用构建器生成 `dist/staging/adventure-island`，执行 `verifyInstalledHub`（含流场复验）与 `auditHubCosts`。
+5. **完整地图与 PWA staging** 合并全部区域，按[源清单](../../scripts/m11/scope.mjs)核验地图 ID，比较两次组装的内容摘要后，复验 `dist/staging/adventure-island`。对 N 张地图核算 N × (N + 1) / 2 个地图组合的预算。
 6. **测试夹具导出**：产出 `.work/source-build/out/source-build.json` 与全套环境变量夹具（`scripts/source-build/test-env.mjs`），供根测试与 M8.6 / M8.7 / 自由市场定向测试在零跳过门禁下执行。
 
 ## 5. 常用命令
@@ -50,8 +50,8 @@ export WZ_PYTHON_CHECKOUT=/path/to/wz-python
 
 npm run pwa:staging       # 完整从 WZ 生成、准入、构建、staging、验证与成本核算
 npm run pwa:verify        # 对当前 dist/staging/adventure-island 复验安装壳、流场与成本
-npm run pwa:source-env    # 输出测试夹具环境变量（NAME=PATH）
-npm run pwa:serve         # 本地预览 http://127.0.0.1:4173/pwa/adventure-island/
+node scripts/source-build/test-env.mjs    # 输出测试夹具环境变量（NAME=PATH）
+npm run pwa:serve         # 本地预览 http://127.0.0.1:4173/pwa/v3/world-travel/
 ```
 
-保留的历史入口：`npm run pwa:staging:legacy`（v4 兼容路径）与 `npm run pwa:staging:frozen` / `npm run pwa:verify:frozen`（原冻结包本地入口）。
+所有命令均使用完整地图源。安装载荷清单及二进制块应一同保留，详见[发布说明](../../../../delivery/README.md)。

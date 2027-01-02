@@ -1,19 +1,20 @@
 /** Distinguish a real portal transition from arbitrary co-residency of two scenes. */
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import {installedBundleDigest, readInstalledBundle} from '../../../../tools/pwa/offline-release.mjs';
+import {verifyFieldKeys} from '../m11/scope.mjs';
 import { readFile } from 'node:fs/promises';
 import { collectRenderResources } from '../../../../src/presentation/rendering/render-preparation.mjs';
 import { decodeEntry } from '../test-hub/field-codec.mjs';
 import batches from './maps.json' with {type:'json'};
 
-const bytes=await readFile(process.argv[2]);
-const costs=JSON.parse(await readFile(process.argv[3]));
-assert.equal(costs.sha256,createHash('sha256').update(bytes).digest('hex'));
+const payload=await readInstalledBundle(process.argv[2] ?? 'dist/staging/adventure-island');
+const costs=JSON.parse(await readFile(process.argv[3] ?? '.work/source-build/out/hub-costs.json'));
+assert.equal(costs.bundleId, payload.bundleId);
+assert.equal(costs.sha256,installedBundleDigest(payload).sha256);
 assert.deepEqual(costs.issues,[]);
-assert.equal(costs.pairs.length,271*272/2);
-const payload=JSON.parse(bytes);
 const records=payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan');
-assert.equal(records.length,272);
+const {maps,pairs}=verifyFieldKeys(records.map(e=>e.key));
+assert.equal(costs.pairs.length,pairs);
 const fields=new Map(records.filter(e=>e.key!=='bootstrap').map(e=>[e.key.slice(3),decodeEntry(e)]));
 const deep=new Set(batches[4]), links=new Set();
 const key=(a,b)=>[a,b].sort().join('/');
@@ -23,7 +24,7 @@ for (const [id,field] of fields) for (const p of field.portalLogicalIndex.entrie
 }
 const involved=costs.pairs.filter(p=>deep.has(p.a)||deep.has(p.b));
 const linked=involved.filter(p=>links.has(key(p.a,p.b)));
-assert.equal(involved.length,247*24+24*25/2);
+assert.equal(involved.length,(maps-deep.size)*deep.size+deep.size*(deep.size+1)/2);
 assert.equal(links.size,25);
 assert.equal(linked.length,links.size);
 const maxima=rows=>Object.fromEntries(['scene','npc','skill'].map(k=>{

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Record that the generic staging tree came from this commit and the pinned LoomRealm gitlink. */
+import {verifyFieldKeys} from '../m11/scope.mjs';
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -47,6 +48,7 @@ export async function verifyStaging({
   const entry = JSON.parse(bundle.gameEntryText);
   const launch = JSON.parse(bundle.launchManifestText);
   assert.deepEqual(entry.subsystems.map(subsystem => subsystem.key).sort(), keys, "Unexpected game subsystems");
+  if (!legacyFixture) verifyFieldKeys(bundle.content.filter(e => e.namespace === "struct.AdventureFieldPlan").map(e => e.key));
   const bindings = keys.map(key => ({key, module: "subsystems/" + key + ".mjs"}));
   assert.deepEqual(launch.subsystems.slice().sort((a, b) => a.key.localeCompare(b.key)), bindings);
   assert.deepEqual(bundle.executables.map(entry => entry.logicalModule).sort(), bindings.map(entry => entry.module));

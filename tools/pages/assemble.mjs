@@ -4,7 +4,7 @@ import {resolve, dirname, relative, isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {verifyFieldKeys} from '../../projects/world-travel/scripts/m11/scope.mjs';
+import {scopeSha256, verifyFieldKeys, verifyMapReport} from '../../projects/world-travel/scripts/m11/scope.mjs';
 import {productScope} from '../pwa/product-scope.mjs';
 import {loadRelease} from '../pwa/offline-release.mjs';
 export const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -35,8 +35,8 @@ export async function verifyApk(file, product) {
 }
 
 export async function assembleSite({output = resolve(root, 'dist/pages'), apkDirectory = resolve(root, 'dist/twa'),
-  verify = verifyApk, m11 = 0} = {}) {
-  assert.ok(m11 === 0 || m11 === 6, 'Pages requires a complete World Travel release');
+  verify = verifyApk, ...unexpected} = {}) {
+  assert.deepEqual(Object.keys(unexpected), [], 'Unexpected Pages option');
   const dist = resolve(root, 'dist'), target = resolve(output), inside = relative(dist, target);
   assert.ok(inside && !inside.startsWith('..') && !isAbsolute(inside), 'Pages output must be below repository dist');
   for (let path = target; path !== dirname(root); path = dirname(path)) {
@@ -52,9 +52,7 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
   let travelMaps;
   for (const product of config.products) {
     const prefix = productScope(product.id).slice(1);
-    const staging = product.id === 'world-travel' && m11
-      ? resolve(root, 'projects/world-travel/dist/m11/native-' + m11 + '/adventure-island')
-      : resolve(root, product.staging);
+    const staging = resolve(root, product.staging);
     const directory = await lstat(staging);
     assert.ok(directory.isDirectory() && !directory.isSymbolicLink(), 'Invalid staging directory');
     const read = async path => {
@@ -82,7 +80,7 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
     assert.equal(launch.offlineRelease.version, 3, 'Pages requires a sealed V3 release');
     if (product.id === 'world-travel') {
       const fields = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan');
-      travelMaps = verifyFieldKeys(fields.map(e => e.key), m11).maps;
+      travelMaps = verifyFieldKeys(fields.map(e => e.key)).maps;
     }
     const apkPath = resolve(apkDirectory, product.id + '.apk');
     const apk = await verify(apkPath, product);
@@ -113,13 +111,14 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
   const travel = products.find(p => p.id === 'world-travel');
   assert.equal(source.steps.product.bundleId, travel.bundleId);
   for (const [key, value] of Object.entries(travel.distribution)) assert.equal(source.steps.product.installation[key], value, key);
-  assert.equal(source.m11?.batch ?? 0, m11, 'World Travel report belongs to a different batch');
+  verifyMapReport(source);
   assert.equal(source.steps.product.costs.maps, travelMaps);
   assert.deepEqual(source.admission.differences, []);
   const sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
   const release = {formatVersion: 1, sourceRepository: config.sourceRepository, sourceSha, origin: config.origin,
     wzManifestSha256: sha(await readFile(resolve(root, 'source-assets/cms079/manifest.json'))),
     frameworkSha: source.steps.repository.frameworkSha, products, totalBytes,
+    worldTravelMaps: {count: travelMaps, scopeSha256},
     files: Object.fromEntries([...files].map(([name, bytes]) => [name, {bytes: bytes.length, sha256: sha(bytes)}]))};
   files.set('release.json', Buffer.from(JSON.stringify(release, null, 2) + '\n'));
   assert.ok(totalBytes + files.get('release.json').length < 1000000000, 'Pages site exceeds the 1 GB site budget');
@@ -128,8 +127,7 @@ export async function assembleSite({output = resolve(root, 'dist/pages'), apkDir
   return release;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const args = process.argv.slice(2);
-  assert.ok(!args.length || (args.length === 2 && args[0] === '--m11' && args[1] === '6'), 'Expected [--m11 6]');
-  const result = await assembleSite({m11: args.length ? 6 : 0});
+  assert.equal(process.argv.length, 2, 'Pages always publishes the complete map manifest');
+  const result = await assembleSite();
   console.log(JSON.stringify({sourceSha: result.sourceSha, products: result.products, totalBytes: result.totalBytes}));
 }

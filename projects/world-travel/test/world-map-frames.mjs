@@ -6,6 +6,9 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // SHA-256 of the RGBA pixels read directly from CMS079, independent of PNG compression.
 const pixels = {
+  'WorldMap010/base': '538c70fbfe8f4381cae9371c38f790b48cbd1c198479c0d4a9fd3629a602e7bb',
+  'WorldMap011/base': '07f421b77cc17ef7af3907ee864a80172e0448e959f7f5cb309a2876764fc7f6',
+  'WorldMap012/base': '7e60b0dba80ffa23a32b214cbdf7d74165d1a63443e7e39987b637c5be663a3f',
   'WorldMap020/base': 'a1c1f14022134b3c688fae51284d1e66520167ee09ed363555d602e3e05f4b08',
   'WorldMap030/base': '1369ba330d1575d6e57c5af3df74535c4eae37039a32d727b660787be43a5080',
   'WorldMap031/base': '56a04a4220ed6c7267d9f6e55ef2ceb95dcd4304bc699374f073447d9062511a',
@@ -29,7 +32,10 @@ export function verifyFrames({plan, resources}) {
     assert.deepEqual([frame.width, frame.height, frame.origin, frame.delayMs], [width, height, origin, delayMs]);
     assert.deepEqual(frame.resource, {namespace: entry.namespace, key, contentVersion: 'sha256:' + sha(bytes)});
   };
-  for (const id of Object.keys(plan.regions)) verify(plan.regions[id].background, id + '/base', 640, 470, [320, 235]);
+  for (const [id, {background}] of Object.entries(plan.regions)) {
+    const underground = id === 'WorldMap012';
+    verify(background, id + '/base', 640, underground ? 469 : 470, [320, underground ? 236 : 235]);
+  }
   for (const [i, size] of [20, 14, 20, 13].entries()) {
     const offset = [9, 6, 9, 6][i];
     verify(plan.mapImage[i], 'mapImage/' + i, size, size, [offset, offset]);

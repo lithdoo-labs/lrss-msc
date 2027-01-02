@@ -1,3 +1,4 @@
+import {readProductFields} from '../m10/read-product.mjs';
 import assert from 'node:assert/strict';
 import {readFile, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
@@ -8,7 +9,6 @@ import {skillFrames} from '../m10/skill-frames.mjs';
 import {ordinaryTickCeil} from '../../systems/adventure-map/combat/mob/mob-ordinary-attack-plan.mjs';
 import {renderActions} from '../../systems/adventure-map/presentation/mob-images.mjs';
 
-const counts = [[0,0], [1662,23], [2750,60], [1052,27], [1510,29], [237,4]];
 const families = {
   100:'selfBuff', 102:'selfBuff', 111:'areaBuff', 112:'areaBuff', 113:'areaBuff',
   120:'seal', 121:'darkness', 122:'weaken', 124:'curse', 129:'banish', 131:'mist',
@@ -65,15 +65,33 @@ function bindingFactory(root, data, prepared) {
     })))]));
 }
 
-export async function compileVictoria(root, fields, stage) {
+// Compare the compiled population with the imported WZ rows for this region.
+// Maps without mobs have no placement file.
+async function sourcePopulation(root, ids) {
+  const mobs = new Set();
+  let placements = 0;
+  for (const id of ids) {
+    const file = join(root, 'content/[FSDB]adventure/[group]mob.Placement', 'map.' + id + '.jsonl');
+    const rows = await readFile(file, 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return '';
+      throw error;
+    });
+    for (const row of rows.trim().split(/\r?\n/u)) if (row) {
+      mobs.add(JSON.parse(row).id);
+      placements++;
+    }
+  }
+  return {placements, templates:mobs.size, dependencies:0};
+}
+
+export async function compileVictoria(root, fields) {
   const data = JSON.parse(await readFile(join(root, 'victoria.json')));
   const reference = fields.find(f=>f.mapId==='222020100').mobPlan;
   const bindings = bindingFactory(root, data, reference.skillPreparationResources);
   const maps = new Map(), regions = [];
-  for (let n = 1; n <= stage; n++) {
-    const [placements, templates] = counts[n-1];
-    const region = await compileRegion(root, fields, batches[n],
-      {placements, templates, dependencies:0}, {...data, shareBodies:true}, bindings);
+  for (const [n, ids] of Object.entries(batches)) {
+    const region = await compileRegion(root, fields, ids,
+      await sourcePopulation(root, ids), {...data, shareBodies:true}, bindings);
     for (const [id, map] of region.maps) maps.set(id, map);
     regions.push({...region, key:'m11.'+n+'-combat'});
   }
@@ -105,12 +123,9 @@ export async function writeArtifacts({maps, regions}) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
-  const root = resolve(process.argv[2]), stage = Number(process.argv[3]);
-  assert.ok(Number.isInteger(stage) && stage >= 1 && stage <= 6);
-  const base = JSON.parse(await readFile(resolve(process.argv[4])));
-  const fields = base.content.filter(e=>e.namespace==='struct.AdventureFieldPlan')
-    .map(e=>JSON.parse(Buffer.from(e.body,'base64')));
-  const result = await compileVictoria(root, fields, stage);
+  const root = resolve(process.argv[2]);
+  const fields = await readProductFields(process.argv[3]);
+  const result = await compileVictoria(root, fields);
   if (process.argv.includes('--write')) await writeArtifacts(result);
-  console.log({stage,maps:result.maps.size});
+  console.log({maps:result.maps.size});
 }

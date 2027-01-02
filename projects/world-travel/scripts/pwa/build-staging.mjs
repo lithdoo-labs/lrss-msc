@@ -17,6 +17,7 @@ import { assertProductStatistics } from '../../../../tools/pwa/product-budget.mj
 import { assertInstallationBudget } from './assert-installation-budget.mjs';
 import { inspectStage, releaseNumber, sealProduct } from '../../../../tools/pwa/offline-release.mjs';
 import { bundleJsonChunks } from '../../../../tools/pwa/payload-records.mjs';
+import {verifyFieldKeys} from '../m11/scope.mjs';
 import { buildFromPayload } from "./build-from-payload.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -232,7 +233,7 @@ export async function buildAdventureIslandPwaStaging({
     ? join(game, "dist", "adventure-island-installation-bundle.json")
     : resolveGameRoot(payloadOutputFile);
   const stagingDir = isolatedStagingDir === undefined
-    ? join(game, "dist", fromPayload ? "m11/native" : "staging", STAGING_APP_ID)
+    ? join(game, "dist", "staging", STAGING_APP_ID)
     : resolveGameRoot(isolatedStagingDir);
   const builder = builderScript === undefined ? join(framework, GENERIC_BUILDER) : resolveGameRoot(builderScript);
 
@@ -246,11 +247,16 @@ export async function buildAdventureIslandPwaStaging({
     throw new TypeError("fromPayload requires an object builder without builder or file overrides");
   }
 
+  const productTarget = relative(join(root, "dist", "staging", STAGING_APP_ID), stagingDir) === "";
+  if (productTarget && !fromPayload) throw new Error("Use the full source build for World Travel staging");
   const payloadSummary = await runPayloadBuilder({ gameRoot: game, frameworkRoot: framework,
     ...(!fromPayload && { outputFile: payloadPath }) });
   const payloadFile = fromPayload ? undefined : payloadSummary.outputFile ?? payloadPath;
   const payload = fromPayload ? payloadSummary.payload : JSON.parse(await readFile(payloadFile, "utf8"));
   if (!payload) throw new TypeError("Expected a World Travel payload object");
+  // Diagnostic builds may replace bootstrap, but must keep every map.
+  const fields = payload.content.filter(e => e.namespace === "struct.AdventureFieldPlan");
+  if (productTarget || (fromPayload && fields.length)) verifyFieldKeys(fields.map(e => e.key));
   assertInstallationBudget(payload);
   assertPublishableBundleContent(payload);
 
@@ -298,18 +304,6 @@ function resolveGameRoot(value) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  if (process.argv.length > 2) {
-    console.error("Usage: node scripts/pwa/build-staging.mjs   (no arguments; app id, base path, and staging directory are pinned)");
-    process.exitCode = 2;
-  } else {
-    try {
-      const result = await buildAdventureIslandPwaStaging();
-      console.log("Prepared Adventure Island PWA staging via the LoomRealm generic builder");
-      console.log(JSON.stringify(result));
-    } catch (cause) {
-      console.error(`build-staging: ${cause.message}`);
-      console.error("World Travel staging failed. No release was published.");
-      process.exitCode = 1;
-    }
-  }
+  console.error("Usage: node scripts/pwa/build-staging.mjs is internal. Use npm run pwa:staging to build all maps.");
+  process.exitCode = 2;
 }

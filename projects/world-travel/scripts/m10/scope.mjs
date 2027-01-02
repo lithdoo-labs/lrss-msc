@@ -5,12 +5,11 @@ import batches from './maps.json' with { type: 'json' };
 
 const legacy = readFileSync(new URL('../wz_fsdb/village-walk-map-ids.txt', import.meta.url), 'utf8').trim().split(/\s+/u);
 const baseline = [...legacy, '910000000', ...route.east.map(String), ...route.west.map(String)];
-assert.equal(baseline.length, 180);
-assert.equal(new Set(baseline).size, 180);
-const all = Object.values(batches).flat();
-assert.deepEqual(Object.values(batches).map(ids => ids.length), [21, 21, 25, 24]);
-assert.equal(new Set(all).size, 91);
-for (const id of all) {
+assert.equal(new Set(baseline).size, baseline.length);
+export const corridorRegions = Object.freeze(Object.values(batches).map(ids => Object.freeze(ids)));
+export const ordinaryMaps = Object.freeze(corridorRegions.flat());
+assert.equal(new Set(ordinaryMaps).size, ordinaryMaps.length);
+for (const id of ordinaryMaps) {
   assert.match(id, /^(?:220|221|222020)\d+$/u);
   assert.ok(id.length === 9 && !special(id) && !baseline.includes(id), 'Invalid ordinary map '+id);
 }
@@ -19,30 +18,15 @@ function special(id) {
   return ['220000111','220080001'].includes(id) || (id >= '221023401' && id <= '221023425');
 }
 
-export function ordinaryMaps(stage = 0) {
-  assert.ok([0,1,2,3,4].includes(stage), 'Only M10.0 through M10.4 are admitted');
-  return Object.values(batches).slice(0,stage).flat();
-}
+export const corridorFieldIds = Object.freeze([...baseline, ...ordinaryMaps]);
 
-export const m10FieldIds = Object.freeze([...baseline, ...ordinaryMaps(4)]);
-
-// Browser tests run against an already installed package. Require the complete
-// reviewed delta, even when no build flags are available to the test runner.
-export function installedStage(fieldKeys) {
-  const keys = new Set(fieldKeys);
-  const stage = [4,3,2,1].find(i => batches[i].some(id => keys.has('map'+id))) ?? 0;
-  const extra = ordinaryMaps(stage);
-  assert.ok(keys.has('bootstrap'));
-  assert.equal(keys.size, fieldKeys.length);
-  assert.deepEqual(keys, new Set(['bootstrap', ...[...baseline,...extra].map(id => 'map'+id)]));
-  return stage;
-}
-
-export function checkScope(fields, stage) {
-  const extra = new Set(ordinaryMaps(stage));
+// This checks the corridor's own doors and actors during assembly.
+// Product admission always checks the entire map manifest separately.
+export function checkScope(fields) {
+  const extra = new Set(ordinaryMaps);
   const index = new Map(fields.map(f => [f.mapId, f]));
   assert.equal(index.size, fields.length);
-  assert.deepEqual(new Set(index.keys()), new Set([...baseline,...extra]));
+  assert.deepEqual(new Set(index.keys()), new Set(corridorFieldIds));
   let npc = 0, cross = 0, same = 0, reactors = 0, mobs = 0, automatic = 0;
   for (const field of fields) {
     const id = field.mapId;
@@ -73,5 +57,5 @@ export function checkScope(fields, stage) {
       }
     }
   }
-  assert.deepEqual([cross,same,npc,reactors,mobs,automatic], [[0,0,0,0,0,0],[48,3,28,9,0,0],[90,35,43,36,464,5],[144,36,49,79,1185,5],[194,36,55,82,1804,5]][stage]);
+  assert.deepEqual([cross,same,npc,reactors,mobs,automatic], [194,36,55,82,1804,5]);
 }

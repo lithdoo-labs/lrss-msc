@@ -4,12 +4,12 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {easternMobs} from '../m9/derive-eastern-mobs.mjs';
 import {readReviewedBaseline} from '../test-hub/reviewed-baseline.mjs';
-import {ordinaryMaps} from './scope.mjs';
+import {corridorRegions} from './scope.mjs';
 
 const base = await readReviewedBaseline();
 const fields = base.content.filter(e => e.namespace === 'struct.AdventureFieldPlan')
   .map(e => JSON.parse(Buffer.from(e.body, 'base64')));
-const ids = ordinaryMaps(1);
+const ids = corridorRegions[0];
 const plans = await easternMobs(resolve(process.argv[2]), fields, ids);
 const bindings = Object.fromEntries(ids.map(id => {
   const plan = plans.get(id);

@@ -212,37 +212,21 @@ def export_hangar(wz_root, dest, maps):
         archive.close()
 
 
-def build(out, fields, wz_root=WZ, game=GAME, west=False, m10=0):
+def build(out, fields, wz_root=WZ, game=GAME):
     dest = out / "content/[FSDB]adventure"
     shutil.copytree(game / "content/[FSDB]adventure", dest)
     export(wz_root, dest)
     wz = cms.open_package(wz_root, "Map.wz")
     try:
-        corridor = EAST + WEST if west else EAST
-        factory = []
-        towns = []
-        prairie = []
-        if m10:
-            require(west, "M10 requires both M9 corridors")
-            manifest = Path(__file__).resolve().parents[1] / "m10/maps.json"
-            batches = json.loads(manifest.read_text(encoding="utf8"))
-            towns = list(map(int, batches["1"]))
-            require(len(towns) == len(set(towns)) == 21, "M10.1 map count")
-            corridor = [*corridor, *towns]
-            export_hangar(wz_root, dest, dict(wz.root.walk_images()))
-            if m10 >= 2:
-                prairie = list(map(int, batches["2"]))
-                require(len(prairie) == len(set(prairie)) == 21, "M10.2 map count")
-                corridor.extend(prairie)
-            if m10 >= 3:
-                factory = list(map(int, batches["3"]))
-                require(len(factory) == len(set(factory)) == 25, "M10.3 map count")
-                corridor.extend(factory)
-            if m10 >= 4:
-                from import_deep import DEEP, export_region
-                require(len(DEEP) == len(set(DEEP)) == 24, "M10.4 map count")
-                corridor.extend(map(int, DEEP))
-                export_region(wz_root, dest, dict(wz.root.walk_images()))
+        from import_deep import DEEP, export_region
+        manifest = Path(__file__).resolve().parents[1] / "m10/maps.json"
+        batches = json.loads(manifest.read_text(encoding="utf8"))
+        towns, prairie, factory, deep = [list(map(int, batches[str(i)])) for i in range(1, len(batches) + 1)]
+        require(deep == list(map(int, DEEP)), "Unexpected deep map catalog")
+        corridor = [*EAST, *WEST, *towns, *prairie, *factory, *deep]
+        require(len(set(corridor)) == len(corridor), "Duplicate corridor map")
+        export_hangar(wz_root, dest, dict(wz.root.walk_images()))
+        export_region(wz_root, dest, dict(wz.root.walk_images()))
         ids = {str(mid) for mid in corridor}
         export_life(out, wz_root, dest, dict(wz.root.walk_images()), corridor, towns=towns, prairie=prairie, factory=factory)
         if fields is None:
@@ -251,7 +235,7 @@ def build(out, fields, wz_root=WZ, game=GAME, west=False, m10=0):
             cms.convert_map_package(store, wz, "phase1", ids)
             cms.emit_metadata(store)
             require(not store.errors and not store.collisions, "CMS map conversion failed")
-        ids_file = out / ("corridor.txt" if west else "east.txt")
+        ids_file = out / "corridor.txt"
         ids_file.write_text("".join(f"{mid}\n" for mid in corridor), encoding="utf8", newline="\n")
         field.DEST = dest
         sys.argv = ["import_adventure_field", "--source", str(fields), "--maps-file", str(ids_file), "--keep-existing"]
@@ -265,14 +249,11 @@ if __name__ == "__main__":
     parser.add_argument("--parser-root", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--converted-maps", type=Path, help="Reuse a local Map.wz conversion during development")
-    parser.add_argument("--west", "--west-preview", action="store_true", help="Include the complete western corridor")
     parser.add_argument("--wz-root", type=Path, default=WZ)
     parser.add_argument("--game-root", type=Path, default=GAME)
-    parser.add_argument("--m10", type=int, choices=(0, 1, 2, 3, 4), default=0)
     args = parser.parse_args()
     cms.load_dependencies(args.parser_root)
-    build(args.out, args.converted_maps, args.wz_root, args.game_root, args.west, args.m10)
-    if args.west:
-        (args.out / "east.txt").write_text("".join(f"{mid}\n" for mid in EAST), encoding="utf8", newline="\n")
-        ids = args.out / "west.txt"
-        ids.write_text("".join(f"{mid}\n" for mid in WEST), encoding="utf8", newline="\n")
+    build(args.out, args.converted_maps, args.wz_root, args.game_root)
+    (args.out / "east.txt").write_text("".join(f"{mid}\n" for mid in EAST), encoding="utf8", newline="\n")
+    ids = args.out / "west.txt"
+    ids.write_text("".join(f"{mid}\n" for mid in WEST), encoding="utf8", newline="\n")

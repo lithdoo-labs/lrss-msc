@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
-import {installedStage} from '../scripts/m10/scope.mjs';
+import {verifyFieldKeys} from '../scripts/m11/scope.mjs';
 import {verifyAudio} from '../scripts/test-hub/audio-content.mjs';
 import {decodeEntry} from '../scripts/test-hub/field-codec.mjs';
 import {prepareAudio} from '../systems/adventure-map/presentation/audio/scene-audio.mjs';
@@ -15,11 +15,11 @@ test('all installed audio decodes in Chromium and every scene uses only its own 
   const payload = process.env.GAME_PAYLOAD ? await readPayload(process.env.GAME_PAYLOAD)
     : await readInstalledBundle(fileURLToPath(new URL('../dist/staging/adventure-island/', import.meta.url)));
   const stats = await verifyAudio(payload, fileURLToPath(new URL('../', import.meta.url)));
-  const stage = installedStage(payload.content.filter(e => e.namespace === 'struct.AdventureFieldPlan').map(e => e.key));
-  assert.equal(stats.maps, [180,201,222,247,271][stage]);
-  assert.equal(stats.tracks, [16,17,19,20,27][stage]);
+  const {maps} = verifyFieldKeys(payload.content.filter(e => e.namespace === 'struct.AdventureFieldPlan').map(e => e.key));
+  assert.equal(stats.maps, maps);
   assert.ok(stats.clips > 0);
   const catalog = decodeEntry(payload.content.find(e => e.namespace === 'struct.AdventureAudioPlan'));
+  assert.equal(stats.tracks, new Set(Object.values(catalog.maps)).size);
   if (payload.content.some(e => e.namespace === 'struct.AdventurePlayerSkillPlan')) {
     const {config} = decodeEntry(payload.content.find(e => e.namespace === 'struct.AdventurePlayerSkillPlan'));
     const enters = new Set(Object.values(config.forms).map(form => form.enterSkill));

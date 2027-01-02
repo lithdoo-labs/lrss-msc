@@ -1,10 +1,8 @@
-**M11 金银岛扩展**　以原版 LoomRealm 的 271 图安装包为基线，六批共新增 234 图。505 图使用项目侧资源归组与分块清单，保留原安装上限。详见[实施与验收记录](roadmap/M11-DELIVERY-STATUS.md)、[分阶段计划](roadmap/M11-DESIGN-AND-DELIVERY.md#stages)和[性能标准](roadmap/M11-PERFORMANCE-PLAN.md)。
+**当前构建**　所有环境只构建一份 WT 地图全集。扩图、构建和预览按[项目说明](../README.md#全量构建与扩图)执行。地图范围从各区域清单合并生成，CI、Pages、PWA 和 TWA 共用同一产物。
 
-> **2026-12-16 M10.3 本地候选。** 使用 `--m10 3` 构建 247 图。见[露台、工厂与 R31 验证](roadmap/M10-FACTORY-IMPLEMENTATION.md)。
+## 历次地图扩展记录
 
-> **2026-12-16 M10.2 本地候选。** 使用 `--m10 2` 构建 222 图。见[草原、隐藏的塔和召唤系统验证](roadmap/M10-PRAIRIE-IMPLEMENTATION.md)。
-
-> **2026-12-16 M10.1 本地候选。** 默认保留 180 图，使用 `--m10 1` 构建首批 201 图。见[实现、运行方式与验收边界](roadmap/M10-TOWN-IMPLEMENTATION.md)。
+[金银岛](roadmap/M11-DELIVERY-STATUS.md)、[玩具城](roadmap/M10-TOWN-IMPLEMENTATION.md)、[草原](roadmap/M10-PRAIRIE-IMPLEMENTATION.md)和[工厂](roadmap/M10-FACTORY-IMPLEMENTATION.md)的记录保留各自验收时的数据。下文及历史计划中的分批构建命令均已退役。
 
 > **2026-12-15 M10 普通地图扩展设计稿。** 现有 180 图，计划分四批补齐 91 张普通地图。详见[设计与交付计划](roadmap/M10-DESIGN-AND-DELIVERY.md)、[三源复核](roadmap/M10-ORDINARY-MAPS-ANALYSIS.md)和[实机路线表](references/M10-PLAYTEST-ROUTES.csv)。下方保留历史记录。
 

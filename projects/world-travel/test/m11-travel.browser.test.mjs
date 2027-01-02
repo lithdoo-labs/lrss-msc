@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
-import {createGameServer} from '../scripts/test-hub/serve.mjs';
+import {createGameServer, verifyPreview} from '../scripts/test-hub/serve.mjs';
 import {walkPortals} from '../scripts/m11/walk-portals.mjs';
 import {chooseSpot,travelControls} from './travel-controls.mjs';
 
-const stage = process.env.M11_STAGING_DIR;
-test('Victoria offline navigation, cache churn, music and viewport changes', {skip:!stage,timeout:600000}, async t=>{
+const stage = process.env.GAME_STAGING_DIR ?? fileURLToPath(new URL('../dist/staging/adventure-island/', import.meta.url));
+test('Victoria offline navigation, cache churn, music and viewport changes', {timeout:600000}, async t=>{
   const dir = resolve(stage), report = resolve('.work/m11/desktop');
   await mkdir(report,{recursive:true});
+  await verifyPreview(dir);
   const {bundleId} = JSON.parse(await readFile(resolve(dir,'installation-launch.json')));
   const server = createGameServer(dir);
   await new Promise(done=>server.listen(0,'127.0.0.1',done));

@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {launchChromium} from '../../../src/presentation/components/cms-actor/test/harness.mjs';
-import {createGameServer} from '../scripts/test-hub/serve.mjs';
+import {createGameServer, verifyPreview} from '../scripts/test-hub/serve.mjs';
 import {chooseSpot,travelControls} from './travel-controls.mjs';
 import {stats} from '../scripts/m11/metrics.mjs';
 
-const staging=process.env.M11_ROLES_DIR;
+const staging=process.env.GAME_STAGING_DIR ?? process.env.M11_ROLES_DIR;
 const roles=['dragon-knight','brawler','ice-lightning','fire-poison','blaze-wizard','bishop','archer',
   'marksman','night-lord','chief-bandit','captain','dawn-warrior','paladin','hero','striker'];
 
@@ -43,6 +43,7 @@ test('M11 role and skill evidence after cold offline entry into the training gro
   skip:!staging,timeout:900000,
 }, async t=>{
   const dir=resolve(staging);
+  await verifyPreview(dir);
   const {bundleId}=JSON.parse(await readFile(resolve(dir,'installation-launch.json')));
   const out=resolve('.work/m11/desktop',bundleId+'-roles.json');
   await mkdir(resolve('.work/m11/desktop'),{recursive:true});

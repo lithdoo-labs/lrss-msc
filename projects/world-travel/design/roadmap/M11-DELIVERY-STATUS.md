@@ -1,10 +1,10 @@
 # M11 实施与验收记录
 
-按[主计划](M11-DESIGN-AND-DELIVERY.md)和[性能计划](M11-PERFORMANCE-PLAN.md)分批核算。以下为本地候选，未发布。M11.0 的 271 图候选、三份独立实验补丁和旧版验收记录保留。只将同一版本完成的实测计入对应批次。地图内容预检、安装包复验和真机验收分别列出。
+> 本文存档 [M11 计划](M11-DESIGN-AND-DELIVERY.md)各阶段的实测数据，旧命令与候选包已退役。当前统一按[全量构建说明](../../README.md#全量构建与扩图)生成和发布。
 
 ## LoomRealm 与 V3 交付
 
-当前构建使用 [LoomRealm beta.11](../../../../docs/acceptance/evidence/world-travel-100.md)，沿用 [beta.10 的 V3 安装协议](../../../../docs/architecture/loomrealm-beta10.md)。默认 271 图与完整候选 505 图的范围保持不变。沿用地图审计、资源去重和怪物分组。World Travel 的逻辑字节与 Pack 总量分别受 768 MiB 限制，内容超过 32,768 项时告警。安装与更新记录按协议版本区分，V2 的 P09 实测只用于历史对照。
+当前构建使用 [LoomRealm beta.11](../../../../docs/acceptance/evidence/world-travel-100.md)，沿用 [beta.10 的 V3 安装协议](../../../../docs/architecture/loomrealm-beta10.md)。所有区域合并到同一份地图清单。沿用地图审计、资源去重和怪物分组。World Travel 的逻辑字节与 Pack 总量分别受 768 MiB 限制，内容超过 32,768 项时告警。安装与更新记录按协议版本区分，V2 的 P09 实测只用于历史对照。
 
 ### GT78-VN 定向复测（#105、#106、#108）
 
@@ -253,7 +253,7 @@ Chrome 单标签离线，640 × 325，DPR 1.5，神射手，移动 140、跳跃 
 
 下文所有旧版包标识、时间、测试结果及容量数据按当时版本归档。旧扩容版不再用于现行发布，不能将其帧率、真机或升级成绩计入原版框架的新包。
 
-金银岛 234 张地图已接入 505 图本地候选。保留原默认版本，未发布。主计划使用 P01–P09。分批摘要、包身份和安装数据见[验收数据](../references/M11-CANDIDATE-EVIDENCE.json)。从 `projects/world-travel` 目录运行 `node scripts/m11/delivery-evidence.mjs .work/m11 design/references/M11-CANDIDATE-EVIDENCE.json` 可汇总本地原始记录。
+金银岛 234 张地图的历史验收按 P01–P09 记录。分批摘要、包身份和安装数据见[验收数据](../references/M11-CANDIDATE-EVIDENCE.json)。当前构建报告位于 `projects/world-travel/.work/source-build/out/source-build.json`。
 
 地形段上限 512 → 2,048，绳梯 64 → 96，当时临时提高的安装索引上限已回退至 16,384，单场景技能预载 256 → 320。其余容量决策见文末。正式发布前仍需按主计划处理已记录的性能差异、特殊素材和未覆盖的手动路径。没有将门提交检查视为全程实走，没有将单次帧率样本视为全量性能签收。
 

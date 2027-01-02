@@ -1,5 +1,7 @@
 # WZ → 两个 PWA / TWA → GitHub Pages
 
+World Travel 的本地、CI、Pages 和 TWA 均使用[同一份地图清单](../projects/world-travel/scripts/m11/scope.mjs)。每次发布都校验安装索引内全部地图 ID 和启动记录，再核对源码清单摘要、地图数量及所有地图对的审核记录。区域扩充后无需修改工作流或传入选图参数。TWA 打开的就是对应产品的 Pages 地址。
+
 发布配置以 `products.json` 为准。源码仓库是 `lithdoo-labs/lrss-msc`，站点仓库是 `lithdoo-labs/lithdoo-labs.github.io`，使用 GitHub 默认 HTTPS 域名。
 
 - World Travel：`https://lithdoo-labs.github.io/pwa/v3/world-travel/`
@@ -29,7 +31,7 @@ World Travel 的逻辑安装量和物理 Pack 总量各限 768 MiB，Boss Battle
 | 手动运行 `pwa-ci.yml` 并选中 `fast` | 使用日常发布检查，不创建 Pages 预发布包 |
 | PR、集成分支、手动默认运行及原有调用入口 | 从空生成缓存构建，执行完整回归 |
 
-日常检查保留组件一致性、交付契约、Battle 初始化、271 张地图及路线校验、Pages 组装和 APK 身份验证。三组浏览器任务并行读取同一份构建产物，分别验证九条路线与 Travel 连续运行、双产品共存与安装重试、断网冷启动与升级回滚。三组和 Android 构建都必须成功才能打包发布。PR 使用 debug 壳，跳过签名和发布。
+日常检查保留组件一致性、交付契约、Battle 初始化、全部地图、导航点及路线校验、Pages 组装和 APK 身份验证。三组浏览器任务并行读取同一份构建产物，分别验证九条路线与 Travel 连续运行、双产品共存与安装重试、断网冷启动与升级回滚。三组和 Android 构建都必须成功才能打包发布。PR 使用 debug 壳，跳过签名和发布。
 
 离线测试使用真实持久化浏览器配置。首次安装和完整升级按公开状态的 `progress.completed` 记录进度，每增加至少 16 个单位重新开始 300 秒等待。无新进度、仅更新外壳或渲染停滞仍会超时。整套离线测试上限为 25 分钟。
 
@@ -37,7 +39,7 @@ World Travel 的逻辑安装量和物理 Pack 总量各限 768 MiB，Boss Battle
 
 ### 缓存与版本
 
-- Git 输入一致时，复用 World Travel 未封版内容、自由市场输入和准入报告。重新验证内容摘要、框架版本、地图数量和构建结果，重建解析器目录、外壳及离线封版。校验失败则回到源码构建。
+- Git 输入一致时，复用 World Travel 清单及其所有二进制块、自由市场和 Boss 共享输入、准入报告。重新验证每块摘要、框架版本、完整地图 ID 集合和构建结果，重建解析器目录、外壳及离线封版。校验失败则回到源码构建。
 - 共享 MSC 或框架发生变化时重建 Travel，仍可复用同一 WZ 与导入器生成的资源、技能、NPC 和 Helios 地图。地图缓存只在显式启用 `--cache-helios` 时生效。`--no-cache` 禁止复用。
 - Boss Battle 和两个 APK 每次重新构建。缓存不保存已封版的启动文件、APK 或签名密钥。两个 PWA 和两个 APK 继续使用同一轮工作流序号。
 
@@ -71,7 +73,7 @@ node --max-old-space-size=4096 --test tests/delivery/offline-products.test.mjs
 
 PR 执行无签名密钥的源码/浏览器回归与两个 Android debug 壳构建。受信集成分支和 main 额外使用现有签名身份构建两个 release APK。World Travel 保持原包名，Boss Battle 使用独立包名。versionCode 为 `1000000000 + github.run_number`。
 
-`tools/pages/assemble.mjs` 在 Android SDK 36 工具下检查实际 APK 签名、包名、版本、启动 URL 和应用链接 `pathPrefix`，再按白名单装配完整站点。`release.json` 记录 source SHA、WZ 清单摘要、框架 SHA、两产品 bundleId、离线序号、启动文件摘要、APK 身份及每个发布文件的大小和 SHA-256。本地验证需将同轮正式签名包放入 `dist/twa/{world-travel,boss-battle}.apk`。常规构建执行 `node tools/pages/assemble.mjs`。若使用 M11 全量第 6 批构建及对应的准入报告，执行 `node tools/pages/assemble.mjs --m11 6`。组装会重建本地 `dist/pages/`。
+`tools/pages/assemble.mjs` 在 Android SDK 36 工具下检查实际 APK 签名、包名、版本、启动 URL 和应用链接 `pathPrefix`，再按白名单装配完整站点。`release.json` 记录 source SHA、WZ 清单摘要、框架 SHA、两产品 bundleId、离线序号、启动文件摘要、APK 身份及每个发布文件的大小和 SHA-256。本地验证需将同轮正式签名包放入 `dist/twa/{world-travel,boss-battle}.apk`。运行 `node tools/pages/assemble.mjs`，核对 `release.json` 中的 `worldTravelMaps.count` 与 `worldTravelMaps.scopeSha256`。组装会重建本地 `dist/pages/`。
 
 main 成功后生成 `pages-<完整 main SHA>` prerelease，包含 `pages-site.tgz` 与校验文件。站点仓库的发布器只接受 main 历史中具有成功发布 CI 的对应 SHA，验证整个产物后原子部署两应用。它使用本站点的 GitHub token，不持有源仓库写令牌或 APK 签名密钥。站点工作流每 15 分钟检查一次；手动立即发布：
 

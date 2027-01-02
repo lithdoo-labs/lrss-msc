@@ -2,7 +2,7 @@
 
 ## 适用范围
 
-主仓从 `4d6cda587`、框架从 `64631a65`（beta.9）迁移到 `2c3a6ab4`（beta.10）。新旧安装分别使用 V3 与 V2。地图、技能、职业和战斗规则沿用现有内容。World Travel 默认发布 M10.4 的 271 图，只有显式选择 `--m11 6` 才使用完整 505 图。中间批次仅用于开发。
+主仓从 `4d6cda587`、框架从 `64631a65`（beta.9）迁移到 `2c3a6ab4`（beta.10）。新旧安装分别使用 V3 与 V2。地图、技能、职业和战斗规则沿用现有内容。当前 [World Travel 构建与发布](../../projects/world-travel/README.md) 始终包含全部区域。本文旧包体积及迁移数据只记录当时的测量。
 
 | 产品 | 新入口 | appId | 逻辑字节和 Pack 总量各自上限 |
 | --- | --- | --- | --- |
@@ -13,8 +13,8 @@
 
 ## 构建与验证
 
-1. 先保留旧版三个 staging 目录及对应源码报告。原有 V2 安装不能作为 V3 预览输入。按[构建环境](../../.github/actions/pwa-tools/action.yml)安装锁定依赖并重新生成控件、Worker 和游戏执行模块。检查 `device-input.browser.js` 和 `controls-settings.browser.js` 均存在。
-2. 按 [World Travel 的源码构建说明](../../projects/world-travel/README.md)构建及复验，两个步骤选择同一批次。源地图缓存可以保留。完整载荷缓存需匹配 V3、框架引用和产品输入身份。M11 缓存必须同时包含 `m11-payload.json` 和 `m11-payload.objects/`，保留怪物帧归组和 Boss 独立输入。
+1. 原有 V2 安装不能作为 V3 预览输入。按[构建环境](../../.github/actions/pwa-tools/action.yml)安装锁定依赖并重新生成控件、Worker 和游戏执行模块。检查 `device-input.browser.js` 和 `controls-settings.browser.js` 均存在。
+2. 按 [World Travel 源码构建说明](../../projects/world-travel/README.md)构建及复验。完整载荷缓存包括清单、二进制块、自由市场和 Boss 独立输入及准入报告，须匹配完整地图 ID、V3、框架引用和产品输入身份。
 3. [Boss Battle](../../projects/boss-battle/README.md)读取已准入的共享输入，独立构建地图。两款产品通过框架公开的 `buildPwaBundle` 构建，验包后再替换 staging。归档须包含 `indexes/`、`packs/` 和全部已封版外壳资源。
 4. 用[共享读取器](../../tools/pwa/offline-release.mjs)检查根索引、分页、运行文件、外壳和 Pack。需要逻辑内容时使用 `readInstalledBundle`。不要把整个 M11 安装还原成单个 JSON 字符串。
 5. 本地验证优先覆盖双产品并存、离线重开、设置持久化、一个 Boss 实战和一条代表地图路线。升级验收使用同一产品的两份不同 V3 包，目标的序号更高。缺片、损坏、中断及空间不足时仍应能打开已确认版本。历史 V2 实测只作对照。

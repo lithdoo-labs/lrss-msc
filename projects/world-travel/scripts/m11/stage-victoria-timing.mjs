@@ -4,7 +4,7 @@ import {lstat, mkdir, readFile, realpath} from 'node:fs/promises';
 import {isAbsolute, join, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
-import {readInstalledBundle} from '../../../../tools/pwa/offline-release.mjs';
+import {readProduct} from '../m10/read-product.mjs';
 import {assertExecutableGraph, EXECUTABLE_SOURCE_BINDINGS} from '../pwa/build-installation-bundle.mjs';
 import {buildAdventureIslandPwaStaging, STAGING_APP_ID} from '../pwa/build-staging.mjs';
 
@@ -18,7 +18,7 @@ const pathFromSource = relative(sourceDir, target);
 assert.ok(isAbsolute(pathFromSource) || pathFromSource.startsWith('..' + sep),
   'Diagnostic output must be separate from the source release');
 assert.equal(JSON.parse(await readFile(join(sourceDir, 'generation.json'), 'utf8')).appId, STAGING_APP_ID);
-const {bundleId, ...payload} = await readInstalledBundle(sourceDir);
+const {bundleId, ...payload} = await readProduct(sourceDir);
 const moduleName = 'subsystems/adventure-map.mjs';
 const maps = payload.executables.filter(e => e.logicalModule === moduleName);
 assert.equal(maps.length, 1, 'Expected one adventure-map executable');

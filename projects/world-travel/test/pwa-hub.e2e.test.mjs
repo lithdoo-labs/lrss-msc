@@ -10,7 +10,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
 import {unpackField} from "../systems/adventure-map/map/field-record.mjs";
-import { installedStage } from "../scripts/m10/scope.mjs";
+import { verifyFieldKeys } from "../scripts/m11/scope.mjs";
 import { waitForPwaInstallation } from "./pwa-installation.mjs";
 import { readServedInstallation, trackInstallationTransfer } from "../scripts/test-hub/installation-transfer.mjs";
 import { assertFirstFieldFrame } from "../../../tests/helpers/field-first-frame.mjs";
@@ -148,7 +148,7 @@ test("Free Market hub PWA installs under its Service Worker, renders 6 NPCs, and
       bootstrapBody: fieldPlans.find((entry) => entry.key === "bootstrap")?.body ?? null,
     };
   })();
-  installedStage(bundle.fieldKeys);
+  verifyFieldKeys(bundle.fieldKeys);
   assert.ok(bundle.bootstrapBody, "missing bootstrap FieldPlan entry");
   const record = JSON.parse(Buffer.from(bundle.bootstrapBody, "base64").toString("utf8"));
   const bootstrap = await unpackField(record);

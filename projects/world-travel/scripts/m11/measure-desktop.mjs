@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchChromium} from '../../../../src/presentation/components/cms-actor/test/harness.mjs';
-import {createGameServer} from '../test-hub/serve.mjs';
+import {createGameServer, verifyPreview} from '../test-hub/serve.mjs';
 import {chooseSpot} from '../../test/travel-controls.mjs';
 
 const [directory, report, rounds = '5'] = process.argv.slice(2);
 if (!directory || !report || !/^[1-9]\d*$/.test(rounds)) throw Error('Usage: node measure-desktop.mjs STAGING REPORT.json [ROUNDS]');
 const staging = resolve(directory);
+await verifyPreview(staging);
 const {bundleId} = JSON.parse(await readFile(resolve(staging, 'installation-launch.json')));
 const browser = await launchChromium();
 const server = createGameServer(staging);

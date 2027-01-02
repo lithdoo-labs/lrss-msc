@@ -1,3 +1,4 @@
+import {mapTabs} from '../systems/game-settings/map-router/map-tabs.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
@@ -10,8 +11,8 @@ import {startBehindControls} from '../../../tests/helpers/frame-stacks.mjs';
 import {interceptImage, observeMapOpen} from '../../../tests/helpers/menu-observer.mjs';
 import {closeTestServer, reloadOffline} from '../../../tests/helpers/reload-offline.mjs';
 
-const names = ['冰峰雪域', '时间停止之湖', '时间塔最底层', '水下世界'];
-const ids = ['WorldMap020', 'WorldMap030', 'WorldMap031', 'WorldMap040'];
+const names = mapTabs.map(tab => tab.name);
+const ids = mapTabs.map(tab => tab.id);
 
 function measure(dialog) {
   const box = el => {
@@ -29,6 +30,9 @@ const samples = [
   {background: [68, 119, 221, 255], point: [320, 122]},
   {background: [221, 187, 170, 255], point: [322, 75]},
   {background: [136, 187, 187, 255], point: [320, 189]},
+  {background: [255, 255, 255, 255], point: [293, 378]},
+  {background: [170, 238, 238, 255], point: [240, 212]},
+  {background: [170, 187, 102, 255], point: [217, 142]},
 ];
 
 async function checkMap(router, index, withMarker = false) {
@@ -47,14 +51,14 @@ async function checkMap(router, index, withMarker = false) {
     const canvas = canvases[0];
     const ctx = canvas.getContext('2d');
     const image = canvas.getBoundingClientRect();
-    const scale = Math.min(panel.width / 640, panel.height / 470);
+    const scale = Math.min(panel.width / 640, panel.height / canvas.height);
     return {
       names: Array.from(list.children, el => el.textContent),
       rows: new Set(Array.from(list.children, el => el.getBoundingClientRect().top)).size,
       visible: current.left >= box.left - 1 && current.right <= box.right + 1,
       selected: list.querySelectorAll('[aria-selected=true]').length,
       surfaces: [maps.length, canvases.length, markers.length], size: [canvas.width, canvas.height],
-      fitted: scale > 0 && Math.abs(image.width - scale * 640) < 1 && Math.abs(image.height - scale * 470) < 1 &&
+      fitted: scale > 0 && Math.abs(image.width - scale * 640) < 1 && Math.abs(image.height - scale * canvas.height) < 1 &&
         Math.abs(image.left + image.right - panel.left - panel.right) < 2 &&
         Math.abs(image.top + image.bottom - panel.top - panel.bottom) < 2 &&
         image.top >= box.bottom && image.bottom <= dialog.querySelector('footer').getBoundingClientRect().top,
@@ -62,8 +66,8 @@ async function checkMap(router, index, withMarker = false) {
       spot: [...ctx.getImageData(...point, 1, 1).data],
     };
   }, samples[index].point);
-  assert.deepEqual(state, {names, rows: 1, visible: true, selected: 1, surfaces: [1, 1, Number(withMarker)], size: [640, 470],
-    fitted: true, background: samples[index].background, spot: index === 2 ? [255, 204, 51, 255] : [17, 170, 255, 255]});
+  assert.deepEqual(state, {names, rows: 1, visible: true, selected: 1, surfaces: [1, 1, Number(withMarker)], size: [640, ids[index] === 'WorldMap012' ? 469 : 470],
+    fitted: true, background: samples[index].background, spot: [2, 5].includes(index) ? [255, 204, 51, 255] : [17, 170, 255, 255]});
 }
 
 const progress = router => router.locator('.hold-arc').evaluate(el => el.getAnimations().length);
@@ -389,7 +393,8 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await key('ArrowLeft');
     await button(0);
     await checkTab(0);
-    for (const [bumper, indices] of [[5, [1, 2, 3, 0]], [4, [3, 2, 1, 0]]]) {
+    const order = ids.map((_, i) => i);
+    for (const [bumper, indices] of [[5, [...order.slice(1), 0]], [4, order.toReversed()]]) {
       for (const i of indices) {
         await button(bumper);
         await checkTab(i);
@@ -459,14 +464,14 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
     await checkTab(1);
     await key('KeyQ');
     await key('KeyQ');
-    await checkTab(3);
+    await checkTab(ids.length - 1);
     if (!market) {
       await page.evaluate(interceptImage, {key: 'curPos/0', mode: 'fail'});
       await key('KeyE');
       await page.waitForFunction(() => window.imageGate.released === 1, null, {timeout: 3000});
       await checkMap(router, 0, false);
       await key('KeyQ');
-      await checkTab(3);
+      await checkTab(ids.length - 1);
     }
     await key('KeyE');
     await checkTab(0);
@@ -497,7 +502,7 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   assert.deepEqual(errors, []);
 });
 
-test('compact offline navigation opens the last tab at the boat and preserves a moved cursor',
+test('compact offline navigation opens the underwater tab at the boat and preserves a moved cursor',
   {timeout: 360000}, async t => {
   const {page, server, ready, errors} = await install(t, {width: 320, height: 760});
   await reloadOffline(page, server);
@@ -512,7 +517,7 @@ test('compact offline navigation opens the last tab at the boat and preserves a 
   await open();
   await checkMap(router, 0); // Free Market has no matching point.
   const size = await router.evaluate(measure);
-  await key('KeyQ');
+  await router.locator('#WorldMap040').click();
   await checkMap(router, 3);
   await chooseSpot(page, '14');
   await page.keyboard.down('KeyZ');
@@ -550,7 +555,7 @@ test('compact offline navigation opens the last tab at the boat and preserves a 
   assert.equal(await markerX(), x);
   await shot('boat-moved');
   await key('KeyE');
-  await checkMap(router, 0);
+  await checkMap(router, 4);
   await key('KeyQ');
   await checkMap(router, 3, true);
   assert.equal(await cursor.getAttribute('data-spot-id'), '0');
@@ -651,7 +656,7 @@ test('first navigation from the offline Free Market fits portrait and recovers f
   await open();
   await unavailable(0);
   await key('KeyQ');
-  await unavailable(3);
+  await unavailable(ids.length - 1);
   await page.mouse.click(3, 3);
   await resumed();
 

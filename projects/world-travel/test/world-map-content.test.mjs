@@ -7,8 +7,8 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {verifyFrames} from './world-map-frames.mjs';
 import {encodePng} from '../../../tools/pwa/product-icon.mjs';
-import route from '../design/references/M9-HELIOS-ROUTE.json' with {type: 'json'};
-import {installedStage, ordinaryMaps} from '../scripts/m10/scope.mjs';
+import {fieldIds as fields} from '../scripts/m11/scope.mjs';
+import {mapTabs} from '../systems/game-settings/map-router/map-tabs.mjs';
 import {ensureParserView} from '../scripts/source-build/parser-view.mjs';
 import {loadReviewedPins} from '../scripts/source-build/source-view.mjs';
 import {projectWorldMap, extractWorldMapSource} from '../scripts/test-hub/world-map-content.mjs';
@@ -32,17 +32,8 @@ test('landing selection uses the shortest valid drop, source order and reviewed 
 
 const gameRoot = fileURLToPath(new URL('../', import.meta.url));
 const wzRoot = resolve(gameRoot, '../../source-assets/cms079');
-const regions = ['WorldMap020', 'WorldMap030', 'WorldMap031', 'WorldMap040'];
+const regions = mapTabs.map(tab => tab.id);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-
-async function travelFields() {
-  const villages = await readFile(join(gameRoot, 'scripts/wz_fsdb/village-walk-map-ids.txt'), 'utf8');
-  const fields = [...villages.trim().split(/\s+/u), '910000000', ...route.east.map(String),
-    ...route.west.map(String), ...ordinaryMaps(4)];
-  assert.equal(fields.length, 271);
-  assert.equal(installedStage(['bootstrap', ...fields.map(id => 'map' + id)]), 4);
-  return fields;
-}
 
 // Independent of WZ access, including the error paths in the composition step.
 function sample() {
@@ -90,7 +81,7 @@ for (const [name, change, error] of [
   });
 }
 
-test('CMS079 extraction and M10.4 point coverage', async t => {
+test('CMS079 extraction and complete World Travel point coverage', async t => {
   const checkout = process.env.WZ_PYTHON_CHECKOUT;
   if (!checkout) return t.skip('未验证真实资源，请设置 WZ_PYTHON_CHECKOUT');
   const map = await stat(join(wzRoot, 'Map.wz')).catch(error => {
@@ -102,12 +93,11 @@ test('CMS079 extraction and M10.4 point coverage', async t => {
   const pins = await loadReviewedPins(gameRoot);
   const parser = await ensureParserView({checkout, parent: out, pins: pins.parser});
   const options = {gameRoot, parser: parser.directory, wzRoot, out};
-  const fields = await travelFields();
   const source = await extractWorldMapSource(options);
   const result = projectWorldMap(source, fields);
   const {plan, resources, report} = result;
 
-  await t.test('checks all twelve frame descriptors against nine decoded PNGs', () => {
+  await t.test('checks all frame descriptors against decoded PNGs', () => {
     assert.deepEqual(source.tower, {title: '时间塔的隐秘场所', link: 'WorldMap031', parent: 'WorldMap030'});
     assert.equal(source.names['200000000'], '天空之城');
     for (const field of fields.filter(id => !report.unmatched.includes(id))) assert.ok(source.names[field]);
@@ -115,19 +105,22 @@ test('CMS079 extraction and M10.4 point coverage', async t => {
     verifyFrames(result);
   });
 
-  await t.test('keeps 144 of 147 points and matches 237 unique fields, including 12 shared fields', () => {
+  await t.test('projects every region and distinguishes shared fields from unnamed destinations', () => {
     assert.deepEqual(report.regions, {
       WorldMap020: {original: 39, kept: 38, fields: 67, removed: ['33']},
       WorldMap030: {original: 72, kept: 72, fields: 145, removed: []},
       WorldMap031: {original: 13, kept: 12, fields: 12, removed: ['12']},
       WorldMap040: {original: 23, kept: 22, fields: 25, removed: ['20']},
+      WorldMap010: {original: 91, kept: 91, fields: 187, removed: []},
+      WorldMap011: {original: 10, kept: 10, fields: 10, removed: []},
+      WorldMap012: {original: 39, kept: 39, fields: 39, removed: []},
     });
     const all = Object.values(plan.regions).flatMap(r => r.spots);
     const covered = new Set(all.flatMap(spot => spot.mapIds));
-    assert.equal(all.length, 144);
-    assert.equal(covered.size, 237);
+    assert.equal(all.length, 284);
+    assert.equal(covered.size, 425);
     assert.deepEqual(report.unmatched, fields.filter(id => !covered.has(id)).sort());
-    assert.deepEqual([report.fields, report.matched, report.unmatched.length, report.shared.length], [271, 237, 34, 12]);
+    assert.deepEqual([report.fields, report.matched, report.unmatched.length, report.shared.length], [fields.length, 425, fields.length - covered.size, 60]);
     assert.ok(['910000000', '922200000'].every(id => report.unmatched.includes(id)));
     for (const id of regions) {
       const raw = source.regions[id].spots;
@@ -141,17 +134,10 @@ test('CMS079 extraction and M10.4 point coverage', async t => {
     assert.equal(source.regions.WorldMap030.spots.find(spot => spot.id === '32').mapNo.length, 13);
     assert.equal(mixed.mapIds.length, 12);
     assert.deepEqual(mixed.mapIds, tower);
-    assert.deepEqual(report.shared, tower.sort());
+    const shared = all.flatMap(spot => spot.mapIds).filter((id, i, ids) => ids.indexOf(id) !== i);
+    assert.deepEqual(report.shared, shared.sort());
+    assert.ok(tower.every(id => report.shared.includes(id)));
     assert.ok(!covered.has('220080001') && !covered.has('230040420'));
-  });
-
-  await t.test('rebuilds the same source for a smaller product scope', () => {
-    const small = projectWorldMap(source, ['200000001', '220050300', '910000000']);
-    const spots = regions.map(id => small.plan.regions[id].spots);
-    assert.deepEqual(spots[0], [{id: '0', type: 0, position: [-193, -141], mapIds: ['200000001']}]);
-    assert.deepEqual(spots.map(list => list.map(spot => spot.id)), [['0'], ['32'], ['0'], []]);
-    assert.deepEqual(small.report.shared, ['220050300']);
-    assert.deepEqual(small.report.unmatched, ['910000000']);
   });
 
   await t.test('repeated extraction preserves serialized plan, key order and content digests', async () => {

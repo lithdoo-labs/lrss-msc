@@ -12,7 +12,8 @@ import {fileURLToPath} from 'node:url';
 import {transformSync} from 'esbuild';
 import {freeMarketCatalogs} from '../../tests/helpers/free-market-catalog.mjs';
 import {decodeEntry} from '../../projects/world-travel/scripts/test-hub/field-codec.mjs';
-import {installedStage} from '../../projects/world-travel/scripts/m10/scope.mjs';
+import {expandMobFrames} from '../../projects/world-travel/scripts/m11/mob-frames.mjs';
+import {verifyFieldKeys} from '../../projects/world-travel/scripts/m11/scope.mjs';
 import {verifyTravelSettings} from '../../projects/world-travel/scripts/test-hub/settings-content.mjs';
 import {isWorldMapEntry} from '../../projects/world-travel/scripts/test-hub/world-map-content.mjs';
 import {verifyAudio} from '../../projects/world-travel/scripts/test-hub/audio-content.mjs';
@@ -47,10 +48,12 @@ const worker=original.executables.find(e=>e.logicalModule==='subsystems/adventur
 worker.source=bindCatalog(worker.source,worker.logicalModule,'minified');
 worker.contentVersion='sha256:'+sha(worker.source);
 const currentDir=resolve(game,process.env.GAME_STAGING_DIR??'dist/staging/adventure-island');
-const current=await readInstalledBundle(currentDir);
+const current=expandMobFrames(await readInstalledBundle(currentDir));
 const fields=current.content.filter(e=>e.namespace==='struct.AdventureFieldPlan');
-assert.equal(installedStage(fields.map(e=>e.key)),4);
-const {bundleId,...reference}=structuredClone(current);reference.executables=original.executables;
+const scope = verifyFieldKeys(fields.map(e=>e.key));
+const {bundleId,...reference}=current;
+reference.executables=original.executables;
+reference.presentation={...current.presentation};
 // Restore the original two-frame launch contract before installing the frozen worker.
 const gameEntry=JSON.parse(reference.gameEntryText), launch=JSON.parse(reference.launchManifestText);
 gameEntry.initial.input=null;
@@ -84,15 +87,9 @@ reference.content=reference.content.filter(e=>!isAudio(e)&&!isSettings(e)).map(e
   assert.equal(sha(bytes),stored.sha256);
   return {...e,body:bytes.toString('base64')};
 });
-// The frozen Worker predates Helios and M10. Compare every decoded record
-// below, but only install its original 123 maps in the legacy browser. The
-// expanded raw JSON for all 271 maps also exceeds V8's string length limit.
-const villages=await readFile(resolve(game,'scripts/wz_fsdb/village-walk-map-ids.txt'),'utf8');
-const legacyKeys=new Set(['bootstrap','map910000000',...villages.trim().split(/\s+/u).map(id=>'map'+id)]);
-assert.equal(legacyKeys.size,124);
-const legacyContent=reference.content.filter(e=>e.namespace!=='struct.AdventureFieldPlan'||legacyKeys.has(e.key));
-assert.equal(legacyContent.filter(e=>e.namespace==='struct.AdventureFieldPlan').length,legacyKeys.size);
-const payload={...reference,content:legacyContent};
+// Keep every admitted field in both installations. Only route probes differ.
+verifyFieldKeys(reference.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
+const payload=reference;
 const staging=resolve(out,'original-staging');assert.equal(relative(out,staging),'original-staging');
 for(const dir of [root,resolve(root,'.work'),out])assert.ok(!(await lstat(dir)).isSymbolicLink());
 try{assert.ok(!(await lstat(staging)).isSymbolicLink());}catch(e){if(e.code!=='ENOENT')throw e;}
@@ -119,7 +116,7 @@ for(const step of published){
   assert.equal(step.status,'passed');
   if(step.city) assert.equal(step.back,'910000000');
 }
-assert.deepEqual(published.filter(step=>!step.city||legacyKeys.has('map'+step.city)),baseline);
+assert.deepEqual(published.filter(step=>!step.city||cities(baseline).includes(step.city)),baseline);
 const data=reference.content.filter(e=>!scripts.has(e.namespace+'/'+e.key));
 const shipped=current.content.filter(e=>!isAudio(e)&&!isSettings(e)&&!scripts.has(e.namespace+'/'+e.key));
 assert.equal(data.length,shipped.length);
@@ -130,5 +127,5 @@ for (const [i,entry] of data.entries()) {
     assert.deepEqual(decodeEntry(installed), decodeEntry(entry));
   } else assert.deepEqual(entry,installed);
 }
-const result={status:'passed',audio,scope:'All 271 map records checked after decoding, audio verified separately. Chromium checks the three shared hub routes on both builds and both additional routes on the published build.',originalBundle:reports.original.bundleId,currentBundle:reports.current.bundleId,unchangedContentEntries:data.length,steps:project(reports.current),browser:reports.current.browser};
+const result={status:'passed',audio,scope:'All '+scope.maps+' map records checked after decoding, audio verified separately. Chromium checks the three shared hub routes on both builds and both additional routes on the published build.',originalBundle:reports.original.bundleId,currentBundle:reports.current.bundleId,unchangedContentEntries:data.length,steps:project(reports.current),browser:reports.current.browser};
 await writeFile(resolve(out,'comparison.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));

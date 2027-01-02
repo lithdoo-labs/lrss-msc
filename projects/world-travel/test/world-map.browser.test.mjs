@@ -1,6 +1,7 @@
+import {fieldIds} from '../scripts/m11/scope.mjs';
 import assert from 'node:assert/strict';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import {after, before, test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
@@ -18,7 +19,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 let browser, script, plan, resources, bundleId, fields;
 
 before(async () => {
-  const read = path => readFile(join(root, 'dist/staging/adventure-island', path));
+  const stage = resolve(root, process.env.GAME_STAGING_DIR ?? 'dist/staging/adventure-island');
+  const read = path => readFile(join(stage, path));
   const {index, launch} = await loadRelease({read, appId: 'adventure-island', basePath: productScope('world-travel')});
   bundleId = launch.bundleId;
   fields = index.content.filter(e => e.namespace === 'struct.AdventureFieldPlan' && e.key !== 'bootstrap')
@@ -136,7 +138,7 @@ async function assertReleased(page) {
   assert.equal(stats.refs + stats.active + stats.queued + stats.reads.active + stats.reads.queued, 0);
 }
 
-test('draws all four installed backgrounds and exactly the retained points, in source order', async t => {
+test('draws all installed backgrounds and exactly the retained points, in source order', async t => {
   const page = await mount(t);
   t.diagnostic(JSON.stringify({chromium: browser.version(), bundleId}));
   const images = new Map(resources.map(e => [e.key, decodePng(Buffer.from(e.body, 'base64'))]));
@@ -157,7 +159,7 @@ test('draws all four installed backgrounds and exactly the retained points, in s
     if (removed[tab.id]) sample(baseKey, ...removed[tab.id]);
     for (const {type, position: [dx, dy]} of spots) {
       const {resource, origin, width, height} = plan.mapImage[type];
-      const x = 320 + dx - origin[0], y = 235 + dy - origin[1];
+      const x = background.origin[0] + dx - origin[0], y = background.origin[1] + dy - origin[1];
       expected.push([resource.key, x, y, width, height]);
       const u = Math.floor(width / 2), v = Math.floor(height / 2);
       sample(resource.key, x + u, y + v, u, v);
@@ -173,16 +175,16 @@ test('draws all four installed backgrounds and exactly the retained points, in s
         pixels: samples.map(({x, y}) => [...ctx.getImageData(x, y, 1, 1).data]),
       };
     }, samples);
-    assert.deepEqual(actual.size, [640, 470]);
+    assert.deepEqual(actual.size, [background.width, background.height]);
     assert.equal(actual.label, tab.name);
-    assert.equal(actual.draws.length, [38, 72, 12, 22][i] + 1);
+    assert.equal(actual.draws.length, spots.length + 1);
     assert.deepEqual(actual.draws, expected);
     assert.deepEqual(actual.leases.sort(), [...new Set(expected.map(row => row[0]))].sort());
     assert.deepEqual(actual.pixels, samples.map(s => s.pixel));
     await assertReleased(page);
     t.diagnostic(JSON.stringify({id: tab.id, spots: spots.length, samples: samples.length, leases: actual.leases.length}));
   }
-  assert.equal(await page.evaluate(() => wm.stats().decodes), 8);
+  assert.equal(await page.evaluate(() => wm.stats().decodes), resources.length - 1);
 });
 
 for (const dpr of [1, 2]) {
@@ -283,7 +285,7 @@ test('all installed cursors stay centered at every scale without repainting or r
     await markerReady(page);
     for (const [width, height] of [[640, 470], [1000, 720], [375, 760], [375, 270]]) {
       await page.setViewportSize({width, height});
-      const scale = Math.min(width / 640, height / 470);
+      const scale = Math.min(width / 640, height / background.height);
       await page.waitForFunction(s => Math.abs(wm.view.canvas.getBoundingClientRect().width - 640 * s) < 1, scale);
       const sample = await page.evaluate(() => {
         const {view, draws, leases, timers} = wm;
@@ -310,10 +312,10 @@ test('all installed cursors stay centered at every scale without repainting or r
         if (dense) compact++;
         assert.deepEqual([id, size, border], [spot.id, dense ? 28 : 32, '4px']);
         assert.ok(Math.abs(x - (width / 2 + scale * (background.origin[0] + sx - 320))) <= 1);
-        assert.ok(Math.abs(y - (height / 2 + scale * (background.origin[1] + sy - 235))) <= 1);
+        assert.ok(Math.abs(y - (height / 2 + scale * (background.origin[1] + sy - background.height / 2))) <= 1);
         assert.ok(Math.abs(w - size * scale) < 1 && Math.abs(h - w) < 1);
       }
-      assert.equal(compact, [6, 43, 0, 0][i]);
+      assert.equal(compact, [6, 43, 0, 0, 80, 0, 29][i]);
     }
   }
   await assertReleased(page);
@@ -527,7 +529,7 @@ function fieldSpots() {
 
 test('all installed fields open at their own spot or fall back to the first tab without a marker', async t => {
   const byField = fieldSpots();
-  assert.equal(byField.size, 271);
+  assert.deepEqual(new Set(byField.keys()), new Set(fieldIds));
   const counts = [0, 0, 0];
   const opens = Object.fromEntries(mapTabs.map(tab => [tab.id, 0]));
   const rows = ['mapId,selected,cursor,marker,here,targetMapId'];
@@ -535,16 +537,15 @@ test('all installed fields open at their own spot or fall back to the first tab 
   const content = {record: async () => ({value: plan})};
   for (const [id, spots] of byField) {
     const {data} = await mapRouterPage({params: {mapId: id}, content, signal: new AbortController().signal});
-    // The only overlap in this release is the tower entrance and its twelve fields.
+    // A destination inside a submap takes precedence over its parent entrance.
     const matches = Object.keys(spots);
-    if (matches.length === 2) {
-      assert.deepEqual(matches, ['WorldMap030', 'WorldMap031']);
-      assert.equal(spots.WorldMap030, '32');
-    }
-    const expected = matches.length === 2 ? 'WorldMap031' : matches[0] ?? 'WorldMap020';
+    const direct = matches.filter(region =>
+      plan.regions[region].spots.find(s => s.id === spots[region]).action.kind === 'field');
+    assert.ok(direct.length <= 1);
+    const expected = direct[0] ?? matches[0] ?? 'WorldMap020';
     const spotId = spots[expected] ?? '0';
     const point = plan.regions[expected].spots.find(s => s.id === spotId);
-    assert.equal(point.action.kind, 'field');
+    if (matches.length > 1) assert.equal(point.action.kind, 'field');
     assert.equal(data.selected, expected, id);
     assert.equal(data.revision, 0);
     assert.equal(data.mapId, id);
@@ -562,9 +563,10 @@ test('all installed fields open at their own spot or fall back to the first tab 
       assert.equal(marker?.spotId, spots[tab.id], id + ' on ' + tab.id);
     }
   }
-  assert.deepEqual(counts, [34, 225, 12]);
-  assert.deepEqual(opens, {WorldMap020: 101, WorldMap030: 133, WorldMap031: 12, WorldMap040: 25});
-  assert.deepEqual([here, sharedPoint], [143, 94]);
+  assert.deepEqual(counts, [fieldIds.length - 425, 365, 60]);
+  assert.deepEqual(opens, {WorldMap020: fieldIds.length - 425 + 67, WorldMap030: 133, WorldMap031: 12, WorldMap040: 25,
+    WorldMap010: 139, WorldMap011: 10, WorldMap012: 39});
+  assert.deepEqual([here, sharedPoint], [281, 144]);
   for (const id of ['200000000', '200000001', '200000002']) assert.deepEqual(byField.get(id), {WorldMap020: '0'});
   assert.deepEqual(byField.get('220050300'), {WorldMap030: '32', WorldMap031: '0'});
   for (const id of ['910000000', '922200000']) assert.deepEqual(byField.get(id), {});
@@ -599,16 +601,16 @@ test('all unmatched and shared fields render the correct overlay and only reques
         await markerReady(page);
         hits++;
       }
-      const xy = spot ? [311 + spot.position[0], 193 + spot.position[1]] : null;
+      const xy = spot ? [311 + spot.position[0], plan.regions[tab.id].background.origin[1] - 42 + spot.position[1]] : null;
       assert.deepEqual(await markerState(page), {count: Number(!!spot), timers: Number(!!spot), xy}, id + '/' + tab.id);
       assert.equal(await page.evaluate(() => wm.leases.filter(l => l.key === 'curPos/0').length), hits);
       views++;
     }
   }
-  assert.deepEqual([views, hits], [196, 27]);
-  assert.equal(await page.evaluate(() => wm.stats().decodes), 9);
+  assert.deepEqual([views, hits], [(fieldIds.length - 425 + 60 + 3) * mapTabs.length, 60 * 2 + 3]);
+  assert.equal(await page.evaluate(() => wm.stats().decodes), resources.length);
   await assertReleased(page);
-  t.diagnostic(JSON.stringify({views, hits, unmatched: 34, shared: 12, city: 3}));
+  t.diagnostic(JSON.stringify({views, hits, unmatched: fieldIds.length - 425, shared: 60, city: 3}));
 });
 
 test('the installed city marker moves at exact boundaries without repainting or decoding', async t => {

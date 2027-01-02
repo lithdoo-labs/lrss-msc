@@ -1,3 +1,4 @@
+import {verifyFieldKeys} from '../m11/scope.mjs';
 import {readInstalledBundle, installedBundleDigest} from '../../../../tools/pwa/offline-release.mjs';
 /** Unmodified shipped worker, actual install, actual Controls: all installed hub round trips. */
 import {decodeEntry} from './field-codec.mjs';
@@ -12,9 +13,8 @@ import {trackInstallationTransfer} from './installation-transfer.mjs';
 const staging=resolve(process.env.GAME_STAGING_DIR??'dist/staging/adventure-island'),out=process.env.GAME_BROWSER_OUTPUT??'.work/test-hub/pwa';await mkdir(out,{recursive:true});
 const payload=await readInstalledBundle(staging);
 const route=JSON.parse(await readFile('content/test-hub/routes.json')),errors=[];
-const installed=new Set(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
-if(installed.size===124)route.links=route.links.filter(link=>installed.has('map'+link.mapId));
-assert.equal(route.links.length,installed.size===124?3:5);
+verifyFieldKeys(payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
+assert.equal(route.links.length,5);
 const server=createGameServer(staging);
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const {chromium}=createRequire(resolve('../../frameworks/loom-realm/apps/pwa/package.json'))('playwright'),browser=await chromium.launch();
 const page=await browser.newPage({viewport:{width:1000,height:700}});page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});const musicUrls=new Set();
@@ -134,7 +134,9 @@ try{
    console.log('gamepad jump, normal attacks, transform, charged punch, wave and empty Fist passed');
   } finally {await page.evaluate(()=>{delete navigator.getGamepads;});}
  }
- for(const link of route.links)await step(link.label+' real keyboard round trip',async()=>{
+ // The frozen worker only knows the original three Free Market routes.
+ const trips = process.env.GAME_FROZEN_PRESENTATION === '1' ? route.links.slice(0,3) : route.links;
+ for(const link of trips)await step(link.label+' real keyboard round trip',async()=>{
   const entry=decodeEntry(payload.content.find(e=>e.namespace==='struct.AdventureFieldPlan'&&e.key==='bootstrap')).portalLogicalIndex.entries.find(p=>p.name===link.hubPortal);
   await moveX(entry.x);await page.keyboard.press('ArrowUp',{delay:30});await page.waitForFunction(id=>document.querySelector('ms-scene-view')?._data.mapId===id,link.mapId);await ready();
   await checkMusic(link.mapId);

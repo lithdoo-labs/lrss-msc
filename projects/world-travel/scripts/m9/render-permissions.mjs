@@ -5,11 +5,11 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { catalogSource } from '../../../../src/presentation/components/ms-npc/scripts/catalog-source.mjs';
 import { NPC_RENDER_CATALOG as base } from '../../../../src/presentation/components/ms-npc/src/permissions.mjs';
-import { readReviewedBaseline } from '../test-hub/reviewed-baseline.mjs';
-import { ordinaryMaps } from '../m10/scope.mjs';
+import { decodeEntry } from '../test-hub/field-codec.mjs';
+import { corridorRegions } from '../m10/scope.mjs';
 import { buildCorridor } from './build-corridor.mjs';
 
-const townMaps = new Set(ordinaryMaps(1));
+const townMaps = new Set(corridorRegions[0]);
 const output = new URL(
   '../../../../src/presentation/components/ms-npc/src/east-permissions.mjs',
   import.meta.url,
@@ -17,9 +17,9 @@ const output = new URL(
 
 const townOutput = new URL('../../../../src/presentation/components/ms-npc/src/town-permissions.mjs', import.meta.url);
 
-const prairieMaps = new Set(ordinaryMaps(2).slice(townMaps.size));
-const factoryMaps = new Set(ordinaryMaps(3).slice(townMaps.size+prairieMaps.size));
-const deepMaps = new Set(ordinaryMaps(4).slice(ordinaryMaps(3).length));
+const prairieMaps = new Set(corridorRegions[1]);
+const factoryMaps = new Set(corridorRegions[2]);
+const deepMaps = new Set(corridorRegions[3]);
 const deepOutput = new URL('../../../../src/presentation/components/ms-npc/src/deep-permissions.mjs', import.meta.url);
 const factoryOutput = new URL('../../../../src/presentation/components/ms-npc/src/factory-permissions.mjs', import.meta.url);
 const prairieOutput = new URL('../../../../src/presentation/components/ms-npc/src/prairie-permissions.mjs', import.meta.url);
@@ -60,14 +60,14 @@ function renderSource(fields, batch = 0) {
   );
 }
 
-export async function verifyCorridorPermissions(fields, m10 = 0) {
-  if (m10>=4) assert.ok((await readFile(deepOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 4),
+export async function verifyCorridorPermissions(fields) {
+  assert.ok((await readFile(deepOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 4),
     'Stale M10.4 NPC catalog');
-  if (m10>=3) assert.ok((await readFile(factoryOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 3),
+  assert.ok((await readFile(factoryOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 3),
     'Stale M10.3 NPC catalog');
-  if (m10>=2) assert.ok((await readFile(prairieOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 2),
+  assert.ok((await readFile(prairieOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 2),
     'Stale M10.2 NPC catalog');
-  if (m10) assert.ok((await readFile(townOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 1),
+  assert.ok((await readFile(townOutput, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields, 1),
     'Stale M10.1 NPC catalog');
   assert.ok(
     (await readFile(output, 'utf8')).replace(/\r\n/gu, '\n') === renderSource(fields),
@@ -76,12 +76,16 @@ export async function verifyCorridorPermissions(fields, m10 = 0) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const baseline = await readReviewedBaseline();
-  const fields = baseline.content
-    .filter((e) => e.namespace === 'struct.AdventureFieldPlan')
-    .map((e) => JSON.parse(Buffer.from(e.body, 'base64')));
-  const m10 = process.argv.includes('--deep') ? 4 : process.argv.includes('--factory') ? 3 : process.argv.includes('--prairie') ? 2 : process.argv.includes('--town') ? 1 : 0;
-  const { fields: corridor } = await buildCorridor(resolve(process.argv[2]), fields, m10);
-  if (process.argv.includes('--write')) await writeFile([output,townOutput,prairieOutput,factoryOutput,deepOutput][m10], renderSource(corridor, m10));
-  await verifyCorridorPermissions(corridor, m10);
+  const [directory, ...options] = process.argv.slice(2);
+  assert.ok(directory && !directory.startsWith('--') && options.every(arg => arg === '--write'),
+    'Usage: node scripts/m9/render-permissions.mjs HELIOS_DIR [--write]');
+  const source = resolve(directory);
+  const baseline = JSON.parse(await readFile(resolve(source, '../m87-package.json')));
+  const fields = baseline.content.filter(e => e.namespace === 'struct.AdventureFieldPlan').map(decodeEntry);
+  const {fields: corridor} = await buildCorridor(source, fields);
+  if (options.includes('--write')) {
+    const catalogs = [output, townOutput, prairieOutput, factoryOutput, deepOutput];
+    for (const [index, path] of catalogs.entries()) await writeFile(path, renderSource(corridor, index));
+  }
+  await verifyCorridorPermissions(corridor);
 }

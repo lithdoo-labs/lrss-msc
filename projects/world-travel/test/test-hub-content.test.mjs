@@ -164,9 +164,8 @@ test('installed market gates resolve both ways through bootstrap and the city re
  const field=async key=>unpackField((await content.record(null,'struct.AdventureFieldPlan',key)).value);
  const hub=await field('bootstrap');
  assert.deepEqual(hub,await field('map910000000'));
- const links=payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').length===124?route.links.slice(0,3):route.links;
  let token=0;
- for(const link of links){
+ for(const link of route.links){
   const city=await field('map'+link.mapId);
   if(city.mapId==='230000000'){
    const other=city.portalLogicalIndex.entries.find(p=>p.name==='market00');

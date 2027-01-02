@@ -1,5 +1,5 @@
 import {basicMenu, settings} from '../game-settings/settings.mjs';
-import {allMapTabs as mapTabs} from '../game-settings/map-router/map-tabs.mjs';
+import {mapTabs} from '../game-settings/map-router/map-tabs.mjs';
 
 export function validTravel(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) &&

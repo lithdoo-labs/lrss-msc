@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path';
 import {loadRelease} from '../../../../tools/pwa/offline-release.mjs';
 import {productScope} from '../../../../tools/pwa/product-scope.mjs';
 import {decodeEntry} from '../test-hub/field-codec.mjs';
-import {installedBatch,victoriaMaps} from './scope.mjs';
+import {verifyFieldKeys,victoriaMaps} from './scope.mjs';
 import {prepareAdventureField} from '../../systems/adventure-map/map/prepare-field-content.mjs';
 import {createMapInstanceAllocator,createMapRuntime,captureSnapshot,restoreSnapshot,mobActionFrame,mobPosition,
   validateMapRuntime} from '../../systems/adventure-map/map/map-runtime-state.mjs';
@@ -20,9 +20,9 @@ const {bundle,launch}=await loadRelease({read:name=>readFile(join(resolve(dir),n
 const rows=new Map(bundle.content.map(e=>[e.namespace+'/'+e.key,e]));
 const read=(namespace,key)=>decodeEntry(rows.get(namespace+'/'+key));
 const content={record:async(_,ns,key)=>({value:read(ns,key)})};
-const stage=installedBatch(bundle.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
+verifyFieldKeys(bundle.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
 const fields=[];
-for(const id of victoriaMaps(stage)){
+for(const id of victoriaMaps){
   const field=await prepareAdventureField(read('struct.AdventureFieldPlan','map'+id),content);
   const plan=field.mobPlan;
   const combatContext={playerId:'player:adventure',playerSessionToken:'population',sceneEpoch:1,contextRevision:0};
@@ -68,6 +68,6 @@ for(const id of victoriaMaps(stage)){
     bindings:plan.templates.reduce((n,t)=>n+t.skillBindings.length,0)});
 }
 const total=fields.reduce((n,f)=>n+f.count,0);
-assert.equal(total,[0,0,1662,4412,5464,6974,7211][stage]);
-await writeFile(out,JSON.stringify({bundleId:launch.bundleId,stage,total,fields},null,2));
-console.log({stage,total,fields:fields.length,peak:fields.toSorted((a,b)=>b.images-a.images)[0]});
+assert.equal(total,7211);
+await writeFile(out,JSON.stringify({bundleId:launch.bundleId,total,fields},null,2));
+console.log({total,fields:fields.length,peak:fields.toSorted((a,b)=>b.images-a.images)[0]});

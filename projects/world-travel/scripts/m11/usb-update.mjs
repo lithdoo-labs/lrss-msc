@@ -2,6 +2,7 @@
  * Only the test responses are varied. No device-wide network or quota changes.
  */
 import assert from 'node:assert/strict';
+import {verifyFieldKeys} from './scope.mjs';
 import {createServer} from 'node:http';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -26,6 +27,9 @@ export async function runUpdate({spec,install,connect,boot,sample,verify,until,a
   const read=(s,name)=>readFileSync(join(s.dir,name));
   const previousIndex=await readReleaseIndex(name=>read(old,name));
   const nextIndex=await readReleaseIndex(name=>read(next,name));
+  for (const index of [previousIndex,nextIndex]) {
+    verifyFieldKeys(index.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key));
+  }
   const hashes=index=>new Set(index.packs.map(p=>p.hash));
   const previous=hashes(previousIndex),updatedPacks=hashes(nextIndex);
   const delta=[...updatedPacks].filter(h=>!previous.has(h));

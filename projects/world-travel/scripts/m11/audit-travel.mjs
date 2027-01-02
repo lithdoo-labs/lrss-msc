@@ -11,7 +11,7 @@ import {planCrossMapPortalCommit, planSameMapPortalCommit} from '../../systems/a
 import {landing} from '../test-hub/world-map-destinations.mjs';
 import {directionTable} from '../../systems/game-settings/map-router/world-map-navigation.mjs';
 import {createAutomaticPortalGate} from '../../systems/adventure-map/portal/logic/portal-automatic.mjs';
-import {installedBatch,victoriaMaps} from './scope.mjs';
+import {verifyFieldKeys,victoriaMaps} from './scope.mjs';
 
 function reachable(start, edges) {
   const seen = new Set(start);
@@ -46,13 +46,12 @@ function checkAutomatic(portal, mapId){
   assert.equal(gate.poll(index,at),portal);
 }
 
-async function reviewedDoors(stage){
+async function reviewedDoors(){
   const doors=new Map();
   for(const file of ['PORTAL-PROBES','SAME-MAP-PORTALS']){
     const text=await readFile(new URL('../../design/references/M11-'+file+'.csv',import.meta.url),'utf8');
     for(const row of text.trim().split(/\r?\n/u).slice(1)){
-      const [n,id,,index,name,type,x,y,target,,to,order,tx,ty]=row.split(',');
-      if(Number(n)>stage)continue;
+      const [,id,,index,name,type,x,y,target,,to,order,tx,ty]=row.split(',');
       const key=id+'/'+index;
       assert.ok(!doors.has(key),key);
       doors.set(key,{id,index:+index,name,type:+type,x:+x,y:+y,target,to,order:order===''?null:+order,tx:+tx,ty:+ty});
@@ -61,37 +60,30 @@ async function reviewedDoors(stage){
   return doors;
 }
 
-// Cumulative counts from the reviewed delivery plan and the two portal CSVs.
-// The 12 goSleepy entries count towards source doors, never enabled triggers.
-export function assertTravelScope(report) {
-  const expected = [
-    [147,7118,76,0,0,22,25,0,0],
-    [184,8672,243,1662,38,98,95,0,0],
-    [210,11402,345,4412,60,350,152,29,0],
-    [226,13754,352,5464,130,412,152,30,0],
-    [266,15400,398,6974,130,514,156,40,12],
-    [284,16874,449,7211,226,550,179,40,12],
-  ];
-  const {points,pairs,counts,stage,quarantined,doors} = report;
+// Reviewed Victoria actors and portals, including quarantined goSleepy entries.
+export function assertTravelScope(report, spots) {
+  const {points,pairs,counts,quarantined,doors} = report;
   const {npc,mobs,reactors,cross,same,automatic} = counts;
-  assert.deepEqual([points,pairs,npc,mobs,reactors,cross,same,automatic,quarantined.length],
-    expected[stage-1], 'M11.'+stage+' travel scope');
+  const regions = Object.values(spots);
+  assert.equal(points, regions.reduce((total, n) => total + n, 0), 'Incomplete world map navigation');
+  assert.equal(pairs, regions.reduce((total, n) => total + n * (n - 1), 0), 'Incomplete direction audit');
+  assert.deepEqual([npc,mobs,reactors,cross,same,automatic,quarantined.length],
+    [449,7211,226,550,179,40,12], 'Victoria actors and portals');
   assert.equal(doors.length, cross+same-quarantined.length);
   for (const key of ['unreachable','noReturn','unstable']) assert.deepEqual(report[key],[],key);
 }
 
 export async function auditTravel(content) {
   const entries=content.filter(e=>e.namespace==='struct.AdventureFieldPlan');
-  const stage=installedBatch(entries.map(e=>e.key));
-  assert.ok(stage);
-  const ids=victoriaMaps(stage);
+  verifyFieldKeys(entries.map(e=>e.key));
+  const ids=victoriaMaps;
   const fields=new Map(entries.filter(e=>ids.includes(e.key.slice(3))).map(e=>[e.key.slice(3),decodeEntry(e)]));
   const index=new Map(content.map(e=>[e.namespace+'/'+e.key,e]));
   const reader={record:async (_,namespace,key)=>({value:decodeEntry(index.get(namespace+'/'+key))})};
   for (const [id,field] of fields) fields.set(id,await prepareAdventureField(field,reader));
   const {regions}=decodeEntry(content.find(e=>e.namespace==='struct.AdventureWorldMapPlan'));
   const pairs=checkDirections(regions);
-  const expected=await reviewedDoors(stage);
+  const expected=await reviewedDoors();
   const forward=new Map(ids.map(id=>[id,new Set()])), reverse=new Map(ids.map(id=>[id,new Set()]));
   const doors=[],quarantined=[];
   const counts={npc:0,mobs:0,reactors:0,cross:0,same:0,automatic:0};
@@ -138,7 +130,7 @@ export async function auditTravel(content) {
   const entered=reachable(roots,forward), returned=reachable(roots,reverse);
   const unreachable=ids.filter(id=>!entered.has(id));
   const noReturn=ids.filter(id=>!returned.has(id));
-  return {stage,pairs,points:points.length,fields:ids.length,counts,quarantined,unreachable,noReturn,
+  return {pairs,points:points.length,fields:ids.length,counts,quarantined,unreachable,noReturn,
     unstable:doors.filter(d=>!d.landing).map(d=>d.key),doors};
 }
 
@@ -148,5 +140,6 @@ if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta
   await writeFile(resolve(process.argv[3]),JSON.stringify(report,null,2));
   const {doors,...summary}=report;
   console.log(summary);
-  assertTravelScope(report);
+  const {verifyWorldMapContent} = await import('../test-hub/world-map-content.mjs');
+  assertTravelScope(report, verifyWorldMapContent(content).spots);
 }

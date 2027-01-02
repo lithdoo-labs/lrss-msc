@@ -40,7 +40,7 @@ npm run pwa:verify
 npm run pwa:serve
 ```
 
-打开 `http://127.0.0.1:4173/pwa/adventure-island/`。输出 `dist/staging/adventure-island`，使用实际installer、Service Worker及正式worker；预览仅绑定本机。`pwa:bundle`只组payload，`pwa:staging:legacy`保留此前v4兼容入口，不代表完整M8.7/测试枢纽。
+打开 `http://127.0.0.1:4173/pwa/v3/world-travel/`。输出 `dist/staging/adventure-island`，使用实际installer、Service Worker及正式worker；预览仅绑定本机。`pwa:bundle` 只生成全量构建输入。详见[现行构建说明](../../README.md#全量构建与扩图)。
 
 构建依赖本机已验收的 `.work/m87-dr07/final-v2/staging/installation-bundle.json`，固定SHA `0e01d7899b1f0e016ae00c40e509090b25803a241fc35a152f5561d933ede8b3`。它被Git忽略，换机器须恢复此归档；缺失时构建失败，不降回旧v4。新增地图/NPC源、派生数据和脚本均在本次工作区中可保存。
 

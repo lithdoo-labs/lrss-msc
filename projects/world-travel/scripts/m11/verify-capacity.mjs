@@ -7,17 +7,16 @@ import {readPayload} from '../../../../tools/pwa/payload-records.mjs';
 import {installedBundleDigest} from '../../../../tools/pwa/offline-release.mjs';
 import {assertInstallationBudget} from '../pwa/assert-installation-budget.mjs';
 import {expandMobFrames} from './mob-frames.mjs';
-import {installedBatch, verifyFieldKeys} from './scope.mjs';
+import {verifyFieldKeys} from './scope.mjs';
 
-const file = resolve(process.argv[2] ?? '.work/source-build/out/m11-payload.json');
+const file = resolve(process.argv[2] ?? 'dist/adventure-island-installation-bundle.json');
 const payload = await readPayload(file);
 validatePwaBundlePayload(payload);
 const budget = assertInstallationBudget(payload);
 const keys = payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan').map(e=>e.key);
-const stage = installedBatch(keys);
-const scope = verifyFieldKeys(keys, stage);
+const scope = verifyFieldKeys(keys);
 const logical = expandMobFrames(payload);
-if (stage) assert.notEqual(logical, payload, 'M11 Mob directory missing');
+assert.notEqual(logical, payload, 'M11 Mob directory missing');
 const largestObjectBytes = Math.max(
   Buffer.byteLength(payload.gameEntryText), Buffer.byteLength(payload.launchManifestText),
   ...payload.executables.map(e=>Buffer.byteLength(e.source)),

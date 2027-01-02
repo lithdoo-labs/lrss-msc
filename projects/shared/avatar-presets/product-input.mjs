@@ -63,7 +63,7 @@ export async function readProductInput({sourceRoot, sourceReport, useBossSource 
   validateInitialDisplay(input.npc, original.npcPlan);
   const declared = await readDeclared(root, product.payloadPath, product.payloadSha256, 'source payload');
   let payload;
-  if (useBossSource && source.m11?.batch) {
+  if (useBossSource) {
     const {bossSource} = product;
     assert.equal(bossSource?.formatVersion, 1, 'missing or unsupported Boss source input');
     payload = JSON.parse((await readDeclared(root, bossSource.path, bossSource.sha256, 'Boss source input')).bytes);

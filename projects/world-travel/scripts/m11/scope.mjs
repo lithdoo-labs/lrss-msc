@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {m10FieldIds} from '../m10/scope.mjs';
+import {createHash} from 'node:crypto';
+import {corridorFieldIds} from '../m10/scope.mjs';
 import batches from './maps.json' with { type: 'json' };
 
 export const manifestSha256 = '65335bb2a5dacc431c5a218456963162ce0db099b1c35b50bfcffdfa56e7cd4d';
@@ -10,43 +11,38 @@ export const excluded = Object.freeze([
   '100000201', '101000003', '101000301', '104000004',
   '105040401', '105040402', '105050500', '193000000',
 ]);
-const sizes = [11, 37, 93, 31, 42, 20];
+// Regions organize the source import. They never select a product version.
 export function validateBatches(input) {
-  assert.deepEqual(Object.keys(input), sizes.map((_, i) => String(i + 1)));
-  const seen = new Set(m10FieldIds);
-  assert.equal(seen.size, 271);
-  for (const [i, count] of sizes.entries()) {
-    const batch = input[i + 1];
-    assert.ok(Array.isArray(batch) && batch.length === count, 'Wrong size for M11.' + (i + 1));
-    for (const id of batch) {
-      assert.match(id, /^(?:(?:10[0-7]|110|120)\d{6}|910320000)$/u);
+  const seen = new Set(corridorFieldIds);
+  assert.ok(Object.keys(input).length, 'Missing Victoria regions');
+  for (const [index, [name, ids]] of Object.entries(input).entries()) {
+    assert.equal(name, String(index + 1), 'Missing map region');
+    assert.ok(Array.isArray(ids) && ids.length, 'Empty map region ' + name);
+    for (const id of ids) {
+      assert.match(id, /^\d{9}$/u);
       assert.ok(!excluded.includes(id) && !seen.has(id), 'Excluded or duplicate map ' + id);
       seen.add(id);
     }
   }
-  assert.equal(seen.size, 505);
-}
-validateBatches(batches);
-
-export function installedBatch(keys) {
-  const stage = sizes.findIndex((_,i)=>fieldIds(i+1).length+1===keys.length)+1;
-  if (stage) verifyFieldKeys(keys,stage);
-  else assert.ok(keys.length<=m10FieldIds.length+1, 'Incomplete Victoria batch');
-  return stage;
+  return [...seen];
 }
 
-export function victoriaMaps(stage) {
-  return fieldIds(stage).slice(m10FieldIds.length);
-}
-export function fieldIds(stage = 0) {
-  assert.ok(Number.isInteger(stage) && stage >= 0 && stage <= sizes.length, 'Unknown M11 batch');
-  return [...m10FieldIds, ...Object.values(batches).slice(0, stage).flat()];
-}
+export const fieldIds = Object.freeze(validateBatches(batches));
+export const victoriaMaps = Object.freeze(Object.values(batches).flat());
+export const scopeSha256 = createHash('sha256').update(JSON.stringify(fieldIds)).digest('hex');
+const expected = new Set(['bootstrap', ...fieldIds.map(id => 'map' + id)]);
 
-export function verifyFieldKeys(keys, stage = 0) {
-  const ids = fieldIds(stage);
-  const expected = new Set(['bootstrap', ...ids.map(id => 'map' + id)]);
+export function verifyFieldKeys(keys) {
   assert.equal(keys.length, new Set(keys).size, 'Duplicate FieldPlan');
-  assert.deepEqual(new Set(keys), expected, 'FieldPlan scope differs from M11.' + stage);
-  return {stage, maps: ids.length, pairs: ids.length * (ids.length + 1) / 2};
+  assert.deepEqual(new Set(keys), expected, 'FieldPlan scope differs from the complete map manifest');
+  const maps = fieldIds.length;
+  return {maps, pairs: maps * (maps + 1) / 2};
+}
+
+export function verifyMapReport(report) {
+  assert.equal(report.maps?.manifestSha256, manifestSha256, "Unexpected map source");
+  assert.equal(report.maps?.scopeSha256, scopeSha256, "Stale map manifest");
+  const {maps, pairs} = report.steps.product.costs;
+  assert.equal(maps, fieldIds.length, "Incomplete map audit");
+  assert.equal(pairs, maps * (maps + 1) / 2, "Incomplete map pair audit");
 }

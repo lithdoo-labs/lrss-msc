@@ -1,3 +1,4 @@
+import {readProductFields} from '../m10/read-product.mjs';
 import assert from 'node:assert/strict';
 import {readFile, writeFile} from 'node:fs/promises';
 import {resolve, join} from 'node:path';
@@ -31,12 +32,12 @@ function scenery(record, segments, sourceOrder) {
   return reactorDrawable(template,p,{state:0,sourceOrder,sortKey:avatarSortKey(floor.layer,floor.platform)-1});
 }
 
-export async function buildVictoria(gameRoot, base, stage) {
+export async function buildVictoria(gameRoot, base) {
   const actors = JSON.parse(await readFile(join(gameRoot,'npc.json')));
-  const {maps, regions, reactors} = await compileVictoria(gameRoot, base, stage);
+  const {maps, regions, reactors} = await compileVictoria(gameRoot, base);
   const reference = base.find(f=>f.mapId==='222000000').npcPlan;
   const templates = new Map(base.flatMap(f=>f.npcPlan.templates.map(t=>[t.templateId,t])));
-  const fields = [], publishedMapIds = fieldIds(stage);
+  const fields = [], publishedMapIds = fieldIds;
   for (const [mapId, mob] of maps) {
     try {
       const mobPlan = await prepareSkillMap(mob);
@@ -93,11 +94,9 @@ export async function verifyVictoriaPermissions(fields) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
-  const root = resolve(process.argv[2]), stage = Number(process.argv[3]);
-  const base = JSON.parse(await readFile(resolve(process.argv[4])));
-  const reference = base.content.filter(e=>e.namespace==='struct.AdventureFieldPlan')
-    .map(e=>JSON.parse(Buffer.from(e.body,'base64')));
-  const {fields} = await buildVictoria(root, reference, stage);
+  const root = resolve(process.argv[2]);
+  const reference = await readProductFields(process.argv[3]);
+  const {fields} = await buildVictoria(root, reference);
   console.log({maps:fields.length, npc:fields.reduce((n,f)=>n+f.npcPlan.placements.length,0)});
   if (process.argv.includes('--write')) {
     const existing = await existingNpcTemplates();

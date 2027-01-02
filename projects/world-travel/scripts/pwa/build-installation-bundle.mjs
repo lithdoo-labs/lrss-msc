@@ -1071,6 +1071,10 @@ export async function buildAdventureIslandInstallationBundle({
   const gameSha = verifyGitlink ? git(game, "rev-parse", "HEAD") : null;
 
   const destination = resolve(outputFile);
+  // This intermediate source-build step must never replace the complete product.
+  if (!relative(join(root, "dist", "adventure-island-installation-bundle.json"), destination)) {
+    throw new Error("Use npm run pwa:bundle to build the full World Travel product");
+  }
   await inspectOutputPath(destination, game);
   const originalEntry = await readFile(join(game, INPUT_PATHS.gameEntry), "utf8");
   const launchManifestText = await readFile(join(game, INPUT_PATHS.pwaLaunchManifest), "utf8");

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {normalizeBackdropOrigins} from '../scripts/m9/build-corridor.mjs';
-import {ordinaryMaps,installedStage} from '../scripts/m10/scope.mjs';
+import {readPayload} from '../../../tools/pwa/payload-records.mjs';
+import {corridorRegions,ordinaryMaps} from '../scripts/m10/scope.mjs';
+import {verifyFieldKeys} from '../scripts/m11/scope.mjs';
 import {decodeEntry} from '../scripts/test-hub/field-codec.mjs';
 import {townMapStamps} from '../systems/adventure-map/combat/mob/town-map-stamps.mjs';
 import {buildRopeCollisionPlan} from '../systems/adventure-map/content-build/rope-collision-plan-build.mjs';
@@ -16,19 +18,18 @@ import {deepMapStamps} from '../systems/adventure-map/combat/mob/deep-map-stamps
 import {factoryMapStamps} from '../systems/adventure-map/combat/mob/factory-map-stamps.mjs';
 import {prairieMapStamps} from '../systems/adventure-map/combat/mob/prairie-map-stamps.mjs';
 
-test('installed hub has the reviewed map set and runs the encounters for its stage',async t=>{
+test('installed hub has the reviewed map set and runs factory and deep encounters',async t=>{
   if (!process.env.TEST_HUB_BUNDLE) return t.skip('requires installed hub');
-  const payload=JSON.parse(await readFile(process.env.TEST_HUB_BUNDLE));
+  const payload=await readPayload(process.env.TEST_HUB_BUNDLE);
   const fields=payload.content.filter(e=>e.namespace==='struct.AdventureFieldPlan');
-  if (fields.length===124) return t.skip('classic package predates the Helios hub');
-  const stage=installedStage(fields.map(e=>e.key));
+  verifyFieldKeys(fields.map(e=>e.key));
   for (const field of fields) {
     const {mapId}=decodeEntry(field);
     if (field.key==='bootstrap') assert.equal(mapId,'910000000');
     else assert.equal(field.key,'map'+mapId);
   }
-  if (stage>=3) await verifyInstalledFactory(payload);
-  if (stage===4) await verifyInstalledDeep(payload);
+  await verifyInstalledFactory(payload);
+  await verifyInstalledDeep(payload);
 });
 
 test('M10.2 preserves duplicate summon slots and rejects ambiguous numeric keys',()=>{
@@ -49,49 +50,25 @@ test('M10.2 excludes only the exact reversed rung, leaving adjacent climbable ge
   assert.throws(()=>build({...reversed,x:-2313}),/y1/);
 });
 
-test('M10.1–4 match each reviewed map batch and preserve stage zero',async () => {
+test('all corridor regions match their reviewed maps and stamps',async () => {
   const reference = await readFile(new URL('../design/references/M10-ORDINARY-MAPS.csv',import.meta.url),'utf8');
   const town = reference.split(/\r?\n/u).filter(r => r.startsWith('1,')).map(r => r.split(',')[1]);
   assert.equal(town.length,21);
-  assert.deepEqual(ordinaryMaps(1),town);
+  assert.deepEqual(corridorRegions[0],town);
   assert.deepEqual(Object.keys(townMapStamps),town.toSorted());
-  assert.deepEqual(ordinaryMaps(),[]);
   const prairie=reference.split(/\r?\n/u).filter(r=>r.startsWith('2,')).map(r=>r.split(',')[1]);
   assert.equal(prairie.length,21);
-  assert.deepEqual(ordinaryMaps(2),[...town,...prairie]);
+  assert.deepEqual(corridorRegions[1],prairie);
   assert.deepEqual(Object.keys(prairieMapStamps),prairie.toSorted());
   const factory=reference.split(/\r?\n/u).filter(r=>r.startsWith('3,')).map(r=>r.split(',')[1]);
   assert.equal(factory.length,25);
-  assert.deepEqual(ordinaryMaps(3),[...town,...prairie,...factory]);
+  assert.deepEqual(corridorRegions[2],factory);
   assert.deepEqual(Object.keys(factoryMapStamps),factory.toSorted());
   const deep=reference.split(/\r?\n/u).filter(r=>r.startsWith('4,')).map(r=>r.split(',')[1]);
   assert.equal(deep.length,24);
-  assert.deepEqual(ordinaryMaps(4),[...town,...prairie,...factory,...deep]);
+  assert.deepEqual(ordinaryMaps,[...town,...prairie,...factory,...deep]);
   assert.deepEqual(Object.keys(deepMapStamps),deep.toSorted());
-  assert.throws(() => ordinaryMaps(5));
-  const route = JSON.parse(await readFile(new URL('../design/references/M9-HELIOS-ROUTE.json',import.meta.url)));
-  const legacy = await readFile(new URL('../scripts/wz_fsdb/village-walk-map-ids.txt',import.meta.url),'utf8');
-  const base = ['bootstrap','map910000000',...[...legacy.trim().split(/\s+/u),...route.east,...route.west].map(id => 'map'+id)];
-  const keys = [...base,...town.map(id => 'map'+id)];
-  assert.equal(installedStage(base),0);
-  assert.equal(installedStage(keys),1);
-  const expanded=[...keys,...prairie.map(id=>'map'+id)];
-  assert.equal(installedStage(expanded),2);
-  const full=[...expanded,...factory.map(id=>'map'+id)];
-  assert.equal(installedStage(full),3);
-  const complete=[...full,...deep.map(id=>'map'+id)];
-  assert.equal(installedStage(complete),4);
-  assert.throws(()=>installedStage(complete.slice(0,-1)));
-  assert.throws(()=>installedStage(complete.with(-1,'map220080001')));
-  assert.throws(()=>installedStage([...complete,'map220000111']));
-  assert.throws(()=>installedStage(full.slice(0,-1)));
-  assert.throws(()=>installedStage(full.with(-1,'map220040000')));
-  assert.throws(()=>installedStage(full.with(-1,'map922000020')));
-  assert.throws(()=>installedStage(expanded.slice(0,-1)));
-  assert.throws(()=>installedStage(expanded.with(-1,'map221023401')));
-  assert.throws(() => installedStage(keys.slice(0,-1)));
-  assert.throws(() => installedStage(keys.with(-1,'map220080001')));
-  assert.throws(() => installedStage(keys.with(0,'map221023425')));
+  assert.deepEqual(corridorRegions[3], deep);
 });
 
 test('only the original reversed control room rung is excluded, preserving source identity',() => {
