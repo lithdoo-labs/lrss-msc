@@ -198,6 +198,11 @@ async function inspect(product, phase, mode) {
 }
 const evidence = {sourceSha: release.sourceSha, android: adb('shell', 'getprop', 'ro.build.version.release'), chrome: adb('shell', 'dumpsys', 'package', 'com.android.chrome').match(/versionName=([^\s]+)/)?.[1], products:[]};
 try {
+  // Chrome 124 leaves FetchEvent.clientId and resultingClientId empty for worker
+  // requests, so the service worker refuses worker-runner.js with Response.error()
+  // and the game never reaches its first scene. Fail here, not after a 10 minute wait.
+  assert.ok(Number((evidence.chrome ?? '').split('.')[0]) >= 133,
+    'Chrome ' + evidence.chrome + ' is too old for the PWA service worker; use an emulator image with Chrome 133 or newer');
   for (const product of release.products) {
     const response = await fetch(origin + product.apk.path); assert.equal(response.status, 200);
     const bytes = Buffer.from(await response.arrayBuffer()); assert.equal(digest(bytes), product.apk.sha256);

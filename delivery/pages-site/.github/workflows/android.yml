@@ -45,7 +45,11 @@ jobs:
         env:
           EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
         with:
-          api-level: 35
+          # The service worker binds the Session and Runner worker clients through
+          # FetchEvent.clientId / resultingClientId. Chrome 124 (API 35 image) leaves
+          # both empty, so the runner script is refused and no scene ever starts.
+          # API 36 images ship Chrome 133 or newer.
+          api-level: 36
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_7_pro
