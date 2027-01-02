@@ -597,6 +597,7 @@ test('first navigation from the offline Free Market fits portrait and recovers f
   };
   await open();
   const size = await router.evaluate(measure);
+  let stackedSize;
   await checkMap(router, 0);
   await checkHoldCancellation(page, router);
   for (let i = 0; i < names.length; i++) {
@@ -619,7 +620,10 @@ test('first navigation from the offline Free Market fits portrait and recovers f
         t.diagnostic(JSON.stringify({width, fit}));
         assert.ok(fit.available > 0 && fit.footer <= 0);
         assert.equal(fit.overflow, 'ellipsis');
-        if (width === 320) assert.ok(fit.text > fit.available);
+        if (width === 320) {
+          assert.ok(fit.text > fit.available);
+          stackedSize = await router.evaluate(measure);
+        }
       }
     }
   }
@@ -696,6 +700,8 @@ test('first navigation from the offline Free Market fits portrait and recovers f
   await basic.locator('[data-key=avatar-setting]').click();
   const form = page.locator('wt-settings dialog[open]');
   assert.deepEqual(await measureForm(form), size);
-  t.diagnostic(JSON.stringify({offline: true, visits, size}));
+  await page.setViewportSize({width: 320, height: 760});
+  assert.deepEqual(await measureForm(form), stackedSize);
+  t.diagnostic(JSON.stringify({offline: true, visits, size, stackedSize}));
   assert.deepEqual(errors, []);
 });

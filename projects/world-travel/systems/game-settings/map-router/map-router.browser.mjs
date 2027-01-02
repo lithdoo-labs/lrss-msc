@@ -7,8 +7,8 @@ export const mapIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 
 
 const markup = `
   <style>${base}${modalStyle}
-    /* Match the form with its first row expanded, including the compact preview. */
-    dialog{height:491px}
+    /* Match the expanded character preview. modalStyle caps both dialogs on short screens. */
+    dialog{height:550px}
     h2 svg{color:#74e6c9}
     [role=tablist]{display:flex;flex:none;margin:6px 18px 0;overflow-x:auto;scrollbar-width:none;
       overscroll-behavior-x:contain;border-bottom:1px solid #303946;outline:none}
@@ -24,12 +24,13 @@ const markup = `
     .action:empty{display:none}
     @media(max-width:420px){.switch{display:none}}
     @media(max-height:450px),(max-width:375px){
-      dialog{height:409px}
+      dialog{height:468px}
       [role=tablist]{margin:4px 12px 0}
       [role=tab]{height:38px}
       [role=tabpanel]{margin:4px 12px}
     }
-    @media(max-width:330px){dialog{height:513px}}
+    /* The character and skills stack vertically at this breakpoint. */
+    @media(max-width:330px){dialog{height:578px}}
   </style>
   <dialog aria-labelledby="heading" aria-modal="true">
     <header>
