@@ -368,8 +368,9 @@ def frame_row(frame, action, frame_index, kind, prefix, images, taken, order: Dr
     if kind == "body" and "face" in frame:
         row["showFace"] = frame["face"] != 0
     move = frame.get("move")
-    if isinstance(move, list):
-        row["move"] = point(move, f"{action}.move")
+    if isinstance(move, (list, tuple)):
+        # Redirect rows injected by extract_avatar keep wzpy's tuple vectors.
+        row["move"] = point(list(move), f"{action}.move")
     if frame.get("flip") in (1, True):
         row["flip"] = True
     rotate = frame.get("rotate")

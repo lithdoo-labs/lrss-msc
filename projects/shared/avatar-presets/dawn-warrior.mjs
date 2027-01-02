@@ -69,6 +69,10 @@ export async function buildDawnWarrior({root,parserRoot,player,wzRoot}) {
       ...(blade && {projectile:{mode:'blade',range:level.range,limit:level.mobCount,start:70,top:-28,bottom:-28,speed:1000/1.5}}),
       ...(key===DAWN.shout && {stun:{chance:level.prop,durationMs:level.time*1000}})};
   }
+  // Soul Blade's hop is authored as `move` on the injected blade rows (CMS079
+  // 00002000.img/blade, wzpy tuple vectors). A lost displacement fails the build here.
+  assert.deepEqual(pose('blade').frames.map(frame => frame.move ?? null),
+    [[-1,-4],[6,-13],[11,-27],[11,-32],[11,-33],[11,-34],[11,-34],[16,0]]);
   const {action,rank} = evidence.skills[DAWN.combo];
   const advanced = evidence.skills[DAWN.advanced];
   const combo = {id:DAWN.combo,rank,action,body:{durationMs:actionDuration(pose(action))},

@@ -94,6 +94,11 @@ def body_frames(body, actions, *, aliases=None):
             if not frame.name.isdecimal():
                 continue
             row = {k: v for k, v in properties(frame).items() if k in ("delay", "action", "frame", "move", "face")}
+            if isinstance(row.get("move"), tuple):
+                # wzpy vectors are tuples. FSDB rows and JSON-loaded looks carry lists, and the
+                # writer only keeps lists, so skill displacement such as Soul Blade's hop must
+                # be normalized here or it is silently dropped from every preset.
+                row["move"] = list(row["move"])
             require(not inherited or "action" in row, f"cannot inherit a body canvas for {action}")
             if "action" in row:
                 target = row["action"]
