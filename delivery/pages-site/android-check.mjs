@@ -1,4 +1,5 @@
 /** Real Android/Chrome acceptance against the published HTTPS origin; no DAL bypass. */
+import {inspectUpgrade, waitForStartup, immersiveButton} from './android-startup.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {mkdir, writeFile} from 'node:fs/promises';
@@ -32,77 +33,135 @@ adb('shell', 'setprop', 'log.tag.OriginVerifier', 'VERBOSE');
 adb('shell', 'setprop', 'log.tag.cr_OriginVerifier', 'VERBOSE');
 adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote');
 
-async function connectPage(path) {
-  for (let attempt = 0; attempt < 90; attempt++) {
-    const targets = await fetch('http://127.0.0.1:9222/json').then(r => r.json()).catch(() => []);
+async function connectPage(path, startupDeadline = Infinity) {
+  const deadline = Math.min(startupDeadline, performance.now() + 90_000);
+  const timeout = ms => Math.max(1, Math.ceil(Math.min(ms, deadline - performance.now())));
+  while (performance.now() < deadline) {
+    const targets = await fetch('http://127.0.0.1:9222/json', {signal: AbortSignal.timeout(timeout(5000))})
+      .then(r => r.json()).catch(() => []);
     const target = targets.find(t => t.type === 'page' && t.url.startsWith(origin + path));
     if (target?.webSocketDebuggerUrl) {
-      const socket = new WebSocket(target.webSocketDebuggerUrl), pending = new Map(); let id = 0;
-      await new Promise((resolve, reject) => {socket.addEventListener('open', resolve, {once:true}); socket.addEventListener('error', reject, {once:true});});
-      socket.addEventListener('message', event => {const msg = JSON.parse(event.data); if (msg.id && pending.has(msg.id)) {pending.get(msg.id)(msg); pending.delete(msg.id);}});
-      return {close: () => socket.close(), call: (method, params = {}) => new Promise((resolve, reject) => {
-        const next = ++id, timer = setTimeout(() => {pending.delete(next); reject(new Error('CDP timeout: ' + method));}, 15000);
+      const socket = new WebSocket(target.webSocketDebuggerUrl), pending = new Map();
+      const opened = await new Promise(resolve => {
+        const timer = setTimeout(() => resolve(false), timeout(5000));
+        socket.addEventListener('open', () => {clearTimeout(timer); resolve(true);}, {once:true});
+        socket.addEventListener('error', () => {clearTimeout(timer); resolve(false);}, {once:true});
+      });
+      if (!opened) {
+        socket.close();
+        await pause(timeout(1000));
+        continue;
+      }
+      let id = 0;
+      socket.addEventListener('close', () => {
+        for (const done of pending.values()) done({error: 'CDP socket closed'});
+        pending.clear();
+      });
+      socket.addEventListener('message', event => {
+        const msg = JSON.parse(event.data);
+        pending.get(msg.id)?.(msg);
+        pending.delete(msg.id);
+      });
+      return {close: () => socket.close(), call: (method, params = {}, until = Infinity) => new Promise((resolve, reject) => {
+        if (socket.readyState !== WebSocket.OPEN) return reject(new Error('CDP socket closed'));
+        const next = ++id;
+        const timer = setTimeout(() => {pending.delete(next); reject(new Error('CDP timeout: ' + method));},
+          Math.max(1, Math.min(15_000, until - performance.now())));
         pending.set(next, msg => {clearTimeout(timer); msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);});
         socket.send(JSON.stringify({id: next, method, params}));
       })};
     }
-    await pause(1000);
+    await pause(timeout(1000));
   }
   throw new Error('No Chrome target for ' + path);
 }
-function dumpUi() {
-  adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml');
-  return adb('shell', 'cat', '/sdcard/window.xml');
+function dumpUi(attempts = 4) {
+  for (let n = 0; n < attempts; n++) {
+    const file = '/sdcard/window-' + Date.now() + '.xml';
+    try {
+      const result = adb('shell', 'uiautomator', 'dump', file);
+      if (result.includes(file)) return adb('shell', 'cat', file);
+      console.log('Waiting for Android UI', result);
+    } catch (error) {
+      if (n === attempts - 1) throw error;
+      console.log('Retrying Android UI dump', error.message);
+    }
+  }
+  throw new Error('Could not read the Android window');
 }
 async function dismissImmersiveCling(ui) {
-  if (!ui.includes('resource-id="android:id/immersive_cling_title"')) return ui;
-  const ok = ui.match(/resource-id="android:id\/ok"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-  if (!ok) return ui;
-  const x = Math.round((Number(ok[1]) + Number(ok[3])) / 2);
-  const y = Math.round((Number(ok[2]) + Number(ok[4])) / 2);
-  console.log('Dismissing Android first-time fullscreen cling at', x, y);
-  adb('shell', 'input', 'tap', String(x), String(y));
+  const button = immersiveButton(ui);
+  if (!button) return false;
+  console.log('Dismissing Android first-time fullscreen cling at', ...button);
+  adb('shell', 'input', 'tap', ...button.map(String));
   await pause(1000);
-  return dumpUi();
+  return true;
 }
+let lastUi;
+
+function startupProbe() {
+  if (!document.documentElement) return null;
+  const frame = document.querySelector('ms-viewport-frame');
+  const diag = frame?.diagnostics?.();
+  const font = globalThis[Symbol.for('adventure-island.npc-fonts.v1')]?.frames?.get(frame)?.diagnostics?.();
+  return {
+    url: location.href,
+    visibility: document.visibilityState,
+    focus: document.hasFocus(),
+    progress: document.querySelector('#startup')?.innerText?.slice(-160),
+    packs: performance.getEntriesByType('resource').filter(r => r.name.includes('/packs/')).length,
+    product: document.documentElement.dataset.loomrealmProduct,
+    offline: document.documentElement.dataset.loomrealmOffline,
+    installationId: window.__loomrealmPwa?.installationId,
+    map: document.querySelector('ms-scene-view')?._data?.mapId,
+    scene: diag?.presentation?.state,
+    preparationError: diag?.preparation?.error ?? null,
+    fontFace: font?.face ?? null,
+    controller: navigator.serviceWorker.controller?.scriptURL,
+    npcs: document.querySelectorAll('ms-npc').length,
+    readyNpcs: document.querySelectorAll('ms-npc[data-render-state="ready"]').length,
+    avatar: !!document.querySelector('ms-avatar'),
+    avatarReady: document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready',
+    mobs: document.querySelectorAll('ms-mob').length,
+    skills: document.querySelectorAll('ms-skill-visual,ms-morph').length,
+  };
+}
+
 async function inspect(product, phase, mode) {
   console.log('Inspecting',product.id,phase);
+  lastUi = undefined;
   adb('logcat', '-c');
   adb('shell', 'am', 'force-stop', 'com.android.chrome');
   adb('shell', 'am', 'force-stop', product.apk.packageId);
   adb('shell', 'am', 'start', '-W', '-n', product.apk.packageId + '/com.google.androidbrowserhelper.trusted.LauncherActivity');
-  const page = await connectPage(product.basePath);
-  let state;
+  let page = await connectPage(product.basePath);
+  let state, ui;
   try {
-    for (let attempt = 0; attempt < 180; attempt++) {
-      const result = await page.call('Runtime.evaluate', {expression: `(() => {
-        const frame = document.querySelector('ms-viewport-frame');
-        const diag = frame?.diagnostics?.();
-        const font = globalThis[Symbol.for('adventure-island.npc-fonts.v1')]?.frames?.get(frame)?.diagnostics?.();
-        return JSON.stringify({
-          url: location.href,
-          product: document.documentElement.dataset.loomrealmProduct,
-          offline: document.documentElement.dataset.loomrealmOffline,
-          installationId: window.__loomrealmPwa?.installationId,
-          map: document.querySelector('ms-scene-view')?._data?.mapId,
-          scene: diag?.presentation?.state,
-          preparationError: diag?.preparation?.error ?? null,
-          fontFace: font?.face ?? null,
-          controller: navigator.serviceWorker.controller?.scriptURL,
-          npcs: document.querySelectorAll('ms-npc').length,
-          readyNpcs: document.querySelectorAll('ms-npc[data-render-state="ready"]').length,
-          avatar: !!document.querySelector('ms-avatar'),
-          avatarReady: document.querySelector('ms-avatar')?.getAttribute('data-render-state') === 'ready',
-          mobs: document.querySelectorAll('ms-mob').length,
-          skills: document.querySelectorAll('ms-skill-visual,ms-morph').length
-        });
-      })()`, returnByValue:true});
-      state = JSON.parse(result.result.value);
-      if (attempt === 0 || attempt % 15 === 0) console.log(product.id,phase,JSON.stringify(state));
-      if (state.product === 'failed' || state.scene === 'error') throw new Error(JSON.stringify(state));
-      if (state.product === 'ready' && state.offline === mode && state.scene === 'ready' && state.readyNpcs === 6 && state.avatarReady) break;
-      await pause(1000);
-    }
+    state = await waitForStartup({
+      label: product.id + ' ' + phase,
+      mode,
+      async dismiss() {
+        // The optional early check may race ongoing animation. The final UI
+        // inspection below still requires a fresh, verified Chrome window.
+        try {
+          lastUi = dumpUi(1);
+        } catch (error) {
+          console.log('Android window not idle yet', error.message);
+          return false;
+        }
+        return dismissImmersiveCling(lastUi);
+      },
+      async reconnect(deadline) {
+        page.close();
+        page = await connectPage(product.basePath, deadline);
+      },
+      async read(deadline) {
+        const result = await page.call('Runtime.evaluate', {expression: '(' + startupProbe + ')()', returnByValue:true}, deadline);
+        if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+        return result.result?.value;
+      },
+    });
+    console.log('Final state',product.id,phase,JSON.stringify(state));
     assert.equal(state.product, 'ready'); assert.equal(state.scene, 'ready');
     assert.equal(state.offline, mode); assert.ok(state.installationId);
     assert.equal(state.map, '910000000'); assert.equal(state.npcs, 6); assert.equal(state.readyNpcs, 6);
@@ -113,8 +172,19 @@ async function inspect(product, phase, mode) {
     await page.call('Runtime.evaluate', {expression: 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))', awaitPromise: true});
     const shot = await page.call('Page.captureScreenshot', {format:'png'});
     await writeFile(`evidence/${product.id}-${phase}.png`, Buffer.from(shot.data, 'base64'));
+    // Only stop animation after all game checks and the screenshot. The native
+    // Android window tree dump requires an idle interval for accessibility events.
+    await page.call('Debugger.enable');
+    try {
+      await page.call('Debugger.pause');
+      await pause(1200);
+      ui = dumpUi();
+      if (await dismissImmersiveCling(ui)) ui = dumpUi();
+      lastUi = ui;
+    } finally {
+      await page.call('Debugger.disable');
+    }
   } finally {page.close();}
-  const ui = await dismissImmersiveCling(dumpUi());
   await writeFile(`evidence/${product.id}-${phase}.xml`, ui);
   await writeFile(`evidence/${product.id}-${phase}-device.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], {timeout: 30000}));
   const logs = adb('logcat', '-d'); await writeFile(`evidence/${product.id}-${phase}.log`, logs);
@@ -140,17 +210,15 @@ try {
     // Verify APK continuity across the cutover and installation reuse within V3.
     const previousScope = before.includes(product.basePath) ? product.basePath : `/pwa/v2/${product.id}/`;
     assert.ok(before.includes(previousScope), 'Unknown previous APK pathPrefix');
-    const initial = previousScope === product.basePath ? await inspect(product, 'before-upgrade', 'confirmed') : null;
-    const installedAt = before.match(/firstInstallTime=([^\n]+)/)?.[1];
-    assert.ok(installedAt, 'Missing APK install timestamp');
-    assert.match(adb('install', '-r', 'evidence/' + product.id + '.apk'), /Success/);
-    const after = adb('shell', 'dumpsys', 'package', product.apk.packageId);
-    assert.equal(Number(after.match(/versionCode=(\d+)/)?.[1]), product.apk.versionCode);
-    assert.ok(after.includes(product.basePath), 'Missing V3 APK pathPrefix');
-    assert.equal(after.match(/firstInstallTime=([^\n]+)/)?.[1], installedAt);
-    const upgraded = await inspect(product, 'after-upgrade', initial ? 'local' : 'confirmed');
-    const reopened = initial ? null : await inspect(product, 'reopen', 'local');
-    assert.equal(upgraded.installationId, (initial ?? reopened).installationId);
+    const {initial, upgraded, reopened} = await inspectUpgrade(product, previousScope, inspect, () => {
+      const installedAt = before.match(/firstInstallTime=([^\n]+)/)?.[1];
+      assert.ok(installedAt, 'Missing APK install timestamp');
+      assert.match(adb('install', '-r', 'evidence/' + product.id + '.apk'), /Success/);
+      const after = adb('shell', 'dumpsys', 'package', product.apk.packageId);
+      assert.equal(Number(after.match(/versionCode=(\d+)/)?.[1]), product.apk.versionCode);
+      assert.ok(after.includes(product.basePath), 'Missing V3 APK pathPrefix');
+      assert.equal(after.match(/firstInstallTime=([^\n]+)/)?.[1], installedAt);
+    });
     evidence.products.push({id: product.id, oldVersion, versionCode:product.apk.versionCode, previousScope, initial, upgraded, reopened});
   }
   for (const product of release.products) assert.ok(adb('shell', 'pm', 'path', product.apk.packageId));
@@ -158,8 +226,7 @@ try {
 } finally {
   await writeFile('evidence/result.json', JSON.stringify(evidence, null, 2));
   await writeFile('evidence/logcat-final.txt', adb('logcat', '-d'));
-  adb('shell', 'uiautomator', 'dump', '/sdcard/final.xml');
-  await writeFile('evidence/window-final.xml', adb('shell','cat','/sdcard/final.xml'));
+  if (lastUi) await writeFile('evidence/window-last-inspected.xml', lastUi);
   await writeFile('evidence/screen-final.png',execFileSync('adb',['exec-out','screencap','-p'],{timeout:30000}));
   await writeFile('evidence/chrome-targets.json',JSON.stringify(await fetch('http://127.0.0.1:9222/json').then(r=>r.json()).catch(e=>({error:String(e)})),null,2));
 }

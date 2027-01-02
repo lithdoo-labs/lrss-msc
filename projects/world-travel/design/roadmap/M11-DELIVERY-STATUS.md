@@ -210,13 +210,17 @@ Chrome 单标签离线，640 × 325，DPR 1.5，神射手，移动 140、跳跃 
 
 ## M11 原始交付基线（beta.9，V2）
 
-原版 LoomRealm 固定为 `64631a656ef753f27937b089770906d1a926bec0`，不改子模块、安装器、原生 v2 包格式或浏览器限额。默认构建和 Pages 仍选择 M10.4。M11 在 World Travel 内完成以下处理。
+当时使用的 LoomRealm 提交为 `64631a656ef753f27937b089770906d1a926bec0`。以下记录 beta.9 时期的资源处理方案。现行 V3 的构建入口和容量限制见[全量构建说明](../../README.md#全量构建与扩图)与[发布说明](../../../../delivery/README.md)。
 
 - 在生成音频、设置、角色、地图和脚本后，按怪物 ID 与动作把身体 PNG 归组。单组最多 32 帧、240 KiB。场景计划仍引用原来的逐帧键。浏览器按需读取组，校验切片的尺寸和 SHA-256 后返回 PNG，按原优先级和取消语义共享读取。未装目录时沿用旧路径。
 - 发布计数与字节预算只看物理包。独立复核从安装索引和分片展开 PNG，地图、音效和场景成本审计仍按逻辑资源进行。安装总量、单对象、内容和模块上限分别为 512 MiB、64 MiB、16,384 和 1,024。
-- 构建传递对象并调用原版校验和打包函数。`<out>/m11-payload.json` 保存元数据，`m11-payload.objects/` 保存按 SHA-256 命名的二进制块，目标每块 4 MiB，单个较大对象独立保存。传递缓存时两者缺一不可。旧版规范摘要逐条计算。Boss Battle 从 `boss-source-input.json` 获取独立的自由市场和角色资源，与背景去重及物理分组解耦。
-- 在 World Travel 目录执行 `node scripts/source-build/build.mjs --m11 6`，沿用原 WZ 和解析器配置。追加 `--verify` 独立复验，或用 `node scripts/m11/verify-capacity.mjs .work/source-build/out/m11-payload.json` 只读检查实际容量。批次 1 至 6 分别使用 `dist/m11/native-N/adventure-island/`。完整源码构建报告生成后，可从仓库根目录使用 `node tools/pwa/travel-cache.mjs restage --m11 6`。Pages 选择同批报告与候选，显式传 `--m11 6`。
-- 候选在隔离目录完成校验、封装后再切换，失败保留现有目录。成功替换时保留旧目录并返回 `previousStagingDir`。已安装用户回退时使用原包和更高发布序号，保留用户配置。默认 271 图 staging 和历史批次目录不参与替换。
+- 构建以对象形式传递内容，按 SHA-256 存储二进制块。Boss Battle 从 `boss-source-input.json` 获取独立的自由市场和角色资源。
+
+### 当前构建和发布
+
+- 在 `projects/world-travel` 目录按现有 WZ 和解析器配置运行 `npm run pwa:staging`。所有已接入的区域随清单构建到 `dist/staging/adventure-island/`。运行 `npm run pwa:verify` 独立复验，或用 `node scripts/m11/verify-capacity.mjs` 只读检查安装容量。
+- 缓存需保留 `dist/adventure-island-installation-bundle.json`、同名 `.objects/` 目录、`dist/free-market-input.json`、`dist/boss-source-input.json` 和 `.work/source-build/out/source-build.json`。已有完整缓存时，可在仓库根目录运行 `node tools/pwa/travel-cache.mjs restage`。Pages 组装直接读取标准暂存目录，按完整地图清单校验。
+- 封装和校验成功后才替换暂存目录，原目录路径由 `previousStagingDir` 返回。线上回退时用更高发布序号重新发布经过验证的完整产品，保留用户配置。
 
 ## 原版框架候选实测
 
@@ -259,8 +263,8 @@ Chrome 单标签离线，640 × 325，DPR 1.5，神射手，移动 140、跳跃 
 
 ## 输入与范围
 
-- 使用本地 CMS079 输入。234 图转换共 177,911 行、9,325 个资源，转换错误和冲突均为 0。正式入口在 `scripts/source-build/build.mjs`，指定 `--m11 N`，其中 N 为 1 到 6。未指定时保留原有构建行为。M11.7 复用第六批范围，不追加地图。
-- 本轮分批验证复用 M11.0 已生成的 M8.7 和赫丽奥斯输入。隔离构建输出在 `dist/m11/`，不覆盖原 staging。测试记录在 `.work/m11/`。安装包身份以索引中的 bundleId 和独立复验的 SHA-256 为准。
+- 当时以本地 CMS079 为输入，金银岛 234 张图转换得到 177,911 行、9,325 个资源，转换错误和冲突均为 0。M11.7 未新增地图。现行流程见[当前构建和发布](#当前构建和发布)。
+- 历史验收复用了 M11.0 生成的 M8.7 和赫丽奥斯输入。原始测试记录位于 `.work/m11/`。安装包身份以索引中的 bundleId 和独立复验的 SHA-256 为准。
 - 所有新增地图编译预检得到 7,211 个怪物、449 个 NPC、226 个机关。全量导航和传送图预检覆盖 16,874 对有向导航，550 条跨图、179 条同图普通门，其中 40 条自动门。含 12 条目标缺失的隔离记录。可用门执行提交和 2 秒无输入检查，未发现不可达、无法返回或落点不稳定。该检查没有走完每条玩家路线。
 - 地图 101010103 的缺失目标保持关闭，见 [#101](https://github.com/lithdoo-labs/lrss-msc/issues/101)。105040302 仅隔离异常绳梯 6，见 [#102](https://github.com/lithdoo-labs/lrss-msc/issues/102)。
 - [#103 装饰标志](https://github.com/lithdoo-labs/lrss-msc/issues/103) 的 19 处 `r=1` 分布在 102000004、103000008、120000000、120000200，分别有 2、2、13、2 处。18 个不同资源各有一帧。120000200 的 `acc9/inside/back/3` 另有 7 处 `r=0` 可供比对。导入器只对已核实的地图、行号和完整资源路径移除标志，原行保存在 `visual-adoption.json`。四图重放所得对象表与 M11.6 逐字节一致。标志语义仍待原版视觉比对。
@@ -325,7 +329,7 @@ GT78-VN 同一浏览器交替运行 271 图与 282 图单标签离线包各 5 �
 
 ### 林中之城通路定向复核
 
-在 `projects/world-travel` 运行 `node scripts/m11/verify-sleepywood.mjs dist/m11/native-6/adventure-island`。本次用已封装的 M11.6 包（末尾 `8acd8054`），只读取世界地图和 9 张相关地图的记录。按移动 140%、跳跃 123%、每步 20 ms 回放当前移动、门判定和到达逻辑。未运行战斗、渲染或真机输入。
+当时用 `scripts/m11/verify-sleepywood.mjs` 核对了已封装的 M11.6 包（末尾 `8acd8054`），只读取世界地图和 9 张相关地图的记录。按移动 140%、跳跃 123%、每步 20 ms 回放当前移动、门判定和到达逻辑。未运行战斗、渲染或真机输入。
 
 - [#101](https://github.com/lithdoo-labs/lrss-msc/issues/101) 复核 CMS079 后，林中之城 23 条门记录均无 `jumpSP`。按 [门表](../references/M11-PORTAL-PROBES.csv) 保留大木林上层序号 2–13 的原始目标，`goSleepy0` 至 `goSleepy11` 逐条关闭，不借用出生点。对每个触发区从 y=300 下落，在 y=2075 落地后跳出再进入，均无自动传送、按上传送或意外回弹。最后一个中心 x=426 超出地图右界，取触发区内的 x=394。底部没有上行绳梯，可从世界地图选择大木林Ⅲ，再选择大木林上层，回到 y=−14。12 处均验证了该脱困路径。
 - [#102](https://github.com/lithdoo-labs/lrss-msc/issues/102) 森林迷宫Ⅱ的 9 条源记录中，只有 6 号在 x=−414 处给出反向端点 374 → 372。两端都处于 5 号末端 y=358 与下方平台 y=435 之间，没有连接平台。导入时仅排除这一条，原行及前后数量写入 `excluded-rope.json`。保留的 1–5、7–9 号均从空中抓取、分别爬至上下端脱离并落地。连续路径从 5 号下到平台，抓住 7 号下行，再爬回平台跳抓 5 号。无需交换端点或改变通用碰撞规则。
