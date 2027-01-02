@@ -123,7 +123,7 @@ node --test --test-concurrency=1 projects/world-travel/test/settings.browser.tes
 - [普通角色](../../src/presentation/components/ms-avatar/src/ms-avatar.mjs)与变身共用[世界物件](../../src/presentation/components/ms-field/src/elements.mjs)的画面交接机制。旧角色退出时复制最后画好的帧，当前角色首次成功绘制后清除副本。断开连接、切换地图或移除身体时清理副本。交接超过 2 秒沿用局部失败提示，当前角色后续成功绘制可恢复。
 - [BB 市场换装](../../projects/boss-battle/systems/boss-map/subsystem.mjs)保留场景根节点、玩家宿主、地图和 NPC，按换装序号分配新的身体与技能特效节点键。准备完成后在同一批更新中提交新角色和变身资源清单。过门仍使用原有地图切换流程。
 
-两个游戏的 PWA 构建完成后，运行[双游戏回归](../../tests/integration/morph-handoff.browser.test.mjs)。CI 执行短测。PowerShell 本地长测将 X 变身保持 63 秒，再手动解除，同时覆盖 V 变身和双向换装。
+两个游戏的 PWA 构建完成后，运行[双游戏回归](../../tests/integration/morph-handoff.browser.test.mjs)。测试在自由市场连续执行两轮变身，每轮按 V 进入超人变形，再按 V 进入超级变身，第三次按 V 恢复普通角色。随后检查双向换装。CI 执行短测。PowerShell 本地长测在第一轮保持超人变形 63 秒。
 
 ```powershell
 node --test tests/integration/morph-handoff.browser.test.mjs
