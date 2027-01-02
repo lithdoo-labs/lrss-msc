@@ -15,3 +15,15 @@ export async function observeFrameStacks(page) {
     };
   });
 }
+
+// Start still enters the settings Frame under Controls. Keep the overlay open
+// until that request has been cancelled and the map owns input again.
+export async function startBehindControls(page, button, map) {
+  const from = await page.evaluate(() => window.frameStacks.length);
+  await button(9);
+  await page.waitForFunction(({from, map}) => {
+    const frames = window.frameStacks;
+    return frames.at(-1)?.at(-1)?.subsystemKey === map &&
+      frames.slice(from).some(stack => stack.at(-1)?.subsystemKey === 'game-settings');
+  }, {from, map}, {timeout: 8000});
+}

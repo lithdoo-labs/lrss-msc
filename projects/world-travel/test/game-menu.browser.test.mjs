@@ -6,6 +6,7 @@ import {launchChromium} from '../../../src/presentation/components/cms-actor/tes
 import {sourceRoot} from '../../shared/avatar-presets/content.mjs';
 import {settings} from '../systems/game-settings/settings.mjs';
 import {travelControls, chooseSpot} from './travel-controls.mjs';
+import {startBehindControls} from '../../../tests/helpers/frame-stacks.mjs';
 import {interceptImage, observeMapOpen} from '../../../tests/helpers/menu-observer.mjs';
 import {closeTestServer, reloadOffline} from '../../../tests/helpers/reload-offline.mjs';
 
@@ -487,8 +488,7 @@ test('Travel Start menu, flat map tabs and return to the same field on both side
   await hold([8], true);
   const overlay = page.locator('dialog[data-game-controls-fullscreen-overlay][open]');
   try { await overlay.waitFor(); } finally { await hold([8], false); }
-  await button(9);
-  await page.waitForTimeout(200);
+  await startBehindControls(page, button, 'adventure-map');
   assert.ok(await overlay.isVisible());
   assert.equal(await page.evaluate(() => window.audit.dialogs.length), frames);
   await key('Escape');

@@ -8,6 +8,40 @@ import {bossPage} from '../../projects/boss-battle/systems/game-settings/boss-pa
 import {createSettings, settings} from '../../projects/boss-battle/systems/game-settings/settings.mjs';
 import {bossDefaults, bossDetails} from '../../projects/boss-battle/test/settings-fixture.mjs';
 
+test('a menu blocked by Controls retries a lost cancellation until the Frame removes it', async t => {
+  const {outputFiles} = await build({
+    entryPoints: [fileURLToPath(new URL('../../projects/boss-battle/presentation/game-settings.browser.mjs', import.meta.url))],
+    bundle: true, write: false, platform: 'browser',
+  });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.clock.install({time: new Date('2025-01-01T00:00:00Z')});
+  await page.clock.pauseAt(new Date('2025-01-01T00:00:10Z'));
+  await page.addScriptTag({content: outputFiles[0].text});
+  await page.evaluate(() => {
+    const controls = document.createElement('dialog');
+    controls.setAttribute('data-game-controls-fullscreen-overlay', '');
+    document.body.append(controls);
+    controls.showModal();
+    const menu = document.createElement('bb-basic-menu');
+    window.events = [];
+    menu.receiveRenderContext({emitCustomEvent(...args) {
+      events.push(args);
+      // The first event precedes input ownership. Only the second reaches the Frame.
+      if (events.length === 2) menu.remove();
+    }});
+    menu.receiveRenderData({selected: 'avatar-setting'});
+    document.body.append(menu);
+    controls.close();
+  });
+  const cancel = ['settings.cancel', {}, {broadcast: 'top-frame', channel: settings.channel}];
+  assert.deepEqual(await page.evaluate(() => events), [cancel]);
+  await page.clock.runFor(1000);
+  assert.deepEqual(await page.evaluate(() => events), [cancel, cancel]);
+  assert.equal(await page.locator('bb-basic-menu').count(), 0);
+});
+
 // Mount both pages directly to verify the renderer independently of Base.
 test('one MSC dialog tag renders both page titles, notices and page-local saves', async t => {
   const {outputFiles} = await build({

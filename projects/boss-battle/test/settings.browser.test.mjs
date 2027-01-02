@@ -5,7 +5,7 @@ import {checkArcherButtons} from '../../shared/avatar-presets/archer-browser.mjs
 import {checkBishopButtons} from '../../shared/avatar-presets/bishop-browser.mjs';
 import {checkNightLordButtons} from '../../shared/avatar-presets/night-lord-browser.mjs';
 import {checkBanditButtons} from '../../shared/avatar-presets/bandit-browser.mjs';
-import {observeFrameStacks} from '../../../tests/helpers/frame-stacks.mjs';
+import {observeFrameStacks, startBehindControls} from '../../../tests/helpers/frame-stacks.mjs';
 import {checkMageButtons, checkMageSecondary, checkMageNorth} from '../../shared/avatar-presets/mage-browser.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -368,9 +368,11 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     await page.waitForTimeout(1450);
     await page.screenshot({path: resolve(output, 'shockwave.png')});
     await pose('stand', 'ms-morph');
-    const firstMorph = await page.locator('ms-morph').elementHandle();
+    const firstMorph = await page.locator('ms-world-item > ms-morph').elementHandle();
     await page.keyboard.press('KeyV');
-    await firstMorph.waitForElementState('hidden');
+    // Both forms stand still, and a zero-size morph host already counts as hidden.
+    await page.waitForFunction(previous => !previous.isConnected, firstMorph, {timeout: 8000});
+    await firstMorph.dispose();
     await pose('stand', 'ms-morph');
     await pad(5);
     await pose('demolition', 'ms-morph');
@@ -647,8 +649,7 @@ test('Start pauses the map, shares controls with the mouse and applies saved cho
     const controls = page.locator('dialog[data-game-controls-fullscreen-overlay][open]');
     await controls.waitFor({timeout: 2500});
     await page.keyboard.up('Tab');
-    await pad(9);
-    await page.waitForTimeout(500);
+    await startBehindControls(page, pad, 'boss-map');
     assert.equal(await page.locator('bb-basic-menu,bb-settings').count(), 0);
     assert.equal(await controls.count(), 1);
     await page.keyboard.press('Escape');

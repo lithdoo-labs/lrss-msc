@@ -26,13 +26,21 @@ export class MenuDialog extends HTMLElement {
   receiveRenderContext(context) { this.context = context; this.open(); }
   receiveRenderData(data) { this.data = data; this.open(); }
   disconnectedCallback() {
+    clearTimeout(this.cancelRetry);
     document.removeEventListener('beforetoggle', this.preventOverlay, true);
     this.dialog.close();
   }
 
   open() {
     if (!this.isConnected || !this.context || !this.data || this.dialog.open || this.done) return;
-    if (document.querySelector(controlsDialog + '[open]')) return this.cancel();
+    if (this.blockedByControls || document.querySelector(controlsDialog + '[open]')) {
+      // The first render can precede the Frame's input subscription. Removal
+      // acknowledges cancellation, even if Controls closes in the meantime.
+      this.blockedByControls = true;
+      clearTimeout(this.cancelRetry);
+      this.cancelRetry = setTimeout(() => this.open(), 80);
+      return this.send('settings.cancel', {});
+    }
     document.addEventListener('beforetoggle', this.preventOverlay, true);
     this.dialog.showModal();
     // The renderer can move the same root after Controls appends its overlay.
